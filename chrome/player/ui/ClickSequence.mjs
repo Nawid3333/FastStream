@@ -13,6 +13,7 @@ const RowGapMs = 1000;
  * @typedef {Object} ClickOptions
  * @property {string} singleClickAction
  * @property {string} doubleClickAction
+ * @property {boolean} [clickWaitsForDouble] - A click's play or pause waits for a double click too.
  */
 /**
  * The clicks on the video: a single and a double click, each with its action (the options' singleClickAction,
@@ -23,9 +24,11 @@ const RowGapMs = 1000;
  *
  * The double click acts on its second press, as the system's own does (Windows sends a double click on the second
  * button-down), not on the release a click event waits for. A single click's play or pause comes at once; the
- * double click then plays or pauses back, as YouTube does. Other single-click actions (fullscreen,
- * picture-in-picture, hiding the player) wait ClickWindowMs for a second click: done at once and undone by it, they
- * flickered. Nothing waits where the double click does nothing.
+ * double click then plays or pauses back, as YouTube does, a short pause or a short burst of sound. Other
+ * single-click actions (fullscreen, picture-in-picture, hiding the player) wait ClickWindowMs for a second click:
+ * done at once and undone by it, they flickered. With clickWaitsForDouble the play or pause waits too, and a double
+ * click leaves playback as it was; one slower than the wait, still a double click to the system, plays or pauses
+ * back. Nothing waits where the double click does nothing.
  */
 export class ClickSequence {
   /**
@@ -108,12 +111,15 @@ export class ClickSequence {
       this.double(options);
       return;
     }
-    this.singleDone = options.singleClickAction === ClickActions.PLAY_PAUSE;
+    const playPause = options.singleClickAction === ClickActions.PLAY_PAUSE;
+    this.singleDone = playPause && !options.clickWaitsForDouble;
     if (this.singleDone) this.act(options.singleClickAction);
     // Runs for a done play or pause too: a second click without a pointer is counted while it does.
     this.timer = setTimeout(() => {
       this.timer = null;
-      if (!this.singleDone) this.act(options.singleClickAction);
+      if (this.singleDone) return;
+      this.act(options.singleClickAction);
+      this.singleDone = playPause;
     }, ClickWindowMs);
   }
 

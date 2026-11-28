@@ -1016,6 +1016,12 @@
     "options_general_dblclickaction": {
         "message": "Ação de clique duplo"
     },
+    "options_general_clickwait": {
+        "message": "Um clique aguarda um clique duplo"
+    },
+    "options_general_clickwait_desc": {
+        "message": "Um clique reproduz ou pausa 0,3 s depois, e um clique duplo não altera a reprodução. Desmarcado: imediatamente; um clique duplo então pausa ou reproduz brevemente."
+    },
     "options_general_clickaction_nothing": {
         "message": "Não fazer nada"
     },

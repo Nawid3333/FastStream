@@ -1016,6 +1016,12 @@
     "options_general_dblclickaction": {
         "message": "Action au double-clic"
     },
+    "options_general_clickwait": {
+        "message": "Un clic attend un double-clic"
+    },
+    "options_general_clickwait_desc": {
+        "message": "Un clic lance la lecture ou la met en pause 0,3 s plus tard, et un double-clic laisse la lecture intacte. Décoché : immédiatement ; un double-clic met alors brièvement en pause ou relance la lecture."
+    },
     "options_general_clickaction_nothing": {
         "message": "Ne rien faire"
     },

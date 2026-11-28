@@ -719,6 +719,45 @@ describe('Player controls', function() {
     await browser.execute(() => document.exitFullscreen());
     await settle(() => browser.execute(() => !document.fullscreenElement), (value) => value, 3000);
   });
+
+  it('with a click that waits for a double click: fullscreen without a pause, a click pauses after the wait', async function() {
+    await openEmptyPlayer();
+    await addSource(mp4Url());
+    await waitForPicture();
+    await browser.execute(() => {
+      Object.assign(window.fastStream.options,
+          {singleClickAction: 'playpause', doubleClickAction: 'fullscreen', clickWaitsForDouble: true});
+      window.fastStream.play();
+    });
+    await settle(() => browser.execute(() => window.fastStream.player.getVideo().paused), (value) => value === false);
+    await browser.pause(400);
+    await browser.execute(() => {
+      const times = window.__waitTimes = {pauses: 0};
+      document.querySelector('.mainplayer .video-container').addEventListener('click', () => {
+        times.click = performance.now();
+      }, true);
+      window.fastStream.player.getVideo().addEventListener('pause', () => {
+        times.pauses++;
+        times.pause = performance.now();
+      });
+    });
+    const container = await browser.$('.mainplayer .video-container');
+    await browser.action('pointer').move({origin: container}).down().up().pause(120).down().up().perform();
+    const state = await settle(() => browser.execute(() => ({fullscreen: !!document.fullscreenElement,
+      paused: window.fastStream.player.getVideo().paused})), (value) => value.fullscreen, 3000);
+    await browser.pause(600);
+    expect(state).toEqual({fullscreen: true, paused: false});
+    expect(await browser.execute(() => window.__waitTimes.pauses)).toBe(0);
+    await browser.execute(() => document.exitFullscreen());
+    await settle(() => browser.execute(() => !document.fullscreenElement), (value) => value, 3000);
+
+    await browser.pause(800);
+    await browser.action('pointer').move({origin: container}).down().up().perform();
+    const times = await settle(() => browser.execute(() => window.__waitTimes), (t) => t.pauses === 1, 3000);
+    console.log('      click to pause, waiting for a double click:', Math.round(times.pause - times.click), 'ms');
+    expect(times.pause - times.click).toBeGreaterThanOrEqual(250);
+    expect(times.pause - times.click).toBeLessThan(800);
+  });
 });
 
 // The hide is decided again on each check, not from flags read once when its timer fired.

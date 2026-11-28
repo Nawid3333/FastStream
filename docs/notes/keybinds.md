@@ -286,3 +286,17 @@ The pure logic is in `chrome/player/options/KeybindUtils.mjs` (no DOM, so Node c
   every gap up to 380 ms, but 380 ms after the second press (the triple click's wait, 300 ms
   after the release); now at the second press itself (0 ms, 80 ms before the release). Every
   row ended playing (a run's pause at the end was the 10 s clip ending: from its start, none).
+- **A click that waits for a double click** (2026-11-28, issue #855 again: Linux Mint 22.3,
+  Firefox 161). A click plays or pauses at once (the owner's wish, 2026-10-11: as Space does),
+  so a double click briefly pauses a playing video, or plays a paused one with sound, until its
+  second press plays or pauses back: for as long as the gap between the first release and the
+  second press (up to ~300 ms with GTK's 400 ms and an 80 ms press). Upstream waited 300 ms
+  after every click, so it never blipped there. No setting can have both, so the owner chose a
+  checkbox, off by default: `clickWaitsForDouble` (Mouse and window, "A click waits for a double
+  click") puts the play or pause on the timer the other single-click actions already wait on
+  (`ClickWindowMs`), and a double click leaves playback alone. A double click slower than the
+  wait, still one to the system (`detail` 2), plays or pauses back as before. Where the double
+  click does nothing, nothing waits. Measured (WebDriver, headless Firefox 161): with it, a double
+  click 120 ms apart went fullscreen with no pause event; a single click paused 302 ms after the
+  click (1 ms without it). `clickSequence.test.mjs` (3 red before), `player-controls.e2e.mjs`
+  ("with a click that waits for a double click").

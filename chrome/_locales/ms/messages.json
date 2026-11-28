@@ -1016,6 +1016,12 @@
     "options_general_dblclickaction": {
         "message": "Tindakan klik dua kali"
     },
+    "options_general_clickwait": {
+        "message": "Satu klik menunggu klik dua kali"
+    },
+    "options_general_clickwait_desc": {
+        "message": "Satu klik memainkan atau menjeda 0.3 saat kemudian, dan klik dua kali tidak mengubah main balik. Tidak ditanda: serta-merta; klik dua kali kemudian menjeda atau memainkan seketika."
+    },
     "options_general_clickaction_nothing": {
         "message": "Jangan buat apa-apa"
     },

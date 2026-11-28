@@ -235,6 +235,45 @@ describe('Options page search box', function() {
 // Downloading and storage are pickers in plain units: nothing can be typed that stops the video or freezes the
 // computer, and a value saved before goes to the nearest step. Where video is kept is three radio buttons; the RAM
 // row is greyed with what it is, except with "RAM only", whose limit it picks.
+describe('Options page mouse section', function() {
+  beforeEach(async function() {
+    await openOptions();
+    await browser.waitUntil(async () => browser.execute(() => document.documentElement.dataset.optionsLoaded === 'true'),
+        {timeout: 30000, timeoutMsg: 'the saved options never loaded'});
+  });
+
+  const clickWait = () => browser.execute(() => {
+    const box = document.getElementById('clickwait');
+    return {checked: box.checked, disabled: box.disabled,
+      rowGreyed: document.getElementById('clickwaitrow').classList.contains('disabled')};
+  });
+  /**
+   * Picks an entry of a click menu.
+   * @param {string} id - The menu's wrapper.
+   * @param {string} value
+   */
+  const pickIn = async (id, value) => (await browser.$(`#${id} select`)).selectByAttribute('value', value);
+
+  it('offers a click that waits for a double click, off, and greys it where nothing would wait', async function() {
+    expect(await clickWait()).toEqual({checked: false, disabled: false, rowGreyed: false});
+    await (await browser.$('#clickwait')).click();
+    expect(await savedOption('clickWaitsForDouble')).toBe(true);
+
+    await pickIn('dblclickaction', 'nothing');
+    expect(await clickWait()).toEqual({checked: true, disabled: true, rowGreyed: true});
+    await pickIn('dblclickaction', 'fullscreen');
+    await pickIn('clickaction', 'pip');
+    expect(await clickWait()).toEqual({checked: true, disabled: true, rowGreyed: true});
+    await pickIn('clickaction', 'playpause');
+    expect(await clickWait()).toEqual({checked: true, disabled: false, rowGreyed: false});
+
+    await browser.url(optionsPagePath());
+    await browser.waitUntil(async () => browser.execute(() => document.documentElement.dataset.optionsLoaded === 'true'),
+        {timeout: 30000});
+    expect(await clickWait()).toEqual({checked: true, disabled: false, rowGreyed: false});
+  });
+});
+
 describe('Options page download and storage pickers', function() {
   beforeEach(async function() {
     await openOptions();
