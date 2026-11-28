@@ -1446,7 +1446,7 @@
         "message": "Main dalam tetingkap baharu"
     },
     "mpv_offer_window_detail": {
-        "message": "ia menunggu di sana dalam keadaan dijeda; $1 terus dimainkan"
+        "message": "$1 terus dimainkan"
     },
     "mpv_offer_queue_title": {
         "message": "Tambah ke baris gilir"

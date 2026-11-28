@@ -1446,7 +1446,7 @@
         "message": "在新窗口中播放"
     },
     "mpv_offer_window_detail": {
-        "message": "它在那里暂停等待；$1 继续播放"
+        "message": "$1 继续播放"
     },
     "mpv_offer_queue_title": {
         "message": "加入队列"

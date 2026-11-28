@@ -8,7 +8,7 @@ import {MaxTitleChars, OfferSeconds, OfferWaitMs, WindowQuestions, answerOffer, 
 // allowlist, and which answer counts.
 
 const Texts = {hereTitle: 'Play here', hereDetail: 'B, in place of A', windowTitle: 'Play in a new window',
-  windowDetail: 'it waits there paused; A plays on'};
+  windowDetail: 'A plays on'};
 
 afterEach(() => {
   vi.useRealTimers();

@@ -1446,7 +1446,7 @@
         "message": "Reproduzir em uma nova janela"
     },
     "mpv_offer_window_detail": {
-        "message": "ele espera lá pausado; $1 continua tocando"
+        "message": "$1 continua tocando"
     },
     "mpv_offer_queue_title": {
         "message": "Adicionar à fila"

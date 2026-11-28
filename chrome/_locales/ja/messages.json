@@ -1446,7 +1446,7 @@
         "message": "新しいウィンドウで再生"
     },
     "mpv_offer_window_detail": {
-        "message": "そこで一時停止して待機します。$1 は再生を続けます"
+        "message": "$1 は再生を続けます"
     },
     "mpv_offer_queue_title": {
         "message": "キューに追加"

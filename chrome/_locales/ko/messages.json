@@ -1446,7 +1446,7 @@
         "message": "새 창에서 재생"
     },
     "mpv_offer_window_detail": {
-        "message": "그곳에서 일시 정지된 채 기다립니다. $1은(는) 계속 재생됩니다"
+        "message": "$1은(는) 계속 재생됩니다"
     },
     "mpv_offer_queue_title": {
         "message": "대기열에 추가"

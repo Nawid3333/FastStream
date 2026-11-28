@@ -1231,9 +1231,13 @@ plays, the helper addresses more than one window (capability `windows`):
   connection within the connect wait (on Windows a connect waits while mpv's one pipe instance is in use) is
   busy, not closed: the extension keeps its link to that window. `window` with newWindow is refused.
 - `paused` (only with newWindow, not with fullscreen): the new mpv starts with `--pause --window-minimized=yes
-  --script-opts-append=auto_start-start_paused=yes` (mpv-config's auto-start.lua then keeps its first file
-  paused, as for a local file's "Play in a new window"), and the WMI script only waits for its window
-  (`FOCUS=kept`): no `AllowSetForegroundWindow`, no raise.
+  --script-opts-append=auto_start-start_paused=yes`, and the WMI script only waits for its window
+  (`FOCUS=kept`): no `AllowSetForegroundWindow`, no raise. The extension never asks for it: such an mpv quits about
+  half a second after its start with exit code 1 (its log: libplacebo's "maxImageExtent reported as 0x0, hidden
+  window? skipping", then "Error opening/initializing the VO window"): a window minimized from its start has no
+  size, so mpv's Vulkan output (`--force-window=immediate`) cannot start. Minimizing it once it is up does not
+  help either: the stream's load then resizes the window while it is minimized, and mpv ends the file
+  ("Could not initialize video chain").
 - `ipc`, `relay` and the new `raise` (`raiseMpv`: the window's pid over its pipe, then the focus script) take
   `window`. `checkWindow` refuses anything but `''` or a WindowId before a pipe name is made, and `ipcPipeFor`
   throws on one, so a window can only ever be a hex suffix of the helper's own pipe name (token included).
@@ -1296,8 +1300,8 @@ A stream for a window that plays no longer replaces what it plays unasked (`plac
   every path. A window that closes during the ask answers nothing; the play into it answers `closed` and the stream
   goes to a fresh window, as a hand-off with no mpv running.
 - here: `play` into that window; one closed meanwhile gets a fresh window, never the helper's own pipe's, where
-  another window may play. window: `play` with `newWindow` and `paused` (minimized, not fullscreen), which the tab
-  follows from then on; the window before lets go of the tab. none, no answer, or the window closed while it
+  another window may play. window: `play` with `newWindow`, raised and fullscreen as the option asks (as any stream
+  sent to MPV), which the tab follows from then on; the window before lets go of the tab. none, no answer, or the window closed while it
   asked: nothing goes, as `{ok: false, declined: true}`. The page stays paused with no error; the allowlist's
   once-per-page latch and the page player's `mpvLastPlaySend` stay, so its own repeated play does not ask again:
   that repeat guard holds while mpv asks and for `MpvPlayRepeatMs` from the answer, not from the send. The player's

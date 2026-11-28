@@ -1446,7 +1446,7 @@
         "message": "Odtwórz w nowym oknie"
     },
     "mpv_offer_window_detail": {
-        "message": "czeka tam wstrzymane; $1 gra dalej"
+        "message": "$1 gra dalej"
     },
     "mpv_offer_queue_title": {
         "message": "Dodaj do kolejki"

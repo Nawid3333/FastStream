@@ -539,7 +539,7 @@ describe('several mpv windows', () => {
       const port = await secondStream();
       expect(offerCommands(port)).toEqual([['script-message', 'faststream-offer', expect.stringMatching(/^[0-9a-f]{8}-\d+$/),
         '15', 'Play here', 'Other - Episode 1, in place of Show - Episode 1', 'Play in a new window',
-        'it waits there paused; Show - Episode 1 plays on']]);
+        'Show - Episode 1 plays on']]);
       expect(bg.native.filter((m) => m.type === 'raise')).toEqual([{type: 'raise', window: WindowB}]);
       expect(paused(2)).toBe(1);
       expect(playOf(SX1)).toBeUndefined();
@@ -613,11 +613,13 @@ describe('several mpv windows', () => {
       expect(plays()).toHaveLength(1);
     });
 
-    it('"new window" starts one that waits paused, which the tab follows; the window before plays on', async () => {
+    it('"new window" starts one that plays (never paused, so never minimized), which the tab follows; the window ' +
+        'before plays on', async () => {
       const port = await secondStream();
       choose(port, 'window');
       await bg.wait(100);
-      expect(playOf(SX1)).toMatchObject({newWindow: true, paused: true});
+      expect(playOf(SX1)).toMatchObject({newWindow: true});
+      expect(playOf(SX1)).not.toHaveProperty('paused');
       expect(playOf(SX1)).not.toHaveProperty('window');
       expect(bg.ports).toHaveLength(2);
       expect(bg.ports[1].sent[0]).toMatchObject({type: 'relay', window: WindowC});
@@ -920,7 +922,7 @@ describe('several mpv windows', () => {
       it('is offered only where mpv has the queue, saying what it waits behind', async () => {
         let port = await secondStream({[QueueCount]: 0});
         expect(offerCommands(port)[0].slice(4)).toEqual(['Play here', 'Other - Episode 1, in place of Show - Episode 1',
-          'Play in a new window', 'it waits there paused; Show - Episode 1 plays on', 'Add to queue',
+          'Play in a new window', 'Show - Episode 1 plays on', 'Add to queue',
           'plays after Show - Episode 1']);
         bg.unload();
         port = await secondStream({[QueueCount]: 2});

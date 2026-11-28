@@ -1446,7 +1446,7 @@
         "message": "Putar di jendela baru"
     },
     "mpv_offer_window_detail": {
-        "message": "menunggu di sana dalam keadaan dijeda; $1 terus diputar"
+        "message": "$1 terus diputar"
     },
     "mpv_offer_queue_title": {
         "message": "Tambahkan ke antrean"

@@ -432,7 +432,7 @@ export const MpvNextEpisodeWaitMs = 60000;
  * @param {Array<*>} rest - openInMpv's: the tab sent for (openStream's), headers, type, page, its title, extras.
  * @param {(() => boolean)|undefined} wanted
  * @param {(() => void)|undefined} [whileAsked] - Runs as mpv starts asking (the player's button: pausePlayerWhileAsked).
- * @return {Promise<{extras?: {window?: string, newWindow?: boolean, paused?: boolean, queue?: boolean},
+ * @return {Promise<{extras?: {window?: string, newWindow?: boolean, queue?: boolean},
  *   declined?: boolean, dropped?: boolean, release?: () => void}>} release: the caller's once its stream went, or did
  *   not. queue: it goes behind what that window plays.
  */
@@ -489,7 +489,7 @@ function placementTurn(state) {
  * @param {Array<*>} rest
  * @param {(() => boolean)|undefined} wanted
  * @param {(() => void)|undefined} whileAsked
- * @return {Promise<{extras?: {window?: string, newWindow?: boolean, paused?: boolean, queue?: boolean},
+ * @return {Promise<{extras?: {window?: string, newWindow?: boolean, queue?: boolean},
  *   declined?: boolean, dropped?: boolean}>}
  */
 async function askWindow(target, tab, url, rest, wanted, whileAsked) {
@@ -508,7 +508,7 @@ async function askWindow(target, tab, url, rest, wanted, whileAsked) {
     hereTitle: chrome.i18n.getMessage('mpv_offer_here_title') || 'Play here',
     hereDetail: chrome.i18n.getMessage('mpv_offer_here_detail', [fresh, old]) || `${fresh}, in place of ${old}`,
     windowTitle: chrome.i18n.getMessage('mpv_offer_window_title') || 'Play in a new window',
-    windowDetail: chrome.i18n.getMessage('mpv_offer_window_detail', [old]) || `it waits there paused; ${old} plays on`,
+    windowDetail: chrome.i18n.getMessage('mpv_offer_window_detail', [old]) || `${old} plays on`,
     // A window with mpv-config's queue: the stream can wait behind what plays.
     ...(queued === null ? {} : {
       queueTitle: chrome.i18n.getMessage('mpv_offer_queue_title') || 'Add to queue',
@@ -527,7 +527,9 @@ async function askWindow(target, tab, url, rest, wanted, whileAsked) {
   if (wanted && !wanted()) return {dropped: true};
   if (choice === 'here') return into;
   if (choice === 'queue' && queued !== null) return {extras: {...into.extras, queue: true}};
-  if (choice === 'window') return {extras: {newWindow: true, paused: true}};
+  // A window of its own, raised and playing as any stream sent to MPV; the one asked plays on. Never minimized: an mpv
+  // window minimized from its start has no size, so its Vulkan output cannot start and mpv quits before the stream.
+  if (choice === 'window') return {extras: {newWindow: true}};
   // none, its time over, or the window closed: nothing goes.
   return {declined: true};
 }
