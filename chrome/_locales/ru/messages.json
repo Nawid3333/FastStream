@@ -1446,7 +1446,7 @@
         "message": "Воспроизвести в новом окне"
     },
     "mpv_offer_window_detail": {
-        "message": "оно ждёт там на паузе; $1 продолжает играть"
+        "message": "$1 продолжает играть"
     },
     "mpv_offer_queue_title": {
         "message": "Добавить в очередь"

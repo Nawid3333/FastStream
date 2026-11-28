@@ -1446,7 +1446,7 @@
         "message": "Lire dans une nouvelle fenêtre"
     },
     "mpv_offer_window_detail": {
-        "message": "il y attend en pause ; $1 continue"
+        "message": "$1 continue"
     },
     "mpv_offer_queue_title": {
         "message": "Ajouter à la file d'attente"

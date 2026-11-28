@@ -1446,7 +1446,7 @@
         "message": "Reproducir en una ventana nueva"
     },
     "mpv_offer_window_detail": {
-        "message": "allí espera en pausa; $1 sigue reproduciéndose"
+        "message": "$1 sigue reproduciéndose"
     },
     "mpv_offer_queue_title": {
         "message": "Añadir a la cola"

@@ -446,22 +446,18 @@ describe('the play message', () => {
     expect(await backend.openStream('https://cdn.test/f.mp4')).toEqual({ok: true});
   });
 
-  it('starts a new window that waits paused, not fullscreen', async () => {
-    let sent = helper(() => ({ok: true, ...Current, window: 'fedcba9876543210'}));
+  it('starts a new window as the option asks, never the paused (minimized) one of the helper', async () => {
+    const sent = helper(() => ({ok: true, ...Current, window: 'fedcba9876543210'}));
     const backend = new MpvBackend();
     backend.fullscreen = true;
+    // A paused in the extras, as callers once asked for, is not passed on: mpv quits in a window minimized from its
+    // start.
+    const extras = /** @type {*} */ ({newWindow: true, paused: true});
     expect(await backend.openStream('https://cdn.test/a.mp4', undefined, undefined, undefined, undefined, undefined,
-        {newWindow: true, paused: true})).toEqual({ok: true, window: 'fedcba9876543210'});
-    expect(sent[0]).toMatchObject({newWindow: true, paused: true});
-    expect(sent[0]).not.toHaveProperty('fullscreen');
-    expect(checkPlayMessage(sent[0])).toMatchObject({ok: true, play: {newWindow: true, paused: true, fullscreen: false}});
-    // Not paused: as the option asks.
-    sent = helper(() => ({ok: true, ...Current, window: 'fedcba9876543210'}));
-    await backend.openStream('https://cdn.test/b.mp4', undefined, undefined, undefined, undefined, undefined,
-        {newWindow: true});
+        extras)).toEqual({ok: true, window: 'fedcba9876543210'});
     expect(sent[0]).toMatchObject({newWindow: true, fullscreen: true});
     expect(sent[0]).not.toHaveProperty('paused');
-    expect(checkPlayMessage(sent[0]).ok).toBe(true);
+    expect(checkPlayMessage(sent[0])).toMatchObject({ok: true, play: {newWindow: true, paused: false, fullscreen: true}});
   });
 
   it('raises a window', async () => {

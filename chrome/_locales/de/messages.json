@@ -1446,7 +1446,7 @@
         "message": "In neuem Fenster abspielen"
     },
     "mpv_offer_window_detail": {
-        "message": "dort wartet es pausiert; $1 läuft weiter"
+        "message": "$1 läuft weiter"
     },
     "mpv_offer_queue_title": {
         "message": "Zur Warteschlange hinzufügen"

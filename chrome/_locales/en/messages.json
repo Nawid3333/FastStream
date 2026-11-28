@@ -1446,7 +1446,7 @@
         "message": "Play in a new window"
     },
     "mpv_offer_window_detail": {
-        "message": "it waits there paused; $1 plays on"
+        "message": "$1 plays on"
     },
     "mpv_offer_queue_title": {
         "message": "Add to queue"

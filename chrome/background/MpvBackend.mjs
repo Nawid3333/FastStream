@@ -78,7 +78,7 @@ function messageBytes(message) {
 
 /**
  * @typedef {{type: 'play', target: string, title: string, start?: string, headers?: Array<string>,
- *   mpvPath?: string, fullscreen?: boolean, newWindow?: boolean, paused?: boolean, window?: string, queue?: boolean,
+ *   mpvPath?: string, fullscreen?: boolean, newWindow?: boolean, window?: string, queue?: boolean,
  *   subtitles?: Array<{label: string, srt: string}>, hls?: {files: Array<{name: string, text: string}>}}} PlayMessage
  */
 
@@ -122,7 +122,7 @@ function addSubtitles(message, subtitles) {
  *   subtitles?: Array<{label: string, srt: string}>,
  *   qualities?: Array<{url: string, label: string, height: number}>,
  *   hls?: {files: Array<{name: string, text: string}>}, window?: string, newWindow?: boolean,
- *   paused?: boolean, queue?: boolean}}} MpvStream
+ *   queue?: boolean}}} MpvStream
  */
 
 /**
@@ -504,12 +504,9 @@ export class MpvBackend {
     if (!this.singleInstance) {
       message.newWindow = true;
     } else if (extras.newWindow) {
+      // Never the helper's paused one: it starts minimized, and mpv's Vulkan output cannot start in a window that
+      // has no size (mpv quits).
       message.newWindow = true;
-      if (extras.paused) {
-        // It waits minimized: the helper refuses a paused fullscreen one.
-        message.paused = true;
-        delete message.fullscreen;
-      }
     } else {
       if (extras.window) {
         message.window = extras.window;

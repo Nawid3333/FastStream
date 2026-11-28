@@ -1446,7 +1446,7 @@
         "message": "Afspelen in een nieuw venster"
     },
     "mpv_offer_window_detail": {
-        "message": "het wacht daar gepauzeerd; $1 speelt verder"
+        "message": "$1 speelt verder"
     },
     "mpv_offer_queue_title": {
         "message": "Aan wachtrij toevoegen"
