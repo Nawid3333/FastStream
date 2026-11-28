@@ -89,6 +89,11 @@ export class ClickSequence {
       if (detail === 2) return;
     }
     const options = this.getOptions();
+    if (detail === 1 && this.timer !== null && !this.singleDone) {
+      // Two single clicks to the system: the first one's waiting action comes now, not never.
+      this.stopTimer();
+      this.act(options.singleClickAction);
+    }
     clearTimeout(/** @type {ReturnType<typeof setTimeout>|undefined} */ (this.timer));
     if (options.doubleClickAction === ClickActions.NOTHING) {
       // No double click: each click is a single one, at once (two quick ones are two, not a double click that

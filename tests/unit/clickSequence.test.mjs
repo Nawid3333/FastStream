@@ -300,6 +300,32 @@ describe('a click that waits for a double click (clickWaitsForDouble)', () => {
     expect(acted).toEqual([ClickActions.PLAY_PAUSE, ClickActions.PLAY_PAUSE]);
   });
 
+  it('two single clicks to the system inside the wait still play or pause twice', () => {
+    // A long first press: the second press comes past the system's double-click time, its click within the wait.
+    const clicks = video(WAITS);
+    clicks.press(1);
+    vi.advanceTimersByTime(400);
+    clicks.click(1);
+    vi.advanceTimersByTime(200);
+    clicks.press(1);
+    vi.advanceTimersByTime(50);
+    clicks.click(1);
+    expect(acted).toEqual([ClickActions.PLAY_PAUSE]);
+    vi.advanceTimersByTime(ClickWindowMs);
+    expect(acted).toEqual([ClickActions.PLAY_PAUSE, ClickActions.PLAY_PAUSE]);
+  });
+
+  it('two single clicks to the system with a waiting fullscreen do it twice', () => {
+    const clicks = video({singleClickAction: ClickActions.FULLSCREEN, doubleClickAction: ClickActions.PLAY_PAUSE});
+    clicks.press(1);
+    clicks.click(1);
+    vi.advanceTimersByTime(200);
+    clicks.press(1);
+    clicks.click(1);
+    vi.advanceTimersByTime(ClickWindowMs);
+    expect(acted).toEqual([ClickActions.FULLSCREEN, ClickActions.FULLSCREEN]);
+  });
+
   it('waits for nothing where the double click does nothing', () => {
     const clicks = video({...WAITS, doubleClickAction: ClickActions.NOTHING});
     clicks.click(1);
