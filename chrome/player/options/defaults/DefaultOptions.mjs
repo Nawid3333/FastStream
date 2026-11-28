@@ -59,6 +59,7 @@ export const DefaultOptions = {
   seekStepSize: DEFAULT_SEEK_STEP_SIZE,
   singleClickAction: ClickActions.PLAY_PAUSE,
   doubleClickAction: ClickActions.FULLSCREEN,
+  clickWaitsForDouble: false,
   visChangeAction: VisChangeActions.NOTHING,
   miniSize: 0.25,
   miniPos: MiniplayerPositions.BOTTOM_RIGHT,

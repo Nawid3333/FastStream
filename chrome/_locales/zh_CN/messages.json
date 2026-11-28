@@ -1016,6 +1016,12 @@
     "options_general_dblclickaction": {
         "message": "双击操作"
     },
+    "options_general_clickwait": {
+        "message": "单击等待双击"
+    },
+    "options_general_clickwait_desc": {
+        "message": "单击会在 0.3 秒后播放或暂停，双击则不会改变播放状态。未勾选：立即执行；此时双击会短暂暂停或播放。"
+    },
     "options_general_clickaction_nothing": {
         "message": "不执行任何操作"
     },

@@ -1016,6 +1016,12 @@
     "options_general_dblclickaction": {
         "message": "ダブルクリック時のアクション"
     },
+    "options_general_clickwait": {
+        "message": "クリックはダブルクリックを待つ"
+    },
+    "options_general_clickwait_desc": {
+        "message": "クリックは0.3秒後に再生または一時停止し、ダブルクリックでは再生状態を変えません。オフの場合: すぐに実行され、ダブルクリックすると一瞬だけ一時停止または再生します。"
+    },
     "options_general_clickaction_nothing": {
         "message": "何もしない"
     },
