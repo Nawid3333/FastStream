@@ -1016,12 +1016,6 @@
     "options_general_dblclickaction": {
         "message": "Azione clic doppio"
     },
-    "options_general_clickwait": {
-        "message": "Un clic attende un clic doppio"
-    },
-    "options_general_clickwait_desc": {
-        "message": "Un clic avvia o mette in pausa 0,3 s dopo, e un clic doppio lascia invariata la riproduzione. Non selezionato: subito; un clic doppio mette quindi brevemente in pausa o avvia la riproduzione."
-    },
     "options_general_clickaction_nothing": {
         "message": "Non fare nulla"
     },

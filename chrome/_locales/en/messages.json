@@ -1016,12 +1016,6 @@
     "options_general_dblclickaction": {
         "message": "Double click action"
     },
-    "options_general_clickwait": {
-        "message": "A click waits for a double click"
-    },
-    "options_general_clickwait_desc": {
-        "message": "A click plays or pauses 0.3 s later, and a double click leaves playback alone. Unticked: at once; a double click then briefly pauses or plays."
-    },
     "options_general_clickaction_nothing": {
         "message": "Do nothing"
     },

@@ -1,8 +1,8 @@
 // @ts-check
 import {ClickActions} from '../options/defaults/ClickActions.mjs';
 
-// How long a single click whose action is not play or pause waits for a second one; and the most two clicks
-// without a pointer (no click count of the browser's) may be apart to be a double click.
+// How long a single click waits for a second one; and the most two clicks without a pointer (no click count of
+// the browser's) may be apart to be a double click.
 export const ClickWindowMs = 300;
 // The longest a click counted by the browser may come after its row's last one (Windows allows a double-click
 // time up to 900 ms): a later one starts no undo of an older row.
@@ -13,7 +13,6 @@ const RowGapMs = 1000;
  * @typedef {Object} ClickOptions
  * @property {string} singleClickAction
  * @property {string} doubleClickAction
- * @property {boolean} [clickWaitsForDouble] - A click's play or pause waits for a double click too.
  */
 /**
  * The clicks on the video: a single and a double click, each with its action (the options' singleClickAction,
@@ -23,12 +22,10 @@ const RowGapMs = 1000;
  * (Windows: 500 ms, GTK: 400 ms). A click without one (no pointer) is counted with ClickWindowMs.
  *
  * The double click acts on its second press, as the system's own does (Windows sends a double click on the second
- * button-down), not on the release a click event waits for. A single click's play or pause comes at once; the
- * double click then plays or pauses back, as YouTube does, a short pause or a short burst of sound. Other
- * single-click actions (fullscreen, picture-in-picture, hiding the player) wait ClickWindowMs for a second click:
- * done at once and undone by it, they flickered. With clickWaitsForDouble the play or pause waits too, and a double
- * click leaves playback as it was; one slower than the wait, still a double click to the system, plays or pauses
- * back. Nothing waits where the double click does nothing.
+ * button-down), not on the release a click event waits for. A single click's action waits ClickWindowMs for a
+ * second click: done at once and undone by the double click, a play or pause gave a short pause or a short burst of
+ * sound, a fullscreen flickered. A double click slower than the wait, still one to the system, plays or pauses back.
+ * Nothing waits where the double click does nothing.
  */
 export class ClickSequence {
   /**
@@ -45,7 +42,7 @@ export class ClickSequence {
     this.count = 0;
     /** @type {?ReturnType<typeof setTimeout>} */
     this.timer = null;
-    // The single click's play or pause was done at once (on the first click of this row).
+    // The row's single click played or paused (its wait ran out): its double click plays or pauses back.
     this.singleDone = false;
     // When the row's last click came (Date.now).
     this.lastAt = -Infinity;
@@ -89,7 +86,7 @@ export class ClickSequence {
       if (detail === 2) return;
     }
     const options = this.getOptions();
-    if (detail === 1 && this.timer !== null && !this.singleDone) {
+    if (detail === 1 && this.timer !== null) {
       // Two single clicks to the system: the first one's waiting action comes now, not never.
       this.stopTimer();
       this.act(options.singleClickAction);
@@ -116,15 +113,11 @@ export class ClickSequence {
       this.double(options);
       return;
     }
-    const playPause = options.singleClickAction === ClickActions.PLAY_PAUSE;
-    this.singleDone = playPause && !options.clickWaitsForDouble;
-    if (this.singleDone) this.act(options.singleClickAction);
-    // Runs for a done play or pause too: a second click without a pointer is counted while it does.
+    this.singleDone = false;
     this.timer = setTimeout(() => {
       this.timer = null;
-      if (this.singleDone) return;
       this.act(options.singleClickAction);
-      this.singleDone = playPause;
+      this.singleDone = options.singleClickAction === ClickActions.PLAY_PAUSE;
     }, ClickWindowMs);
   }
 

@@ -3,7 +3,7 @@ import {ClickSequence, ClickWindowMs} from '../../chrome/player/ui/ClickSequence
 import {ClickActions} from '../../chrome/player/options/defaults/ClickActions.mjs';
 import {DefaultOptions} from '../../chrome/player/options/defaults/DefaultOptions.mjs';
 
-// A click on the video pauses at once, not after the double-click wait.
+// A click on the video waits for a double click before it plays or pauses: a double click leaves playback alone.
 
 let acted;
 beforeEach(() => {
@@ -20,9 +20,8 @@ afterEach(() => {
  * @return {ClickSequence}
  */
 function video(options = {}) {
-  const {singleClickAction, doubleClickAction, clickWaitsForDouble} = {...DefaultOptions, ...options};
-  return new ClickSequence(() => ({singleClickAction, doubleClickAction, clickWaitsForDouble}),
-      (action) => acted.push(action));
+  const {singleClickAction, doubleClickAction} = {...DefaultOptions, ...options};
+  return new ClickSequence(() => ({singleClickAction, doubleClickAction}), (action) => acted.push(action));
 }
 
 /**
@@ -41,27 +40,30 @@ function clickRow(clicks, n, apartMs = 100) {
 const PAUSE_BACK_FULLSCREEN = [ClickActions.PLAY_PAUSE, ClickActions.PLAY_PAUSE, ClickActions.FULLSCREEN];
 
 describe('a click on the video', () => {
-  it('plays or pauses at once, as the Space key does', () => {
+  it('plays or pauses once the double-click wait is over', () => {
     const clicks = video();
     clicks.click();
+    vi.advanceTimersByTime(ClickWindowMs - 1);
+    expect(acted).toEqual([]);
+    vi.advanceTimersByTime(1);
     expect(acted).toEqual([ClickActions.PLAY_PAUSE]);
-    vi.advanceTimersByTime(ClickWindowMs + 50);
+    vi.advanceTimersByTime(ClickWindowMs);
     expect(acted).toEqual([ClickActions.PLAY_PAUSE]);
   });
 
-  it('two in a row: the pause goes back and the double click\'s fullscreen comes at once', () => {
+  it('two in a row: the double click\'s fullscreen at once, and no play or pause', () => {
     const clicks = video();
     clickRow(clicks, 2);
-    expect(acted).toEqual(PAUSE_BACK_FULLSCREEN);
+    expect(acted).toEqual([ClickActions.FULLSCREEN]);
     vi.advanceTimersByTime(ClickWindowMs);
-    expect(acted).toEqual(PAUSE_BACK_FULLSCREEN);
+    expect(acted).toEqual([ClickActions.FULLSCREEN]);
   });
 
   it('without a pointer, a third quick click starts the next row', () => {
     const clicks = video();
     clickRow(clicks, 3);
     vi.advanceTimersByTime(ClickWindowMs);
-    expect(acted).toEqual([...PAUSE_BACK_FULLSCREEN, ClickActions.PLAY_PAUSE]);
+    expect(acted).toEqual([ClickActions.FULLSCREEN, ClickActions.PLAY_PAUSE]);
   });
 
   it('two clicks further apart than a double click are two pauses', () => {
@@ -138,21 +140,21 @@ describe('a click row as the browser counts it', () => {
     }
   }
 
-  it('does the double click on its second press, before the button is let go', () => {
+  it('does the double click on its second press, before the button is let go, and leaves playback alone', () => {
     const clicks = video();
     clicks.press(1);
     clicks.click(1);
-    expect(acted).toEqual([ClickActions.PLAY_PAUSE]);
+    expect(acted).toEqual([]);
     vi.advanceTimersByTime(100);
     clicks.press(2);
-    expect(acted).toEqual(PAUSE_BACK_FULLSCREEN);
+    expect(acted).toEqual([ClickActions.FULLSCREEN]);
     vi.advanceTimersByTime(80);
     clicks.click(2);
     vi.advanceTimersByTime(ClickWindowMs);
-    expect(acted).toEqual(PAUSE_BACK_FULLSCREEN);
+    expect(acted).toEqual([ClickActions.FULLSCREEN]);
   });
 
-  it('takes two clicks 450 ms apart for the double click the system made of them', () => {
+  it('takes two clicks 450 ms apart for the double click the system made of them: past the wait, it plays or pauses back', () => {
     const clicks = video();
     browserRow(clicks, 2, 450);
     vi.advanceTimersByTime(ClickWindowMs);
@@ -163,7 +165,7 @@ describe('a click row as the browser counts it', () => {
     const clicks = video();
     browserRow(clicks, 4, 100);
     vi.advanceTimersByTime(ClickWindowMs);
-    expect(acted).toEqual(PAUSE_BACK_FULLSCREEN);
+    expect(acted).toEqual([ClickActions.FULLSCREEN]);
   });
 
   it('does the double click on its click where its press was not seen', () => {
@@ -171,7 +173,7 @@ describe('a click row as the browser counts it', () => {
     clicks.click(1);
     vi.advanceTimersByTime(100);
     clicks.click(2);
-    expect(acted).toEqual(PAUSE_BACK_FULLSCREEN);
+    expect(acted).toEqual([ClickActions.FULLSCREEN]);
   });
 
   it('a press cancels a waiting single click\'s action', () => {
@@ -234,75 +236,13 @@ describe('a click row as the browser counts it', () => {
     vi.advanceTimersByTime(3000);
     acted = [];
     browserRow(clicks, 2, 100);
-    expect(acted).toEqual(PAUSE_BACK_FULLSCREEN);
-  });
-});
-
-describe('a click that waits for a double click (clickWaitsForDouble)', () => {
-  const WAITS = {clickWaitsForDouble: true};
-
-  it('is off by default: a click plays or pauses at once', () => {
-    expect(DefaultOptions.clickWaitsForDouble).toBe(false);
-  });
-
-  it('plays or pauses once the double-click wait is over', () => {
-    const clicks = video(WAITS);
-    clicks.press(1);
-    clicks.click(1);
-    vi.advanceTimersByTime(ClickWindowMs - 1);
-    expect(acted).toEqual([]);
-    vi.advanceTimersByTime(1);
-    expect(acted).toEqual([ClickActions.PLAY_PAUSE]);
-  });
-
-  it('a double click goes fullscreen on its second press and leaves playback alone', () => {
-    const clicks = video(WAITS);
-    clicks.press(1);
-    clicks.click(1);
-    vi.advanceTimersByTime(150);
-    clicks.press(2);
-    expect(acted).toEqual([ClickActions.FULLSCREEN]);
-    vi.advanceTimersByTime(80);
-    clicks.click(2);
     vi.advanceTimersByTime(ClickWindowMs);
     expect(acted).toEqual([ClickActions.FULLSCREEN]);
-  });
-
-  it('a double click slower than the wait, still one to the system, plays or pauses back', () => {
-    const clicks = video(WAITS);
-    clicks.press(1);
-    vi.advanceTimersByTime(80);
-    clicks.click(1);
-    vi.advanceTimersByTime(ClickWindowMs + 70);
-    expect(acted).toEqual([ClickActions.PLAY_PAUSE]);
-    clicks.press(2);
-    vi.advanceTimersByTime(80);
-    clicks.click(2);
-    vi.advanceTimersByTime(ClickWindowMs);
-    expect(acted).toEqual(PAUSE_BACK_FULLSCREEN);
-  });
-
-  it('without a pointer, two quick clicks are the double click alone', () => {
-    const clicks = video(WAITS);
-    clickRow(clicks, 2);
-    vi.advanceTimersByTime(ClickWindowMs);
-    expect(acted).toEqual([ClickActions.FULLSCREEN]);
-  });
-
-  it('two single clicks wait each, and each plays or pauses', () => {
-    const clicks = video(WAITS);
-    clicks.press(1);
-    clicks.click(1);
-    vi.advanceTimersByTime(1200);
-    clicks.press(1);
-    clicks.click(1);
-    vi.advanceTimersByTime(ClickWindowMs);
-    expect(acted).toEqual([ClickActions.PLAY_PAUSE, ClickActions.PLAY_PAUSE]);
   });
 
   it('two single clicks to the system inside the wait still play or pause twice', () => {
     // A long first press: the second press comes past the system's double-click time, its click within the wait.
-    const clicks = video(WAITS);
+    const clicks = video();
     clicks.press(1);
     vi.advanceTimersByTime(400);
     clicks.click(1);
@@ -324,11 +264,5 @@ describe('a click that waits for a double click (clickWaitsForDouble)', () => {
     clicks.click(1);
     vi.advanceTimersByTime(ClickWindowMs);
     expect(acted).toEqual([ClickActions.FULLSCREEN, ClickActions.FULLSCREEN]);
-  });
-
-  it('waits for nothing where the double click does nothing', () => {
-    const clicks = video({...WAITS, doubleClickAction: ClickActions.NOTHING});
-    clicks.click(1);
-    expect(acted).toEqual([ClickActions.PLAY_PAUSE]);
   });
 });

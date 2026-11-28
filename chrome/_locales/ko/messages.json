@@ -1016,12 +1016,6 @@
     "options_general_dblclickaction": {
         "message": "더블 클릭 동작"
     },
-    "options_general_clickwait": {
-        "message": "클릭 시 더블 클릭을 기다림"
-    },
-    "options_general_clickwait_desc": {
-        "message": "클릭하면 0.3초 후에 재생되거나 일시정지되고, 더블 클릭하면 재생 상태를 그대로 둡니다. 선택을 해제하면 즉시 실행되며, 더블 클릭하면 잠시 일시정지되거나 재생됩니다."
-    },
     "options_general_clickaction_nothing": {
         "message": "아무 작업도 하지 않음"
     },
