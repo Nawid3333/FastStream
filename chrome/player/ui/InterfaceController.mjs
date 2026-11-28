@@ -486,7 +486,7 @@ export class InterfaceController {
     });
 
     // A single and a double click on the video, each with its action (ClickSequence: a single
-    // click's play or pause at once, a double click on its second press).
+    // click waits for a double click, which comes on its second press).
     const clicks = new ClickSequence(() => this.client.options, (clickAction) => {
       switch (clickAction) {
         case ClickActions.FULLSCREEN:

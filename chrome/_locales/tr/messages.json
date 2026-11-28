@@ -1016,12 +1016,6 @@
     "options_general_dblclickaction": {
         "message": "Çift tıklama eylemi"
     },
-    "options_general_clickwait": {
-        "message": "Bir tıklama çift tıklamayı bekler"
-    },
-    "options_general_clickwait_desc": {
-        "message": "Bir tıklama 0,3 sn sonra oynatır veya duraklatır, çift tıklama ise oynatmayı değiştirmez. İşaretsiz: hemen; çift tıklama o zaman kısa süreliğine duraklatır veya oynatır."
-    },
     "options_general_clickaction_nothing": {
         "message": "Hiçbir şey yapma"
     },

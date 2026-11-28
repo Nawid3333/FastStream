@@ -1016,12 +1016,6 @@
     "options_general_dblclickaction": {
         "message": "Doppelklick-Aktion"
     },
-    "options_general_clickwait": {
-        "message": "Ein Klick wartet auf einen Doppelklick"
-    },
-    "options_general_clickwait_desc": {
-        "message": "Ein Klick startet oder pausiert 0,3 s später, und ein Doppelklick lässt die Wiedergabe unverändert. Ohne Haken: sofort; ein Doppelklick pausiert oder startet dann kurz."
-    },
     "options_general_clickaction_nothing": {
         "message": "Nichts tun"
     },

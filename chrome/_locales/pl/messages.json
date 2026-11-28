@@ -1016,12 +1016,6 @@
     "options_general_dblclickaction": {
         "message": "Akcja przy podwójnym kliknięciu"
     },
-    "options_general_clickwait": {
-        "message": "Kliknięcie czeka na podwójne kliknięcie"
-    },
-    "options_general_clickwait_desc": {
-        "message": "Kliknięcie odtwarza lub wstrzymuje 0,3 s później, a podwójne kliknięcie nie zmienia odtwarzania. Odznaczone: od razu; podwójne kliknięcie powoduje wtedy krótkie wstrzymanie lub wznowienie odtwarzania."
-    },
     "options_general_clickaction_nothing": {
         "message": "Nic nie rób"
     },

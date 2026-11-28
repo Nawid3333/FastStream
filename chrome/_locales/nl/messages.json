@@ -1016,12 +1016,6 @@
     "options_general_dblclickaction": {
         "message": "Actie bij dubbelklik"
     },
-    "options_general_clickwait": {
-        "message": "Een klik wacht op een dubbelklik"
-    },
-    "options_general_clickwait_desc": {
-        "message": "Een klik speelt of pauzeert 0,3 s later, en een dubbelklik laat het afspelen ongemoeid. Uitgevinkt: meteen; een dubbelklik pauzeert of speelt dan even."
-    },
     "options_general_clickaction_nothing": {
         "message": "Niets doen"
     },

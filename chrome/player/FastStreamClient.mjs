@@ -131,7 +131,6 @@ const AutoNextTries = 5;
  * @property {number} autoplayCountdown - Seconds.
  * @property {string} singleClickAction - A ClickActions value.
  * @property {string} doubleClickAction - A ClickActions value.
- * @property {boolean} [clickWaitsForDouble]
  * @property {string} visChangeAction - A VisChangeActions value.
  * @property {number} miniSize
  * @property {string} miniPos - A MiniplayerPositions value.
@@ -475,7 +474,6 @@ export class FastStreamClient extends EventEmitter {
     this.options.seekStepSize = options.seekStepSize;
     this.options.singleClickAction = options.singleClickAction;
     this.options.doubleClickAction = options.doubleClickAction;
-    this.options.clickWaitsForDouble = !!options.clickWaitsForDouble;
     this.options.visChangeAction = options.visChangeAction;
     this.options.miniSize = options.miniSize;
     this.options.miniPos = options.miniPos;

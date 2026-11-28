@@ -44,8 +44,6 @@ const mpvTestButton = /** @type {HTMLButtonElement} */ (document.getElementById(
 const mpvTestResult = /** @type {HTMLElement} */ (document.getElementById('mpvtestresult'));
 const autoSub = /** @type {HTMLInputElement} */ (document.getElementById('autosub'));
 const cycleSubs = /** @type {HTMLInputElement} */ (document.getElementById('cyclesubs'));
-const clickWait = /** @type {HTMLInputElement} */ (document.getElementById('clickwait'));
-const clickWaitRow = /** @type {HTMLElement} */ (document.getElementById('clickwaitrow'));
 const loadAhead = /** @type {HTMLSelectElement} */ (document.getElementById('loadahead'));
 const maxSize = /** @type {HTMLSelectElement} */ (document.getElementById('maxsize'));
 const maxSizeRow = /** @type {HTMLElement} */ (document.getElementById('maxsizerow'));
@@ -199,8 +197,6 @@ async function loadOptions(newOptions) {
   lowerOnDroppedFrames.checked = Options.lowerOnDroppedFrames !== false;
   autoSub.checked = !!Options.autoEnableBestSubtitles;
   cycleSubs.checked = !!Options.cycleSubtitles;
-  clickWait.checked = !!Options.clickWaitsForDouble;
-  showClickWait();
   autoplayCountdown.value = /** @type {string} */ (/** @type {unknown} */ (Options.autoplayCountdown));
   showDownload();
   showStorage();
@@ -304,22 +300,13 @@ function setSelectMenuValue(container, value) {
   select.value = value;
 }
 
-/** The click's wait for a double click, greyed where nothing would wait: a click that does not play or pause, no double click. */
-function showClickWait() {
-  const waits = Options.singleClickAction === ClickActions.PLAY_PAUSE && Options.doubleClickAction !== ClickActions.NOTHING;
-  clickWait.disabled = !waits;
-  clickWaitRow.classList.toggle('disabled', !waits);
-}
-
 createSelectMenu(clickAction, Object.values(ClickActions), Options.singleClickAction, 'options_general_clickaction', (e) => {
   Options.singleClickAction = e.target.value;
-  showClickWait();
   optionChanged();
 });
 
 createSelectMenu(dblclickAction, Object.values(ClickActions), Options.doubleClickAction, 'options_general_clickaction', (e) => {
   Options.doubleClickAction = e.target.value;
-  showClickWait();
   optionChanged();
 });
 
@@ -558,11 +545,6 @@ autoSub.addEventListener('change', () => {
 
 cycleSubs.addEventListener('change', () => {
   Options.cycleSubtitles = cycleSubs.checked;
-  optionChanged();
-});
-
-clickWait.addEventListener('change', () => {
-  Options.clickWaitsForDouble = clickWait.checked;
   optionChanged();
 });
 

@@ -624,8 +624,8 @@ describe('Player controls', function() {
     expect(pausedAgain.calls).toBeLessThan(5);
   });
 
-  it('pauses on a click at once, as the Space key does, and a double click plays on', async function() {
-    // a click pauses after the double-click wait, Space at once (ClickSequence)
+  it('pauses on a click at once where the double click does nothing, and two clicks there play on', async function() {
+    // Nothing waits for a double click that does nothing (ClickSequence).
     await openEmptyPlayer();
     await addSource(mp4Url());
     await waitForPicture();
@@ -720,13 +720,13 @@ describe('Player controls', function() {
     await settle(() => browser.execute(() => !document.fullscreenElement), (value) => value, 3000);
   });
 
-  it('with a click that waits for a double click: fullscreen without a pause, a click pauses after the wait', async function() {
+  it('waits for a double click: fullscreen without a pause, a click pauses after the wait', async function() {
     await openEmptyPlayer();
     await addSource(mp4Url());
     await waitForPicture();
     await browser.execute(() => {
       Object.assign(window.fastStream.options,
-          {singleClickAction: 'playpause', doubleClickAction: 'fullscreen', clickWaitsForDouble: true});
+          {singleClickAction: 'playpause', doubleClickAction: 'fullscreen'});
       window.fastStream.play();
     });
     await settle(() => browser.execute(() => window.fastStream.player.getVideo().paused), (value) => value === false);
@@ -754,7 +754,7 @@ describe('Player controls', function() {
     await browser.pause(800);
     await browser.action('pointer').move({origin: container}).down().up().perform();
     const times = await settle(() => browser.execute(() => window.__waitTimes), (t) => t.pauses === 1, 3000);
-    console.log('      click to pause, waiting for a double click:', Math.round(times.pause - times.click), 'ms');
+    console.log('      click to pause:', Math.round(times.pause - times.click), 'ms');
     expect(times.pause - times.click).toBeGreaterThanOrEqual(250);
     expect(times.pause - times.click).toBeLessThan(800);
   });
