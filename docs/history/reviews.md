@@ -1598,3 +1598,15 @@ cleared, or FastStream off and on while the page played it). Rejected:
 Its pass over the fixes measured in Firefox (a small video not asked about, the quality row pressed
 at once, the faster waits, the page's video moved with its file, a teaser no word on its hoster):
 no findings.
+
+## DeepSeek's review of the big play button's double click (#855, 2026-11-29)
+
+deepseek-v4.1-flash read the diff, `ClickSequence.mjs` and the click handlers of
+`InterfaceController.mjs`. One finding, rejected:
+
+- **"A third click on the still-visible big play button is dropped."** True for a third click in
+  the same row (`detail` 3, inside the system's double-click time and distance): a triple click.
+  A third click in a row does nothing anywhere on the video since #860 (the owner: no triple
+  click), and the button is now one more place on the video. The click that starts the video
+  after a double click to fullscreen comes later, or elsewhere (fullscreen moves the button),
+  and is a new row's single click: it plays after the wait.

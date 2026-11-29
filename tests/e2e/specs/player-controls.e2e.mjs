@@ -758,6 +758,71 @@ describe('Player controls', function() {
     expect(times.pause - times.click).toBeGreaterThanOrEqual(250);
     expect(times.pause - times.click).toBeLessThan(800);
   });
+
+  it('leaves a video that has not started paused on a double click, on the big play button and beside it', async function() {
+    // A click while the big play button showed played at once, and the double click went fullscreen with it playing.
+    await openEmptyPlayer();
+    await addSource(mp4Url());
+    await waitForPicture();
+    await browser.execute(() => {
+      Object.assign(window.fastStream.options, {singleClickAction: 'playpause', doubleClickAction: 'fullscreen'});
+      const seen = window.__bigPlay = {plays: 0, pressed: []};
+      window.fastStream.player.getVideo().addEventListener('play', () => seen.plays++);
+      document.addEventListener('mousedown', (e) => seen.pressed.push(
+          e.target.closest('.fluid_control_playpause_big_circle') ? 'button' :
+          e.target.closest('.video-container') ? 'video' : e.target.className), true);
+    });
+    const circle = await browser.$('.mainplayer .fluid_control_playpause_big_circle');
+    const container = await browser.$('.mainplayer .video-container');
+    for (const [where, origin, x] of [['button', circle, 0], ['video', container, -150]]) {
+      await browser.action('pointer').move({origin, x, y: 0}).down().up().pause(120).down().up().perform();
+      await settle(() => browser.execute(() => !!document.fullscreenElement), (value) => value, 3000);
+      await browser.pause(600);
+      const state = await browser.execute(() => ({fullscreen: !!document.fullscreenElement,
+        paused: window.fastStream.player.getVideo().paused, plays: window.__bigPlay.plays,
+        bigButton: window.fastStream.interfaceController.isBigPlayButtonVisible(),
+        pressed: window.__bigPlay.pressed.splice(0)}));
+      expect(state).toEqual({fullscreen: true, paused: true, plays: 0, bigButton: true, pressed: [where, where]});
+      await browser.execute(() => document.exitFullscreen());
+      await settle(() => browser.execute(() => !document.fullscreenElement), (value) => value, 3000);
+      await browser.pause(400);
+    }
+  });
+
+  it('starts a video that has not started on a click on the big play button after the double-click wait, at once from the keyboard', async function() {
+    for (const by of ['click', 'Enter']) {
+      await openEmptyPlayer();
+      await addSource(mp4Url());
+      await waitForPicture();
+      await browser.execute(() => {
+        Object.assign(window.fastStream.options, {singleClickAction: 'playpause', doubleClickAction: 'fullscreen'});
+        const times = window.__startTimes = {};
+        const circle = document.querySelector('.mainplayer .fluid_control_playpause_big_circle');
+        circle.addEventListener('click', () => times.press ??= performance.now(), true);
+        circle.addEventListener('keydown', () => times.press ??= performance.now(), true);
+        window.fastStream.player.getVideo().addEventListener('play', () => times.play ??= performance.now());
+      });
+      const circle = await browser.$('.mainplayer .fluid_control_playpause_big_circle');
+      if (by === 'click') {
+        await browser.action('pointer').move({origin: circle}).down().up().perform();
+      } else {
+        await browser.execute(() => document.querySelector('.mainplayer .fluid_control_playpause_big_circle').focus());
+        await browser.keys('Enter');
+      }
+      const times = await settle(() => browser.execute(() => window.__startTimes), (t) => t.play !== undefined, 3000);
+      console.log(`      ${by} to play:`, Math.round(times.play - times.press), 'ms');
+      expect(times.press).toBeDefined();
+      if (by === 'click') {
+        expect(times.play - times.press).toBeGreaterThanOrEqual(250);
+        expect(times.play - times.press).toBeLessThan(800);
+      } else {
+        expect(times.play - times.press).toBeLessThan(200);
+      }
+      const after = await settle(() => browser.execute(() => ({paused: window.fastStream.player.getVideo().paused,
+        bigButton: window.fastStream.interfaceController.isBigPlayButtonVisible()})), (value) => !value.bigButton, 3000);
+      expect({by, ...after}).toEqual({by, paused: false, bigButton: false});
+    }
+  });
 });
 
 // The hide is decided again on each check, not from flags read once when its timer fired.

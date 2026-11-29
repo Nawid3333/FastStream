@@ -161,6 +161,23 @@ describe('a click row as the browser counts it', () => {
     expect(acted).toEqual(PAUSE_BACK_FULLSCREEN);
   });
 
+  it('plays or pauses back what its single click did, though the single click\'s action is another one now', () => {
+    // The big play button makes a single click a play; the play hides it before the double click's second press.
+    let single = ClickActions.PLAY_PAUSE;
+    const clicks = new ClickSequence(() => ({singleClickAction: single, doubleClickAction: ClickActions.FULLSCREEN}),
+        (action) => acted.push(action));
+    clicks.press(1);
+    clicks.click(1);
+    vi.advanceTimersByTime(ClickWindowMs);
+    expect(acted).toEqual([ClickActions.PLAY_PAUSE]);
+    single = ClickActions.HIDE_CONTROLS;
+    vi.advanceTimersByTime(100);
+    clicks.press(2);
+    clicks.click(2);
+    vi.advanceTimersByTime(ClickWindowMs);
+    expect(acted).toEqual(PAUSE_BACK_FULLSCREEN);
+  });
+
   it('a third click and a fourth do nothing', () => {
     const clicks = video();
     browserRow(clicks, 4, 100);
