@@ -415,12 +415,7 @@ export class InterfaceController {
     DOMElements.playPauseButton.addEventListener('click', this.playPauseToggle.bind(this));
     WebUtils.setupTabIndex(DOMElements.playPauseButton);
 
-    DOMElements.playPauseButtonBigCircle.addEventListener('click', (e) => {
-      this.hideControlBarOnAction();
-      this.playPauseToggle();
-      e.stopPropagation();
-    });
-    // Tab skipped it: a role="button" with no tabindex.
+    // Its clicks are set up with the video's (ClickSequence). Tab skipped it: a role="button" with no tabindex.
     WebUtils.setupTabIndex(DOMElements.playPauseButtonBigCircle);
 
     DOMElements.fullscreen.addEventListener('click', (e)=>{
@@ -486,8 +481,12 @@ export class InterfaceController {
     });
 
     // A single and a double click on the video, each with its action (ClickSequence: a single
-    // click waits for a double click, which comes on its second press).
-    const clicks = new ClickSequence(() => this.client.options, (clickAction) => {
+    // click waits for a double click, which comes on its second press). While the big play
+    // button shows, a single click plays, on the button or beside it, and a double click
+    // leaves the video paused.
+    const clicks = new ClickSequence(() => (this.isBigPlayButtonVisible() ?
+      {singleClickAction: ClickActions.PLAY_PAUSE, doubleClickAction: this.client.options.doubleClickAction} :
+      this.client.options), (clickAction) => {
       switch (clickAction) {
         case ClickActions.FULLSCREEN:
           this.fullscreenToggle();
@@ -574,17 +573,22 @@ export class InterfaceController {
         return;
       }
 
-      if (this.isBigPlayButtonVisible()) {
-        clicks.consumed(e.detail);
-        this.playPauseToggle();
-        return;
-      }
-
       clicks.click(e.detail);
     });
     DOMElements.videoContainer.addEventListener('mousedown', (e) => {
-      // A click while the big play button shows only plays or pauses.
-      if (e.button === 0 && !this.isBigPlayButtonVisible()) clicks.press(e.detail);
+      if (e.button === 0) clicks.press(e.detail);
+    });
+    DOMElements.playPauseButtonBigCircle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      // Enter or Space (WebUtils.setupKeyPress: no click count) has no double click to wait for.
+      if (e.detail > 0) {
+        clicks.click(e.detail);
+      } else {
+        this.playPauseToggle();
+      }
+    });
+    DOMElements.playPauseButtonBigCircle.addEventListener('mousedown', (e) => {
+      if (e.button === 0) clicks.press(e.detail);
     });
     DOMElements.hideButton.addEventListener('click', () => {
       DOMElements.hideButton.blur();

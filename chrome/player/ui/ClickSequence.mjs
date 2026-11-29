@@ -127,7 +127,9 @@ export class ClickSequence {
    */
   double(options) {
     this.stopTimer();
-    if (this.singleDone && options.singleClickAction === ClickActions.PLAY_PAUSE) this.act(ClickActions.PLAY_PAUSE);
+    // What the single click did, not what the options say now: a click that started the video from the big play
+    // button made it a play, and that button is gone by the second press.
+    if (this.singleDone) this.act(ClickActions.PLAY_PAUSE);
     this.singleDone = false;
     this.act(options.doubleClickAction);
   }

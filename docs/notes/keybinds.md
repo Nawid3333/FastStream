@@ -304,3 +304,16 @@ The pure logic is in `chrome/player/options/KeybindUtils.mjs` (no DOM, so Node c
   double click 120 ms apart went fullscreen with no pause event; a single click paused 301-302 ms
   after the click (1 ms before). `clickSequence.test.mjs`, `player-controls.e2e.mjs` ("waits
   for a double click").
+- **The big play button waits as well** (2026-11-29, issue #855 again). Before a video's first
+  play, a click on the big play button, or on the video around it, played at once; `play()`
+  hides the button, so the double click's second press went fullscreen with the video playing
+  (upstream plays at once there too). Now those clicks go through `ClickSequence` as well:
+  while the button shows, its `getOptions` gives a single click play/pause, whatever the
+  option says, and the double click its own action, so a double click goes fullscreen and the
+  video stays paused, and a single click plays after the wait. Enter or Space on the focused
+  button (a click with no count) plays at once. `double()` plays or pauses back what the single
+  click did (`singleDone`), not what the options say at the second press: by then the button is
+  gone. Measured (WebDriver, headless Firefox 161): before, a double click on the button gave
+  fullscreen, playing, one play event; now fullscreen, paused, no play event, on the button and
+  150 px beside it; a click played 301 ms after it, Enter 2 ms. `clickSequence.test.mjs`,
+  `player-controls.e2e.mjs` ("has not started").
