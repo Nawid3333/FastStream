@@ -350,13 +350,22 @@ describe('Every way back to a video', function() {
   if (CASES.some(([mode]) => mode === 'switch')) {
     it('another video in the page\'s frame, then the first again: the first\'s buffer was kept for it', async function() {
       segments = [];
-      /** @return {Promise<*>} What the player in the frame took back, once checked. */
-      const checkedBack = async () => {
+      /**
+       * What the player in the frame took back, once checked.
+       * @param {boolean} [counted] - And, found the same, once its files on the disk are counted: a lent buffer's are
+       *   moved only after its check (confirmLent), so `taken` grows after `checked` is set.
+       * @return {Promise<*>}
+       */
+      const checkedBack = async (counted = false) => {
         let tookBack = null;
         await browser.waitUntil(async () => {
           tookBack = (await playerState()).tookBack;
           return typeof tookBack?.checked === 'boolean';
         }, {timeout: 15000, interval: 300, timeoutMsg: 'nothing taken back was checked'});
+        if (counted && tookBack.checked) {
+          await browser.waitUntil(async () => (tookBack = (await playerState()).tookBack)?.taken > 0,
+              {timeout: 15000, interval: 300}).catch(() => {});
+        }
         return tookBack;
       };
       /** @param {string} name */
@@ -373,7 +382,7 @@ describe('Every way back to a video', function() {
       const other = await checkedBack();
       await frameTo('switch-a');
       const back = await playing('switch-a', 1);
-      const own = await checkedBack();
+      const own = await checkedBack(true);
       await browser.pause(2000);
       const again = [...placesFor(`t${back.load}`)].filter((place) => first.downloaded.has(place)).length;
       const state = await playerState();

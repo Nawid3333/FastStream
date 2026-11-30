@@ -1610,3 +1610,15 @@ deepseek-v4.1-flash read the diff, `ClickSequence.mjs` and the click handlers of
   click), and the button is now one more place on the video. The click that starts the video
   after a double click to fullscreen comes later, or elsewhere (fullscreen moves the button),
   and is a new row's single click: it plays after the wait.
+
+## DeepSeek's review of the closed tab's files (#879, 2026-11-30)
+
+deepseek-v4.1-flash read the diff and the whole new `opfs-worker.mjs`. One finding, accepted:
+
+- **"Waiting for the beat before the delete can lose the delete."** The first version of #882
+  awaited the beat in flight before `removeEntry(old, {recursive: true})`. A beat not yet holding
+  `_meta.json` would have let the delete through, and a closing page's worker may not live
+  through the wait: no delete sent at all, where before one was. Changed: the one-call delete is
+  sent at once as before; only when it is refused while a beat is in flight does the clear wait
+  for that beat and send the one-call delete again. The unit test checks both: the first try
+  goes out before the beat ends, and the second removes the directory, never file by file.
