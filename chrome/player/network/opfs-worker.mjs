@@ -147,10 +147,15 @@ async function clearStorage() {
   const oldDir = /** @type {FileSystemDirectoryHandle} */ (sessionDir);
   sessionName = newSessionName();
   clearing = true;
+  const removeDir = () => root.removeEntry(old, {recursive: true});
   try {
-    // A beat being written holds _meta.json: the directory would not go in one call.
-    await heartbeat;
-    await root.removeEntry(old, {recursive: true});
+    // Sent at once: a closing page's worker lives no longer, and Firefox finishes a delete already sent.
+    await removeDir().catch(async (e) => {
+      // A beat being written holds _meta.json: once it is done, the directory goes in one call.
+      if (!heartbeat) throw e;
+      await heartbeat;
+      await removeDir();
+    });
   } catch (e) {
     // A file held open (a save being written), or a prune took it: what can go, one at a time; the rest is pruned
     // once its heartbeat is stale.

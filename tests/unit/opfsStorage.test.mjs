@@ -485,8 +485,9 @@ describe('opfs-worker: clear', () => {
   });
 
   // many-tabs.e2e.mjs: now and then all of a closed tab's files stayed (#879). The heartbeat is no queued op: one
-  // being written holds _meta.json, and a directory holding it cannot go in one call.
-  it('waits for a heartbeat being written, so the directory still goes in one call', async () => {
+  // being written holds _meta.json, and a directory holding it cannot go in one call. The first try is still sent
+  // at once: a closing page's worker may not live through the beat.
+  it('deletes the directory at once, and in one call again once a heartbeat being written is done', async () => {
     vi.useFakeTimers();
     const root = new FakeDir();
     const manager = await startManager(root);
@@ -507,9 +508,11 @@ describe('opfs-worker: clear', () => {
       const cleared = manager.clearStorage();
       // A beat due meanwhile writes into no directory on its way out.
       await vi.advanceTimersByTimeAsync(5000);
+      expect(removed.mock.calls).toEqual([[oldName, {recursive: true}]]);
+      expect(old.gone).toBe(false);
       letGo();
       await cleared;
-      expect(removed.mock.calls).toEqual([[oldName, {recursive: true}]]);
+      expect(removed.mock.calls).toEqual([[oldName, {recursive: true}], [oldName, {recursive: true}]]);
       expect(old.gone).toBe(true);
       expect([...fsblob.children.keys()]).toEqual([manager.sessionName]);
       // And the beats go on, in the new directory.
