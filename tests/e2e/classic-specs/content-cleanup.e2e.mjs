@@ -358,6 +358,13 @@ async function tabMode() {
   }), tabId);
 }
 
+/** FastStream off for the site tab, as each case starts. With a player still up, Off reloads the page. */
+async function turnOff() {
+  if (siteHandle && (await siteTabId()) !== null && (await tabMode()) === 'on') {
+    await clickToolbar();
+  }
+}
+
 /**
  * Sends a message to the site tab's top frame, as the background does.
  * @param {Object} message
@@ -498,6 +505,8 @@ async function expectFromCache(backAt) {
  */
 async function untilCached(round) {
   for (let attempt = 1; ; attempt++) {
+    // A round that turned FastStream on left it on: the next one's toolbar click would turn it off (#879).
+    if (attempt > 1) await turnOff();
     const backAt = await round();
     const kept = await inPage(() => window.__kept === true);
     if (attempt > 1) noteRepeatedRound(attempt, kept);
@@ -681,11 +690,7 @@ describe('content.js around an in-page player', function() {
   });
 
   afterEach(async function() {
-    // The next case starts with FastStream off. With a player still up, Off reloads the
-    // page, which is fine here.
-    if (siteHandle && (await siteTabId()) !== null && (await tabMode()) === 'on') {
-      await clickToolbar();
-    }
+    await turnOff();
     // Tabs a case opened.
     for (const handle of await browser.getWindowHandles()) {
       if (handle !== extHandle && handle !== siteHandle) {
