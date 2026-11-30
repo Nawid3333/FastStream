@@ -16,7 +16,10 @@ let sessionDir = null;
 let sessionName = null;
 /** @type {ReturnType<typeof setInterval>|null} */
 let heartbeatInterval = null;
-let heartbeatInFlight = false;
+/** @type {Promise<void>|null} The beat being written: it holds _meta.json open. */
+let heartbeat = null;
+// A clear is deleting the session's directory: no beat starts in it.
+let clearing = false;
 
 // identifier -> {handle, offset}: a save keeps its sync access handle open across messages.
 const saveStreams = new Map();
@@ -83,10 +86,9 @@ async function init() {
   await writeHeartbeat();
   heartbeatInterval = setInterval(() => {
     // Not queued, so long writes cannot starve it past SessionPrune's STALE_MS: it touches no file another op does.
-    if (heartbeatInFlight) return;
-    heartbeatInFlight = true;
-    writeHeartbeat().catch(() => {}).finally(() => {
-      heartbeatInFlight = false;
+    if (heartbeat || clearing) return;
+    heartbeat = writeHeartbeat().catch(() => {}).finally(() => {
+      heartbeat = null;
     });
   }, HEARTBEAT_MS);
 }
@@ -144,11 +146,15 @@ async function clearStorage() {
   const old = /** @type {string} */ (sessionName);
   const oldDir = /** @type {FileSystemDirectoryHandle} */ (sessionDir);
   sessionName = newSessionName();
+  clearing = true;
   try {
+    // A beat being written holds _meta.json: the directory would not go in one call.
+    await heartbeat;
     await root.removeEntry(old, {recursive: true});
   } catch (e) {
-    // A file held open (a heartbeat or save being written), or a prune took it: what can go, one at a time; the
-    // rest is pruned once its heartbeat is stale.
+    // A file held open (a save being written), or a prune took it: what can go, one at a time; the rest is pruned
+    // once its heartbeat is stale.
+    console.warn('OPFS: the session directory did not go in one call', e);
     const names = [];
     try {
       for await (const name of oldDir.keys()) names.push(name);
@@ -157,7 +163,11 @@ async function clearStorage() {
     }
     await Promise.all(names.map((name) => oldDir.removeEntry(name).catch(() => {})));
   }
-  sessionDir = await root.getDirectoryHandle(sessionName, {create: true});
+  try {
+    sessionDir = await root.getDirectoryHandle(sessionName, {create: true});
+  } finally {
+    clearing = false;
+  }
   return sessionName;
 }
 

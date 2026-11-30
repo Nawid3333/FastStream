@@ -44,8 +44,15 @@ class FakeFile {
     this.isHeartbeat = name === '_meta.json';
     // Forced syncs to the disk (FileSystemSyncAccessHandle.flush).
     this.flushes = 0;
+    // Its open sync access handles: as Firefox's, a held file, and a directory holding one, cannot be removed.
+    this.held = 0;
+    /** @type {Promise<void>|null} A slow open: the handle is held from the start, given once this settles. */
+    this.gate = null;
   }
   async createSyncAccessHandle() {
+    this.held++;
+    if (this.gate) await this.gate;
+    let closed = false;
     return {
       // As Firefox's: what the disk did not take is left out of the count, not thrown.
       write: (data, {at = 0} = {}) => {
@@ -69,7 +76,10 @@ class FakeFile {
       flush: () => {
         this.flushes++;
       },
-      close: () => {},
+      close: () => {
+        if (!closed) this.held--;
+        closed = true;
+      },
     };
   }
   async getFile() {
@@ -108,10 +118,17 @@ class FakeDir {
     }
     return this.children.get(name);
   }
+  /** @return {boolean} Whether a file in it, at any depth, is held open. */
+  holds() {
+    return [...this.children.values()].some((child) => child instanceof FakeDir ? child.holds() : child.held > 0);
+  }
   async removeEntry(name) {
     this.check();
     checkName(name);
     const child = this.children.get(name);
+    if (child instanceof FakeDir ? child.holds() : child?.held > 0) {
+      throw new Error('NoModificationAllowedError: ' + name + ' is held open');
+    }
     if (!this.children.delete(name)) throw new Error('NotFoundError: ' + name);
     if (child instanceof FakeDir) child.gone = true;
   }
@@ -462,6 +479,44 @@ describe('opfs-worker: clear', () => {
       expect([...old.children.keys()]).toEqual([]);
       expect([...sessionOf(root, manager).children.keys()]).toEqual(['f0']);
     } finally {
+      vi.restoreAllMocks();
+      await manager.close();
+    }
+  });
+
+  // many-tabs.e2e.mjs: now and then all of a closed tab's files stayed (#879). The heartbeat is no queued op: one
+  // being written holds _meta.json, and a directory holding it cannot go in one call.
+  it('waits for a heartbeat being written, so the directory still goes in one call', async () => {
+    vi.useFakeTimers();
+    const root = new FakeDir();
+    const manager = await startManager(root);
+    try {
+      const fsblob = root.children.get('fsblob');
+      const oldName = manager.sessionName;
+      const old = sessionOf(root, manager);
+      for (let i = 0; i < 5; i++) old.children.set(`f${i}`, new FakeFile('video', `f${i}`));
+      const meta = old.children.get('_meta.json');
+      /** @type {() => void} */
+      let letGo = () => {};
+      meta.gate = new Promise((resolve) => {
+        letGo = resolve;
+      });
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(meta.held).toBe(1);
+      const removed = vi.spyOn(fsblob, 'removeEntry');
+      const cleared = manager.clearStorage();
+      // A beat due meanwhile writes into no directory on its way out.
+      await vi.advanceTimersByTimeAsync(5000);
+      letGo();
+      await cleared;
+      expect(removed.mock.calls).toEqual([[oldName, {recursive: true}]]);
+      expect(old.gone).toBe(true);
+      expect([...fsblob.children.keys()]).toEqual([manager.sessionName]);
+      // And the beats go on, in the new directory.
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(sessionOf(root, manager).children.has('_meta.json')).toBe(true);
+    } finally {
+      vi.useRealTimers();
       vi.restoreAllMocks();
       await manager.close();
     }
