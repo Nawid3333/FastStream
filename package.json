@@ -54,9 +54,9 @@
   "homepage": "https://github.com/Nawid3333/FastStream#readme",
   "devDependencies": {
     "@stylistic/eslint-plugin": "^6.0.1",
-    "@types/chrome": "^0.3.7",
-    "@types/node": "^26.6.6",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@types/chrome": "^0.3.8",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
     "@wdio/cli": "^10.2.0",
     "@wdio/globals": "^10.2.0",
     "@wdio/local-runner": "^10.2.0",
@@ -79,7 +79,7 @@
     "mp4box": "2.6.0",
     "sortablejs": "1.15.7",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.1",
+    "vitest": "^5.1.2",
     "web-ext": "^10.8.0",
     "webdriverio": "^10.2.0"
   }
