@@ -58,8 +58,14 @@ overrides:
   # majors bring no change either uses (the e2e suites find their specs, ESLint its configs,
   # with these), so each 13.x / 10.x request gets the fixed major. minimatch 3.x (ESLint 9,
   # web-ext's addons-linter) is not affected.
-  glob@13: ^14.0.2
+  glob@13: ^14.0.6
+  glob@14: ^14.0.6
   minimatch@10: ^11.0.1
+  # Dependabot #85 (critical, cross-spawn 7.0.0 - 7.0.x: command injection on Windows when
+  # spawning batch files, fixed in 7.1.0) and #84 (glob 13.0.5 - 14.0.5: `ignore` patterns lack
+  # the brace-expansion limit, fixed in 14.0.6). Both are devDependencies only: eslint, wdio,
+  # web-ext and addons-linter ask for ^7.0.x, WebdriverIO's @wdio/config and mocha for glob ^13 / ^14.
+  cross-spawn@7: ^7.1.0
 allowBuilds:
   geckodriver: true
   esbuild: true
