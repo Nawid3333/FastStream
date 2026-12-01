@@ -60,7 +60,12 @@ overrides:
   # web-ext's addons-linter) is not affected.
   glob@13: ^14.0.6
   glob@14: ^14.0.6
-  minimatch@10: ^11.0.1
+  minimatch@10: ^11.0.8
+  # Dependabot #87 (high, minimatch 11.0.0 - 11.0.6: quadratic compile time for long wildcard
+  # patterns) and #86 (medium, 11.0.3 - 11.0.7: the pattern cache keeps large expansions, memory
+  # exhaustion), both fixed in 11.0.8. devDependencies only: @wdio/cli, mocha and readdir-glob
+  # ask for ^11, and their patterns come from this repo's own configs.
+  minimatch@11: ^11.0.8
   # Dependabot #85 (critical, cross-spawn 7.0.0 - 7.0.x: command injection on Windows when
   # spawning batch files, fixed in 7.1.0) and #84 (glob 13.0.5 - 14.0.5: `ignore` patterns lack
   # the brace-expansion limit, fixed in 14.0.6). Both are devDependencies only: eslint, wdio,
