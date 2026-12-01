@@ -54,13 +54,19 @@ overrides:
   # Dependabot #81 (glob <= 14.0.1, an AbortSignal timeout that did not stop the walk) and #82
   # (minimatch < 11.0.1, denial of service through globparts amplification), both published
   # 2026-10-30, fixed only in the next major: WebdriverIO's @wdio/config asks for glob ^13,
-  # ESLint 10's @eslint/config-array for minimatch ^10. Neither ships in the extension. The
+  # mocha and readdir-glob for minimatch ^10. Neither ships in the extension. The
   # majors bring no change either uses (the e2e suites find their specs, ESLint its configs,
   # with these), so each 13.x / 10.x request gets the fixed major. minimatch 3.x (ESLint 9,
   # web-ext's addons-linter) is not affected.
   glob@13: ^14.0.6
   glob@14: ^14.0.6
-  minimatch@10: ^11.0.1
+  minimatch@10: ^11.0.8
+  # Dependabot #87 (high, minimatch 11.0.0 - 11.0.6: quadratic compile time for long wildcard
+  # patterns, fixed in 11.0.7) and #86 (medium, 11.0.3 - 11.0.7: the pattern cache keeps large
+  # expansions, memory exhaustion, fixed in 11.0.8). devDependencies only: @wdio/cli, ESLint 10
+  # and glob ask for ^11, mocha and readdir-glob for ^10 (the line above); their patterns come
+  # from this repo's own configs.
+  minimatch@11: ^11.0.8
   # Dependabot #85 (critical, cross-spawn 7.0.0 - 7.0.x: command injection on Windows when
   # spawning batch files, fixed in 7.1.0) and #84 (glob 13.0.5 - 14.0.5: `ignore` patterns lack
   # the brace-expansion limit, fixed in 14.0.6). Both are devDependencies only: eslint, wdio,
