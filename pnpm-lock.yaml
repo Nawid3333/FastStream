@@ -20,6 +20,7 @@ overrides:
   minimatch@10: ^11.0.8
   minimatch@11: ^11.0.8
   cross-spawn@7: ^7.1.0
+  ws@8: ^8.23.0
 
 patchedDependencies:
   Coloris@0.26.0: 3e23c83685a9bb75e2543e541a25c6b953b745ef1e317797be8fb8c27eebb51e
@@ -3172,8 +3173,8 @@ packages:
     resolution: {integrity: sha512-42AtmgqjV+X1VpdOfyTGOYRi0/zsoLqtXQckTmqTeybT+BDIbM/Guxo7x3pE2vtpr1ok6xRqM9OpBe+Jyoqyww==}
     engines: {node: '>=18'}
 
-  ws@8.21.3:
-    resolution: {integrity: sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -6181,7 +6182,7 @@ snapshots:
       deepmerge-ts: 8.0.2
       https-proxy-agent: 9.1.0(supports-color@8.1.1)
       undici: 8.12.3
-      ws: 8.21.3
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - kerberos
@@ -6265,7 +6266,7 @@ snapshots:
       string-width: 7.2.0
       strip-ansi: 7.2.0
 
-  ws@8.21.3: {}
+  ws@8.23.1: {}
 
   wsl-utils@1.0.0:
     dependencies:

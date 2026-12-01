@@ -72,6 +72,11 @@ overrides:
   # the brace-expansion limit, fixed in 14.0.6). Both are devDependencies only: eslint, wdio,
   # web-ext and addons-linter ask for ^7.0.x, WebdriverIO's @wdio/config and mocha for glob ^13 / ^14.
   cross-spawn@7: ^7.1.0
+  # Dependabot #88 (high, GHSA-37g9-w4hg-h9qr, ws 8.0.0 - 8.22.x: a peer that sends pings and
+  # stops reading makes ws buffer the automatic pongs until memory runs out; fixed in 8.23.0).
+  # devDependency only: WebdriverIO's webdriver asks for ^8.21.0 and talks only to the local
+  # geckodriver and Firefox of the e2e runs.
+  ws@8: ^8.23.0
 allowBuilds:
   geckodriver: true
   esbuild: true
