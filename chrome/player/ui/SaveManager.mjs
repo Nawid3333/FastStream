@@ -2,6 +2,7 @@
 import {SubtitleTrack} from '../SubtitleTrack.mjs';
 import {VideoSource} from '../VideoSource.mjs';
 import {PlayerModes} from '../enums/PlayerModes.mjs';
+import {audioFileName} from '../players/AudioTrackSave.mjs';
 import {MessageTypes} from '../enums/MessageTypes.mjs';
 import {Localize} from '../modules/Localize.mjs';
 import {streamSaver} from '../modules/StreamSaver.mjs';
@@ -62,6 +63,9 @@ export class SaveManager {
     this.makingDownload = false;
     this.downloadCancel = null;
     this.pendingSave = null;
+    // The audio track being saved (saveAudioTrack): undefined while none is, null for the sound that plays.
+    /** @type {string|null|undefined} */
+    this.savingAudioTrack = undefined;
     // Manual override for mpv's upscaler choice, cycled by right-clicking the mpv button.
     // null defers to the MPV Allowlist's per-site @anime/@movie/@native tag (UrlMatchList.mjs).
     /** @type {null|'anime'|'movie'|'native'} */
@@ -518,6 +522,142 @@ export class SaveManager {
   }
 
   /**
+   * Saves one audio track as a file of its own, `<name>.audio.<language or label>.m4a`, its parts fetched as
+   * needed: one not playing too. As the video's save: the name asked for, the progress in the status line, one
+   * save at a time; asked again for the track it is saving, it cancels. Never rejects: a failure shows in the
+   * status line.
+   * @param {string|null} levelId - An id of the player's audio levels (getSavableAudioLevels where it has them,
+   *   else getAudioLevels); null for the sound that plays, the only one of a video without audio levels.
+   * @return {Promise<void>}
+   */
+  async saveAudioTrack(levelId) {
+    // A click while a question is open would start a second save (saveVideo).
+    if (this.askingToSave) return;
+    this.askingToSave = true;
+    try {
+      await this.saveAudioTrackAsked(levelId);
+    } catch (e) {
+      console.error(e);
+      this.setStatusMessage('save-video', Localize.getMessage('player_saveaudio_fail'), 'error', 4000);
+    } finally {
+      this.askingToSave = false;
+    }
+  }
+
+  /**
+   * The audio tracks saveAudioTrack takes, by id: the player's audio levels, and an MP4's tracks Firefox cannot
+   * play (Dolby, DTS) too. Empty for a video without audio levels: its sound saves as saveAudioTrack(null).
+   * @return {Map<string, import('../players/Levels.mjs').AudioLevel>}
+   */
+  savableAudioLevels() {
+    const player = this.client.player;
+    if (!player) return new Map();
+    return ('getSavableAudioLevels' in player ? player.getSavableAudioLevels() : player.getAudioLevels()) || new Map();
+  }
+
+  /**
+   * The level an audio save is named after: none for a video without audio levels.
+   * @param {import('../FastStreamClient.mjs').Player} player
+   * @param {string|null} levelId
+   * @return {import('../players/Levels.mjs').AudioLevel|undefined}
+   */
+  audioLevelOf(player, levelId) {
+    const id = levelId ?? player.getCurrentAudioLevelID();
+    return id === null ? undefined : this.savableAudioLevels().get(/** @type {string} */ (id));
+  }
+
+  /** @param {string|null} levelId */
+  async saveAudioTrackAsked(levelId) {
+    const player = this.client.player;
+    if (!player) {
+      await AlertPolyfill.alert(Localize.getMessage('player_nosource_alert'), 'error');
+      return;
+    }
+
+    if (this.makingDownload) {
+      if (this.savingAudioTrack === levelId && this.downloadCancel) {
+        this.downloadCancel();
+        DOMElements.saveNotifBanner.style.color = 'gold';
+        this.setStatusMessage('save-video', Localize.getMessage('player_savevideo_cancelling'), 'info');
+      } else {
+        await AlertPolyfill.alert(Localize.getMessage('player_savevideo_inprogress_alert'), 'error');
+      }
+      return;
+    }
+
+    const check = player.canSaveAudio(levelId);
+    if (!check.canSave) {
+      await AlertPolyfill.alert(Localize.getMessage(check.live ? 'player_saveaudio_live' : 'player_saveaudio_unsupported'), 'error');
+      return;
+    }
+    if (!check.isComplete && EnvUtils.isIncognito()) {
+      const res = await AlertPolyfill.confirm(Localize.getMessage('player_saveaudio_incognito_confirm'), 'warning');
+      if (!res || this.client.player !== player) return;
+    }
+
+    // Named as the video's save names the video (saveVideoAsked).
+    const videoName = (/** @type {?ReturnType<typeof import('../utils/MediaTitle.mjs').guessMediaInfo>|undefined} */ (this.client.mediaInfo)?.name || 'video').replaceAll(' ', '_');
+    const suggestedName = audioFileName(videoName, this.audioLevelOf(player, levelId));
+
+    this.makingDownload = true;
+    this.savingAudioTrack = levelId;
+    // A click now cancels: makingDownload is set.
+    this.askingToSave = false;
+    this.setStatusMessage('save-video', Localize.getMessage('player_savevideo_start'), 'info');
+    DOMElements.saveNotifBanner.style.display = '';
+    DOMElements.saveNotifBanner.style.color = '';
+    let result;
+    try {
+      this.pendingSave = player.saveAudioTrack(levelId, {
+        onProgress: (/** @type {number} */ progress) => {
+          this.setStatusMessage('save-video', Localize.getMessage('player_savevideo_progress', [Math.floor(progress * 100)]), 'info');
+        },
+        // Composed, as the video's: the player and its converter each register one.
+        registerCancel: (/** @type {() => void} */ cancel) => {
+          const previousCancel = this.downloadCancel;
+          this.downloadCancel = () => {
+            if (previousCancel) previousCancel();
+            cancel();
+          };
+        },
+      });
+      result = await this.pendingSave;
+    } catch (e) {
+      console.error(e);
+      const cancelled = /** @type {Error} */ (e)?.message === 'Cancelled';
+      this.setStatusMessage('save-video', Localize.getMessage(cancelled ? 'player_savevideo_cancelled' : 'player_saveaudio_fail'),
+          cancelled ? 'info' : 'error', cancelled ? 2000 : 4000);
+      return;
+    } finally {
+      DOMElements.saveNotifBanner.style.display = 'none';
+      this.makingDownload = false;
+      this.savingAudioTrack = undefined;
+      this.downloadCancel = null;
+      this.pendingSave = null;
+      // The name is asked for next: a click meanwhile starts nothing.
+      this.askingToSave = true;
+    }
+    this.setStatusMessage('save-video', Localize.getMessage('player_savevideo_complete'), 'info', 2000);
+
+    const url = URL.createObjectURL(result.blob);
+    const name = await AlertPolyfill.prompt(Localize.getMessage('player_filename_prompt'), suggestedName);
+    if (!name) {
+      URL.revokeObjectURL(url);
+      result.release(true);
+      return;
+    }
+    const download = await Utils.downloadURL(url, name + '.' + result.extension);
+    // null: Firefox refused it; false: the user cancelled its Save As (saveVideoAsked).
+    if (download === null) {
+      this.setStatusMessage('save-video', Localize.getMessage('player_saveaudio_fail'), 'error', 4000);
+    } else if (download === false) {
+      this.setStatusMessage('save-video', Localize.getMessage('player_savevideo_cancelled'), 'info', 2000);
+    }
+    // Not kept for another download, as the video's is: the next save of the track makes it again.
+    releaseWhenDownloaded(url, [download], result.release);
+  }
+
+  /**
    * Lets go of this.downloadURL: it is revoked once its last download is over, and the
    * blob store its file reads from (a merged save's OPFS session) is closed then. The
    * store used to close two minutes after the save, and a closed session is deleted by the
@@ -702,6 +842,7 @@ export class SaveManager {
     // reaching this point. Clear the flags anyway so a save that somehow
     // wasn't canceled first can't leave the Save button permanently stuck.
     this.makingDownload = false;
+    this.savingAudioTrack = undefined;
     this.downloadCancel = null;
     this.pendingSave = null;
   }
@@ -709,6 +850,7 @@ export class SaveManager {
   destroy() {
     this.releaseDownloadURL();
     this.makingDownload = false;
+    this.savingAudioTrack = undefined;
     this.downloadCancel = null;
     this.pendingSave = null;
   }

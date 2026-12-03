@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "Penyimpanan selesai!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "Trek audio ini tidak dapat disimpan!"
+    },
+    "player_saveaudio_live": {
+        "message": "Dari siaran langsung, hanya trek audio yang sedang diputar yang dapat disimpan!"
+    },
+    "player_saveaudio_fail": {
+        "message": "Gagal menyimpan trek audio!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "Jendela pribadi menyimpan unduhan di memori (RAM), bukan di disk. Komputer Anda mungkin tidak memiliki cukup memori untuk menyimpan seluruh trek audio!\nApakah Anda ingin melanjutkan?"
+    },
     "player_archiver_progress": {
         "message": "Mengarsipkan $1%"
     },

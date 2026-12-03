@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "¡Guardado completo!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "¡Esta pista de audio no se puede guardar!"
+    },
+    "player_saveaudio_live": {
+        "message": "¡De una transmisión en directo solo se puede guardar la pista de audio que se está reproduciendo!"
+    },
+    "player_saveaudio_fail": {
+        "message": "¡Error al guardar la pista de audio!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "Una ventana privada guarda la descarga en la memoria (RAM), no en el disco. ¡Es posible que tu equipo no tenga suficiente memoria para guardar toda la pista de audio!\n¿Quieres continuar?"
+    },
     "player_archiver_progress": {
         "message": "Archivando $1%"
     },

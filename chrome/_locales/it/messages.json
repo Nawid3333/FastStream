@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "Salvataggio completato!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "Questa traccia audio non può essere salvata!"
+    },
+    "player_saveaudio_live": {
+        "message": "Da una diretta si può salvare solo la traccia audio in riproduzione!"
+    },
+    "player_saveaudio_fail": {
+        "message": "Salvataggio della traccia audio fallito!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "Una finestra privata mantiene il download in memoria (RAM), non sul disco rigido. Il tuo computer potrebbe non avere abbastanza memoria per salvare l'intera traccia audio!\nVuoi continuare?"
+    },
     "player_archiver_progress": {
         "message": "Archiviazione $1%"
     },

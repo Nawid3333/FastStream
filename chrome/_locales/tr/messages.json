@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "Kaydetme tamamlandı!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "Bu ses parçası kaydedilemez!"
+    },
+    "player_saveaudio_live": {
+        "message": "Canlı yayından yalnızca çalan ses parçası kaydedilebilir!"
+    },
+    "player_saveaudio_fail": {
+        "message": "Ses parçası kaydedilemedi!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "Gizli pencere, indirmeyi disk yerine bellekte (RAM) tutar. Bilgisayarınızda tüm ses parçasını kaydetmek için yeterli bellek olmayabilir!\nDevam etmek istiyor musunuz?"
+    },
     "player_archiver_progress": {
         "message": "%$1 arşivleniyor"
     },

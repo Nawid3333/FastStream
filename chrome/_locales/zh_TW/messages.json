@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "儲存完成！"
     },
+    "player_saveaudio_unsupported": {
+        "message": "無法儲存此音訊軌！"
+    },
+    "player_saveaudio_live": {
+        "message": "直播中只能儲存正在播放的音訊軌！"
+    },
+    "player_saveaudio_fail": {
+        "message": "儲存音訊軌失敗！"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "私人視窗會將下載內容保存在記憶體（RAM）中，而不是存在磁碟上。你的電腦可能沒有足夠的記憶體來儲存整段音訊軌！\n確定要繼續嗎？"
+    },
     "player_archiver_progress": {
         "message": "封存中 $1%"
     },
