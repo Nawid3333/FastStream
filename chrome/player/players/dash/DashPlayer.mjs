@@ -15,6 +15,7 @@ import {audioProbeFor, describeDashRepresentation, probeDecoding, videoProbeFor}
 import {SaveFragmentFetcher, savedEntry} from '../SaveFragmentFetcher.mjs';
 import {UnplayableAudioError} from '../AudioCodecSupport.mjs';
 import {manifestAudioCodecs} from './DashUnplayableAudio.mjs';
+import {canSaveDashAudio, saveDashAudio} from './DashAudioSave.mjs';
 
 /** @typedef {import('../../modules/dash.mjs').Representation} Representation */
 
@@ -609,6 +610,24 @@ export default class DashPlayer extends EventEmitter {
         data.fragment.removeReference(ReferenceTypes.SAVER);
       });
     }
+  }
+
+  /**
+   * @param {string|null} levelId - A getAudioLevels id; null for the sound that plays.
+   * @return {import('../AudioTrackSave.mjs').AudioSaveCheck}
+   */
+  canSaveAudio(levelId) {
+    return canSaveDashAudio(this, levelId);
+  }
+
+  /**
+   * One audio track as a file of its own, its segments fetched as needed (DashAudioSave.mjs).
+   * @param {string|null} levelId
+   * @param {import('../AudioTrackSave.mjs').AudioSaveOptions} options
+   * @return {Promise<import('../AudioTrackSave.mjs').AudioSaveResult>}
+   */
+  saveAudioTrack(levelId, options) {
+    return saveDashAudio(this, levelId, options);
   }
 
   get volume() {

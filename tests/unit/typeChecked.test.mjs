@@ -138,6 +138,7 @@ const CHECKED = [
   'chrome/player/players/PlayerLoader.mjs',
   'chrome/player/players/SaveFragmentFetcher.mjs',
   'chrome/player/players/SyncedAudioPlayer.mjs',
+  'chrome/player/players/dash/DashAudioSave.mjs',
   'chrome/player/players/dash/DashErrors.mjs',
   'chrome/player/players/dash/DashFragment.mjs',
   'chrome/player/players/dash/DashFragmentRequester.mjs',
