@@ -1,5 +1,5 @@
 diff --git a/dist/styp-BbiO7KT1.mjs b/dist/styp-BbiO7KT1.mjs
-index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..73134d5d9e65d57547a22f80e7531d55b99b2f4a 100644
+index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..d6f1d00d0db4dc9fa3120b453294c835bd99a6a9 100644
 --- a/dist/styp-BbiO7KT1.mjs
 +++ b/dist/styp-BbiO7KT1.mjs
 @@ -6903,6 +6903,7 @@ var ISOFile = class ISOFile {
@@ -119,3 +119,17 @@ index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..73134d5d9e65d57547a22f80e7531d55
  	* Release the memory used to store the data of the sample
  	*
  	* @bundle isofile-sample-processing.js
+@@ -7432,6 +7528,13 @@ var ISOFile = class ISOFile {
+ 				else this.nextParsePosition = this.stream.findEndContiguousBuf();
+ 				return false;
+ 			}
++		} else if ((ret.type === "free" || ret.type === "skip" || ret.type === "wide") && ret.size >= ret.hdr_size) {
++			/* FastStream: a padding box is skipped as an mdat is, not read: parsing goes on after it,
++			* where nextParsePosition sends the downloader, so its bytes are never needed. */
++			this.lastBoxStartPosition = ret.start + ret.size;
++			if (this.stream.seek(this.lastBoxStartPosition, false, this.discardMdatData)) return true;
++			this.nextParsePosition = this.lastBoxStartPosition;
++			return false;
+ 		} else {
+ 			if (ret.type === "moov") {
+ 				this.moovStartFound = true;

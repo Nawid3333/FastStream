@@ -1558,5 +1558,14 @@
     },
     "player_audio_output_again": {
         "message": "L'audio viene riprodotto sull'uscita predefinita: clicca qui per riprodurlo su $1."
+    },
+    "player_audio_unplayable": {
+        "message": "Firefox non può riprodurre l'audio di questo video ($1): l'immagine viene riprodotta senza audio."
+    },
+    "player_audio_unplayable_mpv": {
+        "message": "Firefox non può riprodurre l'audio di questo video ($1): l'immagine viene riprodotta senza audio. mpv lo riproduce con l'audio: clicca qui per aprirlo in mpv."
+    },
+    "player_audio_unplayable_mpv_off": {
+        "message": "Firefox non può riprodurre l'audio di questo video ($1): l'immagine viene riprodotta senza audio. mpv lo riproduce con l'audio: attiva la Modalità MPV nelle impostazioni di FastStream."
     }
 }

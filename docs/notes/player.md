@@ -846,6 +846,14 @@ without a seek, and an audio-only MP4 under 20 a second (236 before).
   The start track: the one LevelManager remembers for this video, else the preferred language's,
   else the one the file enables (tkhd flag 1), else the first; only playable ones. The language
   and audio menus then work as for HLS. A track Firefox cannot play is left out, not greyed.
+- **No track Firefox plays** (2026-12-03: a film with only E-AC-3; Firefox 161 on Windows decodes neither
+  AC-3 nor E-AC-3, `MediaSource.isTypeSupported` says no, and DTS the same): `firstAudioTrack` is null, so
+  the picture plays without sound, and `DefaultPlayerEvents.AUDIO_UNPLAYABLE` puts a 30 s warning on the
+  status line (`ui/UnplayableAudio.mjs`) that names the codec and mpv, which plays it: in MPV mode a click
+  opens the video in mpv, otherwise it points to the setting; Android has no mpv. Before, the audio
+  SourceBuffer of that codec threw "Codec not supported" and the error handed the file to Firefox's own
+  player. A file of such sound and no picture fails: nothing in it plays. The owner chose this over
+  decoding Dolby in FastStream (WebAssembly). Test: `mp4UnplayableAudio.test.mjs`.
 - **The switch** (`switchAudioTrack`): the same audio SourceBuffer goes on - `resetHLS(true)`
   empties both SourceBuffers and mp4box, a queued `changeType()` follows when the codec differs
   (SourceBufferWrapper: it fires no updateend, so the next operation runs at once), then
@@ -861,6 +869,24 @@ without a seek, and an audio-only MP4 under 20 a second (236 before).
 - **Not covered:** Firefox's own player (DIRECT: WebM, MKV, servers without ranges) plays the
   file's default track. `HTMLMediaElement.audioTracks` is behind the `media.track.enabled`
   preference in Firefox (MDN's compatibility data, 2026-11-11), which an extension cannot set.
+
+## An MP4 with a padding box before its media
+
+A 16.5 GB film from a file hoster (2026-12-03): `ftyp`, a 6.5 MB `free` box, a 16.5 GB `mdat`, then the
+5.6 MB `moov` at the end (no +faststart).
+
+- **It never started.** The player said "Loading..." with no duration and read the file from its start,
+  1 MB a range: 262 ranges in 40 s, none near the end, so at 57 Mbit/s the moov was some 40 minutes away.
+- **Why:** for an incomplete box before the moov, mp4box (`processIncompleteBox`) answers
+  `nextParsePosition` = the box's end, and MP4Player reads that range next (`currentFragment`). For an
+  `mdat` mp4box also moves its own parse position past the box; for any other box it kept the box's
+  start, so the next range was parsed from the padding box again, which needed all its bytes. It stayed
+  at the mdat's start, and MP4Player read on range after range.
+- **Now** (`patches/mp4box@2.6.0.patch`): an incomplete `free`, `skip` or `wide` box of a valid size is
+  skipped as an `mdat` is. `tests/unit/mp4PaddingBox.test.mjs` builds that layout and reads it as
+  MP4Player does: ranges 0 and 6 (where the mdat starts), then the moov; before the patch it asked for
+  range 6 again and never reached the moov.
+- Other incomplete boxes before the moov (`uuid`, `meta`) still need all their bytes; none seen so far.
 
 ## A file is what its bytes are, and Firefox's own player keeps the page's headers
 

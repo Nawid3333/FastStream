@@ -23,6 +23,8 @@ export const StatusTypes = {
   QUALITY: 'quality',
   // The audio output chosen, not applied (AudioOutputDevice): one click applies it.
   AUDIO_OUTPUT: 'audio-output',
+  // The picture plays without its sound, which Firefox cannot play (UnplayableAudio.mjs).
+  AUDIO_UNPLAYABLE: 'audio-unplayable',
 };
 
 // How long the whole text of a new message cut short shows by itself: about its reading time.
@@ -97,6 +99,7 @@ export class StatusManager {
     this.registerStatusLevel(StatusTypes.MPV, 1);
     this.registerStatusLevel(StatusTypes.QUALITY, 1);
     this.registerStatusLevel(StatusTypes.AUDIO_OUTPUT, 1);
+    this.registerStatusLevel(StatusTypes.AUDIO_UNPLAYABLE, 1);
   }
 
   /**

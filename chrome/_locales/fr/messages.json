@@ -1558,5 +1558,14 @@
     },
     "player_audio_output_again": {
         "message": "Le son est diffusé sur la sortie par défaut : cliquez ici pour le diffuser sur $1."
+    },
+    "player_audio_unplayable": {
+        "message": "Firefox ne peut pas lire le son de cette vidéo ($1) : l'image est diffusée sans son."
+    },
+    "player_audio_unplayable_mpv": {
+        "message": "Firefox ne peut pas lire le son de cette vidéo ($1) : l'image est diffusée sans son. mpv la lit avec le son : cliquez ici pour l'ouvrir dans mpv."
+    },
+    "player_audio_unplayable_mpv_off": {
+        "message": "Firefox ne peut pas lire le son de cette vidéo ($1) : l'image est diffusée sans son. mpv la lit avec le son : activez le Mode MPV dans les paramètres de FastStream."
     }
 }

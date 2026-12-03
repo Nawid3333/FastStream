@@ -1558,5 +1558,14 @@
     },
     "player_audio_output_again": {
         "message": "Het geluid wordt via de standaarduitvoer afgespeeld: klik hier om het via $1 af te spelen."
+    },
+    "player_audio_unplayable": {
+        "message": "Firefox kan het geluid van deze video niet afspelen ($1): het beeld wordt zonder geluid afgespeeld."
+    },
+    "player_audio_unplayable_mpv": {
+        "message": "Firefox kan het geluid van deze video niet afspelen ($1): het beeld wordt zonder geluid afgespeeld. mpv speelt het met geluid af: klik hier om het in mpv te openen."
+    },
+    "player_audio_unplayable_mpv_off": {
+        "message": "Firefox kan het geluid van deze video niet afspelen ($1): het beeld wordt zonder geluid afgespeeld. mpv speelt het met geluid af: schakel de MPV-modus in de instellingen van FastStream in."
     }
 }

@@ -1622,3 +1622,14 @@ deepseek-v4.1-flash read the diff and the whole new `opfs-worker.mjs`. One findi
   sent at once as before; only when it is refused while a beat is in flight does the clear wait
   for that beat and send the one-call delete again. The unit test checks both: the first try
   goes out before the beat ends, and the second removes the directory, never file by file.
+
+## DeepSeek's review of the padding box and the sound Firefox cannot play (2026-12-03)
+
+deepseek-v4.1-flash read the diff (without the locale files), mp4box's `parse`,
+`processIncompleteBox`, `processIncompleteMdat` and the parse-position pair, and
+`MP4Player.currentFragment`. It checked faststart and fragmented files, a padding box after the
+moov or inside the first range, size-0 boxes, previews, files with a playable track beside an
+unplayable one, and the notice's clearing on the next video. One finding, rejected:
+
+- **"The three new message keys are in no locale file."** They were left out of the diff it was
+  given; all 16 `messages.json` have them, and `localeKeys.test.mjs` passes.

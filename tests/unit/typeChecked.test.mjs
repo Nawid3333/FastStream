@@ -182,6 +182,7 @@ const CHECKED = [
   'chrome/player/ui/SourcesBrowser.mjs',
   'chrome/player/ui/StatusManager.mjs',
   'chrome/player/ui/ToolManager.mjs',
+  'chrome/player/ui/UnplayableAudio.mjs',
   'chrome/player/ui/VolumeControls.mjs',
   'chrome/player/ui/WaitNotice.mjs',
   'chrome/player/ui/BufferKeptNotice.mjs',

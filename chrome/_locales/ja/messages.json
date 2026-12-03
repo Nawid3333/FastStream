@@ -1558,5 +1558,14 @@
     },
     "player_audio_output_again": {
         "message": "音声はデフォルトの出力で再生されています：$1で再生するにはここをクリックしてください。"
+    },
+    "player_audio_unplayable": {
+        "message": "Firefox はこの動画の音声を再生できません（$1）：映像は音声なしで再生されます。"
+    },
+    "player_audio_unplayable_mpv": {
+        "message": "Firefox はこの動画の音声を再生できません（$1）：映像は音声なしで再生されます。mpv では音声付きで再生できます：ここをクリックして mpv で開いてください。"
+    },
+    "player_audio_unplayable_mpv_off": {
+        "message": "Firefox はこの動画の音声を再生できません（$1）：映像は音声なしで再生されます。mpv では音声付きで再生できます：FastStream の設定で MPV モードをオンにしてください。"
     }
 }

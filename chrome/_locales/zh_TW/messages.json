@@ -1558,5 +1558,14 @@
     },
     "player_audio_output_again": {
         "message": "聲音透過預設輸出播放：點擊此處透過 $1 播放。"
+    },
+    "player_audio_unplayable": {
+        "message": "Firefox 無法播放此影片的聲音（$1）：畫面將在沒有聲音的情況下播放。"
+    },
+    "player_audio_unplayable_mpv": {
+        "message": "Firefox 無法播放此影片的聲音（$1）：畫面將在沒有聲音的情況下播放。mpv 可以播放聲音：點擊此處以在 mpv 中開啟。"
+    },
+    "player_audio_unplayable_mpv_off": {
+        "message": "Firefox 無法播放此影片的聲音（$1）：畫面將在沒有聲音的情況下播放。mpv 可以播放聲音：請在 FastStream 的設定中開啟 MPV 模式。"
     }
 }

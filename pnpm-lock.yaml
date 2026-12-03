@@ -27,7 +27,7 @@ patchedDependencies:
   dashjs@5.3.0: 9196221c14d86812d6c44b40d5db5d090141bc3c62a897008775f370f23e719b
   gif.js@0.2.0: 7f90135cc94c36690ec1e9725f81b9ec0386d2b62e08e8e6defbd864d58cc1ae
   hls.js@1.7.4: 3a9f687704aa3d840b960ac8afa2664fc9feb0c11ed2f990f8a320d3e6d61af3
-  mp4box@2.6.0: 542057760692c3d6c585c48450917f5ac9c334d4087b549f80ae7f07b7c31aff
+  mp4box@2.6.0: 27da12d709f53e438ca735b4241a0531194b904481ba0bca69cc601b5be8a5b8
 
 importers:
 
@@ -104,7 +104,7 @@ importers:
         version: 1.66.5
       mp4box:
         specifier: 2.6.0
-        version: 2.6.0(patch_hash=542057760692c3d6c585c48450917f5ac9c334d4087b549f80ae7f07b7c31aff)
+        version: 2.6.0(patch_hash=27da12d709f53e438ca735b4241a0531194b904481ba0bca69cc601b5be8a5b8)
       sortablejs:
         specifier: 1.15.7
         version: 1.15.7
@@ -5485,7 +5485,7 @@ snapshots:
 
   modern-tar@0.8.5: {}
 
-  mp4box@2.6.0(patch_hash=542057760692c3d6c585c48450917f5ac9c334d4087b549f80ae7f07b7c31aff): {}
+  mp4box@2.6.0(patch_hash=27da12d709f53e438ca735b4241a0531194b904481ba0bca69cc601b5be8a5b8): {}
 
   ms@2.1.3: {}
 

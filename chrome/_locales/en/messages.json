@@ -1558,5 +1558,14 @@
     },
     "player_audio_output_again": {
         "message": "The sound plays on the default output: click here to play it on $1."
+    },
+    "player_audio_unplayable": {
+        "message": "Firefox cannot play this video's sound ($1): the picture plays without it."
+    },
+    "player_audio_unplayable_mpv": {
+        "message": "Firefox cannot play this video's sound ($1): the picture plays without it. mpv plays it with sound: click here to open it in mpv."
+    },
+    "player_audio_unplayable_mpv_off": {
+        "message": "Firefox cannot play this video's sound ($1): the picture plays without it. mpv plays it with sound: turn on MPV Mode in FastStream's settings."
     }
 }

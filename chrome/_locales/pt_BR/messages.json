@@ -1558,5 +1558,14 @@
     },
     "player_audio_output_again": {
         "message": "O som está sendo reproduzido na saída padrão: clique aqui para reproduzi-lo em $1."
+    },
+    "player_audio_unplayable": {
+        "message": "O Firefox não consegue reproduzir o som deste vídeo ($1): a imagem é reproduzida sem som."
+    },
+    "player_audio_unplayable_mpv": {
+        "message": "O Firefox não consegue reproduzir o som deste vídeo ($1): a imagem é reproduzida sem som. O mpv o reproduz com som: clique aqui para abri-lo no mpv."
+    },
+    "player_audio_unplayable_mpv_off": {
+        "message": "O Firefox não consegue reproduzir o som deste vídeo ($1): a imagem é reproduzida sem som. O mpv o reproduz com som: ative o Modo MPV nas configurações do FastStream."
     }
 }

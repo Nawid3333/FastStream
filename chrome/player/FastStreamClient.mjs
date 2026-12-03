@@ -54,6 +54,7 @@ import {PreviewSeeks, SeekLostMs} from './ui/PreviewSeeks.mjs';
 import {PreviewThumbnailer} from './ui/PreviewThumbnailer.mjs';
 import {closerTo, menuQualities, playableSwitch, sizeClass} from './utils/PageQualityMenu.mjs';
 import {desiredHeight, pickQuality} from './utils/PageQualityPick.mjs';
+import {showUnplayableAudio} from './ui/UnplayableAudio.mjs';
 
 
 const SET_VOLUME_USING_NODE = EnvUtils.isWebAudioSupported();
@@ -2622,6 +2623,11 @@ export class FastStreamClient extends EventEmitter {
         return;
       }
       this.failedToLoad(this.loadErrorMessage(detail));
+    });
+
+    this.context.on(DefaultPlayerEvents.AUDIO_UNPLAYABLE, (/** @type {string[]} */ codecs) => {
+      if (!this.isCurrentAttempt(player)) return;
+      showUnplayableAudio(this, codecs);
     });
 
     this.context.on(DefaultPlayerEvents.NEED_KEY, (/** @type {undefined} */ event) => {
