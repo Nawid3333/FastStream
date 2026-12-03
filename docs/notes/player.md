@@ -903,6 +903,49 @@ Firefox 161 with ffmpeg-made streams (`tests/e2e/specs/unplayable-audio.e2e.mjs`
 - **Not covered:** HLS with several audio groups where one is playable (hls.js picks that one, nothing to
   say); a master playlist that breaks the rule that STREAM-INF CODECS lists the sound group's codecs.
 
+## Sounds added from files, and a shift per video
+
+The sound menu (the sound-wave button) adds sound to the video that plays, as the subtitles menu adds subtitles:
+"Add a sound file..." takes a sound file or a video file. The button shows for every loaded video now (it hid with one
+track), since that row is always there.
+
+- **Reading the file** (`ui/audio/AddedSounds.mjs`, `readSoundTracks`): Mediabunny lists its sound tracks, one row
+  each, with the track's name, language and codec. A file Mediabunny cannot read is one row, tried as it is by
+  Firefox's own player (it knows every sound Firefox plays, so a codec it does not know is one Firefox does not play
+  either). Dolby and DTS rows are listed greyed out; a click says Firefox cannot play them (the owner's choice: show
+  them, refuse them).
+- **One sound file with one track plays as it is.** A file with a picture, or with several sounds, has the picked
+  track copied into a fragmented MP4 first (`copySoundTrack`: Mediabunny's `EncodedPacketSink` into `MP4Writer`, its
+  pieces on disk through an `FSBlob` of its own, in RAM in a private window or with "Keep video on disk" off). Two
+  reasons: Firefox's own player plays a file's first sound track only (its `audioTracks` are off), and a hidden player
+  of the whole film would decode its picture too. The copy starts at 0; where its first sound came in the file
+  (`start`) is added to its shift. Only AAC, MP3, Opus and FLAC are copied (what an MP4 holds for Firefox); a Vorbis or
+  PCM track inside a film is refused with its own message.
+- **Playing it** (`SyncedAudioPlayer.setSound(source, delay)`): the two hidden audio-only players that play the
+  video's sound for a positive video delay play the added file instead (Firefox's own player, `PlayerModes.DIRECT`),
+  swapped for gapless resyncs as before; the video element's volume goes to 0 at once. Their time is the video's plus
+  `delay / 1000`, with `delay = options.videoDelay - shift - start * 1000` (`FastStreamClient.soundDelay`), so the
+  options' video delay (a screen's or a headset's latency) still applies. No delay node for an added sound: its
+  players hold its time. A sound shifted later than the video's time waits paused at its start until it is due. A
+  failure of its players gives the video its own sound back and says so (`soundFailed`).
+- **Stalls:** the sound player pauses on the video's `waiting` and goes on, resynced, at `playing`. Before, a separate
+  sound (the positive video delay) ran on through a stall and the watcher resynced it afterwards.
+- **The volume line:** the main analyzer node measures nothing while an added sound plays (`setMainPaused`): it hears
+  the added sound and would write it into the video's own volume line. The background analysis (a hidden player of
+  the video's source) still fills that line.
+- **Syncing** (`ui/audio/AudioSyncer.mjs`): the sync icon of the row that plays opens the timeline with an orange line
+  under the volume line: the added sound's volume, measured from its file as the timeline comes to it (Mediabunny's
+  `AudioSampleSink`, in 10 s pieces, mean square of every channel per tenth of a second, as dB), drawn where it plays.
+  Dragged, the line moves and the shift is applied at the release; the wheel moves it 10 ms a step (Shift: 100 ms),
+  applied 300 ms after the last step (each application resyncs the sound). For the video's own sound the timeline
+  shows the picture's frames and the own volume line moved by the shift.
+- **Per video:** the added sounds and every shift (each added sound's, and the own sound's) belong to the video. They
+  stay over a rebuild of it and over a switch to another version of it (`setSource` with `rebuild` or `keepChoice`)
+  and go with any other video (`AddedSounds.clear`, which also deletes the copies). The options' video delay stays the
+  default for every video.
+- **Saving and mpv** with an added sound playing use the video's own sound for now (the owner's choice; putting an
+  added sound into a saved file comes with the advanced download).
+
 ## An MP4 with a padding box before its media
 
 A 16.5 GB film from a file hoster (2026-12-03): `ftyp`, a 6.5 MB `free` box, a 16.5 GB `mdat`, then the
