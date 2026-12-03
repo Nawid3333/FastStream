@@ -216,6 +216,21 @@ describe('the sound of a TS segment, from its program map', () => {
     expect(tsAudioCodecs(segment(pat(), map))).toEqual({unplayable: ['ac-3'], playable: false, picture: true});
   });
 
+  it('joins a map that goes on in the next packet', () => {
+    // The picture's entry with 170 bytes of descriptors pushes the AC-3 entry into the second packet.
+    const entries = [0x1b, 0xe1, 0x00, 0xf0, 170, 0x80, 168, ...new Array(168).fill(0x20), 0x81, 0xe1, 0x01, 0xf0, 0x00];
+    const body = [0x00, 0x01, 0xc1, 0x00, 0x00, 0xe1, 0x00, 0xf0, 0x00, ...entries];
+    const length = body.length + 4;
+    const section = [0x02, 0xb0 | (length >> 8), length & 0xff, ...body, 0, 0, 0, 0];
+    const first = new Uint8Array(188).fill(0xff);
+    first.set([0x47, 0x40 | (PMT_PID >> 8), PMT_PID & 0xff, 0x10, 0x00, ...section.slice(0, 183)]);
+    const second = new Uint8Array(188).fill(0xff);
+    second.set([0x47, PMT_PID >> 8, PMT_PID & 0xff, 0x11, ...section.slice(183)]);
+    expect(tsAudioCodecs(segment(pat(), first, second))).toEqual({unplayable: ['ac-3'], playable: false, picture: true});
+    // Cut after its first packet: what it lists so far, a picture taken as there.
+    expect(tsAudioCodecs(segment(pat(), first))).toEqual({unplayable: [], playable: false, picture: true});
+  });
+
   it('reads a map after other packets, and nothing from what is no TS', () => {
     const video = new Uint8Array(188).fill(0);
     video.set([0x47, 0x41, 0x00, 0x10]);

@@ -1686,3 +1686,14 @@ wrong reason. Seven of its eight findings fixed:
 - **A request for every silent video Firefox plays itself.** Now only for files not named as another
   kind, and the read stops at the first chunk without the EBML signature.
 - Not a code defect: the new e2e spec was untracked when it looked; it is in the commit.
+
+## DeepSeek's check of the fixes after Claude's review (2026-12-03)
+
+deepseek-v4.1-flash read the Matroska walker, the HLS module, HLSPlayer's error handler and sound methods,
+and DirectVideoPlayer's silent-sound check. Two findings:
+
+- **A program map longer than one TS packet was read only as far as its first packet**, so a Dolby entry
+  in the next one gave no notice. Fixed: the map's packets are joined (`tsAudioCodecs`); a segment that
+  ends inside the map gives what it lists so far, a picture taken as there.
+- Rejected: **"a rewritten master playlist gives no notice".** `withPlayableAudio` only keeps the codecs;
+  the MANIFEST_PARSED handler, which it was not shown, emits AUDIO_UNPLAYABLE, and the e2e test sees it.

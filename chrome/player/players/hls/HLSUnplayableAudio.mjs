@@ -117,6 +117,29 @@ function streamCodec(type, descriptors) {
 const PICTURE_TYPES = new Set([0x01, 0x02, 0x10, 0x1b, 0x24, 0xdb]);
 
 /**
+ * The streams a program map lists, as sound codecs.
+ * @param {Uint8Array} map - The section from its table id.
+ * @param {boolean} complete - Whether all of it is there: without its end, a picture is taken as there.
+ * @return {{unplayable: string[], playable: boolean, picture: boolean}}
+ */
+function programAudio(map, complete) {
+  // The section's end, its CRC left out.
+  const end = Math.min(3 + (((map[1] & 0x0f) << 8) | map[2]) - 4, map.length);
+  const found = new Set();
+  let playable = false;
+  let picture = !complete;
+  for (let entry = 12 + (((map[10] & 0x0f) << 8) | map[11]); entry + 5 <= end;) {
+    const infoLength = ((map[entry + 3] & 0x0f) << 8) | map[entry + 4];
+    if (PICTURE_TYPES.has(map[entry])) picture = true;
+    const codec = streamCodec(map[entry], map.subarray(entry + 5, Math.min(entry + 5 + infoLength, end)));
+    if (codec === 'playable') playable = true;
+    else if (codec) found.add(codec);
+    entry += 5 + infoLength;
+  }
+  return {unplayable: unplayableAudioCodecs(found), playable, picture};
+}
+
+/**
  * The sound of an MPEG-TS segment, from its program map: hls.js leaves out sound Firefox cannot play and plays
  * the picture alone, saying so only in its log.
  * @param {Uint8Array} bytes - The segment from its start, decrypted.
@@ -129,24 +152,32 @@ export function tsAudioCodecs(bytes) {
     !(bytes[start] === 0x47 && (start + TS_PACKET >= bytes.length || bytes[start + TS_PACKET] === 0x47))) start++;
   if (start >= TS_PACKET || start >= bytes.length) return null;
   let mapPid = -1;
+  // A program map longer than its packet: its bytes so far, and its length.
+  /** @type {?{bytes: number[], length: number}} */
+  let partial = null;
   for (let packet = start; packet + TS_PACKET <= bytes.length; packet += TS_PACKET) {
-    if (bytes[packet] !== 0x47) return null;
+    if (bytes[packet] !== 0x47) break;
     const pid = ((bytes[packet + 1] & 0x1f) << 8) | bytes[packet + 2];
     const unitStart = (bytes[packet + 1] & 0x40) !== 0;
     const adaptation = (bytes[packet + 3] >> 4) & 3;
-    if (!unitStart || !(adaptation & 1) || (pid !== 0 && pid !== mapPid)) continue;
+    if (!(adaptation & 1) || (pid !== 0 && pid !== mapPid)) continue;
     let at = packet + 4;
     if (adaptation & 2) at += 1 + bytes[at];
+    const end = packet + TS_PACKET;
+    if (!unitStart) {
+      // The map's next packet.
+      if (!partial || pid !== mapPid || at >= end) continue;
+      partial.bytes.push(...bytes.subarray(at, end));
+      if (partial.bytes.length >= partial.length) return programAudio(Uint8Array.from(partial.bytes), true);
+      continue;
+    }
     // The pointer field.
     at += 1 + bytes[at];
-    const end = packet + TS_PACKET;
     if (at + 12 > end) continue;
-    // The section's end, its CRC left out; a section longer than its packet is read as far as the packet goes.
-    const fullEnd = at + 3 + (((bytes[at + 1] & 0x0f) << 8) | bytes[at + 2]) - 4;
-    const sectionEnd = Math.min(fullEnd, end);
+    const length = 3 + (((bytes[at + 1] & 0x0f) << 8) | bytes[at + 2]);
     if (pid === 0) {
       if (bytes[at] !== 0x00) continue;
-      for (let entry = at + 8; entry + 4 <= sectionEnd; entry += 4) {
+      for (let entry = at + 8; entry + 4 <= Math.min(at + length - 4, end); entry += 4) {
         // Program 0 is the network's.
         if (((bytes[entry] << 8) | bytes[entry + 1]) === 0) continue;
         mapPid = ((bytes[entry + 2] & 0x1f) << 8) | bytes[entry + 3];
@@ -155,19 +186,9 @@ export function tsAudioCodecs(bytes) {
       continue;
     }
     if (bytes[at] !== 0x02) continue;
-    const found = new Set();
-    let playable = false;
-    let picture = false;
-    for (let entry = at + 12 + (((bytes[at + 10] & 0x0f) << 8) | bytes[at + 11]); entry + 5 <= sectionEnd;) {
-      const infoLength = ((bytes[entry + 3] & 0x0f) << 8) | bytes[entry + 4];
-      if (PICTURE_TYPES.has(bytes[entry])) picture = true;
-      const codec = streamCodec(bytes[entry], bytes.subarray(entry + 5, Math.min(entry + 5 + infoLength, sectionEnd)));
-      if (codec === 'playable') playable = true;
-      else if (codec) found.add(codec);
-      entry += 5 + infoLength;
-    }
-    // A map that goes on in the next packet may list the picture there.
-    return {unplayable: unplayableAudioCodecs(found), playable, picture: picture || fullEnd > end};
+    if (at + length <= end) return programAudio(bytes.subarray(at, at + length), true);
+    partial = {bytes: Array.from(bytes.subarray(at, end)), length};
   }
-  return null;
+  // The segment ended within the map: what it lists so far.
+  return partial ? programAudio(Uint8Array.from(partial.bytes), false) : null;
 }
