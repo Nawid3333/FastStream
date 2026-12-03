@@ -26,7 +26,9 @@ vi.mock('../../chrome/player/utils/VideoTransformUtils.mjs', () => ({VideoTransf
   getTransformString: () => '', getAspectRatioStyles: () => ({objectFit: '', aspectRatio: ''}),
 }}));
 vi.mock('../../chrome/player/utils/Utils.mjs', () => ({Utils: {mergeOptions: (a) => a}}));
-vi.mock('../../chrome/player/modules/analyzer/AudioAnalyzer.mjs', () => ({AudioAnalyzer: class {}}));
+vi.mock('../../chrome/player/modules/analyzer/AudioAnalyzer.mjs', () => ({AudioAnalyzer: class {
+  setMainPaused() {}
+}}));
 vi.mock('../../chrome/player/modules/analyzer/PreviewFrameExtractor.mjs', () => ({PreviewFrameExtractor: class {}}));
 vi.mock('../../chrome/player/ui/StatusManager.mjs', () => ({StatusTypes: {INFO: 'info', REQINTERACTION: 'reqinteraction', QUALITY: 'quality',
   RESUMED: 'resumed'}}));
@@ -34,9 +36,13 @@ vi.mock('../../chrome/player/utils/InterfaceUtils.mjs', () => ({InterfaceUtils: 
 vi.mock('../../chrome/player/ui/audio/VirtualAudioNode.mjs', () => ({VirtualAudioNode: class {}}));
 vi.mock('../../chrome/player/players/SyncedAudioPlayer.mjs', () => ({
   SyncedAudioPlayer: class {
+    on() {}
     setPlaybackRate() {}
     async setup() {}
     setVideoDelay() {}
+    setSound() {}
+    stalled() {}
+    async unstalled() {}
     setVolume() {
       return false;
     }
@@ -210,7 +216,7 @@ function makeClient(options = {}) {
       isUserSeeking: () => false,
     },
     downloadManager: {reset: vi.fn(async () => {}), removeFile: vi.fn(), removeAllDownloaders: vi.fn(), setBufferToDisk: vi.fn()},
-    audioAnalyzer: {reset: vi.fn(), setLevel: vi.fn(), updateBackgroundAnalyzer: vi.fn()},
+    audioAnalyzer: {reset: vi.fn(), setLevel: vi.fn(), updateBackgroundAnalyzer: vi.fn(), setMainPaused: vi.fn()},
     frameExtractor: {reset: vi.fn(), setLevel: vi.fn(), updateBackground: vi.fn()},
     videoAnalyzer: {setLevel: vi.fn(), setSource: vi.fn(async () => {}), pushFrame: () => false},
     audioOutput: {updateChannelCount: vi.fn()},

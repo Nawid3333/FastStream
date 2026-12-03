@@ -3,6 +3,7 @@ import {Localize} from '../../modules/Localize.mjs';
 import {EventEmitter} from '../../modules/eventemitter.mjs';
 import {DOMElements} from '../DOMElements.mjs';
 import {WebUtils} from '../../utils/WebUtils.mjs';
+import {soundCodecName} from '../audio/AddedSounds.mjs';
 
 /** @typedef {import('../../players/Levels.mjs').AudioLevel} AudioLevel */
 export class AudioQualityChanger extends EventEmitter {
@@ -165,31 +166,19 @@ export class AudioQualityChanger extends EventEmitter {
   * @param {import('../../FastStreamClient.mjs').FastStreamClient} client
   */
   updateQualityLevels(client) {
-    const audioLevels = client.getLevelManager().filterAudioLevelsByLanguage(Array.from(client.getAudioLevels().values()));
+    this.client = client;
+    const audioLevels = client.getLevelManager().filterAudioLevelsByLanguage(Array.from(client.getAudioLevels().values())) || [];
     const canChooseOutput = !!this.outputDevice?.isSupported();
-    this.hasChoice = !!audioLevels && audioLevels.length > 1;
+    // A loaded video takes sounds from files: the list always has that row then.
+    const canAddSound = !!client.player;
+    this.hasChoice = audioLevels.length > 1 || canAddSound;
     DOMElements.audioTracksBtn.classList.toggle('hidden', !this.hasChoice && !canChooseOutput);
-    // With one track (and no output to choose) the button hides, and an open list stayed
-    // open under no button.
-    if (!this.hasChoice && !canChooseOutput) {
-      this.closeUI();
-    }
-    if (!audioLevels || audioLevels.length < 1) {
-      if (canChooseOutput) {
-        // No tracks, but the output is a choice: the last video's tracks go, the output
-        // part stays.
-        this.enabled = true;
-        DOMElements.audioSourceList.replaceChildren();
-        this.renderOutputs();
-        return;
-      }
-      this.enabled = false;
-      // An open list kept the previous video's tracks.
-      DOMElements.audioSourceList.replaceChildren();
+    this.enabled = this.hasChoice || canChooseOutput;
+    // An open list kept the previous video's tracks.
+    DOMElements.audioSourceList.replaceChildren();
+    if (!this.enabled) {
       this.closeUI();
       return;
-    } else {
-      this.enabled = true;
     }
 
     // sort levels by bitrate ascending
@@ -197,19 +186,24 @@ export class AudioQualityChanger extends EventEmitter {
       return a.bitrate - b.bitrate;
     });
 
+    const added = client.addedSounds;
+    const addedActive = !!added?.active();
     const currentAudioLevelID = client.getCurrentAudioLevelID();
-
-    DOMElements.audioSourceList.replaceChildren();
 
     audioLevels.forEach((level) => {
       const levelelement = document.createElement('div');
 
       levelelement.classList.add('fluid_audio_source_list_item');
       levelelement.addEventListener('click', (e) => {
+        e.stopPropagation();
+        // An added sound plays: this row brings the video's own back.
+        if (added?.active()) {
+          added.activate(null);
+          if (level.id === client.getCurrentAudioLevelID()) return;
+        }
         // if already active, do nothing
         const currentLevelID = client.getCurrentAudioLevelID();
         if (level.id === currentLevelID) {
-          e.stopPropagation();
           return;
         }
 
@@ -218,10 +212,9 @@ export class AudioQualityChanger extends EventEmitter {
         });
         this.emit('qualityChanged', level);
         levelelement.classList.add('source_active');
-        e.stopPropagation();
       });
 
-      const isLevelActive = (level.id === currentAudioLevelID);
+      const isLevelActive = (level.id === currentAudioLevelID) && !addedActive;
       if (isLevelActive) {
         levelelement.classList.add('source_active');
       }
@@ -256,12 +249,131 @@ export class AudioQualityChanger extends EventEmitter {
       }
       levelelement.title = titleParts.join('\n');
 
-      levelelement.appendChild(text);
+      this.fillRow(levelelement, text, [
+        isLevelActive && canAddSound ? this.makeTool('sync', () => this.emit('syncSound', null)) : null,
+        this.canSaveTrack(client) ? this.makeTool('download', () => this.emit('saveTrack', level)) : null,
+      ]);
 
       DOMElements.audioSourceList.appendChild(levelelement);
     });
 
+    if (canAddSound && added) {
+      // No track of its own to list (Firefox's own player plays it): one row stands for its sound.
+      if (audioLevels.length === 0) {
+        const own = document.createElement('div');
+        own.classList.add('fluid_audio_source_list_item');
+        if (!addedActive) own.classList.add('source_active');
+        const text = document.createElement('span');
+        text.textContent = Localize.getMessage('player_audio_own') + (addedActive ? '' : ' ' + Localize.getMessage('player_quality_current'));
+        own.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (added.active()) added.activate(null);
+        });
+        this.fillRow(own, text, [!addedActive ? this.makeTool('sync', () => this.emit('syncSound', null)) : null]);
+        DOMElements.audioSourceList.appendChild(own);
+      }
+      this.renderAddedSounds(added);
+    }
+
     this.renderOutputs();
+  }
+
+  /**
+   * The sounds added from files, and the row that adds one.
+   * @param {import('../audio/AddedSounds.mjs').AddedSounds} added
+   */
+  renderAddedSounds(added) {
+    const list = DOMElements.audioSourceList;
+    if (added.sounds.length > 0) {
+      const header = document.createElement('div');
+      header.classList.add('fluid_audio_source_list_header');
+      header.textContent = Localize.getMessage('player_audio_added_header');
+      header.addEventListener('click', (e) => e.stopPropagation());
+      list.appendChild(header);
+    }
+    added.sounds.forEach((sound) => {
+      const item = document.createElement('div');
+      item.classList.add('fluid_audio_source_list_item', 'added_sound_item');
+      const active = added.activeId === sound.id;
+      if (active) item.classList.add('source_active');
+      if (!sound.playable) item.classList.add('added_sound_unplayable');
+      const text = document.createElement('span');
+      const codec = soundCodecName(sound.codec) || Localize.getMessage('player_audio_added_unknown');
+      const parts = [sound.name, sound.language].filter(Boolean);
+      let label = `${sound.file.name}${parts.length ? ' - ' + parts.join(', ') : ''} (${codec})`;
+      if (added.preparingId === sound.id) {
+        label += ' ' + Localize.getMessage('player_audio_added_preparing');
+      } else if (active) {
+        label += ' ' + Localize.getMessage('player_quality_current');
+      }
+      text.textContent = label;
+      item.title = sound.reason ? Localize.getMessage(sound.reason, [codec]) : `${sound.file.name}\n${codec}`;
+      item.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!sound.playable) {
+          this.emit('soundRefused', sound, codec);
+          return;
+        }
+        if (!active && added.preparingId !== sound.id) added.activate(sound.id);
+      });
+      this.fillRow(item, text, [
+        active ? this.makeTool('sync', () => this.emit('syncSound', sound.id)) : null,
+        this.makeTool('remove', () => added.remove(sound.id)),
+      ]);
+      list.appendChild(item);
+    });
+
+    const addRow = document.createElement('div');
+    addRow.classList.add('fluid_audio_source_list_item', 'added_sound_add');
+    addRow.textContent = Localize.getMessage('player_audio_add_file');
+    addRow.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.emit('addSoundFile');
+    });
+    list.appendChild(addRow);
+  }
+
+  /**
+   * @param {import('../../FastStreamClient.mjs').FastStreamClient} client
+   * @return {boolean} Whether a track of the video's own saves by itself.
+   */
+  canSaveTrack(client) {
+    return typeof client.interfaceController?.saveManager?.saveAudioTrack === 'function';
+  }
+
+  /**
+   * A row's text, then its tools.
+   * @param {HTMLElement} row
+   * @param {HTMLElement} text
+   * @param {Array<?HTMLElement>} tools
+   */
+  fillRow(row, text, tools) {
+    row.classList.add('audio_track_row');
+    text.classList.add('audio_track_label');
+    row.appendChild(text);
+    tools.forEach((tool) => {
+      if (tool) row.appendChild(tool);
+    });
+  }
+
+  /**
+   * A tool of a row: its click is its own, not the row's.
+   * @param {'sync'|'download'|'remove'} kind
+   * @param {() => void} action
+   * @return {HTMLElement}
+   */
+  makeTool(kind, action) {
+    const tool = document.createElement('div');
+    tool.classList.add('audio_tool', `audio_${kind}_tool`);
+    tool.title = Localize.getMessage(`player_audio_tool_${kind}`);
+    if (kind !== 'remove') {
+      tool.appendChild(WebUtils.createSVGIcon(`assets/fluidplayer/static/icons.svg#${kind === 'sync' ? 'hourglass' : 'download'}`));
+    }
+    tool.addEventListener('click', (e) => {
+      e.stopPropagation();
+      action();
+    });
+    return tool;
   }
 
   /**

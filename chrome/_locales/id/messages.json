@@ -1576,5 +1576,59 @@
     },
     "player_error_audio_unplayable_mpv_off": {
         "message": "Gagal memuat video! Firefox tidak dapat memutar suara video ini ($1). mpv memutarnya: aktifkan Mode MPV di pengaturan FastStream."
+    },
+    "player_audio_add_file": {
+        "message": "Tambahkan file suara..."
+    },
+    "player_audio_added_header": {
+        "message": "Suara yang ditambahkan"
+    },
+    "player_audio_own": {
+        "message": "Suara asli video"
+    },
+    "player_audio_added_unknown": {
+        "message": "codec tidak dikenal"
+    },
+    "player_audio_added_preparing": {
+        "message": "(menyiapkan...)"
+    },
+    "player_audio_added_unplayable": {
+        "message": "Firefox tidak dapat memutar suara ini ($1)."
+    },
+    "player_audio_added_cannot_copy": {
+        "message": "Suara ini ($1) tidak dapat dikeluarkan dari filenya."
+    },
+    "player_audio_added_copying": {
+        "message": "Mengeluarkan suara dari file: $1%"
+    },
+    "player_audio_added_failed": {
+        "message": "Suara dari $1 tidak dapat diputar."
+    },
+    "player_audio_added_reading": {
+        "message": "Membaca file suara..."
+    },
+    "player_audio_added_none": {
+        "message": "$1 tidak memiliki suara."
+    },
+    "player_audio_added_choose": {
+        "message": "File ini memiliki $1 suara: pilih satu di menu suara."
+    },
+    "player_audio_tool_sync": {
+        "message": "Sinkronkan suara ini"
+    },
+    "player_audio_tool_download": {
+        "message": "Simpan suara ini"
+    },
+    "player_audio_tool_remove": {
+        "message": "Hapus suara ini"
+    },
+    "player_audio_sync_instructions": {
+        "message": "Seret garis oranye hingga cocok dengan garis suara di atasnya; gulir di atasnya untuk langkah kecil."
+    },
+    "player_audio_sync_own_instructions": {
+        "message": "Seret garis suara oranye hingga cocok dengan gambar; gulir di atasnya untuk langkah kecil."
+    },
+    "player_audio_sync_shift": {
+        "message": "Geser: $1 d"
     }
 }

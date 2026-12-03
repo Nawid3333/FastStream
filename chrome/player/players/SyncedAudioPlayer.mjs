@@ -26,6 +26,10 @@ export class SyncedAudioPlayer extends EventEmitter {
     this.destroyed = false;
     // Counts dropPlayers(): a build still on its way when its players were dropped stops.
     this.playersDropped = 0;
+    /** @type {?import('../VideoSource.mjs').VideoSource} A sound added from a file, played instead of the video's own. */
+    this.externalSource = null;
+    // The sound player was paused while the video waited for data (stalled).
+    this.heldForStall = false;
   }
 
   /**
@@ -45,27 +49,47 @@ export class SyncedAudioPlayer extends EventEmitter {
 
   /** @param {number} delay - Milliseconds the video is behind its sound. */
   async setVideoDelay(delay) {
-    if (this.videoDelay === delay || !this.client.player) {
+    return this.setSound(this.externalSource, delay);
+  }
+
+  /**
+   * The sound to play and how far the video is behind it.
+   * @param {?import('../VideoSource.mjs').VideoSource} source - A sound added from a file; null for the video's own.
+   * @param {number} delay - Milliseconds the video is behind that sound.
+   */
+  async setSound(source, delay) {
+    const sourceChanged = source !== this.externalSource;
+    if ((!sourceChanged && this.videoDelay === delay) || !this.client.player) {
       return;
     }
 
+    if (sourceChanged) {
+      this.dropPlayers();
+      this.externalSource = source;
+    }
     this.videoDelay = delay;
 
     if (this.shouldUseSeparateAudioPlayers()) {
       if (!this.madePlayers) {
         // Set before the build, so a second call meanwhile does not start another.
         this.madePlayers = true;
+        const external = this.externalSource;
         try {
-          await this.makePlayers(this.client.player.getSource());
+          await this.makePlayers(external || this.client.player.getSource());
         } catch (e) {
           // What was built goes, and the next change of the delay builds again.
           console.error('Could not build the audio players for the video delay', e);
           this.audioPlayers.forEach((player) => this.discardPlayer(player));
           this.audioPlayers = [];
           this.madePlayers = false;
+          if (external && external === this.externalSource) this.emit('soundFailed', e);
           return;
         }
+        // Changed while it was built: that change built its own.
+        if (this.externalSource !== external) return;
       }
+      // The added sound only: the video's own goes silent at once, not after the first swap.
+      if (this.externalSource && this.client.player) this.client.player.volume = 0;
       this.resync();
     } else {
       this.client.player.volume = this.volume;
@@ -76,14 +100,16 @@ export class SyncedAudioPlayer extends EventEmitter {
     }
 
     const delaySeconds = -this.videoDelay / 1000;
-    // A delay node holds up to the most it was made for, and the options field takes any number.
-    if (this.audioDelayNode && !(this.audioContext && delaySeconds > 0 && delaySeconds <= /** @type {number} */ (this.audioDelayMax))) {
+    // A delay node holds up to the most it was made for, and the options field takes any number. An added sound
+    // plays in players of its own, the delay in their times.
+    const delayed = !this.externalSource && this.audioContext && delaySeconds > 0;
+    if (this.audioDelayNode && !(delayed && delaySeconds <= /** @type {number} */ (this.audioDelayMax))) {
       /** @type {import('../ui/audio/VirtualAudioNode.mjs').VirtualAudioNode} */ (this.outputNode).disconnectFrom(this.audioDelayNode);
       /** @type {MediaElementAudioSourceNode} */ (this.audioSource).disconnect(this.audioDelayNode);
       /** @type {import('../ui/audio/VirtualAudioNode.mjs').VirtualAudioNode} */ (this.outputNode).connectFrom(/** @type {MediaElementAudioSourceNode} */ (this.audioSource));
       this.audioDelayNode = null;
     }
-    if (this.audioContext && delaySeconds > 0) {
+    if (delayed && this.audioContext) {
       if (!this.audioDelayNode) {
         // Up to the 180 s Web Audio allows.
         this.audioDelayMax = Math.min(Math.max(1, delaySeconds), 179);
@@ -99,7 +125,7 @@ export class SyncedAudioPlayer extends EventEmitter {
   }
 
   shouldUseSeparateAudioPlayers() {
-    return this.videoDelay !== 0 && (this.videoDelay > 0 || !this.audioContext);
+    return !!this.externalSource || (this.videoDelay !== 0 && (this.videoDelay > 0 || !this.audioContext));
   }
 
   /** @param {import('../VideoSource.mjs').VideoSource} source */
@@ -136,20 +162,26 @@ export class SyncedAudioPlayer extends EventEmitter {
         player.volume = 0;
         player.playbackRate = this.playbackRate;
 
-        player.on(DefaultPlayerEvents.MANIFEST_PARSED, () => {
-          player.setCurrentVideoLevelID(this.client.getCurrentVideoLevelID());
-          player.setCurrentAudioLevelID(this.client.getCurrentAudioLevelID());
-        });
+        const external = source === this.externalSource;
+        // An added sound is a file of its own: the video's levels are not its.
+        if (!external) {
+          player.on(DefaultPlayerEvents.MANIFEST_PARSED, () => {
+            player.setCurrentVideoLevelID(this.client.getCurrentVideoLevelID());
+            player.setCurrentAudioLevelID(this.client.getCurrentAudioLevelID());
+          });
+        }
 
         // Its error is not the video's: the video keeps its own sound, without the delay.
         player.on(DefaultPlayerEvents.ERROR, (/** @type {unknown} */ msg) => {
           console.warn('A separate audio player failed; the video plays with its own sound', msg);
           this.dropPlayers();
+          if (external && source === this.externalSource) this.emit('soundFailed', msg);
         });
         // Handed to Firefox's own player (a server that ignores Range): it stops, as on an error.
         player.on(DefaultPlayerEvents.PLAY_DIRECTLY, (/** @type {unknown} */ reason) => {
           console.warn('A separate audio player stopped; the video plays with its own sound', reason);
           this.dropPlayers();
+          if (external && source === this.externalSource) this.emit('soundFailed', reason);
         });
 
         await player.setSource(source);
@@ -203,11 +235,28 @@ export class SyncedAudioPlayer extends EventEmitter {
   }
 
   async pause() {
+    this.heldForStall = false;
     if (!this.shouldUseSeparateAudioPlayers() || this.audioPlayers.length < 2) {
       return;
     }
     this.audioPlayers[this.currentAudioPlayer].pause();
     this.consecutiveResyncs = 0;
+  }
+
+  /** The video waits for data: its sound waits too, instead of running ahead. */
+  stalled() {
+    if (!this.shouldUseSeparateAudioPlayers() || this.audioPlayers.length < 2) {
+      return;
+    }
+    this.heldForStall = true;
+    this.audioPlayers[this.currentAudioPlayer].pause();
+  }
+
+  /** The video plays again after a wait: its sound goes on with it, synced. */
+  async unstalled() {
+    if (!this.heldForStall) return;
+    this.heldForStall = false;
+    if (this.client.state.playing) await this.play();
   }
 
   /** @param {number} time - Seconds. */
@@ -278,6 +327,10 @@ export class SyncedAudioPlayer extends EventEmitter {
     const currentPlayer = this.audioPlayers[this.currentAudioPlayer];
 
     const offset = this.videoDelay / 1000;
+    // Before the sound starts (a sound shifted later): it waits at its start (silentResyncInternal).
+    if (/** @type {HTMLVideoElement} */ (this.client.currentVideo).currentTime + offset < 0 || this.heldForStall) {
+      return;
+    }
     const error = Math.abs(/** @type {HTMLVideoElement} */ (this.client.currentVideo).currentTime + offset - currentPlayer.getVideo().currentTime);
     if (error > 0.01 && /** @type {HTMLVideoElement} */ (this.client.currentVideo).readyState >= 2) {
       if (!this.resyncing) {
@@ -330,6 +383,14 @@ export class SyncedAudioPlayer extends EventEmitter {
     const next = this.audioPlayers[nextIndex];
 
     const offset = this.videoDelay / 1000;
+    if (/** @type {HTMLVideoElement} */ (this.client.currentVideo).currentTime + offset < 0) {
+      // The sound starts later than the video: both wait at its start, and the watcher starts it when it is due.
+      await Promise.all([current.pause(), next.pause()]);
+      current.currentTime = 0;
+      next.currentTime = 0;
+      if (this.externalSource) this.client.player.volume = 0;
+      return false;
+    }
     const error = (/** @type {HTMLVideoElement} */ (this.client.currentVideo).currentTime + offset) - current.getVideo().currentTime;
     console.log('Resyncing audio, current error is', error);
 
@@ -412,6 +473,8 @@ export class SyncedAudioPlayer extends EventEmitter {
    * @param {string|number|null} audioLevel - Null for none.
    */
   setLevel(videoLevel, audioLevel) {
+    // An added sound is a file of its own, without the video's levels.
+    if (this.externalSource) return;
     let changed = false;
     this.audioPlayers.forEach((player) => {
       const videoChanged = player.getCurrentVideoLevelID() !== videoLevel;

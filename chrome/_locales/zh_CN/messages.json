@@ -1576,5 +1576,59 @@
     },
     "player_error_audio_unplayable_mpv_off": {
         "message": "视频加载失败！Firefox 无法播放此视频的声音（$1）。mpv 可以播放：请在 FastStream 的设置中开启 MPV 模式。"
+    },
+    "player_audio_add_file": {
+        "message": "添加声音文件..."
+    },
+    "player_audio_added_header": {
+        "message": "已添加的声音"
+    },
+    "player_audio_own": {
+        "message": "视频本身的声音"
+    },
+    "player_audio_added_unknown": {
+        "message": "未知编解码器"
+    },
+    "player_audio_added_preparing": {
+        "message": "（准备中...）"
+    },
+    "player_audio_added_unplayable": {
+        "message": "Firefox 无法播放此声音（$1）。"
+    },
+    "player_audio_added_cannot_copy": {
+        "message": "无法从文件中提取此声音（$1）。"
+    },
+    "player_audio_added_copying": {
+        "message": "正在从文件中提取声音：$1%"
+    },
+    "player_audio_added_failed": {
+        "message": "无法播放来自 $1 的声音。"
+    },
+    "player_audio_added_reading": {
+        "message": "正在读取声音文件..."
+    },
+    "player_audio_added_none": {
+        "message": "$1 没有声音。"
+    },
+    "player_audio_added_choose": {
+        "message": "该文件有 $1 个声音：请在声音菜单中选择一个。"
+    },
+    "player_audio_tool_sync": {
+        "message": "同步此声音"
+    },
+    "player_audio_tool_download": {
+        "message": "保存此声音"
+    },
+    "player_audio_tool_remove": {
+        "message": "移除此声音"
+    },
+    "player_audio_sync_instructions": {
+        "message": "拖动橙色线，直到它与上方的声音线对齐；在其上滚动可小步调整。"
+    },
+    "player_audio_sync_own_instructions": {
+        "message": "拖动橙色声音线，直到它与画面对齐；在其上滚动可小步调整。"
+    },
+    "player_audio_sync_shift": {
+        "message": "偏移：$1 秒"
     }
 }

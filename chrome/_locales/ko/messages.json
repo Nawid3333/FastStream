@@ -1576,5 +1576,59 @@
     },
     "player_error_audio_unplayable_mpv_off": {
         "message": "비디오 로드 실패! Firefox는 이 동영상의 소리를 재생할 수 없습니다($1). mpv에서는 재생됩니다: FastStream 설정에서 MPV 모드를 켜세요."
+    },
+    "player_audio_add_file": {
+        "message": "소리 파일 추가..."
+    },
+    "player_audio_added_header": {
+        "message": "추가한 소리"
+    },
+    "player_audio_own": {
+        "message": "동영상 원래 소리"
+    },
+    "player_audio_added_unknown": {
+        "message": "알 수 없는 코덱"
+    },
+    "player_audio_added_preparing": {
+        "message": "(준비 중...)"
+    },
+    "player_audio_added_unplayable": {
+        "message": "Firefox는 이 소리를 재생할 수 없습니다($1)."
+    },
+    "player_audio_added_cannot_copy": {
+        "message": "이 소리($1)는 파일에서 꺼낼 수 없습니다."
+    },
+    "player_audio_added_copying": {
+        "message": "파일에서 소리를 꺼내는 중: $1%"
+    },
+    "player_audio_added_failed": {
+        "message": "$1의 소리를 재생할 수 없습니다."
+    },
+    "player_audio_added_reading": {
+        "message": "소리 파일을 읽는 중..."
+    },
+    "player_audio_added_none": {
+        "message": "$1에는 소리가 없습니다."
+    },
+    "player_audio_added_choose": {
+        "message": "이 파일에는 소리가 $1개 있습니다: 소리 메뉴에서 하나를 고르세요."
+    },
+    "player_audio_tool_sync": {
+        "message": "이 소리 동기화"
+    },
+    "player_audio_tool_download": {
+        "message": "이 소리 저장"
+    },
+    "player_audio_tool_remove": {
+        "message": "이 소리 제거"
+    },
+    "player_audio_sync_instructions": {
+        "message": "주황색 선을 위의 소리 선과 맞을 때까지 드래그하세요. 선 위에서 스크롤하면 조금씩 움직입니다."
+    },
+    "player_audio_sync_own_instructions": {
+        "message": "주황색 소리 선을 화면과 맞을 때까지 드래그하세요. 선 위에서 스크롤하면 조금씩 움직입니다."
+    },
+    "player_audio_sync_shift": {
+        "message": "이동: $1초"
     }
 }

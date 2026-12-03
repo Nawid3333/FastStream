@@ -1576,5 +1576,59 @@
     },
     "player_error_audio_unplayable_mpv_off": {
         "message": "Не удалось загрузить видео! Firefox не может воспроизвести звук этого видео ($1). mpv воспроизводит его: включите Режим MPV в настройках FastStream."
+    },
+    "player_audio_add_file": {
+        "message": "Добавить звуковой файл..."
+    },
+    "player_audio_added_header": {
+        "message": "Добавленные звуковые дорожки"
+    },
+    "player_audio_own": {
+        "message": "Собственный звук видео"
+    },
+    "player_audio_added_unknown": {
+        "message": "неизвестный кодек"
+    },
+    "player_audio_added_preparing": {
+        "message": "(подготовка...)"
+    },
+    "player_audio_added_unplayable": {
+        "message": "Firefox не может воспроизвести этот звук ($1)."
+    },
+    "player_audio_added_cannot_copy": {
+        "message": "Этот звук ($1) нельзя извлечь из его файла."
+    },
+    "player_audio_added_copying": {
+        "message": "Извлечение звука из файла: $1%"
+    },
+    "player_audio_added_failed": {
+        "message": "Не удалось воспроизвести звук из $1."
+    },
+    "player_audio_added_reading": {
+        "message": "Чтение звукового файла..."
+    },
+    "player_audio_added_none": {
+        "message": "В $1 нет звука."
+    },
+    "player_audio_added_choose": {
+        "message": "В файле $1 звуковых дорожек: выберите одну в меню звука."
+    },
+    "player_audio_tool_sync": {
+        "message": "Синхронизировать этот звук"
+    },
+    "player_audio_tool_download": {
+        "message": "Сохранить этот звук"
+    },
+    "player_audio_tool_remove": {
+        "message": "Удалить этот звук"
+    },
+    "player_audio_sync_instructions": {
+        "message": "Перетащите оранжевую линию, пока она не совпадёт с линией звука над ней; прокрутите колесо над ней для мелких шагов."
+    },
+    "player_audio_sync_own_instructions": {
+        "message": "Перетащите оранжевую линию звука, пока она не совпадёт с изображением; прокрутите колесо над ней для мелких шагов."
+    },
+    "player_audio_sync_shift": {
+        "message": "Сдвиг: $1 с"
     }
 }

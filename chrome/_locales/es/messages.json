@@ -1576,5 +1576,59 @@
     },
     "player_error_audio_unplayable_mpv_off": {
         "message": "¡Error al cargar el video! Firefox no puede reproducir el sonido de este vídeo ($1). mpv lo reproduce: activa el Modo MPV en los ajustes de FastStream."
+    },
+    "player_audio_add_file": {
+        "message": "Añadir un archivo de sonido..."
+    },
+    "player_audio_added_header": {
+        "message": "Sonidos añadidos"
+    },
+    "player_audio_own": {
+        "message": "El sonido propio del vídeo"
+    },
+    "player_audio_added_unknown": {
+        "message": "códec desconocido"
+    },
+    "player_audio_added_preparing": {
+        "message": "(preparando...)"
+    },
+    "player_audio_added_unplayable": {
+        "message": "Firefox no puede reproducir este sonido ($1)."
+    },
+    "player_audio_added_cannot_copy": {
+        "message": "Este sonido ($1) no se puede extraer de su archivo."
+    },
+    "player_audio_added_copying": {
+        "message": "Extrayendo el sonido del archivo: $1%"
+    },
+    "player_audio_added_failed": {
+        "message": "No se pudo reproducir el sonido de $1."
+    },
+    "player_audio_added_reading": {
+        "message": "Leyendo el archivo de sonido..."
+    },
+    "player_audio_added_none": {
+        "message": "$1 no tiene sonido."
+    },
+    "player_audio_added_choose": {
+        "message": "El archivo tiene $1 sonidos: elige uno en el menú de sonido."
+    },
+    "player_audio_tool_sync": {
+        "message": "Sincronizar este sonido"
+    },
+    "player_audio_tool_download": {
+        "message": "Guardar este sonido"
+    },
+    "player_audio_tool_remove": {
+        "message": "Quitar este sonido"
+    },
+    "player_audio_sync_instructions": {
+        "message": "Arrastra la línea naranja hasta que coincida con la línea de sonido de arriba; desplaza la rueda sobre ella para pasos pequeños."
+    },
+    "player_audio_sync_own_instructions": {
+        "message": "Arrastra la línea de sonido naranja hasta que coincida con la imagen; desplaza la rueda sobre ella para pasos pequeños."
+    },
+    "player_audio_sync_shift": {
+        "message": "Desplazamiento: $1 s"
     }
 }

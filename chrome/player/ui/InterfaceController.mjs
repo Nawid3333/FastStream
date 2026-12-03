@@ -28,6 +28,7 @@ import {OptionsStore} from '../options/OptionsStore.mjs';
 import {OptionsWindow} from './OptionsWindow.mjs';
 import {ProgressBar} from './ProgressBar.mjs';
 import {SaveManager} from './SaveManager.mjs';
+import {AddedSoundsUI} from './audio/AddedSoundsUI.mjs';
 import {StatusManager, StatusTypes} from './StatusManager.mjs';
 import {isPolicyRefusal} from './audio/AudioOutputDevice.mjs';
 import {SubtitlesManager} from './subtitles/SubtitlesManager.mjs';
@@ -137,6 +138,8 @@ export class InterfaceController {
 
     this.saveManager = new SaveManager(this.client);
     this.saveManager.setupUI();
+
+    this.addedSoundsUI = new AddedSoundsUI(this.client, this.audioQualityChanger);
 
     this.playbackRateChanger.on('open', this.closeAllMenus.bind(this));
     this.videoQualityChanger.on('open', this.closeAllMenus.bind(this));

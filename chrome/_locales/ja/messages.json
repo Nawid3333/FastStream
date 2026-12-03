@@ -1576,5 +1576,59 @@
     },
     "player_error_audio_unplayable_mpv_off": {
         "message": "動画の読み込みに失敗しました! Firefox はこの動画の音声を再生できません（$1）。mpv では再生できます：FastStream の設定で MPV モードをオンにしてください。"
+    },
+    "player_audio_add_file": {
+        "message": "音声ファイルを追加..."
+    },
+    "player_audio_added_header": {
+        "message": "追加した音声"
+    },
+    "player_audio_own": {
+        "message": "動画本来の音声"
+    },
+    "player_audio_added_unknown": {
+        "message": "不明なコーデック"
+    },
+    "player_audio_added_preparing": {
+        "message": "（準備中...）"
+    },
+    "player_audio_added_unplayable": {
+        "message": "Firefox はこの音声を再生できません（$1）。"
+    },
+    "player_audio_added_cannot_copy": {
+        "message": "この音声（$1）はファイルから取り出せません。"
+    },
+    "player_audio_added_copying": {
+        "message": "ファイルから音声を取り出しています：$1%"
+    },
+    "player_audio_added_failed": {
+        "message": "$1 の音声を再生できませんでした。"
+    },
+    "player_audio_added_reading": {
+        "message": "音声ファイルを読み込んでいます..."
+    },
+    "player_audio_added_none": {
+        "message": "$1 には音声がありません。"
+    },
+    "player_audio_added_choose": {
+        "message": "このファイルには $1 個の音声があります：音声メニューで選んでください。"
+    },
+    "player_audio_tool_sync": {
+        "message": "この音声を同期"
+    },
+    "player_audio_tool_download": {
+        "message": "この音声を保存"
+    },
+    "player_audio_tool_remove": {
+        "message": "この音声を削除"
+    },
+    "player_audio_sync_instructions": {
+        "message": "オレンジの線を上の音声の線に合うまでドラッグしてください。線の上でスクロールすると細かく動かせます。"
+    },
+    "player_audio_sync_own_instructions": {
+        "message": "オレンジの音声の線を映像に合うまでドラッグしてください。線の上でスクロールすると細かく動かせます。"
+    },
+    "player_audio_sync_shift": {
+        "message": "ずれ：$1 秒"
     }
 }

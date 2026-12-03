@@ -1576,5 +1576,59 @@
     },
     "player_error_audio_unplayable_mpv_off": {
         "message": "Video laden mislukt! Firefox kan het geluid van deze video niet afspelen ($1). mpv speelt het af: schakel de MPV-modus in de instellingen van FastStream in."
+    },
+    "player_audio_add_file": {
+        "message": "Geluidsbestand toevoegen..."
+    },
+    "player_audio_added_header": {
+        "message": "Toegevoegde geluiden"
+    },
+    "player_audio_own": {
+        "message": "Het eigen geluid van de video"
+    },
+    "player_audio_added_unknown": {
+        "message": "onbekende codec"
+    },
+    "player_audio_added_preparing": {
+        "message": "(voorbereiden...)"
+    },
+    "player_audio_added_unplayable": {
+        "message": "Firefox kan dit geluid niet afspelen ($1)."
+    },
+    "player_audio_added_cannot_copy": {
+        "message": "Dit geluid ($1) kan niet uit zijn bestand worden gehaald."
+    },
+    "player_audio_added_copying": {
+        "message": "Geluid uit het bestand halen: $1%"
+    },
+    "player_audio_added_failed": {
+        "message": "Het geluid uit $1 kon niet worden afgespeeld."
+    },
+    "player_audio_added_reading": {
+        "message": "Geluidsbestand lezen..."
+    },
+    "player_audio_added_none": {
+        "message": "$1 heeft geen geluid."
+    },
+    "player_audio_added_choose": {
+        "message": "Het bestand heeft $1 geluiden: kies er een in het geluidsmenu."
+    },
+    "player_audio_tool_sync": {
+        "message": "Dit geluid synchroniseren"
+    },
+    "player_audio_tool_download": {
+        "message": "Dit geluid opslaan"
+    },
+    "player_audio_tool_remove": {
+        "message": "Dit geluid verwijderen"
+    },
+    "player_audio_sync_instructions": {
+        "message": "Sleep de oranje lijn tot ze past bij de geluidslijn erboven; scrol erover voor kleine stappen."
+    },
+    "player_audio_sync_own_instructions": {
+        "message": "Sleep de oranje geluidslijn tot ze past bij het beeld; scrol erover voor kleine stappen."
+    },
+    "player_audio_sync_shift": {
+        "message": "Verschuiving: $1 s"
     }
 }
