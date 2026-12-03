@@ -63,6 +63,7 @@ function state() {
       soundPaused: sound ? sound.paused : null,
       delay: synced?.videoDelay,
       active: added.active()?.file?.name || null,
+      activeLanguage: added.active()?.language || null,
       sounds: added.sounds.map((one) => ({name: one.file.name, codec: one.codec, language: one.language, playable: one.playable})),
       status: messages.get('added-sound')?.message || '',
       rows: [...document.querySelectorAll('.added_sound_item')].map((row) => ({text: row.textContent,
@@ -109,6 +110,8 @@ describe('Sounds added from files', function() {
     await browser.execute(() => {
       const client = window.fastStream;
       client.addedSounds.setShift(client.addedSounds.activeId, 2000);
+      // The timeline draws while the controls show (the pointer over the player).
+      client.interfaceController.showControlBarTemporarily(60000);
       client.interfaceController.addedSoundsUI.syncer.toggle(client.addedSounds.activeId);
     });
     const s = await waitFor((s) => Math.abs(s.soundTime - (s.time - 2)) < 0.3, 'two seconds later');
@@ -119,6 +122,18 @@ describe('Sounds added from files', function() {
       expanded: document.querySelector('.mainplayer').classList.contains('expanded'),
     }));
     expect(shown).toEqual({track: true, expanded: true});
+    // Its line: the added sound's volume, measured from its file (decoded by Firefox's WebCodecs).
+    let painted = 0;
+    await browser.waitUntil(async () => {
+      painted = await browser.execute(() => {
+        const canvas = document.querySelector('.timeline_sound_track canvas');
+        const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        let count = 0;
+        for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) count++;
+        return count;
+      });
+      return painted > 100;
+    }, {timeout: 15000, interval: 500, timeoutMsg: `the sound line stayed empty (${painted} pixels)`});
   });
 
   it('copies the sound picked out of a film with two sounds, and plays it', async function() {
@@ -132,6 +147,8 @@ describe('Sounds added from files', function() {
     expect(s.active).toBe('sound.m4a');
     await browser.execute(() => document.querySelectorAll('.added_sound_item')[2].click());
     s = await waitFor((s) => s.active === 'two-sounds.mkv' && s.players === 2 && s.soundPaused === false, 'the copy plays');
+    // The one picked: the second.
+    expect(s.activeLanguage).toBe('deu');
     expect(s.videoVolume).toBe(0);
     await waitFor((s) => Math.abs(s.soundTime - s.time) < 0.3, 'in step');
   });

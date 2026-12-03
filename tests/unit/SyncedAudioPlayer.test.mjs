@@ -534,6 +534,48 @@ describe('SyncedAudioPlayer with a sound added from a file', () => {
     client.currentVideo.currentTime = 4;
     synced.watcherLoop();
     expect(resync).toHaveBeenCalled();
+    await vi.waitFor(() => expect(synced.resyncing).toBe(false));
+    const playing = synced.audioPlayers[synced.currentAudioPlayer].getVideo();
+    expect(playing.paused).toBe(false);
+    expect(playing.currentTime).toBeCloseTo(1, 5);
+  });
+
+  it('does not start before it is due when the video is sought there or played', async () => {
+    const client = makeClient();
+    client.currentVideo.currentTime = 5;
+    const synced = new SyncedAudioPlayer(client);
+    await synced.setSound(ADDED, -3000);
+    await vi.waitFor(() => expect(synced.resyncing).toBe(false));
+    synced.setCurrentTime(1);
+    synced.audioPlayers.forEach((player) => {
+      expect(player.getVideo().paused).toBe(true);
+      expect(player.getVideo().currentTime).toBe(0);
+    });
+    client.currentVideo.currentTime = 1;
+    const plays = synced.audioPlayers.map((player) => player.play.mock.calls.length);
+    await synced.play();
+    await vi.waitFor(() => expect(synced.resyncing).toBe(false));
+    expect(synced.audioPlayers.map((player) => player.play.mock.calls.length)).toEqual(plays);
+    expect(synced.audioPlayers.every((player) => player.getVideo().paused)).toBe(true);
+  });
+
+  it('keeps the video\'s own sound silent while the next added sound is built, and at a volume change', async () => {
+    let finish;
+    const client = makeClient();
+    const synced = new SyncedAudioPlayer(client);
+    await synced.setSound(ADDED, 0);
+    client.playerLoader.createPlayer = vi.fn(() => new Promise((resolve) => {
+      finish = () => resolve(audioPlayer());
+    }));
+    const building = synced.setSound({mode: 'direct', url: 'blob:moz-extension://other'}, 0);
+    expect(client.player.volume).toBe(0);
+    expect(synced.setVolume(0.5)).toBe(true);
+    expect(client.player.volume).toBe(0);
+    finish();
+    await vi.waitFor(() => expect(client.playerLoader.createPlayer).toHaveBeenCalledTimes(2));
+    finish();
+    await building;
+    expect(synced.audioPlayers).toHaveLength(2);
   });
 
   it('holds its sound while the video waits for data, and goes on with it', async () => {

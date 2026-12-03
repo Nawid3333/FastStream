@@ -34,6 +34,7 @@ const PACKETS_PER_WAIT = 256;
  *   url: ?string,
  *   source: ?VideoSource,
  *   start: number,
+ *   store: ?import('../../modules/FSBlob.mjs').FSBlob,
  * }} AddedSound
  * - name: the track's own name; language: its language code, none for 'und'.
  * - codec: Mediabunny's name for it (aac, opus, eac3...); null when unknown.
@@ -41,6 +42,7 @@ const PACKETS_PER_WAIT = 256;
  * - whole: the file plays as it is (a sound file with one track); else the track is copied out first.
  * - blob, url, source: what plays, once it is ready.
  * - start: seconds after the file's start its first sound comes, which a copy (starting at 0) leaves out.
+ * - store: where a copy's pieces are (on disk), deleted with the sound.
  */
 
 /**
@@ -108,6 +110,7 @@ export async function readSoundTracks(file, nextId) {
     url: null,
     source: null,
     start: 0,
+    store: null,
   }));
 }
 
@@ -168,6 +171,14 @@ export async function copySoundTrack(file, trackIndex, store, onProgress, cancel
 }
 
 /**
+ * Deletes a copy's pieces.
+ * @param {import('../../modules/FSBlob.mjs').FSBlob} store
+ */
+function closeStore(store) {
+  Promise.resolve().then(() => store.close(true)).catch((e) => console.warn('Could not remove a copied sound', e));
+}
+
+/**
  * The sounds added to the video from files, which of them plays, and each sound's shift. They belong to one video:
  * cleared when the next comes, kept across its player's rebuilds (recovery, a quality switch).
  */
@@ -186,8 +197,6 @@ export class AddedSounds extends EventEmitter {
     this.preparingId = null;
     this.generation = 0;
     this.lastId = 0;
-    /** @type {?import('../../modules/FSBlob.mjs').FSBlob} */
-    this.store = null;
   }
 
   /**
@@ -247,7 +256,11 @@ export class AddedSounds extends EventEmitter {
         this.emit('failed', sound, e);
         return false;
       }
-      if (generation !== this.generation || this.preparingId !== id) return false;
+      if (generation !== this.generation || this.preparingId !== id) {
+        // Removed or cleared while it was copied: its copy goes too.
+        if (!this.sounds.includes(sound)) this.release(sound);
+        return false;
+      }
       this.preparingId = null;
     }
     this.activeId = id;
@@ -266,13 +279,19 @@ export class AddedSounds extends EventEmitter {
     } else {
       // Loaded when first needed: the storage modules want a page around them.
       const {FSBlob} = await import('../../modules/FSBlob.mjs');
-      if (cancelled()) return;
-      this.store ??= new FSBlob({memoryOnly: EnvUtils.isIncognito() || this.client.options?.bufferToDisk === false});
-      const copied = await copySoundTrack(sound.file, sound.trackIndex, this.store,
-          (fraction) => this.emit('progress', sound, fraction), cancelled);
-      if (cancelled()) return;
-      sound.blob = copied.blob;
-      sound.start = copied.start;
+      if (cancelled()) throw new Error('Cancelled');
+      const store = new FSBlob({memoryOnly: EnvUtils.isIncognito() || this.client.options?.bufferToDisk === false});
+      try {
+        const copied = await copySoundTrack(sound.file, sound.trackIndex, store,
+            (fraction) => this.emit('progress', sound, fraction), cancelled);
+        if (cancelled()) throw new Error('Cancelled');
+        sound.blob = copied.blob;
+        sound.start = copied.start;
+        sound.store = store;
+      } catch (e) {
+        closeStore(store);
+        throw e;
+      }
     }
     sound.url = URL.createObjectURL(sound.blob);
     sound.source = new VideoSource(sound.url, {}, PlayerModes.DIRECT);
@@ -343,6 +362,8 @@ export class AddedSounds extends EventEmitter {
     sound.url = null;
     sound.source = null;
     sound.blob = null;
+    if (sound.store) closeStore(sound.store);
+    sound.store = null;
   }
 
   /** The next video: none of these belongs to it. */
@@ -354,9 +375,7 @@ export class AddedSounds extends EventEmitter {
     this.activeId = null;
     this.preparingId = null;
     this.shifts.clear();
-    const store = this.store;
-    this.store = null;
-    Promise.resolve().then(() => store?.close(true)).catch((e) => console.warn('Could not remove the copied sounds', e));
+    this.emit('cleared');
     this.emit('changed');
     if (hadSound) this.client.updateSound();
   }

@@ -50,6 +50,13 @@ export function volumeOf([sumOfSquares, count]) {
 }
 
 /**
+ * An added sound's volume values as they are measured: its reader, its decoder once it is known to decode, and the
+ * pieces asked for (measured in turn on the queue).
+ * @typedef {{values: Map<number, number>, pieces: Set<number>, input: Input, sink?: Promise<?AudioSampleSink>,
+ *   queue: Promise<void>}} Measure
+ */
+
+/**
  * The sound syncer: the timeline with a line of the sound that plays, shifted as it plays. Dragged, or turned with the
  * wheel over it, the line moves and the sound with it. An added sound is set against the video's own sound (the
  * volume line above it); the video's own sound against its picture (the frames).
@@ -66,8 +73,9 @@ export class AudioSyncer {
     this.pendingShift = null;
     /** @type {ReturnType<typeof setTimeout>|undefined} */
     this.wheelTimer = undefined;
-    // The added sounds' volume values, in their own time: by sound, by index.
-    /** @type {Map<string, {values: Map<number, number>, pieces: Set<number>, input: ?Input, sink: ?AudioSampleSink}>} */
+    // The added sounds' volume values, in their own time: by sound, by index. One reader per sound, its pieces
+    // measured one after another.
+    /** @type {Map<string, Measure>} */
     this.measured = new Map();
     this.drawnKey = '';
     this.framesWereShown = false;
@@ -120,14 +128,21 @@ export class AudioSyncer {
     this.client.interfaceController.fineTimeControls.removeState(this.onOpenHandle);
   }
 
-  /** The sound synced is gone (removed, another plays, the next video): the syncer closes. */
+  /** The syncer closes without applying a shift being dragged: its sound or its video is gone. */
+  discard() {
+    clearTimeout(this.wheelTimer);
+    this.wheelTimer = undefined;
+    this.pendingShift = null;
+    this.stop();
+  }
+
+  /** The sound synced is gone (removed, another plays): the syncer closes. */
   soundsChanged() {
-    if (!this.started) {
-      this.forgetGone();
-      return;
+    if (this.started && this.soundId !== null && !this.added.get(this.soundId)) {
+      this.discard();
+    } else if (this.started && this.added.activeId !== this.soundId) {
+      this.stop();
     }
-    const playing = this.added.activeId;
-    if (playing !== this.soundId) this.stop();
     this.forgetGone();
   }
 
@@ -135,8 +150,8 @@ export class AudioSyncer {
   forgetGone() {
     for (const [id, measure] of this.measured) {
       if (!this.added.get(id)?.blob) {
-        measure.input?.dispose();
         this.measured.delete(id);
+        measure.input.dispose();
       }
     }
   }
@@ -276,33 +291,35 @@ export class AudioSyncer {
   valuesOf(sound, from, to) {
     let measure = this.measured.get(sound.id);
     if (!measure) {
-      measure = {values: new Map(), pieces: new Set(), input: null, sink: null};
+      const input = new Input({source: new BlobSource(/** @type {Blob} */ (sound.blob)), formats: ALL_FORMATS});
+      const opened = input.getPrimaryAudioTrack().then(async (track) => (track && await track.canDecode() ? new AudioSampleSink(track) : null));
+      measure = {values: new Map(), pieces: new Set(), input, queue: opened.then(() => {})};
+      measure.sink = opened;
       this.measured.set(sound.id, measure);
     }
     for (let piece = Math.max(0, Math.floor(from / PIECE_SECONDS)); piece * PIECE_SECONDS < to; piece++) {
       if (measure.pieces.has(piece)) continue;
       measure.pieces.add(piece);
-      this.measurePiece(sound, measure, piece).catch((e) => console.warn('Could not measure the added sound', e));
+      const current = /** @type {Measure} */ (measure);
+      current.queue = current.queue.then(() => this.measurePiece(sound, current, piece))
+          .catch((e) => {
+            if (this.measured.get(sound.id) === current) console.warn('Could not measure the added sound', e);
+          });
     }
     return measure.values;
   }
 
   /**
    * @param {import('./AddedSounds.mjs').AddedSound} sound
-   * @param {{values: Map<number, number>, pieces: Set<number>, input: ?Input, sink: ?AudioSampleSink}} measure
+   * @param {Measure} measure
    * @param {number} piece
    */
   async measurePiece(sound, measure, piece) {
-    if (!measure.sink) {
-      const input = new Input({source: new BlobSource(/** @type {Blob} */ (sound.blob)), formats: ALL_FORMATS});
-      measure.input = input;
-      const track = await input.getPrimaryAudioTrack();
-      if (!track || !await track.canDecode()) return;
-      measure.sink = new AudioSampleSink(track);
-    }
+    const sink = await measure.sink;
+    if (!sink || this.measured.get(sound.id) !== measure) return;
     /** @type {Map<number, [number, number]>} */
     const sums = new Map();
-    for await (const sample of measure.sink.samples(piece * PIECE_SECONDS, (piece + 1) * PIECE_SECONDS)) {
+    for await (const sample of sink.samples(piece * PIECE_SECONDS, (piece + 1) * PIECE_SECONDS)) {
       try {
         const planes = [];
         for (let channel = 0; channel < sample.numberOfChannels; channel++) {

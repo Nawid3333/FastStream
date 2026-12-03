@@ -66,6 +66,8 @@ export class SyncedAudioPlayer extends EventEmitter {
     if (sourceChanged) {
       this.dropPlayers();
       this.externalSource = source;
+      // From one added sound to another: the video's own sound stays silent while the next one's players are built.
+      if (source) this.client.player.volume = 0;
     }
     this.videoDelay = delay;
 
@@ -225,8 +227,19 @@ export class SyncedAudioPlayer extends EventEmitter {
     return this.outputNode;
   }
 
+  /** @return {boolean} The sound is shifted later than the video's time: it has not started yet. */
+  beforeItsStart() {
+    return /** @type {HTMLVideoElement} */ (this.client.currentVideo).currentTime + this.videoDelay / 1000 < 0;
+  }
+
   async play() {
     if (!this.shouldUseSeparateAudioPlayers() || this.audioPlayers.length < 2) {
+      return;
+    }
+    if (this.beforeItsStart()) {
+      // The resync keeps both at its start; the watcher starts it when it is due.
+      this.resync();
+      this.consecutiveResyncs = 0;
       return;
     }
     this.audioPlayers[this.currentAudioPlayer].play().catch((/** @type {unknown} */ e) => console.warn('The separate audio did not play', e));
@@ -264,8 +277,11 @@ export class SyncedAudioPlayer extends EventEmitter {
     if (!this.shouldUseSeparateAudioPlayers() || this.audioPlayers.length < 2) {
       return;
     }
+    const target = time + this.videoDelay / 1000;
     this.audioPlayers.forEach((player) => {
-      player.currentTime = time + this.videoDelay / 1000;
+      // Before its start: it waits there, silent, until the watcher starts it.
+      if (target < 0) player.pause();
+      player.currentTime = Math.max(0, target);
     });
     this.consecutiveResyncs = 0;
   }
@@ -328,9 +344,11 @@ export class SyncedAudioPlayer extends EventEmitter {
 
     const offset = this.videoDelay / 1000;
     // Before the sound starts (a sound shifted later): it waits at its start (silentResyncInternal).
-    if (/** @type {HTMLVideoElement} */ (this.client.currentVideo).currentTime + offset < 0 || this.heldForStall) {
+    if (this.beforeItsStart()) {
+      if (!currentPlayer.getVideo().paused) currentPlayer.pause();
       return;
     }
+    if (this.heldForStall) return;
     const error = Math.abs(/** @type {HTMLVideoElement} */ (this.client.currentVideo).currentTime + offset - currentPlayer.getVideo().currentTime);
     if (error > 0.01 && /** @type {HTMLVideoElement} */ (this.client.currentVideo).readyState >= 2) {
       if (!this.resyncing) {
@@ -449,6 +467,12 @@ export class SyncedAudioPlayer extends EventEmitter {
    */
   setVolume(value) {
     this.volume = value;
+
+    // An added sound has the sound, its players built or not: the video's own stays silent.
+    if (this.externalSource) {
+      if (this.audioPlayers.length >= 2) this.audioPlayers[this.currentAudioPlayer].volume = value;
+      return true;
+    }
 
     if (!this.shouldUseSeparateAudioPlayers() || this.audioPlayers.length < 2) {
       return;

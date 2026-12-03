@@ -47,6 +47,8 @@ export class AddedSoundsUI {
       this.say(Localize.getMessage(sound.reason || 'player_audio_added_unplayable', [codec]), 'warning', 8000);
     });
 
+    // The next video: a shift being dragged was the last one's.
+    added.on('cleared', () => this.syncer.discard());
     added.on('changed', () => {
       this.syncer.soundsChanged();
       menu.updateQualityLevels(client);

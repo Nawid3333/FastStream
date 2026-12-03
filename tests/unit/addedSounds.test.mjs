@@ -63,7 +63,7 @@ async function filmFile({start = 0} = {}) {
     await second.add(new EncodedPacket(new Uint8Array(12).fill(2), 'key', start + time, 0.04), i === 0 ? {decoderConfig: audioConfig} : undefined);
   }
   await output.finalize();
-  return new File([/** @type {ArrayBuffer} */ (output.target.buffer)], 'film.mkv', {type: 'video/x-matroska'});
+  return new File([output.target.buffer], 'film.mkv', {type: 'video/x-matroska'});
 }
 
 /**
@@ -183,7 +183,6 @@ describe('the added sounds of a video', () => {
   it('counts where a copied sound starts in its shift', async () => {
     const sounds = await added.addFile(await filmFile({start: 0.5}));
     const store = memoryStore();
-    added.store = /** @type {*} */ (store);
     // The storage module wants a page: the copy is given its store here.
     vi.spyOn(added, 'prepare').mockImplementation(async (sound, cancelled) => {
       const copied = await copySoundTrack(sound.file, sound.trackIndex, store, () => {}, cancelled);
@@ -218,7 +217,11 @@ describe('the added sounds of a video', () => {
     const [sound] = await added.addFile(wavFile());
     await added.activate(sound.id);
     added.setShift(sound.id, 100);
+    // A copy's pieces go with it.
+    const store = {close: vi.fn()};
+    sound.store = store;
     added.remove(sound.id);
+    await vi.waitFor(() => expect(store.close).toHaveBeenCalledWith(true));
     expect(added.sounds).toEqual([]);
     expect(added.activeId).toBe(null);
     expect(added.getShift(sound.id)).toBe(0);
@@ -231,7 +234,10 @@ describe('the added sounds of a video', () => {
     await added.activate(sound.id);
     added.setShift(null, 80);
     const reading = added.addFile(wavFile());
+    const cleared = vi.fn();
+    added.on('cleared', cleared);
     added.clear();
+    expect(cleared).toHaveBeenCalled();
     expect(await reading).toEqual([]);
     expect(added.sounds).toEqual([]);
     expect(added.activeId).toBe(null);
