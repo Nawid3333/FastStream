@@ -1567,5 +1567,14 @@
     },
     "player_audio_unplayable_mpv_off": {
         "message": "Firefox는 이 동영상의 소리를 재생할 수 없습니다($1): 영상은 소리 없이 재생됩니다. mpv에서는 소리와 함께 재생됩니다: FastStream 설정에서 MPV 모드를 켜세요."
+    },
+    "player_error_audio_unplayable": {
+        "message": "비디오 로드 실패! Firefox는 이 동영상의 소리를 재생할 수 없습니다($1)."
+    },
+    "player_error_audio_unplayable_mpv": {
+        "message": "비디오 로드 실패! Firefox는 이 동영상의 소리를 재생할 수 없습니다($1). mpv에서는 재생됩니다: 여기를 클릭하여 mpv에서 여세요."
+    },
+    "player_error_audio_unplayable_mpv_off": {
+        "message": "비디오 로드 실패! Firefox는 이 동영상의 소리를 재생할 수 없습니다($1). mpv에서는 재생됩니다: FastStream 설정에서 MPV 모드를 켜세요."
     }
 }

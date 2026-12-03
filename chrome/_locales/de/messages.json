@@ -1567,5 +1567,14 @@
     },
     "player_audio_unplayable_mpv_off": {
         "message": "Firefox kann den Ton dieses Videos nicht wiedergeben ($1): Das Bild wird ohne Ton abgespielt. mpv spielt es mit Ton ab: aktiviere den MPV-Modus in den FastStream-Einstellungen."
+    },
+    "player_error_audio_unplayable": {
+        "message": "Laden des Videos fehlgeschlagen! Firefox kann den Ton dieses Videos nicht wiedergeben ($1)."
+    },
+    "player_error_audio_unplayable_mpv": {
+        "message": "Laden des Videos fehlgeschlagen! Firefox kann den Ton dieses Videos nicht wiedergeben ($1). mpv spielt es ab: klicke hier, um es in mpv zu öffnen."
+    },
+    "player_error_audio_unplayable_mpv_off": {
+        "message": "Laden des Videos fehlgeschlagen! Firefox kann den Ton dieses Videos nicht wiedergeben ($1). mpv spielt es ab: aktiviere den MPV-Modus in den FastStream-Einstellungen."
     }
 }

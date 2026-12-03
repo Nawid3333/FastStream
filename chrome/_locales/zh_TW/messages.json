@@ -1567,5 +1567,14 @@
     },
     "player_audio_unplayable_mpv_off": {
         "message": "Firefox 無法播放此影片的聲音（$1）：畫面將在沒有聲音的情況下播放。mpv 可以播放聲音：請在 FastStream 的設定中開啟 MPV 模式。"
+    },
+    "player_error_audio_unplayable": {
+        "message": "影片載入失敗！Firefox 無法播放此影片的聲音（$1）。"
+    },
+    "player_error_audio_unplayable_mpv": {
+        "message": "影片載入失敗！Firefox 無法播放此影片的聲音（$1）。mpv 可以播放：點擊此處以在 mpv 中開啟。"
+    },
+    "player_error_audio_unplayable_mpv_off": {
+        "message": "影片載入失敗！Firefox 無法播放此影片的聲音（$1）。mpv 可以播放：請在 FastStream 的設定中開啟 MPV 模式。"
     }
 }

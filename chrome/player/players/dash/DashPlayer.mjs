@@ -13,6 +13,8 @@ import {DASHLoaderFactory} from './DashLoader.mjs';
 import {DashTrackUtils} from './DashTrackUtils.mjs';
 import {audioProbeFor, describeDashRepresentation, probeDecoding, videoProbeFor} from '../DecodingCapabilities.mjs';
 import {SaveFragmentFetcher, savedEntry} from '../SaveFragmentFetcher.mjs';
+import {UnplayableAudioError} from '../AudioCodecSupport.mjs';
+import {manifestAudioCodecs} from './DashUnplayableAudio.mjs';
 
 /** @typedef {import('../../modules/dash.mjs').Representation} Representation */
 
@@ -33,6 +35,9 @@ export default class DashPlayer extends EventEmitter {
     // Download-manager keys of the manifests loaded: a second load of one is a live refresh.
     this.loadedManifests = new Set();
     this.representationDetails = new Map();
+    // The manifest's sound, before dash.js drops what Firefox cannot play (manifestAudioCodecs).
+    /** @type {?{unplayable: string[], playable: boolean, picture: boolean}} */
+    this.manifestAudio = null;
   }
 
   /**
@@ -175,7 +180,16 @@ export default class DashPlayer extends EventEmitter {
       if (initAlready) return;
       initAlready = true;
       this.emit(DefaultPlayerEvents.MANIFEST_PARSED);
+      // dash.js dropped the sound Firefox cannot play and plays the picture alone.
+      const unplayable = this.manifestAudio?.unplayable || [];
+      if (!this.isPreview && !this.isAudioOnly && unplayable.length && !this.getAudioLevels().size) {
+        this.emit(DefaultPlayerEvents.AUDIO_UNPLAYABLE, unplayable);
+      }
     };
+
+    this.dash.on('manifestLoaded', (/** @type {{data?: *}} */ e) => {
+      this.manifestAudio = manifestAudioCodecs(e.data);
+    });
 
     this.dash.on('initialInit', (a) => {
       this.extractAllFragments();
@@ -201,7 +215,12 @@ export default class DashPlayer extends EventEmitter {
         // Not known yet: as for a video on demand.
       }
       if (initAlready ? (live ? stuckLive : stuck).has(code) : (manifestErrors.includes(code) || stuck.has(code))) {
-        this.emit(DefaultPlayerEvents.ERROR, e);
+        // Nothing left to play in a manifest of such sound alone: that sound is why. With a picture, the picture
+        // went too (a codec Firefox cannot decode either), and the error is dash.js's.
+        const audio = this.manifestAudio;
+        const noStreams = code === MediaPlayer.errors.MANIFEST_ERROR_ID_NOSTREAMS_CODE;
+        this.emit(DefaultPlayerEvents.ERROR, noStreams && audio?.unplayable.length && !audio.playable && !audio.picture ?
+          new UnplayableAudioError(audio.unplayable) : e);
       }
     });
 

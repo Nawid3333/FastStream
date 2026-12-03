@@ -1567,5 +1567,14 @@
     },
     "player_audio_unplayable_mpv_off": {
         "message": "Firefox ne peut pas lire le son de cette vidéo ($1) : l'image est diffusée sans son. mpv la lit avec le son : activez le Mode MPV dans les paramètres de FastStream."
+    },
+    "player_error_audio_unplayable": {
+        "message": "Impossible de charger la vidéo ! Firefox ne peut pas lire le son de cette vidéo ($1)."
+    },
+    "player_error_audio_unplayable_mpv": {
+        "message": "Impossible de charger la vidéo ! Firefox ne peut pas lire le son de cette vidéo ($1). mpv la lit : cliquez ici pour l'ouvrir dans mpv."
+    },
+    "player_error_audio_unplayable_mpv_off": {
+        "message": "Impossible de charger la vidéo ! Firefox ne peut pas lire le son de cette vidéo ($1). mpv la lit : activez le Mode MPV dans les paramètres de FastStream."
     }
 }

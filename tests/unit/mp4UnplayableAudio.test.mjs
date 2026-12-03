@@ -15,6 +15,7 @@ const {DefaultPlayerEvents} = await import('../../chrome/player/enums/DefaultPla
 const {StatusTypes} = await import('../../chrome/player/ui/StatusManager.mjs');
 const {EnvUtils} = await import('../../chrome/player/utils/EnvUtils.mjs');
 const {codecName, showUnplayableAudio, unplayableAudioMessage} = await import('../../chrome/player/ui/UnplayableAudio.mjs');
+const {UnplayableAudioError} = await import('../../chrome/player/players/AudioCodecSupport.mjs');
 
 const originalMediaSource = globalThis.MediaSource;
 const VIDEO = {id: 1, codec: 'hev1.2.4.L150.90', language: 'und'};
@@ -86,7 +87,9 @@ describe('MP4Player with sound Firefox cannot play', () => {
 
   it('fails a file of such sound alone: nothing in it plays', () => {
     const player = playerOf([], [AC3, EAC3]);
-    expect(emitted(player, DefaultPlayerEvents.ERROR)).toEqual(['No track Firefox can play: the sound is ac-3, ec-3']);
+    const [failure] = emitted(player, DefaultPlayerEvents.ERROR);
+    expect(failure).toBeInstanceOf(UnplayableAudioError);
+    expect(failure.codecs).toEqual(['ac-3', 'ec-3']);
     expect(player.load).not.toHaveBeenCalled();
     expect(player.running).toBe(false);
   });

@@ -1567,5 +1567,14 @@
     },
     "player_audio_unplayable_mpv_off": {
         "message": "Firefox cannot play this video's sound ($1): the picture plays without it. mpv plays it with sound: turn on MPV Mode in FastStream's settings."
+    },
+    "player_error_audio_unplayable": {
+        "message": "Failed to load video! Firefox cannot play its sound ($1)."
+    },
+    "player_error_audio_unplayable_mpv": {
+        "message": "Failed to load video! Firefox cannot play its sound ($1). mpv plays it: click here to open it in mpv."
+    },
+    "player_error_audio_unplayable_mpv_off": {
+        "message": "Failed to load video! Firefox cannot play its sound ($1). mpv plays it: turn on MPV Mode in FastStream's settings."
     }
 }

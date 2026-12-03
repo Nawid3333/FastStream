@@ -171,6 +171,8 @@ export function HLSLoaderFactory(player) {
           onSuccess: (response, stats, context, xhr) => {
             segmentFailures.delete(segmentKey);
             this.copyStats(stats);
+            // The context is gone once hls.js destroyed this loader meanwhile.
+            player.checkSegmentAudio(/** @type {?FragmentLoaderContext} */ (this.context)?.frag, response.data);
             if (this.callbacks) {
               this.callbacks.onSuccess(response, this.stats, /** @type {HlsLoadContext} */ (this.context), xhr);
             }
@@ -278,6 +280,12 @@ export function HLSLoaderFactory(player) {
             }
             return;
           }
+
+          // Sound Firefox cannot play in every version: the master playlist without it, so the picture plays.
+          if (isPlaylist && typeof data === 'string') data = player.withPlayableAudio(data);
+          // A segment the store had no place for.
+          const context = /** @type {?HlsLoadContext} */ (this.context);
+          if (!isPlaylist && context && !context.keyInfo) player.checkSegmentAudio(context.frag, data);
 
           if (this.callbacks) {
             this.callbacks.onSuccess({

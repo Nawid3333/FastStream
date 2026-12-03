@@ -7,6 +7,7 @@ import {StatusTypes} from './StatusManager.mjs';
 const CODEC_NAMES = new Map([
   ['ac-3', 'Dolby Digital (AC-3)'],
   ['ec-3', 'Dolby Digital Plus (E-AC-3)'],
+  ['ec+3', 'Dolby Atmos (E-AC-3)'],
   ['ac-4', 'Dolby AC-4'],
   ['mlpa', 'Dolby TrueHD'],
   ['dtsc', 'DTS'],
@@ -31,12 +32,29 @@ export function codecName(codec) {
 /**
  * Which message tells it: mpv plays such sound, a click opens the video there when MPV mode is on.
  * @param {{isAndroid: boolean, isExtension: boolean, mpvMode: boolean}} where
+ * @param {boolean} [failed] - Nothing plays: the load error's message, not the notice's.
  * @return {{key: string, mpv: boolean}}
  */
-export function unplayableAudioMessage({isAndroid, isExtension, mpvMode}) {
+export function unplayableAudioMessage({isAndroid, isExtension, mpvMode}, failed = false) {
+  const key = failed ? 'player_error_audio_unplayable' : 'player_audio_unplayable';
   // No mpv on Android (no native messaging).
-  if (isAndroid || !isExtension) return {key: 'player_audio_unplayable', mpv: false};
-  return mpvMode ? {key: 'player_audio_unplayable_mpv', mpv: true} : {key: 'player_audio_unplayable_mpv_off', mpv: false};
+  if (isAndroid || !isExtension) return {key, mpv: false};
+  return mpvMode ? {key: key + '_mpv', mpv: true} : {key: key + '_mpv_off', mpv: false};
+}
+
+/**
+ * The text and the click of a message about sound Firefox cannot play.
+ * @param {{options: {mpvMode?: boolean}, interfaceController: {saveManager: {openInMpv: () => Promise<void>}}}} client
+ * @param {string[]} codecs
+ * @param {boolean} failed
+ * @return {{message: string, onClick: ?(() => Promise<void>)}}
+ */
+function unplayableAudioText(client, codecs, failed) {
+  const names = [...new Set(codecs.map(codecName))].join(', ');
+  const {key, mpv} = unplayableAudioMessage({isAndroid: EnvUtils.isAndroid(), isExtension: EnvUtils.isExtension(),
+    mpvMode: !!client.options.mpvMode}, failed);
+  return {message: Localize.getMessage(key, [names]),
+    onClick: mpv ? () => client.interfaceController.saveManager.openInMpv() : null};
 }
 
 /**
@@ -46,9 +64,16 @@ export function unplayableAudioMessage({isAndroid, isExtension, mpvMode}) {
  * @param {string[]} codecs - The file's sound tracks' codecs.
  */
 export function showUnplayableAudio(client, codecs) {
-  const names = [...new Set(codecs.map(codecName))].join(', ');
-  const {key, mpv} = unplayableAudioMessage({isAndroid: EnvUtils.isAndroid(), isExtension: EnvUtils.isExtension(),
-    mpvMode: !!client.options.mpvMode});
-  client.interfaceController.setStatusMessage(StatusTypes.AUDIO_UNPLAYABLE, Localize.getMessage(key, [names]),
-      'warning', NoticeMs, mpv ? () => client.interfaceController.saveManager.openInMpv() : null);
+  const {message, onClick} = unplayableAudioText(client, codecs, false);
+  client.interfaceController.setStatusMessage(StatusTypes.AUDIO_UNPLAYABLE, message, 'warning', NoticeMs, onClick);
+}
+
+/**
+ * Nothing plays, for sound Firefox cannot play: the load error names it and mpv.
+ * @param {{options: {mpvMode?: boolean}, interfaceController: {saveManager: {openInMpv: () => Promise<void>}}}} client
+ * @param {string[]} codecs
+ * @return {{message: string, onClick: ?(() => Promise<void>)}}
+ */
+export function unplayableAudioFailure(client, codecs) {
+  return unplayableAudioText(client, codecs, true);
 }

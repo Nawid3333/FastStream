@@ -296,10 +296,15 @@ export class InterfaceController {
     this.timeUpdated();
   }
 
-  /** @param {string} reason - The message shown. */
-  failedToLoad(reason) {
+  /**
+   * @param {string} reason - The message shown.
+   * @param {?(() => void)} [onClick] - What a click on it does.
+   */
+  failedToLoad(reason, onClick = null) {
     this.failed = true;
-    this.setStatusMessage('error', reason, 'error');
+    // The picture does not play either.
+    this.setStatusMessage(StatusTypes.AUDIO_UNPLAYABLE, null, 'warning');
+    this.setStatusMessage('error', reason, 'error', 0, onClick);
     this.setBuffering(false);
   }
 

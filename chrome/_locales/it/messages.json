@@ -1567,5 +1567,14 @@
     },
     "player_audio_unplayable_mpv_off": {
         "message": "Firefox non può riprodurre l'audio di questo video ($1): l'immagine viene riprodotta senza audio. mpv lo riproduce con l'audio: attiva la Modalità MPV nelle impostazioni di FastStream."
+    },
+    "player_error_audio_unplayable": {
+        "message": "Caricamento del video fallito! Firefox non può riprodurre l'audio di questo video ($1)."
+    },
+    "player_error_audio_unplayable_mpv": {
+        "message": "Caricamento del video fallito! Firefox non può riprodurre l'audio di questo video ($1). mpv lo riproduce: clicca qui per aprirlo in mpv."
+    },
+    "player_error_audio_unplayable_mpv_off": {
+        "message": "Caricamento del video fallito! Firefox non può riprodurre l'audio di questo video ($1). mpv lo riproduce: attiva la Modalità MPV nelle impostazioni di FastStream."
     }
 }

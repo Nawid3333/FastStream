@@ -31,6 +31,7 @@ import {loopDelay} from './LoopPace.mjs';
 import {SegmentAppender} from './SegmentAppender.mjs';
 import {SourceBufferWrapper, removalPending} from './SourceBufferWrapper.mjs';
 import {SaveFragmentFetcher, savedEntry} from '../SaveFragmentFetcher.mjs';
+import {UnplayableAudioError} from '../AudioCodecSupport.mjs';
 import {StallWatchdog, bufferedAhead} from './StallWatchdog.mjs';
 const FRAGMENT_SIZE = 1000000;
 // How far past the back buffer a SourceBuffer may run before it is trimmed, in seconds.
@@ -454,7 +455,7 @@ export default class MP4Player extends EventEmitter {
       this.audioTracks.map((audio) => audio.track.codec) : null;
     if (unplayableAudio && !this.videoTracks.length) {
       this.running = false;
-      this.emit(DefaultPlayerEvents.ERROR, 'No track Firefox can play: the sound is ' + unplayableAudio.join(', '));
+      this.emit(DefaultPlayerEvents.ERROR, new UnplayableAudioError(unplayableAudio));
       return;
     }
     // A file keeping its audio far from its video cannot be read in ranges timed by the video (apartBy).

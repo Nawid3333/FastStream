@@ -1567,5 +1567,14 @@
     },
     "player_audio_unplayable_mpv_off": {
         "message": "O Firefox não consegue reproduzir o som deste vídeo ($1): a imagem é reproduzida sem som. O mpv o reproduz com som: ative o Modo MPV nas configurações do FastStream."
+    },
+    "player_error_audio_unplayable": {
+        "message": "Falha ao carregar o vídeo! O Firefox não consegue reproduzir o som deste vídeo ($1)."
+    },
+    "player_error_audio_unplayable_mpv": {
+        "message": "Falha ao carregar o vídeo! O Firefox não consegue reproduzir o som deste vídeo ($1). O mpv o reproduz: clique aqui para abri-lo no mpv."
+    },
+    "player_error_audio_unplayable_mpv_off": {
+        "message": "Falha ao carregar o vídeo! O Firefox não consegue reproduzir o som deste vídeo ($1). O mpv o reproduz: ative o Modo MPV nas configurações do FastStream."
     }
 }

@@ -2821,7 +2821,7 @@ describe('FastStreamClient, the last source\'s player failing while the next sou
     current.emit(DefaultPlayerEvents.NEED_KEY);
     await settle();
 
-    expect(client.interfaceController.failedToLoad).toHaveBeenCalledExactlyOnceWith('player_error_drm');
+    expect(client.interfaceController.failedToLoad).toHaveBeenCalledExactlyOnceWith('player_error_drm', null);
   });
 
   it('names where the FastStream button is on Android, which has no toolbar', async () => {
@@ -2834,7 +2834,7 @@ describe('FastStreamClient, the last source\'s player failing while the next sou
     current.emit(DefaultPlayerEvents.NEED_KEY);
     await settle();
 
-    expect(client.interfaceController.failedToLoad).toHaveBeenCalledExactlyOnceWith('player_error_drm_android');
+    expect(client.interfaceController.failedToLoad).toHaveBeenCalledExactlyOnceWith('player_error_drm_android', null);
   });
 
   it('does not ask for the last source\'s link anew, nor rebuild it with one that comes late', async () => {
@@ -2944,7 +2944,7 @@ describe('FastStreamClient, a video its player cannot read', () => {
     await settle();
 
     expect(client.interfaceController.failedToLoad).toHaveBeenCalledExactlyOnceWith(
-        expect.stringMatching(/^player_error_load \(Invalid data found while parsing box\)/));
+        expect.stringMatching(/^player_error_load \(Invalid data found while parsing box\)/), null);
   });
 
   it('tells how to watch the video in the site\'s own player, in a page only', async () => {

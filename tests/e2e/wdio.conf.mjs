@@ -60,6 +60,7 @@ const MIME = {
   '.m3u8': 'application/vnd.apple.mpegurl',
   '.ts': 'video/mp2t',
   '.m4s': 'video/iso.segment',
+  '.mkv': 'video/x-matroska',
 };
 
 // The read (not existsSync) answers the same question without the gap in between

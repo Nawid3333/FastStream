@@ -1633,3 +1633,56 @@ unplayable one, and the notice's clearing on the next video. One finding, reject
 
 - **"The three new message keys are in no locale file."** They were left out of the diff it was
   given; all 16 `messages.json` have them, and `localeKeys.test.mjs` passes.
+
+## DeepSeek's review of the sound Firefox cannot play, in every player (2026-12-03)
+
+deepseek-v4.1-flash read the diff (English strings only), the client's player event bindings,
+HLSPlayer's setup, DashPlayer's init and error handling, and what hls.js 1.7.4 and dash.js 5.3 do
+with such codecs. Six findings; three fixed:
+
+- **An HEVC picture on a Firefox without its decoder was put on the sound.** A master with
+  `CODECS="hev1...,ec-3"` kept its picture after the rewrite, hls.js then dropped it for HEVC, and
+  `failureOf` named E-AC-3. Fixed: an HLS master failure is the sound's only when no variant has a
+  picture, a SourceBuffer's only when the rest of its MIME type plays (`unplayableCodecsOfMimeType`),
+  DASH's NOSTREAMS only for a manifest without a picture.
+- **A TS stream of such sound alone got "the picture plays without it".** Fixed: `tsAudioCodecs`
+  says whether the program has a picture; without one the player fails naming the sound, and audio-only
+  helper players say nothing.
+- **AC-4 was missing from the Matroska codec IDs.** Added.
+- Rejected: **"an encrypted segment is read before it is decrypted".** FastStream decrypts AES-128
+  segments in the requester's postProcessor, before the loader's `onSuccess`.
+- Rejected: **"`A_ALAC` is playable"** in an MKV. Firefox decodes no ALAC; the notice naming only the
+  Dolby track is right.
+- Rejected: **"an EXT-X-MEDIA rendition with its own playable CODECS is dropped".** EXT-X-MEDIA has no
+  CODECS; the variant's CODECS lists the sound group's codecs, and a master that says `ec-3` there
+  failed before (`manifestIncompatibleCodecsError`) and plays its picture now.
+
+The browser test then showed the MKV rule was wrong as first written (an MKV Firefox cannot open was
+put on its Dolby sound): served from another origin, MKVs with AAC and with no sound failed the same
+way, and served from the same origin the Dolby one plays its picture. Now the track list is read only
+when Firefox plays a Matroska file without sound.
+
+## Claude's review of the sound Firefox cannot play, in every player (2026-12-03)
+
+One Claude Opus 5.5 helper read the same change in the worktree, with hls.js's and dash.js's sources, and
+looked for regressions on streams with playable sound, parser bounds, ordering and tests that pass for the
+wrong reason. Seven of its eight findings fixed:
+
+- **The Matroska reader stopped at the SeekHead.** Its SeekID holds the track list's ID bytes, and the
+  bytes after them read as a 5 KB size: CodecIDs past a padding element or a large CodecPrivate were
+  missed. The unit fixture had no SeekHead. Fixed: the Segment's top-level elements and each TrackEntry's
+  children are walked by their sizes; the tests now write a SeekHead, a 6000-byte Void and codec data
+  holding CodecID bytes. Checked on ffmpeg's MKVs, whose SeekHead has the ID at byte 83.
+- **A separate sound track hls.js gives up on** (fatal) showed the generic error and cleared the notice.
+  Fixed: then it is the sound's failure.
+- **A master with no line starting with the tag** (CR-only line endings, indented tags) returned empty
+  codecs, which made an empty notice and turned every codec error into the sound's. Fixed: no version, no
+  rewrite; any line ending is read.
+- **A sound-only first TS segment failed the whole stream** though another version had a picture, a program
+  map longer than one packet read as "no picture", and hls.js kept loading after the error. Fixed.
+- **`this.context` read after hls.js destroyed the loader** (a seek while a stored segment is read).
+  Fixed.
+- **`ec+3`**, Apple's HLS name for E-AC-3 with Atmos, was not known. Added.
+- **A request for every silent video Firefox plays itself.** Now only for files not named as another
+  kind, and the read stops at the first chunk without the EBML signature.
+- Not a code defect: the new e2e spec was untracked when it looked; it is in the commit.

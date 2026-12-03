@@ -12,6 +12,8 @@ import {storeIndex, storeLevel} from './HLSFragmentStore.mjs';
 import {HLSFragmentRequester} from './HLSFragmentRequester.mjs';
 import {HLSLoaderFactory} from './HLSLoader.mjs';
 import {SaveFragmentFetcher, savedEntry} from '../SaveFragmentFetcher.mjs';
+import {UnplayableAudioError, unplayableCodecsOfMimeType} from '../AudioCodecSupport.mjs';
+import {masterWithoutUnplayableAudio, tsAudioCodecs} from './HLSUnplayableAudio.mjs';
 
 /** @typedef {import('./HLSFragment.mjs').HLSFragment} HLSFragment */
 
@@ -43,6 +45,16 @@ export default class HLSPlayer extends EventEmitter {
     /** @type {Set<string>} */
     this.loadedManifests = new Set();
     this.fragmentRequester = new HLSFragmentRequester(this);
+    // Sound Firefox cannot play (Dolby, DTS) that the stream has instead of any it can: its codecs, once known.
+    /** @type {?string[]} */
+    this.unplayableAudio = null;
+    // Such sound that is why nothing plays: no version with a picture, or a SourceBuffer refused for it alone.
+    /** @type {?string[]} */
+    this.audioFailure = null;
+    // Failed for it already: hls.js's own errors after that are not the reason.
+    this.failedForAudio = false;
+    this.saidUnplayableAudio = false;
+    this.checkedSegmentAudio = false;
     // An audio-only player's <audio> serves only as a media element.
     this.video = /** @type {HTMLVideoElement} */ (document.createElement(this.isAudioOnly ? 'audio' : 'video'));
     if (!Hls.isSupported()) {
@@ -310,6 +322,7 @@ export default class HLSPlayer extends EventEmitter {
       }
 
       this.emit(DefaultPlayerEvents.MANIFEST_PARSED);
+      if (this.unplayableAudio) this.sayUnplayableAudio(this.unplayableAudio);
 
       const levels = this.getVideoLevels();
       const chosenLevel = this.client.getLevelManager().pickVideoLevel(Array.from(levels.values()));
@@ -340,8 +353,89 @@ export default class HLSPlayer extends EventEmitter {
 
     // A manifest or playlist that could not be loaded gives <video> no error of its own.
     this.hls.on(Hls.Events.ERROR, (event, data) => {
-      if (data.fatal) this.emit(DefaultPlayerEvents.ERROR, data);
+      if (data.details === Hls.ErrorDetails.BUFFER_ADD_CODEC_ERROR) {
+        const codecs = unplayableCodecsOfMimeType(data.mimeType);
+        if (codecs.length) {
+          this.unplayableAudio = codecs;
+          // A separate sound track: the picture plays on without it, unless hls.js gives up (fatal, set before
+          // this listener runs). A muxed one fails with the picture.
+          if (data.sourceBufferName === 'audio' && !data.fatal) this.sayUnplayableAudio(codecs);
+          else this.audioFailure = codecs;
+        }
+      }
+      if (data.fatal && !this.failedForAudio) this.emit(DefaultPlayerEvents.ERROR, this.failureOf(data));
     });
+  }
+
+  /**
+   * A master playlist whose every version has only sound Firefox cannot play, without that sound: the picture
+   * plays (masterWithoutUnplayableAudio). Called by HLSLoader with each playlist.
+   * @param {string} text
+   * @return {string}
+   */
+  withPlayableAudio(text) {
+    const rewritten = masterWithoutUnplayableAudio(text);
+    if (!rewritten) return text;
+    this.unplayableAudio = rewritten.codecs;
+    if (rewritten.text !== null) return rewritten.text;
+    // Nothing with a picture: hls.js fails on the playlist as it is, and failureOf names the sound.
+    this.audioFailure = rewritten.codecs;
+    return text;
+  }
+
+  /**
+   * The first media segment of a stream without a playlist of its own for the sound: hls.js leaves out TS sound
+   * Firefox cannot play, and only its log says so. Called by HLSLoader with each segment, before hls.js has it:
+   * hls.js hands it to its worker (detached) before FRAG_LOADED.
+   * @param {import('../../modules/hls.mjs').Fragment|undefined} frag
+   * @param {unknown} data
+   */
+  checkSegmentAudio(frag, data) {
+    if (this.checkedSegmentAudio || frag?.type !== 'main' || frag.sn === 'initSegment') return;
+    this.checkedSegmentAudio = true;
+    const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) :
+      ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
+    if (this.unplayableAudio || this.hls.audioTracks.length || !bytes?.length) return;
+    try {
+      const audio = tsAudioCodecs(bytes);
+      if (!audio || audio.playable || !audio.unplayable.length) return;
+      this.unplayableAudio = audio.unplayable;
+      if (audio.picture) {
+        this.sayUnplayableAudio(audio.unplayable);
+        return;
+      }
+      // Sound alone, which hls.js leaves out: nothing plays, unless another version has a picture.
+      const pictureLevel = this.hls.levels.some((level) => level.videoCodec || level.width);
+      if (pictureLevel || this.isPreview || this.isAudioOnly) return;
+      this.audioFailure = audio.unplayable;
+      this.failedForAudio = true;
+      this.hls.stopLoad();
+      this.emit(DefaultPlayerEvents.ERROR, new UnplayableAudioError(audio.unplayable));
+    } catch (e) {
+      // Only the notice is lost: the segment plays as hls.js reads it.
+      console.warn('[HLSPlayer] could not read the sound of a segment', e);
+    }
+  }
+
+  /**
+   * The picture plays without its sound: once, and not from a preview's player.
+   * @param {string[]} codecs
+   */
+  sayUnplayableAudio(codecs) {
+    if (this.saidUnplayableAudio || this.isPreview || this.isAudioOnly) return;
+    this.saidUnplayableAudio = true;
+    this.emit(DefaultPlayerEvents.AUDIO_UNPLAYABLE, codecs);
+  }
+
+  /**
+   * What a fatal hls.js error is: sound Firefox cannot play when that is why the codecs failed.
+   * @param {import('../../modules/hls.mjs').ErrorData} data
+   * @return {import('../../modules/hls.mjs').ErrorData|UnplayableAudioError}
+   */
+  failureOf(data) {
+    const codecErrors = [Hls.ErrorDetails.MANIFEST_INCOMPATIBLE_CODECS_ERROR, Hls.ErrorDetails.BUFFER_ADD_CODEC_ERROR,
+      Hls.ErrorDetails.BUFFER_INCOMPATIBLE_CODECS_ERROR];
+    return this.audioFailure && codecErrors.includes(data.details) ? new UnplayableAudioError(this.audioFailure) : data;
   }
 
   /**
