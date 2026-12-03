@@ -14,6 +14,7 @@ import {HLSLoaderFactory} from './HLSLoader.mjs';
 import {SaveFragmentFetcher, savedEntry} from '../SaveFragmentFetcher.mjs';
 import {UnplayableAudioError, unplayableCodecsOfMimeType} from '../AudioCodecSupport.mjs';
 import {masterWithoutUnplayableAudio, tsAudioCodecs} from './HLSUnplayableAudio.mjs';
+import {canSaveHlsAudio, saveHlsAudio} from './HLSAudioSave.mjs';
 
 /** @typedef {import('./HLSFragment.mjs').HLSFragment} HLSFragment */
 
@@ -55,6 +56,9 @@ export default class HLSPlayer extends EventEmitter {
     this.failedForAudio = false;
     this.saidUnplayableAudio = false;
     this.checkedSegmentAudio = false;
+    // The master playlist's EXT-X-DEFINE variables, which a media playlist may import: an audio save reads one too.
+    /** @type {?import('../../modules/hls.mjs').VariableMap} */
+    this.variableList = null;
     // An audio-only player's <audio> serves only as a media element.
     this.video = /** @type {HTMLVideoElement} */ (document.createElement(this.isAudioOnly ? 'audio' : 'video'));
     if (!Hls.isSupported()) {
@@ -290,6 +294,24 @@ export default class HLSPlayer extends EventEmitter {
     }
   }
 
+  /**
+   * @param {string|null} levelId - A getAudioLevels id; null for the sound that plays.
+   * @return {import('../AudioTrackSave.mjs').AudioSaveCheck}
+   */
+  canSaveAudio(levelId) {
+    return canSaveHlsAudio(this, levelId);
+  }
+
+  /**
+   * One audio track as a file of its own, its segments fetched as needed (HLSAudioSave.mjs).
+   * @param {string|null} levelId
+   * @param {import('../AudioTrackSave.mjs').AudioSaveOptions} options
+   * @return {Promise<import('../AudioTrackSave.mjs').AudioSaveResult>}
+   */
+  saveAudioTrack(levelId, options) {
+    return saveHlsAudio(this, levelId, options);
+  }
+
   load() {
     this.hls.startLoad();
   }
@@ -312,6 +334,10 @@ export default class HLSPlayer extends EventEmitter {
     const emitterRelay = new EmitterRelay([preEvents, this]);
     VideoUtils.addPassthroughEventListenersToVideo(/** @type {HTMLVideoElement} */ (this.video), emitterRelay);
 
+
+    this.hls.on(Hls.Events.MANIFEST_LOADED, (event, data) => {
+      this.variableList = data.variableList;
+    });
 
     this.hls.on(Hls.Events.MANIFEST_PARSED, async (event, data) => {
       // What Firefox says about decoding each version, before the first pick; it never throws.

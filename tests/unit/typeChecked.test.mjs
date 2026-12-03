@@ -145,6 +145,7 @@ const CHECKED = [
   'chrome/player/players/dash/DashPlayer.mjs',
   'chrome/player/players/dash/DashTrackUtils.mjs',
   'chrome/player/players/dash/DashUnplayableAudio.mjs',
+  'chrome/player/players/hls/HLSAudioSave.mjs',
   'chrome/player/players/hls/HLSDecrypter.mjs',
   'chrome/player/players/hls/HLSFragment.mjs',
   'chrome/player/players/hls/HLSFragmentRequester.mjs',
