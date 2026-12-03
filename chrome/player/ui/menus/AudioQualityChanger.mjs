@@ -6,6 +6,10 @@ import {WebUtils} from '../../utils/WebUtils.mjs';
 import {soundCodecName} from '../audio/AddedSounds.mjs';
 
 /** @typedef {import('../../players/Levels.mjs').AudioLevel} AudioLevel */
+
+// What each tool of a sound row is called.
+const TOOL_TITLES = {sync: 'player_audio_tool_sync', download: 'player_audio_tool_download', remove: 'player_audio_tool_remove'};
+
 export class AudioQualityChanger extends EventEmitter {
   constructor() {
     super();
@@ -365,7 +369,7 @@ export class AudioQualityChanger extends EventEmitter {
   makeTool(kind, action) {
     const tool = document.createElement('div');
     tool.classList.add('audio_tool', `audio_${kind}_tool`);
-    tool.title = Localize.getMessage(`player_audio_tool_${kind}`);
+    tool.title = Localize.getMessage(TOOL_TITLES[kind]);
     if (kind !== 'remove') {
       tool.appendChild(WebUtils.createSVGIcon(`assets/fluidplayer/static/icons.svg#${kind === 'sync' ? 'hourglass' : 'download'}`));
     }
