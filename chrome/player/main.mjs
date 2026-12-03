@@ -155,7 +155,6 @@ async function recieveSources(request, sendResponse) {
 
   if (autoSetSource) {
     /** @type {FastStreamWindow} */ (window).fastStream.clearSubtitles();
-    /** @type {FastStreamWindow} */ (window).fastStream.clearAddedSounds();
   }
 
   if (autoSetSource && request.forceAutoplay) {

@@ -562,10 +562,6 @@ export class FastStreamClient extends EventEmitter {
     return (this.options.videoDelay || 0) - (this.addedSounds?.activeShift() || 0);
   }
 
-  /** The next video: the sounds added to this one go. */
-  clearAddedSounds() {
-    this.addedSounds.clear();
-  }
 
   /** Applies the zoom, flip, rotation and aspect ratio to the video elements. */
   updateVideoTransform() {
@@ -1180,6 +1176,8 @@ export class FastStreamClient extends EventEmitter {
       if (start.keepStorage) this.downloadManager.keepStorageOnce();
       if (start.relink) this.downloadManager.relink(start.relink.from, start.relink.to);
       if (start.keepChoice) this.droppedFrameWatch.keepChoiceOnce();
+      // Another video (not this one built again, or in another version): the sounds added to the last one go.
+      if (!start.rebuild && !start.keepChoice) this.addedSounds.clear();
 
       console.log('setSource', source.url, source.mode); // no headers: see addSource
       await this.resetPlayer();

@@ -56,6 +56,7 @@ vi.mock('../../chrome/player/players/SyncedAudioPlayer.mjs', () => ({
 vi.mock('../../chrome/player/utils/AlertPolyfill.mjs', () => ({AlertPolyfill: {errorSendToDeveloper: () => {}}}));
 
 const {FastStreamClient} = await import('../../chrome/player/FastStreamClient.mjs');
+const {AddedSounds} = await import('../../chrome/player/ui/audio/AddedSounds.mjs');
 const {EventEmitter} = await import('../../chrome/player/modules/eventemitter.mjs');
 const {DefaultPlayerEvents} = await import('../../chrome/player/enums/DefaultPlayerEvents.mjs');
 const {PreviewSeeks, SeekLostMs} = await import('../../chrome/player/ui/PreviewSeeks.mjs');
@@ -225,6 +226,7 @@ function makeClient(options = {}) {
     playerLoader: {createPlayer: vi.fn(async (mode, c, config) => new FakePlayer(null))},
   });
   client.levelManager = new LevelManager(client);
+  client.addedSounds = new AddedSounds(client);
   return client;
 }
 
@@ -2684,6 +2686,16 @@ describe('FastStreamClient, frames this computer drops', () => {
     expect(client.droppedFrameWatch.chosen).toBe('page-quality:0');
     await setSourceStarting(client, makeSource('http://127.0.0.1/other.mp4'), {});
     expect(client.droppedFrameWatch.chosen).toBe(null);
+  });
+
+  it('keeps the sounds added to the video over a rebuild or another version of it, not for the next video', async () => {
+    const client = makeClient();
+    const clear = vi.spyOn(client.addedSounds, 'clear');
+    await setSourceStarting(client, makeSource('http://127.0.0.1/360.mp4'), {keepChoice: true});
+    await setSourceStarting(client, makeSource('http://127.0.0.1/360.mp4'), {rebuild: true});
+    expect(clear).not.toHaveBeenCalled();
+    await setSourceStarting(client, makeSource('http://127.0.0.1/next-episode.mp4'), {});
+    expect(clear).toHaveBeenCalledTimes(1);
   });
 
   it('starts over with the next video', async () => {
