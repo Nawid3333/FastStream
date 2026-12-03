@@ -39,9 +39,9 @@ export class AddedSoundsUI {
 
     menu.on('addSoundFile', () => this.fileChooser.click());
     menu.on('syncSound', (/** @type {?string} */ id) => this.syncer.toggle(id));
-    menu.on('saveTrack', (/** @type {import('../../players/Levels.mjs').AudioLevel} */ level) => {
-      const saveManager = /** @type {*} */ (client.interfaceController.saveManager);
-      saveManager.saveAudioTrack?.(level.id);
+    menu.on('saveTrack', (/** @type {?string} */ levelId) => client.interfaceController.saveManager.saveAudioTrack(levelId));
+    menu.on('trackRefused', (/** @type {string} */ codec) => {
+      this.say(Localize.getMessage('player_audio_added_unplayable', [codec]), 'warning', 8000);
     });
     menu.on('soundRefused', (/** @type {import('./AddedSounds.mjs').AddedSound} */ sound, /** @type {string} */ codec) => {
       this.say(Localize.getMessage(sound.reason || 'player_audio_added_unplayable', [codec]), 'warning', 8000);

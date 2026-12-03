@@ -4,6 +4,7 @@ import {EventEmitter} from '../../modules/eventemitter.mjs';
 import {DOMElements} from '../DOMElements.mjs';
 import {WebUtils} from '../../utils/WebUtils.mjs';
 import {soundCodecName} from '../audio/AddedSounds.mjs';
+import {codecName} from '../UnplayableAudio.mjs';
 
 /** @typedef {import('../../players/Levels.mjs').AudioLevel} AudioLevel */
 
@@ -255,11 +256,32 @@ export class AudioQualityChanger extends EventEmitter {
 
       this.fillRow(levelelement, text, [
         isLevelActive && canAddSound ? this.makeTool('sync', () => this.emit('syncSound', null)) : null,
-        this.canSaveTrack(client) ? this.makeTool('download', () => this.emit('saveTrack', level)) : null,
+        this.canSaveTrack(client) ? this.makeTool('download', () => this.emit('saveTrack', level.id)) : null,
       ]);
 
       DOMElements.audioSourceList.appendChild(levelelement);
     });
+
+    // Tracks Firefox cannot play (Dolby, DTS in an MP4): no choice, but saved as they are.
+    if (this.canSaveTrack(client)) {
+      const playable = client.getAudioLevels();
+      const language = audioLevels[0]?.language;
+      client.interfaceController.saveManager.savableAudioLevels().forEach((level) => {
+        if (playable.has(level.id) || (language && level.language && level.language !== language)) return;
+        const row = document.createElement('div');
+        row.classList.add('fluid_audio_source_list_item', 'added_sound_unplayable');
+        const text = document.createElement('span');
+        const codec = codecName(level.audioCodec || '');
+        text.textContent = `${level.label ? level.label + ' - ' : ''}${codec}`;
+        row.title = Localize.getMessage('player_audio_added_unplayable', [codec]);
+        row.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.emit('trackRefused', codec);
+        });
+        this.fillRow(row, text, [this.makeTool('download', () => this.emit('saveTrack', level.id))]);
+        DOMElements.audioSourceList.appendChild(row);
+      });
+    }
 
     if (canAddSound && added) {
       // No track of its own to list (Firefox's own player plays it): one row stands for its sound.
@@ -273,7 +295,10 @@ export class AudioQualityChanger extends EventEmitter {
           e.stopPropagation();
           if (added.active()) added.activate(null);
         });
-        this.fillRow(own, text, [!addedActive ? this.makeTool('sync', () => this.emit('syncSound', null)) : null]);
+        this.fillRow(own, text, [
+          !addedActive ? this.makeTool('sync', () => this.emit('syncSound', null)) : null,
+          this.canSaveTrack(client) ? this.makeTool('download', () => this.emit('saveTrack', null)) : null,
+        ]);
         DOMElements.audioSourceList.appendChild(own);
       }
       this.renderAddedSounds(added);
@@ -342,7 +367,7 @@ export class AudioQualityChanger extends EventEmitter {
    * @return {boolean} Whether a track of the video's own saves by itself.
    */
   canSaveTrack(client) {
-    return typeof client.interfaceController?.saveManager?.saveAudioTrack === 'function';
+    return !!client.interfaceController?.saveManager && typeof client.player?.canSaveAudio === 'function';
   }
 
   /**

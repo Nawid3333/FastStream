@@ -250,6 +250,19 @@ export class LanguageChanger extends EventEmitter {
         trackElement.classList.add('language_track');
         trackElement.dataset.type = type;
         trackElement.textContent = Localize.getMessage('player_languagemenu_' + type);
+        // A language's sound saved as a file of its own: its best track.
+        if (type === 'audio' && typeof client.player?.canSaveAudio === 'function') {
+          const save = document.createElement('span');
+          save.classList.add('language_save_tool');
+          save.title = Localize.getMessage('player_audio_tool_download');
+          save.appendChild(WebUtils.createSVGIcon('assets/fluidplayer/static/icons.svg#download'));
+          save.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const best = tracks.reduce((a, b) => ((b.bitrate || 0) > (a.bitrate || 0) ? b : a));
+            this.emit('saveAudio', best.id);
+          });
+          trackElement.appendChild(save);
+        }
         // "Unknown" as the row's text says: a track without a language was read out as "undefined".
         trackElement.setAttribute('aria-label', Localize.getMessage('player_languagemenu_' + type) + ': ' + (language || 'Unknown'));
         const currentLevelID = type === 'video' ? currentVideoLevelID : currentAudioLevelID;

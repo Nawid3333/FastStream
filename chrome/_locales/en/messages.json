@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "Save complete!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "This audio track cannot be saved!"
+    },
+    "player_saveaudio_live": {
+        "message": "From a live stream, only the audio track that is playing can be saved!"
+    },
+    "player_saveaudio_fail": {
+        "message": "Failed to save the audio track!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "A private window keeps the download in memory (RAM), not on disk. Your computer may not have enough memory to save the whole audio track!\nDo you want to continue?"
+    },
     "player_archiver_progress": {
         "message": "Archiving $1%"
     },

@@ -7,6 +7,7 @@ import {RequestUtils} from '../utils/RequestUtils.mjs';
 import {URLUtils} from '../utils/URLUtils.mjs';
 import {VideoUtils} from '../utils/VideoUtils.mjs';
 import {matroskaAudioCodecs} from './MatroskaAudio.mjs';
+import {primaryAudioTrack} from './AudioTrackSave.mjs';
 
 // Headers a rule on the element's requests must not set: they describe the request, not the site.
 const NOT_FOR_THE_ELEMENT = new Set(['range', 'if-range', 'accept-encoding', 'host', 'connection', 'content-length',
@@ -40,6 +41,9 @@ const PROBE_TIMEOUT_MS = 10000;
 // Files no Matroska file is named as, nor holds Dolby or DTS sound: no request for their silence.
 const NOT_MATROSKA = new Set(['mp4', 'm4v', 'mov', 'webm', 'ogv', 'ogg', 'mp3', 'm4a', 'aac', 'wav', 'flac', 'opus', 'weba', 'oga']);
 const EBML_MAGIC = [0x1a, 0x45, 0xdf, 0xa3];
+
+// How often an audio save asks again for a range the server did not give.
+const AUDIO_SAVE_RETRIES = 3;
 
 // Most direct videos are MP4: any other extension saves as .mp4.
 const MEDIA_EXTENSIONS = new Set(['mp4', 'm4v', 'mov', 'webm', 'mkv', 'ogv', 'ogg', 'mp3', 'm4a', 'aac', 'wav', 'flac', 'opus', 'weba', 'oga']);
@@ -351,6 +355,42 @@ export default class DirectVideoPlayer extends EventEmitter {
       extension: saveExtension(this.source),
       blob: null,
     };
+  }
+
+  /**
+   * Firefox's own player offers no choice of sound: only the one it plays (null) is saved.
+   * @param {string|null} levelId
+   * @return {import('./AudioTrackSave.mjs').AudioSaveCheck}
+   */
+  canSaveAudio(levelId) {
+    const canSave = levelId === null && !!this.source?.url;
+    return {canSave, isComplete: canSave};
+  }
+
+  /**
+   * The sound Firefox plays, copied out of the file: Mediabunny reads only what it needs of it, in ranges, with the
+   * source's headers, as the video's save fetches it.
+   * @param {string|null} levelId
+   * @param {import('./AudioTrackSave.mjs').AudioSaveOptions} options
+   * @param {(url: string, init: import('../modules/remux/mediabunny.mjs').UrlSourceOptions) => import('../modules/remux/mediabunny.mjs').Source} [sourceOf] - The tests' file.
+   * @return {Promise<import('./AudioTrackSave.mjs').AudioSaveResult>}
+   */
+  async saveAudioTrack(levelId, options, sourceOf) {
+    if (!this.canSaveAudio(levelId).canSave) throw new Error('The video has no such audio track');
+    const url = /** @type {import('../VideoSource.mjs').VideoSource} */ (this.source).url;
+    const {Remuxer} = await import('../modules/remux/remuxer.mjs');
+    const {UrlSource} = await import('../modules/remux/mediabunny.mjs');
+    /** @type {import('../modules/remux/mediabunny.mjs').UrlSourceOptions} */
+    const init = {
+      requestInit: {headers: await this.sourceFetchHeaders(), credentials: 'same-origin'},
+      // A server that refuses keeps refusing: Mediabunny's own default retries for ever.
+      getRetryDelay: (attempts) => attempts < AUDIO_SAVE_RETRIES ? 1 : null,
+    };
+    const remuxer = new Remuxer(options.registerCancel);
+    remuxer.on('progress', options.onProgress);
+    const {blob, extension} = await remuxer.copyAudio(sourceOf ? sourceOf(url, init) : new UrlSource(url, init),
+        primaryAudioTrack, this.duration);
+    return {blob, extension, release: (removeFiles) => remuxer.release(removeFiles)};
   }
 
   get volume() {

@@ -620,6 +620,27 @@ body {
     font-style: italic;
 }
 
+/* A language's sound saved from the language menu. */
+.language_save_tool {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-left: 6px;
+    vertical-align: middle;
+    color: var(--subtitle-tool-color);
+    opacity: 0.85;
+    cursor: pointer;
+}
+
+.language_save_tool:hover {
+    opacity: 1;
+}
+
+.language_save_tool svg {
+    width: 100%;
+    height: 100%;
+}
+
 .fluid_button_language .fluid_language_list .language_table {
     display: table;
 }

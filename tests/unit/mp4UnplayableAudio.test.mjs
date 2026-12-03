@@ -79,6 +79,15 @@ describe('MP4Player with sound Firefox cannot play', () => {
     expect(emitted(player, DefaultPlayerEvents.AUDIO_UNPLAYABLE)).toEqual([]);
   });
 
+  it('offers every track to save, those it cannot play too: the save copies them as they are', () => {
+    const levels = (map) => [...map.values()].map((level) => [level.id, level.audioCodec, level.language]);
+    const player = playerOf([VIDEO], [EAC3, AC3, AAC]);
+    expect(levels(player.getAudioLevels())).toEqual([['1:2', 'mp4a.40.2', 'eng']]);
+    expect(levels(player.getSavableAudioLevels())).toEqual([['1:0', 'ec-3', 'eng'], ['1:1', 'ac-3', 'deu'], ['1:2', 'mp4a.40.2', 'eng']]);
+    // Nothing plays: still all of them.
+    expect(levels(playerOf([VIDEO], [AC3]).getSavableAudioLevels())).toEqual([['1:0', 'ac-3', 'deu']]);
+  });
+
   it('plays a file without sound as before, and says nothing', () => {
     const player = playerOf([VIDEO], []);
     expect(player.currentAudioTrack).toBe(0);

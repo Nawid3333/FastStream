@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "Speichern abgeschlossen!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "Diese Audiospur kann nicht gespeichert werden!"
+    },
+    "player_saveaudio_live": {
+        "message": "Von einem Livestream kann nur die Audiospur gespeichert werden, die gerade läuft!"
+    },
+    "player_saveaudio_fail": {
+        "message": "Audiospur speichern fehlgeschlagen!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "Ein privates Fenster speichert den Download im Arbeitsspeicher (RAM) und nicht auf der Festplatte. Dein Computer hat möglicherweise nicht genügend Speicher, um die gesamte Audiospur zu speichern!\nMöchtest du fortfahren?"
+    },
     "player_archiver_progress": {
         "message": "Archiviere $1%"
     },

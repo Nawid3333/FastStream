@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "저장 완료!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "이 오디오 트랙은 저장할 수 없습니다!"
+    },
+    "player_saveaudio_live": {
+        "message": "라이브 스트림에서는 재생 중인 오디오 트랙만 저장할 수 있습니다!"
+    },
+    "player_saveaudio_fail": {
+        "message": "오디오 트랙 저장 실패!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "시크릿 창에서는 다운로드가 디스크가 아닌 메모리(RAM)에 유지됩니다. 컴퓨터에 전체 오디오 트랙을 저장할 충분한 메모리가 없을 수 있습니다!\n계속 진행하시겠습니까?"
+    },
     "player_archiver_progress": {
         "message": "아카이브 중... $1%"
     },

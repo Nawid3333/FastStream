@@ -946,6 +946,51 @@ track), since that row is always there.
 - **Saving and mpv** with an added sound playing use the video's own sound for now (the owner's choice; putting an
   added sound into a saved file comes with the advanced download).
 
+## One audio track saved as a file of its own
+
+The audio menu's download (the owner's decision, 2026-12-03): `SaveManager.saveAudioTrack(levelId)` saves
+one audio track, any of the video's, playing or not, as `<name>.audio.<language or label>.m4a`; `null` is
+the sound that plays, the only one of a video without audio levels. Each player has `canSaveAudio` and
+`saveAudioTrack`; what they share is in `players/AudioTrackSave.mjs`. The save is the video's save in all
+else: one at a time (asked again for the track it saves, it cancels), progress and failure in the status
+line, the file in the converter's blob store (OPFS) as it is made, the name asked once it is made (the
+extension is known only then).
+
+- **HLS** (`hls/HLSAudioSave.mjs`): a rendition (EXT-X-MEDIA with a URI) that never played has no segments
+  in the store. Its playlist is read through the download manager (the source's headers to its own site),
+  parsed by hls.js's `M3U8Parser` (with the master's EXT-X-DEFINE variables, kept at `MANIFEST_LOADED`) and
+  stored by `storeLevel` under its own level, as hls.js's own load of it would be: a switch to it later finds
+  them, and the memory sweep frees them like any other. TS and packed audio go through HLS2MP4 with
+  `audioOnly`, fMP4 through DASH2MP4. Sound inside the level's segments (no renditions, or one without a URI):
+  TS through HLS2MP4 with the picture dropped, fMP4 through the remuxer.
+- **DASH** (`dash/DashAudioSave.mjs`): dash.js makes representations only for the adaptation sets that play.
+  Another language's is made from the manifest (`DashAdapter.getVoRepresentations`) and listed by the audio
+  StreamProcessor's segment controller and DashHandler (template, timeline, list), or, for a single file with
+  an index (SegmentBase), by `updateSegmentData`, which reads its sidx through the loader (its init range
+  through `updateInitData`); the requests are made from the sidx entries here, as dash.js's own
+  `getTimeBasedSegment` is not exported. A stream without audio of its own: its sound is copied out of the
+  video's fragments by the remuxer.
+- **MP4Player** (`mp4/MP4AudioSave.mjs`): Mediabunny reads the file through a `CustomSource` over the
+  player's stored 1 MB ranges (`StoredFileReader`), each fetched when first needed, and copies the track's
+  packets. Mediabunny reads across a gap under 128 KiB between two reads (its `ReadOrchestrator`'s
+  `gapTolerance`), so in a film nearly every range is read; only picture runs longer than that are skipped
+  (`audioTrackSave.test.mjs`, 200 kB of picture between the sound's chunks). Every track of the file is
+  savable, Dolby and DTS too (`getSavableAudioLevels`; `getAudioLevels` lists only those Firefox plays).
+- **DirectVideoPlayer**: Mediabunny's `UrlSource` with the headers the video's save sends, three tries a
+  range (Mediabunny's own default retries for ever), and the track marked default, else the first: the one
+  Firefox's player plays, the only choice it offers.
+- **The file**: a packet copy, nothing decoded, so Dolby and DTS save too. The remuxer's (MP4 player, direct,
+  muxed fMP4) is a fragmented MP4 from `MP4Writer`, or a MOV for PCM an MP4 has no sample entry for (8-bit,
+  A-law, mu-law; `audioContainer`); the merger's and HLS2MP4's are MP4s with the moov in front.
+- **Live**: a track that does not play is refused (`player_saveaudio_live`): its playlist's window moves on
+  with the stream, which only the track that plays follows. The one that plays saves what its store lists,
+  as the video's save does.
+- **Not covered**: renditions and adaptation sets hls.js and dash.js drop because Firefox cannot play their
+  codec are in no audio level, so not offered; Firefox's own player saves only the track it plays; DASH of
+  several periods is refused, as its video save is; an MP4 whose length is not known yet. Tested by unit
+  tests with real hls.js, mp4box and Mediabunny (`audioTrackSave`, `hlsAudioSave`, `dashAudioSave`,
+  `SaveManager`), not yet end to end in Firefox.
+
 ## An MP4 with a padding box before its media
 
 A 16.5 GB film from a file hoster (2026-12-03): `ftyp`, a 6.5 MB `free` box, a 16.5 GB `mdat`, then the

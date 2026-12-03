@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "Zapis zakończony!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "Tej ścieżki dźwiękowej nie można zapisać!"
+    },
+    "player_saveaudio_live": {
+        "message": "Z transmisji na żywo można zapisać tylko odtwarzaną ścieżkę dźwiękową!"
+    },
+    "player_saveaudio_fail": {
+        "message": "Nie udało się zapisać ścieżki dźwiękowej!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "Okno prywatne przechowuje pobierane dane w pamięci (RAM), a nie na dysku. Twój komputer może nie mieć wystarczającej pamięci, aby zapisać całą ścieżkę dźwiękową!\nCzy chcesz kontynuować?"
+    },
     "player_archiver_progress": {
         "message": "Archiwizowanie $1%"
     },

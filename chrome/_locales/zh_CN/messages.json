@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "保存完成！"
     },
+    "player_saveaudio_unsupported": {
+        "message": "无法保存此音轨！"
+    },
+    "player_saveaudio_live": {
+        "message": "直播中只能保存正在播放的音轨！"
+    },
+    "player_saveaudio_fail": {
+        "message": "保存音轨失败！"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "隐私窗口会把下载内容保存在内存（RAM）中，而不是磁盘上。你的电脑可能没有足够的内存来保存整个音轨！\n确定要继续吗？"
+    },
     "player_archiver_progress": {
         "message": "归档中 $1%"
     },

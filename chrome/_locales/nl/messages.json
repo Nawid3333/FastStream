@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "Opslaan voltooid!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "Deze audiotrack kan niet worden opgeslagen!"
+    },
+    "player_saveaudio_live": {
+        "message": "Van een livestream kan alleen de audiotrack die speelt worden opgeslagen!"
+    },
+    "player_saveaudio_fail": {
+        "message": "Audiotrack opslaan mislukt!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "Een privévenster bewaart de download in het geheugen (RAM), niet op schijf. Je computer heeft mogelijk niet genoeg geheugen om de hele audiotrack op te slaan!\nWil je doorgaan?"
+    },
     "player_archiver_progress": {
         "message": "Archiveren $1%"
     },

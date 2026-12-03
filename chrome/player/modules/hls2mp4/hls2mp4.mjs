@@ -100,9 +100,13 @@ export function samplesFromMoof(moof) {
  */
 
 export class HLS2MP4 extends EventEmitter {
-  /** @param {(cancel: () => void) => void} [registerCancel] */
-  constructor(registerCancel) {
+  /**
+   * @param {(cancel: () => void) => void} [registerCancel]
+   * @param {{audioOnly?: boolean}} [options] - audioOnly: the sound alone, the picture of a muxed level left out.
+   */
+  constructor(registerCancel, {audioOnly = false} = {}) {
     super();
+    this.audioOnly = audioOnly;
     this.blobManager = new FSBlob();
     // Converted pieces go into one file on disk (OPFS) as they are made; the blob store without OPFS.
     this.file = new SaveFile(this.blobManager, 'hls');
@@ -174,7 +178,7 @@ export class HLS2MP4 extends EventEmitter {
     this.prevFrag = fragData;
     const result = /** @type {Transmuxer} */ (this.transmuxer).pushData(new Uint8Array(data), isDiscontinuity);
 
-    if (result.video) {
+    if (result.video && !this.audioOnly) {
       if (!this.videoTrack) {
         this.videoTrack = this.makeTrack(result.videoTrack);
       }

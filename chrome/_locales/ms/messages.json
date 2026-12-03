@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "Selesai disimpan!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "Trek audio ini tidak boleh disimpan!"
+    },
+    "player_saveaudio_live": {
+        "message": "Daripada strim langsung, hanya trek audio yang sedang dimainkan boleh disimpan!"
+    },
+    "player_saveaudio_fail": {
+        "message": "Gagal menyimpan trek audio!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "Tetingkap peribadi menyimpan muat turun dalam memori (RAM), bukan pada cakera. Komputer anda mungkin tidak mempunyai memori yang mencukupi untuk menyimpan keseluruhan trek audio!\nAdakah anda mahu meneruskan?"
+    },
     "player_archiver_progress": {
         "message": "Mengarkib $1%"
     },

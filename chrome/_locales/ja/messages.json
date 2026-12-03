@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "保存が完了しました!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "このオーディオトラックは保存できません!"
+    },
+    "player_saveaudio_live": {
+        "message": "ライブ配信では、再生中のオーディオトラックのみ保存できます!"
+    },
+    "player_saveaudio_fail": {
+        "message": "オーディオトラックの保存に失敗しました!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "プライベートウィンドウでは、ダウンロードはディスクではなくメモリ（RAM）に保存されます。お使いのコンピューターには、オーディオトラック全体を保存するのに十分なメモリがない可能性があります。\n続行しますか？"
+    },
     "player_archiver_progress": {
         "message": "$1% をアーカイブ中"
     },

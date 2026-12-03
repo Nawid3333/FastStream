@@ -140,6 +140,7 @@ export class InterfaceController {
     this.saveManager.setupUI();
 
     this.addedSoundsUI = new AddedSoundsUI(this.client, this.audioQualityChanger);
+    this.languageChanger.on('saveAudio', (/** @type {string} */ levelId) => this.saveManager.saveAudioTrack(levelId));
 
     this.playbackRateChanger.on('open', this.closeAllMenus.bind(this));
     this.videoQualityChanger.on('open', this.closeAllMenus.bind(this));

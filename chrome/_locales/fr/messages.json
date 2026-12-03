@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "Sauvegarde terminée !"
     },
+    "player_saveaudio_unsupported": {
+        "message": "Cette piste audio ne peut pas être sauvegardée !"
+    },
+    "player_saveaudio_live": {
+        "message": "D'un direct, seule la piste audio en cours de lecture peut être sauvegardée !"
+    },
+    "player_saveaudio_fail": {
+        "message": "Échec de la sauvegarde de la piste audio !"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "Une fenêtre privée conserve le téléchargement en mémoire (RAM), et non sur le disque. Votre ordinateur pourrait ne pas avoir assez de mémoire pour sauvegarder la piste audio entière !\nVoulez-vous continuer ?"
+    },
     "player_archiver_progress": {
         "message": "Archivage $1%"
     },
