@@ -16,6 +16,9 @@ function makePlayer(stored = null) {
     source: {headers: {}},
     activeRequests: [],
     loadedManifests: new Set(),
+    // HLSPlayer's sound checks (unplayableAudioStreams.test.mjs).
+    withPlayableAudio: (text) => text,
+    checkSegmentAudio: () => {},
     getIdentifier: (trackID, level) => `${trackID}:${level}`,
     // A level stored from sequence number 0 (HLSFragmentStore), when anything is stored.
     client: {getFragment: vi.fn(() => stored), getFragments: () => (stored ? Object.assign([], {snBase: 0}) : undefined)},

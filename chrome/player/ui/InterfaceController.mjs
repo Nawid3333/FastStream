@@ -273,6 +273,7 @@ export class InterfaceController {
     this.setStatusMessage('download', null, 'success');
     // Its notices are not the next one's ("Resumed at 0:30" over a video that starts at 0).
     this.setStatusMessage(StatusTypes.RESUMED, null, 'info');
+    this.setStatusMessage(StatusTypes.AUDIO_UNPLAYABLE, null, 'warning');
     this.bufferKept.hide();
     this.setStatusMessage(StatusTypes.WAIT, null, 'info');
     this.setStatusMessage(StatusTypes.SUBTITLES_HINT, null, 'info');
@@ -295,10 +296,15 @@ export class InterfaceController {
     this.timeUpdated();
   }
 
-  /** @param {string} reason - The message shown. */
-  failedToLoad(reason) {
+  /**
+   * @param {string} reason - The message shown.
+   * @param {?(() => void)} [onClick] - What a click on it does.
+   */
+  failedToLoad(reason, onClick = null) {
     this.failed = true;
-    this.setStatusMessage('error', reason, 'error');
+    // The picture does not play either.
+    this.setStatusMessage(StatusTypes.AUDIO_UNPLAYABLE, null, 'warning');
+    this.setStatusMessage('error', reason, 'error', 0, onClick);
     this.setBuffering(false);
   }
 

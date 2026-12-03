@@ -70,6 +70,9 @@ function makePlayer(downloadManager = makeDownloadManager()) {
     source: {headers: {}},
     activeRequests: [],
     loadedManifests: new Set(),
+    // HLSPlayer's sound checks (unplayableAudioStreams.test.mjs).
+    withPlayableAudio: (text) => text,
+    checkSegmentAudio: () => {},
     getIdentifier: (trackID, level) => `${trackID}:${level}`,
     client: {getFragment: () => null},
     getClient: () => ({downloadManager}),

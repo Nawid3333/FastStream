@@ -1558,5 +1558,23 @@
     },
     "player_audio_output_again": {
         "message": "Dźwięk jest odtwarzany przez wyjście domyślne: kliknij tutaj, aby odtworzyć go przez $1."
+    },
+    "player_audio_unplayable": {
+        "message": "Firefox nie może odtworzyć dźwięku tego filmu ($1): obraz jest odtwarzany bez dźwięku."
+    },
+    "player_audio_unplayable_mpv": {
+        "message": "Firefox nie może odtworzyć dźwięku tego filmu ($1): obraz jest odtwarzany bez dźwięku. mpv odtwarza go z dźwiękiem: kliknij tutaj, aby otworzyć go w mpv."
+    },
+    "player_audio_unplayable_mpv_off": {
+        "message": "Firefox nie może odtworzyć dźwięku tego filmu ($1): obraz jest odtwarzany bez dźwięku. mpv odtwarza go z dźwiękiem: włącz Tryb MPV w ustawieniach FastStream."
+    },
+    "player_error_audio_unplayable": {
+        "message": "Nie udało się załadować wideo! Firefox nie może odtworzyć dźwięku tego filmu ($1)."
+    },
+    "player_error_audio_unplayable_mpv": {
+        "message": "Nie udało się załadować wideo! Firefox nie może odtworzyć dźwięku tego filmu ($1). mpv go odtwarza: kliknij tutaj, aby otworzyć go w mpv."
+    },
+    "player_error_audio_unplayable_mpv_off": {
+        "message": "Nie udało się załadować wideo! Firefox nie może odtworzyć dźwięku tego filmu ($1). mpv go odtwarza: włącz Tryb MPV w ustawieniach FastStream."
     }
 }

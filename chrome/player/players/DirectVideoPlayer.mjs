@@ -6,6 +6,7 @@ import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {RequestUtils} from '../utils/RequestUtils.mjs';
 import {URLUtils} from '../utils/URLUtils.mjs';
 import {VideoUtils} from '../utils/VideoUtils.mjs';
+import {matroskaAudioCodecs} from './MatroskaAudio.mjs';
 
 // Headers a rule on the element's requests must not set: they describe the request, not the site.
 const NOT_FOR_THE_ELEMENT = new Set(['range', 'if-range', 'accept-encoding', 'host', 'connection', 'content-length',
@@ -33,6 +34,13 @@ export function elementHeaderCommands(headers) {
 export const HEADER_RULE_LIFETIME_MS = 60000;
 export const HEADER_RULE_RENEW_MS = 10000;
 
+// A Matroska file's track list comes before its media, within its first kilobytes.
+const PROBE_BYTES = 256 * 1024;
+const PROBE_TIMEOUT_MS = 10000;
+// Files no Matroska file is named as, nor holds Dolby or DTS sound: no request for their silence.
+const NOT_MATROSKA = new Set(['mp4', 'm4v', 'mov', 'webm', 'ogv', 'ogg', 'mp3', 'm4a', 'aac', 'wav', 'flac', 'opus', 'weba', 'oga']);
+const EBML_MAGIC = [0x1a, 0x45, 0xdf, 0xa3];
+
 // Most direct videos are MP4: any other extension saves as .mp4.
 const MEDIA_EXTENSIONS = new Set(['mp4', 'm4v', 'mov', 'webm', 'mkv', 'ogv', 'ogg', 'mp3', 'm4a', 'aac', 'wav', 'flac', 'opus', 'weba', 'oga']);
 
@@ -54,9 +62,14 @@ export default class DirectVideoPlayer extends EventEmitter {
     super();
     this.client = client;
 
+    this.isPreview = config?.isPreview || false;
+    this.isAudioOnly = config?.isAudioOnly || false;
     this.video = /** @type {HTMLVideoElement} */ (document.createElement(config?.isAudioOnly ? 'audio' : 'video'));
     /** @type {?ReturnType<typeof setInterval>} */
     this.headerRenewal = null;
+    // The source whose silent sound was looked into (checkSilentAudio).
+    /** @type {?import('../VideoSource.mjs').VideoSource} */
+    this.checkedAudioOf = null;
   }
 
   load() {
@@ -72,6 +85,25 @@ export default class DirectVideoPlayer extends EventEmitter {
     const preEvents = new EventEmitter();
     const emitterRelay = new EmitterRelay([preEvents, this]);
     VideoUtils.addPassthroughEventListenersToVideo(this.video, emitterRelay);
+    this.video.addEventListener('loadedmetadata', () => this.checkSilentAudio());
+  }
+
+  /**
+   * Firefox's player plays the picture of a Matroska file whose sound it cannot decode, and says nothing: its
+   * track list names that sound (AUDIO_UNPLAYABLE). Once per source.
+   */
+  checkSilentAudio() {
+    const source = this.source;
+    // mozHasAudio: Firefox's own, false when it plays no sound track.
+    const hasAudio = /** @type {HTMLVideoElement & {mozHasAudio?: boolean}} */ (this.video).mozHasAudio;
+    if (!source || this.checkedAudioOf === source || this.isPreview || this.isAudioOnly || hasAudio !== false) return;
+    this.checkedAudioOf = source;
+    if (NOT_MATROSKA.has(URLUtils.get_url_extension(source.identifier || source.url || ''))) return;
+    this.readStart(PROBE_BYTES, EBML_MAGIC).then((bytes) => {
+      const audio = bytes && matroskaAudioCodecs(bytes);
+      if (this.source !== source || !audio || audio.playable || !audio.unplayable.length) return;
+      this.emit(DefaultPlayerEvents.AUDIO_UNPLAYABLE, audio.unplayable);
+    }).catch((e) => console.warn('Could not read the start of the source', e));
   }
 
 
@@ -195,6 +227,70 @@ export default class DirectVideoPlayer extends EventEmitter {
   }
 
   /**
+   * The source's headers for a fetch of it; those fetch cannot send go through the background's rule.
+   * @return {Promise<Object<string, string>>}
+   */
+  async sourceFetchHeaders() {
+    /** @type {Object<string, string>} */
+    const fetchHeaders = {};
+    const headers = this.source?.headers;
+    if (!headers) return fetchHeaders;
+    const {customHeaderCommands, regularHeaders} = RequestUtils.splitSpecialHeaders(headers);
+    for (const header in regularHeaders) {
+      if (!Object.hasOwn(regularHeaders, header)) continue;
+      fetchHeaders[header] = /** @type {string} */ (regularHeaders[header]);
+    }
+    if (customHeaderCommands.length && EnvUtils.isExtension()) {
+      await chrome.runtime.sendMessage({
+        type: MessageTypes.SET_HEADERS,
+        url: /** @type {import('../VideoSource.mjs').VideoSource} */ (this.source).url,
+        commands: customHeaderCommands,
+      });
+    }
+    return fetchHeaders;
+  }
+
+  /**
+   * The source's first bytes, or fewer when it is shorter.
+   * @param {number} length
+   * @param {number[]} [magic] - What it must start with: the read stops at once when it does not.
+   * @return {Promise<?Uint8Array>}
+   */
+  async readStart(length, magic = []) {
+    const url = URLUtils.playableUrl(/** @type {import('../VideoSource.mjs').VideoSource} */ (this.source).url, document.baseURI);
+    if (!url) return null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+    try {
+      const response = await fetch(url, {
+        headers: {...await this.sourceFetchHeaders(), Range: `bytes=0-${length - 1}`},
+        credentials: 'same-origin',
+        signal: controller.signal,
+      });
+      if (!response.ok || !response.body) return null;
+      // A server that ignores the range sends the whole file: only its start is read.
+      const reader = response.body.getReader();
+      const bytes = new Uint8Array(length);
+      let filled = 0;
+      while (filled < length) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        const part = value.subarray(0, length - filled);
+        bytes.set(part, filled);
+        filled += part.length;
+        if (filled >= magic.length && magic.some((byte, i) => bytes[i] !== byte)) {
+          filled = 0;
+          break;
+        }
+      }
+      reader.cancel().catch(() => {});
+      return bytes.subarray(0, filled);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
    * @param {{filestream: WritableStream<Uint8Array>, partialSave?: boolean,
    *   registerCancel?: (cancel: () => void) => void, onProgress?: (progress: number) => void}} options
    */
@@ -206,24 +302,7 @@ export default class DirectVideoPlayer extends EventEmitter {
       });
     }
 
-    /** @type {Object<string, string>} */
-    const fetchHeaders = {};
-    const headers = this.source?.headers;
-    if (headers) {
-      const {customHeaderCommands, regularHeaders} = RequestUtils.splitSpecialHeaders(headers);
-      for (const header in regularHeaders) {
-        if (!Object.hasOwn(regularHeaders, header)) continue;
-        fetchHeaders[header] = /** @type {string} */ (regularHeaders[header]);
-      }
-
-      if (customHeaderCommands.length && EnvUtils.isExtension()) {
-        await chrome.runtime.sendMessage({
-          type: MessageTypes.SET_HEADERS,
-          url: /** @type {import('../VideoSource.mjs').VideoSource} */ (this.source).url,
-          commands: customHeaderCommands,
-        });
-      }
-    }
+    const fetchHeaders = await this.sourceFetchHeaders();
 
     let response;
     try {

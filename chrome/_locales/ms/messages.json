@@ -1558,5 +1558,23 @@
     },
     "player_audio_output_again": {
         "message": "Bunyi dimainkan pada output lalai: klik di sini untuk memainkannya pada $1."
+    },
+    "player_audio_unplayable": {
+        "message": "Firefox tidak dapat memainkan bunyi video ini ($1): gambar dimainkan tanpa bunyi."
+    },
+    "player_audio_unplayable_mpv": {
+        "message": "Firefox tidak dapat memainkan bunyi video ini ($1): gambar dimainkan tanpa bunyi. mpv memainkannya dengan bunyi: klik di sini untuk membukanya dalam mpv."
+    },
+    "player_audio_unplayable_mpv_off": {
+        "message": "Firefox tidak dapat memainkan bunyi video ini ($1): gambar dimainkan tanpa bunyi. mpv memainkannya dengan bunyi: hidupkan Mod MPV dalam tetapan FastStream."
+    },
+    "player_error_audio_unplayable": {
+        "message": "Gagal memuatkan video! Firefox tidak dapat memainkan bunyi video ini ($1)."
+    },
+    "player_error_audio_unplayable_mpv": {
+        "message": "Gagal memuatkan video! Firefox tidak dapat memainkan bunyi video ini ($1). mpv memainkannya: klik di sini untuk membukanya dalam mpv."
+    },
+    "player_error_audio_unplayable_mpv_off": {
+        "message": "Gagal memuatkan video! Firefox tidak dapat memainkan bunyi video ini ($1). mpv memainkannya: hidupkan Mod MPV dalam tetapan FastStream."
     }
 }

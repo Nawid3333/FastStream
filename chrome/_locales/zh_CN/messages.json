@@ -1558,5 +1558,23 @@
     },
     "player_audio_output_again": {
         "message": "声音通过默认输出播放：点击此处通过 $1 播放。"
+    },
+    "player_audio_unplayable": {
+        "message": "Firefox 无法播放此视频的声音（$1）：画面将在无声音的情况下播放。"
+    },
+    "player_audio_unplayable_mpv": {
+        "message": "Firefox 无法播放此视频的声音（$1）：画面将在无声音的情况下播放。mpv 可以播放声音：点击此处以在 mpv 中打开。"
+    },
+    "player_audio_unplayable_mpv_off": {
+        "message": "Firefox 无法播放此视频的声音（$1）：画面将在无声音的情况下播放。mpv 可以播放声音：请在 FastStream 的设置中开启 MPV 模式。"
+    },
+    "player_error_audio_unplayable": {
+        "message": "视频加载失败！Firefox 无法播放此视频的声音（$1）。"
+    },
+    "player_error_audio_unplayable_mpv": {
+        "message": "视频加载失败！Firefox 无法播放此视频的声音（$1）。mpv 可以播放：点击此处以在 mpv 中打开。"
+    },
+    "player_error_audio_unplayable_mpv_off": {
+        "message": "视频加载失败！Firefox 无法播放此视频的声音（$1）。mpv 可以播放：请在 FastStream 的设置中开启 MPV 模式。"
     }
 }

@@ -201,6 +201,8 @@ describe('MP4 files of other shapes', function() {
     // Dolby AC-3 first, which Firefox does not decode, then the same sound in AAC.
     ensureFile('ac3-first.mp4', ['-i', LONG_FIXTURE, '-map', '0:v', '-map', '0:a', '-map', '0:a', '-c:v', 'copy',
       '-c:a:0', 'ac3', '-c:a:1', 'copy', '-metadata:s:a:0', 'language=eng', '-metadata:s:a:1', 'language=eng']);
+    // Dolby AC-3 as its only sound, as a film with only Dolby Digital Plus had.
+    ensureFile('ac3-only.mp4', ['-i', LONG_FIXTURE, '-map', '0:v', '-map', '0:a', '-c:v', 'copy', '-c:a', 'ac3']);
 
     const bytes = fs.readFileSync(LONG_FIXTURE);
     server = http.createServer((req, res) => {
@@ -351,6 +353,25 @@ describe('MP4 files of other shapes', function() {
     if (!audio.ac3) {
       expect(audio.codec).toMatch(/^mp4a/);
       expect(audio.levels).toEqual(['1:1']);
+    }
+  });
+
+  // Its only sound in a codec Firefox cannot decode: an audio SourceBuffer of it threw "Codec not
+  // supported". The picture plays without sound, and the status line says why.
+  it('plays the picture of an MP4 whose only sound Firefox cannot decode, and says why', async function() {
+    const state = await playFor(`${globalThis.__E2E_FIXTURES_ORIGIN__}/fixtures/mp4-shapes/ac3-only.mp4`);
+    const played = await browser.execute(() => ({
+      ac3: MediaSource.isTypeSupported('audio/mp4; codecs="ac-3"'),
+      audioTrack: window.fastStream.player.currentAudioTrack,
+      notice: window.fastStream.interfaceController.statusManager.statusMessages.get('audio-unplayable').message,
+    }));
+    console.log('      played:', JSON.stringify(played));
+    expect(state.currentTime).toBeGreaterThan(1);
+    expect(state.failed).toBe(false);
+    // A Firefox that one day decodes AC-3 plays it with its sound.
+    if (!played.ac3) {
+      expect(played.audioTrack).toBe(null);
+      expect(played.notice).toContain('Dolby Digital (AC-3)');
     }
   });
 

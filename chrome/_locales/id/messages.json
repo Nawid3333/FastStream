@@ -1558,5 +1558,23 @@
     },
     "player_audio_output_again": {
         "message": "Suara diputar melalui output default: klik di sini untuk memutarnya di $1."
+    },
+    "player_audio_unplayable": {
+        "message": "Firefox tidak dapat memutar suara video ini ($1): gambar diputar tanpa suara."
+    },
+    "player_audio_unplayable_mpv": {
+        "message": "Firefox tidak dapat memutar suara video ini ($1): gambar diputar tanpa suara. mpv memutarnya dengan suara: klik di sini untuk membukanya di mpv."
+    },
+    "player_audio_unplayable_mpv_off": {
+        "message": "Firefox tidak dapat memutar suara video ini ($1): gambar diputar tanpa suara. mpv memutarnya dengan suara: aktifkan Mode MPV di pengaturan FastStream."
+    },
+    "player_error_audio_unplayable": {
+        "message": "Gagal memuat video! Firefox tidak dapat memutar suara video ini ($1)."
+    },
+    "player_error_audio_unplayable_mpv": {
+        "message": "Gagal memuat video! Firefox tidak dapat memutar suara video ini ($1). mpv memutarnya: klik di sini untuk membukanya di mpv."
+    },
+    "player_error_audio_unplayable_mpv_off": {
+        "message": "Gagal memuat video! Firefox tidak dapat memutar suara video ini ($1). mpv memutarnya: aktifkan Mode MPV di pengaturan FastStream."
     }
 }

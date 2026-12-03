@@ -1558,5 +1558,23 @@
     },
     "player_audio_output_again": {
         "message": "El sonido se reproduce en la salida predeterminada: haz clic aquí para reproducirlo en $1."
+    },
+    "player_audio_unplayable": {
+        "message": "Firefox no puede reproducir el sonido de este vídeo ($1): la imagen se reproduce sin sonido."
+    },
+    "player_audio_unplayable_mpv": {
+        "message": "Firefox no puede reproducir el sonido de este vídeo ($1): la imagen se reproduce sin sonido. mpv lo reproduce con sonido: haz clic aquí para abrirlo en mpv."
+    },
+    "player_audio_unplayable_mpv_off": {
+        "message": "Firefox no puede reproducir el sonido de este vídeo ($1): la imagen se reproduce sin sonido. mpv lo reproduce con sonido: activa el Modo MPV en los ajustes de FastStream."
+    },
+    "player_error_audio_unplayable": {
+        "message": "¡Error al cargar el video! Firefox no puede reproducir el sonido de este vídeo ($1)."
+    },
+    "player_error_audio_unplayable_mpv": {
+        "message": "¡Error al cargar el video! Firefox no puede reproducir el sonido de este vídeo ($1). mpv lo reproduce: haz clic aquí para abrirlo en mpv."
+    },
+    "player_error_audio_unplayable_mpv_off": {
+        "message": "¡Error al cargar el video! Firefox no puede reproducir el sonido de este vídeo ($1). mpv lo reproduce: activa el Modo MPV en los ajustes de FastStream."
     }
 }

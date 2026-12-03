@@ -31,6 +31,7 @@ import {loopDelay} from './LoopPace.mjs';
 import {SegmentAppender} from './SegmentAppender.mjs';
 import {SourceBufferWrapper, removalPending} from './SourceBufferWrapper.mjs';
 import {SaveFragmentFetcher, savedEntry} from '../SaveFragmentFetcher.mjs';
+import {UnplayableAudioError} from '../AudioCodecSupport.mjs';
 import {StallWatchdog, bufferedAhead} from './StallWatchdog.mjs';
 const FRAGMENT_SIZE = 1000000;
 // How far past the back buffer a SourceBuffer may run before it is trimmed, in seconds.
@@ -449,6 +450,14 @@ export default class MP4Player extends EventEmitter {
 
     this.setFragmentTimes();
     this.currentAudioTrack = this.firstAudioTrack();
+    // Sound in no codec Firefox plays: the picture plays without it, and the player says why.
+    const unplayableAudio = !this.isPreview && this.currentAudioTrack === null && this.audioTracks.length ?
+      this.audioTracks.map((audio) => audio.track.codec) : null;
+    if (unplayableAudio && !this.videoTracks.length) {
+      this.running = false;
+      this.emit(DefaultPlayerEvents.ERROR, new UnplayableAudioError(unplayableAudio));
+      return;
+    }
     // A file keeping its audio far from its video cannot be read in ranges timed by the video (apartBy).
     const audio = this.currentAudioTrack === null ? null : this.audioTracks[this.currentAudioTrack];
     if (!this.isPreview && !info.isFragmented && this.videoTracks.length && audio &&
@@ -457,6 +466,7 @@ export default class MP4Player extends EventEmitter {
       return;
     }
     this.emit(DefaultPlayerEvents.MANIFEST_PARSED);
+    if (unplayableAudio) this.emit(DefaultPlayerEvents.AUDIO_UNPLAYABLE, unplayableAudio);
     this.updateDuration();
     // A preview of a file without a picture has nothing to show: it stops here.
     if (this.isPreview && this.videoTracks.length === 0) {
@@ -1249,7 +1259,7 @@ export default class MP4Player extends EventEmitter {
    */
   getAudioLevels() {
     const result = new Map();
-    // A preview plays no audio (currentAudioTrack null): none to choose.
+    // No sound plays (currentAudioTrack null: a preview, or none Firefox can play): none to choose.
     if (!this.metaData || this.currentAudioTrack === null) return result;
     this.metaData.audioTracks.forEach((track, index) => {
       if (!MediaSource.isTypeSupported(audioTrackMime(track.codec))) return;
@@ -1269,8 +1279,8 @@ export default class MP4Player extends EventEmitter {
   }
 
   /**
-   * The audio track to start with (AudioTracks.pickAudioTrack); 0 when none can play.
-   * @return {?number} Null for a preview, which plays no audio.
+   * The audio track to start with (AudioTracks.pickAudioTrack); 0 for a file without sound.
+   * @return {?number} Null when no sound plays: a preview, or tracks Firefox cannot play (Dolby, DTS).
    */
   firstAudioTrack() {
     if (this.currentAudioTrack === null) return null;
@@ -1281,7 +1291,8 @@ export default class MP4Player extends EventEmitter {
         (level) => !!((this.audioTracks[this.getIndexes(level.id).levelID]?.trak?.tkhd?.flags ?? 0) & 1),
         typeof remembered === 'string' ? remembered : null,
         (list) => levelManager.filterAudioLevelsByLanguage(list));
-    return chosen ? this.getIndexes(chosen.id).levelID : 0;
+    if (chosen) return this.getIndexes(chosen.id).levelID;
+    return this.audioTracks.length ? null : 0;
   }
 
   getCurrentVideoLevelID() {

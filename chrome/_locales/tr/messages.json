@@ -1558,5 +1558,23 @@
     },
     "player_audio_output_again": {
         "message": "Ses varsayılan çıkıştan çalıyor: $1 üzerinden çalmak için buraya tıklayın."
+    },
+    "player_audio_unplayable": {
+        "message": "Firefox bu videonun sesini çalamıyor ($1): görüntü ses olmadan oynatılıyor."
+    },
+    "player_audio_unplayable_mpv": {
+        "message": "Firefox bu videonun sesini çalamıyor ($1): görüntü ses olmadan oynatılıyor. mpv sesli olarak oynatır: mpv'de açmak için buraya tıklayın."
+    },
+    "player_audio_unplayable_mpv_off": {
+        "message": "Firefox bu videonun sesini çalamıyor ($1): görüntü ses olmadan oynatılıyor. mpv sesli olarak oynatır: FastStream ayarlarında MPV modunu açın."
+    },
+    "player_error_audio_unplayable": {
+        "message": "Video yüklenemedi! Firefox bu videonun sesini çalamıyor ($1)."
+    },
+    "player_error_audio_unplayable_mpv": {
+        "message": "Video yüklenemedi! Firefox bu videonun sesini çalamıyor ($1). mpv oynatır: mpv'de açmak için buraya tıklayın."
+    },
+    "player_error_audio_unplayable_mpv_off": {
+        "message": "Video yüklenemedi! Firefox bu videonun sesini çalamıyor ($1). mpv oynatır: FastStream ayarlarında MPV modunu açın."
     }
 }

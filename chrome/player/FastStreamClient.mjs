@@ -54,6 +54,8 @@ import {PreviewSeeks, SeekLostMs} from './ui/PreviewSeeks.mjs';
 import {PreviewThumbnailer} from './ui/PreviewThumbnailer.mjs';
 import {closerTo, menuQualities, playableSwitch, sizeClass} from './utils/PageQualityMenu.mjs';
 import {desiredHeight, pickQuality} from './utils/PageQualityPick.mjs';
+import {showUnplayableAudio, unplayableAudioFailure} from './ui/UnplayableAudio.mjs';
+import {UnplayableAudioError} from './players/AudioCodecSupport.mjs';
 
 
 const SET_VOLUME_USING_NODE = EnvUtils.isWebAudioSupported();
@@ -2226,10 +2228,11 @@ export class FastStreamClient extends EventEmitter {
   /**
    * The load error: the message, the downloads stopped.
    * @param {string} reason - The message shown.
+   * @param {?(() => void)} [onClick] - What a click on the message does.
    */
-  failedToLoad(reason) {
+  failedToLoad(reason, onClick = null) {
     this.downloadManager.removeAllDownloaders();
-    this.interfaceController.failedToLoad(reason);
+    this.interfaceController.failedToLoad(reason, onClick);
     // The page may play its own media again.
     this.reportPlaying(false);
   }
@@ -2610,6 +2613,12 @@ export class FastStreamClient extends EventEmitter {
       if (this.tryNextSource()) {
         return;
       }
+      // Sound Firefox cannot play and nothing else: no rebuilt player and not Firefox's own plays it.
+      if (reason instanceof UnplayableAudioError) {
+        const {message, onClick} = unplayableAudioFailure(this, reason.codecs);
+        this.failedToLoad(message, onClick);
+        return;
+      }
       // After it has shown something: rebuilt at the same time with what it downloaded (recoverPlayer).
       if (this.recoverPlayer(player, reason)) {
         return;
@@ -2622,6 +2631,11 @@ export class FastStreamClient extends EventEmitter {
         return;
       }
       this.failedToLoad(this.loadErrorMessage(detail));
+    });
+
+    this.context.on(DefaultPlayerEvents.AUDIO_UNPLAYABLE, (/** @type {string[]} */ codecs) => {
+      if (!this.isCurrentAttempt(player)) return;
+      showUnplayableAudio(this, codecs);
     });
 
     this.context.on(DefaultPlayerEvents.NEED_KEY, (/** @type {undefined} */ event) => {
