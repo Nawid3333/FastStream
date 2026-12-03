@@ -1,8 +1,21 @@
 // @ts-check
 import {EventEmitter} from '../eventemitter.mjs';
 import {FSBlob} from '../FSBlob.mjs';
-import {ALL_FORMATS, BlobSource, EncodedPacketSink, Input} from './mediabunny.mjs';
+import {ALL_FORMATS, BlobSource, EncodedPacketSink, Input, Mp4OutputFormat} from './mediabunny.mjs';
 import {MP4Writer} from './mp4-writer.mjs';
+
+/** @typedef {import('./mediabunny.mjs').InputAudioTrack} InputAudioTrack */
+
+/**
+ * The file a sound track is copied into: MP4 (.m4a) takes every compressed codec, MOV the PCM
+ * kinds MP4 has no sample entry for (8-bit, A-law, mu-law).
+ * @param {string} codec - As Mediabunny names it.
+ * @return {{container: 'mp4'|'mov', extension: string}}
+ */
+export function audioContainer(codec) {
+  const mp4 = /** @type {string[]} */ (new Mp4OutputFormat().getSupportedAudioCodecs());
+  return mp4.includes(codec) ? {container: 'mp4', extension: 'm4a'} : {container: 'mov', extension: 'mov'};
+}
 
 /**
  * Copies a stream's video and audio into one MP4 as they are, where MP4Merger gives up:
@@ -30,6 +43,8 @@ export class Remuxer extends EventEmitter {
     /** @type {Array<Input>} */
     this.inputs = [];
     this.writer = null;
+    /** @type {(() => void)|null} */
+    this.stopReading = null;
     if (registerCancel) {
       registerCancel(() => {
         this.cancel();
@@ -39,6 +54,8 @@ export class Remuxer extends EventEmitter {
 
   cancel() {
     this.cancelled = true;
+    // A read waiting on the network ends now, not at the next packet.
+    this.stopReading?.();
   }
 
   /**
@@ -51,12 +68,12 @@ export class Remuxer extends EventEmitter {
   }
 
   /**
-   * @param {Blob} blob a track's init segment followed by its fragments
+   * @param {import('./mediabunny.mjs').Source} source a track's init segment followed by its fragments, or a whole file
    * @return {Input}
    */
-  makeInput(blob) {
+  makeInput(source) {
     const input = new Input({
-      source: new BlobSource(blob),
+      source,
       formats: ALL_FORMATS,
     });
     // Disposed in destroy(), which every way out of convert() reaches.
@@ -116,8 +133,8 @@ export class Remuxer extends EventEmitter {
         (fragment.track === 0 ? videoParts : audioParts).push(blob);
       }
 
-      const videoInput = videoParts.length ? this.makeInput(new Blob(videoParts)) : null;
-      const audioInput = separateAudio ? this.makeInput(new Blob(audioParts)) : null;
+      const videoInput = videoParts.length ? this.makeInput(new BlobSource(new Blob(videoParts))) : null;
+      const audioInput = separateAudio ? this.makeInput(new BlobSource(new Blob(audioParts))) : null;
       const videoTrack = videoInput ? await videoInput.getPrimaryVideoTrack() : null;
       // Without a separate audio stream, the audio the video stream carries, if any.
       const audioTrack = audioInput ? await audioInput.getPrimaryAudioTrack() :
@@ -193,6 +210,61 @@ export class Remuxer extends EventEmitter {
       // Nothing will read the pieces written so far.
       this.destroy(/* immediate */ true);
       throw e;
+    }
+  }
+
+  /**
+   * Copies one sound track into a file of its own, packet by packet: any codec Mediabunny
+   * reads, Dolby and DTS included, which Firefox cannot play but a file can hold.
+   * @param {import('./mediabunny.mjs').Source} source the file, or a track's init segment followed by its fragments
+   * @param {(tracks: Array<InputAudioTrack>) => Promise<InputAudioTrack|null|undefined>} pick the track to copy
+   * @param {number} duration in seconds, for the progress; 0 when not known
+   * @return {Promise<{blob: Blob, extension: string}>}
+   */
+  async copyAudio(source, pick, duration) {
+    try {
+      const input = this.makeInput(source);
+      this.stopReading = () => input.dispose();
+      this.checkCancelled();
+      const track = await pick(await input.getAudioTracks());
+      if (!track) {
+        throw new Error('The file has no such audio track');
+      }
+      const {codec, decoderConfig} = await this.describe(track);
+      const {container, extension} = audioContainer(codec);
+      this.writer = new MP4Writer(/** @type {FSBlob} */ (this.blobManager), {video: null, audio: codec}, undefined, container);
+      await this.writer.start();
+
+      /** @type {{decoderConfig: AudioDecoderConfig}|undefined} */
+      let meta = {decoderConfig: /** @type {AudioDecoderConfig} */ (decoderConfig)};
+      let first = Infinity;
+      let lastPercent = 0;
+      for await (const packet of new EncodedPacketSink(track).packets()) {
+        this.checkCancelled();
+        // Waits until the file has taken it: reading runs no further ahead than writing.
+        await this.writer.add('audio', packet, meta);
+        meta = undefined;
+        first = Math.min(first, packet.timestamp);
+        if (duration > 0 && Number.isFinite(duration)) {
+          const percent = Math.min(100, Math.floor((packet.timestamp - first) / duration * 100));
+          if (percent > lastPercent) {
+            lastPercent = percent;
+            this.emit('progress', percent / 100);
+          }
+        }
+      }
+
+      this.checkCancelled();
+      const blob = await this.writer.finalize();
+      this.emit('progress', 1);
+      this.destroy();
+      return {blob, extension};
+    } catch (e) {
+      this.destroy(/* immediate */ true);
+      // A read the cancel stopped fails with the input's disposal, not as a cancel.
+      throw this.cancelled ? new Error('Cancelled') : e;
+    } finally {
+      this.stopReading = null;
     }
   }
 

@@ -33,6 +33,7 @@ import {SourceBufferWrapper, removalPending} from './SourceBufferWrapper.mjs';
 import {SaveFragmentFetcher, savedEntry} from '../SaveFragmentFetcher.mjs';
 import {UnplayableAudioError} from '../AudioCodecSupport.mjs';
 import {StallWatchdog, bufferedAhead} from './StallWatchdog.mjs';
+import {canSaveMp4Audio, saveMp4Audio} from './MP4AudioSave.mjs';
 const FRAGMENT_SIZE = 1000000;
 // How far past the back buffer a SourceBuffer may run before it is trimmed, in seconds.
 const BACK_BUFFER_SLACK = 1;
@@ -1258,11 +1259,28 @@ export default class MP4Player extends EventEmitter {
    * @return {Map<string, AudioLevel>}
    */
   getAudioLevels() {
-    const result = new Map();
     // No sound plays (currentAudioTrack null: a preview, or none Firefox can play): none to choose.
-    if (!this.metaData || this.currentAudioTrack === null) return result;
+    if (this.currentAudioTrack === null) return new Map();
+    return this.audioLevels((track) => MediaSource.isTypeSupported(audioTrackMime(track.codec)));
+  }
+
+  /**
+   * Every audio track of the file, those Firefox cannot play (Dolby, DTS) too: a save copies them as they are.
+   * @return {Map<string, AudioLevel>}
+   */
+  getSavableAudioLevels() {
+    return this.isPreview ? new Map() : this.audioLevels(() => true);
+  }
+
+  /**
+   * @param {(track: Track) => boolean} listed
+   * @return {Map<string, AudioLevel>}
+   */
+  audioLevels(listed) {
+    const result = new Map();
+    if (!this.metaData) return result;
     this.metaData.audioTracks.forEach((track, index) => {
-      if (!MediaSource.isTypeSupported(audioTrackMime(track.codec))) return;
+      if (!listed(track)) return;
       const id = this.getIdentifier(AUDIO_TRACK, index);
       result.set(id, new AudioLevel(/** @type {Exclude<ConstructorParameters<typeof AudioLevel>[0], undefined>} */ ({
         id: id,
@@ -1430,6 +1448,24 @@ export default class MP4Player extends EventEmitter {
       canStream: true,
       isComplete: !incomplete,
     };
+  }
+
+  /**
+   * @param {string|null} levelId - A getSavableAudioLevels id; null for the sound that plays.
+   * @return {import('../AudioTrackSave.mjs').AudioSaveCheck}
+   */
+  canSaveAudio(levelId) {
+    return canSaveMp4Audio(this, levelId);
+  }
+
+  /**
+   * One audio track as a file of its own, read out of the file's ranges as needed (MP4AudioSave.mjs).
+   * @param {string|null} levelId
+   * @param {import('../AudioTrackSave.mjs').AudioSaveOptions} options
+   * @return {Promise<import('../AudioTrackSave.mjs').AudioSaveResult>}
+   */
+  saveAudioTrack(levelId, options) {
+    return saveMp4Audio(this, levelId, options, FRAGMENT_SIZE);
   }
 
   /**
