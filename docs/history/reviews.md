@@ -1719,3 +1719,17 @@ Its two test gaps closed: the late-start test checks the sound plays at the righ
 the second sound of the film is the one copied. A check added here: the e2e reads the syncer's canvas, which showed
 the line was never drawn in the test because the controls were hidden (the timeline draws only then); decoding was
 fine.
+
+## DeepSeek's review of the sound track download (2026-12-03)
+
+DeepSeek V4.1 Flash read the per-track download (written by a Claude helper). Its findings:
+
+- **A cancel before a step of the save registered its own was lost** (an HLS rendition's playlist still fetched, a
+  DASH index read, the remuxer not yet made), and so was the next video's reset in that time: the save went on, and
+  the reset waited for it. Fixed in `SaveManager.saveAudioTrackAsked`: a cancel holds from the start, and a step that
+  registers after it is cancelled as it registers.
+- **A save the next video came during offered the old video's file.** Fixed: a cancelled save, or one whose player
+  is not the client's any more, lets its file go without asking for a name.
+- **Muxed HLS/DASH sound is saved from the whole stored stream** (fragments pinned until the end): as the video's
+  own save does; the file written is sound only. Kept.
+- Its other checks (level ids, the video save's untouched paths, headers only to the source's host) found nothing.

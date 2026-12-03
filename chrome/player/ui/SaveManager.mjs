@@ -601,6 +601,12 @@ export class SaveManager {
 
     this.makingDownload = true;
     this.savingAudioTrack = levelId;
+    // A cancel holds from the start: one that came before a step of the save registered its own (a playlist still
+    // fetched, the next video's reset) cancels that step as it registers.
+    let cancelled = false;
+    this.downloadCancel = () => {
+      cancelled = true;
+    };
     // A click now cancels: makingDownload is set.
     this.askingToSave = false;
     this.setStatusMessage('save-video', Localize.getMessage('player_savevideo_start'), 'info');
@@ -614,6 +620,10 @@ export class SaveManager {
         },
         // Composed, as the video's: the player and its converter each register one.
         registerCancel: (/** @type {() => void} */ cancel) => {
+          if (cancelled) {
+            cancel();
+            return;
+          }
           const previousCancel = this.downloadCancel;
           this.downloadCancel = () => {
             if (previousCancel) previousCancel();
@@ -636,6 +646,11 @@ export class SaveManager {
       this.pendingSave = null;
       // The name is asked for next: a click meanwhile starts nothing.
       this.askingToSave = true;
+    }
+    // Cancelled when it was done, or the next video came: its file is not offered.
+    if (cancelled || this.client.player !== player) {
+      result.release(true);
+      return;
     }
     this.setStatusMessage('save-video', Localize.getMessage('player_savevideo_complete'), 'info', 2000);
 

@@ -543,6 +543,44 @@ describe('SaveManager.saveAudioTrack', () => {
     expect(release).toHaveBeenCalledWith(false);
   });
 
+  it('cancels a step that registers after the cancel came (a playlist still fetched)', async () => {
+    let finish;
+    const stepCancel = vi.fn();
+    const player = audioPlayer({saveAudioTrack: vi.fn((levelId, options) => new Promise((resolve) => {
+      finish = () => {
+        options.registerCancel(stepCancel);
+        resolve({blob: new Blob(['sound']), extension: 'm4a', release: vi.fn()});
+      };
+    }))});
+    const manager = new SaveManager(makeClient(player));
+    const saving = manager.saveAudioTrack('1:1');
+    await vi.waitFor(() => expect(player.saveAudioTrack).toHaveBeenCalled());
+    manager.downloadCancel();
+    finish();
+    await saving;
+    expect(stepCancel).toHaveBeenCalled();
+    // A cancelled save's file is not offered.
+    expect(Utils.downloadURL).not.toHaveBeenCalled();
+    const {release} = await player.saveAudioTrack.mock.results[0].value;
+    expect(release).toHaveBeenCalledWith(true);
+  });
+
+  it('does not offer the file of a save the next video came during', async () => {
+    let finish;
+    const player = audioPlayer({saveAudioTrack: vi.fn(() => new Promise((resolve) => {
+      finish = () => resolve({blob: new Blob(['sound']), extension: 'm4a', release: vi.fn()});
+    }))});
+    const client = makeClient(player);
+    const manager = new SaveManager(client);
+    const saving = manager.saveAudioTrack('1:1');
+    await vi.waitFor(() => expect(player.saveAudioTrack).toHaveBeenCalled());
+    client.player = audioPlayer();
+    finish();
+    await saving;
+    expect(Utils.downloadURL).not.toHaveBeenCalled();
+    expect(manager.makingDownload).toBe(false);
+  });
+
   it('names the sound that plays after its level, and a video without audio levels after nothing', async () => {
     await new SaveManager(makeClient(audioPlayer())).saveAudioTrack(null);
     expect(Utils.downloadURL).toHaveBeenLastCalledWith(expect.any(String), 'clip.audio.en.m4a');
