@@ -10,6 +10,9 @@
 #   "Look at the newest tag and the latest release": a latest release that cannot be read
 #   stops the run, rather than going on with no tag.
 #   "Report this workflow's own failure": one issue, then comments on it.
+#   "Fail unless the latest release reaches Firefox": red without the signed xpi or updates.json
+#   (AMO refused every upload for six releases while the runs stayed green), or with a broken
+#   update path; green when the network only kept the path check from running.
 # gh and git are stubs answering from $FIX; calls are logged to $LOG.
 source "$(dirname "$0")/lib.sh"
 
@@ -19,6 +22,7 @@ step_script amo-signing-failsafe.yml 'Define already_reported' > "$here/define.s
 step_script amo-signing-failsafe.yml 'Start release.yml again for a tag it did not publish' > "$here/restart.sh" || exit 1
 step_script amo-signing-failsafe.yml 'Look at the newest tag and the latest release' > "$here/look.sh" || exit 1
 step_script amo-signing-failsafe.yml "Report this workflow's own failure" > "$here/report.sh" || exit 1
+step_script amo-signing-failsafe.yml 'Fail unless the latest release reaches Firefox' > "$here/reaches.sh" || exit 1
 
 mkdir -p "$here/bin"
 cat > "$here/bin/gh" <<'EOF'
@@ -191,6 +195,48 @@ fresh; latest ''; printf 'v1.3.82.57\n' > "$FIX/tags"
 check 'the step fails' not look
 check 'says why' contains "$FIX/out" 'no tag or no publication date'
 check 'with no tag handed on' lacks "$FIX/output" 'tag='
+
+# reaches <assets, as names> [AMO's answer] [update path]: runs "Fail unless the latest release reaches
+# Firefox" on v1.3.82.57 with those assets; its status is the test's.
+reaches() {
+  jq -n --arg names "$1" '{tagName: "v1.3.82.57", assets: [$names | split(" ")[] | {name: .}]}' > "$FIX/latest.json"
+  TAG=v1.3.82.57 SIGN_STATE=${2-} PATH_STATE=${3-} PATH_PREFIX='Update path broken: ' \
+    PATH="$here/bin:$PATH" run_step "$here/reaches.sh" > "$FIX/out" 2>&1
+}
+
+echo 'the latest release has its signed xpi and updates.json, its path holds'
+fresh
+check 'the run passes' reaches 'firefox-github-1.3.82.57.zip faststream-1.3.82.57.xpi updates.json' '' holds
+
+echo 'signed and attached by this run (the path is checked by the next one)'
+fresh
+check 'the run passes' reaches 'firefox-github-1.3.82.57.zip faststream-1.3.82.57.xpi updates.json' signed
+check 'says so' contains "$FIX/out" 'checked by the next run'
+
+echo 'AMO refused the upload: no xpi, no updates.json (254-259, 2026-12)'
+fresh
+check 'the run fails' not reaches 'firefox-github-1.3.82.57.zip native-host.sha256' error
+check 'names both' contains "$FIX/out" 'lacks the signed xpi and updates.json'
+check "and AMO's answer" contains "$FIX/out" "AMO's answer: error"
+
+echo 'still pending at AMO after the wait'
+fresh
+check 'the run fails' not reaches 'firefox-github-1.3.82.57.zip' pending
+check "says AMO's answer" contains "$FIX/out" "AMO's answer: pending"
+
+echo 'the xpi but no updates.json'
+fresh
+check 'the run fails' not reaches 'firefox-github-1.3.82.57.zip faststream-1.3.82.57.xpi' signed
+check 'names updates.json alone' contains "$FIX/out" 'lacks updates.json,'
+
+echo 'complete, but the update path is broken'
+fresh
+check 'the run fails' not reaches 'firefox-github-1.3.82.57.zip faststream-1.3.82.57.xpi updates.json' '' broken
+check 'points at the issue' contains "$FIX/out" 'Update path broken: v1.3.82.57'
+
+echo 'complete, the network kept the path check from running'
+fresh
+check 'the run passes' reaches 'firefox-github-1.3.82.57.zip faststream-1.3.82.57.xpi updates.json' '' unchecked
 
 # report <issues.json>: runs "Report this workflow's own failure" against those open issues.
 report() {

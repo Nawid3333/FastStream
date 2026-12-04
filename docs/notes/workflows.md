@@ -137,7 +137,10 @@
   repository token is given to each step that calls `gh`, not to the job, so the tag's
   install and build (`geckodriver`'s and `esbuild`'s install scripts) never see it
   (`tests/unit/workflowSecrets.test.mjs` fails for a token in the env of a job that holds
-  the AMO keys, or of its install or build step).
+  the AMO keys, or of its install or build step). Since 2026-12-04 its last step ("Fail unless
+  the latest release reaches Firefox") makes the run red while the latest release lacks its
+  signed xpi or `updates.json`, or its update path is broken: AMO refused every upload from
+  1.3.82.254 to 259 (a new distribution agreement to accept) and every run was green.
 - **`live-streams.yml`** (Mondays; 2026-09-28): `pnpm run test:live` on Linux and Windows,
   one issue while it fails. Also on a PR that changes the live suite or the e2e setup, and on
   the player libraries' rolling update PR (dispatched there; 2026-10-24), where a last job,

@@ -30,6 +30,11 @@ name: Release failsafe
 #      version and the add-on id. Broken: the issue "Update path broken: <tag>". A check
 #      the network stopped is not reported; the next run makes it again.
 #
+# 3. At the end, the run is red unless the latest release has its signed xpi and updates.json, and
+#    its update path holds (or the network kept the check from running). Until 2026-12-04 a run
+#    that got neither stayed green: AMO refused every upload for six releases (254-259, a new
+#    distribution agreement to accept) and no run said so.
+#
 # Every issue is opened once, and closed by the first run that finds it resolved. A run of this workflow
 # that fails opens "Release failsafe failed" (the runs release.yml starts email no one).
 
@@ -243,6 +248,7 @@ jobs:
           check-latest: true
 
       - name: Check the update path Firefox follows
+        id: path
         if: steps.release.outputs.complete == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -254,7 +260,13 @@ jobs:
           cat "$RUNNER_TEMP/path.txt"
           if [ "$code" = 2 ]; then
             echo "::notice::The network stopped the update path check; the next run makes it again."
+            echo "state=unchecked" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+          if [ "$code" = 0 ]; then
+            echo "state=holds" >> "$GITHUB_OUTPUT"
+          else
+            echo "state=broken" >> "$GITHUB_OUTPUT"
           fi
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title \
             --jq ".[] | select(.title | startswith(\"$PATH_PREFIX\")) | .number")
@@ -264,7 +276,7 @@ jobs:
             done
             exit 0
           fi
-          # The issue is the notice; a red run every 3 hours on top would only repeat it.
+          # The issue says what broke; the last step turns the run red.
           echo "::warning::The update path of $TAG is broken; see the issue \"$PATH_PREFIX$TAG\"."
           title="$PATH_PREFIX$TAG"
           # shellcheck source=/dev/null
@@ -397,6 +409,32 @@ jobs:
             printf -- '- `error`: see the run: %s\n' "$run_url"
           } > "$RUNNER_TEMP/body.md"
           gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+
+      # Last: the run did its job only if Firefox can update to the latest release. Read again,
+      # as the steps above may have attached the files; a release.yml run still finishing for a
+      # newer tag does not count here (its next failsafe run looks at it).
+      - name: Fail unless the latest release reaches Firefox
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+          SIGN_STATE: ${{ steps.sign.outputs.state }}
+          PATH_STATE: ${{ steps.path.outputs.state }}
+        run: |
+          set -euo pipefail
+          assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | join(" ")')
+          missing=()
+          [[ "$assets" == *.xpi* ]] || missing+=('the signed xpi')
+          [[ " $assets " == *" updates.json "* ]] || missing+=('updates.json')
+          if [ "${#missing[@]}" -gt 0 ]; then
+            printf -v what '%s and ' "${missing[@]}"
+            echo "::error::$TAG lacks ${what% and }, so Firefox does not update to it. AMO's answer: ${SIGN_STATE:-not asked}."
+            exit 1
+          fi
+          if [ "$PATH_STATE" = broken ]; then
+            echo "::error::$TAG has its files, but the update path Firefox follows is broken; see the issue \"$PATH_PREFIX$TAG\"."
+            exit 1
+          fi
+          echo "$TAG has its signed xpi and updates.json; update path: ${PATH_STATE:-checked by the next run}."
 
       # A failed run is emailed only to whoever started it: for the runs release.yml starts,
       # this repository's token, so no one; for the schedule, whoever last changed the cron
