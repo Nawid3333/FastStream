@@ -46,7 +46,11 @@ jobs:
         env:
           OPENSUBTITLES_USERNAME: ${{ secrets.OPENSUBTITLES_USERNAME }}
           OPENSUBTITLES_PASSWORD: ${{ secrets.OPENSUBTITLES_PASSWORD }}
-        run: node tools/opensubtitles-live-check.mjs
+        # Its lines go into the run's summary too (the script itself writes no file).
+        run: |
+          set -euo pipefail
+          printf '## OpenSubtitles live check\n\n' >> "$GITHUB_STEP_SUMMARY"
+          node tools/opensubtitles-live-check.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
       # By the exact title in the list of open issues, as everywhere here: the search index lags.
       - name: Close the failure issue

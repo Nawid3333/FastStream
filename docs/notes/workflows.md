@@ -1014,7 +1014,9 @@ long its token lasts), the downloads left, a sign-out, and that the signed-out t
   password in OpenSubtitles' own words too (a refusal could quote them back).
   `tests/unit/opensubtitlesLiveCheck.test.mjs` holds it to that.
 - **Not on pull requests:** a fork's gets no secrets, and OpenSubtitles being down must not
-  hold up a merge. Without the secrets it checks the search only, with a warning.
+  hold up a merge. Without the secrets it checks the search only (the summary says so).
+- **The script writes no file:** the workflow copies its output into the run's summary with
+  `tee` (CodeQL's js/path-injection flagged a path taken from `GITHUB_STEP_SUMMARY`).
 - **A failure** opens "OpenSubtitles live check failed" (commented on when it fails again); the
   next clean run closes it. The search failing alone means OpenSubtitles or its key; the
   sign-in failing with "invalid username/password" means the secret's account (an

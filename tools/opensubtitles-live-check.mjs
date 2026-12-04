@@ -83,12 +83,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const version = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
   const {failed, lines} = await liveCheck(
       {username: process.env.OPENSUBTITLES_USERNAME, password: process.env.OPENSUBTITLES_PASSWORD}, version);
-  for (const line of lines) console.log(line);
-  if (lines.some((line) => line.startsWith('not checked'))) {
-    console.log('::warning::No OpenSubtitles account in the secrets: the sign-in was not checked');
-  }
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## OpenSubtitles live check\n\n${lines.map((line) => `- ${line}`).join('\n')}\n`);
-  }
+  // As a Markdown list: the workflow copies it into the run's summary.
+  for (const line of lines) console.log(`- ${line}`);
   process.exitCode = failed ? 1 : 0;
 }
