@@ -5,6 +5,7 @@ import path from 'node:path';
 import {browser, expect} from '@wdio/globals';
 
 import {ensureMp4Shape as ensureFile, fixturesDir} from '../mp4Shapes.mjs';
+import {withoutSound} from '../soundCheck.mjs';
 
 const LONG_FIXTURE = path.join(fixturesDir, 'long-av.mp4');
 /**
@@ -78,6 +79,17 @@ async function loudest() {
   return peak;
 }
 
+/**
+ * Checks what loudest() heard, last in a case: a machine that plays no sound (Windows' CI runner) skips it, Linux CI
+ * (a sound device) fails (soundCheck.mjs). The AAC control of the same film is heard by the same means.
+ * @param {Mocha.Context} test - The running case (its `this`).
+ * @param {number[]} peaks - What was heard at each point.
+ */
+function expectHeard(test, peaks) {
+  if (peaks.every((peak) => peak === 0)) withoutSound(test, 'nothing heard', {peaks});
+  for (const peak of peaks) expect(peak).toBeGreaterThan(0.01);
+}
+
 /** @param {Object} state */
 function expectSound(state) {
   expect(state.failed).toBe(false);
@@ -119,7 +131,7 @@ describe('Dolby sound, converted', function() {
     expect(start.currentTime).toBeGreaterThan(4);
     expect(start.track).toBe('ac-3');
     expectSound(start);
-    expect(await loudest()).toBeGreaterThan(0.01);
+    const peaks = [await loudest()];
 
     await browser.execute(() => {
       window.fastStream.currentTime = 90;
@@ -127,7 +139,9 @@ describe('Dolby sound, converted', function() {
     const later = await playPast(93, 'after a seek to 90 s');
     expect(later.currentTime).toBeGreaterThan(93);
     expectSound(later);
-    expect(await loudest()).toBeGreaterThan(0.01);
+    peaks.push(await loudest());
+    // eslint-disable-next-line no-invalid-this
+    expectHeard(this, peaks);
   });
 
   // The end ends the MediaSource (endOfStream once the conversion reached the track's end); a seek back opens it again
@@ -156,7 +170,8 @@ describe('Dolby sound, converted', function() {
     const again = await playPast(33, 'after the end, from 30 s');
     expect(again.currentTime).toBeGreaterThan(33);
     expectSound(again);
-    expect(await loudest()).toBeGreaterThan(0.01);
+    // eslint-disable-next-line no-invalid-this
+    expectHeard(this, [await loudest()]);
   });
 
   it('plays an MP4 whose only sound is E-AC-3 5.1 with its sound', async function() {
@@ -166,7 +181,8 @@ describe('Dolby sound, converted', function() {
     expect(state.currentTime).toBeGreaterThan(4);
     expect(state.track).toBe('ec-3');
     expectSound(state);
-    expect(await loudest()).toBeGreaterThan(0.01);
+    // eslint-disable-next-line no-invalid-this
+    expectHeard(this, [await loudest()]);
   });
 
   // A conversion that fails (here made to): the player is built again at its time, plays on without the sound,
@@ -203,8 +219,9 @@ describe('Dolby sound, converted', function() {
     console.log('      levels:', JSON.stringify(levels));
     expect(state.track).toMatch(/^mp4a/);
     expect(state.converting).toBe(false);
-    expect(await loudest()).toBeGreaterThan(0.01);
     expect(levels).toEqual(['1:0', '1:1']);
+    // eslint-disable-next-line no-invalid-this
+    expectHeard(this, [await loudest()]);
   });
 
   // The conversion run from 9 s, as a seek there starts it: the tone comes where the Dolby track has it.

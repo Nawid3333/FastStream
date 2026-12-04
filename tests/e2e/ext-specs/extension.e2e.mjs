@@ -35,30 +35,40 @@ describe('the installed extension', function() {
     expect(result.nodes).toBeGreaterThan(20);
   });
 
-  it('refuses WebAssembly under the extension CSP', async function() {
-    // The extension pages' CSP is script-src 'self' only: nothing compiles WebAssembly (no http
-    // test can see the CSP).
+  it('compiles WebAssembly but runs no eval under the extension CSP', async function() {
+    // The extension pages' CSP is script-src 'self' 'wasm-unsafe-eval': WebAssembly compiles (the
+    // Dolby decoder, DolbySound.mjs, since 2026-12-04; from 2026-10-10 none did), eval does not (no
+    // http test can see the CSP).
     await openExtensionPage('/player/index.html');
     const result = await runInPage(async () => {
       const empty = new Uint8Array([
         0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
       ]);
+      let wasm;
       try {
         const mod = await WebAssembly.compile(empty);
-        return {ok: mod instanceof WebAssembly.Module};
+        wasm = {ok: mod instanceof WebAssembly.Module};
       } catch (e) {
-        return {ok: false, error: String(e)};
+        wasm = {ok: false, error: String(e)};
       }
+      let evaluated;
+      try {
+        evaluated = {ok: new Function('return 1')() === 1};
+      } catch (e) {
+        evaluated = {ok: false, error: String(e)};
+      }
+      return {wasm, evaluated};
     });
 
-    console.log('      wasm:', JSON.stringify(result));
-    expect(result.ok).toBe(false);
-    expect(result.error).toMatch(/CompileError|Content Security Policy|wasm-unsafe-eval/i);
+    console.log('      csp:', JSON.stringify(result));
+    expect(result.wasm.ok).toBe(true);
+    expect(result.evaluated.ok).toBe(false);
+    expect(result.evaluated.error).toMatch(/EvalError|Content Security Policy|unsafe-eval/i);
   });
 
   it('runs the remuxer\'s modules under the extension\'s CSP', async function() {
     // The module suite runs the remuxer over http, where the manifest's
-    // content_security_policy (script-src 'self': no eval, no WebAssembly, no blob:
+    // content_security_policy (script-src 'self' 'wasm-unsafe-eval': no eval, no blob:
     // workers) is not enforced. Mediabunny is a 1.5 MB bundle: this loads it from the
     // extension origin, as a save does, and has it write a file.
     await openExtensionPage('/player/index.html');
