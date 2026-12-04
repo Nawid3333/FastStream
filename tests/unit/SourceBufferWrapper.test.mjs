@@ -244,6 +244,32 @@ describe('a removal still to run', () => {
     expect(wrapper.updating).toBe(true);
   });
 
+  // The converted Dolby sound (DolbySound.mjs) starts each run at 0: the offset puts it at its time, set in its
+  // place between the appends, as the SourceBuffer takes one only while no update runs.
+  it('sets the timestamp offset in its place in the queue, and runs the next operation at once', async () => {
+    const {sourceBuffer, wrapper} = makeWrapper();
+    const calls = [];
+    let offset = 0;
+    Object.defineProperty(sourceBuffer, 'timestampOffset', {
+      get: () => offset,
+      set: (value) => {
+        calls.push('offset ' + value);
+        offset = value;
+      },
+    });
+    sourceBuffer.appendBuffer.mockImplementation(() => calls.push('append'));
+
+    wrapper.appendBuffer(new ArrayBuffer(8));
+    const set = wrapper.setTimestampOffset(42.5);
+    wrapper.appendBuffer(new ArrayBuffer(8));
+    expect(calls).toEqual(['append']);
+
+    sourceBuffer.updateEnd();
+    await expect(set).resolves.toBeUndefined();
+    expect(calls).toEqual(['append', 'offset 42.5', 'append']);
+    expect(wrapper.updating).toBe(true);
+  });
+
   it('rejects a type the SourceBuffer refuses, and runs the next operation', async () => {
     const {sourceBuffer, wrapper} = makeWrapper();
     sourceBuffer.changeType = vi.fn(() => {

@@ -16,8 +16,8 @@ Everything below was run on the exact commit the submission was built from.
 | Network access | Needed for `pnpm install` only. The build itself is offline. |
 
 No compilers, native toolchains or system libraries are required. The
-WebAssembly binaries in the tree are prebuilt and are **not** compiled by
-this build - see "Prebuilt binaries" below.
+WebAssembly binary the package ships (FFmpeg's Dolby decoder, from npm) is
+prebuilt and is **not** compiled by this build - see "Prebuilt binaries" below.
 
 ## Reproducing the submitted package
 
@@ -125,8 +125,29 @@ updates through the manifest's `update_url`, as for any self-hosted add-on.
 
 ## Prebuilt binaries
 
-None since 2026-10-10: the speech detector, with its ONNX Runtime WebAssembly and its
-Silero VAD model, went, and the manifest's CSP no longer allows WebAssembly at all.
+One since 2026-12-04 (until 2026-10-10 there were the speech detector's ONNX Runtime WebAssembly
+and Silero VAD model, which went): FFmpeg's AC-3/E-AC-3 decoder, built to WebAssembly, which plays
+Dolby Digital sound Firefox cannot decode (`player/players/DolbySound.mjs`). The manifest's CSP
+allows WebAssembly for it (`script-src 'self' 'wasm-unsafe-eval'`); it allows no `eval`.
+
+| Shipped file | From | SHA-256 |
+|---|---|---|
+| `player/modules/remux/mediabunny-ac3.worker.js` | `@mediabunny/ac3@1.66.5`, `dist/bundles/mediabunny-ac3.worker.js`, byte for byte | `48df474d2ad7486d7a9b35e279d5b05b83f32e74730786be76c4e7c9396bf72f` (the npm file and the shipped one) |
+| `player/modules/remux/mediabunny-ac3.mjs` | the same package, `dist/bundles/mediabunny-ac3.mjs`; its `from "mediabunny"` imports point at `./mediabunny.mjs` (`tools/sync-vendor.mjs`, `toMediabunnyExtension`) | `9c51a33a72fd2259cb046b528fe655775ecf0953011211699efba554d456f9e2` (the npm file) |
+| `player/modules/remux/mediabunny-ac3.ffmpeg-LGPL-2.1.txt` | the same package, `licenses/ffmpeg/COPYING.LGPLv2.1` | - |
+
+- **The package:** `pnpm-lock.yaml` pins it with npm's integrity
+  (`sha512-LeDRDKwcYNlIGatthtITVvThjMnro6Ht4uhXvwowsk2hepwynLwoxGYoxYHXSWKmpyM/N8IqedAEiFh/wCrbAg==`);
+  `pnpm install --frozen-lockfile` fetches exactly that tarball, and `tools/sync-vendor.mjs` copies the files.
+- **The WebAssembly inside the worker:** built by the package's author with the commands in the
+  package's `README.md` ("Building and development", "Provenance"): FFmpeg commit
+  `60a2818f76dcd1fee3155b1791304af104a0fc1b` with the package's `patches/` applied, Emscripten
+  4.0.21, and the package's `src/bridge.c`. The README gives the SHA-256 of the WebAssembly binary:
+  `490fb5ba2d4e0dd8d49762f969e831191c1f2ad636b0658fea44e6950893a1d2`. Source:
+  https://github.com/Vanilagy/mediabunny (`packages/ac3`).
+- **Licences:** @mediabunny/ac3 is MPL-2.0; FFmpeg is LGPL-2.1-or-later (no GPL, version 3 or
+  nonfree parts enabled, per the README). Both are named in `LICENSE.md`, and the LGPL's text
+  ships beside the worker.
 
 The provenance check for the one non-npm vendored file left with one (vtt.js):
 

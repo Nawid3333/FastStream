@@ -1733,3 +1733,19 @@ DeepSeek V4.1 Flash read the per-track download (written by a Claude helper). It
 - **Muxed HLS/DASH sound is saved from the whole stored stream** (fragments pinned until the end): as the video's
   own save does; the file written is sound only. Kept.
 - Its other checks (level ids, the video save's untouched paths, headers only to the source's host) found nothing.
+
+## DeepSeek's review of the Dolby sound conversion (2026-12-04)
+
+DeepSeek V4.1 Flash read `players/DolbySound.mjs` and the MP4 player's and SourceBufferWrapper's changes (the first
+try, with the code and the whole diff, ran out of room before it answered). Its findings, checked against the code:
+
+- **Fixed:** a seek's `resetHLS` restarted the conversion of the track a switch was leaving (harmless only because
+  the switch went on without a wait); it now restarts only the played track's. A sample whose encoding threw was not
+  closed, and the encoder's start was outside the run's error handling: both moved inside.
+- **Its question led to a fix:** a read that failed (the network) failed the run, and with it the conversion for
+  the page. A failed read is now tried again after 2, 4 and 8 s, as the picture's ranges are; only then is it given
+  up (`dolbySound.test.mjs`).
+- **Not so:** "`endOfStream()` throws while the last fragment appends" - `checkEndOfStream` returns while a
+  SourceBuffer is busy, and the main loop calls it every round; "a throwing `timestampOffset` wedges the queue" - the
+  wrapper's catch rejects and drops such an operation; "the stored ranges of an old quality" - an MP4 has one; "a
+  missing reference type" - it was in the diff's other file. The end and a seek back are now an e2e case.

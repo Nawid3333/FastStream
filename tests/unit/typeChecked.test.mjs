@@ -129,6 +129,7 @@ const CHECKED = [
   'chrome/player/players/AudioTrackSave.mjs',
   'chrome/player/players/DecodingCapabilities.mjs',
   'chrome/player/players/DirectVideoPlayer.mjs',
+  'chrome/player/players/DolbySound.mjs',
   'chrome/player/players/DroppedFrameWatch.mjs',
   'chrome/player/players/Fragment.mjs',
   'chrome/player/players/FragmentStatus.mjs',

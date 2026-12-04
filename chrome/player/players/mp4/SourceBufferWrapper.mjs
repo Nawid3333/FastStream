@@ -3,7 +3,7 @@ import {EventEmitter} from '../../modules/eventemitter.mjs';
 
 /**
  * @typedef {{resolve: (value: void) => void, reject: (reason?: unknown) => void} & ({type: 'append', buffer: BufferSource, media?: boolean} |
- *   {type: 'remove', start: number, end: number} | {type: 'changeType', mimeType: string})} SourceBufferOp
+ *   {type: 'remove', start: number, end: number} | {type: 'changeType', mimeType: string} | {type: 'offset', offset: number})} SourceBufferOp
  */
 
 export class SourceBufferWrapper extends EventEmitter {
@@ -123,6 +123,22 @@ export class SourceBufferWrapper extends EventEmitter {
     });
   }
 
+  /**
+   * Where the media that follows goes on the timeline, queued: set only while idle.
+   * @param {number} offset - Seconds added to its times.
+   * @return {Promise<void>} Resolves once the SourceBuffer took it.
+   */
+  setTimestampOffset(offset) {
+    return new Promise((resolve, reject) => {
+      this.do({
+        type: 'offset',
+        offset,
+        resolve,
+        reject,
+      });
+    });
+  }
+
   /** Starts no further operation until release(); the one running goes on. */
   hold() {
     this.held = true;
@@ -146,7 +162,11 @@ export class SourceBufferWrapper extends EventEmitter {
           this.sourceBuffer.remove(current.start, current.end);
         } else {
           // Done at once: no update, so no updateend follows. The next operation runs now.
-          this.sourceBuffer.changeType(current.mimeType);
+          if (current.type === 'offset') {
+            this.sourceBuffer.timestampOffset = current.offset;
+          } else {
+            this.sourceBuffer.changeType(current.mimeType);
+          }
           current.resolve();
           this.toDo.splice(0, 1);
           this.sourceBufferDo();

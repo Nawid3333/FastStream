@@ -178,6 +178,19 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
+## @mediabunny/ac3 and FFmpeg (the Dolby Digital decoder)
+
+`player/modules/remux/mediabunny-ac3.mjs` and `player/modules/remux/mediabunny-ac3.worker.js` are
+@mediabunny/ac3 as published on npm, unmodified: Copyright (c) 2026-present, Vanilagy and contributors, under the
+Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/). Source: https://github.com/Vanilagy/mediabunny
+(packages/ac3).
+
+Its worker holds FFmpeg's AC-3 and E-AC-3 decoder (libavcodec), compiled to WebAssembly, under the GNU Lesser
+General Public License version 2.1 or later; the licence's text is in
+`player/modules/remux/mediabunny-ac3.ffmpeg-LGPL-2.1.txt`. FFmpeg's source: https://ffmpeg.org; how it is built
+for the worker: the package's README and `src/` at the address above. The worker is a file of its own and can be
+replaced by another build of it.
+
 ## Fuse.js
 
 Copyright 2017 Kirollos Risk

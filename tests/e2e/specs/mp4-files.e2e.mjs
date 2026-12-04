@@ -349,17 +349,35 @@ describe('MP4 files of other shapes', function() {
     console.log('      audio:', JSON.stringify(audio));
     expect(state.currentTime).toBeGreaterThan(1);
     expect(state.failed).toBe(false);
-    // A Firefox that one day decodes AC-3 may play either.
+    // A Firefox that one day decodes AC-3 may play either. The AC-3 is listed too: it plays converted
+    // (dolby-sound.e2e.mjs), but the AAC is taken first.
     if (!audio.ac3) {
       expect(audio.codec).toMatch(/^mp4a/);
-      expect(audio.levels).toEqual(['1:1']);
+      expect(audio.levels).toEqual(['1:0', '1:1']);
     }
   });
 
   // Its only sound in a codec Firefox cannot decode: an audio SourceBuffer of it threw "Codec not
-  // supported". The picture plays without sound, and the status line says why.
-  it('plays the picture of an MP4 whose only sound Firefox cannot decode, and says why', async function() {
-    const state = await playFor(`${globalThis.__E2E_FIXTURES_ORIGIN__}/fixtures/mp4-shapes/ac3-only.mp4`);
+  // supported". Since 2026-12 the sound plays converted (dolby-sound.e2e.mjs); without the conversion (it failed on
+  // the page) the picture plays without sound, and the status line says why.
+  it('plays the picture of an MP4 whose only sound Firefox cannot decode, and says why without the conversion', async function() {
+    // An empty player, its options in (client-setup.e2e.mjs), then the source as main.mjs hands it over.
+    await browser.url(`/player/index.html?t=${Date.now()}`);
+    await browser.waitUntil(async () => browser.execute(() => !!window.fastStream?.optionsApplied),
+        {timeout: 30000, timeoutMsg: 'the player never started'});
+    const error = await browser.execute(async (url) => {
+      try {
+        const [{soundConversionFailed}, {VideoSource}, {URLUtils}] = await Promise.all([
+          import('/player/players/DolbySound.mjs'), import('/player/VideoSource.mjs'), import('/player/utils/URLUtils.mjs')]);
+        soundConversionFailed();
+        window.fastStream.addSource(new VideoSource(url, {}, URLUtils.getModeFromURL(url)), true);
+        return null;
+      } catch (e) {
+        return String(e);
+      }
+    }, `${globalThis.__E2E_FIXTURES_ORIGIN__}/fixtures/mp4-shapes/ac3-only.mp4`);
+    expect(error).toBe(null);
+    const state = await playPast(1, 'start');
     const played = await browser.execute(() => ({
       ac3: MediaSource.isTypeSupported('audio/mp4; codecs="ac-3"'),
       audioTrack: window.fastStream.player.currentAudioTrack,

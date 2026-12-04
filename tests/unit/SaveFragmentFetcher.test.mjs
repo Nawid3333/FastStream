@@ -69,6 +69,15 @@ async function isSettled(promise) {
 }
 
 describe('SaveFragmentFetcher', () => {
+  it('asks at the priority it is given: for the converted sound, just below playback', async () => {
+    const requester = makeRequester();
+    const fetcher = new SaveFragmentFetcher(requester, fragments(3), 2, 999);
+    fetcher.get(0).catch(() => {});
+    await settle();
+    expect(requester.requests.map((r) => r.priority)).toEqual([999, 999]);
+    fetcher.cancel();
+  });
+
   it('asks for the next fragments while one is read, never more than `ahead` at once', async () => {
     const requester = makeRequester();
     const frags = fragments(6);

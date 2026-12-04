@@ -82,5 +82,8 @@
     "vitest": "^5.1.2",
     "web-ext": "^10.8.0",
     "webdriverio": "^10.2.0"
+  },
+  "dependencies": {
+    "@mediabunny/ac3": "1.66.5"
   }
 }

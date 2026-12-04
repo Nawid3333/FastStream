@@ -19,6 +19,8 @@ module.exports = [
       'chrome/player/modules/mp4box/',
       'chrome/player/modules/coloris.mjs',
       'chrome/player/modules/remux/mediabunny.mjs',
+      'chrome/player/modules/remux/mediabunny-ac3.mjs',
+      'chrome/player/modules/remux/mediabunny-ac3.worker.js',
       'chrome/player/modules/gif/',
       'chrome/player/modules/vtt.mjs',
     ],

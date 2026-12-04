@@ -439,6 +439,7 @@ what can actually change behaviour.
 | sweetalert2 | 11.26.25 | ESM boundary; included a payload that had to stay stripped | **removed 2026-10-09**: Firefox's own `<dialog>` and popover (`utils/AlertPolyfill.mjs`, `assets/dialogs/dialogs.css`) |
 | sweetalert2 (CSS) | 11.26.25 | `body.swal2-*` rules scoped to the classes; three rules appended from `tools/sweetalert-overrides.css` | **removed 2026-10-09** with the script; was generated since 2026-09-30 (an 11.12.4 copy before) |
 | mediabunny | 1.60.0 | none - the unmodified npm bundle; only `normaliseText` (line endings, final newline) | **migrated 2026-09-30, replaces mp4-muxer 4.3.3** |
+| @mediabunny/ac3 (module, worker, FFmpeg's LGPL text) | 1.66.5 | none - the npm bundles; the module's `from "mediabunny"` imports point at `./mediabunny.mjs` (`toMediabunnyExtension`, which fails on any other import) | **added 2026-12-04**: Dolby sound converted |
 | gif.js (worker) | 0.2.0 | none - AST identical; the vendored copy was only beautified | **migrated** |
 | gif.js (main) | 0.2.0 | ESM wrapper + worker URL resolved from `import.meta.url` | **migrated** |
 | coloris | 0.26.0, git tag (not on npm) | 8 KB patch (`patches/Coloris@<version>.patch`, renamed with each version; 14 KB until 0.26.0); one deliberate bug fix on top | **migrated** |
