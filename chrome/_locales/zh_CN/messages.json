@@ -1014,10 +1014,10 @@
         "message": "未经您允许将用户名和密码发送给 OpenSubtitles，FastStream 无法让您登录。"
     },
     "options_opensubtitles_account": {
-        "message": "OpenSubtitles 账户"
+        "message": "OpenSubtitles.com 账户"
     },
     "options_opensubtitles_account_desc": {
-        "message": "为了从字幕搜索中每天下载更多字幕：OpenSubtitles 无账户时允许 5 次，免费账户更多，VIP 为 1000 次。您的密码只会发送给 OpenSubtitles 一次且不会被保存：FastStream 只保留 OpenSubtitles 返回的登录凭据，保存在这台电脑上，绝不会将其放入设置导出或云端副本。"
+        "message": "为了从字幕搜索中每天下载更多字幕：OpenSubtitles 无账户时允许 5 次，免费账户更多，VIP 为 1000 次。需要 opensubtitles.com 上的账户；在较旧的 opensubtitles.org 上创建的账户可能无法在这里使用。您的密码只会发送给 OpenSubtitles 一次且不会被保存：FastStream 只保留 OpenSubtitles 返回的登录凭据，保存在这台电脑上，绝不会将其放入设置导出或云端副本。"
     },
     "options_opensubtitles_username": {
         "message": "用户名（不是您的电子邮箱）"
@@ -1041,7 +1041,7 @@
         "message": "剩余下载次数：$1 / $2。"
     },
     "options_opensubtitles_wrong": {
-        "message": "OpenSubtitles 未接受此用户名和密码。"
+        "message": "opensubtitles.com 未接受此用户名和密码。在 opensubtitles.org 上创建的账户可能在那里不存在：请尝试在 www.opensubtitles.com 上登录，如果失败，请在那里注册。"
     },
     "options_opensubtitles_email": {
         "message": "请输入您的 OpenSubtitles 用户名，而不是电子邮箱地址。"

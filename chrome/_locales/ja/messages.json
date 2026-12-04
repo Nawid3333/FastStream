@@ -1014,10 +1014,10 @@
         "message": "ユーザー名とパスワードを OpenSubtitles に送信する許可がないと、FastStream はサインインできません。"
     },
     "options_opensubtitles_account": {
-        "message": "OpenSubtitles アカウント"
+        "message": "OpenSubtitles.com アカウント"
     },
     "options_opensubtitles_account_desc": {
-        "message": "字幕検索から 1 日にダウンロードできる字幕を増やすには: OpenSubtitles はアカウントなしで 5 回、無料アカウントでそれ以上、VIP で 1000 回まで許可します。パスワードは OpenSubtitles に一度だけ送信され、保存されません。FastStream は OpenSubtitles から返されるサインイン情報だけをこのコンピューターに保存し、設定のエクスポートやクラウドのコピーには決して含めません。"
+        "message": "字幕検索から 1 日にダウンロードできる字幕を増やすには: OpenSubtitles はアカウントなしで 5 回、無料アカウントでそれ以上、VIP で 1000 回まで許可します。opensubtitles.com のアカウントが必要です。古い opensubtitles.org で作成したアカウントはここでは機能しない場合があります。パスワードは OpenSubtitles に一度だけ送信され、保存されません。FastStream は OpenSubtitles から返されるサインイン情報だけをこのコンピューターに保存し、設定のエクスポートやクラウドのコピーには決して含めません。"
     },
     "options_opensubtitles_username": {
         "message": "ユーザー名（メールアドレスではありません）"
@@ -1041,7 +1041,7 @@
         "message": "残りのダウンロード: $1 / $2"
     },
     "options_opensubtitles_wrong": {
-        "message": "OpenSubtitles はこのユーザー名とパスワードを受け付けませんでした。"
+        "message": "opensubtitles.com はこのユーザー名とパスワードを受け付けませんでした。opensubtitles.org で作成したアカウントはそこに存在しない場合があります。www.opensubtitles.com でサインインしてみて、それでもうまくいかない場合はそこで登録してください。"
     },
     "options_opensubtitles_email": {
         "message": "OpenSubtitles のユーザー名を入力してください。メールアドレスではありません。"

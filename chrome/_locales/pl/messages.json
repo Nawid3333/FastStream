@@ -1014,10 +1014,10 @@
         "message": "Bez Twojej zgody na przesłanie nazwy użytkownika i hasła do OpenSubtitles FastStream nie może Cię zalogować."
     },
     "options_opensubtitles_account": {
-        "message": "Konto OpenSubtitles"
+        "message": "Konto OpenSubtitles.com"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Aby pobierać więcej napisów dziennie z wyszukiwania napisów: OpenSubtitles pozwala na 5 bez konta, więcej z darmowym kontem i 1000 z VIP. Hasło jest wysyłane do OpenSubtitles tylko raz i nie jest przechowywane: FastStream przechowuje tylko dane logowania zwrócone przez OpenSubtitles, na tym komputerze, i nigdy nie umieszcza ich w eksporcie ustawień ani w kopii w chmurze."
+        "message": "Aby pobierać więcej napisów dziennie z wyszukiwania napisów: OpenSubtitles pozwala na 5 bez konta, więcej z darmowym kontem i 1000 z VIP. Potrzebne jest konto na opensubtitles.com; konto utworzone na starszym opensubtitles.org może tu nie działać. Hasło jest wysyłane do OpenSubtitles tylko raz i nie jest przechowywane: FastStream przechowuje tylko dane logowania zwrócone przez OpenSubtitles, na tym komputerze, i nigdy nie umieszcza ich w eksporcie ustawień ani w kopii w chmurze."
     },
     "options_opensubtitles_username": {
         "message": "Nazwa użytkownika (nie adres e-mail)"
@@ -1041,7 +1041,7 @@
         "message": "Pozostałe pobrania: $1 z $2."
     },
     "options_opensubtitles_wrong": {
-        "message": "OpenSubtitles nie zaakceptował tej nazwy użytkownika i hasła."
+        "message": "opensubtitles.com nie zaakceptował tej nazwy użytkownika i hasła. Konto utworzone na opensubtitles.org może tam nie istnieć: spróbuj zalogować się na www.opensubtitles.com i zarejestruj się tam, jeśli to się nie uda."
     },
     "options_opensubtitles_email": {
         "message": "Wpisz nazwę użytkownika OpenSubtitles, a nie adres e-mail."

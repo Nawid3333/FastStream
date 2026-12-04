@@ -1014,10 +1014,10 @@
         "message": "Kullanıcı adınızı ve parolanızı OpenSubtitles'a gönderme izniniz olmadan FastStream giriş yapmanızı sağlayamaz."
     },
     "options_opensubtitles_account": {
-        "message": "OpenSubtitles hesabı"
+        "message": "OpenSubtitles.com hesabı"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Altyazı aramasından günde daha fazla altyazı indirmek için: OpenSubtitles hesapsız 5, ücretsiz hesapla daha fazla ve VIP ile 1000 indirmeye izin verir. Parolanız OpenSubtitles'a bir kez gönderilir ve saklanmaz: FastStream yalnızca OpenSubtitles'ın geri verdiği oturum açma bilgisini bu bilgisayarda tutar ve bunu hiçbir zaman ayar dışa aktarımına veya bulut kopyasına koymaz."
+        "message": "Altyazı aramasından günde daha fazla altyazı indirmek için: OpenSubtitles hesapsız 5, ücretsiz hesapla daha fazla ve VIP ile 1000 indirmeye izin verir. opensubtitles.com üzerinde bir hesap gerekir; eski opensubtitles.org üzerinde oluşturulan bir hesap burada çalışmayabilir. Parolanız OpenSubtitles'a bir kez gönderilir ve saklanmaz: FastStream yalnızca OpenSubtitles'ın geri verdiği oturum açma bilgisini bu bilgisayarda tutar ve bunu hiçbir zaman ayar dışa aktarımına veya bulut kopyasına koymaz."
     },
     "options_opensubtitles_username": {
         "message": "Kullanıcı adı (e-postanız değil)"
@@ -1041,7 +1041,7 @@
         "message": "Kalan indirme: $1 / $2"
     },
     "options_opensubtitles_wrong": {
-        "message": "OpenSubtitles bu kullanıcı adını ve parolayı kabul etmedi."
+        "message": "opensubtitles.com bu kullanıcı adını ve parolayı kabul etmedi. opensubtitles.org üzerinde oluşturulan bir hesap orada mevcut olmayabilir: www.opensubtitles.com üzerinde oturum açmayı deneyin ve bu işe yaramazsa orada kaydolun."
     },
     "options_opensubtitles_email": {
         "message": "E-posta adresinizi değil, OpenSubtitles kullanıcı adınızı girin."

@@ -142,8 +142,11 @@ export class OpenSubtitlesSignIn {
         answer = {error: 'down'};
       }
       if ('error' in answer) {
-        result.textContent = Localize.getMessage(answer.error === 'down' ? 'player_opensubtitles_error_down' :
+        const why = Localize.getMessage(answer.error === 'down' ? 'player_opensubtitles_error_down' :
           'options_opensubtitles_' + answer.error);
+        // OpenSubtitles' own words: a refusal of a right password says why there.
+        const said = 'reason' in answer ? answer.reason : null;
+        result.textContent = said ? `${why} (${said})` : why;
         password.focus();
         return;
       }

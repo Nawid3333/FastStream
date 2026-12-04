@@ -33,6 +33,25 @@ const CONSENT = /** @type {any} */ ({data_collection: ['authenticationInfo']});
  *     the username only); too many sign-ins; or no answer.
  */
 
+// How much of OpenSubtitles' own words a refusal shows.
+const REASON_MAX = 200;
+
+/**
+ * Why OpenSubtitles refused, in its own words: its answer's message (else its errors) and the
+ * HTTP status. Shown as text; its control and format characters (bidi overrides) become spaces.
+ * @param {{status: number, response: *}} result - The request's result.
+ * @return {?string} "OpenSubtitles: <its words>; HTTP <status>", or null without an answer.
+ */
+export function refusalReason(result) {
+  if (!result.status) return null;
+  const answer = result.response;
+  const message = typeof answer?.message === 'string' ? answer.message.trim() : '';
+  const said = message ||
+    (Array.isArray(answer?.errors) ? answer.errors.filter((/** @type {*} */ e) => typeof e === 'string').join(', ') : '');
+  const text = Array.from(said.replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim()).slice(0, REASON_MAX).join('').trim();
+  return text ? `OpenSubtitles: ${text}; HTTP ${result.status}` : `HTTP ${result.status}`;
+}
+
 /**
  * @param {string} host
  * @return {string} The API's address on that host, with a trailing slash.
@@ -162,7 +181,8 @@ export async function readAccount() {
  * @param {string} username
  * @param {string} password
  * @param {string} version
- * @return {Promise<{account: OpenSubtitlesAccount}|{error: SignInError}>}
+ * @return {Promise<{account: OpenSubtitlesAccount}|{error: SignInError, reason?: ?string}>} reason:
+ *     OpenSubtitles' own words for a refusal (refusalReason).
  */
 export async function signIn(username, password, version) {
   if (!hasStorage()) return {error: 'down'};
@@ -179,11 +199,12 @@ export async function signIn(username, password, version) {
     header_commands: userAgent(version),
     data: JSON.stringify({username, password}),
   });
-  if (result.status === 401 || result.status === 403) return {error: 'wrong'};
-  if (result.status === 400) return {error: username.includes('@') ? 'email' : 'wrong'};
-  if (result.status === 429) return {error: 'busy'};
+  const reason = refusalReason(result);
+  if (result.status === 401 || result.status === 403) return {error: 'wrong', reason};
+  if (result.status === 400) return {error: username.includes('@') ? 'email' : 'wrong', reason};
+  if (result.status === 429) return {error: 'busy', reason};
   const answer = result.response;
-  if (result.status !== 200 || typeof answer?.token !== 'string' || !answer.token) return {error: 'down'};
+  if (result.status !== 200 || typeof answer?.token !== 'string' || !answer.token) return {error: 'down', reason};
   const allowed = Number(answer.user?.allowed_downloads);
   /** @type {OpenSubtitlesAccount} */
   const account = {

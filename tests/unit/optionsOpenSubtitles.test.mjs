@@ -128,17 +128,19 @@ describe('the OpenSubtitles account row', () => {
   });
 
   it('says why a sign-in failed, and keeps the form', async () => {
+    // With OpenSubtitles' own words, when it answered: a refusal of a right password says why.
     const cases = [
-      [{status: 401, response: {}}, 'options_opensubtitles_wrong'],
-      [{status: 400, response: {}}, 'options_opensubtitles_email', 'me@example.com'],
-      [{status: 429, response: {}}, 'options_opensubtitles_busy'],
-      [{status: 0, response: null}, 'player_opensubtitles_error_down'],
+      [{status: 401, response: {message: 'Error, invalid username/password', status: 401}}, 'options_opensubtitles_wrong',
+        ' (OpenSubtitles: Error, invalid username/password; HTTP 401)'],
+      [{status: 400, response: {}}, 'options_opensubtitles_email', ' (HTTP 400)', 'me@example.com'],
+      [{status: 429, response: {}}, 'options_opensubtitles_busy', ' (HTTP 429)'],
+      [{status: 0, response: null}, 'player_opensubtitles_error_down', ''],
     ];
-    for (const [answer, key, username = 'someone'] of cases) {
+    for (const [answer, key, why, username = 'someone'] of cases) {
       const page = await openRow();
       RequestUtils.request.mockResolvedValueOnce(answer);
       await page.signIn(username, PASSWORD);
-      expect(page.result(), key).toBe(message(key));
+      expect(page.result(), key).toBe(message(key) + why);
       expect(page.signedOut()).toBe(true);
       expect(page.byId('ospassword').value).toBe('');
       expect(page.byId('ossigninbutton').disabled).toBe(false);

@@ -1014,10 +1014,10 @@
         "message": "Ohne deine Erlaubnis, deinen Benutzernamen und dein Passwort an OpenSubtitles zu senden, kann FastStream dich nicht anmelden."
     },
     "options_opensubtitles_account": {
-        "message": "OpenSubtitles-Konto"
+        "message": "OpenSubtitles.com-Konto"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Für mehr Untertitel-Downloads pro Tag aus der Untertitel-Suche: OpenSubtitles erlaubt 5 ohne Konto, mehr mit einem kostenlosen Konto und 1000 mit VIP. Dein Passwort geht einmal an OpenSubtitles und wird nicht gespeichert: FastStream speichert nur die Anmeldung, die OpenSubtitles zurückgibt, auf diesem Computer und nimmt sie nie in einen Einstellungen-Export oder die Cloud-Kopie auf."
+        "message": "Für mehr Untertitel-Downloads pro Tag aus der Untertitel-Suche: OpenSubtitles erlaubt 5 ohne Konto, mehr mit einem kostenlosen Konto und 1000 mit VIP. Du brauchst ein Konto auf opensubtitles.com; ein Konto, das auf dem älteren opensubtitles.org erstellt wurde, funktioniert hier möglicherweise nicht. Dein Passwort geht einmal an OpenSubtitles und wird nicht gespeichert: FastStream speichert nur die Anmeldung, die OpenSubtitles zurückgibt, auf diesem Computer und nimmt sie nie in einen Einstellungen-Export oder die Cloud-Kopie auf."
     },
     "options_opensubtitles_username": {
         "message": "Benutzername (nicht deine E-Mail)"
@@ -1041,7 +1041,7 @@
         "message": "Verbleibende Downloads: $1 von $2."
     },
     "options_opensubtitles_wrong": {
-        "message": "OpenSubtitles hat diesen Benutzernamen und dieses Passwort nicht akzeptiert."
+        "message": "opensubtitles.com hat diesen Benutzernamen und dieses Passwort nicht akzeptiert. Ein Konto, das auf opensubtitles.org erstellt wurde, existiert dort möglicherweise nicht: Versuche dich auf www.opensubtitles.com anzumelden, und registriere dich dort, wenn das fehlschlägt."
     },
     "options_opensubtitles_email": {
         "message": "Gib deinen OpenSubtitles-Benutzernamen ein, nicht deine E-Mail-Adresse."

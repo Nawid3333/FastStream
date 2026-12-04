@@ -1014,10 +1014,10 @@
         "message": "Sin tu permiso para enviar tu nombre de usuario y contraseña a OpenSubtitles, FastStream no puede iniciar tu sesión."
     },
     "options_opensubtitles_account": {
-        "message": "Cuenta de OpenSubtitles"
+        "message": "Cuenta de OpenSubtitles.com"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Para más descargas de subtítulos al día desde la búsqueda de subtítulos: OpenSubtitles permite 5 sin cuenta, más con una cuenta gratuita y 1000 con VIP. Tu contraseña se envía una vez a OpenSubtitles y no se guarda: FastStream solo conserva el inicio de sesión que OpenSubtitles devuelve, en este ordenador, y nunca lo incluye en una exportación de configuraciones ni en la copia en la nube."
+        "message": "Para más descargas de subtítulos al día desde la búsqueda de subtítulos: OpenSubtitles permite 5 sin cuenta, más con una cuenta gratuita y 1000 con VIP. Se necesita una cuenta en opensubtitles.com; una creada en el antiguo opensubtitles.org puede que no funcione aquí. Tu contraseña se envía una vez a OpenSubtitles y no se guarda: FastStream solo conserva el inicio de sesión que OpenSubtitles devuelve, en este ordenador, y nunca lo incluye en una exportación de configuraciones ni en la copia en la nube."
     },
     "options_opensubtitles_username": {
         "message": "Nombre de usuario (no tu correo electrónico)"
@@ -1041,7 +1041,7 @@
         "message": "Descargas restantes: $1 de $2."
     },
     "options_opensubtitles_wrong": {
-        "message": "OpenSubtitles no aceptó este nombre de usuario y contraseña."
+        "message": "opensubtitles.com no aceptó este nombre de usuario y contraseña. Una cuenta creada en opensubtitles.org puede que no exista allí: prueba a iniciar sesión en www.opensubtitles.com y regístrate allí si no funciona."
     },
     "options_opensubtitles_email": {
         "message": "Introduce tu nombre de usuario de OpenSubtitles, no tu dirección de correo electrónico."

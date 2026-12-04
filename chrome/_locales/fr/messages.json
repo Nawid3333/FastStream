@@ -1014,10 +1014,10 @@
         "message": "Sans votre autorisation d'envoyer votre nom d'utilisateur et votre mot de passe à OpenSubtitles, FastStream ne peut pas vous connecter."
     },
     "options_opensubtitles_account": {
-        "message": "Compte OpenSubtitles"
+        "message": "Compte OpenSubtitles.com"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Pour plus de téléchargements de sous-titres par jour depuis la recherche de sous-titres : OpenSubtitles en autorise 5 sans compte, plus avec un compte gratuit et 1000 avec VIP. Votre mot de passe est envoyé une seule fois à OpenSubtitles et n'est pas conservé : FastStream conserve uniquement la connexion renvoyée par OpenSubtitles, sur cet ordinateur, et ne l'inclut jamais dans un export des paramètres ni dans la copie cloud."
+        "message": "Pour plus de téléchargements de sous-titres par jour depuis la recherche de sous-titres : OpenSubtitles en autorise 5 sans compte, plus avec un compte gratuit et 1000 avec VIP. Il faut un compte sur opensubtitles.com ; un compte créé sur l'ancien opensubtitles.org peut ne pas fonctionner ici. Votre mot de passe est envoyé une seule fois à OpenSubtitles et n'est pas conservé : FastStream conserve uniquement la connexion renvoyée par OpenSubtitles, sur cet ordinateur, et ne l'inclut jamais dans un export des paramètres ni dans la copie cloud."
     },
     "options_opensubtitles_username": {
         "message": "Nom d'utilisateur (pas votre e-mail)"
@@ -1041,7 +1041,7 @@
         "message": "Téléchargements restants : $1 sur $2."
     },
     "options_opensubtitles_wrong": {
-        "message": "OpenSubtitles n'a pas accepté ce nom d'utilisateur et ce mot de passe."
+        "message": "opensubtitles.com n'a pas accepté ce nom d'utilisateur et ce mot de passe. Un compte créé sur opensubtitles.org peut ne pas exister là-bas : essayez de vous connecter sur www.opensubtitles.com, et inscrivez-vous-y si cela échoue."
     },
     "options_opensubtitles_email": {
         "message": "Saisissez votre nom d'utilisateur OpenSubtitles, pas votre adresse e-mail."
