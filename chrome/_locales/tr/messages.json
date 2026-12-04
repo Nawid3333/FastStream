@@ -899,6 +899,15 @@
     "options_storage_ram_ramonly_desc": {
         "message": "2 GB ve üzeri, yalnızca 16 GB veya daha fazla belleği olan bilgisayarlarda."
     },
+    "options_storage_ram_custom": {
+        "message": "Özel..."
+    },
+    "options_storage_ram_custom_range": {
+        "message": "Özel: $1 ile $2 arası."
+    },
+    "options_storage_ram_unit": {
+        "message": "Birim"
+    },
     "options_general_nolimit": {
         "message": "Sınırsız"
     },

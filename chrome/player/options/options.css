@@ -683,8 +683,18 @@ button:focus-visible {
   appearance: textfield;
 }
 
-.amount select {
+.option.grid2 .amount select {
   flex: none;
+  width: auto;
+}
+
+/* "Custom..." RAM for video: its field under the picker. */
+.option.grid2 #ramcustom {
+  grid-row: 2;
+}
+
+.option.grid2 #ramcustom[hidden] {
+  display: none;
 }
 
 .amount .unit {

@@ -139,12 +139,16 @@ describe('Options page settings import', function() {
   });
 
   it('still imports a settings file', async function() {
-    await importText(JSON.stringify({seekStepSize: 7}), false);
+    await importText(JSON.stringify({seekStepSize: 7, ramBudget: 3e9}), false);
     // The value itself: the page may have saved its defaults before the import.
     await browser.waitUntil(
         async () => (await browser.execute(() => JSON.parse(localStorage.getItem('options'))?.seekStepSize)) === 7,
         {timeout: 10000, timeoutMsg: 'the imported seekStepSize (7) was never saved'});
     expect(await browser.execute(() => window.__alerts)).toEqual([]);
+    // A custom amount of RAM stays as it is.
+    expect(await browser.execute(() => [JSON.parse(localStorage.getItem('options'))?.ramBudget,
+      document.getElementById('rambudget').value, document.getElementById('ramcustomvalue').value]))
+        .toEqual([3e9, 'custom', '3']);
   });
 
   it('gives a file from before the sync key T, unless the file has T for something else', async function() {
@@ -305,14 +309,14 @@ describe('Options page download and storage pickers', function() {
         {timeout: 30000});
   };
 
-  it('offers each setting as a picker, with "No limit" said in words and no number to type', async function() {
+  it('offers each setting as a picker, "No limit" in words, no number to type but a custom RAM amount', async function() {
     expect(await picker('loadahead')).toMatchObject({value: 'whole', text: await message('options_storage_whole'),
       values: ['30', '60', '120', '300', '600', '1200', '1800', '3600', 'whole']});
     expect(await picker('maxsize')).toMatchObject({value: '5000000000', text: await size(5e9), disabled: false});
     expect((await picker('maxsize')).values.at(-1)).toBe('-1');
     expect(await picker('bufferbehind')).toMatchObject({value: '20', values: ['20', '60', '300', '1800', '-1']});
     expect(await picker('maxspeed')).toMatchObject({value: '-1', text: await message('options_general_nolimit')});
-    expect(await browser.execute(() => document.querySelectorAll('[data-search-section="storage"] input[type="text"], ' +
+    expect(await browser.execute(() => document.querySelectorAll('[data-search-section="storage"] input[type="text"]:not(#ramcustomvalue), ' +
       '[data-search-section="storage"] input[type="number"]:not(#maxdownloaders)').length)).toBe(0);
   });
 
@@ -349,7 +353,7 @@ describe('Options page download and storage pickers', function() {
   });
 
   it('keeps 1 GB in RAM, then disk unless another amount is picked, in both RAM modes', async function() {
-    const steps = ['512000000', '1000000000', '2000000000', '4000000000'];
+    const steps = ['512000000', '1000000000', '2000000000', '4000000000', 'custom'];
     const ramDiskHint = () => browser.execute(() => document.getElementById('storageramdiskdesc').textContent);
     const ramDesc = () => browser.execute(() => document.getElementById('rambudgetdesc').textContent);
     expect(await checkedMode()).toBe('ramdisk');
@@ -387,7 +391,11 @@ describe('Options page download and storage pickers', function() {
     expect((await picker('rambudget')).value).toBe('1000000000');
   });
 
-  it('shows an amount saved before at the nearest step of its mode', async function() {
+  /** The "Custom..." amount: whether it is shown, its number and its unit (bytes). */
+  const ramField = () => browser.execute(() => ({hidden: document.getElementById('ramcustom').hidden,
+    value: document.getElementById('ramcustomvalue').value, unit: document.getElementById('ramcustomunit').value}));
+
+  it('holds an amount saved before to what can be typed, and shows one that is no step as "Custom..."', async function() {
     await browser.execute(() => localStorage.setItem('options', JSON.stringify({ramBudget: 20e9, bufferToDisk: true})));
     await reload();
     expect(await checkedMode()).toBe('ramdisk');
@@ -401,8 +409,94 @@ describe('Options page download and storage pickers', function() {
       storageVersion: version})), DefaultOptions.storageVersion);
     await reload();
     expect(await checkedMode()).toBe('ramdisk');
-    expect(await picker('rambudget')).toMatchObject({value: '60000000', text: await size(60e6),
-      values: ['60000000', '512000000', '1000000000', '2000000000', '4000000000']});
+    expect(await picker('rambudget')).toMatchObject({value: 'custom', text: await message('options_storage_ram_custom'),
+      values: ['512000000', '1000000000', '2000000000', '4000000000', 'custom']});
+    expect(await ramField()).toEqual({hidden: false, value: '60', unit: '1000000'});
+  });
+
+  it('takes a typed amount with "Custom...", from 256 MB to 4 GB, in MB or GB', async function() {
+    /** @param {string[]} keys - Typed over the field, which is then left. */
+    const type = async (keys) => {
+      await (await browser.$('#ramcustomvalue')).click();
+      await browser.keys(['Control', 'a', 'Control']);
+      await browser.keys(keys);
+      await browser.keys(['Tab']);
+    };
+    /** @param {string} unit */
+    const pickUnit = async (unit) => (await browser.$('#ramcustomunit')).selectByAttribute('value', unit);
+    const ramDesc = () => browser.execute(() => document.getElementById('rambudgetdesc').textContent);
+    expect((await ramField()).hidden).toBe(true);
+    expect(await ramDesc()).toBe(await message('options_storage_ram_ramdisk_desc'));
+
+    // The amount now, ready to type over; nothing is saved until a number is typed.
+    await pick('rambudget', 'custom');
+    expect(await ramField()).toEqual({hidden: false, value: '1', unit: '1000000000'});
+    expect(await browser.execute(() => document.activeElement?.id)).toBe('ramcustomvalue');
+    expect(await ramDesc()).toBe(`${await message('options_storage_ram_ramdisk_desc')} ${
+      await message('options_storage_ram_custom_range', [await size(256e6), await size(4e9)])}`);
+
+    await type(['3']);
+    await savedAs('ramBudget', 3e9);
+    expect(await picker('rambudget')).toMatchObject({value: 'custom', text: await message('options_storage_ram_custom')});
+    expect(await browser.execute(() => document.getElementById('storageramdiskdesc').textContent))
+        .toBe(await message('options_general_storage_ramdisk_hint', [await size(3e9)]));
+    // A decimal comma; a step typed stays in the field.
+    await type(['2', ',', '5']);
+    await savedAs('ramBudget', 2.5e9);
+    await type(['2']);
+    await savedAs('ramBudget', 2e9);
+    expect(await ramField()).toMatchObject({hidden: false, value: '2'});
+
+    // Another unit shows the same amount. Below the least and above the most are held, and shown so on leaving.
+    await pickUnit('1000000');
+    expect(await ramField()).toMatchObject({value: '2000', unit: '1000000'});
+    await type(['7', '5', '0']);
+    await savedAs('ramBudget', 750e6);
+    await type(['1', '0', '0']);
+    await savedAs('ramBudget', 256e6);
+    expect((await ramField()).value).toBe('256');
+    await pickUnit('1000000000');
+    expect((await ramField()).value).toBe('0.256');
+    await type(['9']);
+    await savedAs('ramBudget', 4e9);
+    expect((await ramField()).value).toBe('4');
+    // No number keeps the amount.
+    await type(['x']);
+    expect((await ramField()).value).toBe('4');
+    await savedAs('ramBudget', 4e9);
+    // A number its unit held that fits the other unit is read in it when that unit is picked next.
+    await type(['7', '5', '0']);
+    expect((await ramField()).value).toBe('4');
+    await pickUnit('1000000');
+    await savedAs('ramBudget', 750e6);
+    expect(await ramField()).toMatchObject({value: '750', unit: '1000000'});
+    // In MB, a separator before three digits groups thousands.
+    await type(['1', ',', '5', '0', '0']);
+    await savedAs('ramBudget', 1500e6);
+    await pickUnit('1000000000');
+    expect(await ramField()).toMatchObject({value: '1.5', unit: '1000000000'});
+
+    // From one RAM mode to the other, and on a reload, the amount stays.
+    await type(['3']);
+    await savedAs('ramBudget', 3e9);
+    await pickMode('ramonly');
+    await savedAs('bufferToDisk', false);
+    await savedAs('ramBudget', 3e9);
+    expect((await picker('rambudget')).value).toBe('custom');
+    await reload();
+    expect(await checkedMode()).toBe('ramonly');
+    expect((await picker('rambudget')).value).toBe('custom');
+    expect(await ramField()).toEqual({hidden: false, value: '3', unit: '1000000000'});
+
+    // A step closes the field; disk only has none.
+    await pick('rambudget', '1000000000');
+    await savedAs('ramBudget', 1e9);
+    expect((await ramField()).hidden).toBe(true);
+    await pick('rambudget', 'custom');
+    expect((await ramField()).hidden).toBe(false);
+    await pickMode('disk');
+    await savedAs('ramBudget', 0);
+    expect((await ramField()).hidden).toBe(true);
   });
 
   it('marks a changed setting, and puts its section back with the reset button', async function() {

@@ -1,14 +1,14 @@
 import {describe, expect, it} from 'vitest';
 
 import {DefaultOptions} from '../../chrome/player/options/defaults/DefaultOptions.mjs';
-import {RecommendedRamBudget, migrateStorage, optionsForStorageMode, StorageModes, storageModeOf} from
+import {heldRamAmount, RecommendedRamBudget, migrateStorage, optionsForStorageMode, StorageModes, storageModeOf} from
   '../../chrome/player/options/StorageMode.mjs';
-import {AheadSteps, BehindSteps, MaxSizeSteps, RamSteps, SpeedSteps} from '../../chrome/player/options/SettingSteps.mjs';
+import {AheadSteps, BehindSteps, MaxSizeSteps, RamCustom, RamSteps, SpeedSteps} from '../../chrome/player/options/SettingSteps.mjs';
 
 // Two settings, "RAM for buffered video" and "Keep video on disk when this RAM is full", made three ways of keeping
 // video, and two pairs that contradicted themselves: no limit with the disk on (the disk never used), and 0 with the
 // disk off (nothing kept ahead, the video waiting for each part). "Where to keep downloaded video" names the three;
-// "RAM, then disk" keeps an automatic amount in RAM, and only "RAM only" has a limit to pick, from a few steps.
+// both RAM modes keep an amount picked from a few steps, or typed ("Custom...", RamCustom).
 
 const GB = 1e9;
 const MB = 1e6;
@@ -33,12 +33,12 @@ describe('storageModeOf', () => {
 });
 
 describe('optionsForStorageMode', () => {
-  it('keeps the amount picked from one RAM mode to the other, else takes the recommended amount', () => {
+  it('keeps the amount picked or typed from one RAM mode to the other, else takes the recommended amount', () => {
     for (const [mode, bufferToDisk] of [[StorageModes.RAM_THEN_DISK, true], [StorageModes.RAM_ONLY, false]]) {
-      for (const ramBudget of RamSteps) {
+      for (const ramBudget of [...RamSteps, RamCustom.min, 3 * GB, 2750 * MB, RamCustom.max]) {
         expect(optionsForStorageMode(mode, {ramBudget})).toEqual({ramBudget, bufferToDisk});
       }
-      for (const ramBudget of [0, -1, 3 * GB, 20 * GB]) {
+      for (const ramBudget of [0, -1, 2 * MB, 20 * GB, 1.5 * GB + 1, NaN]) {
         expect(optionsForStorageMode(mode, {ramBudget})).toEqual({ramBudget: RecommendedRamBudget, bufferToDisk});
       }
     }
@@ -57,6 +57,19 @@ describe('optionsForStorageMode', () => {
   });
 });
 
+describe('heldRamAmount', () => {
+  it('holds a typed amount to whole MB from the least to the most, and no limit or no number to the most', () => {
+    expect(heldRamAmount(3 * GB)).toBe(3 * GB);
+    expect(heldRamAmount(2750.4 * MB)).toBe(2750 * MB);
+    expect(heldRamAmount(0)).toBe(RamCustom.min);
+    expect(heldRamAmount(100 * MB)).toBe(RamCustom.min);
+    expect(heldRamAmount(5 * GB)).toBe(RamCustom.max);
+    for (const value of [-1, Infinity, NaN]) expect(heldRamAmount(value)).toBe(RamCustom.max);
+    for (const step of RamSteps) expect(heldRamAmount(step)).toBe(step);
+    expect(RamCustom.max).toBe(Math.max(...RamSteps));
+  });
+});
+
 describe('migrateStorage', () => {
   // As saved before the pickers: no storageVersion.
   const migrated = (options) => migrateStorage({...DefaultOptions, ...options}, options);
@@ -70,7 +83,7 @@ describe('migrateStorage', () => {
     expect(migrateStorage({...DefaultOptions, ...saved}, saved)).toMatchObject(saved);
     const before = {ramBudget: 2 * MB, bufferToDisk: true, downloadAll: false, bufferAhead: 45};
     expect(migrateStorage({...DefaultOptions, ...before}, before))
-        .toMatchObject({ramBudget: 512 * MB, bufferAhead: 60, storageVersion: DefaultOptions.storageVersion});
+        .toMatchObject({ramBudget: RamCustom.min, bufferAhead: 60, storageVersion: DefaultOptions.storageVersion});
   });
 
   it('takes no limit with the disk on as RAM only, now with its largest limit', () => {
@@ -82,13 +95,14 @@ describe('migrateStorage', () => {
     expect(migrated({ramBudget: 0, bufferToDisk: false})).toMatchObject({ramBudget: RecommendedRamBudget, bufferToDisk: false});
   });
 
-  it('moves the amount of both RAM modes to the nearest step, and leaves disk only at 0', () => {
-    expect(migrated({ramBudget: 300 * MB, bufferToDisk: true})).toMatchObject({ramBudget: 512 * MB, bufferToDisk: true});
+  it('holds the amount of both RAM modes to what can be typed, and leaves disk only at 0', () => {
+    expect(migrated({ramBudget: 300 * MB, bufferToDisk: true})).toMatchObject({ramBudget: 300 * MB, bufferToDisk: true});
     expect(migrated({ramBudget: 2 * GB, bufferToDisk: true})).toMatchObject({ramBudget: 2 * GB, bufferToDisk: true});
     expect(migrated({ramBudget: 20 * GB, bufferToDisk: true})).toMatchObject({ramBudget: 4 * GB, bufferToDisk: true});
-    expect(migrated({ramBudget: 3 * GB, bufferToDisk: false}).ramBudget).toBe(4 * GB);
+    expect(migrated({ramBudget: 3 * GB, bufferToDisk: false}).ramBudget).toBe(3 * GB);
     expect(migrated({ramBudget: 20 * GB, bufferToDisk: false}).ramBudget).toBe(4 * GB);
-    expect(migrated({ramBudget: 100 * MB, bufferToDisk: false}).ramBudget).toBe(512 * MB);
+    expect(migrated({ramBudget: 100 * MB, bufferToDisk: false}).ramBudget).toBe(RamCustom.min);
+    expect(migrated({ramBudget: 2.5 * GB + 400e3, bufferToDisk: true}).ramBudget).toBe(2500 * MB);
     expect(migrated({ramBudget: 0, bufferToDisk: true})).toMatchObject({ramBudget: 0, bufferToDisk: true});
   });
 
@@ -122,7 +136,7 @@ describe('migrateStorage', () => {
     expect(migrated({maxSpeed: -1}).maxSpeed).toBe(-1);
   });
 
-  it('leaves every value on a step, whatever was saved', () => {
+  it('leaves every value on a step, and RAM for video on one or in the typed range, whatever was saved', () => {
     const odd = [-1, 0, 1, 7, 45, 999, 1e5, 3.5e9, 1e12, Infinity, NaN];
     for (const value of odd) {
       for (const downloadAll of [true, false]) {
@@ -133,7 +147,8 @@ describe('migrateStorage', () => {
           expect(MaxSizeSteps).toContain(options.maxVideoSize);
           expect(BehindSteps).toContain(options.bufferBehind);
           expect(SpeedSteps).toContain(options.maxSpeed);
-          expect([0, ...RamSteps]).toContain(options.ramBudget);
+          const ram = options.ramBudget;
+          expect(ram === 0 || (ram >= RamCustom.min && ram <= RamCustom.max && ram % MB === 0)).toBe(true);
           expect(migrateStorage({...options})).toEqual(options);
         }
       }

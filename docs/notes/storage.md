@@ -301,8 +301,8 @@ copy of it stayed in RAM as well, because Firefox keeps a private `Response.blob
 each): reads are not the bottleneck at one piece per 4 s of video; the writes were.
 
 - **The budget.** `ramBudget`, 1 GB by default (2 GB until 2026-11-22, "Where downloaded video is
-  kept" below), for all FastStream players together: automatic with the disk on, picked only with
-  "RAM only" (512 MB to 4 GB), 0 for Disk only ("The options page, rebuilt" below).
+  kept" below), for all FastStream players together: picked (512 MB to 4 GB) or typed ("Custom...",
+  256 MB to 4 GB) in both RAM modes, 0 for Disk only ("The options page, rebuilt" below).
   Firefox tells an extension
   nothing of the computer's RAM (no `navigator.deviceMemory`). Players announce their RAM over
   `PlayerPeers`; a player's share (`MemoryBudget.shareOf`) is its weight's part of the budget
@@ -551,8 +551,8 @@ explicit "No limit" instead of 0 or an empty field; a marker on what differs fro
 - **Pickers, not numbers.** `SettingSteps.mjs`: Load ahead (30 s to 1 h, or Whole video, which is
   `downloadAll`), Largest video loaded whole (1-20 GB or No limit, greyed unless Whole video),
   Keep video already played (20 s to 30 min, or All), Download speed limit (No limit, 2-100
-  Mbit/s), RAM only's limit (512 MB to 4 GB). Each of 0 ahead, 0 speed and a 0 maximum size had
-  stopped the video or meant "predownload off" a second way; none can be set now.
+  Mbit/s), RAM for video (512 MB to 4 GB, or "Custom...", below). Each of 0 ahead, 0 speed and a
+  0 maximum size had stopped the video or meant "predownload off" a second way; none can be set now.
   `migrateStorage` moves a saved value to its nearest step (by ratio; no limit to No limit where
   there is one, else the largest), also on an import and from a cloud copy. Once (`storageVersion`):
   run on every load, it also turned the small RAM budgets the e2e specs save with the disk on
@@ -570,8 +570,16 @@ explicit "No limit" instead of 0 or an empty field; a marker on what differs fro
   (`RamSteps`: 512 MB to 4 GB, still no "no limit"), 1 GB marked recommended
   (`RecommendedRamBudget`, `options_storage_ram_recommended`), greyed only with Disk only. The
   line under it says what more buys with the disk on (`options_storage_ram_ramdisk_desc`: fewer
-  disk writes; 2 GB or more only with 16 GB of memory). `migrateStorage` moves a saved amount to
-  the nearest step in both RAM modes, so an imported file or cloud copy keeps a picked 2 GB.
+  disk writes; 2 GB or more only with 16 GB of memory).
+- **"Custom..." RAM** (2026-12-04, #868 again: the same user asked for 3 GB; the owner chose a
+  "Custom..." entry over more steps or a field alone). The picker keeps its steps and gains
+  "Custom...", which shows a number field with an MB/GB unit under it; the line under the row then
+  names the range (`options_storage_ram_custom_range`). Typed amounts are held to whole MB from
+  `RamCustom.min` (256 MB) to `.max` (4 GB, the largest step; still no "no limit");
+  `StorageMode.heldRamAmount` does it for the field, for a mode switch between the RAM modes (an
+  amount it would change takes the recommended one) and in `migrateStorage`, so an imported file
+  or cloud copy keeps a typed 3 GB and 20 GB becomes 4 GB. An amount that is no step shows as
+  "Custom..." with its field; the unit only changes how the field shows the amount.
 - **Stored now** (#853): `StoredNow.mjs` sums the files of FastStream's OPFS session directories
   (`fsblob/*`) and the RAM the players announce on `PlayerPeers`' channel, every 5 s while the
   section is on screen. Read-only: a player's directory goes when its tab closes, and a closed

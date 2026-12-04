@@ -1,12 +1,12 @@
 // @ts-check
 import {DefaultOptions} from './defaults/DefaultOptions.mjs';
-import {AheadSteps, BehindSteps, MaxSizeSteps, nearestStep, RamSteps, SpeedSteps} from './SettingSteps.mjs';
+import {AheadSteps, BehindSteps, MaxSizeSteps, nearestStep, RamCustom, SpeedSteps} from './SettingSteps.mjs';
 
 /**
  * Where downloaded video is kept (Options > Download and storage). No option of its own: it is what ramBudget and
  * bufferToDisk do together, and every pair of the two is one of these.
- * - RAM_THEN_DISK: RAM up to one of RamSteps, the rest on the disk.
- * - RAM_ONLY: RAM up to one of RamSteps; what does not fit is let go of and downloaded again.
+ * - RAM_THEN_DISK: RAM up to one of RamSteps or a custom amount (RamCustom), the rest on the disk.
+ * - RAM_ONLY: RAM up to the same amount; what does not fit is let go of and downloaded again.
  * - DISK_ONLY: ramBudget 0 with the disk: all but the next seconds go to the disk at once.
  */
 export const StorageModes = Object.freeze({
@@ -20,6 +20,17 @@ export const StorageModes = Object.freeze({
  * SSD writes, and the same playback (measured: docs/notes/storage.md, "Where downloaded video is kept").
  */
 export const RecommendedRamBudget = DefaultOptions.ramBudget;
+
+/**
+ * An amount of RAM for video as the options page takes it: whole MB from RamCustom.min to RamCustom.max. No limit, or
+ * no number, is the most.
+ * @param {number} bytes
+ * @return {number}
+ */
+export function heldRamAmount(bytes) {
+  if (!(bytes >= 0) || bytes === Infinity) return RamCustom.max;
+  return Math.min(Math.max(Math.round(bytes / 1e6) * 1e6, RamCustom.min), RamCustom.max);
+}
 
 /**
  * @param {{ramBudget: number, bufferToDisk?: boolean}} options
@@ -38,7 +49,8 @@ export function storageModeOf({ramBudget, bufferToDisk}) {
  */
 export function optionsForStorageMode(mode, {ramBudget}) {
   if (mode === StorageModes.DISK_ONLY) return {ramBudget: 0, bufferToDisk: true};
-  return {ramBudget: RamSteps.includes(ramBudget) ? ramBudget : RecommendedRamBudget, bufferToDisk: mode !== StorageModes.RAM_ONLY};
+  return {ramBudget: heldRamAmount(ramBudget) === ramBudget ? ramBudget : RecommendedRamBudget,
+    bufferToDisk: mode !== StorageModes.RAM_ONLY};
 }
 
 /**
@@ -46,7 +58,7 @@ export function optionsForStorageMode(mode, {ramBudget}) {
  * is saved since is kept as it is, as a test's small RAM budget with the disk on.
  * - The contradicting pairs from before the modes as what they did: "no limit" with the disk on kept all in RAM (RAM
  *   only), and 0 with the disk off kept nothing ahead (RAM only with the automatic amount).
- * - "RAM, then disk" and "RAM only" take the nearest step of RAM for video (no limit: the largest).
+ * - "RAM, then disk" and "RAM only" hold RAM for video to what can be typed (heldRamAmount; no limit: the most).
  * - "Seconds ahead" left empty downloaded the whole video: the whole video, with no largest size. A largest size of
  *   0 predownloaded nothing: the time ahead alone.
  * - With the whole video, the time ahead is the default: what a video too large for the room keeps at least.
@@ -64,7 +76,7 @@ export function migrateStorage(options, stored) {
     options.ramBudget = RecommendedRamBudget;
   }
   if (storageModeOf({ramBudget: options.ramBudget, bufferToDisk: options.bufferToDisk}) !== StorageModes.DISK_ONLY) {
-    options.ramBudget = nearestStep(options.ramBudget, RamSteps);
+    options.ramBudget = heldRamAmount(options.ramBudget);
   }
 
   if (options.bufferAhead < 0) {
