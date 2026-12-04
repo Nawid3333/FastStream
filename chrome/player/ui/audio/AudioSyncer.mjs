@@ -1,6 +1,5 @@
 // @ts-check
 import {Localize} from '../../modules/Localize.mjs';
-import {ALL_FORMATS, AudioSampleSink, BlobSource, Input} from '../../modules/remux/mediabunny.mjs';
 import {AudioUtils} from '../../utils/AudioUtils.mjs';
 import {SubtitleSyncUtils} from '../../utils/SubtitleSyncUtils.mjs';
 import {Utils} from '../../utils/Utils.mjs';
@@ -52,7 +51,8 @@ export function volumeOf([sumOfSquares, count]) {
 /**
  * An added sound's volume values as they are measured: its reader, its decoder once it is known to decode, and the
  * pieces asked for (measured in turn on the queue).
- * @typedef {{values: Map<number, number>, pieces: Set<number>, input: Input, sink?: Promise<?AudioSampleSink>,
+ * @typedef {{values: Map<number, number>, pieces: Set<number>, input: Promise<import('../../modules/remux/mediabunny.mjs').Input>,
+ *   sink?: Promise<?import('../../modules/remux/mediabunny.mjs').AudioSampleSink>,
  *   queue: Promise<void>}} Measure
  */
 
@@ -151,7 +151,7 @@ export class AudioSyncer {
     for (const [id, measure] of this.measured) {
       if (!this.added.get(id)?.blob) {
         this.measured.delete(id);
-        measure.input.dispose();
+        measure.input.then((input) => input.dispose(), () => {});
       }
     }
   }
@@ -291,8 +291,16 @@ export class AudioSyncer {
   valuesOf(sound, from, to) {
     let measure = this.measured.get(sound.id);
     if (!measure) {
-      const input = new Input({source: new BlobSource(/** @type {Blob} */ (sound.blob)), formats: ALL_FORMATS});
-      const opened = input.getPrimaryAudioTrack().then(async (track) => (track && await track.canDecode() ? new AudioSampleSink(track) : null));
+      // Mediabunny (1.6 MB) only once a sound is measured: the player starts without it. The blob is taken now: a
+      // sound removed before the import is done has none, and forgetGone disposes this input once it is made.
+      const blob = /** @type {Blob} */ (sound.blob);
+      const mediabunny = import('../../modules/remux/mediabunny.mjs');
+      const input = mediabunny.then(({ALL_FORMATS, BlobSource, Input}) =>
+        new Input({source: new BlobSource(blob), formats: ALL_FORMATS}));
+      const opened = Promise.all([mediabunny, input]).then(async ([{AudioSampleSink}, reader]) => {
+        const track = await reader.getPrimaryAudioTrack();
+        return track && await track.canDecode() ? new AudioSampleSink(track) : null;
+      });
       measure = {values: new Map(), pieces: new Set(), input, queue: opened.then(() => {})};
       measure.sink = opened;
       this.measured.set(sound.id, measure);

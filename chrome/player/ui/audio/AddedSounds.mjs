@@ -1,8 +1,6 @@
 // @ts-check
 import {PlayerModes} from '../../enums/PlayerModes.mjs';
 import {EventEmitter} from '../../modules/eventemitter.mjs';
-import {ALL_FORMATS, BlobSource, EncodedPacketSink, Input} from '../../modules/remux/mediabunny.mjs';
-import {MP4Writer} from '../../modules/remux/mp4-writer.mjs';
 import {EnvUtils} from '../../utils/EnvUtils.mjs';
 import {VideoSource} from '../../VideoSource.mjs';
 import {codecName} from '../UnplayableAudio.mjs';
@@ -78,11 +76,14 @@ export function soundPlayability(codec, whole) {
  * @return {Promise<AddedSound[]>}
  */
 export async function readSoundTracks(file, nextId) {
-  /** @type {?Input} */
+  /** @type {?import('../../modules/remux/mediabunny.mjs').Input} */
   let input = null;
   /** @type {Array<{codec: ?string, name: ?string, language: ?string}>} */
   let tracks;
   let hasPicture = false;
+  // Mediabunny (1.6 MB) only once a sound is added: the client makes AddedSounds at every start. Outside the try: a
+  // module that does not load is an error (the menu says so), not a file Firefox should try as it is.
+  const {ALL_FORMATS, BlobSource, Input} = await import('../../modules/remux/mediabunny.mjs');
   try {
     input = new Input({source: new BlobSource(file), formats: ALL_FORMATS});
     const audioTracks = await input.getAudioTracks();
@@ -124,8 +125,10 @@ export async function readSoundTracks(file, nextId) {
  * @return {Promise<{blob: Blob, start: number}>}
  */
 export async function copySoundTrack(file, trackIndex, store, onProgress, cancelled) {
+  const [{ALL_FORMATS, BlobSource, EncodedPacketSink, Input}, {MP4Writer}] = await Promise.all([
+    import('../../modules/remux/mediabunny.mjs'), import('../../modules/remux/mp4-writer.mjs')]);
   const input = new Input({source: new BlobSource(file), formats: ALL_FORMATS});
-  /** @type {?MP4Writer} */
+  /** @type {?import('../../modules/remux/mp4-writer.mjs').MP4Writer} */
   let writer = null;
   try {
     const track = (await input.getAudioTracks())[trackIndex];
