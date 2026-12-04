@@ -365,6 +365,12 @@
     "player_opensubtitles_askopen": {
         "message": "Ingin membuka situs OpenSubtitles untuk mengunduh file subtitle secara manual?"
     },
+    "player_opensubtitles_expired": {
+        "message": "Sesi OpenSubtitles Anda telah kedaluwarsa: subtitle ini diunduh tanpa sesi tersebut. Masuk lagi di pengaturan."
+    },
+    "player_opensubtitles_quota_signin": {
+        "message": "Masuk ke OpenSubtitles di pengaturan untuk lebih banyak unduhan per hari."
+    },
     "player_subtitlesmenu_open_label": {
         "message": "Buka menu subtitle"
     },
@@ -997,6 +1003,54 @@
     },
     "options_general_cyclesubs_desc": {
         "message": "Satu trek demi satu trek, lalu mati. Tidak dicentang: tombol menyalakan dan mematikan subtitle."
+    },
+    "options_opensubtitles_elsewhere": {
+        "message": "Masuk dan keluar akun di halaman setelan FastStream, tempat Firefox dapat meminta izin Anda."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "Buka halaman setelan"
+    },
+    "options_opensubtitles_consent": {
+        "message": "Tanpa izin Anda untuk mengirim nama pengguna dan kata sandi ke OpenSubtitles, FastStream tidak dapat membuat Anda masuk."
+    },
+    "options_opensubtitles_account": {
+        "message": "Akun OpenSubtitles"
+    },
+    "options_opensubtitles_account_desc": {
+        "message": "Untuk lebih banyak unduhan subtitle per hari dari pencarian subtitle: OpenSubtitles mengizinkan 5 tanpa akun, lebih banyak dengan akun gratis, dan 1000 dengan VIP. Kata sandi Anda dikirim sekali ke OpenSubtitles dan tidak disimpan: FastStream hanya menyimpan sesi masuk yang diberikan OpenSubtitles, di komputer ini, dan tidak pernah memasukkannya ke ekspor pengaturan atau salinan cloud."
+    },
+    "options_opensubtitles_username": {
+        "message": "Nama pengguna (bukan email Anda)"
+    },
+    "options_opensubtitles_password": {
+        "message": "Kata sandi"
+    },
+    "options_opensubtitles_signin": {
+        "message": "Masuk"
+    },
+    "options_opensubtitles_signout": {
+        "message": "Keluar"
+    },
+    "options_opensubtitles_signingin": {
+        "message": "Sedang masuk..."
+    },
+    "options_opensubtitles_signedin": {
+        "message": "Masuk sebagai $1."
+    },
+    "options_opensubtitles_left": {
+        "message": "Sisa unduhan: $1 dari $2."
+    },
+    "options_opensubtitles_wrong": {
+        "message": "OpenSubtitles tidak menerima nama pengguna dan kata sandi ini."
+    },
+    "options_opensubtitles_email": {
+        "message": "Masukkan nama pengguna OpenSubtitles Anda, bukan alamat email."
+    },
+    "options_opensubtitles_busy": {
+        "message": "Terlalu banyak percobaan masuk sekaligus: tunggu sebentar dan coba lagi."
+    },
+    "options_opensubtitles_expired": {
+        "message": "Sesi OpenSubtitles Anda telah kedaluwarsa: masuk lagi."
     },
     "options_general_stream": {
         "message": "Buka tautan stream (.m3u8, .mpd) di FastStream"

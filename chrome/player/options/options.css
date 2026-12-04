@@ -386,7 +386,38 @@ button:focus-visible {
 }
 
 #cloudsettings[hidden],
-#cloudquestion[hidden] {
+#cloudquestion[hidden],
+#osaccount[hidden],
+#ossignin[hidden],
+#ossignedin[hidden],
+#oselsewhere[hidden],
+#ossignout[hidden] {
+  display: none;
+}
+
+#ossignin,
+#ossignedin,
+#oselsewhere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* In line with the label's text (.row > .label). */
+#ossignin,
+#ossignedin,
+#oselsewhere,
+#osresult {
+  margin-left: var(--space-2);
+}
+
+#osresult {
+  margin-top: var(--space-2);
+}
+
+#osresult:empty {
   display: none;
 }
 

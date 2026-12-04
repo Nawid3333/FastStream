@@ -365,6 +365,12 @@
     "player_opensubtitles_askopen": {
         "message": "OpenSubtitles の Web サイトを開いて字幕ファイルを手動でダウンロードしますか?"
     },
+    "player_opensubtitles_expired": {
+        "message": "OpenSubtitles のサインインの有効期限が切れました: この字幕はサインインなしでダウンロードされます。設定でもう一度サインインしてください。"
+    },
+    "player_opensubtitles_quota_signin": {
+        "message": "設定で OpenSubtitles にサインインすると、1 日にダウンロードできる回数が増えます。"
+    },
     "player_subtitlesmenu_open_label": {
         "message": "字幕メニューを開く"
     },
@@ -997,6 +1003,54 @@
     },
     "options_general_cyclesubs_desc": {
         "message": "トラックを一つずつ順番に切り替え、最後の後はオフになります。オフの場合: 字幕のオン/オフを切り替えます。"
+    },
+    "options_opensubtitles_elsewhere": {
+        "message": "サインインとサインアウトは FastStream の設定ページで行ってください。そこで Firefox が許可を求めます。"
+    },
+    "options_opensubtitles_openpage": {
+        "message": "設定ページを開く"
+    },
+    "options_opensubtitles_consent": {
+        "message": "ユーザー名とパスワードを OpenSubtitles に送信する許可がないと、FastStream はサインインできません。"
+    },
+    "options_opensubtitles_account": {
+        "message": "OpenSubtitles アカウント"
+    },
+    "options_opensubtitles_account_desc": {
+        "message": "字幕検索から 1 日にダウンロードできる字幕を増やすには: OpenSubtitles はアカウントなしで 5 回、無料アカウントでそれ以上、VIP で 1000 回まで許可します。パスワードは OpenSubtitles に一度だけ送信され、保存されません。FastStream は OpenSubtitles から返されるサインイン情報だけをこのコンピューターに保存し、設定のエクスポートやクラウドのコピーには決して含めません。"
+    },
+    "options_opensubtitles_username": {
+        "message": "ユーザー名（メールアドレスではありません）"
+    },
+    "options_opensubtitles_password": {
+        "message": "パスワード"
+    },
+    "options_opensubtitles_signin": {
+        "message": "サインイン"
+    },
+    "options_opensubtitles_signout": {
+        "message": "サインアウト"
+    },
+    "options_opensubtitles_signingin": {
+        "message": "サインインしています..."
+    },
+    "options_opensubtitles_signedin": {
+        "message": "$1 としてサインインしています。"
+    },
+    "options_opensubtitles_left": {
+        "message": "残りのダウンロード: $1 / $2"
+    },
+    "options_opensubtitles_wrong": {
+        "message": "OpenSubtitles はこのユーザー名とパスワードを受け付けませんでした。"
+    },
+    "options_opensubtitles_email": {
+        "message": "OpenSubtitles のユーザー名を入力してください。メールアドレスではありません。"
+    },
+    "options_opensubtitles_busy": {
+        "message": "サインインが多すぎます: 少し待ってからもう一度お試しください。"
+    },
+    "options_opensubtitles_expired": {
+        "message": "OpenSubtitles のサインインの有効期限が切れました: もう一度サインインしてください。"
     },
     "options_general_stream": {
         "message": "ストリームのリンク (.m3u8, .mpd) を FastStream で開く"

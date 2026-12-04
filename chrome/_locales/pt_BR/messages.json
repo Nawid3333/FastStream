@@ -365,6 +365,12 @@
     "player_opensubtitles_askopen": {
         "message": "Gostaria de abrir o site OpenSubtitles para fazer o download do arquivo de legenda manualmente?"
     },
+    "player_opensubtitles_expired": {
+        "message": "Seu login do OpenSubtitles expirou: esta legenda é baixada sem ele. Entre novamente nas configurações."
+    },
+    "player_opensubtitles_quota_signin": {
+        "message": "Entre no OpenSubtitles nas configurações para mais downloads por dia."
+    },
     "player_subtitlesmenu_open_label": {
         "message": "Abrir o menu de legendas"
     },
@@ -997,6 +1003,54 @@
     },
     "options_general_cyclesubs_desc": {
         "message": "Uma faixa após a outra, depois desliga. Desmarcado: a tecla liga e desliga as legendas."
+    },
+    "options_opensubtitles_elsewhere": {
+        "message": "Entre e saia da conta na página de configurações do FastStream, onde o Firefox pode pedir sua permissão."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "Abrir a página de configurações"
+    },
+    "options_opensubtitles_consent": {
+        "message": "Sem sua permissão para enviar seu nome de usuário e senha ao OpenSubtitles, o FastStream não pode entrar na sua conta."
+    },
+    "options_opensubtitles_account": {
+        "message": "Conta OpenSubtitles"
+    },
+    "options_opensubtitles_account_desc": {
+        "message": "Para mais downloads de legendas por dia na busca de legendas: o OpenSubtitles permite 5 sem conta, mais com uma conta gratuita e 1000 com VIP. Sua senha é enviada uma vez ao OpenSubtitles e não é armazenada: o FastStream mantém apenas o login que o OpenSubtitles retorna, neste computador, e nunca o inclui em uma exportação de configurações nem na cópia na nuvem."
+    },
+    "options_opensubtitles_username": {
+        "message": "Nome de usuário (não seu e-mail)"
+    },
+    "options_opensubtitles_password": {
+        "message": "Senha"
+    },
+    "options_opensubtitles_signin": {
+        "message": "Entrar"
+    },
+    "options_opensubtitles_signout": {
+        "message": "Sair"
+    },
+    "options_opensubtitles_signingin": {
+        "message": "Entrando..."
+    },
+    "options_opensubtitles_signedin": {
+        "message": "Conectado como $1."
+    },
+    "options_opensubtitles_left": {
+        "message": "Downloads restantes: $1 de $2."
+    },
+    "options_opensubtitles_wrong": {
+        "message": "O OpenSubtitles não aceitou este nome de usuário e senha."
+    },
+    "options_opensubtitles_email": {
+        "message": "Digite seu nome de usuário do OpenSubtitles, não seu endereço de e-mail."
+    },
+    "options_opensubtitles_busy": {
+        "message": "Muitas tentativas de login ao mesmo tempo: aguarde um momento e tente novamente."
+    },
+    "options_opensubtitles_expired": {
+        "message": "Seu login do OpenSubtitles expirou: entre novamente."
     },
     "options_general_stream": {
         "message": "Abrir links de transmissão (.m3u8, .mpd) no FastStream"

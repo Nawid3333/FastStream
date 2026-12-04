@@ -184,7 +184,9 @@ see below; both had ONNX Runtime's `vad/ort.wasm.mjs` until the speech detector 
 needed its `strict_min_version` raised from 136 to 142 (the key needs 140+,
 Android 142+). The only versions that dropped, 136-139, were long out of
 support and never ESR. Since 2026-10-14 both require 153, where
-Firefox gained the picture-in-picture API the player's PiP button calls. Neither target has a `players/PlayerLoader.mjs` or
+Firefox gained the picture-in-picture API the player's PiP button calls. Since 2026-12-04 both also declare
+`optional: ['authenticationInfo']`, asked for when the user signs in to OpenSubtitles
+(`player.md`, "OpenSubtitles sign-in"). Neither target has a `players/PlayerLoader.mjs` or
 `yt_runner.js` hit anymore; both disappeared along with YouTube support.
 
 **`pnpm run lint:amo` needs `--self-hosted`, or it reports a false

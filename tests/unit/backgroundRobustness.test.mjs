@@ -449,6 +449,24 @@ describe('the permissions tab the player\'s VPN button opens', () => {
   });
 });
 
+describe('the settings page a framed page asks for', () => {
+  // A page framed in a web page has no runtime.openOptionsPage (EnvUtils.openOptionsPage): the
+  // settings in a framed player send their user there to sign in to OpenSubtitles.
+  const from = (url) => ({tab: {id: 1, index: 0, url: PAGE}, frameId: 3, url});
+
+  it('opens for FastStream\'s own pages', async () => {
+    bg = await loadBackground({tabs: [{id: 1, url: PAGE}]});
+    expect(await bg.message({type: 'OPEN_OPTIONS_PAGE'}, from('moz-extension://bg-test/player/options/index.html'))).toBe(true);
+    expect(bg.optionsPagesOpened).toBe(1);
+  });
+
+  it('is not opened for a content script', async () => {
+    bg = await loadBackground({tabs: [{id: 1, url: PAGE}]});
+    expect(await bg.message({type: 'OPEN_OPTIONS_PAGE'}, from(PAGE))).toBe(undefined);
+    expect(bg.optionsPagesOpened).toBe(0);
+  });
+});
+
 describe('a web page a player in a page opens', () => {
   // A framed player has no chrome.tabs: the background opens external URLs for it.
   const PLAYER_FRAME = 'moz-extension://bg-test/player/index.html#https://site.test/video.mp4';

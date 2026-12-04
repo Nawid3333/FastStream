@@ -365,6 +365,12 @@
     "player_opensubtitles_askopen": {
         "message": "Vuoi aprire il sito web di OpenSubtitles per scaricare manualmente il file dei sottotitoli?"
     },
+    "player_opensubtitles_expired": {
+        "message": "Il tuo accesso a OpenSubtitles è scaduto: questo sottotitolo viene scaricato senza account. Accedi di nuovo nelle impostazioni."
+    },
+    "player_opensubtitles_quota_signin": {
+        "message": "Accedi a OpenSubtitles nelle impostazioni per più download al giorno."
+    },
     "player_subtitlesmenu_open_label": {
         "message": "Apri il menu dei sottotitoli"
     },
@@ -997,6 +1003,54 @@
     },
     "options_general_cyclesubs_desc": {
         "message": "Una traccia dopo l'altra, poi li disattiva. Non selezionato: il tasto attiva e disattiva i sottotitoli."
+    },
+    "options_opensubtitles_elsewhere": {
+        "message": "Accedi ed esci dall'account nella pagina delle impostazioni di FastStream, dove Firefox può chiederti il permesso."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "Apri la pagina delle impostazioni"
+    },
+    "options_opensubtitles_consent": {
+        "message": "Senza il tuo permesso di inviare il tuo nome utente e la tua password a OpenSubtitles, FastStream non può farti accedere."
+    },
+    "options_opensubtitles_account": {
+        "message": "Account OpenSubtitles"
+    },
+    "options_opensubtitles_account_desc": {
+        "message": "Per più download di sottotitoli al giorno dalla ricerca dei sottotitoli: OpenSubtitles ne consente 5 senza account, di più con un account gratuito e 1000 con VIP. La password viene inviata una sola volta a OpenSubtitles e non viene conservata: FastStream conserva solo l'accesso restituito da OpenSubtitles, su questo computer, e non lo inserisce mai in un'esportazione delle impostazioni né nella copia nel cloud."
+    },
+    "options_opensubtitles_username": {
+        "message": "Nome utente (non la tua e-mail)"
+    },
+    "options_opensubtitles_password": {
+        "message": "Password"
+    },
+    "options_opensubtitles_signin": {
+        "message": "Accedi"
+    },
+    "options_opensubtitles_signout": {
+        "message": "Esci"
+    },
+    "options_opensubtitles_signingin": {
+        "message": "Accesso in corso..."
+    },
+    "options_opensubtitles_signedin": {
+        "message": "Accesso effettuato come $1."
+    },
+    "options_opensubtitles_left": {
+        "message": "Download rimanenti: $1 di $2."
+    },
+    "options_opensubtitles_wrong": {
+        "message": "OpenSubtitles non ha accettato questo nome utente e questa password."
+    },
+    "options_opensubtitles_email": {
+        "message": "Inserisci il tuo nome utente OpenSubtitles, non il tuo indirizzo e-mail."
+    },
+    "options_opensubtitles_busy": {
+        "message": "Troppi accessi contemporanei: attendi un momento e riprova."
+    },
+    "options_opensubtitles_expired": {
+        "message": "Il tuo accesso a OpenSubtitles è scaduto: accedi di nuovo."
     },
     "options_general_stream": {
         "message": "Apri i collegamenti ai flussi (.m3u8, .mpd) in FastStream"

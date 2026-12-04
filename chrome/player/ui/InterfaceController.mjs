@@ -637,7 +637,7 @@ export class InterfaceController {
 
     DOMElements.settingsButton.addEventListener('click', (e) => {
       if (e.shiftKey) {
-        chrome.runtime.openOptionsPage();
+        EnvUtils.openOptionsPage();
       } else {
         this.optionsWindow.toggleUI();
       }

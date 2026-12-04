@@ -365,6 +365,12 @@
     "player_opensubtitles_askopen": {
         "message": "要開啟 OpenSubtitles 網站手動下載字幕檔嗎？"
     },
+    "player_opensubtitles_expired": {
+        "message": "您的 OpenSubtitles 登入已過期：此字幕將在未登入的情況下下載。請在設定中重新登入。"
+    },
+    "player_opensubtitles_quota_signin": {
+        "message": "請在設定中登入 OpenSubtitles，以每天下載更多字幕。"
+    },
     "player_subtitlesmenu_open_label": {
         "message": "開啟字幕選單"
     },
@@ -997,6 +1003,54 @@
     },
     "options_general_cyclesubs_desc": {
         "message": "依序切換各條軌道，最後關閉。未勾選：按鍵用來開啟和關閉字幕。"
+    },
+    "options_opensubtitles_elsewhere": {
+        "message": "在 FastStream 的設定頁面登入和登出，Firefox 可在那裡請求您的許可。"
+    },
+    "options_opensubtitles_openpage": {
+        "message": "開啟設定頁面"
+    },
+    "options_opensubtitles_consent": {
+        "message": "未經您允許將使用者名稱和密碼傳送給 OpenSubtitles，FastStream 無法讓您登入。"
+    },
+    "options_opensubtitles_account": {
+        "message": "OpenSubtitles 帳戶"
+    },
+    "options_opensubtitles_account_desc": {
+        "message": "為了從字幕搜尋中每天下載更多字幕：OpenSubtitles 無帳戶時允許 5 次，免費帳戶更多，VIP 為 1000 次。您的密碼只會傳送給 OpenSubtitles 一次且不會被保存：FastStream 只保留 OpenSubtitles 傳回的登入憑證，儲存在這台電腦上，絕不會將其放入設定匯出或雲端副本。"
+    },
+    "options_opensubtitles_username": {
+        "message": "使用者名稱（不是您的電子郵件）"
+    },
+    "options_opensubtitles_password": {
+        "message": "密碼"
+    },
+    "options_opensubtitles_signin": {
+        "message": "登入"
+    },
+    "options_opensubtitles_signout": {
+        "message": "登出"
+    },
+    "options_opensubtitles_signingin": {
+        "message": "正在登入..."
+    },
+    "options_opensubtitles_signedin": {
+        "message": "已登入為 $1。"
+    },
+    "options_opensubtitles_left": {
+        "message": "剩餘下載次數：$1 / $2。"
+    },
+    "options_opensubtitles_wrong": {
+        "message": "OpenSubtitles 未接受此使用者名稱和密碼。"
+    },
+    "options_opensubtitles_email": {
+        "message": "請輸入您的 OpenSubtitles 使用者名稱，而不是電子郵件地址。"
+    },
+    "options_opensubtitles_busy": {
+        "message": "同時登入次數過多：請稍候片刻再試。"
+    },
+    "options_opensubtitles_expired": {
+        "message": "您的 OpenSubtitles 登入已過期：請重新登入。"
     },
     "options_general_stream": {
         "message": "在 FastStream 中開啟串流連結（.m3u8、.mpd）"

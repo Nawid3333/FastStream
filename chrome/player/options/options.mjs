@@ -21,6 +21,8 @@ import {ColorThemes} from './defaults/ColorThemes.mjs';
 import {MpvSuggestion} from './MpvSuggestion.mjs';
 import {holdImportedNumbers, importedForMigration, settingsForExport} from './SettingsFile.mjs';
 import {CloudSettings} from './CloudSettings.mjs';
+import {OpenSubtitlesSignIn} from './OpenSubtitlesSignIn.mjs';
+import {canAskConsent} from '../utils/OpenSubtitlesAccount.mjs';
 import {heldRamAmount, RecommendedRamBudget, migrateStorage, optionsForStorageMode, StorageModes, storageModeOf} from './StorageMode.mjs';
 import {AheadSteps, BehindSteps, MaxSizeSteps, RamCustom, RamSteps, SpeedSteps, WholeVideo} from './SettingSteps.mjs';
 import {StoredNow} from './StoredNow.mjs';
@@ -140,6 +142,27 @@ const cloudSettings = new CloudSettings({
   apply: applyImportedSettings,
   os: () => EnvUtils.os(),
   isAndroid: () => EnvUtils.isAndroid(),
+});
+const openSubtitlesSignIn = new OpenSubtitlesSignIn({
+  box: /** @type {HTMLElement} */ (document.getElementById('osaccount')),
+  form: /** @type {HTMLFormElement} */ (document.getElementById('ossignin')),
+  username: /** @type {HTMLInputElement} */ (document.getElementById('osusername')),
+  password: /** @type {HTMLInputElement} */ (document.getElementById('ospassword')),
+  signInButton: /** @type {HTMLButtonElement} */ (document.getElementById('ossigninbutton')),
+  signedIn: /** @type {HTMLElement} */ (document.getElementById('ossignedin')),
+  status: /** @type {HTMLElement} */ (document.getElementById('osstatus')),
+  signOutButton: /** @type {HTMLButtonElement} */ (document.getElementById('ossignout')),
+  result: /** @type {HTMLElement} */ (document.getElementById('osresult')),
+  elsewhere: /** @type {HTMLElement} */ (document.getElementById('oselsewhere')),
+  openPageButton: /** @type {HTMLButtonElement} */ (document.getElementById('osopenpage')),
+}, {
+  // The web build has no extension storage, and its player no OpenSubtitles search.
+  available: EnvUtils.isExtension() && !!chrome.storage?.local,
+  // Framed in a player in a page, the page has no permissions API.
+  canAsk: canAskConsent(),
+  openSettings: () => EnvUtils.openOptionsPage(),
+  version: EnvUtils.getVersion(),
+  onChanged: EnvUtils.isExtension() ? chrome.storage?.onChanged : undefined,
 });
 const offerMpvWhenReady = () => {
   if (mpvSuggestion && optionsLoaded && pageSeen && platformKnown && !EnvUtils.isAndroid()) {
@@ -1181,6 +1204,7 @@ if (EnvUtils.isExtension()) {
       pageSeen = true;
       offerMpvWhenReady();
       cloudSettings.pageSeen();
+      openSubtitlesSignIn.pageSeen().catch((e) => console.error('Reading the OpenSubtitles downloads failed', e));
     }
     intersecting = entry.isIntersecting;
     seenNow();

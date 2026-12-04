@@ -365,6 +365,12 @@
     "player_opensubtitles_askopen": {
         "message": "자막 파일을 수동으로 다운로드하려면 OpenSubtitles 웹사이트를 열겠습니까?"
     },
+    "player_opensubtitles_expired": {
+        "message": "OpenSubtitles 로그인이 만료되었습니다: 이 자막은 로그인 없이 다운로드됩니다. 설정에서 다시 로그인하세요."
+    },
+    "player_opensubtitles_quota_signin": {
+        "message": "설정에서 OpenSubtitles에 로그인하면 하루에 더 많은 다운로드를 받을 수 있습니다."
+    },
     "player_subtitlesmenu_open_label": {
         "message": "자막 메뉴 열기"
     },
@@ -997,6 +1003,54 @@
     },
     "options_general_cyclesubs_desc": {
         "message": "트랙을 하나씩 전환하고 마지막 다음에는 끕니다. 선택을 해제하면 이 키로 자막을 켜고 끕니다."
+    },
+    "options_opensubtitles_elsewhere": {
+        "message": "FastStream 설정 페이지에서 로그인 및 로그아웃하세요. Firefox가 권한을 요청할 수 있는 페이지입니다."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "설정 페이지 열기"
+    },
+    "options_opensubtitles_consent": {
+        "message": "OpenSubtitles에 사용자 이름과 비밀번호를 보내도록 허용하지 않으면 FastStream이 로그인할 수 없습니다."
+    },
+    "options_opensubtitles_account": {
+        "message": "OpenSubtitles 계정"
+    },
+    "options_opensubtitles_account_desc": {
+        "message": "자막 검색에서 하루에 더 많은 자막을 다운로드하려면: OpenSubtitles는 계정 없이 5회, 무료 계정으로 더 많이, VIP로 1000회까지 허용합니다. 비밀번호는 OpenSubtitles로 한 번만 전송되며 저장되지 않습니다. FastStream은 OpenSubtitles가 반환한 로그인 정보만 이 컴퓨터에 보관하고, 설정 내보내기나 클라우드 사본에 절대 넣지 않습니다."
+    },
+    "options_opensubtitles_username": {
+        "message": "사용자 이름(이메일 아님)"
+    },
+    "options_opensubtitles_password": {
+        "message": "비밀번호"
+    },
+    "options_opensubtitles_signin": {
+        "message": "로그인"
+    },
+    "options_opensubtitles_signout": {
+        "message": "로그아웃"
+    },
+    "options_opensubtitles_signingin": {
+        "message": "로그인 중..."
+    },
+    "options_opensubtitles_signedin": {
+        "message": "$1(으)로 로그인했습니다."
+    },
+    "options_opensubtitles_left": {
+        "message": "남은 다운로드: $1 / $2"
+    },
+    "options_opensubtitles_wrong": {
+        "message": "OpenSubtitles가 이 사용자 이름과 비밀번호를 받아들이지 않았습니다."
+    },
+    "options_opensubtitles_email": {
+        "message": "이메일 주소가 아닌 OpenSubtitles 사용자 이름을 입력하세요."
+    },
+    "options_opensubtitles_busy": {
+        "message": "동시에 너무 많은 로그인 시도가 있습니다: 잠시 기다렸다가 다시 시도하세요."
+    },
+    "options_opensubtitles_expired": {
+        "message": "OpenSubtitles 로그인이 만료되었습니다: 다시 로그인하세요."
     },
     "options_general_stream": {
         "message": "스트림 링크(.m3u8, .mpd)를 FastStream에서 열기"

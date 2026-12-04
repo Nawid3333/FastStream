@@ -1,0 +1,259 @@
+// @ts-check
+import {EnvUtils} from './EnvUtils.mjs';
+import {RequestUtils} from './RequestUtils.mjs';
+
+// The user's OpenSubtitles sign-in (docs/notes/player.md, "OpenSubtitles sign-in"). The password
+// goes to /login once and is never kept: only the token the answer gives is, in the extension's
+// storage.local, outside the settings (so never in the settings file or the cloud copy). Sending
+// either is Mozilla's "authenticationInfo": only with the user's consent, asked for when they sign
+// in (the optional data permission in build.mjs). A player framed in a page has no permissions
+// API: there the account being kept is the consent, as it is kept only while the consent stands
+// (watchConsent, in the background).
+
+export const OPENSUBTITLES_API_KEY = 'jolY3ZCVYguxFxl8CkIKl52zpHJT2eTw';
+export const OPENSUBTITLES_HOST = 'api.opensubtitles.com';
+// The hosts a sign-in may move the downloads to (VIP accounts get their own): fixed here, as
+// the answer's base_url is not trusted with the token.
+const ASSIGNABLE_HOSTS = [OPENSUBTITLES_HOST, 'vip-api.opensubtitles.com'];
+export const ACCOUNT_KEY = 'openSubtitlesAccount';
+const CONSENT = /** @type {any} */ ({data_collection: ['authenticationInfo']});
+
+/**
+ * @typedef {Object} OpenSubtitlesAccount
+ * @property {string} username
+ * @property {string} token - The JWT /login gave.
+ * @property {string} host - The API host for this account's downloads.
+ * @property {?number} allowedDownloads - A day's downloads, as /login said.
+ * @property {boolean} vip
+ */
+
+/**
+ * @typedef {'consent'|'wrong'|'email'|'busy'|'down'} SignInError - No consent to send the
+ *     sign-in; the password or username was refused; an e-mail address was typed (the API takes
+ *     the username only); too many sign-ins; or no answer.
+ */
+
+/**
+ * @param {string} host
+ * @return {string} The API's address on that host, with a trailing slash.
+ */
+export function apiBase(host) {
+  return `https://${host}/api/v1/`;
+}
+
+/**
+ * @param {*} baseUrl - The login answer's base_url: a host, with or without a scheme.
+ * @return {string} The host for the account's requests: one of ASSIGNABLE_HOSTS, else the
+ *     default one.
+ */
+export function assignedHost(baseUrl) {
+  if (typeof baseUrl !== 'string') return OPENSUBTITLES_HOST;
+  const host = baseUrl.trim().replace(/^https:\/\//i, '').replace(/\/.*$/s, '').toLowerCase();
+  return ASSIGNABLE_HOSTS.includes(host) ? host : OPENSUBTITLES_HOST;
+}
+
+/**
+ * @param {*} stored
+ * @return {stored is OpenSubtitlesAccount}
+ */
+function isAccount(stored) {
+  return !!stored && typeof stored === 'object' && typeof stored.username === 'string' &&
+    typeof stored.token === 'string' && stored.token !== '' && ASSIGNABLE_HOSTS.includes(stored.host);
+}
+
+/** @return {boolean} Whether there is extension storage (not in the web build). */
+function hasStorage() {
+  return EnvUtils.isExtension() && !!chrome.storage?.local;
+}
+
+/**
+ * @param {string} version - The extension's, for the User-Agent the API asks for.
+ * @return {Array<Object>}
+ */
+function userAgent(version) {
+  return [{operation: 'set', header: 'User-Agent', value: 'FastStream V' + version}];
+}
+
+/**
+ * Asks the user's consent to send their sign-in to OpenSubtitles. Call it in the click itself,
+ * before any await: Firefox refuses a request made after the user's action is over.
+ * @return {Promise<boolean>}
+ */
+export function askConsent() {
+  try {
+    return Promise.resolve(chrome.permissions.request(CONSENT)).then((granted) => granted === true, () => false);
+  } catch (e) {
+    return Promise.resolve(false);
+  }
+}
+
+/**
+ * @return {boolean} Whether this page can ask for the consent: not a player framed in a page,
+ *     which has no permissions API, nor the web build.
+ */
+export function canAskConsent() {
+  return EnvUtils.isExtension() && typeof chrome.permissions?.request === 'function';
+}
+
+/**
+ * @return {Promise<?boolean>} Whether Firefox says the user consented (and has not withdrawn it);
+ *     null when it could not say: no reason to forget the account.
+ */
+async function consentGranted() {
+  try {
+    return (await chrome.permissions.contains(CONSENT)) === true;
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * @return {Promise<?boolean>} Whether a kept account may be used: Firefox's answer where the page
+ *     can ask it, else yes (the account is kept only while the consent stands).
+ */
+async function consentStands() {
+  return typeof chrome.permissions?.contains !== 'function' || consentGranted();
+}
+
+/**
+ * In the background: forgets the account when the user withdraws the consent in about:addons,
+ * and at start when it went while the background was not running. A framed player relies on it.
+ */
+export function watchConsent() {
+  const forgetWithoutConsent = async () => {
+    if (await storedAccount() && (await consentGranted()) === false) await chrome.storage.local.remove(ACCOUNT_KEY);
+  };
+  chrome.permissions?.onRemoved?.addListener((removed) => {
+    if (/** @type {any} */ (removed)?.data_collection?.includes('authenticationInfo')) {
+      forgetWithoutConsent().catch((e) => console.error('Forgetting the OpenSubtitles account failed', e));
+    }
+  });
+  forgetWithoutConsent().catch((e) => console.error('Reading the OpenSubtitles consent failed', e));
+}
+
+/** @return {Promise<?OpenSubtitlesAccount>} The account kept, consent or not. */
+async function storedAccount() {
+  if (!hasStorage()) return null;
+  try {
+    const stored = await new Promise((resolve) => {
+      // A failed read passes no result.
+      chrome.storage.local.get(ACCOUNT_KEY, (result) => resolve(result?.[ACCOUNT_KEY]));
+    });
+    return isAccount(stored) ? stored : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * @return {Promise<?OpenSubtitlesAccount>} The signed-in account, or null: none, the user
+ *     withdrew their consent (then it is forgotten), or no extension storage.
+ */
+export async function readAccount() {
+  const account = await storedAccount();
+  if (!account) return null;
+  const consent = await consentStands();
+  if (consent === false) await chrome.storage.local.remove(ACCOUNT_KEY);
+  return consent ? account : null;
+}
+
+/**
+ * Signs in and keeps the token. The password is only sent, and only with the user's consent.
+ * @param {string} username
+ * @param {string} password
+ * @param {string} version
+ * @return {Promise<{account: OpenSubtitlesAccount}|{error: SignInError}>}
+ */
+export async function signIn(username, password, version) {
+  if (!hasStorage()) return {error: 'down'};
+  if (!canAskConsent() || (await consentGranted()) !== true) return {error: 'consent'};
+  const result = await RequestUtils.request({
+    method: 'POST',
+    url: apiBase(OPENSUBTITLES_HOST) + 'login',
+    responseType: 'json',
+    headers: {
+      'Api-Key': OPENSUBTITLES_API_KEY,
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    },
+    header_commands: userAgent(version),
+    data: JSON.stringify({username, password}),
+  });
+  if (result.status === 401 || result.status === 403) return {error: 'wrong'};
+  if (result.status === 400) return {error: username.includes('@') ? 'email' : 'wrong'};
+  if (result.status === 429) return {error: 'busy'};
+  const answer = result.response;
+  if (result.status !== 200 || typeof answer?.token !== 'string' || !answer.token) return {error: 'down'};
+  const allowed = Number(answer.user?.allowed_downloads);
+  /** @type {OpenSubtitlesAccount} */
+  const account = {
+    username,
+    token: answer.token,
+    host: assignedHost(answer.base_url),
+    allowedDownloads: Number.isFinite(allowed) ? allowed : null,
+    vip: answer.user?.vip === true,
+  };
+  await chrome.storage.local.set({[ACCOUNT_KEY]: account});
+  return {account};
+}
+
+/**
+ * Forgets the sign-in, ends it at OpenSubtitles (if that fails, the token stays valid there
+ * until it expires, but is gone here), and gives the consent back.
+ * @param {string} version
+ */
+export async function signOut(version) {
+  const account = await storedAccount();
+  if (!hasStorage()) return;
+  await chrome.storage.local.remove(ACCOUNT_KEY);
+  if (account && (await consentStands()) === true) {
+    await RequestUtils.request({
+      method: 'DELETE',
+      url: apiBase(account.host) + 'logout',
+      headers: {
+        'Api-Key': OPENSUBTITLES_API_KEY,
+        'Authorization': 'Bearer ' + account.token,
+      },
+      header_commands: userAgent(version),
+    }).catch(() => {});
+  }
+  await Promise.resolve(chrome.permissions?.remove(CONSENT)).catch(() => {});
+}
+
+/**
+ * Forgets a sign-in OpenSubtitles no longer takes. Only that one: one made since is kept.
+ * @param {string} token - The token that was refused.
+ */
+export async function forgetExpired(token) {
+  const account = await storedAccount();
+  if (account?.token === token) await chrome.storage.local.remove(ACCOUNT_KEY);
+}
+
+/**
+ * The account's downloads today, or that its sign-in expired.
+ * @param {OpenSubtitlesAccount} account - From readAccount (so with the user's consent).
+ * @param {string} version
+ * @return {Promise<{remaining: number, allowed: number}|{expired: true}|null>} Null when it could
+ *     not be read.
+ */
+export async function downloadsLeft(account, version) {
+  const result = await RequestUtils.request({
+    url: apiBase(account.host) + 'infos/user',
+    responseType: 'json',
+    headers: {
+      'Api-Key': OPENSUBTITLES_API_KEY,
+      'Authorization': 'Bearer ' + account.token,
+      'Accept': 'application/json',
+    },
+    header_commands: userAgent(version),
+  });
+  if (result.status === 401) {
+    await forgetExpired(account.token);
+    return {expired: true};
+  }
+  const data = result.response?.data;
+  const remaining = Number(data?.remaining_downloads);
+  const allowed = Number(data?.allowed_downloads);
+  if (result.status !== 200 || !Number.isFinite(remaining) || !Number.isFinite(allowed)) return null;
+  return {remaining, allowed};
+}

@@ -2542,6 +2542,71 @@ the buttons is always shown.
   `optionsPage.test.mjs` (hidden in the web build), and `cloud-settings.e2e.mjs` (no copy, export,
   the items in Firefox's `storage.sync`, a cancelled and a replaced import, and the quota steps).
 
+## OpenSubtitles sign-in
+
+The subtitle search downloads through OpenSubtitles' REST API with FastStream's own API key.
+Without a user, OpenSubtitles counts every download as anonymous: 5 a day per IP (its help
+centre, 2026-12-04). A signed-in free account gets more (the help pages say 10 in one place,
+20 in another), VIP 1000. "OpenSubtitles account" in the settings' Subtitles section signs in
+(`OpenSubtitlesSignIn.mjs` for the row, `utils/OpenSubtitlesAccount.mjs` for the rest).
+
+- **The password is sent once and never kept.** `POST /login` takes username and password and
+  answers a token, the host for the account's requests (`base_url`) and the account's
+  allowance. Only `{username, token, host, allowedDownloads, vip}` is stored, under
+  `openSubtitlesAccount` in `storage.local`: outside the options object, so neither the
+  settings file nor the cloud copy carries it. The field is emptied when the sign-in is sent.
+  OpenSubtitles' own VLC and Kodi add-ons store the password; the owner chose not to
+  (2026-12-04): when the token expires, the user signs in again.
+- **Mozilla's consent.** Sending a username, a password or a token is the `authenticationInfo`
+  data type ("passwords, usernames ... registration information for extensions that offer
+  account-based services"), which is not eligible for implicit consent (Extension Workshop,
+  "Firefox built-in consent for data collection and transmission", read 2026-12-04). Both
+  Firefox builds declare it as an optional data permission (`build.mjs`). The row asks for it
+  with `permissions.request` in the submit handler itself, before any await (Firefox refuses
+  a request once the user's action is over), and `signIn` checks it again before it sends
+  anything. "Sign out" removes it; withdrawn in about:addons, the background's `watchConsent`
+  forgets the account (also at its start, for a consent withdrawn while it slept), and so does
+  `readAccount` where the page can ask Firefox. Only Firefox's "no" deletes it: an answer that
+  threw sends nothing and keeps the account.
+- **A page framed in a web page has no permissions API** (the player in a page, and its
+  settings frame; `chrome.permissions` and `runtime.openOptionsPage` are undefined there,
+  measured on Firefox 161 by the e2e). There the account kept is the consent, as the background
+  keeps it only while the consent stands, so a framed player's download uses it. The settings
+  framed in the player show the account but no form: "Open the settings page" asks the
+  background (`OPEN_OPTIONS_PAGE`, `EnvUtils.openOptionsPage`), which opens them in about:addons,
+  where Firefox can ask. The first version checked the consent everywhere and deleted the
+  sign-in at a framed player's first download.
+- **Where the token goes.** Only to the API host the code names: `base_url` is taken only when
+  it is `api.opensubtitles.com` or `vip-api.opensubtitles.com` (the secure-code rule: no host
+  from an answer), else the default host. The download (`POST /download`) sends it as
+  `Authorization: Bearer`; the file itself, from the link the answer gives, gets no token. The
+  settings, once seen, read the downloads left (`GET /infos/user`) at most once a minute.
+- **Expiry.** A download answered 401 with a token forgets that token (only that one, not a
+  newer sign-in), says so in a toast, and asks again without it; the settings show the form
+  again with "expired". At the quota without an account, the message adds that signing in
+  gives more.
+- **The API's answers, probed 2026-12-04 with a made-up user:** a wrong password 401
+  ("Error, invalid username/password"); an e-mail address in place of the username 400 ("...
+  remember to use your username and not your email"); a second sign-in within a second 429
+  ("Login rate limit exceeded: 1 req/sec per IP"); a bad token on `/infos/user` 401. A Firefox
+  User-Agent was taken as well as `FastStream V...`: the settings page inside about:addons is
+  in no tab, so the background sets no User-Agent rule for its requests (`SET_HEADERS` needs
+  the sender's tab), and the sign-in works all the same.
+- **OAuth later.** OpenSubtitles' MCP server describes a sign-in on opensubtitles.com that
+  leaves no password with the client, "available once sign-in launches on opensubtitles.com"
+  (its README, 2026-12-02). If OpenSubtitles opens it to other apps, it replaces the password
+  field.
+- Not in the web build (no extension storage, and its player has no OpenSubtitles search).
+- Tests: `OpenSubtitlesAccount.test.mjs` (what is kept, each refusal, the hosts, consent,
+  sign-out, expiry, the downloads left), `openSubtitlesSignedInDownload.test.mjs` (the token on
+  the account's host, an expired one forgotten and the download made without it, the quota
+  messages), `optionsOpenSubtitles.test.mjs` (the row: consent asked in the click, the field
+  emptied, the messages, sign-out, the framed row), `optionsPage.test.mjs` (hidden in the web
+  build), `backgroundRobustness.test.mjs` and `EnvUtils.test.mjs` (the settings page opened for a
+  framed page), and `ext-specs/opensubtitles-signin.e2e.mjs` (real Firefox: the permission granted
+  from the click, the password not kept, sign-out, a withdrawn consent forgotten by the
+  background, the framed settings without a permissions API opening the settings page).
+
 ## Measuring two builds: tools/bench-ab.mjs
 
 The by-turns comparisons above were each made with a harness thrown away afterwards. This one
