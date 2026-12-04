@@ -1,8 +1,9 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 // A subtitle download with an OpenSubtitles account signed in (OpenSubtitlesAccount.mjs): on the
-// account's quota and host; an expired sign-in is forgotten and the subtitle downloaded without
-// it; at the quota, the player points to the sign-in only when nobody is signed in.
+// account's quota and host; an expired sign-in is renewed with the password kept ("Stay signed
+// in"), else forgotten and the subtitle downloaded without it; at the quota, the player points to
+// the sign-in only when nobody is signed in.
 
 vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({DOMElements: {subuiContainer: {style: {display: 'none'}}}}));
 vi.mock('../../chrome/player/modules/vtt.mjs', () => ({WebVTT: {}}));
@@ -45,6 +46,7 @@ function useStorage(stored, consent = true) {
 const item = () => ({attributes: {files: [{file_id: 7}], url: 'https://www.opensubtitles.com/en/subtitles/x'}});
 const download = (it) => OpenSubtitlesSearch.prototype.download.call({downloadGeneration: 0, version: '1', emit: vi.fn()}, it);
 const quota = {status: 406, response: {remaining: 0, reset_time: 'soon', message: 'You have downloaded your allowed 1000 subtitles for 24h'}};
+const renewed = {status: 200, response: {token: 'fresh.token', base_url: 'vip-api.opensubtitles.com', user: {allowed_downloads: 1000, vip: true}}};
 
 beforeEach(() => {
   RequestUtils.request.mockReset();
@@ -83,6 +85,21 @@ describe('a download while signed in', () => {
     expect(AlertPolyfill.toast).toHaveBeenCalledWith('info', 'player_opensubtitles_expired');
     // Anonymous now: the quota's message points to the sign-in.
     expect(AlertPolyfill.alert).toHaveBeenCalledWith('player_opensubtitles_quota(soon) player_opensubtitles_quota_signin', 'warning');
+  });
+
+  it('signs in again with the password kept, and downloads on the new sign-in', async () => {
+    const data = useStorage({...account, password: 'secret'});
+    RequestUtils.request.mockResolvedValueOnce({status: 401, response: {errors: ['Invalid token'], status: 401}});
+    RequestUtils.request.mockResolvedValueOnce(renewed);
+    RequestUtils.request.mockResolvedValueOnce(quota);
+    await download(item());
+    expect(RequestUtils.request.mock.calls[1][0].url).toBe('https://api.opensubtitles.com/api/v1/login');
+    const again = RequestUtils.request.mock.calls[2][0];
+    expect(again.url).toBe('https://vip-api.opensubtitles.com/api/v1/download');
+    expect(again.headers.Authorization).toBe('Bearer fresh.token');
+    expect(data[ACCOUNT_KEY].token).toBe('fresh.token');
+    expect(AlertPolyfill.toast).not.toHaveBeenCalledWith('info', 'player_opensubtitles_expired');
+    expect(AlertPolyfill.alert).toHaveBeenCalledWith('player_opensubtitles_quota(soon)', 'warning');
   });
 
   it('says only that the quota is used up', async () => {

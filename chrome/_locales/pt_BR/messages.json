@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Uma faixa após a outra, depois desliga. Desmarcado: a tecla liga e desliga as legendas."
     },
+    "options_opensubtitles_remember": {
+        "message": "Manter conectado (mantém sua senha neste computador)"
+    },
+    "options_opensubtitles_staying": {
+        "message": "Permanece conectado."
+    },
     "options_opensubtitles_elsewhere": {
         "message": "Entre e saia da conta na página de configurações do FastStream, onde o Firefox pode pedir sua permissão."
     },
@@ -1017,7 +1023,7 @@
         "message": "Conta OpenSubtitles.com"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Para mais downloads de legendas por dia na busca de legendas: o OpenSubtitles permite 5 sem conta, mais com uma conta gratuita e 1000 com VIP. É preciso uma conta no opensubtitles.com; uma conta criada no antigo opensubtitles.org pode não funcionar aqui. Sua senha é enviada uma vez ao OpenSubtitles e não é armazenada: o FastStream mantém apenas o login que o OpenSubtitles retorna, neste computador, e nunca o inclui em uma exportação de configurações nem na cópia na nuvem."
+        "message": "Para mais downloads de legendas por dia na busca de legendas: o OpenSubtitles permite 5 sem conta, mais com uma conta gratuita e 1000 com VIP. É preciso uma conta no opensubtitles.com; uma conta criada no antigo opensubtitles.org pode não funcionar aqui. O OpenSubtitles encerra um login após 24 horas. Sua senha é enviada ao OpenSubtitles e não é armazenada: o FastStream mantém apenas o login que o OpenSubtitles retorna, neste computador, para que você faça login novamente quando ele terminar. Com “Manter conectado”, o FastStream também mantém sua senha neste computador e faz login novamente sozinho. Nem o login nem a senha vão jamais para uma exportação de configurações ou para a cópia na nuvem."
     },
     "options_opensubtitles_username": {
         "message": "Nome de usuário (não seu e-mail)"

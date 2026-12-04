@@ -2546,17 +2546,30 @@ the buttons is always shown.
 
 The subtitle search downloads through OpenSubtitles' REST API with FastStream's own API key.
 Without a user, OpenSubtitles counts every download as anonymous: 5 a day per IP (its help
-centre, 2026-12-04). A signed-in free account gets more (the help pages say 10 in one place,
-20 in another), VIP 1000. "OpenSubtitles account" in the settings' Subtitles section signs in
-(`OpenSubtitlesSignIn.mjs` for the row, `utils/OpenSubtitlesAccount.mjs` for the rest).
+centre, 2026-12-04). A signed-in free account gets more (the help pages say 10 in one place, 20
+in another; a new free account's sign-in said 20, 2026-12-04), VIP 1000. "OpenSubtitles account"
+in the settings' Subtitles section signs in (`OpenSubtitlesSignIn.mjs` for the row,
+`utils/OpenSubtitlesAccount.mjs` for the rest).
 
-- **The password is sent once and never kept.** `POST /login` takes username and password and
-  answers a token, the host for the account's requests (`base_url`) and the account's
-  allowance. Only `{username, token, host, allowedDownloads, vip}` is stored, under
-  `openSubtitlesAccount` in `storage.local`: outside the options object, so neither the
-  settings file nor the cloud copy carries it. The field is emptied when the sign-in is sent.
-  OpenSubtitles' own VLC and Kodi add-ons store the password; the owner chose not to
-  (2026-12-04): when the token expires, the user signs in again.
+- **What is kept.** `POST /login` takes username and password and answers a token, the host
+  for the account's requests (`base_url`) and the account's allowance. `{username, token, host,
+  allowedDownloads, vip}` is stored, under `openSubtitlesAccount` in `storage.local`: outside
+  the options object, so neither the settings file nor the cloud copy carries it. The field is
+  emptied when the sign-in is sent.
+- **The token lasts 24 hours**: it is a JWT whose payload holds only `iss` and `exp`, and a
+  real free account's `exp` was 24 hours after its sign-in (2026-12-04). subliminal assumes
+  24 hours as well, Bazarr signs in again every 12.
+- **"Stay signed in" keeps the password**, off by default (the owner's pick, 2026-12-04, once the
+  24 hours were measured: without it the user signs in every day; OpenSubtitles' own VLC and
+  Kodi add-ons always keep it). Ticked, `password` is stored in the same object, so every path
+  that forgets the account (sign-out, a withdrawn consent, `watchConsent`) forgets it too.
+  `renewSignIn` signs in again with it: one sign-in at a time (OpenSubtitles takes one a
+  second); a refused password is forgotten with the account; busy or no answer keeps both, to
+  try again next time; an account signed out or replaced during the sign-in request is not
+  overwritten. Accepted (Claude API review, 2026-12-04): storage.local has no compare-and-set,
+  so a sign-in in another page in the one storage round trip between that check and the write
+  is overwritten; a sign-out there is healed by `watchConsent`, as sign-out removes the
+  consent. The status says "Stays signed in."
 - **Mozilla's consent.** Sending a username, a password or a token is the `authenticationInfo`
   data type ("passwords, usernames ... registration information for extensions that offer
   account-based services"), which is not eligible for implicit consent (Extension Workshop,
@@ -2581,10 +2594,13 @@ centre, 2026-12-04). A signed-in free account gets more (the help pages say 10 i
   from an answer), else the default host. The download (`POST /download`) sends it as
   `Authorization: Bearer`; the file itself, from the link the answer gives, gets no token. The
   settings, once seen, read the downloads left (`GET /infos/user`) at most once a minute.
-- **Expiry.** A download answered 401 with a token forgets that token (only that one, not a
-  newer sign-in), says so in a toast, and asks again without it; the settings show the form
-  again with "expired". At the quota without an account, the message adds that signing in
-  gives more.
+- **Expiry.** `sendSignedIn` makes the account's requests (the download, the downloads left): a
+  401 renews the sign-in and sends once more. The token's own `exp` is not read: a first version
+  renewed before sending once it had passed, and a computer clock a day ahead then forgot every
+  sign-in at once (review, 2026-12-04); one 401 a day costs less. Without a kept password the
+  sign-in is forgotten (only that token, not a newer sign-in), a toast says so, and the download
+  goes without it; the settings show the form again with "expired". At the quota without an
+  account, the message adds that signing in gives more.
 - **The API's answers, probed 2026-12-04 with a made-up user:** a wrong password 401
   ("Error, invalid username/password"); an e-mail address in place of the username 400 ("...
   remember to use your username and not your email"); a second sign-in within a second 429
@@ -2608,14 +2624,16 @@ centre, 2026-12-04). A signed-in free account gets more (the help pages say 10 i
   (its README, 2026-12-02). If OpenSubtitles opens it to other apps, it replaces the password
   field.
 - Not in the web build (no extension storage, and its player has no OpenSubtitles search).
-- Tests: `OpenSubtitlesAccount.test.mjs` (what is kept, each refusal and its reason, the hosts, consent,
-  sign-out, expiry, the downloads left), `openSubtitlesSignedInDownload.test.mjs` (the token on
-  the account's host, an expired one forgotten and the download made without it, the quota
+- Tests: `OpenSubtitlesAccount.test.mjs` (what is kept, each refusal and its reason, staying
+  signed in, the hosts, consent, sign-out, expiry, the downloads left),
+  `openSubtitlesSignedInDownload.test.mjs` (the token on the account's host, a sign-in renewed
+  after a 401, an expired one forgotten and the download made without it, the quota
   messages), `optionsOpenSubtitles.test.mjs` (the row: consent asked in the click, the field
-  emptied, the messages, sign-out, the framed row), `optionsPage.test.mjs` (hidden in the web
-  build), `backgroundRobustness.test.mjs` and `EnvUtils.test.mjs` (the settings page opened for a
-  framed page), and `ext-specs/opensubtitles-signin.e2e.mjs` (real Firefox: the permission granted
-  from the click, the password not kept, sign-out, a withdrawn consent forgotten by the
+  emptied, "Stay signed in", a renewal when the page is seen, the messages, sign-out, the framed
+  row), `optionsPage.test.mjs` (hidden in the web build), `backgroundRobustness.test.mjs` and
+  `EnvUtils.test.mjs` (the settings page opened for a framed page), and
+  `ext-specs/opensubtitles-signin.e2e.mjs` (real Firefox: the permission granted from the click,
+  the password kept only with "Stay signed in", sign-out, a withdrawn consent forgotten by the
   background, the framed settings without a permissions API opening the settings page).
 
 ## Measuring two builds: tools/bench-ab.mjs

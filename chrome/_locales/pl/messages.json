@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Jedna ścieżka po drugiej, a po ostatniej napisy są wyłączane. Odznaczone: klawisz włącza i wyłącza napisy."
     },
+    "options_opensubtitles_remember": {
+        "message": "Pozostań zalogowany (zapisuje hasło na tym komputerze)"
+    },
+    "options_opensubtitles_staying": {
+        "message": "Pozostaje zalogowany."
+    },
     "options_opensubtitles_elsewhere": {
         "message": "Zaloguj się i wyloguj się na stronie ustawień FastStream, gdzie Firefox może zapytać o zgodę."
     },
@@ -1017,7 +1023,7 @@
         "message": "Konto OpenSubtitles.com"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Aby pobierać więcej napisów dziennie z wyszukiwania napisów: OpenSubtitles pozwala na 5 bez konta, więcej z darmowym kontem i 1000 z VIP. Potrzebne jest konto na opensubtitles.com; konto utworzone na starszym opensubtitles.org może tu nie działać. Hasło jest wysyłane do OpenSubtitles tylko raz i nie jest przechowywane: FastStream przechowuje tylko dane logowania zwrócone przez OpenSubtitles, na tym komputerze, i nigdy nie umieszcza ich w eksporcie ustawień ani w kopii w chmurze."
+        "message": "Aby pobierać więcej napisów dziennie z wyszukiwania napisów: OpenSubtitles pozwala na 5 bez konta, więcej z darmowym kontem i 1000 z VIP. Potrzebne jest konto na opensubtitles.com; konto utworzone na starszym opensubtitles.org może tu nie działać. OpenSubtitles kończy logowanie po 24 godzinach. Hasło jest wysyłane do OpenSubtitles i nie jest przechowywane: FastStream przechowuje tylko dane logowania zwrócone przez OpenSubtitles, na tym komputerze, więc zalogujesz się ponownie, gdy logowanie się zakończy. Dzięki opcji „Pozostań zalogowany” FastStream przechowuje także hasło na tym komputerze i loguje się ponownie automatycznie. Ani dane logowania, ani hasło nigdy nie trafiają do eksportu ustawień ani do kopii w chmurze."
     },
     "options_opensubtitles_username": {
         "message": "Nazwa użytkownika (nie adres e-mail)"

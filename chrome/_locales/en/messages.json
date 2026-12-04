@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "One track after another, then off. Unticked: the key turns subtitles on and off."
     },
+    "options_opensubtitles_remember": {
+        "message": "Stay signed in (keeps your password on this computer)"
+    },
+    "options_opensubtitles_staying": {
+        "message": "Stays signed in."
+    },
     "options_opensubtitles_elsewhere": {
         "message": "Sign in and out on FastStream's settings page, where Firefox can ask for your permission."
     },
@@ -1017,7 +1023,7 @@
         "message": "OpenSubtitles.com account"
     },
     "options_opensubtitles_account_desc": {
-        "message": "For more subtitle downloads a day from the subtitle search: OpenSubtitles allows 5 without an account, more with a free account and 1000 with VIP. It takes an account on opensubtitles.com; one made on the older opensubtitles.org may not work here. Your password goes to OpenSubtitles once and is not kept: FastStream keeps only the sign-in OpenSubtitles gives back, on this computer, and never puts it in a settings export or the cloud copy."
+        "message": "For more subtitle downloads a day from the subtitle search: OpenSubtitles allows 5 without an account, more with a free account and 1000 with VIP. It takes an account on opensubtitles.com; one made on the older opensubtitles.org may not work here. OpenSubtitles ends a sign-in after 24 hours. Your password goes to OpenSubtitles and is not kept: FastStream keeps only the sign-in OpenSubtitles gives back, on this computer, so you sign in again when it ends. With \"Stay signed in\", FastStream also keeps your password on this computer and signs in again by itself. Neither ever goes into a settings export or the cloud copy."
     },
     "options_opensubtitles_username": {
         "message": "Username (not your e-mail)"

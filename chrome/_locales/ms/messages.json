@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Satu trek demi satu, kemudian mati. Tidak ditanda: kekunci menghidupkan dan mematikan sarikata."
     },
+    "options_opensubtitles_remember": {
+        "message": "Kekal log masuk (menyimpan kata laluan anda pada komputer ini)"
+    },
+    "options_opensubtitles_staying": {
+        "message": "Log masuk dikekalkan."
+    },
     "options_opensubtitles_elsewhere": {
         "message": "Log masuk dan log keluar di halaman tetapan FastStream, tempat Firefox boleh meminta kebenaran anda."
     },
@@ -1017,7 +1023,7 @@
         "message": "Akaun OpenSubtitles.com"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Untuk lebih banyak muat turun sarikata sehari daripada carian sarikata: OpenSubtitles membenarkan 5 tanpa akaun, lebih banyak dengan akaun percuma dan 1000 dengan VIP. Anda memerlukan akaun di opensubtitles.com; akaun yang dibuat di opensubtitles.org yang lama mungkin tidak berfungsi di sini. Kata laluan anda dihantar sekali ke OpenSubtitles dan tidak disimpan: FastStream hanya menyimpan log masuk yang dikembalikan oleh OpenSubtitles, pada komputer ini, dan tidak pernah memasukkannya ke dalam eksport tetapan atau salinan awan."
+        "message": "Untuk lebih banyak muat turun sarikata sehari daripada carian sarikata: OpenSubtitles membenarkan 5 tanpa akaun, lebih banyak dengan akaun percuma dan 1000 dengan VIP. Anda memerlukan akaun di opensubtitles.com; akaun yang dibuat di opensubtitles.org yang lama mungkin tidak berfungsi di sini. OpenSubtitles menamatkan log masuk selepas 24 jam. Kata laluan anda dihantar ke OpenSubtitles dan tidak disimpan: FastStream hanya menyimpan log masuk yang dikembalikan oleh OpenSubtitles, pada komputer ini, supaya anda log masuk semula apabila ia tamat. Dengan “Kekal log masuk”, FastStream juga menyimpan kata laluan anda pada komputer ini dan log masuk semula secara automatik. Baik log masuk mahupun kata laluan tidak pernah dimasukkan ke dalam eksport tetapan atau salinan awan."
     },
     "options_opensubtitles_username": {
         "message": "Nama pengguna (bukan e-mel anda)"

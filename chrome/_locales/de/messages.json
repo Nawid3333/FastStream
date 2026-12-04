@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Eine Spur nach der anderen, dann aus. Ohne Haken: Die Taste schaltet Untertitel ein und aus."
     },
+    "options_opensubtitles_remember": {
+        "message": "Angemeldet bleiben (speichert dein Passwort auf diesem Computer)"
+    },
+    "options_opensubtitles_staying": {
+        "message": "Bleibt angemeldet."
+    },
     "options_opensubtitles_elsewhere": {
         "message": "Melde dich auf der Einstellungsseite von FastStream an und ab, wo Firefox dich um Erlaubnis bitten kann."
     },
@@ -1017,7 +1023,7 @@
         "message": "OpenSubtitles.com-Konto"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Für mehr Untertitel-Downloads pro Tag aus der Untertitel-Suche: OpenSubtitles erlaubt 5 ohne Konto, mehr mit einem kostenlosen Konto und 1000 mit VIP. Du brauchst ein Konto auf opensubtitles.com; ein Konto, das auf dem älteren opensubtitles.org erstellt wurde, funktioniert hier möglicherweise nicht. Dein Passwort geht einmal an OpenSubtitles und wird nicht gespeichert: FastStream speichert nur die Anmeldung, die OpenSubtitles zurückgibt, auf diesem Computer und nimmt sie nie in einen Einstellungen-Export oder die Cloud-Kopie auf."
+        "message": "Für mehr Untertitel-Downloads pro Tag aus der Untertitel-Suche: OpenSubtitles erlaubt 5 ohne Konto, mehr mit einem kostenlosen Konto und 1000 mit VIP. Du brauchst ein Konto auf opensubtitles.com; ein Konto, das auf dem älteren opensubtitles.org erstellt wurde, funktioniert hier möglicherweise nicht. OpenSubtitles beendet eine Anmeldung nach 24 Stunden. Dein Passwort geht an OpenSubtitles und wird nicht gespeichert: FastStream speichert nur die Anmeldung, die OpenSubtitles zurückgibt, auf diesem Computer, sodass du dich erneut anmeldest, wenn sie endet. Mit „Angemeldet bleiben“ speichert FastStream auch dein Passwort auf diesem Computer und meldet dich von selbst wieder an. Weder die Anmeldung noch das Passwort gelangen jemals in einen Einstellungen-Export oder die Cloud-Kopie."
     },
     "options_opensubtitles_username": {
         "message": "Benutzername (nicht deine E-Mail)"

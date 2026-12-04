@@ -113,6 +113,26 @@ describe('the OpenSubtitles sign-in in the settings', () => {
     expect(sent.at(-1)).toMatchObject({url: 'https://api.opensubtitles.com/api/v1/logout', method: 'DELETE', auth: 'Bearer e2e.token'});
   });
 
+  it('keeps the password with "Stay signed in", ticked from its text, until sign-out', async () => {
+    await (await browser.$('#osusername')).setValue('e2e-user');
+    await (await browser.$('#ospassword')).setValue(PASSWORD);
+    await (await browser.$('#osrememberbox span')).click();
+    expect(await browser.execute(() => document.getElementById('osremember').checked)).toBe(true);
+    await (await browser.$('#ossigninbutton')).click();
+
+    const expected = [await message('options_opensubtitles_signedin', ['e2e-user']), await message('options_opensubtitles_staying'),
+      await message('options_opensubtitles_left', ['19', '20'])].join(' ');
+    await browser.waitUntil(async () => (await browser.execute(() => document.getElementById('osstatus').textContent)) === expected,
+        {timeout: 10000, timeoutMsg: 'not signed in, or "Stays signed in" not shown'});
+    expect((await stored())[ACCOUNT_KEY]).toEqual({username: 'e2e-user', token: 'e2e.token', host: 'api.opensubtitles.com',
+      allowedDownloads: 20, vip: false, password: PASSWORD});
+    expect(await browser.execute(() => document.getElementById('osremember').checked)).toBe(false);
+
+    await (await browser.$('#ossignout')).click();
+    await browser.waitUntil(() => shown('ossignin'), {timeout: 10000, timeoutMsg: 'the form did not come back'});
+    expect(await stored()).toEqual({});
+  });
+
   it('forgets the account in the background when the consent is withdrawn', async () => {
     await (await browser.$('#osusername')).setValue('e2e-user');
     await (await browser.$('#ospassword')).setValue(PASSWORD);

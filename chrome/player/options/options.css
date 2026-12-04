@@ -405,6 +405,12 @@ button:focus-visible {
   margin-top: var(--space-2);
 }
 
+#osrememberbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 /* In line with the label's text (.row > .label). */
 #ossignin,
 #ossignedin,
