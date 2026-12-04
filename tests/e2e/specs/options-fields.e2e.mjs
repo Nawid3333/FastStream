@@ -4,6 +4,7 @@
 
 import {browser, expect} from '@wdio/globals';
 import {DefaultKeybinds} from '../../../chrome/player/options/defaults/DefaultKeybinds.mjs';
+import {DefaultOptions} from '../../../chrome/player/options/defaults/DefaultOptions.mjs';
 
 const optionsPagePath = () => '/player/options/index.html?t=' + Date.now();
 
@@ -395,6 +396,13 @@ describe('Options page download and storage pickers', function() {
     await reload();
     expect(await checkedMode()).toBe('ramonly');
     expect((await picker('rambudget')).value).toBe('4000000000');
+    // Saved since the migration and no step (as the e2e specs save one): listed as it is, not shown blank.
+    await browser.execute((version) => localStorage.setItem('options', JSON.stringify({ramBudget: 60e6, bufferToDisk: true,
+      storageVersion: version})), DefaultOptions.storageVersion);
+    await reload();
+    expect(await checkedMode()).toBe('ramdisk');
+    expect(await picker('rambudget')).toMatchObject({value: '60000000', text: await size(60e6),
+      values: ['60000000', '512000000', '1000000000', '2000000000', '4000000000']});
   });
 
   it('marks a changed setting, and puts its section back with the reset button', async function() {

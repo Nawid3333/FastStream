@@ -719,7 +719,11 @@ function showStorage() {
   storageRamDiskDesc.textContent = Localize.getMessage('options_general_storage_ramdisk_hint', [StringUtils.formatSize(ramDiskBudget)]);
   const picks = mode !== StorageModes.DISK_ONLY;
   if (picks) {
-    fillPicker(ramBudget, RamSteps.map((bytes) => [String(bytes), bytes === RecommendedRamBudget ?
+    // An amount saved since the migration that is no step (a test's small budget) is listed, not shown blank.
+    const saved = Options.ramBudget;
+    const steps = RamSteps.includes(saved) || !(saved > 0 && Number.isFinite(saved)) ? RamSteps :
+      [...RamSteps, saved].sort((a, b) => a - b);
+    fillPicker(ramBudget, steps.map((bytes) => [String(bytes), bytes === RecommendedRamBudget ?
       Localize.getMessage('options_storage_ram_recommended', [StringUtils.formatSize(bytes)]) : StringUtils.formatSize(bytes)]),
     String(Options.ramBudget));
   } else {

@@ -1762,3 +1762,13 @@ Its findings, checked against the code:
   the file could not be read (`AddedSoundsUI.addFile`).
 - **Not new:** a measure whose `opened` rejects with no piece queued is an unhandled rejection; an unreadable file
   did the same before, and every queued piece still reports it.
+
+## DeepSeek's review of the RAM picker for "RAM, then disk" (2026-12-04)
+
+DeepSeek V4.1 Flash read the diff (code and tests) and `StorageMode.mjs` after it.
+
+- **Fixed:** an amount saved since the migration that is no step (the e2e specs save 60 MB and 2 MB with the disk on)
+  showed the picker blank, while the line under "RAM, then disk" named it; the greyed row before showed it. Such an
+  amount is now listed in the picker as it is (`options-fields.e2e.mjs`).
+- Its other checks (mode switches, imports and cloud copies through `migrateStorage`, the change handler, the tests'
+  names) found nothing.
