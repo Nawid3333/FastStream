@@ -43,15 +43,17 @@ export async function savedEntry(entryOf, downloadAgain) {
   };
 }
 
-/** Downloads a save's fragments a few ahead of the one being converted, at the save's priority (-1). */
+/** Downloads a save's fragments a few ahead of the one being converted, at the save's priority (-1) or another. */
 export class SaveFragmentFetcher {
   /**
    * @param {FragmentRequester} requester
    * @param {Array<import('./Fragment.mjs').Fragment>} fragments
    * @param {number} ahead - How many may download at once, the one being read included.
+   * @param {number} [priority] - Higher first: a save's -1; playback's 1000.
    */
-  constructor(requester, fragments, ahead) {
+  constructor(requester, fragments, ahead, priority = -1) {
     this.requester = requester;
+    this.priority = priority;
     this.fragments = fragments;
     this.ahead = Math.max(1, Math.floor(ahead) || 1);
     /** @type {Map<number, SaveDownload>} */
@@ -136,7 +138,7 @@ export class SaveFragmentFetcher {
           onSuccess: () => resolve(),
           onFail: () => reject(new Error('Failed to download fragment')),
           onAbort: () => reject(new Error('Aborted download')),
-        }, null, -1);
+        }, null, this.priority);
         await promise;
         return;
       } catch (e) {

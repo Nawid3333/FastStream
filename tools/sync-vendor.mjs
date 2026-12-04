@@ -74,6 +74,28 @@ const VENDOR = [
     transform: normaliseText,
   },
   {
+    // Mediabunny's Dolby Digital (AC-3, E-AC-3) decoder, ffmpeg's built to WebAssembly (DolbySound.mjs). Released
+    // with mediabunny at the same version: it imports that copy.
+    name: '@mediabunny/ac3',
+    from: 'node_modules/@mediabunny/ac3/dist/bundles/mediabunny-ac3.mjs',
+    to: 'chrome/player/modules/remux/mediabunny-ac3.mjs',
+    transform: toMediabunnyExtension,
+  },
+  {
+    // Its worker as a file: the extension's policy loads no blob: worker.
+    name: '@mediabunny/ac3',
+    from: 'node_modules/@mediabunny/ac3/dist/bundles/mediabunny-ac3.worker.js',
+    to: 'chrome/player/modules/remux/mediabunny-ac3.worker.js',
+    transform: normaliseText,
+  },
+  {
+    // The worker holds FFmpeg's decoder, under the LGPL 2.1, whose text goes with it (LICENSE.md).
+    name: '@mediabunny/ac3',
+    from: 'node_modules/@mediabunny/ac3/licenses/ffmpeg/COPYING.LGPLv2.1',
+    to: 'chrome/player/modules/remux/mediabunny-ac3.ffmpeg-LGPL-2.1.txt',
+    transform: normaliseText,
+  },
+  {
     // AST-identical to the old vendored copy, which was only beautified.
     name: 'gif.js',
     from: 'node_modules/gif.js/dist/gif.worker.js',
@@ -206,6 +228,23 @@ function toGifModule(src) {
   return preamble + normaliseText(src)
       .replace(umdHead, '(function(f) {\n  GIF = f();\n})(')
       .replace(workerCall, 'new Worker(WORKER_URL)');
+}
+
+/**
+ * Points a Mediabunny extension's `from "mediabunny"` imports at the vendored copy beside it: the browser resolves
+ * no bare names.
+ * @param {string} src
+ * @return {string}
+ */
+function toMediabunnyExtension(src) {
+  const bare = /\sfrom "mediabunny";/g;
+  if (!bare.test(src)) {
+    throw new Error('a mediabunny extension no longer imports "mediabunny" as before - re-check this transform.');
+  }
+  const out = normaliseText(src).replace(bare, ' from "./mediabunny.mjs";');
+  const other = [...out.matchAll(/^import\s[^;]*?\sfrom\s+"([^"]+)";?$/gm)].map((m) => m[1]).filter((f) => f !== './mediabunny.mjs');
+  if (other.length) throw new Error(`a mediabunny extension imports more than mediabunny: ${other.join(', ')}`);
+  return out;
 }
 
 /**

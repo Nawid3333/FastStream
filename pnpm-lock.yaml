@@ -32,6 +32,10 @@ patchedDependencies:
 importers:
 
   .:
+    dependencies:
+      '@mediabunny/ac3':
+        specifier: 1.66.5
+        version: 1.66.5(mediabunny@1.66.5)
     devDependencies:
       '@stylistic/eslint-plugin':
         specifier: ^6.0.1
@@ -590,6 +594,11 @@ packages:
 
   '@mdn/browser-compat-data@8.1.4':
     resolution: {integrity: sha512-Cgp3OP3u9x57kT1sZPI115SP5H1IyaBhdDPnvnHRYZ1988kW83wuqcIdcMinLJXlMKOL5Y2cufWHzngh5cVtow==}
+
+  '@mediabunny/ac3@1.66.5':
+    resolution: {integrity: sha512-LeDRDKwcYNlIGatthtITVvThjMnro6Ht4uhXvwowsk2hepwynLwoxGYoxYHXSWKmpyM/N8IqedAEiFh/wCrbAg==}
+    peerDependencies:
+      mediabunny: ^1.0.0
 
   '@oxc-project/types@0.154.0':
     resolution: {integrity: sha512-KYOUGQFlLWR+s4QMV2Q9ko38TZm7EdO87Qm7rvZLqk/webse/cDjtyxKhg/47l0byCbs/k46LT8qc4PKjAikzA==}
@@ -3617,6 +3626,10 @@ snapshots:
   '@keyv/serialize@1.1.1': {}
 
   '@mdn/browser-compat-data@8.1.4': {}
+
+  '@mediabunny/ac3@1.66.5(mediabunny@1.66.5)':
+    dependencies:
+      mediabunny: 1.66.5
 
   '@oxc-project/types@0.154.0': {}
 

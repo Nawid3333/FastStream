@@ -852,8 +852,9 @@ without a seek, and an audio-only MP4 under 20 a second (236 before).
   status line (`ui/UnplayableAudio.mjs`) that names the codec and mpv, which plays it: in MPV mode a click
   opens the video in mpv, otherwise it points to the setting; Android has no mpv. Before, the audio
   SourceBuffer of that codec threw "Codec not supported" and the error handed the file to Firefox's own
-  player. A file of such sound and no picture fails: nothing in it plays. The owner chose this over
-  decoding Dolby in FastStream (WebAssembly). Test: `mp4UnplayableAudio.test.mjs`. The other players:
+  player. A file of such sound and no picture fails: nothing in it plays. Test: `mp4UnplayableAudio.test.mjs`.
+  Since 2026-12-04 Dolby plays converted instead ("Dolby sound converted, in the MP4 player" below); this stays
+  for DTS, a fragmented file, one of unknown length, and a page whose conversion failed. The other players:
   "Sound Firefox cannot decode, in every player" below.
 - **The switch** (`switchAudioTrack`): the same audio SourceBuffer goes on - `resetHLS(true)`
   empties both SourceBuffers and mp4box, a queued `changeType()` follows when the codec differs
@@ -883,7 +884,7 @@ Firefox 161 with ffmpeg-made streams (`tests/e2e/specs/unplayable-audio.e2e.mjs`
 
 | Stream | Before | Now |
 |---|---|---|
-| MP4 (MP4Player) | "Codec not supported" | picture + notice (section above) |
+| MP4 (MP4Player) | "Codec not supported" | Dolby: plays converted (next section); DTS: picture + notice (section above) |
 | HLS master, every variant's CODECS with such sound only | `manifestIncompatibleCodecsError` | the loader rewrites the master before hls.js reads it (`masterWithoutUnplayableAudio`: the codec out of CODECS, AUDIO= and the `EXT-X-MEDIA` sound lines and sound-only variants dropped): picture + notice |
 | HLS TS segments (ATSC 0x81/0x87, DVB 0x06 + descriptor) | picture, silent, no word: hls.js leaves such sound out and only logs it | the loader reads the first main segment's program map (`tsAudioCodecs`): picture + notice; sound alone fails |
 | HLS fMP4, picture and sound muxed | `bufferAddCodecError` | load error naming the codec: one SourceBuffer holds both |
@@ -902,6 +903,62 @@ Firefox 161 with ffmpeg-made streams (`tests/e2e/specs/unplayable-audio.e2e.mjs`
   (2026-12-03) Firefox refused MKVs with AAC and with no sound alike ("media error 4").
 - **Not covered:** HLS with several audio groups where one is playable (hls.js picks that one, nothing to
   say); a master playlist that breaks the rule that STREAM-INF CODECS lists the sound group's codecs.
+
+## Dolby sound converted, in the MP4 player
+
+- **Why:** Firefox 161 decodes no Dolby Digital (measured 2026-12-04 on Windows: `isTypeSupported` and
+  `canPlayType` refuse `ac-3`/`ec-3`, its own player plays the picture with `mozHasAudio` false, the
+  `media.wmf.media-engine.enabled` settings 1-3 change nothing). A film whose only sound is Dolby played silent.
+  The owner asked for it (2026-12-04): worth it for MP4 films.
+- **How** (`players/DolbySound.mjs`, `SoundConverter`): Mediabunny reads the file through MP4Player's stored
+  ranges (`soundFile`: `StoredFileReader` over `SaveFragmentFetcher` at priority 999, just below playback's 1000;
+  the ranges the picture needs anyway, so nothing is downloaded twice), `@mediabunny/ac3` decodes the track
+  (FFmpeg's decoder in WebAssembly, in a worker), Mediabunny mixes it to stereo at 48 kHz and has Firefox's
+  WebCodecs encode Opus at 160 kbit/s, and writes fragmented MP4 (0.5 s fragments) whose `moov` and `moof`+`mdat`
+  go into the video's own audio SourceBuffer, made for `audio/mp4; codecs="opus"`. One media element: the sound
+  keeps step with the picture by itself, unlike an added sound (SyncedAudioPlayer's two players and resyncs).
+- **Times:** each run (the start, a seek outside what is buffered: `resetHLS`, a track switch) converts from the
+  sample at the playhead; its output starts at 0 and the SourceBuffer's `timestampOffset`, queued between the
+  appends (`SourceBufferWrapper.setTimestampOffset`), puts it at that sample's time. A run started stops the one
+  before (its callbacks append nothing more). It stays `maxBufferLength` ahead of the playhead, as the picture
+  does, and waits there (polled every 0.5 s, woken by a seek). The end of the stream waits for the run to reach
+  the track's end (`checkEndOfStream`).
+- **Which track:** a Dolby track is a level like any other (`getAudioLevels`), named by its codec in the sound
+  menu ("Dolby Digital Plus (E-AC-3)"). `firstAudioTrack` keeps the usual choice, but takes a track Firefox plays
+  itself over a converted one of the same language (an AAC beside AC-3 plays as AAC).
+- **Failure:** a read of the file that fails (the network) is tried again after 2, 4 and 8 s, as the picture's
+  ranges are. A run that fails otherwise, or whose reads keep failing, turns the conversion off for the page
+  (`soundConversionFailed`) and emits the player's error; `takeCodecReload()` is true once, so the client builds
+  the player again at its time (`reloadWithoutFailedCodec`), which plays the picture without the sound and says
+  why, as before.
+- **Not converted:** a fragmented MP4 (Mediabunny would read it from its start to find a time), a file of unknown
+  length, a preview, HLS, DASH, MKV (Firefox's own player), a sound added from a file (still refused with the
+  reason), DTS and TrueHD (`@mediabunny/dts` and `@mediabunny/truehd` exist and would fit the same way).
+- **The extension's policy:** `'wasm-unsafe-eval'` in `content_security_policy.extension_pages` (WebAssembly is
+  refused without it in MV3), and the worker from its file (`Symbol.for('@mediabunny/ac3:workerUrl')`): the
+  policy loads no `blob:` worker. The build grew from 2.71 to 3.28 MB (zip).
+- **Measured** (headless Firefox 161, the owner's PC): a tone at 10.000 s comes out of a run from 9 s at the same
+  sample (0 ms apart); the conversion runs 55 times faster than it plays (about 2% of a core while it plays);
+  the converted AC-3 is as loud as the file's AAC of the same sound (peak 0.127 both); E-AC-3 5.1 plays mixed to
+  stereo (peak 0.090). A seek until playback goes on (8 seeks, 3 rounds): 235 ms median converted, 179 ms for the
+  same film's AAC; 0.2 s fragments instead of 0.5 s changed nothing measurable (229 ms), so the extra time is the
+  run's start, not the sound's length. Converting the whole track ahead and keeping it would save those ~50 ms
+  per seek for a two-minute burst of one core and ~70 MB per hour kept: not done.
+- **Not raw PCM, and not Web Audio:** Firefox 161's MSE takes no PCM (`ipcm`, `lpcm`, `sowt`, `fpcm` in MP4,
+  `pcm` in WebM, WAV: all refused; FLAC in MP4 is taken, but WebCodecs encodes no FLAC, and Opus at 160 kbit/s is
+  transparent for stereo). Playing the decoded sound through Web Audio beside the element would need the sync by
+  hand (drift, seeks, stalls, speed without pitch change), as SyncedAudioPlayer does for added sounds. WebCodecs
+  encodes 6-channel Opus too: 5.1 could stay 5.1 (not done: its channel order through Mediabunny and the decoder
+  is not checked yet).
+- **Upkeep:** Dolby Digital's formats are fixed standards. `@mediabunny/ac3` comes out with mediabunny at the
+  same version and imports it (it warns when two copies load), so Dependabot's `shipped-minor-and-patch` group
+  moves both in one pull request.
+- **Tests:** `dolbySound.test.mjs` (a run's order of work, its pace, a new start, reads tried again, a failure;
+  MP4Player's choice,
+  the rebuild, the end of the stream), `SourceBufferWrapper.test.mjs` (the offset in the queue),
+  `specs/dolby-sound.e2e.mjs` (AC-3 and E-AC-3 5.1 heard, after a seek and after the end too, AAC taken over AC-3,
+  a failure rebuilt, the tone's time), `ext-specs/dolby-sound.e2e.mjs` (the installed extension's policy),
+  `mp4-files.e2e.mjs` (the notice without the conversion).
 
 ## Sounds added from files, and a shift per video
 

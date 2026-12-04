@@ -6,6 +6,9 @@ import {WebUtils} from '../../utils/WebUtils.mjs';
 import {soundCodecName} from '../audio/AddedSounds.mjs';
 import {codecName} from '../UnplayableAudio.mjs';
 
+// mp4box's Dolby Digital codecs, which an MP4 plays converted (DolbySound.mjs).
+const DOLBY_CODEC = /^(ac-3|ec-3)$/i;
+
 /** @typedef {import('../../players/Levels.mjs').AudioLevel} AudioLevel */
 
 // What each tool of a sound row is called.
@@ -232,8 +235,10 @@ export class AudioQualityChanger extends EventEmitter {
       const container = (mimeParts.length >= 2) ? mimeParts[1] : '';
 
       // The track's own name first, when it has one: two tracks of one language and container
-      // read the same otherwise (an MP4's commentary next to its film sound).
-      const label = `${level.label ? level.label + ' - ' : ''}${container}${level.id.includes('-drc') ? ' [DRC]' : ''} @${Math.round(level.bitrate / 1000)} kbps`;
+      // read the same otherwise (an MP4's commentary next to its film sound). Dolby, which plays converted, by its
+      // codec's name.
+      const kind = DOLBY_CODEC.test(level.audioCodec || '') ? codecName(level.audioCodec || '') : container;
+      const label = `${level.label ? level.label + ' - ' : ''}${kind}${level.id.includes('-drc') ? ' [DRC]' : ''} @${Math.round(level.bitrate / 1000)} kbps`;
 
       text.textContent = isLevelActive ? label + ' ' + Localize.getMessage('player_quality_current') : label;
 

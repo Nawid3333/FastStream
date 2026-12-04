@@ -33,7 +33,8 @@ import {SourceBufferWrapper, removalPending} from './SourceBufferWrapper.mjs';
 import {SaveFragmentFetcher, savedEntry} from '../SaveFragmentFetcher.mjs';
 import {UnplayableAudioError} from '../AudioCodecSupport.mjs';
 import {StallWatchdog, bufferedAhead} from './StallWatchdog.mjs';
-import {canSaveMp4Audio, saveMp4Audio} from './MP4AudioSave.mjs';
+import {StoredFileReader, canSaveMp4Audio, saveMp4Audio} from './MP4AudioSave.mjs';
+import {CONVERTED_MIME, SoundConverter, canConvertSound, soundConversionFailed} from '../DolbySound.mjs';
 const FRAGMENT_SIZE = 1000000;
 // How far past the back buffer a SourceBuffer may run before it is trimmed, in seconds.
 const BACK_BUFFER_SLACK = 1;
@@ -44,6 +45,8 @@ const RANGE_RETRY_DELAYS_MS = [2000, 4000, 8000];
 
 const VIDEO_TRACK = 0;
 const AUDIO_TRACK = 1;
+// Playback's ranges come at 1000; the converted sound's just after them.
+const CONVERSION_PRIORITY = 999;
 
 /**
  * An init segment or a removal the SourceBuffer refused: nothing to mend.
@@ -123,6 +126,11 @@ export default class MP4Player extends EventEmitter {
 
     this.currentVideoTrack = 0;
     this.currentAudioTrack = this.isPreview ? null : 0;
+
+    /** @type {?SoundConverter} The played track's Dolby sound, converted (DolbySound.mjs). */
+    this.converter = null;
+    // The conversion failed: the client builds the player again, without it (takeCodecReload).
+    this.conversionFailed = false;
 
     /** @type {Array<MP4Fragment>} */
     this.currentFragments = [];
@@ -238,7 +246,7 @@ export default class MP4Player extends EventEmitter {
     if (this.currentAudioTrack !== null) {
       const audioTrack = /** @type {Movie} */ (this.metaData).audioTracks[this.currentAudioTrack];
       if (audioTrack) {
-        this.audioSourceBuffer = new SourceBufferWrapper(/** @type {MediaSource} */ (this.mediaSource), audioTrackMime(audioTrack.codec));
+        this.audioSourceBuffer = new SourceBufferWrapper(/** @type {MediaSource} */ (this.mediaSource), this.audioMime(this.currentAudioTrack));
         this.audioSourceBuffer.on('updateend', this.boundApplyDuration);
       }
     }
@@ -276,6 +284,14 @@ export default class MP4Player extends EventEmitter {
 
     const videoTrack = this.playedVideoTrack();
     const audioTrack = /** @type {Movie} */ (this.metaData).audioTracks[/** @type {number} */ (this.currentAudioTrack)];
+    // Its sound comes from the conversion, not from mp4box's segments.
+    const converted = !!audioTrack && this.convertsSound(this.currentAudioTrack);
+    if (!converted && this.converter) {
+      this.converter.destroy();
+      this.converter = null;
+      // Its offset would move mp4box's segments, which carry their own times.
+      this.audioSourceBuffer?.setTimestampOffset(0).catch(warnRefused);
+    }
 
     this.mp4box.onSegment = (id, user, buffer, sampleNumber, last) => {
       // The tracks played now, not when this was set: switchAudioTrack's flush gives samples of the old audio.
@@ -311,7 +327,7 @@ export default class MP4Player extends EventEmitter {
       });
     }
 
-    if (audioTrack) {
+    if (audioTrack && !converted) {
       this.mp4box.setSegmentOptions(audioTrack.id, 1, {
         nbSamples: 1,
       });
@@ -332,13 +348,100 @@ export default class MP4Player extends EventEmitter {
       if (!audioOnly) /** @type {SourceBufferWrapper} */ (this.videoSourceBuffer).appendBuffer(init).catch(warnRefused);
     }
 
-    if (audioTrack) {
+    if (audioTrack && !converted) {
       /** @type {SourceBufferWrapper} */ (this.audioSourceBuffer).appendBuffer(initSegs[ind++].buffer).catch(warnRefused);
     }
 
     // From the keyframe before the playhead: from a sample, Firefox drops the frames up to the next keyframe.
     this.seekMp4box(this.currentTime, true);
     this.mp4box.start();
+    if (converted) this.startConversion(audioTrack.id);
+  }
+
+  /**
+   * Whether an audio track plays converted (DolbySound.mjs): Dolby, which Firefox does not decode, in a whole file
+   * of known length. A fragmented file is read from its start to find a time, and a preview plays no sound.
+   * @param {?number} index - Into the file's audio tracks.
+   * @return {boolean}
+   */
+  convertsSound(index) {
+    const track = index === null ? undefined : this.metaData?.audioTracks[index];
+    return !!track && !this.isPreview && !this.metaData?.isFragmented && this.fileLength > 0 &&
+      canConvertSound(track.codec) && !MediaSource.isTypeSupported(audioTrackMime(track.codec));
+  }
+
+  /**
+   * @param {?number} index - Into the file's audio tracks.
+   * @return {string} What its SourceBuffer takes.
+   */
+  audioMime(index) {
+    const track = /** @type {Movie} */ (this.metaData).audioTracks[/** @type {number} */ (index)];
+    return this.convertsSound(index) ? CONVERTED_MIME : audioTrackMime(track.codec);
+  }
+
+  /**
+   * Converts the track's sound into the audio SourceBuffer from the playhead on.
+   * @param {number} trackId - Its id in the file.
+   */
+  startConversion(trackId) {
+    const wrapper = /** @type {SourceBufferWrapper} */ (this.audioSourceBuffer);
+    if (!this.converter || this.converter.trackId !== trackId || this.converter.wrapper !== wrapper) {
+      this.converter?.destroy();
+      this.converter = new SoundConverter(this.soundFile(), trackId, wrapper, {
+        playhead: () => this.video?.currentTime ?? 0,
+        // As far as the picture: the element plays what both SourceBuffers hold.
+        ahead: () => this.options.maxBufferLength,
+        ended: () => this.checkEndOfStream(),
+        failed: (e) => this.onConversionFailed(e),
+      });
+    }
+    this.converter.start(this.currentTime);
+  }
+
+  /**
+   * The file as the conversion reads it: through the stored ranges playback has, each fetched when first needed.
+   * @return {import('../DolbySound.mjs').SoundFile}
+   */
+  soundFile() {
+    const client = this.client;
+    const fragments = /** @type {Array<MP4Fragment>} */ (client.getFragments(this.getCurrentVideoLevelID()) || []);
+    const fetcher = new SaveFragmentFetcher(this.fragmentRequester, fragments, 2, CONVERSION_PRIORITY);
+    const reader = new StoredFileReader(FRAGMENT_SIZE, async (i) => {
+      const fragment = fragments[i];
+      if (!fragment) throw new Error(`No stored range at ${i * FRAGMENT_SIZE}`);
+      // Held while it is read: playback may let go of a range it passed.
+      fragment.addReference(ReferenceTypes.SOUND_CONVERTER);
+      try {
+        const entry = await fetcher.entry(i, () => client.downloadManager.getEntry(fragment.getContext()));
+        return new Uint8Array(await entry.getDataFromBlob());
+      } finally {
+        fragment.removeReference(ReferenceTypes.SOUND_CONVERTER);
+      }
+    });
+    return {size: this.fileLength, read: (start, end) => reader.read(start, end), close: () => fetcher.cancel()};
+  }
+
+  /**
+   * The Dolby sound could not be converted: the client builds the player again, which plays the picture without
+   * it and says why, as before the conversion.
+   * @param {unknown} e
+   */
+  onConversionFailed(e) {
+    console.error('Could not convert the Dolby sound', e);
+    soundConversionFailed();
+    this.converter?.destroy();
+    this.converter = null;
+    if (!this.running) return;
+    this.running = false;
+    this.conversionFailed = true;
+    this.emit(DefaultPlayerEvents.ERROR, 'Could not convert the Dolby sound: ' + (/** @type {Error} */ (e)?.message || e));
+  }
+
+  /** @return {boolean} The error is the conversion's: the same source again, now without it (once). */
+  takeCodecReload() {
+    const failed = this.conversionFailed;
+    this.conversionFailed = false;
+    return failed;
   }
 
   /**
@@ -459,8 +562,10 @@ export default class MP4Player extends EventEmitter {
       this.emit(DefaultPlayerEvents.ERROR, new UnplayableAudioError(unplayableAudio));
       return;
     }
-    // A file keeping its audio far from its video cannot be read in ranges timed by the video (apartBy).
-    const audio = this.currentAudioTrack === null ? null : this.audioTracks[this.currentAudioTrack];
+    // A file keeping its audio far from its video cannot be read in ranges timed by the video (apartBy); a converted
+    // track reads its own ranges.
+    const audio = this.currentAudioTrack === null || this.convertsSound(this.currentAudioTrack) ? null :
+      this.audioTracks[this.currentAudioTrack];
     if (!this.isPreview && !info.isFragmented && this.videoTracks.length && audio &&
         apartBy(this.videoTracks[0].samples, audio.samples) > MIN_BUFFER_LENGTH) {
       this.playDirectly('The file keeps its audio apart from its video');
@@ -575,7 +680,12 @@ export default class MP4Player extends EventEmitter {
     }
 
     const tracks = this.mp4box.fragmentedTracks;
-    if (tracks.length === 0 || tracks.some((track) => track.trak.nextSample < track.trak.samples.length)) {
+    if ((tracks.length === 0 && !this.converter) ||
+        tracks.some((track) => track.trak.nextSample < track.trak.samples.length)) {
+      return;
+    }
+    // The converted sound is in only once its conversion reached the end.
+    if (this.converter && !this.converter.ended) {
       return;
     }
 
@@ -1062,6 +1172,8 @@ export default class MP4Player extends EventEmitter {
 
   destroy() {
     this.running = false;
+    this.converter?.destroy();
+    this.converter = null;
     // First: a duration released afterwards would start the next append on the dying player.
     this.videoSourceBuffer?.dispose();
     this.audioSourceBuffer?.dispose();
@@ -1167,12 +1279,19 @@ export default class MP4Player extends EventEmitter {
     // A seek tries a failed range afresh.
     this.rangeRetries.clear();
     this.seekMp4box(this.currentTime, true);
+    // Its SourceBuffer was emptied above: converted again from here. Not after a switch to another track, whose own
+    // conversion startSegmentation starts.
+    const converter = this.converter;
+    if (converter && converter.trackId === this.metaData.audioTracks[/** @type {number} */ (this.currentAudioTrack)]?.id) {
+      converter.start(this.currentTime);
+    }
     if (!noLoad) this.runLoad();
   }
 
   set currentTime(value) {
     // A seek held below for the duration waits for the loop's next round (durationSync).
     this.wakeLoop();
+    this.converter?.wake();
     // A preview past the known duration of a fragmented file without mehd is held while it reads on.
     if (this.isPreview && this.metaData?.isFragmented && value > this._duration && !this.hasLastRange()) {
       this.pendingSeek = null;
@@ -1261,7 +1380,8 @@ export default class MP4Player extends EventEmitter {
   getAudioLevels() {
     // No sound plays (currentAudioTrack null: a preview, or none Firefox can play): none to choose.
     if (this.currentAudioTrack === null) return new Map();
-    return this.audioLevels((track) => MediaSource.isTypeSupported(audioTrackMime(track.codec)));
+    return this.audioLevels((track, index) => MediaSource.isTypeSupported(audioTrackMime(track.codec)) ||
+      this.convertsSound(index));
   }
 
   /**
@@ -1273,14 +1393,14 @@ export default class MP4Player extends EventEmitter {
   }
 
   /**
-   * @param {(track: Track) => boolean} listed
+   * @param {(track: Track, index: number) => boolean} listed
    * @return {Map<string, AudioLevel>}
    */
   audioLevels(listed) {
     const result = new Map();
     if (!this.metaData) return result;
     this.metaData.audioTracks.forEach((track, index) => {
-      if (!listed(track)) return;
+      if (!listed(track, index)) return;
       const id = this.getIdentifier(AUDIO_TRACK, index);
       result.set(id, new AudioLevel(/** @type {Exclude<ConstructorParameters<typeof AudioLevel>[0], undefined>} */ ({
         id: id,
@@ -1305,10 +1425,17 @@ export default class MP4Player extends EventEmitter {
     const levels = Array.from(this.getAudioLevels().values());
     const levelManager = this.client.getLevelManager();
     const remembered = levelManager.getCurrentAudioLevelID();
-    const chosen = pickAudioTrack(levels,
-        (level) => !!((this.audioTracks[this.getIndexes(level.id).levelID]?.trak?.tkhd?.flags ?? 0) & 1),
-        typeof remembered === 'string' ? remembered : null,
+    /** @param {AudioLevel} level */
+    const enabled = (level) => !!((this.audioTracks[this.getIndexes(level.id).levelID]?.trak?.tkhd?.flags ?? 0) & 1);
+    let chosen = pickAudioTrack(levels, enabled, typeof remembered === 'string' ? remembered : null,
         (list) => levelManager.filterAudioLevelsByLanguage(list));
+    // A converted track only where none in its language plays as it is: Firefox's own decoding costs nothing.
+    if (chosen && chosen.id !== remembered && this.convertsSound(this.getIndexes(chosen.id).levelID)) {
+      const language = chosen.language;
+      const plain = levels.filter((level) => level.language === language &&
+        !this.convertsSound(this.getIndexes(level.id).levelID));
+      chosen = plain.find(enabled) || plain[0] || chosen;
+    }
     if (chosen) return this.getIndexes(chosen.id).levelID;
     return this.audioTracks.length ? null : 0;
   }
@@ -1351,10 +1478,11 @@ export default class MP4Player extends EventEmitter {
       return;
     }
     const previous = /** @type {Movie} */ (this.metaData).audioTracks[/** @type {number} */ (this.currentAudioTrack)];
+    const previousMime = previous ? this.audioMime(this.currentAudioTrack) : null;
     this.currentAudioTrack = index;
     this.resetHLS(true);
-    const mimeType = audioTrackMime(next.codec);
-    if (!previous || audioTrackMime(previous.codec) !== mimeType) {
+    const mimeType = this.audioMime(index);
+    if (previousMime !== mimeType) {
       wrapper.changeType(mimeType).catch((e) => {
         this.running = false;
         this.emit(DefaultPlayerEvents.ERROR, 'Could not switch the audio track: ' + (/** @type {Error} */ (e)?.message || e));
