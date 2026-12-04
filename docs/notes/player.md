@@ -2328,6 +2328,10 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
 - **The settings page loads after the first frame** (`OptionsWindow`, `loadFrameWhenIdle`):
   loaded with the player it held the first frame back by about 140 ms (`tools/bench-ab.mjs`,
   2026-11-13: 945 -> 808 ms, 7 of 7 rounds).
+- **Mediabunny (1.6 MB) loads when a sound is added or measured** (`AddedSounds.mjs`, `AudioSyncer.mjs`,
+  dynamic imports): imported with the player, it had to be read before the player's modules were ready, at every
+  start (2026-12-04, `tools/bench-ab.mjs`, 7 of 7 rounds: MP4 first frame 756 -> 607 ms, HLS 1119 -> 996 ms,
+  modules ready 420 -> 282 ms). The start's module graph went from 3.15 to 1.49 MB.
 - **The media keys and Windows' media overlay** (`MediaKeys`): without the player's Media
   Session, next and previous did nothing and the overlay showed only "FastStream".
 - **A GIF from a video that taints the canvas** (another site's, played by the element) cannot
