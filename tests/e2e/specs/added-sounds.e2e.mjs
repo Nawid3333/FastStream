@@ -149,6 +149,8 @@ describe('Sounds added from files', function() {
     s = await waitFor((s) => s.active === 'two-sounds.mkv' && s.players === 2 && s.soundPaused === false, 'the copy plays');
     // The one picked: the second.
     expect(s.activeLanguage).toBe('deu');
+    // The copy's progress is gone from the status line once it plays.
+    expect(s.status).toBe('');
     expect(s.videoVolume).toBe(0);
     await waitFor((s) => Math.abs(s.soundTime - s.time) < 0.3, 'in step');
   });

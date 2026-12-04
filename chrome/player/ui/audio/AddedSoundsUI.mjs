@@ -49,11 +49,18 @@ export class AddedSoundsUI {
 
     // The next video: a shift being dragged was the last one's.
     added.on('cleared', () => this.syncer.discard());
+    // A copy's progress shows until it is over, whichever way: the line kept its last percentage after the copy.
+    this.showingProgress = false;
     added.on('changed', () => {
       this.syncer.soundsChanged();
       menu.updateQualityLevels(client);
+      if (this.showingProgress && added.preparingId === null) {
+        this.showingProgress = false;
+        this.say(null, 'info', 0);
+      }
     });
     added.on('progress', (/** @type {import('./AddedSounds.mjs').AddedSound} */ sound, /** @type {number} */ fraction) => {
+      this.showingProgress = true;
       this.say(Localize.getMessage('player_audio_added_copying', [String(Math.round(fraction * 100))]), 'info', 10000);
     });
     added.on('failed', (/** @type {import('./AddedSounds.mjs').AddedSound} */ sound, /** @type {*} */ error) => {
@@ -63,7 +70,7 @@ export class AddedSoundsUI {
   }
 
   /**
-   * @param {string} message
+   * @param {?string} message - None clears the line.
    * @param {string} type
    * @param {number} expiry
    */
@@ -86,14 +93,14 @@ export class AddedSoundsUI {
       this.say(Localize.getMessage('player_audio_added_failed', [file.name]), 'error', 10000);
       return;
     }
-    this.say('', 'info', 0);
+    this.say(null, 'info', 0);
     if (sounds.length === 0) {
       this.say(Localize.getMessage('player_audio_added_none', [file.name]), 'warning', 8000);
       return;
     }
     const playable = sounds.filter((sound) => sound.playable);
     if (sounds.length === 1 && playable.length === 1) {
-      if (await added.activate(playable[0].id)) this.say('', 'info', 0);
+      if (await added.activate(playable[0].id)) this.say(null, 'info', 0);
       return;
     }
     if (playable.length === 0) {
