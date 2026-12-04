@@ -1005,8 +1005,14 @@ relevant is `tools/firefox-api-watch.topics.mjs`.
 way FastStream uses it, against the real service, through the extension's own `apiRequest`
 (`tools/opensubtitles-live-check.mjs`): a search without an account; with the account in the
 `OPENSUBTITLES_USERNAME` and `OPENSUBTITLES_PASSWORD` repository secrets, a sign-in (and how
-long its token lasts), the downloads left, a sign-out, and that the signed-out token is answered
-401, which "Stay signed in" waits for (docs/notes/player.md, "OpenSubtitles sign-in").
+long its token lasts), the downloads left, and that a token OpenSubtitles does not take (a
+broken copy of the one it gave) is answered 401, which "Stay signed in" waits for
+(docs/notes/player.md, "OpenSubtitles sign-in").
+
+- **It does not sign out.** The first version did, and ended the owner's sign-in in their
+  browser: an account has one token at a time, the same in every sign-in until it ends
+  (measured 2026-12-04: a sign-in two hours after the browser's got a token with 22 hours left,
+  the next one after the check's sign-out a fresh 24-hour one).
 
 - **Uses none of the account's downloads:** it downloads no subtitle. One sign-in a run, as
   OpenSubtitles takes one a second per IP.

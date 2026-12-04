@@ -17,7 +17,6 @@ const TOKEN = `${part({typ: 'JWT'})}.${part({iss: 'x', exp: Math.floor(Date.now(
 const found = {status: 200, response: {data: [{id: '1'}]}};
 const signedIn = {status: 200, response: {token: TOKEN, base_url: 'vip-api.opensubtitles.com', user: {allowed_downloads: 20}}};
 const left = {status: 200, response: {data: {allowed_downloads: 20, remaining_downloads: 20}}};
-const ok = {status: 200, response: {message: 'token successfully destroyed'}};
 const refused = {status: 401, response: {errors: ['Invalid token'], status: 401}};
 
 beforeEach(() => {
@@ -25,24 +24,23 @@ beforeEach(() => {
 });
 
 describe('the OpenSubtitles live check', () => {
-  it('checks a search, the sign-in, the downloads left, the sign-out and the 401 after it', async () => {
-    for (const answer of [found, signedIn, left, ok, refused]) RequestUtils.request.mockResolvedValueOnce(answer);
+  it('checks a search, the sign-in, the downloads left and the 401 for a token it broke, and signs out nowhere', async () => {
+    for (const answer of [found, signedIn, left, refused]) RequestUtils.request.mockResolvedValueOnce(answer);
     const {failed, lines} = await liveCheck({username: USERNAME, password: PASSWORD}, '1.2.3');
     expect(failed).toBe(false);
     expect(lines).toEqual([
       'ok: search without an account (HTTP 200)',
       'ok: sign-in (the token lasts 24 hours)',
       'ok: downloads left (HTTP 200)',
-      'ok: sign-out (HTTP 200)',
-      'ok: the signed-out token is refused with 401 (HTTP 401)',
+      'ok: a token OpenSubtitles does not take is refused with 401 (HTTP 401)',
     ]);
     const sent = RequestUtils.request.mock.calls.map(([options]) => [options.method ?? 'GET', options.url, options.headers.Authorization ?? null]);
     expect(sent).toEqual([
       ['GET', 'https://api.opensubtitles.com/api/v1/subtitles', null],
       ['POST', 'https://api.opensubtitles.com/api/v1/login', null],
       ['GET', 'https://vip-api.opensubtitles.com/api/v1/infos/user', 'Bearer ' + TOKEN],
-      ['DELETE', 'https://vip-api.opensubtitles.com/api/v1/logout', 'Bearer ' + TOKEN],
-      ['GET', 'https://vip-api.opensubtitles.com/api/v1/infos/user', 'Bearer ' + TOKEN],
+      // A broken copy: the account's one token, shared with its sign-in elsewhere, stays good.
+      ['GET', 'https://vip-api.opensubtitles.com/api/v1/infos/user', 'Bearer ' + TOKEN + 'x'],
     ]);
     expect(JSON.parse(RequestUtils.request.mock.calls[1][0].data)).toEqual({username: USERNAME, password: PASSWORD});
   });
@@ -57,11 +55,11 @@ describe('the OpenSubtitles live check', () => {
     }
   });
 
-  it('fails when a sign-out leaves the token working, or a step answers wrongly', async () => {
-    for (const answer of [found, signedIn, left, ok, left]) RequestUtils.request.mockResolvedValueOnce(answer);
+  it('fails when a token OpenSubtitles does not take is not refused, or a step answers wrongly', async () => {
+    for (const answer of [found, signedIn, left, left]) RequestUtils.request.mockResolvedValueOnce(answer);
     let result = await liveCheck({username: USERNAME, password: PASSWORD}, '1');
     expect(result.failed).toBe(true);
-    expect(result.lines.at(-1)).toBe('FAILED: the signed-out token is refused with 401 (HTTP 200)');
+    expect(result.lines.at(-1)).toBe('FAILED: a token OpenSubtitles does not take is refused with 401 (HTTP 200)');
 
     for (const answer of [{status: 503, response: null}, {status: 401, response: {message: 'Error, invalid username/password'}}]) {
       RequestUtils.request.mockResolvedValueOnce(answer);
@@ -74,7 +72,7 @@ describe('the OpenSubtitles live check', () => {
   });
 
   it('puts no username, password or token in its output', async () => {
-    for (const answer of [found, signedIn, left, ok, refused]) RequestUtils.request.mockResolvedValueOnce(answer);
+    for (const answer of [found, signedIn, left, refused]) RequestUtils.request.mockResolvedValueOnce(answer);
     const passed = await liveCheck({username: USERNAME, password: PASSWORD}, '1');
     // OpenSubtitles' own words in a refusal, quoting the account back.
     RequestUtils.request.mockResolvedValueOnce(found);

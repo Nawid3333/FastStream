@@ -1,8 +1,9 @@
 // Checks OpenSubtitles' REST API against the real service, through the extension's own
 // apiRequest (docs/notes/workflows.md, "OpenSubtitles live check"): a search without an
 // account; with the account in OPENSUBTITLES_USERNAME and OPENSUBTITLES_PASSWORD, a sign-in,
-// the downloads left, a sign-out, and that the signed-out token is refused with 401. Downloads
-// no subtitle, so it uses none of the account's downloads. Its output goes to a public Actions
+// the downloads left, and that a token OpenSubtitles does not take is refused with 401. It does
+// not sign out, and downloads no subtitle, so it uses none of the account's downloads and leaves
+// its sign-in elsewhere alone. Its output goes to a public Actions
 // log: no username, password or token in it. In Node, apiRequest's User-Agent command is
 // skipped (only the extension's background can set it).
 //   node tools/opensubtitles-live-check.mjs
@@ -71,11 +72,11 @@ async function check(name, password, version) {
   const data = left.response?.data;
   report(left.status === 200 && Number.isFinite(Number(data?.remaining_downloads)) && Number.isFinite(Number(data?.allowed_downloads)),
       'downloads left', `HTTP ${left.status}`);
-  const out = await apiRequest('logout', account, version, {method: 'DELETE'});
-  report(out.status === 200, 'sign-out', `HTTP ${out.status}`);
-  // A token OpenSubtitles no longer takes is answered 401: what "Stay signed in" waits for.
-  const dead = await apiRequest('infos/user', account, version);
-  report(dead.status === 401, 'the signed-out token is refused with 401', `HTTP ${dead.status}`);
+  // A token OpenSubtitles does not take is answered 401: what "Stay signed in" waits for. A
+  // broken copy, not a sign-out: an account has one token at a time, the same in every sign-in
+  // until it ends, so signing out here would end the owner's sign-in in their browser too.
+  const broken = await apiRequest('infos/user', {...account, token: token + 'x'}, version);
+  report(broken.status === 401, 'a token OpenSubtitles does not take is refused with 401', `HTTP ${broken.status}`);
   return {failed, lines};
 }
 
