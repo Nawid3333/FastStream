@@ -291,10 +291,12 @@ export class AudioSyncer {
   valuesOf(sound, from, to) {
     let measure = this.measured.get(sound.id);
     if (!measure) {
-      // Mediabunny (1.6 MB) only once a sound is measured: the player starts without it.
+      // Mediabunny (1.6 MB) only once a sound is measured: the player starts without it. The blob is taken now: a
+      // sound removed before the import is done has none, and forgetGone disposes this input once it is made.
+      const blob = /** @type {Blob} */ (sound.blob);
       const mediabunny = import('../../modules/remux/mediabunny.mjs');
       const input = mediabunny.then(({ALL_FORMATS, BlobSource, Input}) =>
-        new Input({source: new BlobSource(/** @type {Blob} */ (sound.blob)), formats: ALL_FORMATS}));
+        new Input({source: new BlobSource(blob), formats: ALL_FORMATS}));
       const opened = Promise.all([mediabunny, input]).then(async ([{AudioSampleSink}, reader]) => {
         const track = await reader.getPrimaryAudioTrack();
         return track && await track.canDecode() ? new AudioSampleSink(track) : null;

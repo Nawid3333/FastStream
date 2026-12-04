@@ -81,9 +81,10 @@ export async function readSoundTracks(file, nextId) {
   /** @type {Array<{codec: ?string, name: ?string, language: ?string}>} */
   let tracks;
   let hasPicture = false;
+  // Mediabunny (1.6 MB) only once a sound is added: the client makes AddedSounds at every start. Outside the try: a
+  // module that does not load is an error (the menu says so), not a file Firefox should try as it is.
+  const {ALL_FORMATS, BlobSource, Input} = await import('../../modules/remux/mediabunny.mjs');
   try {
-    // Mediabunny (1.6 MB) only once a sound is added: the client makes AddedSounds at every start.
-    const {ALL_FORMATS, BlobSource, Input} = await import('../../modules/remux/mediabunny.mjs');
     input = new Input({source: new BlobSource(file), formats: ALL_FORMATS});
     const audioTracks = await input.getAudioTracks();
     hasPicture = (await input.getVideoTracks()).length > 0;
