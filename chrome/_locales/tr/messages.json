@@ -884,14 +884,17 @@
     "options_general_rambudget": {
         "message": "Arabelleğe alınan video için RAM (tüm sekmeler)"
     },
-    "options_storage_ram_auto": {
-        "message": "Otomatik: $1"
+    "options_storage_ram_recommended": {
+        "message": "$1 (önerilir)"
     },
     "options_storage_ram_unused": {
         "message": "Kullanılmıyor"
     },
-    "options_storage_ram_auto_desc": {
-        "message": "Yalnızca \"Yalnızca RAM\" ile ayarlanır."
+    "options_storage_ram_disk_desc": {
+        "message": "\"RAM, sonra disk\" veya \"Yalnızca RAM\" ile ayarlanır."
+    },
+    "options_storage_ram_ramdisk_desc": {
+        "message": "Daha fazla RAM yalnızca disk yazımlarını azaltır. 2 GB ve üzeri, yalnızca 16 GB veya daha fazla belleği olan bilgisayarlarda."
     },
     "options_storage_ram_ramonly_desc": {
         "message": "2 GB ve üzeri, yalnızca 16 GB veya daha fazla belleği olan bilgisayarlarda."

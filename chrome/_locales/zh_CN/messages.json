@@ -884,14 +884,17 @@
     "options_general_rambudget": {
         "message": "缓冲视频所用内存（所有标签页合计）"
     },
-    "options_storage_ram_auto": {
-        "message": "自动：$1"
+    "options_storage_ram_recommended": {
+        "message": "$1（推荐）"
     },
     "options_storage_ram_unused": {
         "message": "未使用"
     },
-    "options_storage_ram_auto_desc": {
-        "message": "仅在选择“仅内存”时可设置。"
+    "options_storage_ram_disk_desc": {
+        "message": "选择“先内存，后磁盘”或“仅内存”时可设置。"
+    },
+    "options_storage_ram_ramdisk_desc": {
+        "message": "更多内存只会减少磁盘写入。2 GB 及以上仅适用于内存 16 GB 及以上的电脑。"
     },
     "options_storage_ram_ramonly_desc": {
         "message": "2 GB 及以上仅适用于内存 16 GB 及以上的电脑。"

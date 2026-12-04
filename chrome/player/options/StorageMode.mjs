@@ -1,12 +1,12 @@
 // @ts-check
 import {DefaultOptions} from './defaults/DefaultOptions.mjs';
-import {AheadSteps, BehindSteps, MaxSizeSteps, nearestStep, RamOnlySteps, SpeedSteps} from './SettingSteps.mjs';
+import {AheadSteps, BehindSteps, MaxSizeSteps, nearestStep, RamSteps, SpeedSteps} from './SettingSteps.mjs';
 
 /**
  * Where downloaded video is kept (Options > Download and storage). No option of its own: it is what ramBudget and
  * bufferToDisk do together, and every pair of the two is one of these.
- * - RAM_THEN_DISK: RAM up to AutomaticRamBudget, the rest on the disk.
- * - RAM_ONLY: RAM up to one of RamOnlySteps; what does not fit is let go of and downloaded again.
+ * - RAM_THEN_DISK: RAM up to one of RamSteps, the rest on the disk.
+ * - RAM_ONLY: RAM up to one of RamSteps; what does not fit is let go of and downloaded again.
  * - DISK_ONLY: ramBudget 0 with the disk: all but the next seconds go to the disk at once.
  */
 export const StorageModes = Object.freeze({
@@ -16,10 +16,10 @@ export const StorageModes = Object.freeze({
 });
 
 /**
- * The RAM all players together keep with "RAM, then disk". Not a setting: measured, more RAM bought only fewer SSD
- * writes, and the same playback (docs/notes/storage.md, "Where downloaded video is kept").
+ * The RAM all players together keep unless another step is picked. With "RAM, then disk", more RAM bought only fewer
+ * SSD writes, and the same playback (measured: docs/notes/storage.md, "Where downloaded video is kept").
  */
-export const AutomaticRamBudget = DefaultOptions.ramBudget;
+export const RecommendedRamBudget = DefaultOptions.ramBudget;
 
 /**
  * @param {{ramBudget: number, bufferToDisk?: boolean}} options
@@ -31,17 +31,14 @@ export function storageModeOf({ramBudget, bufferToDisk}) {
 }
 
 /**
- * The options a mode is picked with: "RAM only" keeps its limit when it had one.
+ * The options a mode is picked with: from one RAM mode to the other, the amount picked stays.
  * @param {string} mode - One of StorageModes.
  * @param {{ramBudget: number}} options - The options now.
  * @return {{ramBudget: number, bufferToDisk: boolean}}
  */
 export function optionsForStorageMode(mode, {ramBudget}) {
   if (mode === StorageModes.DISK_ONLY) return {ramBudget: 0, bufferToDisk: true};
-  if (mode === StorageModes.RAM_ONLY) {
-    return {ramBudget: RamOnlySteps.includes(ramBudget) ? ramBudget : AutomaticRamBudget, bufferToDisk: false};
-  }
-  return {ramBudget: AutomaticRamBudget, bufferToDisk: true};
+  return {ramBudget: RamSteps.includes(ramBudget) ? ramBudget : RecommendedRamBudget, bufferToDisk: mode !== StorageModes.RAM_ONLY};
 }
 
 /**
@@ -49,7 +46,7 @@ export function optionsForStorageMode(mode, {ramBudget}) {
  * is saved since is kept as it is, as a test's small RAM budget with the disk on.
  * - The contradicting pairs from before the modes as what they did: "no limit" with the disk on kept all in RAM (RAM
  *   only), and 0 with the disk off kept nothing ahead (RAM only with the automatic amount).
- * - "RAM, then disk" takes the automatic amount; "RAM only" the nearest of its steps (no limit: the largest).
+ * - "RAM, then disk" and "RAM only" take the nearest step of RAM for video (no limit: the largest).
  * - "Seconds ahead" left empty downloaded the whole video: the whole video, with no largest size. A largest size of
  *   0 predownloaded nothing: the time ahead alone.
  * - With the whole video, the time ahead is the default: what a video too large for the room keeps at least.
@@ -64,13 +61,10 @@ export function migrateStorage(options, stored) {
   if (options.ramBudget < 0 && options.bufferToDisk !== false) {
     options.bufferToDisk = false;
   } else if (options.ramBudget === 0 && options.bufferToDisk === false) {
-    options.ramBudget = AutomaticRamBudget;
+    options.ramBudget = RecommendedRamBudget;
   }
-  const mode = storageModeOf({ramBudget: options.ramBudget, bufferToDisk: options.bufferToDisk});
-  if (mode === StorageModes.RAM_THEN_DISK) {
-    options.ramBudget = AutomaticRamBudget;
-  } else if (mode === StorageModes.RAM_ONLY) {
-    options.ramBudget = nearestStep(options.ramBudget, RamOnlySteps);
+  if (storageModeOf({ramBudget: options.ramBudget, bufferToDisk: options.bufferToDisk}) !== StorageModes.DISK_ONLY) {
+    options.ramBudget = nearestStep(options.ramBudget, RamSteps);
   }
 
   if (options.bufferAhead < 0) {

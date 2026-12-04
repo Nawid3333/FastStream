@@ -884,14 +884,17 @@
     "options_general_rambudget": {
         "message": "비디오에 쓰는 RAM (모든 탭)"
     },
-    "options_storage_ram_auto": {
-        "message": "자동: $1"
+    "options_storage_ram_recommended": {
+        "message": "$1 (권장)"
     },
     "options_storage_ram_unused": {
         "message": "사용 안 함"
     },
-    "options_storage_ram_auto_desc": {
-        "message": "\"RAM만\"일 때만 설정할 수 있습니다."
+    "options_storage_ram_disk_desc": {
+        "message": "\"RAM 후 디스크\" 또는 \"RAM만\"일 때 설정할 수 있습니다."
+    },
+    "options_storage_ram_ramdisk_desc": {
+        "message": "RAM을 늘리면 디스크 쓰기만 줄어듭니다. 2 GB 이상은 메모리가 16 GB 이상인 컴퓨터에서만 사용할 수 있습니다."
     },
     "options_storage_ram_ramonly_desc": {
         "message": "2 GB 이상은 메모리가 16 GB 이상인 컴퓨터에서만 사용할 수 있습니다."

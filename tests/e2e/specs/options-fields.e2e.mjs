@@ -4,6 +4,7 @@
 
 import {browser, expect} from '@wdio/globals';
 import {DefaultKeybinds} from '../../../chrome/player/options/defaults/DefaultKeybinds.mjs';
+import {DefaultOptions} from '../../../chrome/player/options/defaults/DefaultOptions.mjs';
 
 const optionsPagePath = () => '/player/options/index.html?t=' + Date.now();
 
@@ -347,43 +348,61 @@ describe('Options page download and storage pickers', function() {
     expect((await picker('maxspeed')).value).toBe('250000');
   });
 
-  it('keeps video in RAM, then disk with the automatic amount, and lets only RAM only pick a limit', async function() {
+  it('keeps 1 GB in RAM, then disk unless another amount is picked, in both RAM modes', async function() {
+    const steps = ['512000000', '1000000000', '2000000000', '4000000000'];
+    const ramDiskHint = () => browser.execute(() => document.getElementById('storageramdiskdesc').textContent);
+    const ramDesc = () => browser.execute(() => document.getElementById('rambudgetdesc').textContent);
     expect(await checkedMode()).toBe('ramdisk');
-    expect(await picker('rambudget')).toMatchObject({disabled: true,
-      text: await message('options_storage_ram_auto', [await size(1e9)])});
-    expect(await browser.execute(() => document.getElementById('storageramdiskdesc').textContent))
-        .toBe(await message('options_general_storage_ramdisk_hint', [await size(1e9)]));
+    expect(await picker('rambudget')).toMatchObject({disabled: false, value: '1000000000', values: steps,
+      text: await message('options_storage_ram_recommended', [await size(1e9)])});
+    expect(await ramDiskHint()).toBe(await message('options_general_storage_ramdisk_hint', [await size(1e9)]));
+    expect(await ramDesc()).toBe(await message('options_storage_ram_ramdisk_desc'));
 
-    await pickMode('ramonly');
-    await savedAs('bufferToDisk', false);
-    await savedAs('ramBudget', 1e9);
-    expect(await picker('rambudget')).toMatchObject({disabled: false, value: '1000000000',
-      values: ['512000000', '1000000000', '2000000000', '4000000000']});
     await pick('rambudget', '2000000000');
     await savedAs('ramBudget', 2e9);
+    await savedAs('bufferToDisk', true);
+    expect(await checkedMode()).toBe('ramdisk');
+    expect(await ramDiskHint()).toBe(await message('options_general_storage_ramdisk_hint', [await size(2e9)]));
+
+    // From one RAM mode to the other, the amount stays.
+    await pickMode('ramonly');
+    await savedAs('bufferToDisk', false);
+    await savedAs('ramBudget', 2e9);
+    expect(await picker('rambudget')).toMatchObject({disabled: false, value: '2000000000', values: steps});
+    expect(await ramDesc()).toBe(await message('options_storage_ram_ramonly_desc'));
+    await pick('rambudget', '4000000000');
+    await savedAs('ramBudget', 4e9);
 
     await pickMode('disk');
     await savedAs('ramBudget', 0);
     await savedAs('bufferToDisk', true);
     expect(await picker('rambudget')).toMatchObject({disabled: true, text: await message('options_storage_ram_unused')});
+    expect(await ramDesc()).toBe(await message('options_storage_ram_disk_desc'));
+    expect(await ramDiskHint()).toBe(await message('options_general_storage_ramdisk_hint', [await size(1e9)]));
 
-    // Back to RAM only: the automatic amount, not the 0 of disk only.
-    await pickMode('ramonly');
-    await savedAs('ramBudget', 1e9);
+    // Back from disk only: the recommended amount, not its 0.
     await pickMode('ramdisk');
+    await savedAs('ramBudget', 1e9);
     await savedAs('bufferToDisk', true);
-    expect(await checkedMode()).toBe('ramdisk');
+    expect((await picker('rambudget')).value).toBe('1000000000');
   });
 
-  it('takes an amount set by hand before as the automatic one', async function() {
+  it('shows an amount saved before at the nearest step of its mode', async function() {
     await browser.execute(() => localStorage.setItem('options', JSON.stringify({ramBudget: 20e9, bufferToDisk: true})));
     await reload();
     expect(await checkedMode()).toBe('ramdisk');
-    expect((await picker('rambudget')).text).toBe(await message('options_storage_ram_auto', [await size(1e9)]));
+    expect((await picker('rambudget')).value).toBe('4000000000');
     await browser.execute(() => localStorage.setItem('options', JSON.stringify({ramBudget: -1, bufferToDisk: true})));
     await reload();
     expect(await checkedMode()).toBe('ramonly');
     expect((await picker('rambudget')).value).toBe('4000000000');
+    // Saved since the migration and no step (as the e2e specs save one): listed as it is, not shown blank.
+    await browser.execute((version) => localStorage.setItem('options', JSON.stringify({ramBudget: 60e6, bufferToDisk: true,
+      storageVersion: version})), DefaultOptions.storageVersion);
+    await reload();
+    expect(await checkedMode()).toBe('ramdisk');
+    expect(await picker('rambudget')).toMatchObject({value: '60000000', text: await size(60e6),
+      values: ['60000000', '512000000', '1000000000', '2000000000', '4000000000']});
   });
 
   it('marks a changed setting, and puts its section back with the reset button', async function() {
