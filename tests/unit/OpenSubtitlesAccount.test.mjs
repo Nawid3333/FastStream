@@ -88,7 +88,7 @@ const loginAnswer = (extra = {}) => ({
   },
 });
 
-const signedIn = {username: 'someone', token: 'old.token', host: 'api.opensubtitles.com', allowedDownloads: 20, vip: false};
+const signedIn = {username: 'someone', token: 'old.token', host: 'api.opensubtitles.com'};
 
 beforeEach(() => {
   RequestUtils.request.mockReset();
@@ -111,7 +111,7 @@ describe('signing in', () => {
     expect(JSON.parse(sent.data)).toEqual({username: 'someone', password: PASSWORD});
     expect(sent.headers['Api-Key']).toBe(Account.OPENSUBTITLES_API_KEY);
     expect(sent.header_commands).toEqual([{operation: 'set', header: 'User-Agent', value: 'FastStream V1.3.82.0'}]);
-    const account = {username: 'someone', token: 'jwt.token.sig', host: 'api.opensubtitles.com', allowedDownloads: 20, vip: false};
+    const account = {username: 'someone', token: 'jwt.token.sig', host: 'api.opensubtitles.com'};
     expect(answer).toEqual({account});
     expect(local.data).toEqual({[Account.ACCOUNT_KEY]: account});
     expect(JSON.stringify(local.data)).not.toContain(PASSWORD);
@@ -148,11 +148,11 @@ describe('signing in', () => {
     expect(local.data[Account.ACCOUNT_KEY]).toMatchObject({username: 'other', token: 'new.token'});
   });
 
-  it('marks a VIP account and keeps no number it was not given', async () => {
+  it('keeps a VIP account\'s own host, and nothing else of the answer', async () => {
     const local = useStorage();
-    RequestUtils.request.mockResolvedValueOnce(loginAnswer({base_url: 'vip-api.opensubtitles.com', user: {vip: true}}));
+    RequestUtils.request.mockResolvedValueOnce(loginAnswer({base_url: 'vip-api.opensubtitles.com', user: {vip: true, allowed_downloads: 1000}}));
     await Account.signIn('someone', PASSWORD, '1');
-    expect(local.data[Account.ACCOUNT_KEY]).toMatchObject({host: 'vip-api.opensubtitles.com', vip: true, allowedDownloads: null});
+    expect(local.data[Account.ACCOUNT_KEY]).toEqual({username: 'someone', token: 'jwt.token.sig', host: 'vip-api.opensubtitles.com'});
   });
 
   it('sends nothing without the user\'s consent', async () => {
@@ -328,7 +328,7 @@ describe('staying signed in', () => {
     const local = useStorage();
     RequestUtils.request.mockResolvedValueOnce(loginAnswer());
     const answer = await Account.signIn('someone', PASSWORD, '1', true);
-    const account = {username: 'someone', token: 'jwt.token.sig', host: 'api.opensubtitles.com', allowedDownloads: 20, vip: false, password: PASSWORD};
+    const account = {username: 'someone', token: 'jwt.token.sig', host: 'api.opensubtitles.com', password: PASSWORD};
     expect(answer).toEqual({account});
     expect(local.data).toEqual({[Account.ACCOUNT_KEY]: account});
     expect(await Account.readAccount()).toEqual(account);

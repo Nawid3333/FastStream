@@ -12,7 +12,7 @@ import {DOMElements} from '../DOMElements.mjs';
 import {createPagesBar} from '../components/PagesBar.mjs';
 import {chooseTitles, describeSubtitle, titleQuery, titlesFromFeatures, titlesFromSubtitles} from './SubtitleSearchTitles.mjs';
 import {WebStorage} from '../../utils/WebStorage.mjs';
-import {OPENSUBTITLES_API_KEY, OPENSUBTITLES_HOST, apiBase, readAccount, sendSignedIn} from '../../utils/OpenSubtitlesAccount.mjs';
+import {apiRequest, readAccount, sendSignedIn, userAgent} from '../../utils/OpenSubtitlesAccount.mjs';
 
 /** @typedef {import('./SubtitleSearchTitles.mjs').TitleCandidate} TitleCandidate */
 
@@ -57,9 +57,6 @@ import {OPENSUBTITLES_API_KEY, OPENSUBTITLES_HOST, apiBase, readAccount, sendSig
  * @property {number} total_pages
  */
 
-const API_KEY = OPENSUBTITLES_API_KEY;
-const API = apiBase(OPENSUBTITLES_HOST);
-
 export const OpenSubtitlesSearchEvents = {
   TRACK_DOWNLOADED: 'trackDownloaded',
 };
@@ -86,27 +83,6 @@ function titleLabel(title) {
   const name = text !== text.toLowerCase() ? text : text.replace(/(^|[\s:(-])(\p{L}+)/gu, (match, before, word, offset) =>
     before + (offset > 0 && before !== ':' && small.has(word) ? word : word[0].toUpperCase() + word.slice(1)));
   return title.year ? `${name} (${title.year})` : name;
-}
-
-/**
- * Asks for a subtitle's download link (POST /download), on the account's quota when signed in.
- * @param {SubtitleItem} item
- * @param {?import('../../utils/OpenSubtitlesAccount.mjs').OpenSubtitlesAccount} account
- * @param {string} version - The extension's, for the User-Agent.
- * @return {Promise<import('../../utils/RequestUtils.mjs').RequestResult>}
- */
-function requestDownloadLink(item, account, version) {
-  /** @type {Object<string, string>} */
-  const headers = {'Api-Key': API_KEY, 'Content-Type': 'application/json'};
-  if (account) headers['Authorization'] = 'Bearer ' + account.token;
-  return RequestUtils.request({
-    type: 'POST',
-    url: account ? apiBase(account.host) + 'download' : API + 'download',
-    responseType: 'json',
-    headers,
-    header_commands: [{operation: 'set', header: 'User-Agent', value: 'FastStream V' + version}],
-    data: JSON.stringify({file_id: item.attributes.files[0].file_id, sub_format: 'webvtt'}),
-  });
 }
 
 /**
@@ -320,22 +296,7 @@ export class OpenSubtitlesSearch extends EventEmitter {
     Object.keys(query).sort().forEach((key) => {
       if (query[key] !== '' && query[key] !== undefined && query[key] !== null) sorted[key] = String(query[key]);
     });
-    const response = (await RequestUtils.request({
-      usePlusForSpaces: true,
-      responseType: 'json',
-      url: API + path,
-      query: sorted,
-      headers: {
-        'Api-Key': API_KEY,
-      },
-      header_commands: [
-        {
-          operation: 'set',
-          header: 'User-Agent',
-          value: 'FastStream V' + this.version,
-        },
-      ],
-    })).response;
+    const response = (await apiRequest(path, null, this.version, {query: sorted, usePlusForSpaces: true})).response;
     // An empty list is no error.
     const errors = /** @type {Array<string>} */ ([]).concat(response?.errors ?? []).filter(Boolean);
     if (errors.length) {
@@ -648,7 +609,10 @@ export class OpenSubtitlesSearch extends EventEmitter {
       if (!link) {
         // A sign-in that ended is renewed ("Stay signed in"), else this subtitle comes without it.
         const {result: answer, account, ended} = await sendSignedIn(await readAccount(), this.version,
-            (current) => requestDownloadLink(item, current, this.version));
+            (current) => apiRequest('download', current, this.version, {
+              method: 'POST',
+              data: JSON.stringify({file_id: item.attributes.files[0].file_id, sub_format: 'webvtt'}),
+            }));
         if (ended) AlertPolyfill.toast('info', Localize.getMessage('player_opensubtitles_expired'));
         /** @type {{link?: string, remaining?: number|null, reset_time?: string}} */
         const data = answer?.response ?? {};
@@ -678,14 +642,7 @@ export class OpenSubtitlesSearch extends EventEmitter {
       body = (await RequestUtils.request({
         url: link,
         responseType: 'arraybuffer',
-
-        header_commands: [
-          {
-            operation: 'set',
-            header: 'User-Agent',
-            value: 'FastStream V' + this.version,
-          },
-        ],
+        header_commands: userAgent(this.version),
       }));
 
       if (body.status < 200 || body.status >= 300) {

@@ -100,7 +100,7 @@ describe('the OpenSubtitles sign-in in the settings', () => {
     expect(JSON.parse(sent[0].body)).toEqual({username: 'e2e-user', password: PASSWORD});
     expect(sent[1]).toMatchObject({url: 'https://api.opensubtitles.com/api/v1/infos/user', auth: 'Bearer e2e.token'});
     const kept = await stored();
-    expect(kept[ACCOUNT_KEY]).toEqual({username: 'e2e-user', token: 'e2e.token', host: 'api.opensubtitles.com', allowedDownloads: 20, vip: false});
+    expect(kept[ACCOUNT_KEY]).toEqual({username: 'e2e-user', token: 'e2e.token', host: 'api.opensubtitles.com'});
     expect(JSON.stringify(kept)).not.toContain(PASSWORD);
   });
 
@@ -124,8 +124,7 @@ describe('the OpenSubtitles sign-in in the settings', () => {
       await message('options_opensubtitles_left', ['19', '20'])].join(' ');
     await browser.waitUntil(async () => (await browser.execute(() => document.getElementById('osstatus').textContent)) === expected,
         {timeout: 10000, timeoutMsg: 'not signed in, or "Stays signed in" not shown'});
-    expect((await stored())[ACCOUNT_KEY]).toEqual({username: 'e2e-user', token: 'e2e.token', host: 'api.opensubtitles.com',
-      allowedDownloads: 20, vip: false, password: PASSWORD});
+    expect((await stored())[ACCOUNT_KEY]).toEqual({username: 'e2e-user', token: 'e2e.token', host: 'api.opensubtitles.com', password: PASSWORD});
     expect(await browser.execute(() => document.getElementById('osremember').checked)).toBe(false);
 
     await (await browser.$('#ossignout')).click();

@@ -22,7 +22,7 @@ import {MpvSuggestion} from './MpvSuggestion.mjs';
 import {holdImportedNumbers, importedForMigration, settingsForExport} from './SettingsFile.mjs';
 import {CloudSettings} from './CloudSettings.mjs';
 import {OpenSubtitlesSignIn} from './OpenSubtitlesSignIn.mjs';
-import {canAskConsent} from '../utils/OpenSubtitlesAccount.mjs';
+import {canAskConsent, hasStorage} from '../utils/OpenSubtitlesAccount.mjs';
 import {heldRamAmount, RecommendedRamBudget, migrateStorage, optionsForStorageMode, StorageModes, storageModeOf} from './StorageMode.mjs';
 import {AheadSteps, BehindSteps, MaxSizeSteps, RamCustom, RamSteps, SpeedSteps, WholeVideo} from './SettingSteps.mjs';
 import {StoredNow} from './StoredNow.mjs';
@@ -158,7 +158,7 @@ const openSubtitlesSignIn = new OpenSubtitlesSignIn({
   openPageButton: /** @type {HTMLButtonElement} */ (document.getElementById('osopenpage')),
 }, {
   // The web build has no extension storage, and its player no OpenSubtitles search.
-  available: EnvUtils.isExtension() && !!chrome.storage?.local,
+  available: hasStorage(),
   // Framed in a player in a page, the page has no permissions API.
   canAsk: canAskConsent(),
   openSettings: () => EnvUtils.openOptionsPage(),
