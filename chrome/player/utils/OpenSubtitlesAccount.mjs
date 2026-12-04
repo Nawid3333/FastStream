@@ -2,12 +2,13 @@
 import {EnvUtils} from './EnvUtils.mjs';
 import {RequestUtils} from './RequestUtils.mjs';
 
-// The user's OpenSubtitles sign-in (docs/notes/player.md, "OpenSubtitles sign-in"). The password
-// goes to /login once and is never kept: only the token the answer gives is, in the extension's
-// storage.local, outside the settings (so never in the settings file or the cloud copy). Sending
-// either is Mozilla's "authenticationInfo": only with the user's consent, asked for when they sign
-// in (the optional data permission in build.mjs). A player framed in a page has no permissions
-// API: there the account being kept is the consent, as it is kept only while the consent stands
+// The user's OpenSubtitles sign-in (docs/notes/player.md, "OpenSubtitles sign-in"). The token
+// /login gives is kept in the extension's storage.local, outside the settings (so never in the
+// settings file or the cloud copy); it lasts 24 hours. The password is kept with it only when the
+// user ticks "Stay signed in", to sign in again when the token ends (renewSignIn). Sending either
+// is Mozilla's "authenticationInfo": only with the user's consent, asked for when they sign in
+// (the optional data permission in build.mjs). A player framed in a page has no permissions API:
+// there the account being kept is the consent, as it is kept only while the consent stands
 // (watchConsent, in the background).
 
 export const OPENSUBTITLES_API_KEY = 'jolY3ZCVYguxFxl8CkIKl52zpHJT2eTw';
@@ -25,6 +26,13 @@ const CONSENT = /** @type {any} */ ({data_collection: ['authenticationInfo']});
  * @property {string} host - The API host for this account's downloads.
  * @property {?number} allowedDownloads - A day's downloads, as /login said.
  * @property {boolean} vip
+ * @property {string} [password] - Only with "Stay signed in": signs in again when the token ends.
+ */
+
+/**
+ * @typedef {Object} Renewal
+ * @property {?OpenSubtitlesAccount} account - The account to use now; null: go without one.
+ * @property {boolean} ended - The sign-in is gone: the user signs in again.
  */
 
 /**
@@ -77,7 +85,8 @@ export function assignedHost(baseUrl) {
  */
 function isAccount(stored) {
   return !!stored && typeof stored === 'object' && typeof stored.username === 'string' &&
-    typeof stored.token === 'string' && stored.token !== '' && ASSIGNABLE_HOSTS.includes(stored.host);
+    typeof stored.token === 'string' && stored.token !== '' && ASSIGNABLE_HOSTS.includes(stored.host) &&
+    (stored.password === undefined || (typeof stored.password === 'string' && stored.password !== ''));
 }
 
 /** @return {boolean} Whether there is extension storage (not in the web build). */
@@ -177,16 +186,73 @@ export async function readAccount() {
 }
 
 /**
- * Signs in and keeps the token. The password is only sent, and only with the user's consent.
+ * Signs in and keeps the token, and with keep the password too. Only with the user's consent.
  * @param {string} username
  * @param {string} password
  * @param {string} version
+ * @param {boolean} [keep] - "Stay signed in".
  * @return {Promise<{account: OpenSubtitlesAccount}|{error: SignInError, reason?: ?string}>} reason:
  *     OpenSubtitles' own words for a refusal (refusalReason).
  */
-export async function signIn(username, password, version) {
+export async function signIn(username, password, version, keep = false) {
   if (!hasStorage()) return {error: 'down'};
   if (!canAskConsent() || (await consentGranted()) !== true) return {error: 'consent'};
+  const answer = await login(username, password, version, keep);
+  if ('account' in answer) await chrome.storage.local.set({[ACCOUNT_KEY]: answer.account});
+  return answer;
+}
+
+/** @type {?Promise<Renewal>} */
+let renewing = null;
+
+/**
+ * For an account whose token ended: signs in again with the password kept ("Stay signed in"),
+ * else forgets it. One at a time: OpenSubtitles takes one sign-in a second.
+ * @param {OpenSubtitlesAccount} account
+ * @param {string} version
+ * @return {Promise<Renewal>} No account and not ended: OpenSubtitles could not be asked now; the
+ *     account is kept, to try again next time.
+ */
+export function renewSignIn(account, version) {
+  renewing ??= renew(account, version).finally(() => {
+    renewing = null;
+  });
+  return renewing;
+}
+
+/**
+ * @param {OpenSubtitlesAccount} account
+ * @param {string} version
+ * @return {Promise<Renewal>}
+ */
+async function renew(account, version) {
+  if (!account.password || (await consentStands()) !== true) {
+    await forgetExpired(account.token);
+    return {account: null, ended: true};
+  }
+  const answer = await login(account.username, account.password, version, true);
+  const now = await storedAccount();
+  // Signed out, or signed in anew, meanwhile: that stands.
+  if (now?.token !== account.token) return {account: now, ended: false};
+  if ('account' in answer) {
+    await chrome.storage.local.set({[ACCOUNT_KEY]: answer.account});
+    return {account: answer.account, ended: false};
+  }
+  if (answer.error === 'busy' || answer.error === 'down') return {account: null, ended: false};
+  // The password was changed on OpenSubtitles' site: it goes with the sign-in.
+  await chrome.storage.local.remove(ACCOUNT_KEY);
+  return {account: null, ended: true};
+}
+
+/**
+ * POST /login. The password is only sent, and kept in the account only with keep.
+ * @param {string} username
+ * @param {string} password
+ * @param {string} version
+ * @param {boolean} keep
+ * @return {Promise<{account: OpenSubtitlesAccount}|{error: SignInError, reason?: ?string}>}
+ */
+async function login(username, password, version, keep) {
   const result = await RequestUtils.request({
     method: 'POST',
     url: apiBase(OPENSUBTITLES_HOST) + 'login',
@@ -214,7 +280,7 @@ export async function signIn(username, password, version) {
     allowedDownloads: Number.isFinite(allowed) ? allowed : null,
     vip: answer.user?.vip === true,
   };
-  await chrome.storage.local.set({[ACCOUNT_KEY]: account});
+  if (keep) account.password = password;
   return {account};
 }
 
@@ -245,36 +311,51 @@ export async function signOut(version) {
  * Forgets a sign-in OpenSubtitles no longer takes. Only that one: one made since is kept.
  * @param {string} token - The token that was refused.
  */
-export async function forgetExpired(token) {
+async function forgetExpired(token) {
   const account = await storedAccount();
   if (account?.token === token) await chrome.storage.local.remove(ACCOUNT_KEY);
+}
+
+/**
+ * Sends a request on the account; when OpenSubtitles answers 401 (the token ended, 24 hours after
+ * the sign-in), signs in again (renewSignIn) and sends it once more. The 401 decides, not the
+ * token's own date: a computer's clock can be off.
+ * @param {?OpenSubtitlesAccount} account - From readAccount (so with the user's consent).
+ * @param {string} version
+ * @param {(account: ?OpenSubtitlesAccount) => Promise<?import('./RequestUtils.mjs').RequestResult>} send
+ * @return {Promise<{result: ?import('./RequestUtils.mjs').RequestResult, account: ?OpenSubtitlesAccount,
+ *     ended: boolean}>} account: the one sent with last; ended: the sign-in is gone (renewSignIn).
+ */
+export async function sendSignedIn(account, version, send) {
+  const result = await send(account);
+  if (result?.status !== 401 || !account) return {result, account, ended: false};
+  const renewal = await renewSignIn(account, version);
+  return {result: await send(renewal.account), account: renewal.account, ended: renewal.ended};
 }
 
 /**
  * The account's downloads today, or that its sign-in expired.
  * @param {OpenSubtitlesAccount} account - From readAccount (so with the user's consent).
  * @param {string} version
- * @return {Promise<{remaining: number, allowed: number}|{expired: true}|null>} Null when it could
- *     not be read.
+ * @return {Promise<{remaining: number, allowed: number, account: OpenSubtitlesAccount}|{expired: true}|null>}
+ *     account: the one asked for, or the one signed in again. Null when it could not be read.
  */
 export async function downloadsLeft(account, version) {
-  const result = await RequestUtils.request({
-    url: apiBase(account.host) + 'infos/user',
-    responseType: 'json',
-    headers: {
-      'Api-Key': OPENSUBTITLES_API_KEY,
-      'Authorization': 'Bearer ' + account.token,
-      'Accept': 'application/json',
-    },
-    header_commands: userAgent(version),
-  });
-  if (result.status === 401) {
-    await forgetExpired(account.token);
-    return {expired: true};
-  }
-  const data = result.response?.data;
+  const {result, account: asked, ended} = await sendSignedIn(account, version, (current) => current ?
+    RequestUtils.request({
+      url: apiBase(current.host) + 'infos/user',
+      responseType: 'json',
+      headers: {
+        'Api-Key': OPENSUBTITLES_API_KEY,
+        'Authorization': 'Bearer ' + current.token,
+        'Accept': 'application/json',
+      },
+      header_commands: userAgent(version),
+    }) : Promise.resolve(null));
+  if (ended) return {expired: true};
+  const data = result?.response?.data;
   const remaining = Number(data?.remaining_downloads);
   const allowed = Number(data?.allowed_downloads);
-  if (result.status !== 200 || !Number.isFinite(remaining) || !Number.isFinite(allowed)) return null;
-  return {remaining, allowed};
+  if (!asked || result?.status !== 200 || !Number.isFinite(remaining) || !Number.isFinite(allowed)) return null;
+  return {remaining, allowed, account: asked};
 }

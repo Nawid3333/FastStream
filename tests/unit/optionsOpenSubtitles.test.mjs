@@ -5,7 +5,7 @@ import {loadPage} from './helpers/fakeDom.mjs';
 
 // The settings' OpenSubtitles account row (OpenSubtitlesSignIn.mjs) on the options page's own
 // elements: the user's consent is asked in the click itself; the password leaves the field when
-// it is sent and is never stored; signed in, the row says who and the downloads left; a sign-in
+// it is sent and is stored only with "Stay signed in"; signed in, the row says who and the downloads left; a sign-in
 // found expired, or ended, shows the form again.
 
 vi.mock('../../chrome/player/utils/RequestUtils.mjs', () => ({RequestUtils: {request: vi.fn()}}));
@@ -71,7 +71,7 @@ async function openRow(stored = null, {framed = false} = {}) {
   const openSettings = vi.fn();
   const byId = (id) => doc.getElementById(id);
   const row = new OpenSubtitlesSignIn({
-    box: byId('osaccount'), form: byId('ossignin'), username: byId('osusername'), password: byId('ospassword'),
+    box: byId('osaccount'), form: byId('ossignin'), username: byId('osusername'), password: byId('ospassword'), remember: byId('osremember'),
     signInButton: byId('ossigninbutton'), signedIn: byId('ossignedin'), status: byId('osstatus'),
     signOutButton: byId('ossignout'), result: byId('osresult'), elsewhere: byId('oselsewhere'),
     openPageButton: byId('osopenpage'),
@@ -83,9 +83,10 @@ async function openRow(stored = null, {framed = false} = {}) {
     signedOut: () => byId('ossignedin').hidden && !byId('ossignin').hidden,
     status: () => byId('osstatus').textContent,
     result: () => byId('osresult').textContent,
-    signIn: async (username, password) => {
+    signIn: async (username, password, keep = false) => {
       byId('osusername').value = username;
       byId('ospassword').value = password;
+      byId('osremember').checked = keep;
       const event = byId('ossignin').fire('submit');
       // The consent is asked in the user's action, before anything is awaited.
       event.askedAtOnce = permissions.request.mock.calls.length > 0;
@@ -166,6 +167,39 @@ describe('the OpenSubtitles account row', () => {
     await page.signIn('someone', '');
     expect(RequestUtils.request).not.toHaveBeenCalled();
     expect(page.permissions.request).not.toHaveBeenCalled();
+  });
+
+  it('keeps the password only with "Stay signed in", off by default, and says so', async () => {
+    const page = await openRow();
+    expect(page.byId('osremember').checked).toBe(false);
+    RequestUtils.request.mockResolvedValueOnce({status: 200, response: {token: 'jwt.token', base_url: 'api.opensubtitles.com', user: {allowed_downloads: 20, vip: false}}});
+    RequestUtils.request.mockResolvedValueOnce({status: 200, response: {data: {allowed_downloads: 20, remaining_downloads: 17}}});
+
+    await page.signIn('someone', PASSWORD, true);
+
+    expect(page.data[ACCOUNT_KEY]).toEqual({...account, password: PASSWORD});
+    expect(page.byId('ospassword').value).toBe('');
+    expect(page.byId('osremember').checked).toBe(false);
+    expect(page.status()).toBe([message('options_opensubtitles_signedin', ['someone']), message('options_opensubtitles_staying'),
+      message('options_opensubtitles_left', ['17', '20'])].join(' '));
+  });
+
+  it('signs in again when the page finds the sign-in ended, with the password kept', async () => {
+    const page = await openRow({...account, password: PASSWORD});
+    RequestUtils.request.mockResolvedValueOnce({status: 401, response: {errors: ['Invalid token'], status: 401}});
+    RequestUtils.request.mockResolvedValueOnce({status: 200, response: {token: 'fresh.token', base_url: 'api.opensubtitles.com', user: {allowed_downloads: 20, vip: false}}});
+    RequestUtils.request.mockResolvedValueOnce({status: 200, response: {data: {allowed_downloads: 20, remaining_downloads: 20}}});
+
+    await page.row.pageSeen();
+    await settle();
+
+    expect(sentTo(1).url).toBe('https://api.opensubtitles.com/api/v1/login');
+    expect(sentTo(2).headers.Authorization).toBe('Bearer fresh.token');
+    expect(page.data[ACCOUNT_KEY].token).toBe('fresh.token');
+    expect(page.signedIn()).toBe(true);
+    expect(page.status()).toBe([message('options_opensubtitles_signedin', ['someone']), message('options_opensubtitles_staying'),
+      message('options_opensubtitles_left', ['20', '20'])].join(' '));
+    expect(page.result()).toBe('');
   });
 
   it('shows the account kept, and its downloads left once the page is seen', async () => {

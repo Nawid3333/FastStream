@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "トラックを一つずつ順番に切り替え、最後の後はオフになります。オフの場合: 字幕のオン/オフを切り替えます。"
     },
+    "options_opensubtitles_remember": {
+        "message": "サインインしたままにする（このコンピューターにパスワードを保存します）"
+    },
+    "options_opensubtitles_staying": {
+        "message": "サインインしたままです。"
+    },
     "options_opensubtitles_elsewhere": {
         "message": "サインインとサインアウトは FastStream の設定ページで行ってください。そこで Firefox が許可を求めます。"
     },
@@ -1017,7 +1023,7 @@
         "message": "OpenSubtitles.com アカウント"
     },
     "options_opensubtitles_account_desc": {
-        "message": "字幕検索から 1 日にダウンロードできる字幕を増やすには: OpenSubtitles はアカウントなしで 5 回、無料アカウントでそれ以上、VIP で 1000 回まで許可します。opensubtitles.com のアカウントが必要です。古い opensubtitles.org で作成したアカウントはここでは機能しない場合があります。パスワードは OpenSubtitles に一度だけ送信され、保存されません。FastStream は OpenSubtitles から返されるサインイン情報だけをこのコンピューターに保存し、設定のエクスポートやクラウドのコピーには決して含めません。"
+        "message": "字幕検索から 1 日にダウンロードできる字幕を増やすには: OpenSubtitles はアカウントなしで 5 回、無料アカウントでそれ以上、VIP で 1000 回まで許可します。opensubtitles.com のアカウントが必要です。古い opensubtitles.org で作成したアカウントはここでは機能しない場合があります。OpenSubtitles は 24 時間後にサインインを終了します。パスワードは OpenSubtitles に送信され、保存されません。FastStream は OpenSubtitles から返されるサインイン情報だけをこのコンピューターに保存するため、サインインが終了したら再度サインインします。「サインインしたままにする」をオンにすると、FastStream はパスワードもこのコンピューターに保存し、自動的に再度サインインします。サインイン情報もパスワードも、設定のエクスポートやクラウドのコピーには決して含まれません。"
     },
     "options_opensubtitles_username": {
         "message": "ユーザー名（メールアドレスではありません）"

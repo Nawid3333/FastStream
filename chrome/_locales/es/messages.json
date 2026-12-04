@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Una pista tras otra, y luego se desactivan. Sin marcar: la tecla activa y desactiva los subtítulos."
     },
+    "options_opensubtitles_remember": {
+        "message": "Mantener la sesión iniciada (guarda tu contraseña en este ordenador)"
+    },
+    "options_opensubtitles_staying": {
+        "message": "La sesión permanece iniciada."
+    },
     "options_opensubtitles_elsewhere": {
         "message": "Inicia sesión y cierra sesión en la página de configuración de FastStream, donde Firefox puede pedirte permiso."
     },
@@ -1017,7 +1023,7 @@
         "message": "Cuenta de OpenSubtitles.com"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Para más descargas de subtítulos al día desde la búsqueda de subtítulos: OpenSubtitles permite 5 sin cuenta, más con una cuenta gratuita y 1000 con VIP. Se necesita una cuenta en opensubtitles.com; una creada en el antiguo opensubtitles.org puede que no funcione aquí. Tu contraseña se envía una vez a OpenSubtitles y no se guarda: FastStream solo conserva el inicio de sesión que OpenSubtitles devuelve, en este ordenador, y nunca lo incluye en una exportación de configuraciones ni en la copia en la nube."
+        "message": "Para más descargas de subtítulos al día desde la búsqueda de subtítulos: OpenSubtitles permite 5 sin cuenta, más con una cuenta gratuita y 1000 con VIP. Se necesita una cuenta en opensubtitles.com; una creada en el antiguo opensubtitles.org puede que no funcione aquí. OpenSubtitles finaliza el inicio de sesión después de 24 horas. Tu contraseña se envía a OpenSubtitles y no se guarda: FastStream solo conserva el inicio de sesión que OpenSubtitles devuelve, en este ordenador, para que vuelvas a iniciar sesión cuando termine. Con «Mantener la sesión iniciada», FastStream también guarda tu contraseña en este ordenador e inicia sesión de nuevo por sí solo. Ni el inicio de sesión ni la contraseña se incluyen nunca en una exportación de configuraciones ni en la copia en la nube."
     },
     "options_opensubtitles_username": {
         "message": "Nombre de usuario (no tu correo electrónico)"

@@ -148,6 +148,7 @@ const openSubtitlesSignIn = new OpenSubtitlesSignIn({
   form: /** @type {HTMLFormElement} */ (document.getElementById('ossignin')),
   username: /** @type {HTMLInputElement} */ (document.getElementById('osusername')),
   password: /** @type {HTMLInputElement} */ (document.getElementById('ospassword')),
+  remember: /** @type {HTMLInputElement} */ (document.getElementById('osremember')),
   signInButton: /** @type {HTMLButtonElement} */ (document.getElementById('ossigninbutton')),
   signedIn: /** @type {HTMLElement} */ (document.getElementById('ossignedin')),
   status: /** @type {HTMLElement} */ (document.getElementById('osstatus')),

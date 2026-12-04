@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Parçaları birer birer geçer, en sonda altyazıyı kapatır. İşaretsiz: tuş altyazıyı açar ve kapatır."
     },
+    "options_opensubtitles_remember": {
+        "message": "Oturum açık kalsın (parolanızı bu bilgisayarda tutar)"
+    },
+    "options_opensubtitles_staying": {
+        "message": "Oturum açık kalır."
+    },
     "options_opensubtitles_elsewhere": {
         "message": "FastStream ayarlar sayfasında giriş yap ve çıkış yap; Firefox iznini burada isteyebilir."
     },
@@ -1017,7 +1023,7 @@
         "message": "OpenSubtitles.com hesabı"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Altyazı aramasından günde daha fazla altyazı indirmek için: OpenSubtitles hesapsız 5, ücretsiz hesapla daha fazla ve VIP ile 1000 indirmeye izin verir. opensubtitles.com üzerinde bir hesap gerekir; eski opensubtitles.org üzerinde oluşturulan bir hesap burada çalışmayabilir. Parolanız OpenSubtitles'a bir kez gönderilir ve saklanmaz: FastStream yalnızca OpenSubtitles'ın geri verdiği oturum açma bilgisini bu bilgisayarda tutar ve bunu hiçbir zaman ayar dışa aktarımına veya bulut kopyasına koymaz."
+        "message": "Altyazı aramasından günde daha fazla altyazı indirmek için: OpenSubtitles hesapsız 5, ücretsiz hesapla daha fazla ve VIP ile 1000 indirmeye izin verir. opensubtitles.com üzerinde bir hesap gerekir; eski opensubtitles.org üzerinde oluşturulan bir hesap burada çalışmayabilir. OpenSubtitles 24 saat sonra oturum açmayı sonlandırır. Parolanız OpenSubtitles'a gönderilir ve saklanmaz: FastStream yalnızca OpenSubtitles'ın geri verdiği oturum açma bilgisini bu bilgisayarda tutar, böylece oturum sona erdiğinde yeniden oturum açarsınız. “Oturum açık kalsın” seçeneğiyle FastStream parolanızı da bu bilgisayarda tutar ve kendiliğinden yeniden oturum açar. Ne oturum açma bilgisi ne de parola hiçbir zaman ayar dışa aktarımına veya bulut kopyasına konur."
     },
     "options_opensubtitles_username": {
         "message": "Kullanıcı adı (e-postanız değil)"

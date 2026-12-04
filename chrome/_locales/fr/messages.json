@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Une piste après l'autre, puis désactivées. Décoché : la touche active et désactive les sous-titres."
     },
+    "options_opensubtitles_remember": {
+        "message": "Rester connecté (garde votre mot de passe sur cet ordinateur)"
+    },
+    "options_opensubtitles_staying": {
+        "message": "Vous restez connecté."
+    },
     "options_opensubtitles_elsewhere": {
         "message": "Connectez-vous et déconnectez-vous sur la page des paramètres de FastStream, où Firefox peut vous demander l’autorisation."
     },
@@ -1017,7 +1023,7 @@
         "message": "Compte OpenSubtitles.com"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Pour plus de téléchargements de sous-titres par jour depuis la recherche de sous-titres : OpenSubtitles en autorise 5 sans compte, plus avec un compte gratuit et 1000 avec VIP. Il faut un compte sur opensubtitles.com ; un compte créé sur l'ancien opensubtitles.org peut ne pas fonctionner ici. Votre mot de passe est envoyé une seule fois à OpenSubtitles et n'est pas conservé : FastStream conserve uniquement la connexion renvoyée par OpenSubtitles, sur cet ordinateur, et ne l'inclut jamais dans un export des paramètres ni dans la copie cloud."
+        "message": "Pour plus de téléchargements de sous-titres par jour depuis la recherche de sous-titres : OpenSubtitles en autorise 5 sans compte, plus avec un compte gratuit et 1000 avec VIP. Il faut un compte sur opensubtitles.com ; un compte créé sur l'ancien opensubtitles.org peut ne pas fonctionner ici. OpenSubtitles met fin à une connexion après 24 heures. Votre mot de passe est envoyé à OpenSubtitles et n'est pas conservé : FastStream conserve uniquement la connexion renvoyée par OpenSubtitles, sur cet ordinateur, pour que vous vous reconnectiez lorsqu'elle prend fin. Avec « Rester connecté », FastStream garde aussi votre mot de passe sur cet ordinateur et se reconnecte de lui-même. Ni la connexion ni le mot de passe ne sont jamais inclus dans un export des paramètres ni dans la copie cloud."
     },
     "options_opensubtitles_username": {
         "message": "Nom d'utilisateur (pas votre e-mail)"

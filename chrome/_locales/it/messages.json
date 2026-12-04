@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Una traccia dopo l'altra, poi li disattiva. Non selezionato: il tasto attiva e disattiva i sottotitoli."
     },
+    "options_opensubtitles_remember": {
+        "message": "Rimani connesso (mantiene la password su questo computer)"
+    },
+    "options_opensubtitles_staying": {
+        "message": "Rimane connesso."
+    },
     "options_opensubtitles_elsewhere": {
         "message": "Accedi ed esci dall'account nella pagina delle impostazioni di FastStream, dove Firefox può chiederti il permesso."
     },
@@ -1017,7 +1023,7 @@
         "message": "Account OpenSubtitles.com"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Per più download di sottotitoli al giorno dalla ricerca dei sottotitoli: OpenSubtitles ne consente 5 senza account, di più con un account gratuito e 1000 con VIP. Serve un account su opensubtitles.com; uno creato sul vecchio opensubtitles.org potrebbe non funzionare qui. La password viene inviata una sola volta a OpenSubtitles e non viene conservata: FastStream conserva solo l'accesso restituito da OpenSubtitles, su questo computer, e non lo inserisce mai in un'esportazione delle impostazioni né nella copia nel cloud."
+        "message": "Per più download di sottotitoli al giorno dalla ricerca dei sottotitoli: OpenSubtitles ne consente 5 senza account, di più con un account gratuito e 1000 con VIP. Serve un account su opensubtitles.com; uno creato sul vecchio opensubtitles.org potrebbe non funzionare qui. OpenSubtitles termina un accesso dopo 24 ore. La password viene inviata a OpenSubtitles e non viene conservata: FastStream conserva solo l'accesso restituito da OpenSubtitles, su questo computer, così puoi accedere di nuovo quando termina. Con «Rimani connesso», FastStream conserva anche la password su questo computer e accede di nuovo da solo. Né l'accesso né la password vengono mai inseriti in un'esportazione delle impostazioni né nella copia nel cloud."
     },
     "options_opensubtitles_username": {
         "message": "Nome utente (non la tua e-mail)"

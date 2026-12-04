@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Eén spoor na het andere, daarna uit. Uitgevinkt: de toets zet ondertiteling aan en uit."
     },
+    "options_opensubtitles_remember": {
+        "message": "Aangemeld blijven (bewaart je wachtwoord op deze computer)"
+    },
+    "options_opensubtitles_staying": {
+        "message": "Blijft aangemeld."
+    },
     "options_opensubtitles_elsewhere": {
         "message": "Log in en uit op de instellingenpagina van FastStream, waar Firefox je om toestemming kan vragen."
     },
@@ -1017,7 +1023,7 @@
         "message": "OpenSubtitles.com-account"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Voor meer ondertiteldownloads per dag uit de ondertitelzoekopdracht: OpenSubtitles staat 5 toe zonder account, meer met een gratis account en 1000 met VIP. Je hebt een account op opensubtitles.com nodig; een account dat op het oudere opensubtitles.org is gemaakt, werkt hier mogelijk niet. Je wachtwoord wordt één keer naar OpenSubtitles gestuurd en niet bewaard: FastStream bewaart alleen de aanmelding die OpenSubtitles teruggeeft, op deze computer, en zet die nooit in een export van instellingen of de cloudkopie."
+        "message": "Voor meer ondertiteldownloads per dag uit de ondertitelzoekopdracht: OpenSubtitles staat 5 toe zonder account, meer met een gratis account en 1000 met VIP. Je hebt een account op opensubtitles.com nodig; een account dat op het oudere opensubtitles.org is gemaakt, werkt hier mogelijk niet. OpenSubtitles beëindigt een aanmelding na 24 uur. Je wachtwoord wordt naar OpenSubtitles gestuurd en niet bewaard: FastStream bewaart alleen de aanmelding die OpenSubtitles teruggeeft, op deze computer, zodat je je opnieuw aanmeldt wanneer die eindigt. Met ‘Aangemeld blijven’ bewaart FastStream ook je wachtwoord op deze computer en meldt zichzelf opnieuw aan. Geen van beide komt ooit in een export van instellingen of de cloudkopie."
     },
     "options_opensubtitles_username": {
         "message": "Gebruikersnaam (niet je e-mailadres)"

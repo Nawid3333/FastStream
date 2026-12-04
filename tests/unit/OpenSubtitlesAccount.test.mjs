@@ -1,10 +1,11 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-// The OpenSubtitles sign-in (OpenSubtitlesAccount.mjs): the password goes to /login and is never
-// kept, only the token the answer gives, and only on a host fixed in the code; nothing of it is
-// sent without the user's consent (Mozilla's authenticationInfo data permission). The answers'
-// shapes are the API's, as it answered on 2026-12-04: a wrong password 401, an e-mail address
-// in place of the username 400, a second sign-in within a second 429, a dead token 401.
+// The OpenSubtitles sign-in (OpenSubtitlesAccount.mjs): the password goes to /login and is kept
+// only with "Stay signed in", to sign in again when the token ends; the token is used only on a
+// host fixed in the code; nothing of it is sent without the user's consent (Mozilla's
+// authenticationInfo data permission). The answers' shapes are the API's, as it answered on
+// 2026-12-04: a wrong password 401, an e-mail address in place of the username 400, a second
+// sign-in within a second 429, a dead token (24 hours after the sign-in) 401.
 
 vi.mock('../../chrome/player/utils/RequestUtils.mjs', () => ({RequestUtils: {request: vi.fn()}}));
 
@@ -320,13 +321,119 @@ describe('signing out', () => {
   });
 });
 
-describe('an expired sign-in', () => {
-  it('is forgotten, but not a newer one', async () => {
+describe('staying signed in', () => {
+  const kept = {...signedIn, password: PASSWORD};
+
+  it('keeps the password with the token only when asked', async () => {
+    const local = useStorage();
+    RequestUtils.request.mockResolvedValueOnce(loginAnswer());
+    const answer = await Account.signIn('someone', PASSWORD, '1', true);
+    const account = {username: 'someone', token: 'jwt.token.sig', host: 'api.opensubtitles.com', allowedDownloads: 20, vip: false, password: PASSWORD};
+    expect(answer).toEqual({account});
+    expect(local.data).toEqual({[Account.ACCOUNT_KEY]: account});
+    expect(await Account.readAccount()).toEqual(account);
+  });
+
+  it('signs in again with the password kept, and keeps it', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: kept});
+    const fresh = 'fresh.token';
+    RequestUtils.request.mockResolvedValueOnce(loginAnswer({token: fresh}));
+    const renewed = {...kept, token: fresh};
+    expect(await Account.renewSignIn(kept, '1')).toEqual({account: renewed, ended: false});
+    const sent = RequestUtils.request.mock.calls[0][0];
+    expect(sent.url).toBe('https://api.opensubtitles.com/api/v1/login');
+    expect(JSON.parse(sent.data)).toEqual({username: 'someone', password: PASSWORD});
+    expect(local.data).toEqual({[Account.ACCOUNT_KEY]: renewed});
+  });
+
+  it('forgets a sign-in without a password, but not a newer one, and sends nothing', async () => {
     const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
-    await Account.forgetExpired('older.token');
+    expect(await Account.renewSignIn({...signedIn, token: 'older.token'}, '1')).toEqual({account: null, ended: true});
     expect(local.data[Account.ACCOUNT_KEY]).toEqual(signedIn);
-    await Account.forgetExpired('old.token');
+    expect(await Account.renewSignIn(signedIn, '1')).toEqual({account: null, ended: true});
     expect(local.data).toEqual({});
+    expect(RequestUtils.request).not.toHaveBeenCalled();
+  });
+
+  it('forgets the password when OpenSubtitles refuses it', async () => {
+    for (const status of [401, 403, 400]) {
+      const local = useStorage({[Account.ACCOUNT_KEY]: kept});
+      RequestUtils.request.mockResolvedValueOnce({status, response: {message: 'Error, invalid username/password'}});
+      expect(await Account.renewSignIn(kept, '1'), String(status)).toEqual({account: null, ended: true});
+      expect(local.data).toEqual({});
+    }
+  });
+
+  it('keeps it to try again when OpenSubtitles cannot be asked now', async () => {
+    for (const result of [{status: 429, response: {}}, {status: 0, response: null}, {status: 502, response: null}]) {
+      const local = useStorage({[Account.ACCOUNT_KEY]: kept});
+      RequestUtils.request.mockResolvedValueOnce(result);
+      expect(await Account.renewSignIn(kept, '1'), JSON.stringify(result)).toEqual({account: null, ended: false});
+      expect(local.data).toEqual({[Account.ACCOUNT_KEY]: kept});
+    }
+  });
+
+  it('does not bring back an account signed out, or replace one signed in, meanwhile', async () => {
+    const newer = {...signedIn, token: 'newer.token'};
+    for (const meanwhile of [undefined, newer]) {
+      const local = useStorage({[Account.ACCOUNT_KEY]: kept});
+      RequestUtils.request.mockImplementationOnce(async () => {
+        if (meanwhile) local.data[Account.ACCOUNT_KEY] = meanwhile;
+        else delete local.data[Account.ACCOUNT_KEY];
+        return loginAnswer({token: 'fresh.token'});
+      });
+      expect(await Account.renewSignIn(kept, '1')).toEqual({account: meanwhile ?? null, ended: false});
+      expect(local.data[Account.ACCOUNT_KEY]).toEqual(meanwhile);
+    }
+  });
+
+  it('signs in once for requests at the same time', async () => {
+    useStorage({[Account.ACCOUNT_KEY]: kept});
+    RequestUtils.request.mockResolvedValueOnce(loginAnswer({token: 'fresh.token'}));
+    const [first, second] = await Promise.all([Account.renewSignIn(kept, '1'), Account.renewSignIn(kept, '1')]);
+    expect(RequestUtils.request).toHaveBeenCalledTimes(1);
+    expect(second).toEqual(first);
+    expect(first.account.token).toBe('fresh.token');
+  });
+
+  it('sends the password only while the consent stands, and without a permissions API', async () => {
+    const withdrawn = useStorage({[Account.ACCOUNT_KEY]: kept}, {consent: false});
+    expect(await Account.renewSignIn(kept, '1')).toEqual({account: null, ended: true});
+    expect(withdrawn.data).toEqual({});
+    expect(RequestUtils.request).not.toHaveBeenCalled();
+
+    useStorage({[Account.ACCOUNT_KEY]: kept}, {framed: true});
+    RequestUtils.request.mockResolvedValueOnce(loginAnswer({token: 'fresh.token'}));
+    expect((await Account.renewSignIn(kept, '1')).account.token).toBe('fresh.token');
+  });
+});
+
+describe('a request on the account', () => {
+  const kept = {...signedIn, password: PASSWORD};
+  const ok = {status: 200, response: {}};
+
+  it('signs in again and sends once more after a 401', async () => {
+    useStorage({[Account.ACCOUNT_KEY]: kept});
+    RequestUtils.request.mockResolvedValueOnce(loginAnswer({token: 'fresh.token'}));
+    const send = vi.fn().mockResolvedValueOnce({status: 401, response: {}}).mockResolvedValueOnce(ok);
+    const sent = await Account.sendSignedIn(kept, '1', send);
+    expect(send.mock.calls.map(([account]) => account.token)).toEqual(['old.token', 'fresh.token']);
+    expect(sent.result).toBe(ok);
+  });
+
+  it('goes without the account when it cannot stay signed in, and says it ended', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    const send = vi.fn().mockResolvedValueOnce({status: 401, response: {}}).mockResolvedValueOnce(ok);
+    expect(await Account.sendSignedIn(signedIn, '1', send)).toEqual({result: ok, account: null, ended: true});
+    expect(send.mock.calls.map(([account]) => account)).toEqual([signedIn, null]);
+    expect(local.data).toEqual({});
+  });
+
+  it('sends once without an account, a 401 or not', async () => {
+    useStorage();
+    const send = vi.fn(async () => ({status: 401, response: {}}));
+    expect(await Account.sendSignedIn(null, '1', send)).toEqual({result: {status: 401, response: {}}, account: null, ended: false});
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -334,7 +441,7 @@ describe('the downloads left', () => {
   it('are read with the token', async () => {
     useStorage({[Account.ACCOUNT_KEY]: signedIn});
     RequestUtils.request.mockResolvedValueOnce({status: 200, response: {data: {allowed_downloads: 20, remaining_downloads: 17, vip: false}}});
-    expect(await Account.downloadsLeft(signedIn, '1')).toEqual({remaining: 17, allowed: 20});
+    expect(await Account.downloadsLeft(signedIn, '1')).toEqual({remaining: 17, allowed: 20, account: signedIn});
     const sent = RequestUtils.request.mock.calls[0][0];
     expect(sent.url).toBe('https://api.opensubtitles.com/api/v1/infos/user');
     expect(sent.headers.Authorization).toBe('Bearer old.token');
@@ -345,6 +452,16 @@ describe('the downloads left', () => {
     RequestUtils.request.mockResolvedValueOnce({status: 401, response: {errors: ['Invalid token'], status: 401}});
     expect(await Account.downloadsLeft(signedIn, '1')).toEqual({expired: true});
     expect(local.data).toEqual({});
+  });
+
+  it('are read on a sign-in made again, when the password is kept', async () => {
+    const kept = {...signedIn, password: PASSWORD};
+    useStorage({[Account.ACCOUNT_KEY]: kept});
+    RequestUtils.request.mockResolvedValueOnce({status: 401, response: {errors: ['Invalid token'], status: 401}});
+    RequestUtils.request.mockResolvedValueOnce(loginAnswer({token: 'fresh.token'}));
+    RequestUtils.request.mockResolvedValueOnce({status: 200, response: {data: {allowed_downloads: 20, remaining_downloads: 19}}});
+    expect(await Account.downloadsLeft(kept, '1')).toEqual({remaining: 19, allowed: 20, account: {...kept, token: 'fresh.token'}});
+    expect(RequestUtils.request.mock.calls[2][0].headers.Authorization).toBe('Bearer fresh.token');
   });
 
   it('are unknown for any other answer', async () => {

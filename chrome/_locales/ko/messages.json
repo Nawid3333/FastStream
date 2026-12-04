@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "트랙을 하나씩 전환하고 마지막 다음에는 끕니다. 선택을 해제하면 이 키로 자막을 켜고 끕니다."
     },
+    "options_opensubtitles_remember": {
+        "message": "로그인 상태 유지 (이 컴퓨터에 비밀번호를 보관합니다)"
+    },
+    "options_opensubtitles_staying": {
+        "message": "로그인 상태가 유지됩니다."
+    },
     "options_opensubtitles_elsewhere": {
         "message": "FastStream 설정 페이지에서 로그인 및 로그아웃하세요. Firefox가 권한을 요청할 수 있는 페이지입니다."
     },
@@ -1017,7 +1023,7 @@
         "message": "OpenSubtitles.com 계정"
     },
     "options_opensubtitles_account_desc": {
-        "message": "자막 검색에서 하루에 더 많은 자막을 다운로드하려면: OpenSubtitles는 계정 없이 5회, 무료 계정으로 더 많이, VIP로 1000회까지 허용합니다. opensubtitles.com 계정이 필요합니다. 이전 opensubtitles.org에서 만든 계정은 여기서 작동하지 않을 수 있습니다. 비밀번호는 OpenSubtitles로 한 번만 전송되며 저장되지 않습니다. FastStream은 OpenSubtitles가 반환한 로그인 정보만 이 컴퓨터에 보관하고, 설정 내보내기나 클라우드 사본에 절대 넣지 않습니다."
+        "message": "자막 검색에서 하루에 더 많은 자막을 다운로드하려면: OpenSubtitles는 계정 없이 5회, 무료 계정으로 더 많이, VIP로 1000회까지 허용합니다. opensubtitles.com 계정이 필요합니다. 이전 opensubtitles.org에서 만든 계정은 여기서 작동하지 않을 수 있습니다. OpenSubtitles는 24시간 후에 로그인을 종료합니다. 비밀번호는 OpenSubtitles로 전송되며 저장되지 않습니다. FastStream은 OpenSubtitles가 반환한 로그인 정보만 이 컴퓨터에 보관하므로 로그인이 끝나면 다시 로그인합니다. “로그인 상태 유지”를 선택하면 FastStream은 비밀번호도 이 컴퓨터에 보관하고 자동으로 다시 로그인합니다. 로그인 정보와 비밀번호 모두 설정 내보내기나 클라우드 사본에 절대 들어가지 않습니다."
     },
     "options_opensubtitles_username": {
         "message": "사용자 이름(이메일 아님)"

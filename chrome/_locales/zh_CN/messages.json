@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "依次切换各条轨道，最后关闭字幕。未勾选：按键只负责开启和关闭字幕。"
     },
+    "options_opensubtitles_remember": {
+        "message": "保持登录状态（在这台电脑上保存您的密码）"
+    },
+    "options_opensubtitles_staying": {
+        "message": "保持登录状态。"
+    },
     "options_opensubtitles_elsewhere": {
         "message": "在 FastStream 的设置页面登录和退出登录，Firefox 可在那里请求您的许可。"
     },
@@ -1017,7 +1023,7 @@
         "message": "OpenSubtitles.com 账户"
     },
     "options_opensubtitles_account_desc": {
-        "message": "为了从字幕搜索中每天下载更多字幕：OpenSubtitles 无账户时允许 5 次，免费账户更多，VIP 为 1000 次。需要 opensubtitles.com 上的账户；在较旧的 opensubtitles.org 上创建的账户可能无法在这里使用。您的密码只会发送给 OpenSubtitles 一次且不会被保存：FastStream 只保留 OpenSubtitles 返回的登录凭据，保存在这台电脑上，绝不会将其放入设置导出或云端副本。"
+        "message": "为了从字幕搜索中每天下载更多字幕：OpenSubtitles 无账户时允许 5 次，免费账户更多，VIP 为 1000 次。需要 opensubtitles.com 上的账户；在较旧的 opensubtitles.org 上创建的账户可能无法在这里使用。OpenSubtitles 会在 24 小时后终止登录。您的密码会发送给 OpenSubtitles 且不会被保存：FastStream 只保留 OpenSubtitles 返回的登录凭据，保存在这台电脑上，因此登录结束后您需要重新登录。勾选“保持登录状态”后，FastStream 还会在这台电脑上保存您的密码，并自动重新登录。登录凭据和密码都绝不会放入设置导出或云端副本。"
     },
     "options_opensubtitles_username": {
         "message": "用户名（不是您的电子邮箱）"

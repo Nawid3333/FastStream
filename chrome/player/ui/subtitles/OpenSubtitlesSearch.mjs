@@ -12,7 +12,7 @@ import {DOMElements} from '../DOMElements.mjs';
 import {createPagesBar} from '../components/PagesBar.mjs';
 import {chooseTitles, describeSubtitle, titleQuery, titlesFromFeatures, titlesFromSubtitles} from './SubtitleSearchTitles.mjs';
 import {WebStorage} from '../../utils/WebStorage.mjs';
-import {OPENSUBTITLES_API_KEY, OPENSUBTITLES_HOST, apiBase, forgetExpired, readAccount} from '../../utils/OpenSubtitlesAccount.mjs';
+import {OPENSUBTITLES_API_KEY, OPENSUBTITLES_HOST, apiBase, readAccount, sendSignedIn} from '../../utils/OpenSubtitlesAccount.mjs';
 
 /** @typedef {import('./SubtitleSearchTitles.mjs').TitleCandidate} TitleCandidate */
 
@@ -646,17 +646,12 @@ export class OpenSubtitlesSearch extends EventEmitter {
     try {
       let link = item.cached_download_link;
       if (!link) {
-        let account = await readAccount();
-        let answer = await requestDownloadLink(item, account, this.version);
-        if (answer.status === 401 && account) {
-          // The sign-in expired: forgotten, and this subtitle downloaded without it.
-          await forgetExpired(account.token);
-          account = null;
-          AlertPolyfill.toast('info', Localize.getMessage('player_opensubtitles_expired'));
-          answer = await requestDownloadLink(item, null, this.version);
-        }
+        // A sign-in that ended is renewed ("Stay signed in"), else this subtitle comes without it.
+        const {result: answer, account, ended} = await sendSignedIn(await readAccount(), this.version,
+            (current) => requestDownloadLink(item, current, this.version));
+        if (ended) AlertPolyfill.toast('info', Localize.getMessage('player_opensubtitles_expired'));
         /** @type {{link?: string, remaining?: number|null, reset_time?: string}} */
-        const data = answer.response ?? {};
+        const data = answer?.response ?? {};
 
         if (!data.link && data.remaining !== undefined && data.remaining !== null && Number(data.remaining) <= 0) {
           item.downloading = false;
