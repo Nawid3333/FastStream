@@ -2552,10 +2552,15 @@ in the settings' Subtitles section signs in (`OpenSubtitlesSignIn.mjs` for the r
 `utils/OpenSubtitlesAccount.mjs` for the rest).
 
 - **What is kept.** `POST /login` takes username and password and answers a token, the host
-  for the account's requests (`base_url`) and the account's allowance. `{username, token, host,
-  allowedDownloads, vip}` is stored, under `openSubtitlesAccount` in `storage.local`: outside
-  the options object, so neither the settings file nor the cloud copy carries it. The field is
+  for the account's requests (`base_url`) and the account's allowance. `{username, token, host}`
+  is stored, under `openSubtitlesAccount` in `storage.local`: outside the options object, so
+  neither the settings file nor the cloud copy carries it (the allowance was stored too until
+  the refactor of 2026-12-04, never read: the settings show `/infos/user`'s). The field is
   emptied when the sign-in is sent.
+- **One request path.** `apiRequest` makes every API request (search, download link, sign-in,
+  sign-out, downloads left): FastStream's key, the User-Agent OpenSubtitles asks for
+  (`FastStream V<version>`), `Accept: application/json`, and with an account its token on its
+  host.
 - **The token lasts 24 hours**: it is a JWT whose payload holds only `iss` and `exp`, and a
   real free account's `exp` was 24 hours after its sign-in (2026-12-04). subliminal assumes
   24 hours as well, Bazarr signs in again every 12.

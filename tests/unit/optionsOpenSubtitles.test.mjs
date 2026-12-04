@@ -19,7 +19,7 @@ const {ACCOUNT_KEY} = await import('../../chrome/player/utils/OpenSubtitlesAccou
 const {OpenSubtitlesSignIn} = await import('../../chrome/player/options/OpenSubtitlesSignIn.mjs');
 
 const PASSWORD = 'correct horse battery staple';
-const account = {username: 'someone', token: 'jwt.token', host: 'api.opensubtitles.com', allowedDownloads: 20, vip: false};
+const account = {username: 'someone', token: 'jwt.token', host: 'api.opensubtitles.com'};
 
 const settle = async () => {
   for (let round = 0; round < 8; round++) await new Promise((resolve) => setTimeout(resolve, 0));

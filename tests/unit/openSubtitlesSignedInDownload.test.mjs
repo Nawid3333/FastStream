@@ -20,7 +20,7 @@ const {RequestUtils} = await import('../../chrome/player/utils/RequestUtils.mjs'
 const {AlertPolyfill} = await import('../../chrome/player/utils/AlertPolyfill.mjs');
 const {ACCOUNT_KEY} = await import('../../chrome/player/utils/OpenSubtitlesAccount.mjs');
 
-const account = {username: 'someone', token: 'jwt.token', host: 'vip-api.opensubtitles.com', allowedDownloads: 1000, vip: true};
+const account = {username: 'someone', token: 'jwt.token', host: 'vip-api.opensubtitles.com'};
 
 /**
  * @param {?Object} stored - The account kept, or none.

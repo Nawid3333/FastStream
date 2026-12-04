@@ -12,7 +12,7 @@ import {RequestUtils} from './RequestUtils.mjs';
 // (watchConsent, in the background).
 
 export const OPENSUBTITLES_API_KEY = 'jolY3ZCVYguxFxl8CkIKl52zpHJT2eTw';
-export const OPENSUBTITLES_HOST = 'api.opensubtitles.com';
+const OPENSUBTITLES_HOST = 'api.opensubtitles.com';
 // The hosts a sign-in may move the downloads to (VIP accounts get their own): fixed here, as
 // the answer's base_url is not trusted with the token.
 const ASSIGNABLE_HOSTS = [OPENSUBTITLES_HOST, 'vip-api.opensubtitles.com'];
@@ -23,9 +23,7 @@ const CONSENT = /** @type {any} */ ({data_collection: ['authenticationInfo']});
  * @typedef {Object} OpenSubtitlesAccount
  * @property {string} username
  * @property {string} token - The JWT /login gave.
- * @property {string} host - The API host for this account's downloads.
- * @property {?number} allowedDownloads - A day's downloads, as /login said.
- * @property {boolean} vip
+ * @property {string} host - The API host for this account's requests.
  * @property {string} [password] - Only with "Stay signed in": signs in again when the token ends.
  */
 
@@ -60,13 +58,6 @@ export function refusalReason(result) {
   return text ? `OpenSubtitles: ${text}; HTTP ${result.status}` : `HTTP ${result.status}`;
 }
 
-/**
- * @param {string} host
- * @return {string} The API's address on that host, with a trailing slash.
- */
-export function apiBase(host) {
-  return `https://${host}/api/v1/`;
-}
 
 /**
  * @param {*} baseUrl - The login answer's base_url: a host, with or without a scheme.
@@ -89,17 +80,40 @@ function isAccount(stored) {
     (stored.password === undefined || (typeof stored.password === 'string' && stored.password !== ''));
 }
 
-/** @return {boolean} Whether there is extension storage (not in the web build). */
-function hasStorage() {
+/** @return {boolean} Whether there is extension storage to keep a sign-in (not the web build). */
+export function hasStorage() {
   return EnvUtils.isExtension() && !!chrome.storage?.local;
 }
 
 /**
- * @param {string} version - The extension's, for the User-Agent the API asks for.
- * @return {Array<Object>}
+ * @param {string} version - The extension's: OpenSubtitles asks for the app's name and version.
+ * @return {Array<Object>} The header command setting the User-Agent.
  */
-function userAgent(version) {
+export function userAgent(version) {
   return [{operation: 'set', header: 'User-Agent', value: 'FastStream V' + version}];
+}
+
+/**
+ * A request to OpenSubtitles' API, with FastStream's API key and User-Agent; with an account, on
+ * the account's host and with its token.
+ * @param {string} path - After /api/v1/.
+ * @param {?OpenSubtitlesAccount} account
+ * @param {string} version
+ * @param {{method?: string, data?: string, query?: Object<string, string>, usePlusForSpaces?: boolean}} [options]
+ * @return {Promise<import('./RequestUtils.mjs').RequestResult>}
+ */
+export function apiRequest(path, account, version, options = {}) {
+  /** @type {Object<string, string>} */
+  const headers = {'Api-Key': OPENSUBTITLES_API_KEY, 'Accept': 'application/json'};
+  if (options.data !== undefined) headers['Content-Type'] = 'application/json';
+  if (account) headers['Authorization'] = 'Bearer ' + account.token;
+  return RequestUtils.request({
+    ...options,
+    url: `https://${account?.host ?? OPENSUBTITLES_HOST}/api/v1/${path}`,
+    responseType: 'json',
+    headers,
+    header_commands: userAgent(version),
+  });
 }
 
 /**
@@ -148,15 +162,13 @@ async function consentStands() {
  * and at start when it went while the background was not running. A framed player relies on it.
  */
 export function watchConsent() {
-  const forgetWithoutConsent = async () => {
-    if (await storedAccount() && (await consentGranted()) === false) await chrome.storage.local.remove(ACCOUNT_KEY);
-  };
+  // readAccount forgets an account Firefox says the consent no longer covers.
   chrome.permissions?.onRemoved?.addListener((removed) => {
     if (/** @type {any} */ (removed)?.data_collection?.includes('authenticationInfo')) {
-      forgetWithoutConsent().catch((e) => console.error('Forgetting the OpenSubtitles account failed', e));
+      readAccount().catch((e) => console.error('Forgetting the OpenSubtitles account failed', e));
     }
   });
-  forgetWithoutConsent().catch((e) => console.error('Reading the OpenSubtitles consent failed', e));
+  readAccount().catch((e) => console.error('Reading the OpenSubtitles consent failed', e));
 }
 
 /** @return {Promise<?OpenSubtitlesAccount>} The account kept, consent or not. */
@@ -253,35 +265,20 @@ async function renew(account, version) {
  * @return {Promise<{account: OpenSubtitlesAccount}|{error: SignInError, reason?: ?string}>}
  */
 async function login(username, password, version, keep) {
-  const result = await RequestUtils.request({
-    method: 'POST',
-    url: apiBase(OPENSUBTITLES_HOST) + 'login',
-    responseType: 'json',
-    headers: {
-      'Api-Key': OPENSUBTITLES_API_KEY,
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    },
-    header_commands: userAgent(version),
-    data: JSON.stringify({username, password}),
-  });
-  const reason = refusalReason(result);
-  if (result.status === 401 || result.status === 403) return {error: 'wrong', reason};
-  if (result.status === 400) return {error: username.includes('@') ? 'email' : 'wrong', reason};
-  if (result.status === 429) return {error: 'busy', reason};
+  const result = await apiRequest('login', null, version, {method: 'POST', data: JSON.stringify({username, password})});
   const answer = result.response;
-  if (result.status !== 200 || typeof answer?.token !== 'string' || !answer.token) return {error: 'down', reason};
-  const allowed = Number(answer.user?.allowed_downloads);
-  /** @type {OpenSubtitlesAccount} */
-  const account = {
-    username,
-    token: answer.token,
-    host: assignedHost(answer.base_url),
-    allowedDownloads: Number.isFinite(allowed) ? allowed : null,
-    vip: answer.user?.vip === true,
-  };
-  if (keep) account.password = password;
-  return {account};
+  if (result.status === 200 && typeof answer?.token === 'string' && answer.token) {
+    /** @type {OpenSubtitlesAccount} */
+    const account = {username, token: answer.token, host: assignedHost(answer.base_url)};
+    if (keep) account.password = password;
+    return {account};
+  }
+  /** @type {SignInError} */
+  let error = 'down';
+  if (result.status === 401 || result.status === 403) error = 'wrong';
+  else if (result.status === 400) error = username.includes('@') ? 'email' : 'wrong';
+  else if (result.status === 429) error = 'busy';
+  return {error, reason: refusalReason(result)};
 }
 
 /**
@@ -290,19 +287,11 @@ async function login(username, password, version, keep) {
  * @param {string} version
  */
 export async function signOut(version) {
-  const account = await storedAccount();
   if (!hasStorage()) return;
+  const account = await storedAccount();
   await chrome.storage.local.remove(ACCOUNT_KEY);
   if (account && (await consentStands()) === true) {
-    await RequestUtils.request({
-      method: 'DELETE',
-      url: apiBase(account.host) + 'logout',
-      headers: {
-        'Api-Key': OPENSUBTITLES_API_KEY,
-        'Authorization': 'Bearer ' + account.token,
-      },
-      header_commands: userAgent(version),
-    }).catch(() => {});
+    await apiRequest('logout', account, version, {method: 'DELETE'}).catch(() => {});
   }
   await Promise.resolve(chrome.permissions?.remove(CONSENT)).catch(() => {});
 }
@@ -341,17 +330,8 @@ export async function sendSignedIn(account, version, send) {
  *     account: the one asked for, or the one signed in again. Null when it could not be read.
  */
 export async function downloadsLeft(account, version) {
-  const {result, account: asked, ended} = await sendSignedIn(account, version, (current) => current ?
-    RequestUtils.request({
-      url: apiBase(current.host) + 'infos/user',
-      responseType: 'json',
-      headers: {
-        'Api-Key': OPENSUBTITLES_API_KEY,
-        'Authorization': 'Bearer ' + current.token,
-        'Accept': 'application/json',
-      },
-      header_commands: userAgent(version),
-    }) : Promise.resolve(null));
+  const {result, account: asked, ended} = await sendSignedIn(account, version,
+      (current) => current ? apiRequest('infos/user', current, version) : Promise.resolve(null));
   if (ended) return {expired: true};
   const data = result?.response?.data;
   const remaining = Number(data?.remaining_downloads);
