@@ -1014,10 +1014,10 @@
         "message": "Tanpa kebenaran anda untuk menghantar nama pengguna dan kata laluan ke OpenSubtitles, FastStream tidak dapat membolehkan anda log masuk."
     },
     "options_opensubtitles_account": {
-        "message": "Akaun OpenSubtitles"
+        "message": "Akaun OpenSubtitles.com"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Untuk lebih banyak muat turun sarikata sehari daripada carian sarikata: OpenSubtitles membenarkan 5 tanpa akaun, lebih banyak dengan akaun percuma dan 1000 dengan VIP. Kata laluan anda dihantar sekali ke OpenSubtitles dan tidak disimpan: FastStream hanya menyimpan log masuk yang dikembalikan oleh OpenSubtitles, pada komputer ini, dan tidak pernah memasukkannya ke dalam eksport tetapan atau salinan awan."
+        "message": "Untuk lebih banyak muat turun sarikata sehari daripada carian sarikata: OpenSubtitles membenarkan 5 tanpa akaun, lebih banyak dengan akaun percuma dan 1000 dengan VIP. Anda memerlukan akaun di opensubtitles.com; akaun yang dibuat di opensubtitles.org yang lama mungkin tidak berfungsi di sini. Kata laluan anda dihantar sekali ke OpenSubtitles dan tidak disimpan: FastStream hanya menyimpan log masuk yang dikembalikan oleh OpenSubtitles, pada komputer ini, dan tidak pernah memasukkannya ke dalam eksport tetapan atau salinan awan."
     },
     "options_opensubtitles_username": {
         "message": "Nama pengguna (bukan e-mel anda)"
@@ -1041,7 +1041,7 @@
         "message": "Muat turun berbaki: $1 daripada $2."
     },
     "options_opensubtitles_wrong": {
-        "message": "OpenSubtitles tidak menerima nama pengguna dan kata laluan ini."
+        "message": "opensubtitles.com tidak menerima nama pengguna dan kata laluan ini. Akaun yang dibuat di opensubtitles.org mungkin tidak wujud di sana: cuba log masuk di www.opensubtitles.com, dan daftar di sana jika itu gagal."
     },
     "options_opensubtitles_email": {
         "message": "Masukkan nama pengguna OpenSubtitles anda, bukan alamat e-mel."

@@ -1014,10 +1014,10 @@
         "message": "Zonder je toestemming om je gebruikersnaam en wachtwoord naar OpenSubtitles te sturen, kan FastStream je niet laten inloggen."
     },
     "options_opensubtitles_account": {
-        "message": "OpenSubtitles-account"
+        "message": "OpenSubtitles.com-account"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Voor meer ondertiteldownloads per dag uit de ondertitelzoekopdracht: OpenSubtitles staat 5 toe zonder account, meer met een gratis account en 1000 met VIP. Je wachtwoord wordt één keer naar OpenSubtitles gestuurd en niet bewaard: FastStream bewaart alleen de aanmelding die OpenSubtitles teruggeeft, op deze computer, en zet die nooit in een export van instellingen of de cloudkopie."
+        "message": "Voor meer ondertiteldownloads per dag uit de ondertitelzoekopdracht: OpenSubtitles staat 5 toe zonder account, meer met een gratis account en 1000 met VIP. Je hebt een account op opensubtitles.com nodig; een account dat op het oudere opensubtitles.org is gemaakt, werkt hier mogelijk niet. Je wachtwoord wordt één keer naar OpenSubtitles gestuurd en niet bewaard: FastStream bewaart alleen de aanmelding die OpenSubtitles teruggeeft, op deze computer, en zet die nooit in een export van instellingen of de cloudkopie."
     },
     "options_opensubtitles_username": {
         "message": "Gebruikersnaam (niet je e-mailadres)"
@@ -1041,7 +1041,7 @@
         "message": "Resterende downloads: $1 van $2."
     },
     "options_opensubtitles_wrong": {
-        "message": "OpenSubtitles heeft deze gebruikersnaam en dit wachtwoord niet geaccepteerd."
+        "message": "opensubtitles.com heeft deze gebruikersnaam en dit wachtwoord niet geaccepteerd. Een account dat op opensubtitles.org is gemaakt, bestaat daar mogelijk niet: probeer in te loggen op www.opensubtitles.com en registreer je daar als dat niet lukt."
     },
     "options_opensubtitles_email": {
         "message": "Voer je OpenSubtitles-gebruikersnaam in, niet je e-mailadres."

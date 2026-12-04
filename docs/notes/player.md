@@ -2592,12 +2592,23 @@ centre, 2026-12-04). A signed-in free account gets more (the help pages say 10 i
   User-Agent was taken as well as `FastStream V...`: the settings page inside about:addons is
   in no tab, so the background sets no User-Agent rule for its requests (`SET_HEADERS` needs
   the sender's tab), and the sign-in works all the same.
+- **A refusal shows OpenSubtitles' own words** (added 2026-12-04, after an account that signs in
+  on opensubtitles.org was refused): after the message, "(OpenSubtitles: <its `message`, else
+  its `errors`>; HTTP <status>)" (`refusalReason`), at most 200 characters, control and format
+  characters made spaces, so a reason FastStream does not know is still seen.
+- **It takes an opensubtitles.com account.** The API is opensubtitles.com's. The two sites link
+  to each other and OpenSubtitles says one login works on both, but an account newly made on
+  opensubtitles.org was refused, and a new one made on opensubtitles.com signed in at once
+  (2026-12-04). OpenSubtitles' forum has the same: .org accounts missing on .com, or with a "_"
+  added to the username there. The row says "OpenSubtitles.com account", its description says
+  an opensubtitles.org account may not work, and the "wrong" message sends the user to sign in
+  on www.opensubtitles.com, and to register there if that fails.
 - **OAuth later.** OpenSubtitles' MCP server describes a sign-in on opensubtitles.com that
   leaves no password with the client, "available once sign-in launches on opensubtitles.com"
   (its README, 2026-12-02). If OpenSubtitles opens it to other apps, it replaces the password
   field.
 - Not in the web build (no extension storage, and its player has no OpenSubtitles search).
-- Tests: `OpenSubtitlesAccount.test.mjs` (what is kept, each refusal, the hosts, consent,
+- Tests: `OpenSubtitlesAccount.test.mjs` (what is kept, each refusal and its reason, the hosts, consent,
   sign-out, expiry, the downloads left), `openSubtitlesSignedInDownload.test.mjs` (the token on
   the account's host, an expired one forgotten and the download made without it, the quota
   messages), `optionsOpenSubtitles.test.mjs` (the row: consent asked in the click, the field

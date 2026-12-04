@@ -1014,10 +1014,10 @@
         "message": "Без вашего разрешения на отправку имени пользователя и пароля в OpenSubtitles FastStream не может войти в вашу учетную запись."
     },
     "options_opensubtitles_account": {
-        "message": "Аккаунт OpenSubtitles"
+        "message": "Аккаунт OpenSubtitles.com"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Чтобы скачивать больше субтитров в день из поиска субтитров: OpenSubtitles разрешает 5 без аккаунта, больше с бесплатным аккаунтом и 1000 с VIP. Ваш пароль отправляется в OpenSubtitles один раз и не сохраняется: FastStream хранит только токен входа, который возвращает OpenSubtitles, на этом компьютере и никогда не добавляет его в экспорт настроек или облачную копию."
+        "message": "Чтобы скачивать больше субтитров в день из поиска субтитров: OpenSubtitles разрешает 5 без аккаунта, больше с бесплатным аккаунтом и 1000 с VIP. Нужен аккаунт на opensubtitles.com; аккаунт, созданный на старом opensubtitles.org, может здесь не работать. Ваш пароль отправляется в OpenSubtitles один раз и не сохраняется: FastStream хранит только токен входа, который возвращает OpenSubtitles, на этом компьютере и никогда не добавляет его в экспорт настроек или облачную копию."
     },
     "options_opensubtitles_username": {
         "message": "Имя пользователя (не эл. почта)"
@@ -1041,7 +1041,7 @@
         "message": "Осталось загрузок: $1 из $2."
     },
     "options_opensubtitles_wrong": {
-        "message": "OpenSubtitles не принял это имя пользователя и пароль."
+        "message": "opensubtitles.com не принял это имя пользователя и пароль. Аккаунт, созданный на opensubtitles.org, может там не существовать: попробуйте войти на www.opensubtitles.com и зарегистрируйтесь там, если это не сработает."
     },
     "options_opensubtitles_email": {
         "message": "Введите имя пользователя OpenSubtitles, а не адрес эл. почты."

@@ -119,20 +119,23 @@ describe('signing in', () => {
 
   it('says why a sign-in failed, and keeps nothing', async () => {
     const cases = [
-      [{status: 401, response: {message: 'Error, invalid username/password', status: 401}}, 'someone', 'wrong'],
-      [{status: 400, response: {message: 'remember to use your username and not your email', status: 400}}, 'me@example.com', 'email'],
-      [{status: 400, response: {}}, 'someone', 'wrong'],
-      [{status: 403, response: {}}, 'someone', 'wrong'],
-      [{status: 429, response: {message: 'Login rate limit exceeded: 1 req/sec per IP'}}, 'someone', 'busy'],
-      [{status: 0, response: null}, 'someone', 'down'],
-      [{status: 503, response: null}, 'someone', 'down'],
-      [{status: 200, response: {status: 200}}, 'someone', 'down'],
-      [{status: 200, response: null}, 'someone', 'down'],
+      [{status: 401, response: {message: 'Error, invalid username/password', status: 401}}, 'someone', 'wrong',
+        'OpenSubtitles: Error, invalid username/password; HTTP 401'],
+      [{status: 400, response: {message: 'remember to use your username and not your email', status: 400}}, 'me@example.com', 'email',
+        'OpenSubtitles: remember to use your username and not your email; HTTP 400'],
+      [{status: 400, response: {}}, 'someone', 'wrong', 'HTTP 400'],
+      [{status: 403, response: {}}, 'someone', 'wrong', 'HTTP 403'],
+      [{status: 429, response: {message: 'Login rate limit exceeded: 1 req/sec per IP'}}, 'someone', 'busy',
+        'OpenSubtitles: Login rate limit exceeded: 1 req/sec per IP; HTTP 429'],
+      [{status: 0, response: null}, 'someone', 'down', null],
+      [{status: 503, response: null}, 'someone', 'down', 'HTTP 503'],
+      [{status: 200, response: {status: 200}}, 'someone', 'down', 'HTTP 200'],
+      [{status: 200, response: null}, 'someone', 'down', 'HTTP 200'],
     ];
-    for (const [result, username, error] of cases) {
+    for (const [result, username, error, reason] of cases) {
       const local = useStorage();
       RequestUtils.request.mockResolvedValueOnce(result);
-      expect(await Account.signIn(username, PASSWORD, '1'), JSON.stringify(result)).toEqual({error});
+      expect(await Account.signIn(username, PASSWORD, '1'), JSON.stringify(result)).toEqual({error, reason});
       expect(local.data).toEqual({});
     }
   });
@@ -163,6 +166,26 @@ describe('signing in', () => {
     expect(await Account.signIn('someone', PASSWORD, '1')).toEqual({error: 'down'});
     expect(RequestUtils.request).not.toHaveBeenCalled();
     expect(await Account.readAccount()).toBeNull();
+  });
+});
+
+describe('OpenSubtitles\' own words for a refusal', () => {
+  it('are its message, else its errors, with the status', () => {
+    expect(Account.refusalReason({status: 401, response: {message: 'Error, invalid username/password  ', status: 401}}))
+        .toBe('OpenSubtitles: Error, invalid username/password; HTTP 401');
+    expect(Account.refusalReason({status: 401, response: {errors: ['Invalid token', 7, 'expired']}}))
+        .toBe('OpenSubtitles: Invalid token, expired; HTTP 401');
+    expect(Account.refusalReason({status: 403, response: {message: 42}})).toBe('HTTP 403');
+    expect(Account.refusalReason({status: 502, response: null})).toBe('HTTP 502');
+    expect(Account.refusalReason({status: 0, response: null})).toBeNull();
+  });
+
+  it('are plain text, without control or direction characters, and short', () => {
+    const said = 'bad\u0000 name\n‮evil⁦ ​x';
+    expect(Account.refusalReason({status: 401, response: {message: said}})).toBe('OpenSubtitles: bad name evil x; HTTP 401');
+    const long = Account.refusalReason({status: 401, response: {message: '\u{1F600}'.repeat(300)}});
+    expect(Array.from(long.slice('OpenSubtitles: '.length, -'; HTTP 401'.length))).toHaveLength(200);
+    expect(long.isWellFormed()).toBe(true);
   });
 });
 

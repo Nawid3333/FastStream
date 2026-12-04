@@ -1014,10 +1014,10 @@
         "message": "Tanpa izin Anda untuk mengirim nama pengguna dan kata sandi ke OpenSubtitles, FastStream tidak dapat membuat Anda masuk."
     },
     "options_opensubtitles_account": {
-        "message": "Akun OpenSubtitles"
+        "message": "Akun OpenSubtitles.com"
     },
     "options_opensubtitles_account_desc": {
-        "message": "Untuk lebih banyak unduhan subtitle per hari dari pencarian subtitle: OpenSubtitles mengizinkan 5 tanpa akun, lebih banyak dengan akun gratis, dan 1000 dengan VIP. Kata sandi Anda dikirim sekali ke OpenSubtitles dan tidak disimpan: FastStream hanya menyimpan sesi masuk yang diberikan OpenSubtitles, di komputer ini, dan tidak pernah memasukkannya ke ekspor pengaturan atau salinan cloud."
+        "message": "Untuk lebih banyak unduhan subtitle per hari dari pencarian subtitle: OpenSubtitles mengizinkan 5 tanpa akun, lebih banyak dengan akun gratis, dan 1000 dengan VIP. Diperlukan akun di opensubtitles.com; akun yang dibuat di opensubtitles.org yang lama mungkin tidak berfungsi di sini. Kata sandi Anda dikirim sekali ke OpenSubtitles dan tidak disimpan: FastStream hanya menyimpan sesi masuk yang diberikan OpenSubtitles, di komputer ini, dan tidak pernah memasukkannya ke ekspor pengaturan atau salinan cloud."
     },
     "options_opensubtitles_username": {
         "message": "Nama pengguna (bukan email Anda)"
@@ -1041,7 +1041,7 @@
         "message": "Sisa unduhan: $1 dari $2."
     },
     "options_opensubtitles_wrong": {
-        "message": "OpenSubtitles tidak menerima nama pengguna dan kata sandi ini."
+        "message": "opensubtitles.com tidak menerima nama pengguna dan kata sandi ini. Akun yang dibuat di opensubtitles.org mungkin tidak ada di sana: coba masuk di www.opensubtitles.com, dan daftar di sana jika itu gagal."
     },
     "options_opensubtitles_email": {
         "message": "Masukkan nama pengguna OpenSubtitles Anda, bukan alamat email."
