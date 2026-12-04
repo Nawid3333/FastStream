@@ -943,8 +943,9 @@ track), since that row is always there.
   stay over a rebuild of it and over a switch to another version of it (`setSource` with `rebuild` or `keepChoice`)
   and go with any other video (`AddedSounds.clear`, which also deletes the copies). The options' video delay stays the
   default for every video.
-- **Saving and mpv** with an added sound playing use the video's own sound for now (the owner's choice; putting an
-  added sound into a saved file comes with the advanced download).
+- **Saving and mpv** with an added sound playing use the video's own sound (the owner's choice). The downloads are
+  the video (picture and sound), its subtitles and a sound track: no video-only save and no combined save of several
+  tracks (the owner, 2026-12-04: a saved video's sound can be replaced afterwards).
 
 ## One audio track saved as a file of its own
 
