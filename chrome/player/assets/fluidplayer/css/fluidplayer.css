@@ -568,6 +568,79 @@ body {
     border-top: none;
 }
 
+/* A sound row: its name, then its tools (sync, save, remove), shown on the row hovered or playing. */
+.audio_track_row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.audio_track_label {
+    flex: 1 1 auto;
+}
+
+.audio_tool {
+    display: none;
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    color: var(--subtitle-tool-color);
+    opacity: 0.85;
+    cursor: pointer;
+}
+
+.audio_tool:hover {
+    opacity: 1;
+}
+
+.audio_tool svg {
+    width: 100%;
+    height: 100%;
+}
+
+.audio_track_row:hover .audio_tool,
+.audio_track_row.candidate .audio_tool,
+.audio_track_row.source_active .audio_tool {
+    display: block;
+}
+
+.audio_remove_tool {
+    width: 10px;
+    height: 10px;
+    margin: 0 4px;
+    background-color: var(--close-button-hover-color);
+    border-radius: 50%;
+}
+
+.added_sound_unplayable .audio_track_label {
+    opacity: 0.55;
+}
+
+.added_sound_add {
+    font-style: italic;
+}
+
+/* A language's sound saved from the language menu. */
+.language_save_tool {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-left: 6px;
+    vertical-align: middle;
+    color: var(--subtitle-tool-color);
+    opacity: 0.85;
+    cursor: pointer;
+}
+
+.language_save_tool:hover {
+    opacity: 1;
+}
+
+.language_save_tool svg {
+    width: 100%;
+    height: 100%;
+}
+
 .fluid_button_language .fluid_language_list .language_table {
     display: table;
 }
@@ -1769,6 +1842,17 @@ body {
     left: 0px;
     right: 0px;
     cursor: grab;
+}
+
+/* The sound syncer's line: the sound that plays, where it plays (AudioSyncer). */
+.timeline_sound_track {
+    height: 24px;
+}
+
+.timeline_sound_canvas {
+    position: absolute;
+    top: 0px;
+    height: 100%;
 }
 
 .timeline_track_cue {

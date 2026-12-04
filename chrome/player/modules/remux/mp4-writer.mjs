@@ -1,5 +1,5 @@
 // @ts-check
-import {EncodedAudioPacketSource, EncodedVideoPacketSource, Mp4OutputFormat, Output, StreamTarget} from './mediabunny.mjs';
+import {EncodedAudioPacketSource, EncodedVideoPacketSource, MovOutputFormat, Mp4OutputFormat, Output, StreamTarget} from './mediabunny.mjs';
 import {TimestampRebaser} from './TimestampRebaser.mjs';
 /**
  * A Mediabunny encoded packet: one piece of a track's encoded data (mediabunny.d.mts gives
@@ -28,10 +28,12 @@ export class MP4Writer {
    * @param {{video: ?string, audio: ?string}} tracks each track's codec as Mediabunny
    *     names it ('vp9', 'opus', ...), or null for a track the file does not have
    * @param {number} [pieceSize] how much to keep in RAM at a time, for the tests
+   * @param {'mp4'|'mov'} [container] MOV for a codec MP4 does not take (audioContainer)
    */
-  constructor(blobManager, tracks, pieceSize = PIECE_SIZE) {
+  constructor(blobManager, tracks, pieceSize = PIECE_SIZE, container = 'mp4') {
     this.blobManager = blobManager;
     this.pieceSize = pieceSize;
+    this.type = container === 'mov' ? 'video/quicktime' : tracks.video ? 'video/mp4' : 'audio/mp4';
     /** @type {Array<Piece>} */
     this.pieces = [];
     this.error = null;
@@ -56,7 +58,7 @@ export class MP4Writer {
     });
 
     this.output = new Output({
-      format: new Mp4OutputFormat({fastStart: 'fragmented'}),
+      format: container === 'mov' ? new MovOutputFormat({fastStart: 'fragmented'}) : new Mp4OutputFormat({fastStart: 'fragmented'}),
       target: new StreamTarget(new WritableStream({
         write: (chunk) => {
           if (chunk.type !== 'write') {
@@ -249,7 +251,7 @@ export class MP4Writer {
 
     // Its own pieces, staged for this file: none is gone before it is assembled.
     return new Blob(/** @type {BlobPart[]} */ (data), {
-      type: 'video/mp4',
+      type: this.type,
     });
   }
 }

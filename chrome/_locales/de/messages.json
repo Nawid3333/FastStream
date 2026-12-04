@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "Speichern abgeschlossen!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "Diese Audiospur kann nicht gespeichert werden!"
+    },
+    "player_saveaudio_live": {
+        "message": "Von einem Livestream kann nur die Audiospur gespeichert werden, die gerade läuft!"
+    },
+    "player_saveaudio_fail": {
+        "message": "Audiospur speichern fehlgeschlagen!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "Ein privates Fenster speichert den Download im Arbeitsspeicher (RAM) und nicht auf der Festplatte. Dein Computer hat möglicherweise nicht genügend Speicher, um die gesamte Audiospur zu speichern!\nMöchtest du fortfahren?"
+    },
     "player_archiver_progress": {
         "message": "Archiviere $1%"
     },
@@ -1576,5 +1588,59 @@
     },
     "player_error_audio_unplayable_mpv_off": {
         "message": "Laden des Videos fehlgeschlagen! Firefox kann den Ton dieses Videos nicht wiedergeben ($1). mpv spielt es ab: aktiviere den MPV-Modus in den FastStream-Einstellungen."
+    },
+    "player_audio_add_file": {
+        "message": "Tondatei hinzufügen..."
+    },
+    "player_audio_added_header": {
+        "message": "Hinzugefügte Tonspuren"
+    },
+    "player_audio_own": {
+        "message": "Der eigene Ton des Videos"
+    },
+    "player_audio_added_unknown": {
+        "message": "unbekannter Codec"
+    },
+    "player_audio_added_preparing": {
+        "message": "(wird vorbereitet...)"
+    },
+    "player_audio_added_unplayable": {
+        "message": "Firefox kann diesen Ton nicht abspielen ($1)."
+    },
+    "player_audio_added_cannot_copy": {
+        "message": "Dieser Ton ($1) kann nicht aus seiner Datei gelöst werden."
+    },
+    "player_audio_added_copying": {
+        "message": "Ton wird aus der Datei gelöst: $1%"
+    },
+    "player_audio_added_failed": {
+        "message": "Der Ton aus $1 konnte nicht abgespielt werden."
+    },
+    "player_audio_added_reading": {
+        "message": "Tondatei wird gelesen..."
+    },
+    "player_audio_added_none": {
+        "message": "$1 enthält keinen Ton."
+    },
+    "player_audio_added_choose": {
+        "message": "Die Datei hat $1 Tonspuren: wähle eine im Tonmenü."
+    },
+    "player_audio_tool_sync": {
+        "message": "Diesen Ton synchronisieren"
+    },
+    "player_audio_tool_download": {
+        "message": "Diesen Ton speichern"
+    },
+    "player_audio_tool_remove": {
+        "message": "Diesen Ton entfernen"
+    },
+    "player_audio_sync_instructions": {
+        "message": "Ziehe die orange Linie, bis sie zur Tonlinie darüber passt; scrolle darüber für kleine Schritte."
+    },
+    "player_audio_sync_own_instructions": {
+        "message": "Ziehe die orange Tonlinie, bis sie zum Bild passt; scrolle darüber für kleine Schritte."
+    },
+    "player_audio_sync_shift": {
+        "message": "Verschiebung: $1 s"
     }
 }

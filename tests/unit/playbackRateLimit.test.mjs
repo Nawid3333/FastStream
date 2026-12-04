@@ -18,7 +18,9 @@ vi.mock('../../chrome/player/players/PlayerLoader.mjs', () => stub('PlayerLoader
 vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({DOMElements: {}}));
 vi.mock('../../chrome/player/ui/audio/AudioOutput.mjs', () => stub('AudioOutput'));
 vi.mock('../../chrome/player/modules/SecureMemory.mjs', () => stub('SecureMemory'));
-vi.mock('../../chrome/player/modules/analyzer/AudioAnalyzer.mjs', () => stub('AudioAnalyzer'));
+vi.mock('../../chrome/player/modules/analyzer/AudioAnalyzer.mjs', () => ({AudioAnalyzer: class {
+  setMainPaused() {}
+}}));
 vi.mock('../../chrome/player/modules/analyzer/PreviewFrameExtractor.mjs', () => stub('PreviewFrameExtractor'));
 vi.mock('../../chrome/player/ui/StatusManager.mjs', () => ({StatusTypes: {}}));
 vi.mock('../../chrome/player/utils/InterfaceUtils.mjs', () => stub('InterfaceUtils'));

@@ -494,3 +494,178 @@ describe('SaveManager.cycleMpvContentType', () => {
     ]);
   });
 });
+
+describe('SaveManager.saveAudioTrack', () => {
+  let Utils;
+  beforeEach(async () => {
+    ({Utils} = await import('../../chrome/player/utils/Utils.mjs'));
+    Utils.downloadURL.mockClear();
+  });
+
+  /**
+   * A player whose audio save ends as `save` says, with an English and a German track.
+   * @param {Object} [overrides]
+   * @return {Object}
+   */
+  const audioPlayer = (overrides = {}) => ({
+    getCurrentAudioLevelID: () => '1:0',
+    getAudioLevels: () => new Map([
+      ['1:0', {id: '1:0', language: 'en', label: 'English'}],
+      ['1:1', {id: '1:1', language: 'de', label: 'Deutsch'}],
+    ]),
+    canSaveAudio: () => ({canSave: true, isComplete: true}),
+    saveAudioTrack: vi.fn(async () => ({blob: new Blob(['sound']), extension: 'm4a', release: vi.fn()})),
+    ...overrides,
+  });
+  const statusesOf = (client) => {
+    const statuses = [];
+    client.interfaceController.setStatusMessage = (key, message, type, expiry) => statuses.push([message, type, expiry]);
+    return statuses;
+  };
+
+  it('saves the track as <name>.audio.<language>.m4a, and lets go of the file once it is downloaded', async () => {
+    const player = audioPlayer();
+    const client = makeClient(player);
+    const statuses = statusesOf(client);
+    const manager = new SaveManager(client);
+    await manager.saveAudioTrack('1:1');
+
+    expect(player.saveAudioTrack).toHaveBeenCalledWith('1:1', expect.objectContaining({
+      onProgress: expect.any(Function), registerCancel: expect.any(Function)}));
+    expect(Utils.downloadURL).toHaveBeenCalledWith('blob:save-1', 'clip.audio.de.m4a');
+    expect(statuses.map(([message]) => message)).toEqual(['player_savevideo_start', 'player_savevideo_complete']);
+    // Not kept for the video's save button.
+    expect(manager.downloadURL).toBe(null);
+    expect(manager.makingDownload).toBe(false);
+    const {release} = await player.saveAudioTrack.mock.results[0].value;
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:save-1');
+    expect(release).toHaveBeenCalledWith(false);
+  });
+
+  it('cancels a step that registers after the cancel came (a playlist still fetched)', async () => {
+    let finish;
+    const stepCancel = vi.fn();
+    const player = audioPlayer({saveAudioTrack: vi.fn((levelId, options) => new Promise((resolve) => {
+      finish = () => {
+        options.registerCancel(stepCancel);
+        resolve({blob: new Blob(['sound']), extension: 'm4a', release: vi.fn()});
+      };
+    }))});
+    const manager = new SaveManager(makeClient(player));
+    const saving = manager.saveAudioTrack('1:1');
+    await vi.waitFor(() => expect(player.saveAudioTrack).toHaveBeenCalled());
+    manager.downloadCancel();
+    finish();
+    await saving;
+    expect(stepCancel).toHaveBeenCalled();
+    // A cancelled save's file is not offered.
+    expect(Utils.downloadURL).not.toHaveBeenCalled();
+    const {release} = await player.saveAudioTrack.mock.results[0].value;
+    expect(release).toHaveBeenCalledWith(true);
+  });
+
+  it('does not offer the file of a save the next video came during', async () => {
+    let finish;
+    const player = audioPlayer({saveAudioTrack: vi.fn(() => new Promise((resolve) => {
+      finish = () => resolve({blob: new Blob(['sound']), extension: 'm4a', release: vi.fn()});
+    }))});
+    const client = makeClient(player);
+    const manager = new SaveManager(client);
+    const saving = manager.saveAudioTrack('1:1');
+    await vi.waitFor(() => expect(player.saveAudioTrack).toHaveBeenCalled());
+    client.player = audioPlayer();
+    finish();
+    await saving;
+    expect(Utils.downloadURL).not.toHaveBeenCalled();
+    expect(manager.makingDownload).toBe(false);
+  });
+
+  it('names the sound that plays after its level, and a video without audio levels after nothing', async () => {
+    await new SaveManager(makeClient(audioPlayer())).saveAudioTrack(null);
+    expect(Utils.downloadURL).toHaveBeenLastCalledWith(expect.any(String), 'clip.audio.en.m4a');
+    await new SaveManager(makeClient(audioPlayer({getCurrentAudioLevelID: () => null, getAudioLevels: () => null})))
+        .saveAudioTrack(null);
+    expect(Utils.downloadURL).toHaveBeenLastCalledWith(expect.any(String), 'clip.audio.m4a');
+  });
+
+  it('names a track Firefox cannot play from the levels a save may take', async () => {
+    const player = audioPlayer({
+      getSavableAudioLevels: () => new Map([['1:2', {id: '1:2', language: '', label: 'Dolby Atmos'}]]),
+    });
+    const manager = new SaveManager(makeClient(player));
+    expect([...manager.savableAudioLevels().keys()]).toEqual(['1:2']);
+    await manager.saveAudioTrack('1:2');
+    expect(Utils.downloadURL).toHaveBeenLastCalledWith(expect.any(String), 'clip.audio.Dolby_Atmos.m4a');
+    expect(new SaveManager(makeClient(audioPlayer({getAudioLevels: () => null}))).savableAudioLevels().size).toBe(0);
+    expect(new SaveManager(makeClient(null)).savableAudioLevels().size).toBe(0);
+  });
+
+  it('says why a track cannot be saved, and saves nothing', async () => {
+    const alert = vi.spyOn(AlertPolyfill, 'alert');
+    for (const [check, message] of [
+      [{canSave: false, isComplete: false}, 'player_saveaudio_unsupported'],
+      [{canSave: false, isComplete: false, live: true}, 'player_saveaudio_live'],
+    ]) {
+      const player = audioPlayer({canSaveAudio: () => check});
+      await new SaveManager(makeClient(player)).saveAudioTrack('1:1');
+      expect(alert).toHaveBeenLastCalledWith(message, 'error');
+      expect(player.saveAudioTrack).not.toHaveBeenCalled();
+    }
+    await new SaveManager(makeClient(null)).saveAudioTrack('1:1');
+    expect(alert).toHaveBeenLastCalledWith('player_nosource_alert', 'error');
+  });
+
+  it('shows a failure in the status line rather than throwing, and saves again after it', async () => {
+    const player = audioPlayer({saveAudioTrack: vi.fn(async () => {
+      throw new Error('The audio track\'s playlist could not be loaded');
+    })});
+    const client = makeClient(player);
+    const statuses = statusesOf(client);
+    const manager = new SaveManager(client);
+    await expect(manager.saveAudioTrack('1:1')).resolves.toBe(undefined);
+    expect(statuses.at(-1)).toEqual(['player_saveaudio_fail', 'error', 4000]);
+    expect(Utils.downloadURL).not.toHaveBeenCalled();
+
+    player.saveAudioTrack = audioPlayer().saveAudioTrack;
+    await manager.saveAudioTrack('1:1');
+    expect(Utils.downloadURL).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels when asked again for the track it saves, and refuses another meanwhile', async () => {
+    const alert = vi.spyOn(AlertPolyfill, 'alert');
+    const cancel = vi.fn();
+    let fail;
+    const player = audioPlayer({saveAudioTrack: vi.fn((levelId, options) => new Promise((resolve, reject) => {
+      options.registerCancel(cancel);
+      fail = reject;
+    }))});
+    const client = makeClient(player);
+    const statuses = statusesOf(client);
+    const manager = new SaveManager(client);
+    const saving = manager.saveAudioTrack('1:1');
+    await vi.advanceTimersByTimeAsync(0);
+
+    await manager.saveAudioTrack('1:0');
+    expect(alert).toHaveBeenLastCalledWith('player_savevideo_inprogress_alert', 'error');
+    expect(cancel).not.toHaveBeenCalled();
+
+    await manager.saveAudioTrack('1:1');
+    expect(cancel).toHaveBeenCalledTimes(1);
+    fail(new Error('Cancelled'));
+    await saving;
+    expect(statuses.at(-1)).toEqual(['player_savevideo_cancelled', 'info', 2000]);
+    expect(player.saveAudioTrack).toHaveBeenCalledTimes(1);
+    expect(manager.makingDownload).toBe(false);
+  });
+
+  it('lets go of the file at once when no name is given', async () => {
+    vi.spyOn(AlertPolyfill, 'prompt').mockResolvedValue(undefined);
+    const player = audioPlayer();
+    await new SaveManager(makeClient(player)).saveAudioTrack('1:1');
+    const {release} = await player.saveAudioTrack.mock.results[0].value;
+    expect(release).toHaveBeenCalledWith(true);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:save-1');
+    expect(Utils.downloadURL).not.toHaveBeenCalled();
+  });
+});

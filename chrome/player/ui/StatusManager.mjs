@@ -25,6 +25,8 @@ export const StatusTypes = {
   AUDIO_OUTPUT: 'audio-output',
   // The picture plays without its sound, which Firefox cannot play (UnplayableAudio.mjs).
   AUDIO_UNPLAYABLE: 'audio-unplayable',
+  // A sound added from a file (AddedSounds): copied out of its file, failed, or shifted.
+  ADDED_SOUND: 'added-sound',
 };
 
 // How long the whole text of a new message cut short shows by itself: about its reading time.
@@ -100,6 +102,7 @@ export class StatusManager {
     this.registerStatusLevel(StatusTypes.QUALITY, 1);
     this.registerStatusLevel(StatusTypes.AUDIO_OUTPUT, 1);
     this.registerStatusLevel(StatusTypes.AUDIO_UNPLAYABLE, 1);
+    this.registerStatusLevel(StatusTypes.ADDED_SOUND, 1);
   }
 
   /**

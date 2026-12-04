@@ -117,3 +117,98 @@ describe('the language menu\'s rows', () => {
     expect(labels.join(' | ')).not.toContain('undefined');
   });
 });
+
+describe('the sound menu\'s added sounds', () => {
+  // The tools' icons (WebUtils.createSVGIcon).
+  doc.createElementNS ??= (namespace, tag) => Object.assign(doc.createElement(tag), {setAttributeNS() {}});
+  /**
+   * A loaded video with one track of its own, and sounds added from files.
+   * @param {Array<Object>} sounds
+   * @param {?string} [activeId]
+   * @return {Object}
+   */
+  function clientWithSounds(sounds, activeId = null) {
+    const client = singleLevelClient();
+    client.player = {};
+    client.addedSounds = {
+      sounds, activeId, preparingId: null,
+      active: () => sounds.find((sound) => sound.id === activeId) || null,
+      activate: vi.fn(async () => true),
+      remove: vi.fn(),
+    };
+    return client;
+  }
+
+  const sound = (id, playable = true) => ({id, playable, reason: playable ? null : 'player_audio_added_unplayable', codec: playable ? 'aac' : 'eac3',
+    name: null, language: 'de', file: {name: `${id}.mkv`}});
+  const rows = () => dom.audioSourceList.children;
+  const text = (row) => row.children[0]?.textContent ?? row.textContent;
+
+  it('shows the button for a video with one track, to add a sound to it', () => {
+    const menu = new AudioQualityChanger();
+    menu.updateQualityLevels(clientWithSounds([]));
+    expect(dom.audioTracksBtn.classList.contains('hidden')).toBe(false);
+    expect(rows().map(text)).toEqual(['English -  @0 kbps player_quality_current', 'player_audio_add_file']);
+    const add = vi.fn();
+    menu.on('addSoundFile', add);
+    rows()[1].fire('click', {stopPropagation() {}});
+    expect(add).toHaveBeenCalled();
+  });
+
+  it('lists the added sounds, plays one picked, and says why one cannot play', () => {
+    const menu = new AudioQualityChanger();
+    const client = clientWithSounds([sound('one'), sound('dolby', false)]);
+    menu.updateQualityLevels(client);
+    expect(rows().map(text)).toEqual(['English -  @0 kbps player_quality_current', 'player_audio_added_header',
+      'one.mkv - de (aac)', 'dolby.mkv - de (Dolby Digital Plus (E-AC-3))', 'player_audio_add_file']);
+    rows()[2].fire('click', {stopPropagation() {}});
+    expect(client.addedSounds.activate).toHaveBeenCalledWith('one');
+    const refused = vi.fn();
+    menu.on('soundRefused', refused);
+    rows()[3].fire('click', {stopPropagation() {}});
+    expect(refused).toHaveBeenCalledWith(client.addedSounds.sounds[1], 'Dolby Digital Plus (E-AC-3)');
+    expect(client.addedSounds.activate).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the added sound playing, and brings the video\'s own back from its row', () => {
+    const menu = new AudioQualityChanger();
+    const client = clientWithSounds([sound('one')], 'one');
+    menu.updateQualityLevels(client);
+    expect(rows()[0].classList.contains('source_active')).toBe(false);
+    expect(rows()[2].classList.contains('source_active')).toBe(true);
+    const sync = vi.fn();
+    menu.on('syncSound', sync);
+    rows()[2].children.find((child) => child.classList.contains('audio_sync_tool')).fire('click', {stopPropagation() {}});
+    expect(sync).toHaveBeenCalledWith('one');
+    rows()[0].fire('click', {stopPropagation() {}});
+    expect(client.addedSounds.activate).toHaveBeenCalledWith(null);
+  });
+});
+
+describe('the sound menu\'s downloads', () => {
+  doc.createElementNS ??= (namespace, tag) => Object.assign(doc.createElement(tag), {setAttributeNS() {}});
+
+  it('saves a track of the video\'s own, and lists one Firefox cannot play only to save it', () => {
+    const client = singleLevelClient();
+    const english = client.getAudioLevels().get('a');
+    const dolby = {id: 'b', language: 'en', bitrate: 1, label: 'English 5.1', audioCodec: 'ec-3'};
+    client.player = {canSaveAudio: () => ({canSave: true})};
+    client.addedSounds = {sounds: [], activeId: null, preparingId: null, active: () => null};
+    client.interfaceController = {saveManager: {savableAudioLevels: () => new Map([['a', english], ['b', dolby]])}};
+    const menu = new AudioQualityChanger();
+    menu.updateQualityLevels(client);
+    const rows = dom.audioSourceList.children;
+    expect(rows.map((row) => row.children[0]?.textContent ?? row.textContent)).toEqual([
+      'English -  @0 kbps player_quality_current', 'English 5.1 - Dolby Digital Plus (E-AC-3)', 'player_audio_add_file']);
+    const saved = vi.fn();
+    menu.on('saveTrack', saved);
+    const download = (row) => row.children.find((child) => child.classList.contains('audio_download_tool'));
+    download(rows[0]).fire('click', {stopPropagation() {}});
+    download(rows[1]).fire('click', {stopPropagation() {}});
+    expect(saved.mock.calls).toEqual([['a'], ['b']]);
+    const refused = vi.fn();
+    menu.on('trackRefused', refused);
+    rows[1].fire('click', {stopPropagation() {}});
+    expect(refused).toHaveBeenCalledWith('Dolby Digital Plus (E-AC-3)');
+  });
+});

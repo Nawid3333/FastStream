@@ -903,6 +903,95 @@ Firefox 161 with ffmpeg-made streams (`tests/e2e/specs/unplayable-audio.e2e.mjs`
 - **Not covered:** HLS with several audio groups where one is playable (hls.js picks that one, nothing to
   say); a master playlist that breaks the rule that STREAM-INF CODECS lists the sound group's codecs.
 
+## Sounds added from files, and a shift per video
+
+The sound menu (the sound-wave button) adds sound to the video that plays, as the subtitles menu adds subtitles:
+"Add a sound file..." takes a sound file or a video file. The button shows for every loaded video now (it hid with one
+track), since that row is always there.
+
+- **Reading the file** (`ui/audio/AddedSounds.mjs`, `readSoundTracks`): Mediabunny lists its sound tracks, one row
+  each, with the track's name, language and codec. A file Mediabunny cannot read is one row, tried as it is by
+  Firefox's own player (it knows every sound Firefox plays, so a codec it does not know is one Firefox does not play
+  either). Dolby and DTS rows are listed greyed out; a click says Firefox cannot play them (the owner's choice: show
+  them, refuse them).
+- **One sound file with one track plays as it is.** A file with a picture, or with several sounds, has the picked
+  track copied into a fragmented MP4 first (`copySoundTrack`: Mediabunny's `EncodedPacketSink` into `MP4Writer`, its
+  pieces on disk through an `FSBlob` of its own, in RAM in a private window or with "Keep video on disk" off). Two
+  reasons: Firefox's own player plays a file's first sound track only (its `audioTracks` are off), and a hidden player
+  of the whole film would decode its picture too. The copy starts at 0; where its first sound came in the file
+  (`start`) is added to its shift. Only AAC, MP3, Opus and FLAC are copied (what an MP4 holds for Firefox); a Vorbis or
+  PCM track inside a film is refused with its own message.
+- **Playing it** (`SyncedAudioPlayer.setSound(source, delay)`): the two hidden audio-only players that play the
+  video's sound for a positive video delay play the added file instead (Firefox's own player, `PlayerModes.DIRECT`),
+  swapped for gapless resyncs as before; the video element's volume goes to 0 at once. Their time is the video's plus
+  `delay / 1000`, with `delay = options.videoDelay - shift - start * 1000` (`FastStreamClient.soundDelay`), so the
+  options' video delay (a screen's or a headset's latency) still applies. No delay node for an added sound: its
+  players hold its time. A sound shifted later than the video's time waits paused at its start until it is due. A
+  failure of its players gives the video its own sound back and says so (`soundFailed`).
+- **Stalls:** the sound player pauses on the video's `waiting` and goes on, resynced, at `playing`. Before, a separate
+  sound (the positive video delay) ran on through a stall and the watcher resynced it afterwards.
+- **The volume line:** the main analyzer node measures nothing while an added sound plays (`setMainPaused`): it hears
+  the added sound and would write it into the video's own volume line. The background analysis (a hidden player of
+  the video's source) still fills that line.
+- **Syncing** (`ui/audio/AudioSyncer.mjs`): the sync icon of the row that plays opens the timeline with an orange line
+  under the volume line: the added sound's volume, measured from its file as the timeline comes to it (Mediabunny's
+  `AudioSampleSink`, in 10 s pieces, mean square of every channel per tenth of a second, as dB), drawn where it plays.
+  Dragged, the line moves and the shift is applied at the release; the wheel moves it 10 ms a step (Shift: 100 ms),
+  applied 300 ms after the last step (each application resyncs the sound). For the video's own sound the timeline
+  shows the picture's frames and the own volume line moved by the shift.
+- **Per video:** the added sounds and every shift (each added sound's, and the own sound's) belong to the video. They
+  stay over a rebuild of it and over a switch to another version of it (`setSource` with `rebuild` or `keepChoice`)
+  and go with any other video (`AddedSounds.clear`, which also deletes the copies). The options' video delay stays the
+  default for every video.
+- **Saving and mpv** with an added sound playing use the video's own sound (the owner's choice). The downloads are
+  the video (picture and sound), its subtitles and a sound track: no video-only save and no combined save of several
+  tracks (the owner, 2026-12-04: a saved video's sound can be replaced afterwards).
+
+## One audio track saved as a file of its own
+
+The audio menu's download (the owner's decision, 2026-12-03): `SaveManager.saveAudioTrack(levelId)` saves
+one audio track, any of the video's, playing or not, as `<name>.audio.<language or label>.m4a`; `null` is
+the sound that plays, the only one of a video without audio levels. Each player has `canSaveAudio` and
+`saveAudioTrack`; what they share is in `players/AudioTrackSave.mjs`. The save is the video's save in all
+else: one at a time (asked again for the track it saves, it cancels), progress and failure in the status
+line, the file in the converter's blob store (OPFS) as it is made, the name asked once it is made (the
+extension is known only then).
+
+- **HLS** (`hls/HLSAudioSave.mjs`): a rendition (EXT-X-MEDIA with a URI) that never played has no segments
+  in the store. Its playlist is read through the download manager (the source's headers to its own site),
+  parsed by hls.js's `M3U8Parser` (with the master's EXT-X-DEFINE variables, kept at `MANIFEST_LOADED`) and
+  stored by `storeLevel` under its own level, as hls.js's own load of it would be: a switch to it later finds
+  them, and the memory sweep frees them like any other. TS and packed audio go through HLS2MP4 with
+  `audioOnly`, fMP4 through DASH2MP4. Sound inside the level's segments (no renditions, or one without a URI):
+  TS through HLS2MP4 with the picture dropped, fMP4 through the remuxer.
+- **DASH** (`dash/DashAudioSave.mjs`): dash.js makes representations only for the adaptation sets that play.
+  Another language's is made from the manifest (`DashAdapter.getVoRepresentations`) and listed by the audio
+  StreamProcessor's segment controller and DashHandler (template, timeline, list), or, for a single file with
+  an index (SegmentBase), by `updateSegmentData`, which reads its sidx through the loader (its init range
+  through `updateInitData`); the requests are made from the sidx entries here, as dash.js's own
+  `getTimeBasedSegment` is not exported. A stream without audio of its own: its sound is copied out of the
+  video's fragments by the remuxer.
+- **MP4Player** (`mp4/MP4AudioSave.mjs`): Mediabunny reads the file through a `CustomSource` over the
+  player's stored 1 MB ranges (`StoredFileReader`), each fetched when first needed, and copies the track's
+  packets. Mediabunny reads across a gap under 128 KiB between two reads (its `ReadOrchestrator`'s
+  `gapTolerance`), so in a film nearly every range is read; only picture runs longer than that are skipped
+  (`audioTrackSave.test.mjs`, 200 kB of picture between the sound's chunks). Every track of the file is
+  savable, Dolby and DTS too (`getSavableAudioLevels`; `getAudioLevels` lists only those Firefox plays).
+- **DirectVideoPlayer**: Mediabunny's `UrlSource` with the headers the video's save sends, three tries a
+  range (Mediabunny's own default retries for ever), and the track marked default, else the first: the one
+  Firefox's player plays, the only choice it offers.
+- **The file**: a packet copy, nothing decoded, so Dolby and DTS save too. The remuxer's (MP4 player, direct,
+  muxed fMP4) is a fragmented MP4 from `MP4Writer`, or a MOV for PCM an MP4 has no sample entry for (8-bit,
+  A-law, mu-law; `audioContainer`); the merger's and HLS2MP4's are MP4s with the moov in front.
+- **Live**: a track that does not play is refused (`player_saveaudio_live`): its playlist's window moves on
+  with the stream, which only the track that plays follows. The one that plays saves what its store lists,
+  as the video's save does.
+- **Not covered**: renditions and adaptation sets hls.js and dash.js drop because Firefox cannot play their
+  codec are in no audio level, so not offered; Firefox's own player saves only the track it plays; DASH of
+  several periods is refused, as its video save is; an MP4 whose length is not known yet. Tested by unit
+  tests with real hls.js, mp4box and Mediabunny (`audioTrackSave`, `hlsAudioSave`, `dashAudioSave`,
+  `SaveManager`), not yet end to end in Firefox.
+
 ## An MP4 with a padding box before its media
 
 A 16.5 GB film from a file hoster (2026-12-03): `ftyp`, a 6.5 MB `free` box, a 16.5 GB `mdat`, then the

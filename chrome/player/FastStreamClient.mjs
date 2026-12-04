@@ -31,6 +31,7 @@ import {StatusTypes} from './ui/StatusManager.mjs';
 import {InterfaceUtils} from './utils/InterfaceUtils.mjs';
 import {VirtualAudioNode} from './ui/audio/VirtualAudioNode.mjs';
 import {SyncedAudioPlayer} from './players/SyncedAudioPlayer.mjs';
+import {AddedSounds} from './ui/audio/AddedSounds.mjs';
 import {AlertPolyfill} from './utils/AlertPolyfill.mjs';
 import {MessageTypes} from './enums/MessageTypes.mjs';
 import {LevelManager} from './players/LevelManager.mjs';
@@ -227,6 +228,8 @@ export class FastStreamClient extends EventEmitter {
     this.progressMemory = null;
     this.playerLoader = new PlayerLoader();
     this.levelManager = new LevelManager(this);
+    // Sounds added to the video from files (the sound menu): kept across its player's rebuilds.
+    this.addedSounds = new AddedSounds(this);
     this.interfaceController = new InterfaceController(this);
     this.keybindManager = new KeybindManager(this);
     this.frameStepper = new FrameStepper();
@@ -538,8 +541,27 @@ export class FastStreamClient extends EventEmitter {
     this.updateHasDownloadSpace();
     this.interfaceController.updateAutoNextIndicator();
 
-    this.syncedAudioPlayer?.setVideoDelay(this.options.videoDelay);
+    this.updateSound();
   }
+
+  /**
+   * The sound that plays (the video's own, or one added from a file) and its shift, given to the sound player.
+   * The added sound's own players measure nothing for the volume line: the line is the video's own sound.
+   */
+  updateSound() {
+    const source = this.addedSounds?.activeSource() || null;
+    this.audioAnalyzer?.setMainPaused(!!source);
+    this.syncedAudioPlayer?.setSound(source, this.soundDelay());
+  }
+
+  /**
+   * Milliseconds the video is behind the sound that plays: the options' video delay, less that sound's shift.
+   * @return {number}
+   */
+  soundDelay() {
+    return (this.options.videoDelay || 0) - (this.addedSounds?.activeShift() || 0);
+  }
+
 
   /** Applies the zoom, flip, rotation and aspect ratio to the video elements. */
   updateVideoTransform() {
@@ -1038,7 +1060,7 @@ export class FastStreamClient extends EventEmitter {
     this.audioOutputNode.connectFrom(this.audioSource);
 
     this.audioAnalyzer.setupAnalyzerNodeForMainPlayer(this.player.getVideo(), this.audioOutputNode, this.audioContext, ()=>{
-      return /** @type {HTMLVideoElement} */ (this.currentVideo).currentTime + this.options.videoDelay / 1000;
+      return /** @type {HTMLVideoElement} */ (this.currentVideo).currentTime + this.soundDelay() / 1000;
     });
     this.audioOutput.setupNodes(this.audioContext);
     /** @type {VirtualAudioNode} */ (this.audioOutput.getInputNode()).connectFrom(this.audioOutputNode);
@@ -1154,6 +1176,8 @@ export class FastStreamClient extends EventEmitter {
       if (start.keepStorage) this.downloadManager.keepStorageOnce();
       if (start.relink) this.downloadManager.relink(start.relink.from, start.relink.to);
       if (start.keepChoice) this.droppedFrameWatch.keepChoiceOnce();
+      // Another video (not this one built again, or in another version): the sounds added to the last one go.
+      if (!start.rebuild && !start.keepChoice) this.addedSounds.clear();
 
       console.log('setSource', source.url, source.mode); // no headers: see addSource
       await this.resetPlayer();
@@ -1223,10 +1247,14 @@ export class FastStreamClient extends EventEmitter {
         this.initiateWebAudio();
       }
 
-      this.syncedAudioPlayer = new SyncedAudioPlayer(this);
-      this.syncedAudioPlayer.setPlaybackRate(this.state.playbackRate);
-      await this.syncedAudioPlayer.setup(this.audioContext, this.audioSource, this.audioOutputNode);
-      this.syncedAudioPlayer.setVideoDelay(this.options.videoDelay);
+      const syncedAudioPlayer = new SyncedAudioPlayer(this);
+      this.syncedAudioPlayer = syncedAudioPlayer;
+      syncedAudioPlayer.on('soundFailed', (/** @type {unknown} */ e) => {
+        if (this.syncedAudioPlayer === syncedAudioPlayer) this.addedSounds.failed(e);
+      });
+      syncedAudioPlayer.setPlaybackRate(this.state.playbackRate);
+      await syncedAudioPlayer.setup(this.audioContext, this.audioSource, this.audioOutputNode);
+      this.updateSound();
 
       this.setVolume(this.state.volume);
 
@@ -2691,6 +2719,7 @@ export class FastStreamClient extends EventEmitter {
       this.mediaKeys()?.updatePosition();
       this.takeArtwork();
       this.droppedFrameWatch.interrupt();
+      this.syncedAudioPlayer?.unstalled();
     });
 
 
@@ -2734,6 +2763,7 @@ export class FastStreamClient extends EventEmitter {
       this.watchEndStall();
       this.interfaceController.setBuffering(true);
       this.droppedFrameWatch.interrupt();
+      this.syncedAudioPlayer?.stalled();
     });
 
     this.context.on(DefaultPlayerEvents.FRAGMENT_UPDATE, () => {

@@ -26,7 +26,9 @@ vi.mock('../../chrome/player/utils/VideoTransformUtils.mjs', () => ({VideoTransf
   getTransformString: () => '', getAspectRatioStyles: () => ({objectFit: '', aspectRatio: ''}),
 }}));
 vi.mock('../../chrome/player/utils/Utils.mjs', () => ({Utils: {mergeOptions: (a) => a}}));
-vi.mock('../../chrome/player/modules/analyzer/AudioAnalyzer.mjs', () => ({AudioAnalyzer: class {}}));
+vi.mock('../../chrome/player/modules/analyzer/AudioAnalyzer.mjs', () => ({AudioAnalyzer: class {
+  setMainPaused() {}
+}}));
 vi.mock('../../chrome/player/modules/analyzer/PreviewFrameExtractor.mjs', () => ({PreviewFrameExtractor: class {}}));
 vi.mock('../../chrome/player/ui/StatusManager.mjs', () => ({StatusTypes: {INFO: 'info', REQINTERACTION: 'reqinteraction', QUALITY: 'quality',
   RESUMED: 'resumed'}}));
@@ -34,9 +36,13 @@ vi.mock('../../chrome/player/utils/InterfaceUtils.mjs', () => ({InterfaceUtils: 
 vi.mock('../../chrome/player/ui/audio/VirtualAudioNode.mjs', () => ({VirtualAudioNode: class {}}));
 vi.mock('../../chrome/player/players/SyncedAudioPlayer.mjs', () => ({
   SyncedAudioPlayer: class {
+    on() {}
     setPlaybackRate() {}
     async setup() {}
     setVideoDelay() {}
+    setSound() {}
+    stalled() {}
+    async unstalled() {}
     setVolume() {
       return false;
     }
@@ -50,6 +56,7 @@ vi.mock('../../chrome/player/players/SyncedAudioPlayer.mjs', () => ({
 vi.mock('../../chrome/player/utils/AlertPolyfill.mjs', () => ({AlertPolyfill: {errorSendToDeveloper: () => {}}}));
 
 const {FastStreamClient} = await import('../../chrome/player/FastStreamClient.mjs');
+const {AddedSounds} = await import('../../chrome/player/ui/audio/AddedSounds.mjs');
 const {EventEmitter} = await import('../../chrome/player/modules/eventemitter.mjs');
 const {DefaultPlayerEvents} = await import('../../chrome/player/enums/DefaultPlayerEvents.mjs');
 const {PreviewSeeks, SeekLostMs} = await import('../../chrome/player/ui/PreviewSeeks.mjs');
@@ -210,7 +217,7 @@ function makeClient(options = {}) {
       isUserSeeking: () => false,
     },
     downloadManager: {reset: vi.fn(async () => {}), removeFile: vi.fn(), removeAllDownloaders: vi.fn(), setBufferToDisk: vi.fn()},
-    audioAnalyzer: {reset: vi.fn(), setLevel: vi.fn(), updateBackgroundAnalyzer: vi.fn()},
+    audioAnalyzer: {reset: vi.fn(), setLevel: vi.fn(), updateBackgroundAnalyzer: vi.fn(), setMainPaused: vi.fn()},
     frameExtractor: {reset: vi.fn(), setLevel: vi.fn(), updateBackground: vi.fn()},
     videoAnalyzer: {setLevel: vi.fn(), setSource: vi.fn(async () => {}), pushFrame: () => false},
     audioOutput: {updateChannelCount: vi.fn()},
@@ -219,6 +226,7 @@ function makeClient(options = {}) {
     playerLoader: {createPlayer: vi.fn(async (mode, c, config) => new FakePlayer(null))},
   });
   client.levelManager = new LevelManager(client);
+  client.addedSounds = new AddedSounds(client);
   return client;
 }
 
@@ -2678,6 +2686,16 @@ describe('FastStreamClient, frames this computer drops', () => {
     expect(client.droppedFrameWatch.chosen).toBe('page-quality:0');
     await setSourceStarting(client, makeSource('http://127.0.0.1/other.mp4'), {});
     expect(client.droppedFrameWatch.chosen).toBe(null);
+  });
+
+  it('keeps the sounds added to the video over a rebuild or another version of it, not for the next video', async () => {
+    const client = makeClient();
+    const clear = vi.spyOn(client.addedSounds, 'clear');
+    await setSourceStarting(client, makeSource('http://127.0.0.1/360.mp4'), {keepChoice: true});
+    await setSourceStarting(client, makeSource('http://127.0.0.1/360.mp4'), {rebuild: true});
+    expect(clear).not.toHaveBeenCalled();
+    await setSourceStarting(client, makeSource('http://127.0.0.1/next-episode.mp4'), {});
+    expect(clear).toHaveBeenCalledTimes(1);
   });
 
   it('starts over with the next video', async () => {

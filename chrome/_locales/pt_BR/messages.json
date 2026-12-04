@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "Salvamento completo!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "Esta faixa de áudio não pode ser salva!"
+    },
+    "player_saveaudio_live": {
+        "message": "De uma transmissão ao vivo, só é possível salvar a faixa de áudio que está tocando!"
+    },
+    "player_saveaudio_fail": {
+        "message": "Falha ao salvar a faixa de áudio!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "Uma janela privativa mantém o download na memória (RAM), não no disco. Seu computador pode não ter memória suficiente para salvar a faixa de áudio inteira!\nDeseja continuar?"
+    },
     "player_archiver_progress": {
         "message": "Arquivando $1%"
     },
@@ -1576,5 +1588,59 @@
     },
     "player_error_audio_unplayable_mpv_off": {
         "message": "Falha ao carregar o vídeo! O Firefox não consegue reproduzir o som deste vídeo ($1). O mpv o reproduz: ative o Modo MPV nas configurações do FastStream."
+    },
+    "player_audio_add_file": {
+        "message": "Adicionar um arquivo de som..."
+    },
+    "player_audio_added_header": {
+        "message": "Sons adicionados"
+    },
+    "player_audio_own": {
+        "message": "O som próprio do vídeo"
+    },
+    "player_audio_added_unknown": {
+        "message": "codec desconhecido"
+    },
+    "player_audio_added_preparing": {
+        "message": "(preparando...)"
+    },
+    "player_audio_added_unplayable": {
+        "message": "O Firefox não consegue reproduzir este som ($1)."
+    },
+    "player_audio_added_cannot_copy": {
+        "message": "Este som ($1) não pode ser extraído do seu arquivo."
+    },
+    "player_audio_added_copying": {
+        "message": "Extraindo o som do arquivo: $1%"
+    },
+    "player_audio_added_failed": {
+        "message": "Não foi possível reproduzir o som de $1."
+    },
+    "player_audio_added_reading": {
+        "message": "Lendo o arquivo de som..."
+    },
+    "player_audio_added_none": {
+        "message": "$1 não tem som."
+    },
+    "player_audio_added_choose": {
+        "message": "O arquivo tem $1 sons: escolha um no menu de som."
+    },
+    "player_audio_tool_sync": {
+        "message": "Sincronizar este som"
+    },
+    "player_audio_tool_download": {
+        "message": "Salvar este som"
+    },
+    "player_audio_tool_remove": {
+        "message": "Remover este som"
+    },
+    "player_audio_sync_instructions": {
+        "message": "Arraste a linha laranja até ela coincidir com a linha de som acima; role sobre ela para passos pequenos."
+    },
+    "player_audio_sync_own_instructions": {
+        "message": "Arraste a linha de som laranja até ela coincidir com a imagem; role sobre ela para passos pequenos."
+    },
+    "player_audio_sync_shift": {
+        "message": "Deslocamento: $1 s"
     }
 }

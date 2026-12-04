@@ -1697,3 +1697,39 @@ and DirectVideoPlayer's silent-sound check. Two findings:
   ends inside the map gives what it lists so far, a picture taken as there.
 - Rejected: **"a rewritten master playlist gives no notice".** `withPlayableAudio` only keeps the codecs;
   the MANIFEST_PARSED handler, which it was not shown, emits AUDIO_UNPLAYABLE, and the e2e test sees it.
+
+## DeepSeek's review of the sounds added from files (2026-12-03)
+
+DeepSeek V4.1 Flash read the diff with the new files, SyncedAudioPlayer, MP4Writer and FineTimeControls. All five
+findings fixed:
+
+- **A sound shifted later started early** when the video was played or sought to before its start: `play()` and
+  `setCurrentTime()` played it from 0, and the watcher let it run. Now both keep it paused at its start, and the
+  watcher pauses one that plays there.
+- **The syncer opened one Mediabunny reader per piece** asked for at once (all but one leaked). Now one reader per
+  sound, its pieces measured in turn.
+- **A removed sound's copy stayed on disk until the next video.** Each copy has its store, deleted with the sound or
+  with a copy that was cancelled.
+- **From one added sound to another, the video's own sound played while the next one's players were built**, and a
+  volume change then turned it up. Now it stays silent from the switch on.
+- **A shift being dragged could be applied after the next video came**, and the syncer of the own sound stayed open
+  for it. Now the next video closes the syncer and drops the drag.
+
+Its two test gaps closed: the late-start test checks the sound plays at the right time once due, and the e2e checks
+the second sound of the film is the one copied. A check added here: the e2e reads the syncer's canvas, which showed
+the line was never drawn in the test because the controls were hidden (the timeline draws only then); decoding was
+fine.
+
+## DeepSeek's review of the sound track download (2026-12-03)
+
+DeepSeek V4.1 Flash read the per-track download (written by a Claude helper). Its findings:
+
+- **A cancel before a step of the save registered its own was lost** (an HLS rendition's playlist still fetched, a
+  DASH index read, the remuxer not yet made), and so was the next video's reset in that time: the save went on, and
+  the reset waited for it. Fixed in `SaveManager.saveAudioTrackAsked`: a cancel holds from the start, and a step that
+  registers after it is cancelled as it registers.
+- **A save the next video came during offered the old video's file.** Fixed: a cancelled save, or one whose player
+  is not the client's any more, lets its file go without asking for a name.
+- **Muxed HLS/DASH sound is saved from the whole stored stream** (fragments pinned until the end): as the video's
+  own save does; the file written is sound only. Kept.
+- Its other checks (level ids, the video save's untouched paths, headers only to the source's host) found nothing.

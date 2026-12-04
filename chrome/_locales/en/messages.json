@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "Save complete!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "This audio track cannot be saved!"
+    },
+    "player_saveaudio_live": {
+        "message": "From a live stream, only the audio track that is playing can be saved!"
+    },
+    "player_saveaudio_fail": {
+        "message": "Failed to save the audio track!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "A private window keeps the download in memory (RAM), not on disk. Your computer may not have enough memory to save the whole audio track!\nDo you want to continue?"
+    },
     "player_archiver_progress": {
         "message": "Archiving $1%"
     },
@@ -1576,5 +1588,59 @@
     },
     "player_error_audio_unplayable_mpv_off": {
         "message": "Failed to load video! Firefox cannot play its sound ($1). mpv plays it: turn on MPV Mode in FastStream's settings."
+    },
+    "player_audio_add_file": {
+        "message": "Add a sound file..."
+    },
+    "player_audio_added_header": {
+        "message": "Added sounds"
+    },
+    "player_audio_own": {
+        "message": "The video's own sound"
+    },
+    "player_audio_added_unknown": {
+        "message": "unknown codec"
+    },
+    "player_audio_added_preparing": {
+        "message": "(preparing...)"
+    },
+    "player_audio_added_unplayable": {
+        "message": "Firefox cannot play this sound ($1)."
+    },
+    "player_audio_added_cannot_copy": {
+        "message": "This sound ($1) cannot be taken out of its file."
+    },
+    "player_audio_added_copying": {
+        "message": "Taking the sound out of the file: $1%"
+    },
+    "player_audio_added_failed": {
+        "message": "The sound from $1 could not be played."
+    },
+    "player_audio_added_reading": {
+        "message": "Reading the sound file..."
+    },
+    "player_audio_added_none": {
+        "message": "$1 has no sound."
+    },
+    "player_audio_added_choose": {
+        "message": "The file has $1 sounds: choose one in the sound menu."
+    },
+    "player_audio_tool_sync": {
+        "message": "Sync this sound"
+    },
+    "player_audio_tool_download": {
+        "message": "Save this sound"
+    },
+    "player_audio_tool_remove": {
+        "message": "Remove this sound"
+    },
+    "player_audio_sync_instructions": {
+        "message": "Drag the orange line until it matches the sound line above it; scroll over it for small steps."
+    },
+    "player_audio_sync_own_instructions": {
+        "message": "Drag the orange sound line until it matches the picture; scroll over it for small steps."
+    },
+    "player_audio_sync_shift": {
+        "message": "Shift: $1 s"
     }
 }

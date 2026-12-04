@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "Salvataggio completato!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "Questa traccia audio non può essere salvata!"
+    },
+    "player_saveaudio_live": {
+        "message": "Da una diretta si può salvare solo la traccia audio in riproduzione!"
+    },
+    "player_saveaudio_fail": {
+        "message": "Salvataggio della traccia audio fallito!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "Una finestra privata mantiene il download in memoria (RAM), non sul disco rigido. Il tuo computer potrebbe non avere abbastanza memoria per salvare l'intera traccia audio!\nVuoi continuare?"
+    },
     "player_archiver_progress": {
         "message": "Archiviazione $1%"
     },
@@ -1576,5 +1588,59 @@
     },
     "player_error_audio_unplayable_mpv_off": {
         "message": "Caricamento del video fallito! Firefox non può riprodurre l'audio di questo video ($1). mpv lo riproduce: attiva la Modalità MPV nelle impostazioni di FastStream."
+    },
+    "player_audio_add_file": {
+        "message": "Aggiungi un file audio..."
+    },
+    "player_audio_added_header": {
+        "message": "Audio aggiunti"
+    },
+    "player_audio_own": {
+        "message": "L'audio originale del video"
+    },
+    "player_audio_added_unknown": {
+        "message": "codec sconosciuto"
+    },
+    "player_audio_added_preparing": {
+        "message": "(preparazione...)"
+    },
+    "player_audio_added_unplayable": {
+        "message": "Firefox non può riprodurre questo audio ($1)."
+    },
+    "player_audio_added_cannot_copy": {
+        "message": "Questo audio ($1) non può essere estratto dal suo file."
+    },
+    "player_audio_added_copying": {
+        "message": "Estrazione dell'audio dal file: $1%"
+    },
+    "player_audio_added_failed": {
+        "message": "Impossibile riprodurre l'audio di $1."
+    },
+    "player_audio_added_reading": {
+        "message": "Lettura del file audio..."
+    },
+    "player_audio_added_none": {
+        "message": "$1 non ha audio."
+    },
+    "player_audio_added_choose": {
+        "message": "Il file ha $1 audio: scegline uno nel menu audio."
+    },
+    "player_audio_tool_sync": {
+        "message": "Sincronizza questo audio"
+    },
+    "player_audio_tool_download": {
+        "message": "Salva questo audio"
+    },
+    "player_audio_tool_remove": {
+        "message": "Rimuovi questo audio"
+    },
+    "player_audio_sync_instructions": {
+        "message": "Trascina la linea arancione finché corrisponde alla linea audio sopra; scorri sopra di essa per piccoli passi."
+    },
+    "player_audio_sync_own_instructions": {
+        "message": "Trascina la linea audio arancione finché corrisponde all'immagine; scorri sopra di essa per piccoli passi."
+    },
+    "player_audio_sync_shift": {
+        "message": "Spostamento: $1 s"
     }
 }

@@ -37,6 +37,8 @@ export class AudioAnalyzer extends EventEmitter {
     this.backgroundAnalyzerSource = null;
     /** @type {?import('../../FastStreamClient.mjs').Player} */
     this.backgroundAnalyzerPlayer = null;
+    // The main player's sound is not the video's own (a sound added from a file plays): it measures nothing.
+    this.mainPaused = false;
   }
 
   /**
@@ -112,9 +114,16 @@ export class AudioAnalyzer extends EventEmitter {
   sendConfigToAnalyzerNodes() {
     const volume = this.volumeNeededBy.length > 0;
 
-    this.analyzerNodes.forEach((node) => {
-      node.configure({volume});
+    this.analyzerNodes.forEach((node, key) => {
+      node.configure({volume: volume && !(key === 'main' && this.mainPaused)});
     });
+  }
+
+  /** @param {boolean} paused - The main player's sound is not the video's own. */
+  setMainPaused(paused) {
+    if (this.mainPaused === paused) return;
+    this.mainPaused = paused;
+    this.sendConfigToAnalyzerNodes();
   }
 
   reset() {
@@ -160,7 +169,7 @@ export class AudioAnalyzer extends EventEmitter {
     mainAnalyzerNode.on('volume', this.onVolumeFrameProcessed.bind(this));
 
     mainAnalyzerNode.configure({
-      volume: this.volumeNeededBy.length > 0,
+      volume: this.volumeNeededBy.length > 0 && !this.mainPaused,
     });
   }
 

@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "Selesai disimpan!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "Trek audio ini tidak boleh disimpan!"
+    },
+    "player_saveaudio_live": {
+        "message": "Daripada strim langsung, hanya trek audio yang sedang dimainkan boleh disimpan!"
+    },
+    "player_saveaudio_fail": {
+        "message": "Gagal menyimpan trek audio!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "Tetingkap peribadi menyimpan muat turun dalam memori (RAM), bukan pada cakera. Komputer anda mungkin tidak mempunyai memori yang mencukupi untuk menyimpan keseluruhan trek audio!\nAdakah anda mahu meneruskan?"
+    },
     "player_archiver_progress": {
         "message": "Mengarkib $1%"
     },
@@ -1576,5 +1588,59 @@
     },
     "player_error_audio_unplayable_mpv_off": {
         "message": "Gagal memuatkan video! Firefox tidak dapat memainkan bunyi video ini ($1). mpv memainkannya: hidupkan Mod MPV dalam tetapan FastStream."
+    },
+    "player_audio_add_file": {
+        "message": "Tambah fail bunyi..."
+    },
+    "player_audio_added_header": {
+        "message": "Bunyi yang ditambah"
+    },
+    "player_audio_own": {
+        "message": "Bunyi asal video"
+    },
+    "player_audio_added_unknown": {
+        "message": "codec tidak diketahui"
+    },
+    "player_audio_added_preparing": {
+        "message": "(menyediakan...)"
+    },
+    "player_audio_added_unplayable": {
+        "message": "Firefox tidak dapat memainkan bunyi ini ($1)."
+    },
+    "player_audio_added_cannot_copy": {
+        "message": "Bunyi ini ($1) tidak dapat dikeluarkan daripada failnya."
+    },
+    "player_audio_added_copying": {
+        "message": "Mengeluarkan bunyi daripada fail: $1%"
+    },
+    "player_audio_added_failed": {
+        "message": "Bunyi daripada $1 tidak dapat dimainkan."
+    },
+    "player_audio_added_reading": {
+        "message": "Membaca fail bunyi..."
+    },
+    "player_audio_added_none": {
+        "message": "$1 tiada bunyi."
+    },
+    "player_audio_added_choose": {
+        "message": "Fail ini mempunyai $1 bunyi: pilih satu dalam menu bunyi."
+    },
+    "player_audio_tool_sync": {
+        "message": "Segerakkan bunyi ini"
+    },
+    "player_audio_tool_download": {
+        "message": "Simpan bunyi ini"
+    },
+    "player_audio_tool_remove": {
+        "message": "Buang bunyi ini"
+    },
+    "player_audio_sync_instructions": {
+        "message": "Seret garis jingga sehingga sepadan dengan garis bunyi di atasnya; tatal di atasnya untuk langkah kecil."
+    },
+    "player_audio_sync_own_instructions": {
+        "message": "Seret garis bunyi jingga sehingga sepadan dengan gambar; tatal di atasnya untuk langkah kecil."
+    },
+    "player_audio_sync_shift": {
+        "message": "Anjakan: $1 s"
     }
 }

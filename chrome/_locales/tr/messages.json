@@ -659,6 +659,18 @@
     "player_savevideo_complete": {
         "message": "Kaydetme tamamlandı!"
     },
+    "player_saveaudio_unsupported": {
+        "message": "Bu ses parçası kaydedilemez!"
+    },
+    "player_saveaudio_live": {
+        "message": "Canlı yayından yalnızca çalan ses parçası kaydedilebilir!"
+    },
+    "player_saveaudio_fail": {
+        "message": "Ses parçası kaydedilemedi!"
+    },
+    "player_saveaudio_incognito_confirm": {
+        "message": "Gizli pencere, indirmeyi disk yerine bellekte (RAM) tutar. Bilgisayarınızda tüm ses parçasını kaydetmek için yeterli bellek olmayabilir!\nDevam etmek istiyor musunuz?"
+    },
     "player_archiver_progress": {
         "message": "%$1 arşivleniyor"
     },
@@ -1576,5 +1588,59 @@
     },
     "player_error_audio_unplayable_mpv_off": {
         "message": "Video yüklenemedi! Firefox bu videonun sesini çalamıyor ($1). mpv oynatır: FastStream ayarlarında MPV modunu açın."
+    },
+    "player_audio_add_file": {
+        "message": "Ses dosyası ekle..."
+    },
+    "player_audio_added_header": {
+        "message": "Eklenen sesler"
+    },
+    "player_audio_own": {
+        "message": "Videonun kendi sesi"
+    },
+    "player_audio_added_unknown": {
+        "message": "bilinmeyen codec"
+    },
+    "player_audio_added_preparing": {
+        "message": "(hazırlanıyor...)"
+    },
+    "player_audio_added_unplayable": {
+        "message": "Firefox bu sesi çalamıyor ($1)."
+    },
+    "player_audio_added_cannot_copy": {
+        "message": "Bu ses ($1) dosyasından çıkarılamıyor."
+    },
+    "player_audio_added_copying": {
+        "message": "Ses dosyadan çıkarılıyor: %$1"
+    },
+    "player_audio_added_failed": {
+        "message": "$1 dosyasındaki ses çalınamadı."
+    },
+    "player_audio_added_reading": {
+        "message": "Ses dosyası okunuyor..."
+    },
+    "player_audio_added_none": {
+        "message": "$1 dosyasında ses yok."
+    },
+    "player_audio_added_choose": {
+        "message": "Dosyada $1 ses var: ses menüsünden birini seçin."
+    },
+    "player_audio_tool_sync": {
+        "message": "Bu sesi eşitle"
+    },
+    "player_audio_tool_download": {
+        "message": "Bu sesi kaydet"
+    },
+    "player_audio_tool_remove": {
+        "message": "Bu sesi kaldır"
+    },
+    "player_audio_sync_instructions": {
+        "message": "Turuncu çizgiyi üstteki ses çizgisiyle eşleşene kadar sürükleyin; küçük adımlar için üzerinde kaydırın."
+    },
+    "player_audio_sync_own_instructions": {
+        "message": "Turuncu ses çizgisini görüntüyle eşleşene kadar sürükleyin; küçük adımlar için üzerinde kaydırın."
+    },
+    "player_audio_sync_shift": {
+        "message": "Kaydırma: $1 sn"
     }
 }
