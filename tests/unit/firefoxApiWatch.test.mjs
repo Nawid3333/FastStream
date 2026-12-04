@@ -244,7 +244,9 @@ describe('reading the sources', () => {
     const temp = os.tmpdir();
     expect(tempPath(path.join(temp, 'ffw', 'memo'), {})).toBe(path.resolve(temp, 'ffw', 'memo'));
     expect(tempPath(path.join(root, 'runner-temp', 'x'), {RUNNER_TEMP: path.join(root, 'runner-temp')})).toBe(path.join(root, 'runner-temp', 'x'));
-    for (const outside of [root, path.join(temp, '..', 'elsewhere'), temp]) {
+    // Not the repository: a scratch worktree can lie inside the temporary folder.
+    const driveRoot = path.parse(path.resolve(temp)).root;
+    for (const outside of [driveRoot, path.join(driveRoot, 'ffw-outside'), path.join(temp, '..', 'elsewhere'), temp]) {
       expect(() => tempPath(outside, {})).toThrow(/not in a temporary folder/);
     }
   });
