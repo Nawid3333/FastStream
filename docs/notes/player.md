@@ -2564,6 +2564,11 @@ in the settings' Subtitles section signs in (`OpenSubtitlesSignIn.mjs` for the r
 - **The token lasts 24 hours**: it is a JWT whose payload holds only `iss` and `exp`, and a
   real free account's `exp` was 24 hours after its sign-in (2026-12-04). subliminal assumes
   24 hours as well, Bazarr signs in again every 12.
+- **An account has one token at a time**: every sign-in gets the same one until it ends, so
+  the 24 hours count from the first sign-in, and "Sign out" (`DELETE /logout`) ends the
+  sign-in on every computer using that account; there FastStream finds a 401 and signs in
+  again ("Stay signed in") or says the sign-in ended. Measured 2026-12-04: a sign-in two hours
+  after the browser's got a token with 22 hours left; after a sign-out, a fresh 24-hour one.
 - **"Stay signed in" keeps the password**, off by default (the owner's pick, 2026-12-04, once the
   24 hours were measured: without it the user signs in every day; OpenSubtitles' own VLC and
   Kodi add-ons always keep it). Ticked, `password` is stored in the same object, so every path

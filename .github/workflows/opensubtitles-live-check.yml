@@ -3,9 +3,11 @@ name: OpenSubtitles live check
 # Checks OpenSubtitles' API the way FastStream uses it, against the real service
 # (tools/opensubtitles-live-check.mjs, through the extension's own apiRequest): a search, and
 # with the account in the OPENSUBTITLES_USERNAME and OPENSUBTITLES_PASSWORD repository
-# secrets a sign-in, the downloads left, a sign-out, and the 401 for a signed-out token, which
-# "Stay signed in" waits for. Downloads no subtitle, so it uses none of the account's
-# downloads, and prints no username, password or token.
+# secrets a sign-in, the downloads left, and the 401 for a token OpenSubtitles does not take,
+# which "Stay signed in" waits for. It does not sign out: an account has one token at a time,
+# the same in every sign-in, so that would end the owner's sign-in in their browser too. It
+# downloads no subtitle, so it uses none of the account's downloads, and prints no username,
+# password or token.
 #
 # Weekly and by hand, not on pull requests: a fork's pull request gets no secrets, and
 # OpenSubtitles being down must not hold up a merge. Without the secrets it checks the search
