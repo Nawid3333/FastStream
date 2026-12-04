@@ -1,0 +1,87 @@
+name: OpenSubtitles live check
+
+# Checks OpenSubtitles' API the way FastStream uses it, against the real service
+# (tools/opensubtitles-live-check.mjs, through the extension's own apiRequest): a search, and
+# with the account in the OPENSUBTITLES_USERNAME and OPENSUBTITLES_PASSWORD repository
+# secrets a sign-in, the downloads left, a sign-out, and the 401 for a signed-out token, which
+# "Stay signed in" waits for. Downloads no subtitle, so it uses none of the account's
+# downloads, and prints no username, password or token.
+#
+# Weekly and by hand, not on pull requests: a fork's pull request gets no secrets, and
+# OpenSubtitles being down must not hold up a merge. Without the secrets it checks the search
+# only. A failed run opens "OpenSubtitles live check failed"; the next clean run closes it.
+
+on:
+  schedule:
+    - cron: '25 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: opensubtitles-live-check
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check OpenSubtitles' API
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read  # the extension's request code
+      issues: write   # the failure issue
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # The token is not kept in .git/config: no later step needs it there.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check OpenSubtitles' API
+        env:
+          OPENSUBTITLES_USERNAME: ${{ secrets.OPENSUBTITLES_USERNAME }}
+          OPENSUBTITLES_PASSWORD: ${{ secrets.OPENSUBTITLES_PASSWORD }}
+        # Its lines go into the run's summary too (the script itself writes no file).
+        run: |
+          set -euo pipefail
+          printf '## OpenSubtitles live check\n\n' >> "$GITHUB_STEP_SUMMARY"
+          node tools/opensubtitles-live-check.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # By the exact title in the list of open issues, as everywhere here: the search index lags.
+      - name: Close the failure issue
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TITLE: 'OpenSubtitles live check failed'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          gh issue list --state open --limit 200 --json number,title \
+            --jq '.[] | select(.title == env.TITLE) | .number' > "$RUNNER_TEMP/failed-issues.txt"
+          while read -r issue; do
+            gh issue close "$issue" --comment "The OpenSubtitles live check ran cleanly again: $RUN_URL"
+          done < "$RUNNER_TEMP/failed-issues.txt"
+
+      # One issue by title, commented on when it fails again, so weekly failures do not pile up.
+      - name: Notify on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TITLE: 'OpenSubtitles live check failed'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # When the issues cannot be read, a second issue is better than none.
+          EXISTING=$(gh issue list --state open --limit 200 --json number,title \
+            --jq '[.[] | select(.title == env.TITLE)][0].number // empty') || EXISTING=''
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --title "$TITLE" \
+              --body "The OpenSubtitles live check failed; the run's summary says which step. Run: $RUN_URL"
+          fi

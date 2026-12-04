@@ -999,6 +999,31 @@ relevant is `tools/firefox-api-watch.topics.mjs`.
   summary pattern for `excludeSummary`, a platform area for `excludeText`), with a unit test
   case; the last dry run's numbers above say what "normal" looks like.
 
+## OpenSubtitles live check
+
+`opensubtitles-live-check.yml` (Mondays 06:25 UTC, and by hand) checks OpenSubtitles' API the
+way FastStream uses it, against the real service, through the extension's own `apiRequest`
+(`tools/opensubtitles-live-check.mjs`): a search without an account; with the account in the
+`OPENSUBTITLES_USERNAME` and `OPENSUBTITLES_PASSWORD` repository secrets, a sign-in (and how
+long its token lasts), the downloads left, a sign-out, and that the signed-out token is answered
+401, which "Stay signed in" waits for (docs/notes/player.md, "OpenSubtitles sign-in").
+
+- **Uses none of the account's downloads:** it downloads no subtitle. One sign-in a run, as
+  OpenSubtitles takes one a second per IP.
+- **Its output is a public Actions log:** it prints only statuses, and masks the username and
+  password in OpenSubtitles' own words too (a refusal could quote them back).
+  `tests/unit/opensubtitlesLiveCheck.test.mjs` holds it to that.
+- **Not on pull requests:** a fork's gets no secrets, and OpenSubtitles being down must not
+  hold up a merge. Without the secrets it checks the search only (the summary says so).
+- **The script writes no file:** the workflow copies its output into the run's summary with
+  `tee` (CodeQL's js/path-injection flagged a path taken from `GITHUB_STEP_SUMMARY`).
+- **A failure** opens "OpenSubtitles live check failed" (commented on when it fails again); the
+  next clean run closes it. The search failing alone means OpenSubtitles or its key; the
+  sign-in failing with "invalid username/password" means the secret's account (an
+  opensubtitles.com account, not .org).
+- **In Node** apiRequest's User-Agent command is skipped (only the extension's background sets
+  it), so the requests go with Node's own User-Agent; OpenSubtitles took that on 2026-12-04.
+
 ## Issues anyone can open
 
 The repository is public: anyone can open an issue, and comment. `mpv-updates.yml` took any
