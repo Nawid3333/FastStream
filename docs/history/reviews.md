@@ -1749,3 +1749,16 @@ try, with the code and the whole diff, ran out of room before it answered). Its 
   SourceBuffer is busy, and the main loop calls it every round; "a throwing `timestampOffset` wedges the queue" - the
   wrapper's catch rejects and drops such an operation; "the stored ranges of an old quality" - an MP4 has one; "a
   missing reference type" - it was in the diff's other file. The end and a seek back are now an e2e case.
+
+## DeepSeek's review of Mediabunny loaded on demand (2026-12-04)
+
+DeepSeek V4.1 Flash read the diff and both files after it (`ui/audio/AddedSounds.mjs`, `ui/audio/AudioSyncer.mjs`).
+Its findings, checked against the code:
+
+- **Fixed:** the syncer read `sound.blob` only once the import was done; a sound removed in between gave
+  `BlobSource(null)`. The blob is now taken when the measure starts, and `forgetGone` disposes the input once made.
+- **Fixed:** `readSoundTracks` imported Mediabunny inside the `try` that means "Mediabunny cannot read this file", so
+  a module that did not load became a row Firefox would try as it is; the import is now outside, and the menu says
+  the file could not be read (`AddedSoundsUI.addFile`).
+- **Not new:** a measure whose `opened` rejects with no piece queued is an unhandled rejection; an unreadable file
+  did the same before, and every queued piece still reports it.
