@@ -2629,6 +2629,8 @@ in the settings' Subtitles section signs in (`OpenSubtitlesSignIn.mjs` for the r
   (its README, 2026-12-02). If OpenSubtitles opens it to other apps, it replaces the password
   field.
 - Not in the web build (no extension storage, and its player has no OpenSubtitles search).
+- **Checked weekly against the real API** with an account in the repository secrets:
+  `opensubtitles-live-check.yml` (docs/notes/workflows.md, "OpenSubtitles live check").
 - Tests: `OpenSubtitlesAccount.test.mjs` (what is kept, each refusal and its reason, staying
   signed in, the hosts, consent, sign-out, expiry, the downloads left),
   `openSubtitlesSignedInDownload.test.mjs` (the token on the account's host, a sign-in renewed
