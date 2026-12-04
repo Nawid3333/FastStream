@@ -21,8 +21,8 @@ import {ColorThemes} from './defaults/ColorThemes.mjs';
 import {MpvSuggestion} from './MpvSuggestion.mjs';
 import {holdImportedNumbers, importedForMigration, settingsForExport} from './SettingsFile.mjs';
 import {CloudSettings} from './CloudSettings.mjs';
-import {AutomaticRamBudget, migrateStorage, optionsForStorageMode, StorageModes, storageModeOf} from './StorageMode.mjs';
-import {AheadSteps, BehindSteps, MaxSizeSteps, RamOnlySteps, SpeedSteps, WholeVideo} from './SettingSteps.mjs';
+import {RecommendedRamBudget, migrateStorage, optionsForStorageMode, StorageModes, storageModeOf} from './StorageMode.mjs';
+import {AheadSteps, BehindSteps, MaxSizeSteps, RamSteps, SpeedSteps, WholeVideo} from './SettingSteps.mjs';
 import {StoredNow} from './StoredNow.mjs';
 import {StringUtils} from '../utils/StringUtils.mjs';
 import {ignoredPatternLines, ignoredUrlLines, showIgnoredLines} from './IgnoredLines.mjs';
@@ -709,23 +709,26 @@ function showDownload() {
     `${(bytes / BYTES_PER_MBIT_PER_S).toLocaleString()} Mbit/s`]), String(Options.maxSpeed));
 }
 
-/** The mode's radio and the RAM row: a limit to pick with "RAM only", else greyed with what it is. */
+/** The mode's radio and the RAM row: a limit to pick with both RAM modes, greyed with "Disk only". */
 function showStorage() {
   const mode = storageModeOf(Options);
   for (const radio of storageRadios) radio.checked = radio.value === mode;
-  // The automatic amount, unless one was saved by hand since the migration.
-  const ramDiskBudget = mode === StorageModes.RAM_THEN_DISK ? Options.ramBudget : AutomaticRamBudget;
+  // What "RAM, then disk" keeps: its amount, or the one it takes when picked.
+  const ramDiskBudget = mode === StorageModes.RAM_THEN_DISK ? Options.ramBudget :
+    optionsForStorageMode(StorageModes.RAM_THEN_DISK, Options).ramBudget;
   storageRamDiskDesc.textContent = Localize.getMessage('options_general_storage_ramdisk_hint', [StringUtils.formatSize(ramDiskBudget)]);
-  const ramOnly = mode === StorageModes.RAM_ONLY;
-  if (ramOnly) {
-    fillPicker(ramBudget, RamOnlySteps.map((bytes) => [String(bytes), StringUtils.formatSize(bytes)]), String(Options.ramBudget));
+  const picks = mode !== StorageModes.DISK_ONLY;
+  if (picks) {
+    fillPicker(ramBudget, RamSteps.map((bytes) => [String(bytes), bytes === RecommendedRamBudget ?
+      Localize.getMessage('options_storage_ram_recommended', [StringUtils.formatSize(bytes)]) : StringUtils.formatSize(bytes)]),
+    String(Options.ramBudget));
   } else {
-    fillPicker(ramBudget, [['', mode === StorageModes.DISK_ONLY ? Localize.getMessage('options_storage_ram_unused') :
-      Localize.getMessage('options_storage_ram_auto', [StringUtils.formatSize(ramDiskBudget)])]], '');
+    fillPicker(ramBudget, [['', Localize.getMessage('options_storage_ram_unused')]], '');
   }
-  ramBudget.disabled = !ramOnly;
-  ramBudgetRow.classList.toggle('disabled', !ramOnly);
-  ramBudgetDesc.textContent = Localize.getMessage(ramOnly ? 'options_storage_ram_ramonly_desc' : 'options_storage_ram_auto_desc');
+  ramBudget.disabled = !picks;
+  ramBudgetRow.classList.toggle('disabled', !picks);
+  ramBudgetDesc.textContent = Localize.getMessage(mode === StorageModes.RAM_ONLY ? 'options_storage_ram_ramonly_desc' :
+    picks ? 'options_storage_ram_ramdisk_desc' : 'options_storage_ram_disk_desc');
 }
 
 loadAhead.addEventListener('change', () => {
@@ -761,8 +764,9 @@ for (const radio of storageRadios) {
 }
 
 ramBudget.addEventListener('change', () => {
-  if (storageModeOf(Options) !== StorageModes.RAM_ONLY) return;
+  if (storageModeOf(Options) === StorageModes.DISK_ONLY) return;
   Options.ramBudget = Number(ramBudget.value);
+  showStorage();
   optionChanged();
 });
 

@@ -884,14 +884,17 @@
     "options_general_rambudget": {
         "message": "ОЗУ для видео (все вкладки)"
     },
-    "options_storage_ram_auto": {
-        "message": "Автоматически: $1"
+    "options_storage_ram_recommended": {
+        "message": "$1 (рекомендуется)"
     },
     "options_storage_ram_unused": {
         "message": "Не используется"
     },
-    "options_storage_ram_auto_desc": {
-        "message": "Выбирается только при «Только ОЗУ»."
+    "options_storage_ram_disk_desc": {
+        "message": "Выбирается при «ОЗУ, затем диск» или «Только ОЗУ»."
+    },
+    "options_storage_ram_ramdisk_desc": {
+        "message": "Больший объём ОЗУ лишь сокращает запись на диск. 2 GB и больше — только на компьютерах с 16 GB памяти и больше."
     },
     "options_storage_ram_ramonly_desc": {
         "message": "2 GB и больше — только на компьютерах с 16 GB памяти и больше."

@@ -1,12 +1,12 @@
 import {describe, expect, it} from 'vitest';
 
 import {DefaultOptions} from '../../chrome/player/options/defaults/DefaultOptions.mjs';
-import {AheadSteps, BehindSteps, MaxSizeSteps, nearestStep, RamOnlySteps, SpeedSteps} from
+import {AheadSteps, BehindSteps, MaxSizeSteps, nearestStep, RamSteps, SpeedSteps} from
   '../../chrome/player/options/SettingSteps.mjs';
 
 describe('nearestStep', () => {
   it('keeps a step as it is', () => {
-    for (const steps of [AheadSteps, MaxSizeSteps, BehindSteps, SpeedSteps, RamOnlySteps]) {
+    for (const steps of [AheadSteps, MaxSizeSteps, BehindSteps, SpeedSteps, RamSteps]) {
       for (const step of steps) expect(nearestStep(step, steps)).toBe(step);
     }
   });
@@ -27,8 +27,8 @@ describe('nearestStep', () => {
     expect(nearestStep(-1, SpeedSteps)).toBe(-1);
     expect(nearestStep(Infinity, MaxSizeSteps)).toBe(-1);
     expect(nearestStep(-1, AheadSteps)).toBe(3600);
-    expect(nearestStep(-1, RamOnlySteps)).toBe(4e9);
-    expect(nearestStep(NaN, RamOnlySteps)).toBe(4e9);
+    expect(nearestStep(-1, RamSteps)).toBe(4e9);
+    expect(nearestStep(NaN, RamSteps)).toBe(4e9);
   });
 
   it('offers the defaults as steps', () => {
@@ -36,6 +36,6 @@ describe('nearestStep', () => {
     expect(MaxSizeSteps).toContain(DefaultOptions.maxVideoSize);
     expect(BehindSteps).toContain(DefaultOptions.bufferBehind);
     expect(SpeedSteps).toContain(DefaultOptions.maxSpeed);
-    expect(RamOnlySteps).toContain(DefaultOptions.ramBudget);
+    expect(RamSteps).toContain(DefaultOptions.ramBudget);
   });
 });

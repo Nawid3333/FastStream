@@ -42,11 +42,11 @@ FastStream downloads the video ahead and keeps it until it is played. **Where to
 
 | Mode | What it does | For |
 |---|---|---|
-| **RAM, then disk** (default) | Video stays in RAM up to the amount you set; what does not fit is written to the disk and read from there. A video that fits is never written to the disk. | Most computers |
+| **RAM, then disk** (default) | Video stays in RAM up to the amount set below (1 GB unless you pick another); what does not fit is written to the disk and read from there. A video that fits is never written to the disk. | Most computers |
 | **RAM only** | Nothing of the buffer is written to the disk. What does not fit in the RAM is let go of and downloaded again when you need it. | Sparing an SSD's writes |
 | **Disk only** | The video goes to the disk as it arrives; only the part playing now stays in RAM. | Computers with little memory |
 
-With **RAM, then disk**, FastStream keeps up to 1 GB in RAM for all its tabs together, by itself: more RAM would only save SSD writes (measured below). Only **RAM only** asks for a limit, **RAM for video (all tabs)**: 512 MB, 1 GB (default), 2 or 4 GB. There is no "no limit": a long video could fill the memory and freeze the computer. Under the modes, **Stored now** shows how much downloaded video FastStream holds at the moment, on the disk and in RAM, and for how many open videos.
+**RAM for video (all tabs)** is the RAM all FastStream tabs together keep, with **RAM, then disk** and **RAM only**: 512 MB, 1 GB (default, recommended), 2 or 4 GB. With RAM, then disk, more RAM only saves SSD writes (measured below); 2 GB or more is meant for computers with 16 GB of memory or more. There is no "no limit": a long video could fill the memory and freeze the computer. Under the modes, **Stored now** shows how much downloaded video FastStream holds at the moment, on the disk and in RAM, and for how many open videos.
 
 Measured with a 1080p video at 16 Mbit/s on an SSD, on Windows and Linux, the disk modes played as smoothly as RAM, with no more dropped frames, and a seek took at most about 15 ms longer; the disk took the video faster than any internet line delivers it. More RAM saves SSD writes and nothing else. RAM only has a cost: what does not fit is downloaded again, so seeking back waits for the network.
 

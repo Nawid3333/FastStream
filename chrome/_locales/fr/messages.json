@@ -884,14 +884,17 @@
     "options_general_rambudget": {
         "message": "Mémoire vive pour la vidéo (tous les onglets)"
     },
-    "options_storage_ram_auto": {
-        "message": "Automatique : $1"
+    "options_storage_ram_recommended": {
+        "message": "$1 (recommandé)"
     },
     "options_storage_ram_unused": {
         "message": "Non utilisé"
     },
-    "options_storage_ram_auto_desc": {
-        "message": "Ne s'applique qu'avec « RAM uniquement »."
+    "options_storage_ram_disk_desc": {
+        "message": "S'applique avec « RAM puis disque » ou « RAM uniquement »."
+    },
+    "options_storage_ram_ramdisk_desc": {
+        "message": "Davantage de RAM ne fait que réduire les écritures sur disque. 2 GB ou plus seulement sur les ordinateurs dotés de 16 GB de mémoire ou plus."
     },
     "options_storage_ram_ramonly_desc": {
         "message": "2 GB ou plus seulement sur les ordinateurs dotés de 16 GB de mémoire ou plus."

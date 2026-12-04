@@ -884,14 +884,17 @@
     "options_general_rambudget": {
         "message": "緩衝影片所用記憶體（所有分頁合計）"
     },
-    "options_storage_ram_auto": {
-        "message": "自動：$1"
+    "options_storage_ram_recommended": {
+        "message": "$1（建議）"
     },
     "options_storage_ram_unused": {
         "message": "未使用"
     },
-    "options_storage_ram_auto_desc": {
-        "message": "僅在選擇「僅記憶體」時才能設定。"
+    "options_storage_ram_disk_desc": {
+        "message": "選擇「先記憶體，後磁碟」或「僅記憶體」時才能設定。"
+    },
+    "options_storage_ram_ramdisk_desc": {
+        "message": "更多記憶體只會減少磁碟寫入。2 GB 以上僅適用於記憶體 16 GB 以上的電腦。"
     },
     "options_storage_ram_ramonly_desc": {
         "message": "2 GB 以上僅適用於記憶體 16 GB 以上的電腦。"

@@ -296,7 +296,11 @@ describe('importing a settings file', () => {
     await importFile({storageVersion: 1, sizesVersion: 1, downloadAll: false, bufferAhead: 0, maxSpeed: 0, maxVideoSize: 3e9,
       ramBudget: 20e9, bufferToDisk: true, bufferBehind: 7});
     expect(optionWrites().at(-1).value).toMatchObject({bufferAhead: 30, maxSpeed: 250000, maxVideoSize: 2e9,
-      ramBudget: 1e9, bufferToDisk: true, bufferBehind: 20});
+      ramBudget: 4e9, bufferToDisk: true, bufferBehind: 20});
+    // An amount picked with "RAM, then disk" comes back as it was.
+    await importFile({storageVersion: 1, ramBudget: 2e9, bufferToDisk: true});
+    expect(optionWrites().at(-1).value).toMatchObject({ramBudget: 2e9, bufferToDisk: true});
+    expect(byId('rambudget').value).toBe('2000000000');
   });
 
   it('holds the numbers to what their fields take, and a menu to its choices', async () => {

@@ -13,8 +13,8 @@ export const MaxSizeSteps = [1e9, 2e9, 5e9, 10e9, 20e9, -1];
 export const BehindSteps = [20, 60, 300, 1800, -1];
 /** "Download speed limit", bytes a second (Mbit/s as speed tests give it); -1: no limit. */
 export const SpeedSteps = [-1, ...[2, 5, 10, 20, 50, 100].map((mbit) => mbit * 125000)];
-/** "RAM only"'s limit for all players, bytes. */
-export const RamOnlySteps = [512e6, 1e9, 2e9, 4e9];
+/** "RAM for video (all tabs)", with "RAM, then disk" and "RAM only": the limit for all players, bytes. */
+export const RamSteps = [512e6, 1e9, 2e9, 4e9];
 
 /**
  * The step closest to a value, by ratio: 3000 s is an hour's step, not half an hour's. No limit (or a value with no

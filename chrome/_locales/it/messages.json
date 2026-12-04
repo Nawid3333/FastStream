@@ -884,14 +884,17 @@
     "options_general_rambudget": {
         "message": "RAM per il video (tutte le schede)"
     },
-    "options_storage_ram_auto": {
-        "message": "Automatico: $1"
+    "options_storage_ram_recommended": {
+        "message": "$1 (consigliato)"
     },
     "options_storage_ram_unused": {
         "message": "Non usata"
     },
-    "options_storage_ram_auto_desc": {
-        "message": "Selezionabile solo con «Solo RAM»."
+    "options_storage_ram_disk_desc": {
+        "message": "Selezionabile con «RAM, poi disco» o «Solo RAM»."
+    },
+    "options_storage_ram_ramdisk_desc": {
+        "message": "Più RAM riduce solo le scritture su disco. 2 GB o più solo su computer con 16 GB di memoria o più."
     },
     "options_storage_ram_ramonly_desc": {
         "message": "2 GB o più solo su computer con 16 GB di memoria o più."

@@ -476,8 +476,8 @@ RAM), and 0 with the disk off (nothing kept ahead, the video waiting for each pa
 - **"Where to keep downloaded video"** (Options > General): RAM, then disk / RAM only / Disk only,
   with a line under it saying what the chosen one does. No option of its own: `StorageMode.mjs`
   reads it from `ramBudget` and `bufferToDisk` (`storageModeOf`) and sets the two for a mode
-  (`optionsForStorageMode`): Disk only is 0, RAM, then disk the automatic amount, RAM only its
-  picked limit (the automatic amount when it held none). Cloud copies, files and older builds read
+  (`optionsForStorageMode`): Disk only is 0; both RAM modes the amount picked (from one RAM mode
+  to the other it stays), the recommended 1 GB when there was none (from Disk only). Cloud copies, files and older builds read
   the same two keys.
 - **The contradicting pairs, saved before**, are read as what they did (`migrateStorage`, on every
   load in `Utils.getOptionsFromStorage` and on an import): no limit with the disk on is RAM only
@@ -561,9 +561,17 @@ explicit "No limit" instead of 0 or an empty field; a marker on what differs fro
   hand-edited one could bring back "0 ahead". It also does what `holdImportedNumbers` did for these
   five values.
 - **No RAM question.** `computerMemory` (options and welcome page) and `RamGuard` are gone: with
-  the disk on, more RAM only saves SSD writes (the bench above), so the amount is automatic
-  (`AutomaticRamBudget`, 1 GB) and an amount set before becomes it. Only RAM only, where RAM is all
-  there is, asks; without "no limit", since a long video could then fill the memory.
+  the disk on, more RAM only saves SSD writes (the bench above). From 2026-11-27 the amount of RAM,
+  then disk was automatic (1 GB), and only RAM only, where RAM is all there is, asked; without "no
+  limit", since a long video could then fill the memory.
+- **RAM, then disk picks its amount too** (2026-12-04, the owner: "this is the optimal default, but
+  if a user wants to change it we should allow it"; asked for in #868 by a user with 8 GB who
+  wanted fewer SSD writes). "RAM for video (all tabs)" has the same steps in both RAM modes
+  (`RamSteps`: 512 MB to 4 GB, still no "no limit"), 1 GB marked recommended
+  (`RecommendedRamBudget`, `options_storage_ram_recommended`), greyed only with Disk only. The
+  line under it says what more buys with the disk on (`options_storage_ram_ramdisk_desc`: fewer
+  disk writes; 2 GB or more only with 16 GB of memory). `migrateStorage` moves a saved amount to
+  the nearest step in both RAM modes, so an imported file or cloud copy keeps a picked 2 GB.
 - **Stored now** (#853): `StoredNow.mjs` sums the files of FastStream's OPFS session directories
   (`fsblob/*`) and the RAM the players announce on `PlayerPeers`' channel, every 5 s while the
   section is on screen. Read-only: a player's directory goes when its tab closes, and a closed
