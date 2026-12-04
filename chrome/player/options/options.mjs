@@ -21,8 +21,8 @@ import {ColorThemes} from './defaults/ColorThemes.mjs';
 import {MpvSuggestion} from './MpvSuggestion.mjs';
 import {holdImportedNumbers, importedForMigration, settingsForExport} from './SettingsFile.mjs';
 import {CloudSettings} from './CloudSettings.mjs';
-import {RecommendedRamBudget, migrateStorage, optionsForStorageMode, StorageModes, storageModeOf} from './StorageMode.mjs';
-import {AheadSteps, BehindSteps, MaxSizeSteps, RamSteps, SpeedSteps, WholeVideo} from './SettingSteps.mjs';
+import {heldRamAmount, RecommendedRamBudget, migrateStorage, optionsForStorageMode, StorageModes, storageModeOf} from './StorageMode.mjs';
+import {AheadSteps, BehindSteps, MaxSizeSteps, RamCustom, RamSteps, SpeedSteps, WholeVideo} from './SettingSteps.mjs';
 import {StoredNow} from './StoredNow.mjs';
 import {StringUtils} from '../utils/StringUtils.mjs';
 import {ignoredPatternLines, ignoredUrlLines, showIgnoredLines} from './IgnoredLines.mjs';
@@ -54,6 +54,9 @@ const storageRamDiskDesc = /** @type {HTMLElement} */ (document.getElementById('
 const ramBudget = /** @type {HTMLSelectElement} */ (document.getElementById('rambudget'));
 const ramBudgetRow = /** @type {HTMLElement} */ (document.getElementById('rambudgetrow'));
 const ramBudgetDesc = /** @type {HTMLElement} */ (document.getElementById('rambudgetdesc'));
+const ramCustom = /** @type {HTMLElement} */ (document.getElementById('ramcustom'));
+const ramCustomValue = /** @type {HTMLInputElement} */ (document.getElementById('ramcustomvalue'));
+const ramCustomUnit = /** @type {HTMLSelectElement} */ (document.getElementById('ramcustomunit'));
 const bufferKeep = /** @type {HTMLSelectElement} */ (document.getElementById('bufferkeep'));
 const storedNowBox = /** @type {HTMLElement} */ (document.getElementById('storednow'));
 const storedNowText = /** @type {HTMLElement} */ (document.getElementById('storednowtext'));
@@ -199,6 +202,7 @@ async function loadOptions(newOptions) {
   cycleSubs.checked = !!Options.cycleSubtitles;
   autoplayCountdown.value = /** @type {string} */ (/** @type {unknown} */ (Options.autoplayCountdown));
   showDownload();
+  ramCustomPicked = false;
   showStorage();
   bufferKeep.value = String(bufferKeepSeconds(Options.bufferKeep));
   seekStepSize.value = /** @type {any} */ (Math.round(Options.seekStepSize * 100) / 100);
@@ -709,8 +713,27 @@ function showDownload() {
     `${(bytes / BYTES_PER_MBIT_PER_S).toLocaleString()} Mbit/s`]), String(Options.maxSpeed));
 }
 
-/** The mode's radio and the RAM row: a limit to pick with both RAM modes, greyed with "Disk only". */
-function showStorage() {
+const CustomRam = 'custom';
+const MB = 1e6;
+const GB = 1e9;
+/** "Custom…" picked while the amount is a step: the field stays open until a step is picked. */
+let ramCustomPicked = false;
+
+/**
+ * The custom amount in its field, to three decimals: in GB from 1 GB, else in MB, unless a unit is given.
+ * @param {number} bytes
+ * @param {number} [unit] - MB or GB.
+ */
+function showRamAmount(bytes, unit = bytes >= GB ? GB : MB) {
+  ramCustomUnit.value = String(unit);
+  ramCustomValue.value = bytes > 0 && Number.isFinite(bytes) ? String(Math.round(bytes / unit * 1000) / 1000) : '';
+}
+
+/**
+ * The mode's radio and the RAM row: a limit to pick or type with both RAM modes, greyed with "Disk only".
+ * @param {boolean} [fillField] - Whether the custom field shows the amount (not while it is typed in).
+ */
+function showStorage(fillField = true) {
   const mode = storageModeOf(Options);
   for (const radio of storageRadios) radio.checked = radio.value === mode;
   // What "RAM, then disk" keeps: its amount, or the one it takes when picked.
@@ -718,21 +741,24 @@ function showStorage() {
     optionsForStorageMode(StorageModes.RAM_THEN_DISK, Options).ramBudget;
   storageRamDiskDesc.textContent = Localize.getMessage('options_general_storage_ramdisk_hint', [StringUtils.formatSize(ramDiskBudget)]);
   const picks = mode !== StorageModes.DISK_ONLY;
+  // An amount that is no step (typed, or a test's small budget) shows as "Custom…" with its field.
+  const custom = picks && (ramCustomPicked || !RamSteps.includes(Options.ramBudget));
   if (picks) {
-    // An amount saved since the migration that is no step (a test's small budget) is listed, not shown blank.
-    const saved = Options.ramBudget;
-    const steps = RamSteps.includes(saved) || !(saved > 0 && Number.isFinite(saved)) ? RamSteps :
-      [...RamSteps, saved].sort((a, b) => a - b);
-    fillPicker(ramBudget, steps.map((bytes) => [String(bytes), bytes === RecommendedRamBudget ?
-      Localize.getMessage('options_storage_ram_recommended', [StringUtils.formatSize(bytes)]) : StringUtils.formatSize(bytes)]),
-    String(Options.ramBudget));
+    fillPicker(ramBudget, [...RamSteps.map((bytes) => /** @type {[string, string]} */ ([String(bytes), bytes === RecommendedRamBudget ?
+      Localize.getMessage('options_storage_ram_recommended', [StringUtils.formatSize(bytes)]) : StringUtils.formatSize(bytes)])),
+    [CustomRam, Localize.getMessage('options_storage_ram_custom')]], custom ? CustomRam : String(Options.ramBudget));
+    if (custom && fillField) showRamAmount(Options.ramBudget);
   } else {
     fillPicker(ramBudget, [['', Localize.getMessage('options_storage_ram_unused')]], '');
   }
+  ramCustom.hidden = !custom;
   ramBudget.disabled = !picks;
   ramBudgetRow.classList.toggle('disabled', !picks);
-  ramBudgetDesc.textContent = Localize.getMessage(mode === StorageModes.RAM_ONLY ? 'options_storage_ram_ramonly_desc' :
+  const desc = Localize.getMessage(mode === StorageModes.RAM_ONLY ? 'options_storage_ram_ramonly_desc' :
     picks ? 'options_storage_ram_ramdisk_desc' : 'options_storage_ram_disk_desc');
+  const range = Localize.getMessage('options_storage_ram_custom_range',
+      [StringUtils.formatSize(RamCustom.min), StringUtils.formatSize(RamCustom.max)]);
+  ramBudgetDesc.textContent = custom ? `${desc} ${range}` : desc;
 }
 
 loadAhead.addEventListener('change', () => {
@@ -762,6 +788,7 @@ for (const radio of storageRadios) {
   radio.addEventListener('change', () => {
     if (!radio.checked) return;
     Object.assign(Options, optionsForStorageMode(radio.value, Options));
+    ramCustomPicked = false;
     showStorage();
     optionChanged();
   });
@@ -769,10 +796,45 @@ for (const radio of storageRadios) {
 
 ramBudget.addEventListener('change', () => {
   if (storageModeOf(Options) === StorageModes.DISK_ONLY) return;
+  ramCustomPicked = ramBudget.value === CustomRam;
+  if (ramCustomPicked) {
+    // The amount now, ready to type over; saved once a number is typed.
+    showStorage();
+    ramCustomValue.focus();
+    ramCustomValue.select();
+    return;
+  }
   Options.ramBudget = Number(ramBudget.value);
   showStorage();
   optionChanged();
 });
+
+for (const [unit, name] of /** @type {Array<[number, string]>} */ ([[MB, 'megabyte'], [GB, 'gigabyte']])) {
+  const option = document.createElement('option');
+  option.value = String(unit);
+  // As StringUtils.formatSize writes it ("Go" in French).
+  option.textContent = new Intl.NumberFormat(undefined, {style: 'unit', unit: name, unitDisplay: 'short'}).formatToParts(1)
+      .find((part) => part.type === 'unit')?.value ?? name;
+  ramCustomUnit.append(option);
+}
+
+ramCustomValue.addEventListener('change', () => {
+  if (storageModeOf(Options) === StorageModes.DISK_ONLY) return;
+  // Number(), not parseFloat(): "3 GB" is no number. Below the least (0 too) is the least; no number keeps the amount.
+  const text = ramCustomValue.value.trim().replace(',', '.');
+  const typed = text ? Number(text) * Number(ramCustomUnit.value) : NaN;
+  const saves = typed >= 0 && typed !== Infinity;
+  if (saves) {
+    Options.ramBudget = heldRamAmount(typed);
+    ramCustomPicked = true;
+  }
+  showRamAmount(Options.ramBudget, Number(ramCustomUnit.value));
+  showStorage(false);
+  if (saves) optionChanged();
+});
+
+// The amount stays: the field shows it in the unit picked.
+ramCustomUnit.addEventListener('change', () => showRamAmount(Options.ramBudget, Number(ramCustomUnit.value)));
 
 // Fixed steps up to an hour (BufferKeep.mjs): no other value can be picked.
 for (const seconds of BufferKeepChoices) {
@@ -905,7 +967,7 @@ function saveWhileTyping(input) {
   });
 }
 
-[seekStepSize, replaceDelay, miniSize, maxdownloaders, mpvPathInput, autoplayCountdown].forEach(saveWhileTyping);
+[seekStepSize, replaceDelay, miniSize, maxdownloaders, mpvPathInput, autoplayCountdown, ramCustomValue].forEach(saveWhileTyping);
 
 /**
  * Not while typing: half a line would be an entry of its own ("https://" matches every site).

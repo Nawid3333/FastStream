@@ -899,6 +899,12 @@
     "options_storage_ram_ramonly_desc": {
         "message": "2 GB ou mais somente em computadores com 16 GB de memória ou mais."
     },
+    "options_storage_ram_custom": {
+        "message": "Personalizado..."
+    },
+    "options_storage_ram_custom_range": {
+        "message": "Personalizado: de $1 a $2."
+    },
     "options_general_nolimit": {
         "message": "Sem limite"
     },

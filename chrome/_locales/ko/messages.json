@@ -899,6 +899,12 @@
     "options_storage_ram_ramonly_desc": {
         "message": "2 GB 이상은 메모리가 16 GB 이상인 컴퓨터에서만 사용할 수 있습니다."
     },
+    "options_storage_ram_custom": {
+        "message": "사용자 지정..."
+    },
+    "options_storage_ram_custom_range": {
+        "message": "사용자 지정: $1~$2."
+    },
     "options_general_nolimit": {
         "message": "제한 없음"
     },

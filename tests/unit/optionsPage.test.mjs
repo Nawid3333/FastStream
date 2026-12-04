@@ -208,9 +208,9 @@ describe('the options page\'s controls', () => {
   it('names each menu on the <select> itself', () => {
     const selects = doc.querySelectorAll('select');
     // The seven options.mjs builds (quality, two clicks, visibility, theme, aspect ratio, miniplayer
-    // position), and the six pickers of downloading and storage (ahead, largest size, behind, speed, RAM,
-    // keep after a reload).
-    expect(selects.length).toBe(13);
+    // position), the six pickers of downloading and storage (ahead, largest size, behind, speed, RAM,
+    // keep after a reload), and the unit of a custom RAM amount.
+    expect(selects.length).toBe(14);
     for (const select of selects) {
       // A menu options.mjs builds takes its name from its wrapper; a unit picker written in
       // the page carries its own, which i18n.mjs applies.

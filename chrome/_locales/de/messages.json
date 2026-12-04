@@ -899,6 +899,12 @@
     "options_storage_ram_ramonly_desc": {
         "message": "2 GB oder mehr nur bei Computern mit 16 GB Arbeitsspeicher oder mehr."
     },
+    "options_storage_ram_custom": {
+        "message": "Eigener Wert..."
+    },
+    "options_storage_ram_custom_range": {
+        "message": "Eigener Wert: $1 bis $2."
+    },
     "options_general_nolimit": {
         "message": "Keine Begrenzung"
     },

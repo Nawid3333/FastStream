@@ -899,6 +899,12 @@
     "options_storage_ram_ramonly_desc": {
         "message": "2 GB atau lebih hanya pada komputer dengan memori 16 GB atau lebih."
     },
+    "options_storage_ram_custom": {
+        "message": "Tersuai..."
+    },
+    "options_storage_ram_custom_range": {
+        "message": "Tersuai: $1 hingga $2."
+    },
     "options_general_nolimit": {
         "message": "Tanpa had"
     },
