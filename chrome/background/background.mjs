@@ -4,6 +4,7 @@ import {PIECE_LENGTH, STILLS_LENGTH, StreamLength} from '../player/utils/StreamL
 import {StreamPick} from '../player/utils/StreamPick.mjs';
 import {guessMediaInfo} from '../player/utils/MediaTitle.mjs';
 import {URLUtils} from '../player/utils/URLUtils.mjs';
+import {watchConsent as watchOpenSubtitlesConsent} from '../player/utils/OpenSubtitlesAccount.mjs';
 import {Utils} from '../player/utils/Utils.mjs';
 import {getAddressKey} from '../player/utils/AddressKey.mjs';
 import {EnvUtils} from '../player/utils/EnvUtils.mjs';
@@ -82,6 +83,7 @@ chrome.permissions.onAdded.addListener(async (added) => {
   }
 });
 chrome.permissions.onRemoved.addListener(() => refreshProxyPermission());
+watchOpenSubtitlesConsent();
 
 // Guards the manual "send to mpv" button against repeat clicks.
 const ManualMpvRepeatMs = 3000;
@@ -649,6 +651,7 @@ export const MessageSenders = {
   [MessageTypes.PING]: 'own',
   [MessageTypes.VPN_STATUS]: 'own',
   [MessageTypes.VPN_OPEN_PERMISSION]: 'own',
+  [MessageTypes.OPEN_OPTIONS_PAGE]: 'own',
   [MessageTypes.OPEN_EXTERNAL_URL]: 'own',
   [MessageTypes.LOAD_OPTIONS]: 'own',
   [MessageTypes.MPV_TEST]: 'own',
@@ -711,6 +714,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       create.index = sender.tab.index + 1;
     }
     chrome.tabs.create(create).catch((e) => console.error('Opening the permissions page failed', e));
+    sendResponse(true);
+    return;
+  } else if (msg.type === MessageTypes.OPEN_OPTIONS_PAGE) {
+    // A page framed in a web page has no runtime.openOptionsPage (EnvUtils.openOptionsPage).
+    chrome.runtime.openOptionsPage().catch((e) => console.error('Opening the settings page failed', e));
     sendResponse(true);
     return;
   } else if (msg.type === MessageTypes.OPEN_EXTERNAL_URL) {

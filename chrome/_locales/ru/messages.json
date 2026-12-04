@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Дорожки по очереди, затем выключение. Если не отмечено: клавиша включает и выключает субтитры."
     },
+    "options_opensubtitles_elsewhere": {
+        "message": "Войдите в аккаунт и выйдите из него на странице настроек FastStream, где Firefox может запросить разрешение."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "Открыть страницу настроек"
+    },
     "options_opensubtitles_consent": {
         "message": "Без вашего разрешения на отправку имени пользователя и пароля в OpenSubtitles FastStream не может войти в вашу учетную запись."
     },

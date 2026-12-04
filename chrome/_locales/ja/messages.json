@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "トラックを一つずつ順番に切り替え、最後の後はオフになります。オフの場合: 字幕のオン/オフを切り替えます。"
     },
+    "options_opensubtitles_elsewhere": {
+        "message": "サインインとサインアウトは FastStream の設定ページで行ってください。そこで Firefox が許可を求めます。"
+    },
+    "options_opensubtitles_openpage": {
+        "message": "設定ページを開く"
+    },
     "options_opensubtitles_consent": {
         "message": "ユーザー名とパスワードを OpenSubtitles に送信する許可がないと、FastStream はサインインできません。"
     },

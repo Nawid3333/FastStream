@@ -1772,3 +1772,26 @@ DeepSeek V4.1 Flash read the diff (code and tests) and `StorageMode.mjs` after i
   amount is now listed in the picker as it is (`options-fields.e2e.mjs`).
 - Its other checks (mode switches, imports and cloud copies through `migrateStorage`, the change handler, the tests'
   names) found nothing.
+
+## DeepSeek's and GLM 5.4's reviews of the OpenSubtitles sign-in (2026-12-04)
+
+The same prompt and diff (#901, code only) went to DeepSeek V4.1 Flash and, once, to GLM 5.4 (the owner's comparison).
+Their findings, checked against the code:
+
+- **Fixed (DeepSeek):** the downloads left, read while the user signed out, showed the account again; `pageSeen` now
+  shows them only while that account is still shown, and sign-out shows what storage holds after it.
+- **Fixed (DeepSeek):** a password typed in one settings page and not sent stayed in its hidden field when another page
+  signed in; it is emptied whenever an account is shown.
+- **Fixed (GLM):** a sign-in that threw (storage refused) left "Signing in..." on screen; it says the sign-in failed.
+- **Fixed (GLM):** a `permissions.contains` that threw counted as a withdrawn consent and deleted the account; only a
+  "no" deletes it now, and an unknown answer sends nothing.
+- **Rejected:** "the other 15 locales lack the strings" (DeepSeek saw only the English file's diff); "Firefox for
+  Android has no `permissions.request`" (GLM; `firefoxAndroid.test.mjs`, which reads Mozilla's data for every API
+  the code calls, passes).
+- **Found by neither, by the e2e:** a page framed in a web page has no permissions API and no
+  `runtime.openOptionsPage`: the first version deleted the sign-in on a framed player's download and could not sign
+  in from the player's settings. The background now forgets the account when the consent goes, a framed page trusts
+  the account kept, and the player's settings open the settings page through the background (`OPEN_OPTIONS_PAGE`;
+  Shift+click on the player's settings button did nothing in a framed player for the same reason).
+- The comparison: both took 5-6 minutes; DeepSeek thought 335 KB, GLM 96 KB; each found two real problems and made
+  one wrong claim; GLM also said what it checked and found sound.

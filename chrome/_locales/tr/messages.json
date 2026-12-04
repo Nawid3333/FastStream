@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Parçaları birer birer geçer, en sonda altyazıyı kapatır. İşaretsiz: tuş altyazıyı açar ve kapatır."
     },
+    "options_opensubtitles_elsewhere": {
+        "message": "FastStream ayarlar sayfasında giriş yap ve çıkış yap; Firefox iznini burada isteyebilir."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "Ayarlar sayfasını aç"
+    },
     "options_opensubtitles_consent": {
         "message": "Kullanıcı adınızı ve parolanızı OpenSubtitles'a gönderme izniniz olmadan FastStream giriş yapmanızı sağlayamaz."
     },

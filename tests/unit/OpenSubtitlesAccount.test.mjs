@@ -38,8 +38,15 @@ function fakeLocal(initial = {}) {
  */
 function fakePermissions(granted) {
   const state = {granted, answer: true};
+  const removedListeners = [];
   return {
     state,
+    onRemoved: {addListener: (fn) => removedListeners.push(fn)},
+    // Firefox's event when the user withdraws a permission.
+    withdraw: (removed) => {
+      state.granted = false;
+      for (const fn of removedListeners) fn(removed);
+    },
     request: vi.fn(async (asked) => {
       expect(asked).toEqual({data_collection: ['authenticationInfo']});
       if (state.answer) state.granted = true;
@@ -60,10 +67,11 @@ function fakePermissions(granted) {
  * @param {Object} [initial]
  * @param {{consent?: boolean}} [setup] - Whether the user consented already (yes by default).
  */
-function useStorage(initial, {consent = true} = {}) {
+function useStorage(initial, {consent = true, framed = false} = {}) {
   const local = fakeLocal(initial);
   const permissions = fakePermissions(consent);
-  vi.stubGlobal('chrome', {extension: {}, storage: {local}, permissions});
+  // A player framed in a page has no permissions API.
+  vi.stubGlobal('chrome', {extension: {}, storage: {local}, ...(framed ? {} : {permissions})});
   local.permissions = permissions;
   return local;
 }
@@ -201,10 +209,54 @@ describe('the consent', () => {
     expect(await Account.askConsent()).toBe(false);
   });
 
+  it('not known for a moment, keeps the account and sends nothing', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    local.permissions.contains.mockRejectedValueOnce(new Error('the add-on is being updated'));
+    expect(await Account.readAccount()).toBeNull();
+    expect(local.data[Account.ACCOUNT_KEY]).toEqual(signedIn);
+    expect(await Account.readAccount()).toEqual(signedIn);
+  });
+
   it('withdrawn in about:addons, forgets the account', async () => {
     const local = useStorage({[Account.ACCOUNT_KEY]: signedIn}, {consent: false});
     expect(await Account.readAccount()).toBeNull();
     expect(local.data).toEqual({});
+  });
+});
+
+describe('a player framed in a page, without the permissions API', () => {
+  it('uses the account kept: it is kept only while the consent stands', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn}, {framed: true});
+    expect(Account.canAskConsent()).toBe(false);
+    expect(await Account.readAccount()).toEqual(signedIn);
+    expect(local.data[Account.ACCOUNT_KEY]).toEqual(signedIn);
+  });
+
+  it('never sends a password', async () => {
+    useStorage(undefined, {framed: true});
+    expect(await Account.askConsent()).toBe(false);
+    expect(await Account.signIn('someone', PASSWORD, '1')).toEqual({error: 'consent'});
+    expect(RequestUtils.request).not.toHaveBeenCalled();
+  });
+});
+
+describe('the background\'s watch on the consent', () => {
+  it('forgets the account when the user withdraws the consent', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    Account.watchConsent();
+    await vi.waitFor(() => expect(local.permissions.contains).toHaveBeenCalled());
+    expect(local.data[Account.ACCOUNT_KEY]).toEqual(signedIn);
+    local.permissions.withdraw({permissions: ['proxy'], origins: []});
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(local.data[Account.ACCOUNT_KEY]).toEqual(signedIn);
+    local.permissions.withdraw({permissions: [], origins: [], data_collection: ['authenticationInfo']});
+    await vi.waitFor(() => expect(local.data).toEqual({}));
+  });
+
+  it('forgets it at start when the consent went while the background slept', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn}, {consent: false});
+    Account.watchConsent();
+    await vi.waitFor(() => expect(local.data).toEqual({}));
   });
 });
 

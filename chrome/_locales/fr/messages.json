@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Une piste après l'autre, puis désactivées. Décoché : la touche active et désactive les sous-titres."
     },
+    "options_opensubtitles_elsewhere": {
+        "message": "Connectez-vous et déconnectez-vous sur la page des paramètres de FastStream, où Firefox peut vous demander l’autorisation."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "Ouvrir la page des paramètres"
+    },
     "options_opensubtitles_consent": {
         "message": "Sans votre autorisation d'envoyer votre nom d'utilisateur et votre mot de passe à OpenSubtitles, FastStream ne peut pas vous connecter."
     },

@@ -2564,8 +2564,18 @@ centre, 2026-12-04). A signed-in free account gets more (the help pages say 10 i
   Firefox builds declare it as an optional data permission (`build.mjs`). The row asks for it
   with `permissions.request` in the submit handler itself, before any await (Firefox refuses
   a request once the user's action is over), and `signIn` checks it again before it sends
-  anything. "Sign out" removes it; withdrawn in about:addons, `readAccount` forgets the
-  account and nothing is sent.
+  anything. "Sign out" removes it; withdrawn in about:addons, the background's `watchConsent`
+  forgets the account (also at its start, for a consent withdrawn while it slept), and so does
+  `readAccount` where the page can ask Firefox. Only Firefox's "no" deletes it: an answer that
+  threw sends nothing and keeps the account.
+- **A page framed in a web page has no permissions API** (the player in a page, and its
+  settings frame; `chrome.permissions` and `runtime.openOptionsPage` are undefined there,
+  measured on Firefox 161 by the e2e). There the account kept is the consent, as the background
+  keeps it only while the consent stands, so a framed player's download uses it. The settings
+  framed in the player show the account but no form: "Open the settings page" asks the
+  background (`OPEN_OPTIONS_PAGE`, `EnvUtils.openOptionsPage`), which opens them in about:addons,
+  where Firefox can ask. The first version checked the consent everywhere and deleted the
+  sign-in at a framed player's first download.
 - **Where the token goes.** Only to the API host the code names: `base_url` is taken only when
   it is `api.opensubtitles.com` or `vip-api.opensubtitles.com` (the secure-code rule: no host
   from an answer), else the default host. The download (`POST /download`) sends it as
@@ -2591,7 +2601,11 @@ centre, 2026-12-04). A signed-in free account gets more (the help pages say 10 i
   sign-out, expiry, the downloads left), `openSubtitlesSignedInDownload.test.mjs` (the token on
   the account's host, an expired one forgotten and the download made without it, the quota
   messages), `optionsOpenSubtitles.test.mjs` (the row: consent asked in the click, the field
-  emptied, the messages, sign-out), `optionsPage.test.mjs` (hidden in the web build).
+  emptied, the messages, sign-out, the framed row), `optionsPage.test.mjs` (hidden in the web
+  build), `backgroundRobustness.test.mjs` and `EnvUtils.test.mjs` (the settings page opened for a
+  framed page), and `ext-specs/opensubtitles-signin.e2e.mjs` (real Firefox: the permission granted
+  from the click, the password not kept, sign-out, a withdrawn consent forgotten by the
+  background, the framed settings without a permissions API opening the settings page).
 
 ## Measuring two builds: tools/bench-ab.mjs
 

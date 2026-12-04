@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "트랙을 하나씩 전환하고 마지막 다음에는 끕니다. 선택을 해제하면 이 키로 자막을 켜고 끕니다."
     },
+    "options_opensubtitles_elsewhere": {
+        "message": "FastStream 설정 페이지에서 로그인 및 로그아웃하세요. Firefox가 권한을 요청할 수 있는 페이지입니다."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "설정 페이지 열기"
+    },
     "options_opensubtitles_consent": {
         "message": "OpenSubtitles에 사용자 이름과 비밀번호를 보내도록 허용하지 않으면 FastStream이 로그인할 수 없습니다."
     },

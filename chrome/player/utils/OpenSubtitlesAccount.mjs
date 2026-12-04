@@ -6,7 +6,9 @@ import {RequestUtils} from './RequestUtils.mjs';
 // goes to /login once and is never kept: only the token the answer gives is, in the extension's
 // storage.local, outside the settings (so never in the settings file or the cloud copy). Sending
 // either is Mozilla's "authenticationInfo": only with the user's consent, asked for when they sign
-// in (the optional data permission in build.mjs).
+// in (the optional data permission in build.mjs). A player framed in a page has no permissions
+// API: there the account being kept is the consent, as it is kept only while the consent stands
+// (watchConsent, in the background).
 
 export const OPENSUBTITLES_API_KEY = 'jolY3ZCVYguxFxl8CkIKl52zpHJT2eTw';
 export const OPENSUBTITLES_HOST = 'api.opensubtitles.com';
@@ -85,13 +87,48 @@ export function askConsent() {
   }
 }
 
-/** @return {Promise<boolean>} Whether the user consented (and has not withdrawn it in about:addons). */
-async function hasConsent() {
+/**
+ * @return {boolean} Whether this page can ask for the consent: not a player framed in a page,
+ *     which has no permissions API, nor the web build.
+ */
+export function canAskConsent() {
+  return EnvUtils.isExtension() && typeof chrome.permissions?.request === 'function';
+}
+
+/**
+ * @return {Promise<?boolean>} Whether Firefox says the user consented (and has not withdrawn it);
+ *     null when it could not say: no reason to forget the account.
+ */
+async function consentGranted() {
   try {
-    return (await chrome.permissions?.contains(CONSENT)) === true;
+    return (await chrome.permissions.contains(CONSENT)) === true;
   } catch (e) {
-    return false;
+    return null;
   }
+}
+
+/**
+ * @return {Promise<?boolean>} Whether a kept account may be used: Firefox's answer where the page
+ *     can ask it, else yes (the account is kept only while the consent stands).
+ */
+async function consentStands() {
+  return typeof chrome.permissions?.contains !== 'function' || consentGranted();
+}
+
+/**
+ * In the background: forgets the account when the user withdraws the consent in about:addons,
+ * and at start when it went while the background was not running. A framed player relies on it.
+ */
+export function watchConsent() {
+  const forgetWithoutConsent = async () => {
+    if (await storedAccount() && (await consentGranted()) === false) await chrome.storage.local.remove(ACCOUNT_KEY);
+  };
+  chrome.permissions?.onRemoved?.addListener((removed) => {
+    if (/** @type {any} */ (removed)?.data_collection?.includes('authenticationInfo')) {
+      forgetWithoutConsent().catch((e) => console.error('Forgetting the OpenSubtitles account failed', e));
+    }
+  });
+  forgetWithoutConsent().catch((e) => console.error('Reading the OpenSubtitles consent failed', e));
 }
 
 /** @return {Promise<?OpenSubtitlesAccount>} The account kept, consent or not. */
@@ -115,11 +152,9 @@ async function storedAccount() {
 export async function readAccount() {
   const account = await storedAccount();
   if (!account) return null;
-  if (!(await hasConsent())) {
-    await chrome.storage.local.remove(ACCOUNT_KEY);
-    return null;
-  }
-  return account;
+  const consent = await consentStands();
+  if (consent === false) await chrome.storage.local.remove(ACCOUNT_KEY);
+  return consent ? account : null;
 }
 
 /**
@@ -131,7 +166,7 @@ export async function readAccount() {
  */
 export async function signIn(username, password, version) {
   if (!hasStorage()) return {error: 'down'};
-  if (!(await hasConsent())) return {error: 'consent'};
+  if (!canAskConsent() || (await consentGranted()) !== true) return {error: 'consent'};
   const result = await RequestUtils.request({
     method: 'POST',
     url: apiBase(OPENSUBTITLES_HOST) + 'login',
@@ -171,7 +206,7 @@ export async function signOut(version) {
   const account = await storedAccount();
   if (!hasStorage()) return;
   await chrome.storage.local.remove(ACCOUNT_KEY);
-  if (account && await hasConsent()) {
+  if (account && (await consentStands()) === true) {
     await RequestUtils.request({
       method: 'DELETE',
       url: apiBase(account.host) + 'logout',

@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "One track after another, then off. Unticked: the key turns subtitles on and off."
     },
+    "options_opensubtitles_elsewhere": {
+        "message": "Sign in and out on FastStream's settings page, where Firefox can ask for your permission."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "Open the settings page"
+    },
     "options_opensubtitles_consent": {
         "message": "Without your permission to send your username and password to OpenSubtitles, FastStream cannot sign you in."
     },

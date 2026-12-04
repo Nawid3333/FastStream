@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Una pista tras otra, y luego se desactivan. Sin marcar: la tecla activa y desactiva los subtítulos."
     },
+    "options_opensubtitles_elsewhere": {
+        "message": "Inicia sesión y cierra sesión en la página de configuración de FastStream, donde Firefox puede pedirte permiso."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "Abrir la página de configuración"
+    },
     "options_opensubtitles_consent": {
         "message": "Sin tu permiso para enviar tu nombre de usuario y contraseña a OpenSubtitles, FastStream no puede iniciar tu sesión."
     },

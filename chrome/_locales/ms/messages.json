@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Satu trek demi satu, kemudian mati. Tidak ditanda: kekunci menghidupkan dan mematikan sarikata."
     },
+    "options_opensubtitles_elsewhere": {
+        "message": "Log masuk dan log keluar di halaman tetapan FastStream, tempat Firefox boleh meminta kebenaran anda."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "Buka halaman tetapan"
+    },
     "options_opensubtitles_consent": {
         "message": "Tanpa kebenaran anda untuk menghantar nama pengguna dan kata laluan ke OpenSubtitles, FastStream tidak dapat membolehkan anda log masuk."
     },

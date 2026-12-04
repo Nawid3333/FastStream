@@ -22,6 +22,7 @@ import {MpvSuggestion} from './MpvSuggestion.mjs';
 import {holdImportedNumbers, importedForMigration, settingsForExport} from './SettingsFile.mjs';
 import {CloudSettings} from './CloudSettings.mjs';
 import {OpenSubtitlesSignIn} from './OpenSubtitlesSignIn.mjs';
+import {canAskConsent} from '../utils/OpenSubtitlesAccount.mjs';
 import {heldRamAmount, RecommendedRamBudget, migrateStorage, optionsForStorageMode, StorageModes, storageModeOf} from './StorageMode.mjs';
 import {AheadSteps, BehindSteps, MaxSizeSteps, RamCustom, RamSteps, SpeedSteps, WholeVideo} from './SettingSteps.mjs';
 import {StoredNow} from './StoredNow.mjs';
@@ -152,9 +153,14 @@ const openSubtitlesSignIn = new OpenSubtitlesSignIn({
   status: /** @type {HTMLElement} */ (document.getElementById('osstatus')),
   signOutButton: /** @type {HTMLButtonElement} */ (document.getElementById('ossignout')),
   result: /** @type {HTMLElement} */ (document.getElementById('osresult')),
+  elsewhere: /** @type {HTMLElement} */ (document.getElementById('oselsewhere')),
+  openPageButton: /** @type {HTMLButtonElement} */ (document.getElementById('osopenpage')),
 }, {
   // The web build has no extension storage, and its player no OpenSubtitles search.
   available: EnvUtils.isExtension() && !!chrome.storage?.local,
+  // Framed in a player in a page, the page has no permissions API.
+  canAsk: canAskConsent(),
+  openSettings: () => EnvUtils.openOptionsPage(),
   version: EnvUtils.getVersion(),
   onChanged: EnvUtils.isExtension() ? chrome.storage?.onChanged : undefined,
 });

@@ -31,6 +31,19 @@ export class EnvUtils {
   }
 
   /**
+   * Opens FastStream's settings page. A page framed in a web page has no
+   * runtime.openOptionsPage and asks the background.
+   */
+  static openOptionsPage() {
+    const failed = (/** @type {*} */ e) => console.error('Opening the settings page failed', e);
+    if (typeof chrome.runtime.openOptionsPage === 'function') {
+      chrome.runtime.openOptionsPage().catch(failed);
+    } else {
+      chrome.runtime.sendMessage({type: MessageTypes.OPEN_OPTIONS_PAGE}).catch(failed);
+    }
+  }
+
+  /**
    * @return {boolean}
    */
   static isMobile() {

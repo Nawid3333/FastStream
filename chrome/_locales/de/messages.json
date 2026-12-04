@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Eine Spur nach der anderen, dann aus. Ohne Haken: Die Taste schaltet Untertitel ein und aus."
     },
+    "options_opensubtitles_elsewhere": {
+        "message": "Melde dich auf der Einstellungsseite von FastStream an und ab, wo Firefox dich um Erlaubnis bitten kann."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "Einstellungsseite öffnen"
+    },
     "options_opensubtitles_consent": {
         "message": "Ohne deine Erlaubnis, deinen Benutzernamen und dein Passwort an OpenSubtitles zu senden, kann FastStream dich nicht anmelden."
     },

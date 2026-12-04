@@ -115,6 +115,18 @@ describe('EnvUtils.openExternalURL', () => {
     expect(open).toHaveBeenCalledWith('https://example.com/page', '_blank', 'noopener');
   });
 
+  it('opens the settings page itself where it can, else asks the background', () => {
+    const own = extension(true);
+    own.runtime.openOptionsPage = vi.fn(async () => {});
+    EnvUtils.openOptionsPage();
+    expect(own.runtime.openOptionsPage).toHaveBeenCalledTimes(1);
+    expect(own.runtime.sendMessage).not.toHaveBeenCalled();
+    // A page framed in a web page has no runtime.openOptionsPage: the button did nothing there.
+    const framed = extension(false);
+    EnvUtils.openOptionsPage();
+    expect(framed.runtime.sendMessage).toHaveBeenCalledWith({type: 'OPEN_OPTIONS_PAGE'});
+  });
+
   it('asks the background in a player framed in a page, which has no chrome.tabs', () => {
     // It did nothing there.
     const chrome = extension(false);

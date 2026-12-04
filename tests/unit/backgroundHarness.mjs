@@ -243,6 +243,8 @@ export async function loadBackground({
     // What the background sent to the extension's own pages (runtime.sendMessage: an open
     // options page hears LOAD_OPTIONS after a save of its own).
     runtimeSent: [],
+    // runtime.openOptionsPage's calls.
+    optionsPagesOpened: 0,
     // The browser window (windows.get/update; one window, id 1): its state, and each update.
     windowState: 'maximized',
     windowUpdates: [],
@@ -306,6 +308,9 @@ export async function loadBackground({
       getURL: (file) => 'moz-extension://bg-test/' + file,
       getManifest: () => ({version: '1.0.0'}),
       getPlatformInfo: async () => ({os, arch: 'x86-64'}),
+      openOptionsPage: async () => {
+        bg.optionsPagesOpened++;
+      },
       onInstalled: event(),
       onStartup: event(),
       onMessage,

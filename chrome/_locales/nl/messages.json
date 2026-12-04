@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Eén spoor na het andere, daarna uit. Uitgevinkt: de toets zet ondertiteling aan en uit."
     },
+    "options_opensubtitles_elsewhere": {
+        "message": "Log in en uit op de instellingenpagina van FastStream, waar Firefox je om toestemming kan vragen."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "Instellingenpagina openen"
+    },
     "options_opensubtitles_consent": {
         "message": "Zonder je toestemming om je gebruikersnaam en wachtwoord naar OpenSubtitles te sturen, kan FastStream je niet laten inloggen."
     },

@@ -29,7 +29,8 @@ function useStorage(stored, consent = true) {
   const data = stored ? {[ACCOUNT_KEY]: structuredClone(stored)} : {};
   vi.stubGlobal('chrome', {
     extension: {},
-    permissions: {contains: async () => consent},
+    // null: a player framed in a page, which has no permissions API.
+    ...(consent === null ? {} : {permissions: {contains: async () => consent}}),
     storage: {local: {
       get: (key, callback) => setTimeout(() => callback(Object.hasOwn(data, key) ? {[key]: structuredClone(data[key])} : {}), 0),
       set: async (items) => Object.assign(data, structuredClone(items)),
@@ -90,6 +91,17 @@ describe('a download while signed in', () => {
     await download(item());
     expect(RequestUtils.request).toHaveBeenCalledTimes(1);
     expect(AlertPolyfill.alert).toHaveBeenCalledWith('player_opensubtitles_quota(soon)', 'warning');
+  });
+});
+
+describe('a download in a player framed in a page', () => {
+  it('uses the account kept, without a permissions API to ask', async () => {
+    useStorage(account, null);
+    RequestUtils.request.mockResolvedValueOnce(quota);
+    await download(item());
+    const sent = RequestUtils.request.mock.calls[0][0];
+    expect(sent.url).toBe('https://vip-api.opensubtitles.com/api/v1/download');
+    expect(sent.headers.Authorization).toBe('Bearer jwt.token');
   });
 });
 

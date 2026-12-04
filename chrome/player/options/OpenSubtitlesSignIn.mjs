@@ -16,17 +16,22 @@ const RECHECK_MS = 60000;
  * @property {HTMLElement} status - Who is signed in, and the downloads left today.
  * @property {HTMLButtonElement} signOutButton
  * @property {HTMLElement} result - What the last sign-in, or the last check, came to.
+ * @property {HTMLElement} elsewhere - Where the page cannot ask for the consent: says to sign in
+ *     and out on the settings page, with its button.
+ * @property {HTMLButtonElement} openPageButton - Opens the settings page.
  */
 
 /**
  * The OpenSubtitles account row of the settings (docs/notes/player.md, "OpenSubtitles sign-in").
- * The password leaves the field when it is sent.
+ * The password leaves the field when it is sent. The settings framed in a player in a page cannot
+ * ask Firefox for the consent: there the row shows the account and opens the settings page.
  */
 export class OpenSubtitlesSignIn {
   /**
    * @param {SignInElements} els
-   * @param {{available: boolean, version: string, onChanged?: {addListener: Function}}} env -
-   *     available is false in the web build; onChanged is storage's, to follow a sign-in or an
+   * @param {{available: boolean, canAsk: boolean, openSettings: () => void, version: string,
+   *     onChanged?: {addListener: Function}}} env - available is false in the web build; canAsk
+   *     false where there is no permissions API; onChanged is storage's, to follow a sign-in or an
    *     expiry in another page.
    */
   constructor(els, env) {
@@ -36,8 +41,12 @@ export class OpenSubtitlesSignIn {
     this.checkedAt = -Infinity;
     /** @type {?string} The token of the account shown. */
     this.shownToken = null;
+    this.canAsk = env.canAsk;
     els.box.hidden = !env.available;
     if (!env.available) return;
+    els.elsewhere.hidden = env.canAsk;
+    els.signOutButton.hidden = !env.canAsk;
+    els.openPageButton.addEventListener('click', () => env.openSettings());
     els.form.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = els.username.value.trim();
@@ -71,7 +80,9 @@ export class OpenSubtitlesSignIn {
   show(account, left = null) {
     const {form, signedIn, status} = this.els;
     this.shownToken = account?.token ?? null;
-    form.hidden = !!account;
+    // A password typed here and not sent before another page signed in goes too.
+    if (account) this.els.password.value = '';
+    form.hidden = !!account || !this.canAsk;
     signedIn.hidden = !account;
     if (!account) {
       status.textContent = '';
@@ -95,12 +106,17 @@ export class OpenSubtitlesSignIn {
     if (!account) return;
     this.checkedAt = performance.now();
     const left = await downloadsLeft(account, this.version);
+    // Shown signed out by now too when storage's change came first.
+    const stillShown = this.shownToken === account.token;
     if (left && 'expired' in left) {
-      this.show(null);
-      this.els.result.textContent = Localize.getMessage('options_opensubtitles_expired');
+      if (stillShown || this.shownToken === null) {
+        this.show(null);
+        this.els.result.textContent = Localize.getMessage('options_opensubtitles_expired');
+      }
       return;
     }
-    this.show(account, left);
+    // Signed out, or another account signed in, meanwhile: that one is shown already.
+    if (stillShown) this.show(account, left);
   }
 
   /**
@@ -116,7 +132,15 @@ export class OpenSubtitlesSignIn {
     password.value = '';
     result.textContent = Localize.getMessage('options_opensubtitles_signingin');
     try {
-      const answer = (await consent) ? await signIn(name, secret, this.version) : {error: 'consent'};
+      /** @type {Awaited<ReturnType<typeof signIn>>} */
+      let answer;
+      try {
+        answer = (await consent) ? await signIn(name, secret, this.version) : {error: 'consent'};
+      } catch (e) {
+        // Storage refused, say: not left at "Signing in...".
+        console.error('OpenSubtitles sign-in failed', e);
+        answer = {error: 'down'};
+      }
       if ('error' in answer) {
         result.textContent = Localize.getMessage(answer.error === 'down' ? 'player_opensubtitles_error_down' :
           'options_opensubtitles_' + answer.error);
@@ -141,7 +165,8 @@ export class OpenSubtitlesSignIn {
     try {
       await signOut(this.version);
       this.els.result.textContent = '';
-      this.show(null);
+      // Another page may have signed in meanwhile.
+      this.show(await readAccount());
     } finally {
       this.busy = false;
       this.els.signOutButton.disabled = false;

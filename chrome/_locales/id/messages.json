@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Satu trek demi satu trek, lalu mati. Tidak dicentang: tombol menyalakan dan mematikan subtitle."
     },
+    "options_opensubtitles_elsewhere": {
+        "message": "Masuk dan keluar akun di halaman setelan FastStream, tempat Firefox dapat meminta izin Anda."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "Buka halaman setelan"
+    },
     "options_opensubtitles_consent": {
         "message": "Tanpa izin Anda untuk mengirim nama pengguna dan kata sandi ke OpenSubtitles, FastStream tidak dapat membuat Anda masuk."
     },

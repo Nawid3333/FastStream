@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "依次切换各条轨道，最后关闭字幕。未勾选：按键只负责开启和关闭字幕。"
     },
+    "options_opensubtitles_elsewhere": {
+        "message": "在 FastStream 的设置页面登录和退出登录，Firefox 可在那里请求您的许可。"
+    },
+    "options_opensubtitles_openpage": {
+        "message": "打开设置页面"
+    },
     "options_opensubtitles_consent": {
         "message": "未经您允许将用户名和密码发送给 OpenSubtitles，FastStream 无法让您登录。"
     },

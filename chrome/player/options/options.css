@@ -389,12 +389,15 @@ button:focus-visible {
 #cloudquestion[hidden],
 #osaccount[hidden],
 #ossignin[hidden],
-#ossignedin[hidden] {
+#ossignedin[hidden],
+#oselsewhere[hidden],
+#ossignout[hidden] {
   display: none;
 }
 
 #ossignin,
-#ossignedin {
+#ossignedin,
+#oselsewhere {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -405,6 +408,7 @@ button:focus-visible {
 /* In line with the label's text (.row > .label). */
 #ossignin,
 #ossignedin,
+#oselsewhere,
 #osresult {
   margin-left: var(--space-2);
 }

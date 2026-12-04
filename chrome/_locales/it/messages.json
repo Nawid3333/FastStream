@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Una traccia dopo l'altra, poi li disattiva. Non selezionato: il tasto attiva e disattiva i sottotitoli."
     },
+    "options_opensubtitles_elsewhere": {
+        "message": "Accedi ed esci dall'account nella pagina delle impostazioni di FastStream, dove Firefox può chiederti il permesso."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "Apri la pagina delle impostazioni"
+    },
     "options_opensubtitles_consent": {
         "message": "Senza il tuo permesso di inviare il tuo nome utente e la tua password a OpenSubtitles, FastStream non può farti accedere."
     },

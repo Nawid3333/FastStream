@@ -1004,6 +1004,12 @@
     "options_general_cyclesubs_desc": {
         "message": "Jedna ścieżka po drugiej, a po ostatniej napisy są wyłączane. Odznaczone: klawisz włącza i wyłącza napisy."
     },
+    "options_opensubtitles_elsewhere": {
+        "message": "Zaloguj się i wyloguj się na stronie ustawień FastStream, gdzie Firefox może zapytać o zgodę."
+    },
+    "options_opensubtitles_openpage": {
+        "message": "Otwórz stronę ustawień"
+    },
     "options_opensubtitles_consent": {
         "message": "Bez Twojej zgody na przesłanie nazwy użytkownika i hasła do OpenSubtitles FastStream nie może Cię zalogować."
     },

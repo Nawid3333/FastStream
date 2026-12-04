@@ -29,8 +29,9 @@ const settle = async () => {
  * The row on a fresh options page, in a stand-in extension.
  * @param {?Object} stored - The account kept, or none.
  */
-async function openRow(stored = null) {
+async function openRow(stored = null, {framed = false} = {}) {
   const data = stored ? {[ACCOUNT_KEY]: structuredClone(stored)} : {};
+  const failSet = {refuse: false};
   const consent = {granted: !!stored, answer: true};
   const permissions = {
     request: vi.fn(async () => {
@@ -49,11 +50,12 @@ async function openRow(stored = null) {
   };
   vi.stubGlobal('chrome', {
     extension: {},
-    permissions,
+    ...(framed ? {} : {permissions}),
     i18n: {getMessage: (key, subs) => message(key, subs), getUILanguage: () => 'en'},
     storage: {local: {
       get: (key, callback) => setTimeout(() => callback(Object.hasOwn(data, key) ? {[key]: structuredClone(data[key])} : {}), 0),
       set: async (items) => {
+        if (failSet.refuse) throw new Error('QuotaExceededError');
         const before = data[ACCOUNT_KEY];
         Object.assign(data, structuredClone(items));
         changed(before, data[ACCOUNT_KEY]);
@@ -66,15 +68,17 @@ async function openRow(stored = null) {
     }},
   });
   const doc = loadPage('chrome/player/options/index.html');
+  const openSettings = vi.fn();
   const byId = (id) => doc.getElementById(id);
   const row = new OpenSubtitlesSignIn({
     box: byId('osaccount'), form: byId('ossignin'), username: byId('osusername'), password: byId('ospassword'),
     signInButton: byId('ossigninbutton'), signedIn: byId('ossignedin'), status: byId('osstatus'),
-    signOutButton: byId('ossignout'), result: byId('osresult'),
-  }, {available: true, version: '1.3.82.0', onChanged: {addListener: (fn) => listeners.push(fn)}});
+    signOutButton: byId('ossignout'), result: byId('osresult'), elsewhere: byId('oselsewhere'),
+    openPageButton: byId('osopenpage'),
+  }, {available: true, canAsk: !framed, openSettings, version: '1.3.82.0', onChanged: {addListener: (fn) => listeners.push(fn)}});
   await settle();
   return {
-    data, row, byId, changed, consent, permissions,
+    data, row, byId, changed, consent, permissions, openSettings, failSet,
     signedIn: () => !byId('ossignedin').hidden && byId('ossignin').hidden,
     signedOut: () => byId('ossignedin').hidden && !byId('ossignin').hidden,
     status: () => byId('osstatus').textContent,
@@ -192,6 +196,67 @@ describe('the OpenSubtitles account row', () => {
     page.changed(account, undefined);
     await settle();
     expect(page.signedOut()).toBe(true);
+  });
+
+  it('framed in a player, shows the account and sends to the settings page to sign in or out', async () => {
+    const out = await openRow(null, {framed: true});
+    expect(out.byId('ossignin').hidden).toBe(true);
+    expect(out.byId('oselsewhere').hidden).toBe(false);
+    out.byId('osopenpage').fire('click');
+    expect(out.openSettings).toHaveBeenCalledTimes(1);
+
+    const signed = await openRow(account, {framed: true});
+    expect(signed.byId('ossignin').hidden).toBe(true);
+    expect(signed.byId('ossignedin').hidden).toBe(false);
+    expect(signed.byId('ossignout').hidden).toBe(true);
+    expect(signed.byId('oselsewhere').hidden).toBe(false);
+    expect(signed.status()).toBe(message('options_opensubtitles_signedin', ['someone']));
+  });
+
+  it('in the settings page, has no detour', async () => {
+    const page = await openRow();
+    expect(page.byId('oselsewhere').hidden).toBe(true);
+    expect(page.byId('ossignout').hidden).toBe(false);
+  });
+
+  it('says why when keeping the sign-in failed, not "Signing in..."', async () => {
+    const page = await openRow();
+    page.failSet.refuse = true;
+    RequestUtils.request.mockResolvedValueOnce({status: 200, response: {token: 'jwt.token', base_url: 'api.opensubtitles.com', user: {}}});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await page.signIn('someone', PASSWORD);
+    expect(page.result()).toBe(message('player_opensubtitles_error_down'));
+    expect(page.byId('ossigninbutton').disabled).toBe(false);
+  });
+
+  it('drops a password typed here when another page signs in', async () => {
+    const page = await openRow();
+    page.byId('ospassword').value = PASSWORD;
+    page.data[ACCOUNT_KEY] = structuredClone(account);
+    page.consent.granted = true;
+    page.changed(undefined, account);
+    await settle();
+    expect(page.signedIn()).toBe(true);
+    expect(page.byId('ospassword').value).toBe('');
+  });
+
+  it('stays signed out when the downloads left come after a sign-out', async () => {
+    const page = await openRow(account);
+    let answerInfo;
+    RequestUtils.request.mockImplementationOnce(() => new Promise((resolve) => {
+      answerInfo = resolve;
+    }));
+    const seen = page.row.pageSeen();
+    await settle();
+    RequestUtils.request.mockResolvedValueOnce({status: 200, response: null});
+    page.byId('ossignout').fire('click');
+    await settle();
+    expect(page.signedOut()).toBe(true);
+    answerInfo({status: 200, response: {data: {allowed_downloads: 20, remaining_downloads: 3}}});
+    await seen;
+    await settle();
+    expect(page.signedOut()).toBe(true);
+    expect(page.status()).toBe('');
   });
 
   it('signs out', async () => {

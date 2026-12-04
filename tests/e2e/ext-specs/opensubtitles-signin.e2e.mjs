@@ -3,10 +3,19 @@
 // user's action (Firefox refuses a request outside one; its prompt is off in this profile, so the
 // request grants it), the password is sent and not kept, and "Sign out" gives the permission
 // back. OpenSubtitles' API is stubbed in the page (window.fetch): nothing leaves the machine.
+// The settings of a player framed in a web page have no permissions API: there the row sends
+// the user to the settings page, and a withdrawn consent makes the background forget the account.
+
+import http from 'node:http';
 
 import {browser, expect} from '@wdio/globals';
 
 import {openExtensionPage} from '../extension-page.mjs';
+import {EXTENSION_UUID} from '../wdio.extension.conf.mjs';
+
+const PLAYER = `moz-extension://${EXTENSION_UUID}/player/index.html`;
+const SITE_PORT = 41943;
+const SITE = `http://127.0.0.1:${SITE_PORT}`;
 
 const PASSWORD = 'e2e-not-a-real-password';
 const ACCOUNT_KEY = 'openSubtitlesAccount';
@@ -45,7 +54,24 @@ const stored = () => browser.execute((key) => chrome.storage.local.get(key), ACC
 const shown = (id) => browser.execute((id) => !document.getElementById(id).hidden, id);
 const message = (key, subs) => browser.execute((key, subs) => chrome.i18n.getMessage(key, subs), key, subs);
 
+/** @param {string[]} selectors - The frames to go into, outermost first. */
+async function intoFrames(selectors) {
+  await browser.switchFrame(null);
+  for (const selector of selectors) {
+    const frame = await browser.$(selector);
+    await frame.waitForExist({timeout: 15000});
+    await browser.switchFrame(frame);
+  }
+}
+
 describe('the OpenSubtitles sign-in in the settings', () => {
+  let siteServer;
+
+  after(async () => {
+    await browser.switchFrame(null);
+    await new Promise((resolve) => siteServer ? siteServer.close(resolve) : resolve());
+  });
+
   before(async () => {
     await openOptionsPage();
     await browser.execute((key) => Promise.all([
@@ -85,5 +111,53 @@ describe('the OpenSubtitles sign-in in the settings', () => {
     expect(await consented()).toBe(false);
     const sent = await requests();
     expect(sent.at(-1)).toMatchObject({url: 'https://api.opensubtitles.com/api/v1/logout', method: 'DELETE', auth: 'Bearer e2e.token'});
+  });
+
+  it('forgets the account in the background when the consent is withdrawn', async () => {
+    await (await browser.$('#osusername')).setValue('e2e-user');
+    await (await browser.$('#ospassword')).setValue(PASSWORD);
+    await (await browser.$('#ossigninbutton')).click();
+    await browser.waitUntil(async () => !!(await stored())[ACCOUNT_KEY], {timeout: 10000, timeoutMsg: 'not signed in again'});
+    // As about:addons' "Permissions and data" does it.
+    await browser.execute(() => chrome.permissions.remove({data_collection: ['authenticationInfo']}));
+    await browser.waitUntil(async () => !(await stored())[ACCOUNT_KEY],
+        {timeout: 10000, timeoutMsg: 'the background kept the account without the consent'});
+    await browser.waitUntil(() => shown('ossignin'), {timeout: 10000, timeoutMsg: 'the form did not come back'});
+  });
+
+  it('framed in a player in a page, has no permissions API and opens the settings page', async () => {
+    siteServer = http.createServer((req, res) => {
+      res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
+      res.end(`<!doctype html><title>frames the player</title>
+        <iframe id="player" src="${PLAYER}" style="width: 900px; height: 600px"></iframe>`);
+    });
+    await new Promise((resolve, reject) => {
+      siteServer.on('error', reject);
+      siteServer.listen(SITE_PORT, '127.0.0.1', resolve);
+    });
+    await browser.switchFrame(null);
+    await browser.url(`${SITE}/frames-player`);
+    await intoFrames(['#player']);
+    await browser.waitUntil(() => browser.execute(() => !!window.fastStream?.interfaceController),
+        {timeout: 30000, timeoutMsg: 'the framed player never started'});
+    await browser.execute(() => window.fastStream.interfaceController.optionsWindow.openUI());
+    await intoFrames(['#player', '.options_frame']);
+    await browser.waitUntil(() => browser.execute(() => document.documentElement.dataset.optionsLoaded === 'true'),
+        {timeout: 20000, timeoutMsg: 'the settings never loaded'});
+    expect(await browser.execute(() => typeof chrome.permissions)).toBe('undefined');
+    expect(await shown('ossignin')).toBe(false);
+    expect(await shown('oselsewhere')).toBe(true);
+
+    const before = await browser.getWindowHandles();
+    await (await browser.$('#osopenpage')).click();
+    let opened;
+    await browser.waitUntil(async () => {
+      opened = (await browser.getWindowHandles()).find((handle) => !before.includes(handle));
+      return !!opened;
+    }, {timeout: 10000, timeoutMsg: 'the settings page did not open'});
+    await browser.switchToWindow(opened);
+    expect(await browser.getUrl()).toBe('about:addons');
+    await browser.closeWindow();
+    await browser.switchToWindow(before[0]);
   });
 });
