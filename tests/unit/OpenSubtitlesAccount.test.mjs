@@ -175,13 +175,15 @@ describe('OpenSubtitles\' own words for a refusal', () => {
         .toBe('OpenSubtitles: Error, invalid username/password; HTTP 401');
     expect(Account.refusalReason({status: 401, response: {errors: ['Invalid token', 7, 'expired']}}))
         .toBe('OpenSubtitles: Invalid token, expired; HTTP 401');
+    expect(Account.refusalReason({status: 401, response: {message: ' ', errors: ['Invalid token']}}))
+        .toBe('OpenSubtitles: Invalid token; HTTP 401');
     expect(Account.refusalReason({status: 403, response: {message: 42}})).toBe('HTTP 403');
     expect(Account.refusalReason({status: 502, response: null})).toBe('HTTP 502');
     expect(Account.refusalReason({status: 0, response: null})).toBeNull();
   });
 
   it('are plain text, without control or direction characters, and short', () => {
-    const said = 'bad\u0000 name\n‮evil⁦ ​x';
+    const said = 'bad\u0000 name\n\u202Eevil\u2066 \u200Bx';
     expect(Account.refusalReason({status: 401, response: {message: said}})).toBe('OpenSubtitles: bad name evil x; HTTP 401');
     const long = Account.refusalReason({status: 401, response: {message: '\u{1F600}'.repeat(300)}});
     expect(Array.from(long.slice('OpenSubtitles: '.length, -'; HTTP 401'.length))).toHaveLength(200);

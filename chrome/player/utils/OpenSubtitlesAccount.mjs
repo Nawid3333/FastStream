@@ -45,8 +45,9 @@ const REASON_MAX = 200;
 export function refusalReason(result) {
   if (!result.status) return null;
   const answer = result.response;
-  const said = typeof answer?.message === 'string' ? answer.message :
-    Array.isArray(answer?.errors) ? answer.errors.filter((/** @type {*} */ e) => typeof e === 'string').join(', ') : '';
+  const message = typeof answer?.message === 'string' ? answer.message.trim() : '';
+  const said = message ||
+    (Array.isArray(answer?.errors) ? answer.errors.filter((/** @type {*} */ e) => typeof e === 'string').join(', ') : '');
   const text = Array.from(said.replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim()).slice(0, REASON_MAX).join('').trim();
   return text ? `OpenSubtitles: ${text}; HTTP ${result.status}` : `HTTP ${result.status}`;
 }
