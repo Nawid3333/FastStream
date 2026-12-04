@@ -1025,6 +1025,9 @@
     "options_opensubtitles_account_desc": {
         "message": "字幕検索から 1 日にダウンロードできる字幕を増やすには: OpenSubtitles はアカウントなしで 5 回、無料アカウントでそれ以上、VIP で 1000 回まで許可します。opensubtitles.com のアカウントが必要です。古い opensubtitles.org で作成したアカウントはここでは機能しない場合があります。OpenSubtitles は 24 時間後にサインインを終了します。パスワードは OpenSubtitles に送信され、保存されません。FastStream は OpenSubtitles から返されるサインイン情報だけをこのコンピューターに保存するため、サインインが終了したら再度サインインします。「サインインしたままにする」をオンにすると、FastStream はパスワードもこのコンピューターに保存し、自動的に再度サインインします。サインイン情報もパスワードも、設定のエクスポートやクラウドのコピーには決して含まれません。"
     },
+    "options_opensubtitles_permission": {
+        "message": "Firefox のアドオン設定（権限とデータ）では、このサインインは「認証情報を開発者と共有」と表示されます。送られるのは OpenSubtitles だけで、FastStream には送られません。サインインするまではオフで、サインアウトするかサインインが終わると再びオフになります。そこでオフにするとサインアウトします。"
+    },
     "options_opensubtitles_username": {
         "message": "ユーザー名（メールアドレスではありません）"
     },

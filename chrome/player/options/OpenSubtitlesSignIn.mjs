@@ -1,6 +1,6 @@
 // @ts-check
 import {Localize} from '../modules/Localize.mjs';
-import {ACCOUNT_KEY, askConsent, downloadsLeft, readAccount, signIn, signOut} from '../utils/OpenSubtitlesAccount.mjs';
+import {ACCOUNT_KEY, askConsent, downloadsLeft, readAccount, releaseUnusedConsent, signIn, signOut} from '../utils/OpenSubtitlesAccount.mjs';
 
 // How long the downloads left are shown before the page, seen again, asks again.
 const RECHECK_MS = 60000;
@@ -97,7 +97,10 @@ export class OpenSubtitlesSignIn {
 
   /** Shows the account kept now, without asking OpenSubtitles. */
   async refresh() {
-    this.show(await readAccount());
+    const account = await readAccount();
+    // A sign-in that ended in a player framed in a page left the consent on in about:addons.
+    if (!account && this.canAsk) await releaseUnusedConsent();
+    this.show(account);
   }
 
   /** The page is seen: asks OpenSubtitles for the downloads left, at most once a minute. */

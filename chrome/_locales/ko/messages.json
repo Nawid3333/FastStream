@@ -1025,6 +1025,9 @@
     "options_opensubtitles_account_desc": {
         "message": "자막 검색에서 하루에 더 많은 자막을 다운로드하려면: OpenSubtitles는 계정 없이 5회, 무료 계정으로 더 많이, VIP로 1000회까지 허용합니다. opensubtitles.com 계정이 필요합니다. 이전 opensubtitles.org에서 만든 계정은 여기서 작동하지 않을 수 있습니다. OpenSubtitles는 24시간 후에 로그인을 종료합니다. 비밀번호는 OpenSubtitles로 전송되며 저장되지 않습니다. FastStream은 OpenSubtitles가 반환한 로그인 정보만 이 컴퓨터에 보관하므로 로그인이 끝나면 다시 로그인합니다. “로그인 상태 유지”를 선택하면 FastStream은 비밀번호도 이 컴퓨터에 보관하고 자동으로 다시 로그인합니다. 로그인 정보와 비밀번호 모두 설정 내보내기나 클라우드 사본에 절대 들어가지 않습니다."
     },
+    "options_opensubtitles_permission": {
+        "message": "Firefox 부가 기능 설정(권한 및 데이터)에서 이 로그인은 '인증 정보를 개발자와 공유'로 표시됩니다. 정보는 OpenSubtitles로만 가며 FastStream으로는 가지 않습니다. 로그인하기 전에는 꺼져 있고, 로그아웃하거나 로그인이 끝나면 다시 꺼집니다. 그곳에서 끄면 로그아웃됩니다."
+    },
     "options_opensubtitles_username": {
         "message": "사용자 이름(이메일 아님)"
     },

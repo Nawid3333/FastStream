@@ -1025,6 +1025,9 @@
     "options_opensubtitles_account_desc": {
         "message": "Untuk lebih banyak unduhan subtitle per hari dari pencarian subtitle: OpenSubtitles mengizinkan 5 tanpa akun, lebih banyak dengan akun gratis, dan 1000 dengan VIP. Diperlukan akun di opensubtitles.com; akun yang dibuat di opensubtitles.org yang lama mungkin tidak berfungsi di sini. OpenSubtitles mengakhiri sesi masuk setelah 24 jam. Kata sandi Anda dikirim ke OpenSubtitles dan tidak disimpan: FastStream hanya menyimpan sesi masuk yang diberikan OpenSubtitles, di komputer ini, sehingga Anda masuk lagi saat sesi itu berakhir. Dengan “Tetap masuk”, FastStream juga menyimpan kata sandi Anda di komputer ini dan masuk lagi secara otomatis. Baik sesi masuk maupun kata sandi tidak pernah dimasukkan ke ekspor pengaturan atau salinan cloud."
     },
+    "options_opensubtitles_permission": {
+        "message": "Di pengaturan pengaya Firefox (Izin dan data), proses masuk ini tampil sebagai berbagi informasi autentikasi dengan pengembang: informasi itu hanya dikirim ke OpenSubtitles, bukan ke FastStream. Nonaktif sampai Anda masuk, dan nonaktif lagi saat Anda keluar atau sesi masuk berakhir; menonaktifkannya di sana akan mengeluarkan Anda."
+    },
     "options_opensubtitles_username": {
         "message": "Nama pengguna (bukan email Anda)"
     },

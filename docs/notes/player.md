@@ -2591,6 +2591,16 @@ in the settings' Subtitles section signs in (`OpenSubtitlesSignIn.mjs` for the r
   forgets the account (also at its start, for a consent withdrawn while it slept), and so does
   `readAccount` where the page can ask Firefox. Only Firefox's "no" deletes it: an answer that
   threw sends nothing and keeps the account.
+- **The consent stands only while signed in (2026-12-05, the owner: off by default, and clear
+  that it can be switched off).** Firefox shows it in about:addons ("Permissions and data") with
+  Mozilla's fixed words, "share authentication information with the extension's developers",
+  though it goes only to OpenSubtitles. It went back on "Sign out" only; now also when a
+  sign-in fails with none kept (`signIn`), when one ends without "Stay signed in" or with a
+  password OpenSubtitles refuses (`renew`, `forgetExpired`), and when the settings page opens
+  with none kept (`releaseUnusedConsent`: an end in a player framed in a page, which cannot give
+  it back). Not in the background: Firefox starts it again at any time, and it could take the
+  consent in the middle of a sign-in. The row says so below its description
+  (`options_opensubtitles_permission`). A sign-in tried again after a failure asks Firefox again.
 - **A page framed in a web page has no permissions API** (the player in a page, and its
   settings frame; `chrome.permissions` and `runtime.openOptionsPage` are undefined there,
   measured on Firefox 161 by the e2e). There the account kept is the consent, as the background

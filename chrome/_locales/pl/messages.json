@@ -1025,6 +1025,9 @@
     "options_opensubtitles_account_desc": {
         "message": "Aby pobierać więcej napisów dziennie z wyszukiwania napisów: OpenSubtitles pozwala na 5 bez konta, więcej z darmowym kontem i 1000 z VIP. Potrzebne jest konto na opensubtitles.com; konto utworzone na starszym opensubtitles.org może tu nie działać. OpenSubtitles kończy logowanie po 24 godzinach. Hasło jest wysyłane do OpenSubtitles i nie jest przechowywane: FastStream przechowuje tylko dane logowania zwrócone przez OpenSubtitles, na tym komputerze, więc zalogujesz się ponownie, gdy logowanie się zakończy. Dzięki opcji „Pozostań zalogowany” FastStream przechowuje także hasło na tym komputerze i loguje się ponownie automatycznie. Ani dane logowania, ani hasło nigdy nie trafiają do eksportu ustawień ani do kopii w chmurze."
     },
+    "options_opensubtitles_permission": {
+        "message": "W ustawieniach dodatku w Firefoksie (Uprawnienia i dane) to logowanie widnieje jako udostępnianie danych uwierzytelniających twórcom: trafiają one tylko do OpenSubtitles, nie do FastStream. Jest wyłączone, dopóki się nie zalogujesz, i wyłącza się ponownie, gdy się wylogujesz lub logowanie wygaśnie; wyłączenie go tam wylogowuje cię."
+    },
     "options_opensubtitles_username": {
         "message": "Nazwa użytkownika (nie adres e-mail)"
     },

@@ -1025,6 +1025,9 @@
     "options_opensubtitles_account_desc": {
         "message": "Für mehr Untertitel-Downloads pro Tag aus der Untertitel-Suche: OpenSubtitles erlaubt 5 ohne Konto, mehr mit einem kostenlosen Konto und 1000 mit VIP. Du brauchst ein Konto auf opensubtitles.com; ein Konto, das auf dem älteren opensubtitles.org erstellt wurde, funktioniert hier möglicherweise nicht. OpenSubtitles beendet eine Anmeldung nach 24 Stunden. Dein Passwort geht an OpenSubtitles und wird nicht gespeichert: FastStream speichert nur die Anmeldung, die OpenSubtitles zurückgibt, auf diesem Computer, sodass du dich erneut anmeldest, wenn sie endet. Mit „Angemeldet bleiben“ speichert FastStream auch dein Passwort auf diesem Computer und meldet dich von selbst wieder an. Weder die Anmeldung noch das Passwort gelangen jemals in einen Einstellungen-Export oder die Cloud-Kopie."
     },
+    "options_opensubtitles_permission": {
+        "message": "In den Add-on-Einstellungen von Firefox (Berechtigungen und Daten) steht diese Anmeldung als „Authentifizierungs-Informationen mit Entwicklern der Erweiterung teilen“: Sie geht nur an OpenSubtitles, nicht an FastStream. Sie ist aus, bis du dich anmeldest, und geht wieder aus, wenn du dich abmeldest oder die Anmeldung endet; schaltest du sie dort aus, wirst du abgemeldet."
+    },
     "options_opensubtitles_username": {
         "message": "Benutzername (nicht deine E-Mail)"
     },

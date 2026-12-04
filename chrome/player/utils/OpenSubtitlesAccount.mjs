@@ -158,6 +158,23 @@ async function consentStands() {
 }
 
 /**
+ * Gives the consent back: it is needed only while signed in, and Firefox shows it in about:addons
+ * ("Permissions and data") as long as it stands. Not where there is no permissions API (a framed player).
+ */
+async function giveBackConsent() {
+  await Promise.resolve(chrome.permissions?.remove?.(CONSENT)).catch(() => {});
+}
+
+/**
+ * Gives the consent back when no sign-in is kept: one that ended in a player framed in a page,
+ * which cannot give it back. For the settings page, as it opens: not the background, which Firefox
+ * starts again at any time and could do it in the middle of a sign-in.
+ */
+export async function releaseUnusedConsent() {
+  if (!(await storedAccount()) && (await consentGranted()) === true) await giveBackConsent();
+}
+
+/**
  * In the background: forgets the account when the user withdraws the consent in about:addons,
  * and at start when it went while the background was not running. A framed player relies on it.
  */
@@ -210,7 +227,12 @@ export async function signIn(username, password, version, keep = false) {
   if (!hasStorage()) return {error: 'down'};
   if (!canAskConsent() || (await consentGranted()) !== true) return {error: 'consent'};
   const answer = await login(username, password, version, keep);
-  if ('account' in answer) await chrome.storage.local.set({[ACCOUNT_KEY]: answer.account});
+  if ('account' in answer) {
+    await chrome.storage.local.set({[ACCOUNT_KEY]: answer.account});
+  } else if (!(await storedAccount())) {
+    // Not signed in after all: the consent goes back, as it was before the click.
+    await giveBackConsent();
+  }
   return answer;
 }
 
@@ -253,6 +275,7 @@ async function renew(account, version) {
   if (answer.error === 'busy' || answer.error === 'down') return {account: null, ended: false};
   // The password was changed on OpenSubtitles' site: it goes with the sign-in.
   await chrome.storage.local.remove(ACCOUNT_KEY);
+  await giveBackConsent();
   return {account: null, ended: true};
 }
 
@@ -293,16 +316,19 @@ export async function signOut(version) {
   if (account && (await consentStands()) === true) {
     await apiRequest('logout', account, version, {method: 'DELETE'}).catch(() => {});
   }
-  await Promise.resolve(chrome.permissions?.remove(CONSENT)).catch(() => {});
+  await giveBackConsent();
 }
 
 /**
- * Forgets a sign-in OpenSubtitles no longer takes. Only that one: one made since is kept.
+ * Forgets a sign-in OpenSubtitles no longer takes, and gives the consent back. Only that one: one
+ * made since is kept, with the consent.
  * @param {string} token - The token that was refused.
  */
 async function forgetExpired(token) {
   const account = await storedAccount();
-  if (account?.token === token) await chrome.storage.local.remove(ACCOUNT_KEY);
+  if (account?.token !== token) return;
+  await chrome.storage.local.remove(ACCOUNT_KEY);
+  await giveBackConsent();
 }
 
 /**

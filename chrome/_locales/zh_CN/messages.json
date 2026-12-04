@@ -1025,6 +1025,9 @@
     "options_opensubtitles_account_desc": {
         "message": "为了从字幕搜索中每天下载更多字幕：OpenSubtitles 无账户时允许 5 次，免费账户更多，VIP 为 1000 次。需要 opensubtitles.com 上的账户；在较旧的 opensubtitles.org 上创建的账户可能无法在这里使用。OpenSubtitles 会在 24 小时后终止登录。您的密码会发送给 OpenSubtitles 且不会被保存：FastStream 只保留 OpenSubtitles 返回的登录凭据，保存在这台电脑上，因此登录结束后您需要重新登录。勾选“保持登录状态”后，FastStream 还会在这台电脑上保存您的密码，并自动重新登录。登录凭据和密码都绝不会放入设置导出或云端副本。"
     },
+    "options_opensubtitles_permission": {
+        "message": "在 Firefox 的附加组件设置（权限和数据）中，此登录显示为“与开发者共享身份验证信息”：这些信息只发送给 OpenSubtitles，不会发送给 FastStream。在你登录之前它是关闭的，退出登录或登录结束后会再次关闭；在那里关闭它会让你退出登录。"
+    },
     "options_opensubtitles_username": {
         "message": "用户名（不是您的电子邮箱）"
     },

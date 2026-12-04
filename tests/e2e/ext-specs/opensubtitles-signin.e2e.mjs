@@ -40,6 +40,10 @@ const stubApi = () => browser.execute(() => {
     });
     const json = (body) => new Response(JSON.stringify(body), {status: 200, headers: {'Content-Type': 'application/json'}});
     if (address.endsWith('/login')) {
+      if (JSON.parse(String(init.body)).username === 'e2e-refused') {
+        return new Response(JSON.stringify({message: 'Error, invalid username/password', status: 401}),
+            {status: 401, headers: {'Content-Type': 'application/json'}});
+      }
       return json({token: 'e2e.token', base_url: 'api.opensubtitles.com', status: 200, user: {allowed_downloads: 20, vip: false}});
     }
     if (address.endsWith('/infos/user')) return json({data: {allowed_downloads: 20, remaining_downloads: 19}});
@@ -111,6 +115,19 @@ describe('the OpenSubtitles sign-in in the settings', () => {
     expect(await consented()).toBe(false);
     const sent = await requests();
     expect(sent.at(-1)).toMatchObject({url: 'https://api.opensubtitles.com/api/v1/logout', method: 'DELETE', auth: 'Bearer e2e.token'});
+  });
+
+  it('gives the permission back when OpenSubtitles refuses the sign-in', async () => {
+    expect(await consented()).toBe(false);
+    await (await browser.$('#osusername')).setValue('e2e-refused');
+    await (await browser.$('#ospassword')).setValue(PASSWORD);
+    await (await browser.$('#ossigninbutton')).click();
+    const refused = await message('options_opensubtitles_wrong');
+    await browser.waitUntil(async () => (await browser.execute(() => document.getElementById('osresult').textContent)).startsWith(refused),
+        {timeout: 10000, timeoutMsg: 'the refusal was not shown'});
+    expect(await consented()).toBe(false);
+    expect(await stored()).toEqual({});
+    expect(await shown('ossignin')).toBe(true);
   });
 
   it('keeps the password with "Stay signed in", ticked from its text, until sign-out', async () => {

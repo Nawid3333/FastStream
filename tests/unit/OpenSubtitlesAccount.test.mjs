@@ -138,7 +138,17 @@ describe('signing in', () => {
       RequestUtils.request.mockResolvedValueOnce(result);
       expect(await Account.signIn(username, PASSWORD, '1'), JSON.stringify(result)).toEqual({error, reason});
       expect(local.data).toEqual({});
+      // Not signed in: the consent goes back, and about:addons shows it off again.
+      expect(local.permissions.state.granted).toBe(false);
     }
+  });
+
+  it('keeps the consent when a sign-in fails while another is kept', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    RequestUtils.request.mockResolvedValueOnce({status: 401, response: {}});
+    expect(await Account.signIn('other', PASSWORD, '1')).toMatchObject({error: 'wrong'});
+    expect(local.data[Account.ACCOUNT_KEY]).toEqual(signedIn);
+    expect(local.permissions.state.granted).toBe(true);
   });
 
   it('takes a new account in place of the one before', async () => {
@@ -250,6 +260,26 @@ describe('the consent', () => {
   });
 });
 
+describe('the consent left on with no sign-in', () => {
+  // A sign-in that ended in a player framed in a page, which cannot give the consent back.
+  it('goes back when the settings page opens', async () => {
+    const local = useStorage();
+    await Account.releaseUnusedConsent();
+    expect(local.permissions.remove).toHaveBeenCalledTimes(1);
+    expect(local.permissions.state.granted).toBe(false);
+  });
+
+  it('stays with a sign-in kept, and is not asked for again when it is off', async () => {
+    const kept = useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    await Account.releaseUnusedConsent();
+    expect(kept.permissions.state.granted).toBe(true);
+    const off = useStorage({}, {consent: false});
+    await Account.releaseUnusedConsent();
+    expect(off.permissions.remove).not.toHaveBeenCalled();
+    expect(off.permissions.request).not.toHaveBeenCalled();
+  });
+});
+
 describe('a player framed in a page, without the permissions API', () => {
   it('uses the account kept: it is kept only while the consent stands', async () => {
     const local = useStorage({[Account.ACCOUNT_KEY]: signedIn}, {framed: true});
@@ -350,8 +380,11 @@ describe('staying signed in', () => {
     const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
     expect(await Account.renewSignIn({...signedIn, token: 'older.token'}, '1')).toEqual({account: null, ended: true});
     expect(local.data[Account.ACCOUNT_KEY]).toEqual(signedIn);
+    // The newer one keeps the consent.
+    expect(local.permissions.state.granted).toBe(true);
     expect(await Account.renewSignIn(signedIn, '1')).toEqual({account: null, ended: true});
     expect(local.data).toEqual({});
+    expect(local.permissions.state.granted).toBe(false);
     expect(RequestUtils.request).not.toHaveBeenCalled();
   });
 
@@ -361,6 +394,7 @@ describe('staying signed in', () => {
       RequestUtils.request.mockResolvedValueOnce({status, response: {message: 'Error, invalid username/password'}});
       expect(await Account.renewSignIn(kept, '1'), String(status)).toEqual({account: null, ended: true});
       expect(local.data).toEqual({});
+      expect(local.permissions.state.granted).toBe(false);
     }
   });
 

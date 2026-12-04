@@ -127,8 +127,12 @@ you in again when the sign-in has ended. If OpenSubtitles no longer accepts it
 (you changed it on their site), the add-on deletes it with the sign-in.
 
 "Sign out" deletes all of it, ends the sign-in at OpenSubtitles, and gives the
-permission back. If you withdraw the permission in `about:addons`, the add-on
-deletes it too and sends nothing more.
+permission back. The permission also goes back when the sign-in ends by itself
+or a sign-in fails: it stands only while you are signed in. Firefox shows it in
+`about:addons` as sharing authentication information with the add-on's
+developers; it goes only to OpenSubtitles, never to FastStream's developers. If
+you withdraw the permission there, the add-on deletes the sign-in too and sends
+nothing more.
 
 ## Reporting a problem or an error
 
