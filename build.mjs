@@ -69,6 +69,7 @@ async function buildFirefoxGithub() {
       strict_min_version: '153.0',
       data_collection_permissions: {
         required: ['none'],
+        optional: ['authenticationInfo'],
       },
     },
     // As the AMO build.
@@ -104,8 +105,11 @@ async function buildFirefoxAmo() {
       // FastStream sends no telemetry and contacts no analytics
       // service, so nothing is collected. Required by AMO for all new
       // submissions: https://mzl.la/firefox-builtin-data-consent
+      // authenticationInfo: the OpenSubtitles sign-in, asked for when the
+      // user signs in (OpenSubtitlesAccount.mjs).
       data_collection_permissions: {
         required: ['none'],
+        optional: ['authenticationInfo'],
       },
       // Self-hosted update checking: this is an "unlisted" AMO build, so it
       // has no store page for Firefox to poll for new versions. Without

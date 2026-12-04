@@ -365,6 +365,12 @@
     "player_opensubtitles_askopen": {
         "message": "是否要打开 OpenSubtitles 网站手动下载字幕文件？"
     },
+    "player_opensubtitles_expired": {
+        "message": "您的 OpenSubtitles 登录已过期：此字幕将在未登录的情况下下载。请在设置中重新登录。"
+    },
+    "player_opensubtitles_quota_signin": {
+        "message": "请在设置中登录 OpenSubtitles，以每天下载更多字幕。"
+    },
     "player_subtitlesmenu_open_label": {
         "message": "打开字幕菜单"
     },
@@ -997,6 +1003,48 @@
     },
     "options_general_cyclesubs_desc": {
         "message": "依次切换各条轨道，最后关闭字幕。未勾选：按键只负责开启和关闭字幕。"
+    },
+    "options_opensubtitles_consent": {
+        "message": "未经您允许将用户名和密码发送给 OpenSubtitles，FastStream 无法让您登录。"
+    },
+    "options_opensubtitles_account": {
+        "message": "OpenSubtitles 账户"
+    },
+    "options_opensubtitles_account_desc": {
+        "message": "为了从字幕搜索中每天下载更多字幕：OpenSubtitles 无账户时允许 5 次，免费账户更多，VIP 为 1000 次。您的密码只会发送给 OpenSubtitles 一次且不会被保存：FastStream 只保留 OpenSubtitles 返回的登录凭据，保存在这台电脑上，绝不会将其放入设置导出或云端副本。"
+    },
+    "options_opensubtitles_username": {
+        "message": "用户名（不是您的电子邮箱）"
+    },
+    "options_opensubtitles_password": {
+        "message": "密码"
+    },
+    "options_opensubtitles_signin": {
+        "message": "登录"
+    },
+    "options_opensubtitles_signout": {
+        "message": "退出登录"
+    },
+    "options_opensubtitles_signingin": {
+        "message": "正在登录..."
+    },
+    "options_opensubtitles_signedin": {
+        "message": "已登录为 $1。"
+    },
+    "options_opensubtitles_left": {
+        "message": "剩余下载次数：$1 / $2。"
+    },
+    "options_opensubtitles_wrong": {
+        "message": "OpenSubtitles 未接受此用户名和密码。"
+    },
+    "options_opensubtitles_email": {
+        "message": "请输入您的 OpenSubtitles 用户名，而不是电子邮箱地址。"
+    },
+    "options_opensubtitles_busy": {
+        "message": "同时登录次数过多：请稍等片刻再重试。"
+    },
+    "options_opensubtitles_expired": {
+        "message": "您的 OpenSubtitles 登录已过期：请重新登录。"
     },
     "options_general_stream": {
         "message": "在 FastStream 中打开流链接（.m3u8、.mpd）"

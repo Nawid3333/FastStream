@@ -1,27 +1,32 @@
 # Privacy Policy
 
 **FastStream Video Player (Firefox)**
-Last updated: 2026-11-20
+Last updated: 2026-12-04
 
 ## Summary
 
 This add-on collects nothing and has no server of its own. Apart from the
 sites whose videos you play, it contacts only OpenSubtitles, when you search
-for subtitles yourself (see "Subtitle search" below), and GitHub, for updates
-(see "Network requests").
+for subtitles yourself or sign in to your OpenSubtitles account (see "Subtitle
+search" below), and GitHub, for updates (see "Network requests").
 
 Everything it stores stays in your browser profile on your own machine, unless
-you click "Export to cloud" (see below). There is no account, no analytics, no
-crash reporting, no usage counter, and nothing is sent about you or what you
-watch.
+you click "Export to cloud" (see below). There is no FastStream account, no
+analytics, no crash reporting, no usage counter, and nothing is sent about you
+or what you watch.
 
 The add-on's manifest declares this to Firefox as
-`data_collection_permissions: {"required": ["none"]}`.
+`data_collection_permissions: {"required": ["none"], "optional": ["authenticationInfo"]}`.
+The optional one is asked for only when you sign in to OpenSubtitles (see
+"Subtitle search"); you can withdraw it in `about:addons`, under the add-on's
+"Permissions and data".
 
 ## What is stored, and where
 
 Everything the add-on stores is in your Firefox profile, on this machine:
-your settings in `browser.storage.local`, and, in the storage of the
+your settings in `browser.storage.local` (with, if you signed in to
+OpenSubtitles, your OpenSubtitles username and the sign-in token OpenSubtitles
+gave back, never your password), and, in the storage of the
 add-on's own pages, the audio tools' settings, remembered playback positions
 (in IndexedDB, under a PBKDF2 hash of the video's address, not the address
 itself), and temporary video data for buffering and saving (the Cache API
@@ -104,6 +109,18 @@ sends what you typed into the search (title, language, year, season,
 episode) to `api.opensubtitles.com`, and when you pick a result, downloads
 that file from it. Nothing is sent to OpenSubtitles unless you search.
 
+Signing in is optional: it raises OpenSubtitles' daily download limit. When you
+sign in on the options page ("OpenSubtitles account"), Firefox first asks
+whether the add-on may send your sign-in to OpenSubtitles; only if you allow
+it, your username and password go once to `api.opensubtitles.com`. The
+password is not stored. The add-on keeps your username and the token
+OpenSubtitles returns in `browser.storage.local` on this computer, never in a
+settings file or the cloud copy, and sends the token only to OpenSubtitles'
+API: with each subtitle you download, and to show how many downloads you have
+left when the options page is open. "Sign out" deletes them, ends the sign-in
+at OpenSubtitles, and gives the permission back. If you withdraw the permission
+in `about:addons`, the add-on deletes them too and sends nothing more.
+
 ## Reporting a problem or an error
 
 Two buttons open a new GitHub issue for this project in a tab, filled in
@@ -143,6 +160,7 @@ log on (`README-MPV.md`).
 | `menus` | FastStream's items in the right-click menu of web pages: play the page's video in FastStream or MPV, or open a link in a new tab with FastStream or MPV on. The menu reads nothing of the page but the link you clicked on. |
 | `contextualIdentities` | Only in the unsigned development zip, not in the signed release. Nothing uses it today: upstream added it for container downloads, waiting for a Firefox API that does not exist yet (Mozilla bug 1917842). |
 | `proxy` (optional) | Asked for only when you play a video from a page whose requests go through Firefox's VPN, and only granted if you allow it. Used only for the add-on's own requests to that page's video host (see "Network requests"). |
+| `authenticationInfo` (optional data permission) | Asked for only when you sign in to OpenSubtitles on the options page, and only granted if you allow it. Lets the add-on send your OpenSubtitles username and password once, and the sign-in token after that, to OpenSubtitles' API (see "Subtitle search"). Withdrawn by "Sign out", or by you in `about:addons`. |
 | `<all_urls>` | FastStream is a general-purpose video player - it cannot know in advance which site you will play a video on. It activates on a page only when you invoke it or when a supported video is detected. |
 
 ## What this build does not include

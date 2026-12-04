@@ -365,6 +365,12 @@
     "player_opensubtitles_askopen": {
         "message": "¿Le gustaría abrir el sitio web de OpenSubtitles para descargar el archivo de subtítulos manualmente?"
     },
+    "player_opensubtitles_expired": {
+        "message": "Tu sesión de OpenSubtitles ha caducado: este subtítulo se descarga sin ella. Inicia sesión de nuevo en las configuraciones."
+    },
+    "player_opensubtitles_quota_signin": {
+        "message": "Inicia sesión en OpenSubtitles en las configuraciones para tener más descargas al día."
+    },
     "player_subtitlesmenu_open_label": {
         "message": "Abrir menú de subtítulos"
     },
@@ -997,6 +1003,48 @@
     },
     "options_general_cyclesubs_desc": {
         "message": "Una pista tras otra, y luego se desactivan. Sin marcar: la tecla activa y desactiva los subtítulos."
+    },
+    "options_opensubtitles_consent": {
+        "message": "Sin tu permiso para enviar tu nombre de usuario y contraseña a OpenSubtitles, FastStream no puede iniciar tu sesión."
+    },
+    "options_opensubtitles_account": {
+        "message": "Cuenta de OpenSubtitles"
+    },
+    "options_opensubtitles_account_desc": {
+        "message": "Para más descargas de subtítulos al día desde la búsqueda de subtítulos: OpenSubtitles permite 5 sin cuenta, más con una cuenta gratuita y 1000 con VIP. Tu contraseña se envía una vez a OpenSubtitles y no se guarda: FastStream solo conserva el inicio de sesión que OpenSubtitles devuelve, en este ordenador, y nunca lo incluye en una exportación de configuraciones ni en la copia en la nube."
+    },
+    "options_opensubtitles_username": {
+        "message": "Nombre de usuario (no tu correo electrónico)"
+    },
+    "options_opensubtitles_password": {
+        "message": "Contraseña"
+    },
+    "options_opensubtitles_signin": {
+        "message": "Iniciar sesión"
+    },
+    "options_opensubtitles_signout": {
+        "message": "Cerrar sesión"
+    },
+    "options_opensubtitles_signingin": {
+        "message": "Iniciando sesión..."
+    },
+    "options_opensubtitles_signedin": {
+        "message": "Sesión iniciada como $1."
+    },
+    "options_opensubtitles_left": {
+        "message": "Descargas restantes: $1 de $2."
+    },
+    "options_opensubtitles_wrong": {
+        "message": "OpenSubtitles no aceptó este nombre de usuario y contraseña."
+    },
+    "options_opensubtitles_email": {
+        "message": "Introduce tu nombre de usuario de OpenSubtitles, no tu dirección de correo electrónico."
+    },
+    "options_opensubtitles_busy": {
+        "message": "Demasiados inicios de sesión a la vez: espera un momento e inténtalo de nuevo."
+    },
+    "options_opensubtitles_expired": {
+        "message": "Tu sesión de OpenSubtitles ha caducado: inicia sesión de nuevo."
     },
     "options_general_stream": {
         "message": "Abrir enlaces de transmisiones (.m3u8, .mpd) en FastStream"

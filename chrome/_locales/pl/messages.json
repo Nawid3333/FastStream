@@ -365,6 +365,12 @@
     "player_opensubtitles_askopen": {
         "message": "Czy chcesz otworzyć stronę OpenSubtitles, aby ręcznie pobrać plik z napisami?"
     },
+    "player_opensubtitles_expired": {
+        "message": "Twoje logowanie do OpenSubtitles wygasło: ten napis jest pobierany bez niego. Zaloguj się ponownie w ustawieniach."
+    },
+    "player_opensubtitles_quota_signin": {
+        "message": "Zaloguj się do OpenSubtitles w ustawieniach, aby pobierać więcej dziennie."
+    },
     "player_subtitlesmenu_open_label": {
         "message": "Otwórz menu napisów"
     },
@@ -997,6 +1003,48 @@
     },
     "options_general_cyclesubs_desc": {
         "message": "Jedna ścieżka po drugiej, a po ostatniej napisy są wyłączane. Odznaczone: klawisz włącza i wyłącza napisy."
+    },
+    "options_opensubtitles_consent": {
+        "message": "Bez Twojej zgody na przesłanie nazwy użytkownika i hasła do OpenSubtitles FastStream nie może Cię zalogować."
+    },
+    "options_opensubtitles_account": {
+        "message": "Konto OpenSubtitles"
+    },
+    "options_opensubtitles_account_desc": {
+        "message": "Aby pobierać więcej napisów dziennie z wyszukiwania napisów: OpenSubtitles pozwala na 5 bez konta, więcej z darmowym kontem i 1000 z VIP. Hasło jest wysyłane do OpenSubtitles tylko raz i nie jest przechowywane: FastStream przechowuje tylko dane logowania zwrócone przez OpenSubtitles, na tym komputerze, i nigdy nie umieszcza ich w eksporcie ustawień ani w kopii w chmurze."
+    },
+    "options_opensubtitles_username": {
+        "message": "Nazwa użytkownika (nie adres e-mail)"
+    },
+    "options_opensubtitles_password": {
+        "message": "Hasło"
+    },
+    "options_opensubtitles_signin": {
+        "message": "Zaloguj się"
+    },
+    "options_opensubtitles_signout": {
+        "message": "Wyloguj się"
+    },
+    "options_opensubtitles_signingin": {
+        "message": "Logowanie..."
+    },
+    "options_opensubtitles_signedin": {
+        "message": "Zalogowano jako $1."
+    },
+    "options_opensubtitles_left": {
+        "message": "Pozostałe pobrania: $1 z $2."
+    },
+    "options_opensubtitles_wrong": {
+        "message": "OpenSubtitles nie zaakceptował tej nazwy użytkownika i hasła."
+    },
+    "options_opensubtitles_email": {
+        "message": "Wpisz nazwę użytkownika OpenSubtitles, a nie adres e-mail."
+    },
+    "options_opensubtitles_busy": {
+        "message": "Zbyt wiele prób logowania naraz: odczekaj chwilę i spróbuj ponownie."
+    },
+    "options_opensubtitles_expired": {
+        "message": "Twoje logowanie do OpenSubtitles wygasło: zaloguj się ponownie."
     },
     "options_general_stream": {
         "message": "Otwieraj linki do strumieni (.m3u8, .mpd) w FastStream"

@@ -1,0 +1,281 @@
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
+// The OpenSubtitles sign-in (OpenSubtitlesAccount.mjs): the password goes to /login and is never
+// kept, only the token the answer gives, and only on a host fixed in the code; nothing of it is
+// sent without the user's consent (Mozilla's authenticationInfo data permission). The answers'
+// shapes are the API's, as it answered on 2026-12-04: a wrong password 401, an e-mail address
+// in place of the username 400, a second sign-in within a second 429, a dead token 401.
+
+vi.mock('../../chrome/player/utils/RequestUtils.mjs', () => ({RequestUtils: {request: vi.fn()}}));
+
+const {RequestUtils} = await import('../../chrome/player/utils/RequestUtils.mjs');
+const Account = await import('../../chrome/player/utils/OpenSubtitlesAccount.mjs');
+
+const PASSWORD = 'correct horse battery staple';
+
+/**
+ * storage.local as Firefox's: get with a callback, set and remove as promises.
+ * @param {Object<string, *>} [initial]
+ */
+function fakeLocal(initial = {}) {
+  const data = structuredClone(initial);
+  return {
+    data,
+    get: (key, callback) => setTimeout(() => callback(Object.hasOwn(data, key) ? {[key]: structuredClone(data[key])} : {}), 0),
+    set: vi.fn(async (items) => {
+      Object.assign(data, structuredClone(items));
+    }),
+    remove: vi.fn(async (key) => {
+      delete data[key];
+    }),
+  };
+}
+
+/**
+ * permissions as Firefox's for the data permission: request asks (here: answers at once),
+ * contains reads, remove gives it back.
+ * @param {boolean} granted
+ */
+function fakePermissions(granted) {
+  const state = {granted, answer: true};
+  return {
+    state,
+    request: vi.fn(async (asked) => {
+      expect(asked).toEqual({data_collection: ['authenticationInfo']});
+      if (state.answer) state.granted = true;
+      return state.answer;
+    }),
+    contains: vi.fn(async (asked) => {
+      expect(asked).toEqual({data_collection: ['authenticationInfo']});
+      return state.granted;
+    }),
+    remove: vi.fn(async () => {
+      state.granted = false;
+      return true;
+    }),
+  };
+}
+
+/**
+ * @param {Object} [initial]
+ * @param {{consent?: boolean}} [setup] - Whether the user consented already (yes by default).
+ */
+function useStorage(initial, {consent = true} = {}) {
+  const local = fakeLocal(initial);
+  const permissions = fakePermissions(consent);
+  vi.stubGlobal('chrome', {extension: {}, storage: {local}, permissions});
+  local.permissions = permissions;
+  return local;
+}
+
+const loginAnswer = (extra = {}) => ({
+  status: 200,
+  response: {
+    token: 'jwt.token.sig',
+    status: 200,
+    base_url: 'api.opensubtitles.com',
+    user: {allowed_downloads: 20, level: 'Sub leecher', user_id: 1, vip: false},
+    ...extra,
+  },
+});
+
+const signedIn = {username: 'someone', token: 'old.token', host: 'api.opensubtitles.com', allowedDownloads: 20, vip: false};
+
+beforeEach(() => {
+  RequestUtils.request.mockReset();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('signing in', () => {
+  it('sends the password to /login and keeps only the token', async () => {
+    const local = useStorage();
+    RequestUtils.request.mockResolvedValueOnce(loginAnswer());
+
+    const answer = await Account.signIn('someone', PASSWORD, '1.3.82.0');
+
+    const sent = RequestUtils.request.mock.calls[0][0];
+    expect(sent.method).toBe('POST');
+    expect(sent.url).toBe('https://api.opensubtitles.com/api/v1/login');
+    expect(JSON.parse(sent.data)).toEqual({username: 'someone', password: PASSWORD});
+    expect(sent.headers['Api-Key']).toBe(Account.OPENSUBTITLES_API_KEY);
+    expect(sent.header_commands).toEqual([{operation: 'set', header: 'User-Agent', value: 'FastStream V1.3.82.0'}]);
+    const account = {username: 'someone', token: 'jwt.token.sig', host: 'api.opensubtitles.com', allowedDownloads: 20, vip: false};
+    expect(answer).toEqual({account});
+    expect(local.data).toEqual({[Account.ACCOUNT_KEY]: account});
+    expect(JSON.stringify(local.data)).not.toContain(PASSWORD);
+    expect(await Account.readAccount()).toEqual(account);
+  });
+
+  it('says why a sign-in failed, and keeps nothing', async () => {
+    const cases = [
+      [{status: 401, response: {message: 'Error, invalid username/password', status: 401}}, 'someone', 'wrong'],
+      [{status: 400, response: {message: 'remember to use your username and not your email', status: 400}}, 'me@example.com', 'email'],
+      [{status: 400, response: {}}, 'someone', 'wrong'],
+      [{status: 403, response: {}}, 'someone', 'wrong'],
+      [{status: 429, response: {message: 'Login rate limit exceeded: 1 req/sec per IP'}}, 'someone', 'busy'],
+      [{status: 0, response: null}, 'someone', 'down'],
+      [{status: 503, response: null}, 'someone', 'down'],
+      [{status: 200, response: {status: 200}}, 'someone', 'down'],
+      [{status: 200, response: null}, 'someone', 'down'],
+    ];
+    for (const [result, username, error] of cases) {
+      const local = useStorage();
+      RequestUtils.request.mockResolvedValueOnce(result);
+      expect(await Account.signIn(username, PASSWORD, '1'), JSON.stringify(result)).toEqual({error});
+      expect(local.data).toEqual({});
+    }
+  });
+
+  it('takes a new account in place of the one before', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    RequestUtils.request.mockResolvedValueOnce(loginAnswer({token: 'new.token'}));
+    await Account.signIn('other', PASSWORD, '1');
+    expect(local.data[Account.ACCOUNT_KEY]).toMatchObject({username: 'other', token: 'new.token'});
+  });
+
+  it('marks a VIP account and keeps no number it was not given', async () => {
+    const local = useStorage();
+    RequestUtils.request.mockResolvedValueOnce(loginAnswer({base_url: 'vip-api.opensubtitles.com', user: {vip: true}}));
+    await Account.signIn('someone', PASSWORD, '1');
+    expect(local.data[Account.ACCOUNT_KEY]).toMatchObject({host: 'vip-api.opensubtitles.com', vip: true, allowedDownloads: null});
+  });
+
+  it('sends nothing without the user\'s consent', async () => {
+    const local = useStorage(undefined, {consent: false});
+    expect(await Account.signIn('someone', PASSWORD, '1')).toEqual({error: 'consent'});
+    expect(RequestUtils.request).not.toHaveBeenCalled();
+    expect(local.data).toEqual({});
+  });
+
+  it('is not offered without extension storage (the web build)', async () => {
+    vi.stubGlobal('chrome', undefined);
+    expect(await Account.signIn('someone', PASSWORD, '1')).toEqual({error: 'down'});
+    expect(RequestUtils.request).not.toHaveBeenCalled();
+    expect(await Account.readAccount()).toBeNull();
+  });
+});
+
+describe('the host a sign-in assigns', () => {
+  it('is one of OpenSubtitles\' API hosts, and the default one for anything else', () => {
+    expect(Account.assignedHost('api.opensubtitles.com')).toBe('api.opensubtitles.com');
+    expect(Account.assignedHost('vip-api.opensubtitles.com')).toBe('vip-api.opensubtitles.com');
+    expect(Account.assignedHost('https://vip-api.opensubtitles.com')).toBe('vip-api.opensubtitles.com');
+    expect(Account.assignedHost('https://VIP-API.opensubtitles.com/api/v1/')).toBe('vip-api.opensubtitles.com');
+    for (const hostile of ['evil.example', 'vip-api.opensubtitles.com.evil.example', 'evil.example/vip-api.opensubtitles.com',
+      'http://vip-api.opensubtitles.com', 'www.opensubtitles.com', 'vip-api.opensubtitles.com@evil.example', '', null, 7, {}]) {
+      expect(Account.assignedHost(hostile), String(hostile)).toBe('api.opensubtitles.com');
+    }
+  });
+
+  it('is checked again when the account is read', async () => {
+    useStorage({[Account.ACCOUNT_KEY]: {...signedIn, host: 'evil.example'}});
+    expect(await Account.readAccount()).toBeNull();
+    for (const broken of [null, 'text', {...signedIn, token: ''}, {...signedIn, token: 5}, {...signedIn, username: undefined}]) {
+      useStorage({[Account.ACCOUNT_KEY]: broken});
+      expect(await Account.readAccount(), JSON.stringify(broken)).toBeNull();
+    }
+  });
+});
+
+describe('the consent', () => {
+  it('is asked at once, in the user\'s action', async () => {
+    const local = useStorage(undefined, {consent: false});
+    const answer = Account.askConsent();
+    // Before any await: Firefox refuses a request after the click is over.
+    expect(local.permissions.request).toHaveBeenCalledTimes(1);
+    expect(await answer).toBe(true);
+  });
+
+  it('is no when the user declines, or Firefox refuses to ask', async () => {
+    const local = useStorage(undefined, {consent: false});
+    local.permissions.state.answer = false;
+    expect(await Account.askConsent()).toBe(false);
+    local.permissions.request.mockRejectedValueOnce(new Error('permissions.request may only be called from a user input handler'));
+    expect(await Account.askConsent()).toBe(false);
+    local.permissions.request.mockImplementationOnce(() => {
+      throw new Error('Type error for parameter permissions');
+    });
+    expect(await Account.askConsent()).toBe(false);
+  });
+
+  it('withdrawn in about:addons, forgets the account', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn}, {consent: false});
+    expect(await Account.readAccount()).toBeNull();
+    expect(local.data).toEqual({});
+  });
+});
+
+describe('signing out', () => {
+  it('forgets the token, then ends it on the account\'s host', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: {...signedIn, host: 'vip-api.opensubtitles.com'}});
+    RequestUtils.request.mockResolvedValueOnce({status: 200, response: null});
+    await Account.signOut('1');
+    expect(local.data).toEqual({});
+    const sent = RequestUtils.request.mock.calls[0][0];
+    expect(sent.method).toBe('DELETE');
+    expect(sent.url).toBe('https://vip-api.opensubtitles.com/api/v1/logout');
+    expect(sent.headers.Authorization).toBe('Bearer old.token');
+    // And gives the consent back: the next sign-in asks again.
+    expect(local.permissions.state.granted).toBe(false);
+  });
+
+  it('sends no token once the consent is withdrawn', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn}, {consent: false});
+    await Account.signOut('1');
+    expect(local.data).toEqual({});
+    expect(RequestUtils.request).not.toHaveBeenCalled();
+  });
+
+  it('forgets the token when OpenSubtitles cannot be reached', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    RequestUtils.request.mockRejectedValueOnce(new Error('offline'));
+    await Account.signOut('1');
+    expect(local.data).toEqual({});
+  });
+
+  it('asks nothing when nobody is signed in', async () => {
+    useStorage();
+    await Account.signOut('1');
+    expect(RequestUtils.request).not.toHaveBeenCalled();
+  });
+});
+
+describe('an expired sign-in', () => {
+  it('is forgotten, but not a newer one', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    await Account.forgetExpired('older.token');
+    expect(local.data[Account.ACCOUNT_KEY]).toEqual(signedIn);
+    await Account.forgetExpired('old.token');
+    expect(local.data).toEqual({});
+  });
+});
+
+describe('the downloads left', () => {
+  it('are read with the token', async () => {
+    useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    RequestUtils.request.mockResolvedValueOnce({status: 200, response: {data: {allowed_downloads: 20, remaining_downloads: 17, vip: false}}});
+    expect(await Account.downloadsLeft(signedIn, '1')).toEqual({remaining: 17, allowed: 20});
+    const sent = RequestUtils.request.mock.calls[0][0];
+    expect(sent.url).toBe('https://api.opensubtitles.com/api/v1/infos/user');
+    expect(sent.headers.Authorization).toBe('Bearer old.token');
+  });
+
+  it('say when the sign-in expired, and forget it', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    RequestUtils.request.mockResolvedValueOnce({status: 401, response: {errors: ['Invalid token'], status: 401}});
+    expect(await Account.downloadsLeft(signedIn, '1')).toEqual({expired: true});
+    expect(local.data).toEqual({});
+  });
+
+  it('are unknown for any other answer', async () => {
+    useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    for (const result of [{status: 0, response: null}, {status: 500, response: {}}, {status: 200, response: {data: {}}},
+      {status: 200, response: {data: {allowed_downloads: 'x', remaining_downloads: 3}}}]) {
+      RequestUtils.request.mockResolvedValueOnce(result);
+      expect(await Account.downloadsLeft(signedIn, '1'), JSON.stringify(result)).toBeNull();
+    }
+  });
+});

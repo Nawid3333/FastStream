@@ -261,6 +261,21 @@
                 </div>
                 <div class="desc check-desc" data-i18n="options_general_cyclesubs_desc"></div>
             </div>
+
+            <div class="row search-target-remove" id="osaccount">
+                <div class="label search-target-text" data-i18n="options_opensubtitles_account"></div>
+                <form id="ossignin" autocomplete="off">
+                    <input id="osusername" type="text" required maxlength="100" spellcheck="false" autocomplete="off" data-i18n-placeholder="options_opensubtitles_username" data-i18n-label="options_opensubtitles_username">
+                    <input id="ospassword" type="password" required maxlength="200" autocomplete="off" data-i18n-placeholder="options_opensubtitles_password" data-i18n-label="options_opensubtitles_password">
+                    <button id="ossigninbutton" type="submit" data-i18n="options_opensubtitles_signin"></button>
+                </form>
+                <div id="ossignedin" hidden>
+                    <span id="osstatus"></span>
+                    <button id="ossignout" type="button" data-i18n="options_opensubtitles_signout"></button>
+                </div>
+                <div id="osresult" role="status"></div>
+                <div class="desc" data-i18n="options_opensubtitles_account_desc"></div>
+            </div>
         </section>
 
         <section class="options-section" data-search-section="mouse">

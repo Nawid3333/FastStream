@@ -245,6 +245,10 @@ describe('the options page\'s controls', () => {
   it('hides the cloud buttons in the web build, which has no storage.sync', () => {
     expect(byId('cloudsettings').hidden).toBe(true);
   });
+
+  it('hides the OpenSubtitles sign-in in the web build, which has no extension storage', () => {
+    expect(byId('osaccount').hidden).toBe(true);
+  });
 });
 
 describe('importing a settings file', () => {

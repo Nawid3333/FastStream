@@ -365,6 +365,12 @@
     "player_opensubtitles_askopen": {
         "message": "Wil je de OpenSubtitles-website openen om het ondertitelbestand handmatig te downloaden?"
     },
+    "player_opensubtitles_expired": {
+        "message": "Je OpenSubtitles-aanmelding is verlopen: deze ondertitel wordt zonder account gedownload. Log opnieuw in bij de instellingen."
+    },
+    "player_opensubtitles_quota_signin": {
+        "message": "Log in bij OpenSubtitles in de instellingen voor meer downloads per dag."
+    },
     "player_subtitlesmenu_open_label": {
         "message": "Ondertitelsmenu openen"
     },
@@ -997,6 +1003,48 @@
     },
     "options_general_cyclesubs_desc": {
         "message": "Eén spoor na het andere, daarna uit. Uitgevinkt: de toets zet ondertiteling aan en uit."
+    },
+    "options_opensubtitles_consent": {
+        "message": "Zonder je toestemming om je gebruikersnaam en wachtwoord naar OpenSubtitles te sturen, kan FastStream je niet laten inloggen."
+    },
+    "options_opensubtitles_account": {
+        "message": "OpenSubtitles-account"
+    },
+    "options_opensubtitles_account_desc": {
+        "message": "Voor meer ondertiteldownloads per dag uit de ondertitelzoekopdracht: OpenSubtitles staat 5 toe zonder account, meer met een gratis account en 1000 met VIP. Je wachtwoord wordt één keer naar OpenSubtitles gestuurd en niet bewaard: FastStream bewaart alleen de aanmelding die OpenSubtitles teruggeeft, op deze computer, en zet die nooit in een export van instellingen of de cloudkopie."
+    },
+    "options_opensubtitles_username": {
+        "message": "Gebruikersnaam (niet je e-mailadres)"
+    },
+    "options_opensubtitles_password": {
+        "message": "Wachtwoord"
+    },
+    "options_opensubtitles_signin": {
+        "message": "Inloggen"
+    },
+    "options_opensubtitles_signout": {
+        "message": "Uitloggen"
+    },
+    "options_opensubtitles_signingin": {
+        "message": "Bezig met inloggen..."
+    },
+    "options_opensubtitles_signedin": {
+        "message": "Ingelogd als $1."
+    },
+    "options_opensubtitles_left": {
+        "message": "Resterende downloads: $1 van $2."
+    },
+    "options_opensubtitles_wrong": {
+        "message": "OpenSubtitles heeft deze gebruikersnaam en dit wachtwoord niet geaccepteerd."
+    },
+    "options_opensubtitles_email": {
+        "message": "Voer je OpenSubtitles-gebruikersnaam in, niet je e-mailadres."
+    },
+    "options_opensubtitles_busy": {
+        "message": "Te veel inlogpogingen tegelijk: wacht even en probeer het opnieuw."
+    },
+    "options_opensubtitles_expired": {
+        "message": "Je OpenSubtitles-aanmelding is verlopen: log opnieuw in."
     },
     "options_general_stream": {
         "message": "Stream-URL's (.m3u8, .mpd) openen in FastStream"

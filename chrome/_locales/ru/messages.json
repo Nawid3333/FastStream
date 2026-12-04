@@ -365,6 +365,12 @@
     "player_opensubtitles_askopen": {
         "message": "Хотите открыть сайт OpenSubtitles, чтобы загрузить субтитры вручную?"
     },
+    "player_opensubtitles_expired": {
+        "message": "Ваш вход в OpenSubtitles истёк: этот субтитр скачивается без него. Войдите снова в настройках."
+    },
+    "player_opensubtitles_quota_signin": {
+        "message": "Войдите в OpenSubtitles в настройках, чтобы скачивать больше в день."
+    },
     "player_subtitlesmenu_open_label": {
         "message": "Открыть меню субтитров"
     },
@@ -997,6 +1003,48 @@
     },
     "options_general_cyclesubs_desc": {
         "message": "Дорожки по очереди, затем выключение. Если не отмечено: клавиша включает и выключает субтитры."
+    },
+    "options_opensubtitles_consent": {
+        "message": "Без вашего разрешения на отправку имени пользователя и пароля в OpenSubtitles FastStream не может войти в вашу учетную запись."
+    },
+    "options_opensubtitles_account": {
+        "message": "Аккаунт OpenSubtitles"
+    },
+    "options_opensubtitles_account_desc": {
+        "message": "Чтобы скачивать больше субтитров в день из поиска субтитров: OpenSubtitles разрешает 5 без аккаунта, больше с бесплатным аккаунтом и 1000 с VIP. Ваш пароль отправляется в OpenSubtitles один раз и не сохраняется: FastStream хранит только токен входа, который возвращает OpenSubtitles, на этом компьютере и никогда не добавляет его в экспорт настроек или облачную копию."
+    },
+    "options_opensubtitles_username": {
+        "message": "Имя пользователя (не эл. почта)"
+    },
+    "options_opensubtitles_password": {
+        "message": "Пароль"
+    },
+    "options_opensubtitles_signin": {
+        "message": "Войти"
+    },
+    "options_opensubtitles_signout": {
+        "message": "Выйти"
+    },
+    "options_opensubtitles_signingin": {
+        "message": "Вход..."
+    },
+    "options_opensubtitles_signedin": {
+        "message": "Вы вошли как $1."
+    },
+    "options_opensubtitles_left": {
+        "message": "Осталось загрузок: $1 из $2."
+    },
+    "options_opensubtitles_wrong": {
+        "message": "OpenSubtitles не принял это имя пользователя и пароль."
+    },
+    "options_opensubtitles_email": {
+        "message": "Введите имя пользователя OpenSubtitles, а не адрес эл. почты."
+    },
+    "options_opensubtitles_busy": {
+        "message": "Слишком много попыток входа одновременно: подождите немного и повторите попытку."
+    },
+    "options_opensubtitles_expired": {
+        "message": "Ваш вход в OpenSubtitles истёк: войдите снова."
     },
     "options_general_stream": {
         "message": "Открывать ссылки на потоки (.m3u8, .mpd) в FastStream"

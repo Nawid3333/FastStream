@@ -365,6 +365,12 @@
     "player_opensubtitles_askopen": {
         "message": "Would you like to open the OpenSubtitles website to download the subtitle file manually?"
     },
+    "player_opensubtitles_expired": {
+        "message": "Your OpenSubtitles sign-in has expired: this subtitle is downloaded without it. Sign in again in the settings."
+    },
+    "player_opensubtitles_quota_signin": {
+        "message": "Sign in to OpenSubtitles in the settings for more downloads a day."
+    },
     "player_subtitlesmenu_open_label": {
         "message": "Open subtitles menu"
     },
@@ -997,6 +1003,48 @@
     },
     "options_general_cyclesubs_desc": {
         "message": "One track after another, then off. Unticked: the key turns subtitles on and off."
+    },
+    "options_opensubtitles_consent": {
+        "message": "Without your permission to send your username and password to OpenSubtitles, FastStream cannot sign you in."
+    },
+    "options_opensubtitles_account": {
+        "message": "OpenSubtitles account"
+    },
+    "options_opensubtitles_account_desc": {
+        "message": "For more subtitle downloads a day from the subtitle search: OpenSubtitles allows 5 without an account, more with a free account and 1000 with VIP. Your password goes to OpenSubtitles once and is not kept: FastStream keeps only the sign-in OpenSubtitles gives back, on this computer, and never puts it in a settings export or the cloud copy."
+    },
+    "options_opensubtitles_username": {
+        "message": "Username (not your e-mail)"
+    },
+    "options_opensubtitles_password": {
+        "message": "Password"
+    },
+    "options_opensubtitles_signin": {
+        "message": "Sign in"
+    },
+    "options_opensubtitles_signout": {
+        "message": "Sign out"
+    },
+    "options_opensubtitles_signingin": {
+        "message": "Signing in..."
+    },
+    "options_opensubtitles_signedin": {
+        "message": "Signed in as $1."
+    },
+    "options_opensubtitles_left": {
+        "message": "Downloads left: $1 of $2."
+    },
+    "options_opensubtitles_wrong": {
+        "message": "OpenSubtitles did not accept this username and password."
+    },
+    "options_opensubtitles_email": {
+        "message": "Enter your OpenSubtitles username, not your e-mail address."
+    },
+    "options_opensubtitles_busy": {
+        "message": "Too many sign-ins at once: wait a moment and try again."
+    },
+    "options_opensubtitles_expired": {
+        "message": "Your OpenSubtitles sign-in has expired: sign in again."
     },
     "options_general_stream": {
         "message": "Open stream links (.m3u8, .mpd) in FastStream"

@@ -12,6 +12,7 @@ import {DOMElements} from '../DOMElements.mjs';
 import {createPagesBar} from '../components/PagesBar.mjs';
 import {chooseTitles, describeSubtitle, titleQuery, titlesFromFeatures, titlesFromSubtitles} from './SubtitleSearchTitles.mjs';
 import {WebStorage} from '../../utils/WebStorage.mjs';
+import {OPENSUBTITLES_API_KEY, OPENSUBTITLES_HOST, apiBase, forgetExpired, readAccount} from '../../utils/OpenSubtitlesAccount.mjs';
 
 /** @typedef {import('./SubtitleSearchTitles.mjs').TitleCandidate} TitleCandidate */
 
@@ -56,8 +57,8 @@ import {WebStorage} from '../../utils/WebStorage.mjs';
  * @property {number} total_pages
  */
 
-const API_KEY = 'jolY3ZCVYguxFxl8CkIKl52zpHJT2eTw';
-const API = 'https://api.opensubtitles.com/api/v1/';
+const API_KEY = OPENSUBTITLES_API_KEY;
+const API = apiBase(OPENSUBTITLES_HOST);
 
 export const OpenSubtitlesSearchEvents = {
   TRACK_DOWNLOADED: 'trackDownloaded',
@@ -85,6 +86,27 @@ function titleLabel(title) {
   const name = text !== text.toLowerCase() ? text : text.replace(/(^|[\s:(-])(\p{L}+)/gu, (match, before, word, offset) =>
     before + (offset > 0 && before !== ':' && small.has(word) ? word : word[0].toUpperCase() + word.slice(1)));
   return title.year ? `${name} (${title.year})` : name;
+}
+
+/**
+ * Asks for a subtitle's download link (POST /download), on the account's quota when signed in.
+ * @param {SubtitleItem} item
+ * @param {?import('../../utils/OpenSubtitlesAccount.mjs').OpenSubtitlesAccount} account
+ * @param {string} version - The extension's, for the User-Agent.
+ * @return {Promise<import('../../utils/RequestUtils.mjs').RequestResult>}
+ */
+function requestDownloadLink(item, account, version) {
+  /** @type {Object<string, string>} */
+  const headers = {'Api-Key': API_KEY, 'Content-Type': 'application/json'};
+  if (account) headers['Authorization'] = 'Bearer ' + account.token;
+  return RequestUtils.request({
+    type: 'POST',
+    url: account ? apiBase(account.host) + 'download' : API + 'download',
+    responseType: 'json',
+    headers,
+    header_commands: [{operation: 'set', header: 'User-Agent', value: 'FastStream V' + version}],
+    data: JSON.stringify({file_id: item.attributes.files[0].file_id, sub_format: 'webvtt'}),
+  });
 }
 
 /**
@@ -624,33 +646,22 @@ export class OpenSubtitlesSearch extends EventEmitter {
     try {
       let link = item.cached_download_link;
       if (!link) {
+        let account = await readAccount();
+        let answer = await requestDownloadLink(item, account, this.version);
+        if (answer.status === 401 && account) {
+          // The sign-in expired: forgotten, and this subtitle downloaded without it.
+          await forgetExpired(account.token);
+          account = null;
+          AlertPolyfill.toast('info', Localize.getMessage('player_opensubtitles_expired'));
+          answer = await requestDownloadLink(item, null, this.version);
+        }
         /** @type {{link?: string, remaining?: number|null, reset_time?: string}} */
-        const data = (await RequestUtils.request(/** @type {any} */ ({
-          type: 'POST',
-          url: API + 'download',
-          responseType: 'json',
-          headers: {
-            'Api-Key': API_KEY,
-            'Content-Type': 'application/json',
-          },
-
-          header_commands: [
-            {
-              operation: 'set',
-              header: 'User-Agent',
-              value: 'FastStream V' + this.version,
-            },
-          ],
-
-          data: JSON.stringify({
-            file_id: item.attributes.files[0].file_id,
-            sub_format: 'webvtt',
-          }),
-        }))).response;
+        const data = answer.response ?? {};
 
         if (!data.link && data.remaining !== undefined && data.remaining !== null && Number(data.remaining) <= 0) {
           item.downloading = false;
-          await AlertPolyfill.alert(Localize.getMessage('player_opensubtitles_quota', [data.reset_time]), 'warning');
+          const quota = Localize.getMessage('player_opensubtitles_quota', [data.reset_time]);
+          await AlertPolyfill.alert(account ? quota : quota + ' ' + Localize.getMessage('player_opensubtitles_quota_signin'), 'warning');
           await OpenSubtitlesSearch.offerResultPage(item);
           return;
         }
