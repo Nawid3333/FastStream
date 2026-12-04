@@ -226,7 +226,10 @@ Three more watchers send issues (their details: `docs/notes/workflows.md`):
   the version, or had not signed it 24 hours after it was published. "Update path broken:
   <tag>": the way Firefox finds the update, from the `update_url` to the signed xpi, fails
   somewhere; the issue quotes the check's output. Each closes itself at the first run that finds it
-  resolved. "Release failsafe failed" is the workflow's own failure.
+  resolved. "Release failsafe failed" is the workflow's own failure; it is also red, with a
+  comment on that issue each run, while the latest release lacks its signed xpi or
+  `updates.json` (AMO's answer is in the run's error line, e.g. `error` for a refused upload)
+  or its update path is broken.
 - **Real streams** (`live-streams.yml`, Mondays) plays real streams and sites' players.
   "Real streams stop playing (<date>)" means a scheduled run failed; it closes itself once a
   scheduled run passes. A stream or site it uses may just be down: run it again by hand

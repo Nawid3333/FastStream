@@ -163,8 +163,12 @@ twice, then the issue "Release <tag> failed". A complete latest release gets its
 path followed the way Firefox does (`tools/check-update-path.mjs`: the `update_url`
 redirect, `updates.json`, the xpi's sha256, `META-INF/mozilla.rsa` and `cose.sig`, the
 version and the add-on id `build.mjs` sets); broken -> the issue "Update path broken:
-<tag>". Both close on their own; the run stays green once the issue is open, so it is not
-repeated by mail. The decision steps were dry-run with a stub `gh` (17 scenarios) before
+<tag>". Both close on their own. Until 2026-12-04 the run stayed green with the issue open,
+so as not to repeat it by mail; since then it is red until the latest release reaches Firefox
+(the owner: a run that did not do what it is for has failed). Six releases, 1.3.82.254 to
+259, went out without a signed xpi while every run was green: AMO answered each upload with
+403, "accept our Firefox Add-on Distribution Agreement" (a new one, from 2026-12-01), and as
+each release was newer than 24 hours, "AMO signing incomplete" never opened either. The decision steps were dry-run with a stub `gh` (17 scenarios) before
 the change went in.
 
 ## AMO lint (firefox-amo, current: 0 errors / 0 warnings, needs `--self-hosted`)
