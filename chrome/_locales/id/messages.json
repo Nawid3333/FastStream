@@ -905,6 +905,9 @@
     "options_storage_ram_custom_range": {
         "message": "Kustom: $1 sampai $2."
     },
+    "options_storage_ram_unit": {
+        "message": "Satuan"
+    },
     "options_general_nolimit": {
         "message": "Tidak ada batasan"
     },

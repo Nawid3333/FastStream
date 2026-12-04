@@ -905,6 +905,9 @@
     "options_storage_ram_custom_range": {
         "message": "사용자 지정: $1~$2."
     },
+    "options_storage_ram_unit": {
+        "message": "단위"
+    },
     "options_general_nolimit": {
         "message": "제한 없음"
     },

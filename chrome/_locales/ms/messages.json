@@ -905,6 +905,9 @@
     "options_storage_ram_custom_range": {
         "message": "Tersuai: $1 hingga $2."
     },
+    "options_storage_ram_unit": {
+        "message": "Unit"
+    },
     "options_general_nolimit": {
         "message": "Tanpa had"
     },

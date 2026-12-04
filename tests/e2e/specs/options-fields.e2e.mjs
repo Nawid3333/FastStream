@@ -139,12 +139,16 @@ describe('Options page settings import', function() {
   });
 
   it('still imports a settings file', async function() {
-    await importText(JSON.stringify({seekStepSize: 7}), false);
+    await importText(JSON.stringify({seekStepSize: 7, ramBudget: 3e9}), false);
     // The value itself: the page may have saved its defaults before the import.
     await browser.waitUntil(
         async () => (await browser.execute(() => JSON.parse(localStorage.getItem('options'))?.seekStepSize)) === 7,
         {timeout: 10000, timeoutMsg: 'the imported seekStepSize (7) was never saved'});
     expect(await browser.execute(() => window.__alerts)).toEqual([]);
+    // A custom amount of RAM stays as it is.
+    expect(await browser.execute(() => [JSON.parse(localStorage.getItem('options'))?.ramBudget,
+      document.getElementById('rambudget').value, document.getElementById('ramcustomvalue').value]))
+        .toEqual([3e9, 'custom', '3']);
   });
 
   it('gives a file from before the sync key T, unless the file has T for something else', async function() {
@@ -460,6 +464,17 @@ describe('Options page download and storage pickers', function() {
     await type(['x']);
     expect((await ramField()).value).toBe('4');
     await savedAs('ramBudget', 4e9);
+    // A number its unit held that fits the other unit is read in it when that unit is picked next.
+    await type(['7', '5', '0']);
+    expect((await ramField()).value).toBe('4');
+    await pickUnit('1000000');
+    await savedAs('ramBudget', 750e6);
+    expect(await ramField()).toMatchObject({value: '750', unit: '1000000'});
+    // In MB, a separator before three digits groups thousands.
+    await type(['1', ',', '5', '0', '0']);
+    await savedAs('ramBudget', 1500e6);
+    await pickUnit('1000000000');
+    expect(await ramField()).toMatchObject({value: '1.5', unit: '1000000000'});
 
     // From one RAM mode to the other, and on a reload, the amount stays.
     await type(['3']);

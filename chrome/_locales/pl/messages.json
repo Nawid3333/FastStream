@@ -905,6 +905,9 @@
     "options_storage_ram_custom_range": {
         "message": "Własna wartość: od $1 do $2."
     },
+    "options_storage_ram_unit": {
+        "message": "Jednostka"
+    },
     "options_general_nolimit": {
         "message": "Brak limitu"
     },

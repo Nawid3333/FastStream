@@ -5435,6 +5435,24 @@
     "zh_CN": "自定义：$1 至 $2。",
     "zh_TW": "自訂：$1 至 $2。"
   },
+  "options_storage_ram_unit": {
+    "en": "Unit",
+    "de": "Einheit",
+    "es": "Unidad",
+    "fr": "Unité",
+    "id": "Satuan",
+    "it": "Unità",
+    "ja": "単位",
+    "ko": "단위",
+    "ms": "Unit",
+    "nl": "Eenheid",
+    "pl": "Jednostka",
+    "pt_BR": "Unidade",
+    "ru": "Единица измерения",
+    "tr": "Birim",
+    "zh_CN": "单位",
+    "zh_TW": "單位"
+  },
   "options_general_nolimit": {
     "en": "No limit",
     "de": "Keine Begrenzung",

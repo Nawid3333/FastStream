@@ -905,6 +905,9 @@
     "options_storage_ram_custom_range": {
         "message": "カスタム：$1〜$2。"
     },
+    "options_storage_ram_unit": {
+        "message": "単位"
+    },
     "options_general_nolimit": {
         "message": "制限なし"
     },

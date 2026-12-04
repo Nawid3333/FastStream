@@ -905,6 +905,9 @@
     "options_storage_ram_custom_range": {
         "message": "自訂：$1 至 $2。"
     },
+    "options_storage_ram_unit": {
+        "message": "單位"
+    },
     "options_general_nolimit": {
         "message": "無限制"
     },

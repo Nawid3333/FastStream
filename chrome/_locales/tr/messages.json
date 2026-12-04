@@ -905,6 +905,9 @@
     "options_storage_ram_custom_range": {
         "message": "Özel: $1 ile $2 arası."
     },
+    "options_storage_ram_unit": {
+        "message": "Birim"
+    },
     "options_general_nolimit": {
         "message": "Sınırsız"
     },

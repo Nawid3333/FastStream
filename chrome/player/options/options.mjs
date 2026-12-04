@@ -718,6 +718,8 @@ const MB = 1e6;
 const GB = 1e9;
 /** "Custom…" picked while the amount is a step: the field stays open until a step is picked. */
 let ramCustomPicked = false;
+/** A number its unit held (750 with GB): read again in the other unit if that is picked next and it fits there. */
+let ramTypedOutside = NaN;
 
 /**
  * The custom amount in its field, to three decimals: in GB from 1 GB, else in MB, unless a unit is given.
@@ -734,6 +736,7 @@ function showRamAmount(bytes, unit = bytes >= GB ? GB : MB) {
  * @param {boolean} [fillField] - Whether the custom field shows the amount (not while it is typed in).
  */
 function showStorage(fillField = true) {
+  if (fillField) ramTypedOutside = NaN;
   const mode = storageModeOf(Options);
   for (const radio of storageRadios) radio.checked = radio.value === mode;
   // What "RAM, then disk" keeps: its amount, or the one it takes when picked.
@@ -818,12 +821,25 @@ for (const [unit, name] of /** @type {Array<[number, string]>} */ ([[MB, 'megaby
   ramCustomUnit.append(option);
 }
 
+/**
+ * The number in the custom field; Number(), not parseFloat(): "3 GB" is no number. In MB, which are whole, a
+ * separator before three digits groups thousands ("1,500", "2.500", "1 500"); otherwise a comma is a decimal point.
+ * @return {number} NaN for no number.
+ */
+function typedRamNumber() {
+  let text = ramCustomValue.value.trim();
+  if (Number(ramCustomUnit.value) === MB) text = text.replace(/[\s.,'’](?=\d{3}(?!\d))/g, '');
+  text = text.replace(',', '.');
+  return text ? Number(text) : NaN;
+}
+
 ramCustomValue.addEventListener('change', () => {
   if (storageModeOf(Options) === StorageModes.DISK_ONLY) return;
-  // Number(), not parseFloat(): "3 GB" is no number. Below the least (0 too) is the least; no number keeps the amount.
-  const text = ramCustomValue.value.trim().replace(',', '.');
-  const typed = text ? Number(text) * Number(ramCustomUnit.value) : NaN;
+  // Below the least (0 too) is the least; no number ("-1" too) keeps the amount.
+  const number = typedRamNumber();
+  const typed = number * Number(ramCustomUnit.value);
   const saves = typed >= 0 && typed !== Infinity;
+  ramTypedOutside = saves && (typed < RamCustom.min || typed > RamCustom.max) ? number : NaN;
   if (saves) {
     Options.ramBudget = heldRamAmount(typed);
     ramCustomPicked = true;
@@ -833,8 +849,19 @@ ramCustomValue.addEventListener('change', () => {
   if (saves) optionChanged();
 });
 
-// The amount stays: the field shows it in the unit picked.
-ramCustomUnit.addEventListener('change', () => showRamAmount(Options.ramBudget, Number(ramCustomUnit.value)));
+// The amount stays, shown in the unit picked; only a number just held by the other unit that fits this one is read
+// in it (750 typed with GB, then MB picked).
+ramCustomUnit.addEventListener('change', () => {
+  const unit = Number(ramCustomUnit.value);
+  const typed = ramTypedOutside * unit;
+  ramTypedOutside = NaN;
+  if (typed >= RamCustom.min && typed <= RamCustom.max) {
+    Options.ramBudget = heldRamAmount(typed);
+    showStorage(false);
+    optionChanged();
+  }
+  showRamAmount(Options.ramBudget, unit);
+});
 
 // Fixed steps up to an hour (BufferKeep.mjs): no other value can be picked.
 for (const seconds of BufferKeepChoices) {

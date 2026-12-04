@@ -905,6 +905,9 @@
     "options_storage_ram_custom_range": {
         "message": "Personnalisé : de $1 à $2."
     },
+    "options_storage_ram_unit": {
+        "message": "Unité"
+    },
     "options_general_nolimit": {
         "message": "Pas de limite"
     },
