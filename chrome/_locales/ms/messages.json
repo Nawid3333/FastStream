@@ -869,6 +869,9 @@
     "options_section_reset": {
         "message": "Set semula bahagian ini"
     },
+    "options_reset_undo": {
+        "message": "Buat asal set semula"
+    },
     "options_changed": {
         "message": "Berbeza daripada lalai"
     },

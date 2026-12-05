@@ -869,6 +869,9 @@
     "options_section_reset": {
         "message": "Setel ulang bagian ini"
     },
+    "options_reset_undo": {
+        "message": "Urungkan setel ulang"
+    },
     "options_changed": {
         "message": "Diubah dari nilai bawaan"
     },

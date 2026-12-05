@@ -29,6 +29,7 @@ import {StoredNow} from './StoredNow.mjs';
 import {StringUtils} from '../utils/StringUtils.mjs';
 import {ignoredPatternLines, ignoredUrlLines, showIgnoredLines} from './IgnoredLines.mjs';
 import {BufferKeepChoices, bufferKeepLabel, bufferKeepSeconds} from './BufferKeep.mjs';
+import {ResetUndo} from './ResetUndo.mjs';
 
 // Empty until loadOptions: the select menus below are built before it.
 let Options = /** @type {typeof DefaultOptions} */ ({});
@@ -64,6 +65,7 @@ const bufferKeep = /** @type {HTMLSelectElement} */ (document.getElementById('bu
 const storedNowBox = /** @type {HTMLElement} */ (document.getElementById('storednow'));
 const storedNowText = /** @type {HTMLElement} */ (document.getElementById('storednowtext'));
 const resetButtons = /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('.section-reset'));
+const resetUndo = new ResetUndo();
 const seekStepSize = /** @type {HTMLInputElement} */ (document.getElementById('seekstepsize'));
 const autoplayCountdown = /** @type {HTMLInputElement} */ (document.getElementById('autoplaycountdown'));
 const qualityMenu = /** @type {HTMLElement} */ (document.getElementById('quality'));
@@ -940,11 +942,17 @@ for (const button of resetButtons) {
     /** @type {Object<string, *>} */
     const defaults = DefaultOptions;
     const section = /** @type {HTMLElement} */ (button.closest('section'));
-    for (const row of /** @type {NodeListOf<HTMLElement>} */ (section.querySelectorAll('[data-keys]'))) {
-      for (const key of (row.dataset.keys || '').split(',')) options[key] = structuredClone(defaults[key]);
-    }
+    const keys = Array.from(/** @type {NodeListOf<HTMLElement>} */ (section.querySelectorAll('[data-keys]')),
+        (row) => (row.dataset.keys || '').split(',')).flat();
+    const before = Object.fromEntries(keys.map((key) => [key, structuredClone(options[key])]));
+    for (const key of keys) options[key] = structuredClone(defaults[key]);
     loadOptions(Options);
     optionChanged();
+    resetUndo.offer(button, () => {
+      Object.assign(Options, structuredClone(before));
+      loadOptions(Options);
+      optionChanged();
+    });
   });
 }
 
@@ -1067,16 +1075,23 @@ optionsResetButton.addEventListener('click', () => {
   resetSearch();
 });
 
-/** @type {HTMLElement} */ (document.getElementById('resetdefault')).addEventListener('click', () => {
-  Options.keybinds = structuredClone(DefaultKeybinds);
-  // The seek step is this section's too.
-  Options.seekStepSize = DefaultOptions.seekStepSize;
-  seekStepSize.value = /** @type {any} */ (Options.seekStepSize);
-  renderKeybinds();
-  optionChanged();
+const resetKeybinds = /** @type {HTMLElement} */ (document.getElementById('resetdefault'));
+resetKeybinds.addEventListener('click', () => {
+  const before = {keybinds: Options.keybinds, seekStepSize: Options.seekStepSize};
+  /** @param {{keybinds: typeof Options.keybinds, seekStepSize: number}} values */
+  const apply = (values) => {
+    Options.keybinds = structuredClone(values.keybinds);
+    // The seek step is this section's too.
+    Options.seekStepSize = values.seekStepSize;
+    seekStepSize.value = /** @type {any} */ (Options.seekStepSize);
+    renderKeybinds();
+    optionChanged();
+  };
+  apply({keybinds: DefaultKeybinds, seekStepSize: DefaultOptions.seekStepSize});
+  resetUndo.offer(resetKeybinds, () => apply(before));
 });
 
-WebUtils.setupTabIndex(/** @type {HTMLElement} */ (document.getElementById('resetdefault')));
+WebUtils.setupTabIndex(resetKeybinds);
 
 autoEnableURLSInput.addEventListener('change', (e) => {
   Options.autoEnableURLs = autoEnableURLSInput.value.split('\n').map((o)=>o.trim()).filter((o)=>o.length);
@@ -1192,6 +1207,7 @@ function optionChanged() {
   if (!optionsLoaded) {
     return;
   }
+  resetUndo.drop();
   OptionsStore.replace(Options);
   ownSave = OptionsStore.get();
   markChanged();
@@ -1206,6 +1222,7 @@ if (parent !== window) {
 
 OptionsStore.subscribe((options) => {
   if (options !== ownSave) {
+    resetUndo.drop();
     loadOptions(options);
   }
 });

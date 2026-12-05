@@ -367,3 +367,62 @@ describe('importing a settings file', () => {
     expect(optionWrites().at(-1).value).toMatchObject(settings);
   });
 });
+
+// "Reset this section" and the shortcuts' "Reset to Defaults" put back every value in one click: an undo beside the
+// button takes it back, until the next change.
+describe('a reset', () => {
+  it('can be undone, and the focus goes to the undo and back', async () => {
+    const mp4 = byId('playmp4urls');
+    mp4.checked = !DefaultOptions.playMP4URLs;
+    mp4.fire('change');
+    await settle();
+    const reset = mp4.closest('section').querySelector('.section-reset');
+    expect(reset.hidden).toBe(false);
+
+    reset.click();
+    await settle();
+    expect(optionWrites().at(-1).value.playMP4URLs).toBe(DefaultOptions.playMP4URLs);
+    const undo = reset.nextElementSibling;
+    expect(undo.classList.contains('reset-undo')).toBe(true);
+    expect(undo.hidden).toBe(false);
+    expect(doc.activeElement).toBe(undo);
+
+    undo.click();
+    await settle();
+    expect(optionWrites().at(-1).value.playMP4URLs).toBe(!DefaultOptions.playMP4URLs);
+    expect(mp4.checked).toBe(!DefaultOptions.playMP4URLs);
+    expect(undo.hidden).toBe(true);
+    expect(doc.activeElement).toBe(reset);
+  });
+
+  it('is withdrawn by the next change', async () => {
+    const mp4 = byId('playmp4urls');
+    const reset = mp4.closest('section').querySelector('.section-reset');
+    reset.click();
+    await settle();
+    const undo = reset.nextElementSibling;
+    expect(undo.hidden).toBe(false);
+
+    mp4.checked = !mp4.checked;
+    mp4.fire('change');
+    await settle();
+    expect(undo.hidden).toBe(true);
+  });
+
+  it('of the shortcuts can be undone, the seek step with them', async () => {
+    const box = keybindBox('Mute');
+    box.focus();
+    box.fire('click');
+    box.fire('keydown', {key: 'u', code: 'KeyU'});
+    await settle();
+    const resetAll = byId('resetdefault');
+    resetAll.click();
+    await settle();
+    expect(optionWrites().at(-1).value.keybinds.Mute).toBe('KeyM');
+
+    resetAll.nextElementSibling.click();
+    await settle();
+    expect(optionWrites().at(-1).value.keybinds.Mute).toBe('KeyU');
+    expect(keybindBox('Mute').dataset.key).toBe('KeyU');
+  });
+});

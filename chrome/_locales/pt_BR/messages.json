@@ -869,6 +869,9 @@
     "options_section_reset": {
         "message": "Redefinir esta seção"
     },
+    "options_reset_undo": {
+        "message": "Desfazer redefinição"
+    },
     "options_changed": {
         "message": "Alterado do padrão"
     },

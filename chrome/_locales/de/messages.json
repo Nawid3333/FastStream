@@ -869,6 +869,9 @@
     "options_section_reset": {
         "message": "Diesen Abschnitt zurücksetzen"
     },
+    "options_reset_undo": {
+        "message": "Zurücksetzen rückgängig machen"
+    },
     "options_changed": {
         "message": "Vom Standard geändert"
     },

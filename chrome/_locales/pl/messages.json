@@ -869,6 +869,9 @@
     "options_section_reset": {
         "message": "Zresetuj tę sekcję"
     },
+    "options_reset_undo": {
+        "message": "Cofnij resetowanie"
+    },
     "options_changed": {
         "message": "Zmienione względem domyślnych"
     },

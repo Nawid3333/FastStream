@@ -869,6 +869,9 @@
     "options_section_reset": {
         "message": "Deze sectie resetten"
     },
+    "options_reset_undo": {
+        "message": "Reset ongedaan maken"
+    },
     "options_changed": {
         "message": "Gewijzigd ten opzichte van de standaard"
     },

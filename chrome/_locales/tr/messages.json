@@ -869,6 +869,9 @@
     "options_section_reset": {
         "message": "Bu bölümü sıfırla"
     },
+    "options_reset_undo": {
+        "message": "Sıfırlamayı geri al"
+    },
     "options_changed": {
         "message": "Varsayılandan farklı"
     },

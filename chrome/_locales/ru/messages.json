@@ -869,6 +869,9 @@
     "options_section_reset": {
         "message": "Сбросить этот раздел"
     },
+    "options_reset_undo": {
+        "message": "Отменить сброс"
+    },
     "options_changed": {
         "message": "Отличается от значения по умолчанию"
     },

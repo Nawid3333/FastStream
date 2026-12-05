@@ -5219,6 +5219,24 @@
     "zh_CN": "重置此部分",
     "zh_TW": "重設此區段"
   },
+  "options_reset_undo": {
+    "en": "Undo reset",
+    "de": "Zurücksetzen rückgängig machen",
+    "es": "Deshacer el restablecimiento",
+    "fr": "Annuler la réinitialisation",
+    "id": "Urungkan setel ulang",
+    "it": "Annulla il ripristino",
+    "ja": "リセットを元に戻す",
+    "ko": "초기화 취소",
+    "ms": "Buat asal set semula",
+    "nl": "Reset ongedaan maken",
+    "pl": "Cofnij resetowanie",
+    "pt_BR": "Desfazer redefinição",
+    "ru": "Отменить сброс",
+    "tr": "Sıfırlamayı geri al",
+    "zh_CN": "撤销重置",
+    "zh_TW": "復原重設"
+  },
   "options_changed": {
     "en": "Changed from the default",
     "de": "Vom Standard geändert",

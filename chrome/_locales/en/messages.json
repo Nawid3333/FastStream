@@ -869,6 +869,9 @@
     "options_section_reset": {
         "message": "Reset this section"
     },
+    "options_reset_undo": {
+        "message": "Undo reset"
+    },
     "options_changed": {
         "message": "Changed from the default"
     },

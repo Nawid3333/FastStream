@@ -869,6 +869,9 @@
     "options_section_reset": {
         "message": "이 섹션 초기화"
     },
+    "options_reset_undo": {
+        "message": "초기화 취소"
+    },
     "options_changed": {
         "message": "기본값에서 변경됨"
     },

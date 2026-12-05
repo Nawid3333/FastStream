@@ -869,6 +869,9 @@
     "options_section_reset": {
         "message": "重設此區段"
     },
+    "options_reset_undo": {
+        "message": "復原重設"
+    },
     "options_changed": {
         "message": "已從預設值變更"
     },

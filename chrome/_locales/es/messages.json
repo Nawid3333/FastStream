@@ -869,6 +869,9 @@
     "options_section_reset": {
         "message": "Restablecer esta sección"
     },
+    "options_reset_undo": {
+        "message": "Deshacer el restablecimiento"
+    },
     "options_changed": {
         "message": "Cambiado respecto al predeterminado"
     },

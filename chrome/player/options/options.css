@@ -686,8 +686,16 @@ body.frame .searchbar-shell {
   font-size: 0.9em;
 }
 
-.section-reset[hidden] {
+.section-reset[hidden],
+.reset-undo[hidden] {
   display: none;
+}
+
+.section-heading .reset-undo {
+  margin-left: auto;
+  min-height: 0;
+  padding: 0 var(--control-pad-x);
+  font-size: 0.9em;
 }
 
 .radios {

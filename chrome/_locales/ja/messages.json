@@ -869,6 +869,9 @@
     "options_section_reset": {
         "message": "このセクションをリセット"
     },
+    "options_reset_undo": {
+        "message": "リセットを元に戻す"
+    },
     "options_changed": {
         "message": "デフォルトから変更済み"
     },

@@ -869,6 +869,9 @@
     "options_section_reset": {
         "message": "Ripristina questa sezione"
     },
+    "options_reset_undo": {
+        "message": "Annulla il ripristino"
+    },
     "options_changed": {
         "message": "Modificato rispetto al valore predefinito"
     },

@@ -869,6 +869,9 @@
     "options_section_reset": {
         "message": "重置此部分"
     },
+    "options_reset_undo": {
+        "message": "撤销重置"
+    },
     "options_changed": {
         "message": "与默认值不同"
     },
