@@ -3918,3 +3918,183 @@ describe('FastStreamClient, a buffer taken back', () => {
     expect(client.interfaceController.showBufferKept).not.toHaveBeenCalled();
   });
 });
+
+// What the download scheduling does as a whole, pinned before it moved out of the client: the next fragment, a save's
+// reserved ones, the order of the steps on the tick and at a seek, and when the player wants the network.
+describe('FastStreamClient, the download scheduling as a whole', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /**
+   * A fragment of a level, 4 s long.
+   * @param {string} level
+   * @param {number} sn
+   * @param {string} [status]
+   * @return {Object}
+   */
+  const frag = (level, sn, status = DownloadStatus.WAITING) => ({level, sn, start: sn * 4, end: sn * 4 + 4, status,
+    canFree: () => true, getContext: () => ({url: `${level}/${sn}`})});
+
+  /**
+   * A client playing level v (and a: its own audio) at a time, its fragments by sn.
+   * @param {Array<Object>} video
+   * @param {?Array<Object>} audio
+   * @param {number} time
+   * @return {Object}
+   */
+  function playing(video, audio, time) {
+    const client = makeClient();
+    client.fragmentsStore = {v: video, ...(audio ? {a: audio} : {})};
+    client.state.currentTime = time;
+    client.player = {currentFragment: video[Math.floor(time / 4)] || null,
+      currentAudioFragment: audio ? audio[Math.floor(time / 4)] || null : null,
+      getCurrentVideoLevelID: () => 'v', getCurrentAudioLevelID: () => audio ? 'a' : null};
+    return client;
+  }
+
+  it('downloads next the first fragment waiting from the one playing on, else the last before it', () => {
+    const {WAITING, DOWNLOAD_COMPLETE: DONE} = DownloadStatus;
+    const statuses = (list) => list.map((status, sn) => frag('v', sn, status));
+    expect(playing(statuses([WAITING, DONE, DONE, DONE, WAITING, WAITING]), null, 9).getNextToDownload().sn).toBe(4);
+    expect(playing(statuses([WAITING, WAITING, DONE, DONE, DONE, DONE]), null, 9).getNextToDownload().sn).toBe(1);
+    // The one playing itself, when it waits.
+    expect(playing(statuses([DONE, DONE, WAITING, WAITING]), null, 9).getNextToDownload().sn).toBe(2);
+    expect(playing(statuses([DONE, DONE, DONE]), null, 9).getNextToDownload()).toBeFalsy();
+    const none = playing(statuses([WAITING]), null, 0);
+    none.player.currentFragment = null;
+    expect(none.getNextToDownload()).toBeNull();
+  });
+
+  it('takes, of the video and the audio waiting, the one that starts nearer the playhead; the audio on a tie', () => {
+    const {WAITING, DOWNLOAD_COMPLETE: DONE} = DownloadStatus;
+    const track = (level, list) => list.map((status, sn) => frag(level, sn, status));
+    // At 9 s: the video's next starts at 16 s, the audio's at 12 s.
+    const nearer = playing(track('v', [DONE, DONE, DONE, DONE, WAITING]), track('a', [DONE, DONE, DONE, WAITING]), 9);
+    expect(nearer.getNextToDownload().level).toBe('a');
+    const video = playing(track('v', [DONE, DONE, DONE, WAITING]), track('a', [DONE, DONE, DONE, DONE, WAITING]), 9);
+    expect(video.getNextToDownload().level).toBe('v');
+    const tie = playing(track('v', [DONE, DONE, DONE, WAITING]), track('a', [DONE, DONE, DONE, WAITING]), 9);
+    expect(tie.getNextToDownload().level).toBe('a');
+    const audioOnly = playing(track('v', [DONE, DONE, DONE]), track('a', [DONE, DONE, DONE, WAITING]), 9);
+    expect(audioOnly.getNextToDownload().level).toBe('a');
+  });
+
+  /**
+   * A save running with nothing else to download: the fragments it holds (canFree false) that wait.
+   * @param {Array<number>} videoStarts
+   * @param {Array<number>} audioStarts
+   * @param {number} room - How many downloads canGetFile takes.
+   * @return {{downloaded: boolean, started: string[]}}
+   */
+  function saving(videoStarts, audioStarts, room) {
+    vi.stubGlobal('navigator', {onLine: true});
+    const reserved = (level, start) => ({level, start, end: start + 4, status: DownloadStatus.WAITING, canFree: () => false,
+      getContext: () => ({})});
+    const client = makeClient({maxSpeed: -1});
+    client.fragmentsStore = {v: videoStarts.map((start) => reserved('v', start)), a: audioStarts.map((start) => reserved('a', start))};
+    client.fragmentsStore.v.push(frag('v', 9, DownloadStatus.WAITING));
+    client.player = {getCurrentVideoLevelID: () => 'v', getCurrentAudioLevelID: () => 'a', getVideo: () => null,
+      currentFragment: null, currentAudioFragment: null, downloadFragment: vi.fn(() => Promise.resolve())};
+    client.getVideoAhead = () => 120;
+    client.needsUserInteraction = () => false;
+    client.interfaceController.saveManager = {makingDownload: true};
+    let left = room;
+    client.downloadManager = {yielding: false, waiting: false, memoryFull: false, holdTest: vi.fn(), getSpeed: () => 0,
+      canGetFile: () => left-- > 0, activeCount: () => 0};
+    const downloaded = client.predownloadFragments();
+    return {downloaded, started: client.player.downloadFragment.mock.calls.map(([fragment]) => `${fragment.level}:${fragment.start}`)};
+  }
+
+  it('while a save runs and nothing else downloads, downloads the fragments the save holds, the audio first when it starts sooner', () => {
+    expect(saving([8, 12], [4, 8], 10)).toEqual({downloaded: true, started: ['a:4', 'a:8']});
+    expect(saving([4, 8], [8, 12], 10)).toEqual({downloaded: true, started: ['v:4', 'v:8']});
+    expect(saving([4, 8], [], 1)).toEqual({downloaded: true, started: ['v:4']});
+    expect(saving([4, 8], [], 0)).toEqual({downloaded: false, started: []});
+  });
+
+  /**
+   * One tick of the main loop, its steps recorded.
+   * @param {Object} options
+   * @return {string[]}
+   */
+  function tickSteps(options) {
+    vi.useFakeTimers();
+    const steps = [];
+    const client = makeClient(options);
+    client.needsUserInteraction = () => false;
+    client.player = {};
+    client.fragmentsStore = {v: [], a: []};
+    client.getCurrentVideoLevelID = () => 'v';
+    client.getCurrentAudioLevelID = () => 'a';
+    client.interfaceController.tick = () => steps.push('interface');
+    client.updatePeers = () => steps.push('peers');
+    client.updatePreview = () => steps.push('preview');
+    client.checkLevelChange = () => steps.push('level');
+    client.enforceMemoryBudget = () => steps.push('budget');
+    client.predownloadFragments = () => steps.push('predownload');
+    client.freeFragments = (fragments) => steps.push(fragments === client.fragmentsStore.v ? 'free video' : 'free audio');
+    client.updateHasDownloadSpace = () => steps.push('room');
+    client.hasDownloadSpace = true;
+    client.mainloop();
+    return steps;
+  }
+
+  it('on each tick, keeps to the RAM budget, then downloads ahead, then lets go behind, then measures the room', () => {
+    expect(tickSteps({downloadAll: false})).toEqual(['peers', 'budget', 'preview', 'predownload', 'free video', 'free audio',
+      'interface', 'level', 'room']);
+    // A video downloaded whole keeps what it has.
+    expect(tickSteps({downloadAll: true})).toEqual(['peers', 'budget', 'preview', 'predownload', 'interface', 'level', 'room']);
+  });
+
+  it('at a seek, decides whether it is short of video before the player moves, and cancels after the others heard', () => {
+    const steps = [];
+    const client = makeClient();
+    const player = new FakePlayer(makeSource('http://127.0.0.1/film.mp4'));
+    player.duration = 400;
+    Object.defineProperty(player, 'currentTime', {get: () => 0, set: () => steps.push('player')});
+    client.player = player;
+    client.isLive = () => false;
+    client.getVideoAhead = () => {
+      steps.push('ahead');
+      return 0;
+    };
+    client.peers = {noteSeek: () => steps.push('noteSeek')};
+    client.updatePeers = () => steps.push('peers');
+    client.syncedAudioPlayer = {setCurrentTime: () => steps.push('audio')};
+    const fragments = Array.from({length: 100}, (_, i) => ({start: i * 4, end: i * 4 + 4,
+      status: i === 60 ? DownloadStatus.DOWNLOAD_INITIATED : DownloadStatus.WAITING, canFree: () => true, getContext: () => ({})}));
+    Object.defineProperty(client, 'fragments', {value: fragments});
+    Object.defineProperty(client, 'audioFragments', {value: undefined});
+    client.downloadManager = {cancelIfCheap: () => steps.push('cancel')};
+    client.currentTime = 20;
+    expect(steps).toEqual(['ahead', 'player', 'noteSeek', 'peers', 'cancel', 'audio']);
+  });
+
+  it('wants the network only with downloaders running, unpaused, below its RAM share, online, with something it would start', () => {
+    vi.stubGlobal('navigator', {onLine: true});
+    const wants = ({manager = {}, next = frag('v', 2), downloadAll = false, room = true, time = 0, ...rest} = {}) => {
+      const client = makeClient({maxSpeed: -1, downloadAll, ...rest});
+      client.player = {};
+      client.isLive = () => false;
+      client.needsUserInteraction = () => false;
+      client.getNextToDownload = () => next;
+      client.hasDownloadSpace = room;
+      client.state.currentTime = time;
+      client.downloadManager = {downloaders: [], paused: false, memoryFull: false, activeCount: () => 0, ...manager};
+      return client.wantsNetwork();
+    };
+    expect(wants()).toBe(true);
+    expect(wants({manager: {memoryFull: true}})).toBe(false);
+    expect(wants({manager: {paused: true}})).toBe(false);
+    expect(wants({manager: {downloaders: null}})).toBe(false);
+    expect(wants({maxSpeed: 0})).toBe(false);
+    expect(wants({next: null})).toBe(false);
+    expect(wants({next: null, manager: {activeCount: () => 1}})).toBe(true);
+    // Past "Buffer ahead" (300 s), or behind "Buffer behind" (20 s): not unless the whole video is downloaded.
+    expect(wants({next: frag('v', 100)})).toBe(false);
+    expect(wants({next: frag('v', 1), time: 100})).toBe(false);
+    expect(wants({next: frag('v', 100), downloadAll: true})).toBe(true);
+    expect(wants({next: frag('v', 100), downloadAll: true, room: false})).toBe(false);
+  });
+});
