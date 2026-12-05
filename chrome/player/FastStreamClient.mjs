@@ -42,6 +42,7 @@ import {PlayerPeers} from './network/PlayerPeers.mjs';
 import {PageFetch} from './network/PageFetch.mjs';
 import {StreamQuery} from './network/StreamQuery.mjs';
 import {aheadOfPlayhead} from './network/BufferAhead.mjs';
+import {handOffOrder} from './network/HandOffOrder.mjs';
 import {AT_PLAYHEAD_S, besidePlayhead, downloadingOutside, KEEP_AHEAD_S, KEEP_BEHIND_S, shouldConcentrate,
   storeHoldsPlayhead} from './network/PlayheadFirst.mjs';
 import {isTimed, untimedSpans} from './network/UntimedSpans.mjs';
@@ -2280,11 +2281,16 @@ export class FastStreamClient extends EventEmitter {
         this.options.bufferKeep === 0) {
       return;
     }
-    const {session, entries} = this.downloadManager.handOff();
+    const manager = this.downloadManager;
+    const {session, entries} = manager.handOff({
+      ramOrder: handOffOrder(this.fragmentsStore, this.state.currentTime,
+          [this.getCurrentVideoLevelID(), this.getCurrentAudioLevelID()], (context) => manager.looseIdentifier(context, false)),
+    });
     if (entries.length === 0) {
       return;
     }
-    // At once: the page is going. The Blobs go along as they are, not copied (256 MB in 1 ms).
+    // At once: the page is going. Sent in 1 ms (256 MB), but Firefox keeps the Blobs' bytes in its main process until
+    // the next player copies them (DownloadManager.handOff).
     chrome.runtime.sendMessage({type: MessageTypes.BUFFER_STASH, page: this.bufferPage.page,
       near: this.bufferPage.near, identifier: source.identifier, url: source.url, session, entries})
         .catch((e) => console.warn('Could not hand the buffer over', e));
@@ -2991,9 +2997,8 @@ export class FastStreamClient extends EventEmitter {
       this.savePosition();
     }
     this.state.currentTime = value;
-    // What was downloading for the old place gives way to the new one at once, where it is short of video there:
-    // in what it has downloaded, the downloads at the end of that go on. Decided before the player takes the
-    // new place: what playback lets go of there is judged by it (DownloadManager.letGo cancels when concentrating).
+    // Decided for the new place before the player moves there, as DownloadManager.letGo cancels by it: short of
+    // video there, the old place's downloads give way at once; inside what is downloaded, they go on.
     this.concentrating = shouldConcentrate(this.getVideoAhead(), false);
     if (this.player) {
       this.player.currentTime = value;

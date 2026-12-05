@@ -89,6 +89,7 @@ const CHECKED = [
   'chrome/player/network/DownloadEntry.mjs',
   'chrome/player/network/DownloadManager.mjs',
   'chrome/player/network/FetchLoader.mjs',
+  'chrome/player/network/HandOffOrder.mjs',
   'chrome/player/network/IndexedDBManager.mjs',
   'chrome/player/network/LinkSignature.mjs',
   'chrome/player/network/MemoryBudget.mjs',

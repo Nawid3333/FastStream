@@ -397,6 +397,25 @@ export class FSBlob {
   }
 
   /**
+   * Puts a copy made in this page in place of a blob held in RAM. A Blob that came from another page (a buffer
+   * handed over, BufferStash) keeps its bytes in Firefox's main process for as long as any page holds it, where the
+   * RAM budget does not see them (docs/notes/storage.md, "A reload keeps the buffer"). One a write to disk
+   * takes waits for it: written, it is let go of; a write that failed leaves it in RAM, and then it is copied.
+   * @param {string} identifier
+   * @return {Promise<boolean>} Whether the copy took its place.
+   */
+  async ownBlob(identifier) {
+    if (this.spilling.has(identifier)) await this.blobStorePromises.get(identifier);
+    if (!this.inRam.has(identifier) || this.spilling.has(identifier)) return false;
+    const blob = /** @type {Blob} */ (this.blobStore.get(identifier));
+    const copy = new Blob([await blob.arrayBuffer()], {type: blob.type});
+    if (this.spilling.has(identifier)) await this.blobStorePromises.get(identifier);
+    if (this.blobStore.get(identifier) !== blob || this.spilling.has(identifier)) return false;
+    this.blobStore.set(identifier, copy);
+    return true;
+  }
+
+  /**
    * Bytes of blobs held in RAM.
    * @return {number}
    */
