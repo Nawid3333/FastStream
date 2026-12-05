@@ -372,7 +372,8 @@ export class SaveManager {
     }
 
     if (doPartial && !isComplete) {
-      const res = await AlertPolyfill.confirm(Localize.getMessage('player_savevideo_partial_confirm'), 'warning');
+      const res = await AlertPolyfill.confirm(Localize.getMessage('player_savevideo_partial_confirm'), 'warning',
+          Localize.getMessage('player_savevideo_partial_confirm_button'));
       if (!res || this.client.player !== player) {
         return;
       }
@@ -464,7 +465,8 @@ export class SaveManager {
           console.error(e);
           this.setStatusMessage('save-video', Localize.getMessage('player_savevideo_cancelled'), 'info', 2000);
         } else {
-          if (await AlertPolyfill.confirm(Localize.getMessage('player_savevideo_failed_ask_archive'), 'error')) {
+          if (await AlertPolyfill.confirm(Localize.getMessage('player_savevideo_failed_ask_archive'), 'error',
+              Localize.getMessage('player_savevideo_archive_button'))) {
             if (!name) {
               name = await AlertPolyfill.prompt(Localize.getMessage('player_filename_prompt'), suggestedName);
             }

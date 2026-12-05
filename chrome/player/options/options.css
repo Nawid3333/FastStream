@@ -544,6 +544,7 @@ body.frame .searchbar-shell {
   align-items: center;
   line-height: 1;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .searchbar-shell .resetsearch:hover {

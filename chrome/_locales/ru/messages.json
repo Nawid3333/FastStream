@@ -366,7 +366,7 @@
         "message": "От проверенного загрузчика"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles ограничивает загрузку субтитров! У вас не осталось загрузок! Ваша квота обнулится через $1"
+        "message": "У вас не осталось загрузок OpenSubtitles. Лимит обнулится через $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Хотите открыть сайт OpenSubtitles, чтобы загрузить субтитры вручную?"
@@ -444,7 +444,7 @@
         "message": "Субтитры загружены!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Не удалось загрузить субтитры!"
+        "message": "Не удалось загрузить субтитры."
     },
     "player_subtitles_nocues": {
         "message": "В этом файле субтитры не найдены."
@@ -636,7 +636,7 @@
         "message": "Скриншот сохранён!"
     },
     "player_screenshot_fail": {
-        "message": "Не удалось сделать скриншот!"
+        "message": "Не удалось сохранить скриншот."
     },
     "player_savevideo_inprogress_alert": {
         "message": "Уже сохраняю!"
@@ -645,7 +645,10 @@
         "message": "Сохранение этого видео не поддерживается!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Загрузка видео ещё не завершена! Вы уверены, что хотите сохранить его?"
+        "message": "Сохранить только то, что уже загружено? Ещё не загруженные части в файл не войдут."
+    },
+    "player_savevideo_partial_confirm_button": {
+        "message": "Сохранить часть видео"
     },
     "player_savevideo_incognito_confirm": {
         "message": "В приватном окне видео хранится в памяти (ОЗУ), а не на диске. На вашем компьютере может не хватить памяти, чтобы сохранить видео целиком!\nВы хотите продолжить?"
@@ -663,10 +666,13 @@
         "message": "Сохранение $1%"
     },
     "player_savevideo_fail": {
-        "message": "Не удалось сохранить видео!"
+        "message": "Не удалось сохранить видео. Попробуйте сохранить ещё раз."
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Не удалось сохранить видео!\nХотите вместо этого сохранить загруженное в архив FastStream?\n- Перетащите файл архива на плеер, чтобы снова его воспроизвести"
+        "message": "Не удалось сохранить видео. Сохранить вместо этого загруженное в архив FastStream?\nЧтобы воспроизвести архив, перетащите его файл на плеер."
+    },
+    "player_savevideo_archive_button": {
+        "message": "Сохранить архив"
     },
     "player_savevideo_complete": {
         "message": "Сохранение завершено!"
@@ -690,7 +696,7 @@
         "message": "Архив сохранён!"
     },
     "player_archiver_fail": {
-        "message": "Не удалось сохранить архив!"
+        "message": "Не удалось сохранить архив."
     },
     "player_quality_current": {
         "message": "(текущее)"
@@ -843,7 +849,7 @@
         "message": "Игнорировать это обновление"
     },
     "options_reset_search": {
-        "message": "Сбросить"
+        "message": "Очистить поиск"
     },
     "options_video_header": {
         "message": "Параметры видео"

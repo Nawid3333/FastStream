@@ -366,7 +366,7 @@
         "message": "信頼できるアップローダーから"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles は字幕のダウンロードを制限します! ダウンロードの残り回数がありません! クォータは、 $1 でリセットされます。"
+        "message": "OpenSubtitles のダウンロード回数が残っていません。回数は $1 後にリセットされます。"
     },
     "player_opensubtitles_askopen": {
         "message": "OpenSubtitles の Web サイトを開いて字幕ファイルを手動でダウンロードしますか?"
@@ -444,7 +444,7 @@
         "message": "字幕トラックを読み込みました!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "字幕トラックの読み込みに失敗しました!"
+        "message": "字幕を読み込めませんでした。"
     },
     "player_subtitles_nocues": {
         "message": "このファイルには字幕が見つかりませんでした。"
@@ -636,7 +636,7 @@
         "message": "スクリーンショットを保存しました!"
     },
     "player_screenshot_fail": {
-        "message": "スクリーンショットの撮影に失敗しました!"
+        "message": "スクリーンショットを保存できませんでした。"
     },
     "player_savevideo_inprogress_alert": {
         "message": "すでに保存中です!"
@@ -645,7 +645,10 @@
         "message": "この動画は保存に対応していません!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "動画のダウンロードが完了していません! 本当に保存をしますか?"
+        "message": "これまでにダウンロードした部分だけを保存しますか？ まだダウンロードしていない部分は含まれません。"
+    },
+    "player_savevideo_partial_confirm_button": {
+        "message": "途中までの動画を保存"
     },
     "player_savevideo_incognito_confirm": {
         "message": "プライベートウィンドウでは、動画はディスクではなくメモリ（RAM）に保存されます。お使いのコンピューターには、動画全体を保存するのに十分なメモリがない可能性があります。\n続行しますか？"
@@ -663,10 +666,13 @@
         "message": "$1% を保存中"
     },
     "player_savevideo_fail": {
-        "message": "動画の保存に失敗しました!"
+        "message": "動画を保存できませんでした。もう一度保存してみてください。"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "動画の保存に失敗しました!\n代わりに、ダウンロード済みの部分を FastStream アーカイブとして保存しますか？\n- アーカイブファイルをプレーヤーにドロップすると、再度再生できます"
+        "message": "動画を保存できませんでした。代わりに、ダウンロード済みの部分を FastStream アーカイブとして保存しますか？\nアーカイブを再生するには、そのファイルをプレーヤーにドロップします。"
+    },
+    "player_savevideo_archive_button": {
+        "message": "アーカイブを保存"
     },
     "player_savevideo_complete": {
         "message": "保存が完了しました!"
@@ -690,7 +696,7 @@
         "message": "アーカイブを保存しました!"
     },
     "player_archiver_fail": {
-        "message": "アーカイブの保存に失敗しました!"
+        "message": "アーカイブを保存できませんでした。"
     },
     "player_quality_current": {
         "message": "(現在)"
@@ -843,7 +849,7 @@
         "message": "このアップデートを無視"
     },
     "options_reset_search": {
-        "message": "リセット"
+        "message": "検索をクリア"
     },
     "options_video_header": {
         "message": "動画のオプション"

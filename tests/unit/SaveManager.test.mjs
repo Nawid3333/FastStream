@@ -265,6 +265,19 @@ describe('SaveManager: a streamed save that fails', () => {
     expect(stream.abort).toHaveBeenCalledTimes(1);
     expect(manager.makingDownload).toBe(false);
   });
+
+  it('offers the archive with a button that names it', async () => {
+    streamSaver.createWriteStream.mockReturnValue({abort: vi.fn(async () => {})});
+    const confirm = vi.spyOn(AlertPolyfill, 'confirm');
+    const player = {
+      canSave: () => ({canSave: true, isComplete: true, canStream: true}),
+      saveVideo: async () => {
+        throw new Error('Bad status code: 404');
+      },
+    };
+    await new SaveManager(makeClient(player)).saveVideo({});
+    expect(confirm).toHaveBeenCalledWith('player_savevideo_failed_ask_archive', 'error', 'player_savevideo_archive_button');
+  });
 });
 
 describe('SaveManager: a file whose length is not known yet', () => {
@@ -277,7 +290,7 @@ describe('SaveManager: a file whose length is not known yet', () => {
       saveVideo,
     };
     await new SaveManager(makeClient(player)).saveVideo({});
-    expect(confirm).toHaveBeenCalledWith('player_savevideo_partial_confirm', 'warning');
+    expect(confirm).toHaveBeenCalledWith('player_savevideo_partial_confirm', 'warning', 'player_savevideo_partial_confirm_button');
     expect(saveVideo.mock.calls[0][0].partialSave).toBe(true);
   });
 });

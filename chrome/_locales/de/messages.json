@@ -366,7 +366,7 @@
         "message": "Von einem vertrauenswürdigen Uploader"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles begrenzt Untertitel-Downloads! Du hast keine Downloads mehr übrig! Dein Kontingent wird zurückgesetzt in $1"
+        "message": "Du hast keine OpenSubtitles-Downloads mehr übrig. Dein Kontingent wird in $1 zurückgesetzt."
     },
     "player_opensubtitles_askopen": {
         "message": "Möchtest du OpenSubtitles direkt öffnen, um die Untertitel manuell herunterzuladen?"
@@ -444,7 +444,7 @@
         "message": "Untertitel geladen!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Untertitel laden fehlgeschlagen!"
+        "message": "Die Untertitel konnten nicht geladen werden."
     },
     "player_subtitles_nocues": {
         "message": "Keine Untertitel in dieser Datei gefunden."
@@ -636,7 +636,7 @@
         "message": "Bildschirmaufnahme gespeichert!"
     },
     "player_screenshot_fail": {
-        "message": "Bildschirmaufnahme fehlgeschlagen!"
+        "message": "Die Bildschirmaufnahme konnte nicht gespeichert werden."
     },
     "player_savevideo_inprogress_alert": {
         "message": "Speichervorgang läuft bereits!"
@@ -645,7 +645,10 @@
         "message": "Speichern wird für dieses Video nicht unterstützt!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Der Videodownload ist noch nicht abgeschlossen! Bist du sicher, dass du es speichern willst?"
+        "message": "Nur speichern, was bisher heruntergeladen ist? Noch nicht heruntergeladene Teile fehlen in der Datei."
+    },
+    "player_savevideo_partial_confirm_button": {
+        "message": "Teilvideo speichern"
     },
     "player_savevideo_incognito_confirm": {
         "message": "Ein privates Fenster speichert das Video im Arbeitsspeicher (RAM) und nicht auf der Festplatte. Dein Computer hat möglicherweise nicht genügend Speicher, um das gesamte Video zu speichern!\nMöchtest du fortfahren?"
@@ -663,10 +666,13 @@
         "message": "Speichern $1%"
     },
     "player_savevideo_fail": {
-        "message": "Video speichern fehlgeschlagen!"
+        "message": "Das Video konnte nicht gespeichert werden. Versuche es erneut."
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Video speichern fehlgeschlagen!\nMöchtest du stattdessen die heruntergeladenen Daten als FastStream-Archiv speichern?\n- Ziehe eine Archivdatei auf den Player, um sie erneut abzuspielen"
+        "message": "Das Video konnte nicht gespeichert werden. Stattdessen das Heruntergeladene als FastStream-Archiv speichern?\nUm ein Archiv abzuspielen, ziehe seine Datei auf den Player."
+    },
+    "player_savevideo_archive_button": {
+        "message": "Archiv speichern"
     },
     "player_savevideo_complete": {
         "message": "Speichern abgeschlossen!"
@@ -690,7 +696,7 @@
         "message": "Archiv gespeichert!"
     },
     "player_archiver_fail": {
-        "message": "Archiv speichern fehlgeschlagen!"
+        "message": "Das Archiv konnte nicht gespeichert werden."
     },
     "player_quality_current": {
         "message": "(aktuell)"
@@ -843,7 +849,7 @@
         "message": "Diese Aktualisierung ignorieren"
     },
     "options_reset_search": {
-        "message": "Zurücksetzen"
+        "message": "Suche löschen"
     },
     "options_video_header": {
         "message": "Videooptionen"

@@ -366,7 +366,7 @@
         "message": "From a trusted uploader"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles limits subtitle downloads! You have no more downloads left! Your quota resets in $1"
+        "message": "You have no OpenSubtitles downloads left. Your limit resets in $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Would you like to open the OpenSubtitles website to download the subtitle file manually?"
@@ -444,7 +444,7 @@
         "message": "Subtitle track loaded!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Failed to load subtitle track!"
+        "message": "Could not load the subtitles."
     },
     "player_subtitles_nocues": {
         "message": "No subtitles found in this file."
@@ -636,7 +636,7 @@
         "message": "Screenshot saved!"
     },
     "player_screenshot_fail": {
-        "message": "Failed to take screenshot!"
+        "message": "Could not save the screenshot."
     },
     "player_savevideo_inprogress_alert": {
         "message": "A save is already in progress!"
@@ -645,7 +645,10 @@
         "message": "Saving is not supported for this video!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Video has not finished downloading yet! Are you sure you want to save it?"
+        "message": "Save only what has downloaded so far? The parts not downloaded yet are left out."
+    },
+    "player_savevideo_partial_confirm_button": {
+        "message": "Save partial video"
     },
     "player_savevideo_incognito_confirm": {
         "message": "A private window keeps the video in memory (RAM), not on disk. Your computer may not have enough memory to save the whole video!\nDo you want to continue?"
@@ -663,10 +666,13 @@
         "message": "Saving $1%"
     },
     "player_savevideo_fail": {
-        "message": "Failed to save video!"
+        "message": "Could not save the video. Try saving it again."
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Failed to save the video!\nWould you like to save what was downloaded as a FastStream archive instead?\n- Drop an archive file on the player to play it again"
+        "message": "The video could not be saved. Save what has downloaded as a FastStream archive instead?\nTo play an archive, drop its file on the player."
+    },
+    "player_savevideo_archive_button": {
+        "message": "Save archive"
     },
     "player_savevideo_complete": {
         "message": "Save complete!"
@@ -690,7 +696,7 @@
         "message": "Archive saved!"
     },
     "player_archiver_fail": {
-        "message": "Failed to save archive!"
+        "message": "Could not save the archive."
     },
     "player_quality_current": {
         "message": "(current)"
@@ -843,7 +849,7 @@
         "message": "Ignore this update"
     },
     "options_reset_search": {
-        "message": "Reset"
+        "message": "Clear search"
     },
     "options_video_header": {
         "message": "Video Options"
