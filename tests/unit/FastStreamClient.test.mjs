@@ -1522,12 +1522,12 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
      *   held?: boolean[]}} line - asked: playback has a request running; from: where the first
      *   waiting fragment starts; testing: the speed test still runs; held: gets what
      *   holdTest was told; running: fragments already downloading, as track:start, or
-     *   track:start:saved for one a save holds;
+     *   track:start:saved for one a save holds; stored: fragments the store has, as track:start;
      *   cancelled: gets those cancelIfCheap was asked for.
      * @return {string[]} The fragments it started, as track:start.
      */
     const startedAt = ({sharesLine, video = SEEKING, asked = false, live = false, untimed = false, from = 10,
-      testing = false, held = [], running = [], cancelled = []}) => {
+      testing = false, held = [], running = [], stored = [], cancelled = []}) => {
       vi.stubGlobal('navigator', {onLine: true});
       const client = makeClient({maxSpeed: -1});
       const make = (track, start) => ({track, start: untimed ? -1 : start, end: untimed ? -1 : start + 2,
@@ -1540,8 +1540,13 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
         return {...make(track, Number(start)), status: DownloadStatus.DOWNLOAD_INITIATED, getContext: () => ({name}),
           canFree: () => !saved};
       });
-      Object.defineProperty(client, 'fragments', {value: downloading.filter((fragment) => fragment.track === 'video')});
-      Object.defineProperty(client, 'audioFragments', {value: downloading.filter((fragment) => fragment.track === 'audio')});
+      // In order of start, as a track's fragments are: those stored come before those running.
+      const known = [...stored.map((name) => {
+        const [track, start] = name.split(':');
+        return {...make(track, Number(start)), status: DownloadStatus.DOWNLOAD_COMPLETE};
+      }), ...downloading];
+      Object.defineProperty(client, 'fragments', {value: known.filter((fragment) => fragment.track === 'video')});
+      Object.defineProperty(client, 'audioFragments', {value: known.filter((fragment) => fragment.track === 'audio')});
       client.state.currentTime = 10.5;
       client.getNextToDownload = () => waiting.shift() || null;
       client.getVideoAhead = () => 0;
@@ -1630,6 +1635,30 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
         startedAt({...line, asked: true, running, cancelled: left});
         expect(left).toEqual([]);
       }
+    });
+
+    it('a seek or a stall where the store has the playhead\'s fragments holds nothing back', () => {
+      // A seek back into what was downloaded cancelled the downloads ahead (the green part of the
+      // progress bar went) and started none until the video played again, though it needed nothing
+      // from the network.
+      const stored = ['video:8', 'video:10', 'audio:8', 'audio:10'];
+      const running = ['video:12', 'audio:12'];
+      const cancelled = [];
+      const held = [];
+      expect(startedAt({sharesLine: true, from: 12, stored, running, cancelled})).toHaveLength(4);
+      expect(cancelled).toEqual([]);
+      expect(startedAt({sharesLine: true, from: 12, stored,
+        video: {seeking: false, paused: false, readyState: 2, played: PLAYED}})).toHaveLength(4);
+      // The speed test goes on meanwhile.
+      expect(startedAt({sharesLine: false, testing: true, from: 12, stored, held})).toHaveLength(4);
+      expect(held).toEqual([false]);
+      // Playback asked the network for something all the same: held as before.
+      expect(startedAt({sharesLine: true, from: 12, stored, asked: true})).toEqual([]);
+      // The audio of that place still downloading: held as before.
+      const waits = [];
+      expect(startedAt({sharesLine: true, from: 12, stored: ['video:8', 'video:10', 'audio:8'],
+        running: ['audio:10', ...running], cancelled: waits})).toEqual([]);
+      expect(waits).toEqual(['video:12', 'audio:12']);
     });
 
     it('not waiting - playing on, or paused - downloads ahead as before', () => {
@@ -3709,6 +3738,61 @@ describe('FastStreamClient.currentTime, a live stream\'s end', () => {
     expect(player.seeks).toEqual([]);
     client.currentTime = 12;
     expect(player.seeks).toEqual([12]);
+  });
+});
+
+describe('FastStreamClient.currentTime, the downloads running at a seek', () => {
+  /**
+   * Seeks once in a video of 4 s fragments, downloaded 0-100 s, downloading 100-108 s, 124-128 s and 200-204 s.
+   * @param {number} to
+   * @param {boolean} [wasShort] - Concentrating at the old place; the player then lets go of playback's request
+   *   there as it takes the new place, which cancels the far ones as DownloadManager.letGo does.
+   * @return {number[]} Where the downloads it cancelled start.
+   */
+  const cancelledAt = (to, wasShort = false) => {
+    const client = makeClient();
+    const player = new FakePlayer(makeSource('http://127.0.0.1/film.mp4'));
+    player.duration = 400;
+    if (wasShort) {
+      client.concentrating = true;
+      Object.defineProperty(player, 'currentTime', {get: () => to, set: () => {
+        if (client.concentrating) client.cancelFarDownloads();
+      }});
+    }
+    client.player = player;
+    client.isLive = () => false;
+    const status = (start) => start < 100 ? DownloadStatus.DOWNLOAD_COMPLETE :
+      start < 108 || start === 124 || start === 200 ? DownloadStatus.DOWNLOAD_INITIATED : DownloadStatus.WAITING;
+    const fragments = Array.from({length: 100}, (_, i) => ({start: i * 4, end: i * 4 + 4, status: status(i * 4),
+      canFree: () => true, getContext: () => ({start: i * 4})}));
+    Object.defineProperty(client, 'fragments', {value: fragments});
+    Object.defineProperty(client, 'audioFragments', {value: undefined});
+    const cancelled = [];
+    client.downloadManager = {cancelIfCheap: (/** @type {{start: number}} */ details) => cancelled.push(details.start)};
+    client.state.currentTime = 20;
+    client.currentTime = to;
+    return cancelled;
+  };
+
+  it('cancels none where it has plenty downloaded ahead of the new place', () => {
+    // A seek (a click on the progress bar seeks twice) into what was downloaded cancelled the
+    // downloads more than 30 s ahead of the new place, those at the end of it: the green part of
+    // the progress bar went, and came again only with the next round of downloads.
+    expect(cancelledAt(60)).toEqual([]);
+    expect(cancelledAt(2)).toEqual([]);
+    // 10 s there: not short of video (PlayheadFirst's SHORT_S).
+    expect(cancelledAt(90)).toEqual([]);
+    // Short of video at the old place: the request playback let go of there was judged by the old
+    // place, and the downloads at the end of what it has went after all.
+    expect(cancelledAt(60, true)).toEqual([]);
+    expect(new Set(cancelledAt(150, true))).toEqual(new Set([100, 104, 124, 200]));
+  });
+
+  it('short of video there, cancels those more than 30 s after the new place, as before', () => {
+    expect(cancelledAt(96)).toEqual([200]);
+    expect(cancelledAt(92)).toEqual([124, 200]);
+    // A place it has not downloaded, far from them.
+    expect(cancelledAt(150)).toEqual([100, 104, 124, 200]);
   });
 });
 

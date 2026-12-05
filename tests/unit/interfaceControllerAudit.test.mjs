@@ -21,6 +21,7 @@ vi.stubGlobal('window', {addEventListener() {}, matchMedia: () => ({matches: fal
 
 const {InterfaceController} = await import('../../chrome/player/ui/InterfaceController.mjs');
 const {ProgressBar} = await import('../../chrome/player/ui/ProgressBar.mjs');
+const {PressTracker} = await import('../../chrome/player/ui/PressTracker.mjs');
 const {PlaybackRateChanger} = await import('../../chrome/player/ui/menus/PlaybackRateChanger.mjs');
 const {SubtitlesManager} = await import('../../chrome/player/ui/subtitles/SubtitlesManager.mjs');
 const {DOMElements} = await import('../../chrome/player/ui/DOMElements.mjs');
@@ -246,6 +247,43 @@ describe('ProgressBar, a live stream with no end', () => {
     bar.onProgressbarMouseEnter();
     expect(seekPreview).toHaveBeenCalledWith(50);
     expect(showPreview).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ProgressBar, a click and a drag', () => {
+  it('seeks to a time once: not again on the release, nor on a move up or down', () => {
+    // The release of a click sought again to the same time: an MP4 started the range it was
+    // loading over from its first byte, and what came during the press was lost.
+    /** @type {{move: Function, end: Function}} */
+    let press = {move() {}, end() {}};
+    vi.spyOn(PressTracker, 'follow').mockImplementation((start, callbacks) => {
+      press = callbacks;
+      return {cancel() {}};
+    });
+    DOMElements.progressContainer.clientWidth = 100;
+    vi.spyOn(WebUtils, 'getOffsetLeft').mockReturnValue(0);
+    vi.spyOn(WebUtils, 'getOffsetTop').mockReturnValue(0);
+    const seeks = [];
+    const client = {duration: 200, state: {playing: true}, player: {pause() {}, play: vi.fn()}, savePosition() {},
+      setSeekSave() {}, updateTime: vi.fn(), set currentTime(value) {
+        seeks.push(value);
+      }};
+    const bar = withMethods(ProgressBar, ['onProgressbarMouseDown', 'hasEnd'],
+        {client, isSeeking: false, endPreciseMode() {}, hidePreview() {}, showPreview() {}});
+
+    bar.onProgressbarMouseDown({button: 0, clientX: 40});
+    press.end({clientX: 40});
+    expect(seeks).toEqual([80]);
+    expect(client.player.play).toHaveBeenCalledTimes(1);
+
+    seeks.length = 0;
+    bar.onProgressbarMouseDown({button: 0, clientX: 40});
+    press.move({clientX: 60, clientY: 5});
+    press.move({clientX: 60, clientY: 9});
+    press.end({clientX: 60});
+    expect(seeks).toEqual([80, 120]);
+    // The time shown follows each, sought or not.
+    expect(client.updateTime).toHaveBeenLastCalledWith(120);
   });
 });
 

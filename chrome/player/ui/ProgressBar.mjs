@@ -435,6 +435,8 @@ export class ProgressBar extends EventEmitter {
     let preciseSavedTime = null;
     /** @type {?number} */
     let preciseSavedPosition = null;
+    /** @type {?number} */
+    let soughtTo = null;
     /** @type {(timeBarX: number) => void} */
     const shiftTime = (timeBarX) => {
       const totalWidth = DOMElements.progressContainer.clientWidth;
@@ -451,7 +453,12 @@ export class ProgressBar extends EventEmitter {
         } else {
           newTime = this.client.duration * timeBarX / totalWidth;
         }
-        this.client.currentTime = newTime;
+        // Not again to the same time (the release of a click, a move up or down): an MP4 started its
+        // range again from the first byte, and what came during the press was lost.
+        if (newTime !== soughtTo) {
+          this.client.currentTime = newTime;
+          soughtTo = newTime;
+        }
         this.client.updateTime(newTime);
         DOMElements.currentProgress.style.width = Utils.clamp(newTime / this.client.duration, 0, 1) * 100 + '%';
       }

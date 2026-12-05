@@ -21,6 +21,17 @@ describe('BufferAhead', () => {
     // Holes in the array (a live window) are skipped.
     expect(downloadedAhead([undefined, fragment(0, 4), null, fragment(4, 8)], 2)).toBe(6);
     expect(downloadedAhead(undefined, 0)).toBe(0);
+    // An MP4's range shorter than its whole-second times (12-12) is a hole too while it downloads:
+    // it was skipped, and the ranges after it counted as downloaded ahead.
+    const short = [fragment(10, 12), fragment(12, 12, WAITING), fragment(12, 14), fragment(14, 14)];
+    expect(downloadedAhead(short, 11)).toBe(1);
+    expect(downloadedAhead([fragment(10, 12), fragment(12, 12), fragment(12, 14)], 11)).toBe(3);
+    expect(downloadedAhead(short, 12.5)).toBe(1.5);
+    // An MP4 range without times (no sample starts in it), which the one before stretches over: a
+    // hole while it downloads, nothing behind the playhead.
+    const untimed = (status) => [fragment(-1, -1, WAITING), fragment(0, 4), fragment(-1, -1, status), fragment(4, 8)];
+    expect(downloadedAhead(untimed(WAITING), 1)).toBe(3);
+    expect(downloadedAhead(untimed(COMPLETE), 1)).toBe(7);
   });
 
   it('counts an audio-only player\'s audio', () => {

@@ -42,7 +42,8 @@ import {PlayerPeers} from './network/PlayerPeers.mjs';
 import {PageFetch} from './network/PageFetch.mjs';
 import {StreamQuery} from './network/StreamQuery.mjs';
 import {aheadOfPlayhead} from './network/BufferAhead.mjs';
-import {besidePlayhead, downloadingOutside, KEEP_AHEAD_S, KEEP_BEHIND_S, shouldConcentrate} from './network/PlayheadFirst.mjs';
+import {AT_PLAYHEAD_S, besidePlayhead, downloadingOutside, KEEP_AHEAD_S, KEEP_BEHIND_S, shouldConcentrate,
+  storeHoldsPlayhead} from './network/PlayheadFirst.mjs';
 import {isTimed, untimedSpans} from './network/UntimedSpans.mjs';
 import {SILENT_MAX_PLAYBACK_RATE} from './options/KeybindUtils.mjs';
 import {BufferKeepDefault, bufferKeepSeconds} from './options/BufferKeep.mjs';
@@ -1754,11 +1755,13 @@ export class FastStreamClient extends EventEmitter {
 
   /** @return {boolean} */
   predownloadFragments() {
-    // The video waits: a seek, or playing without data ahead (LoopPace). During the speed test only a seek holds it.
+    // The video waits for the network: a seek, or playing without data ahead (LoopPace), to a place the store does
+    // not have yet, or where playback asked for more. During the speed test only a seek holds it.
     const video = this.currentVideo;
     const hasPlayed = !!video && video.played?.length > 0 && !this.isLive();
-    const videoWaits = hasPlayed && (video.seeking || (!video.paused && video.readyState < 3));
-    const seeks = hasPlayed && video.seeking;
+    const videoWaits = hasPlayed && (video.seeking || (!video.paused && video.readyState < 3)) &&
+      (this.downloadManager.playbackAsked() || !storeHoldsPlayhead([this.fragments, this.audioFragments], this.state.currentTime));
+    const seeks = videoWaits && video.seeking;
     this.downloadManager.holdTest(seeks);
 
     // Another watched player needs the network (setYield), or it is another player's turn (setWaiting).
@@ -1831,7 +1834,7 @@ export class FastStreamClient extends EventEmitter {
       }
       // Only the fragment the playhead is in; checked before each, as playback's request joins it once it asks.
       if (playheadOnly && (this.downloadManager.playbackAsked() || (isTimed(nextDownload) &&
-          (nextDownload.start > this.state.currentTime + 0.1 || nextDownload.end <= this.state.currentTime)))) {
+          (nextDownload.start > this.state.currentTime + AT_PLAYHEAD_S || nextDownload.end <= this.state.currentTime)))) {
         break;
       }
 
@@ -2988,14 +2991,16 @@ export class FastStreamClient extends EventEmitter {
       this.savePosition();
     }
     this.state.currentTime = value;
+    // What was downloading for the old place gives way to the new one at once, where it is short of video there:
+    // in what it has downloaded, the downloads at the end of that go on. Decided before the player takes the
+    // new place: what playback lets go of there is judged by it (DownloadManager.letGo cancels when concentrating).
+    this.concentrating = shouldConcentrate(this.getVideoAhead(), false);
     if (this.player) {
       this.player.currentTime = value;
     }
     this.peers?.noteSeek();
     this.updatePeers();
-    // What was downloading for the old place gives way to the new one at once.
-    this.concentrating = true;
-    this.cancelFarDownloads();
+    if (this.concentrating) this.cancelFarDownloads();
     if (this.syncedAudioPlayer) this.syncedAudioPlayer.setCurrentTime(value);
   }
 

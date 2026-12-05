@@ -40,7 +40,7 @@ const STALL_VIDEO_S = boundedNumber('BENCH_STALL_VIDEO_S', 600, 3600);
 /**
  * The scenarios: a source, and what to measure on it.
  * @type {Record<string, {source: ((origin: string, run: string) => string) | null, seek?: boolean,
- *   paused?: boolean, playMs?: number, tabs?: boolean, stall?: boolean}>}
+ *   paused?: boolean, playMs?: number, tabs?: boolean, stall?: boolean, clicksAfterMs?: number, farClickAfterMs?: number}>}
  */
 const SCENARIOS = {
   'mp4': {source: (origin, run) => `${origin}/fixtures/long-av.mp4?run=${run}`, seek: true, paused: true},
@@ -53,9 +53,27 @@ const SCENARIOS = {
   'stall-mp4': {source: (origin, run) => `${origin}/fixtures/long-av.mp4?run=${run}`, stall: true},
   'stall-hls': {source: (origin, run) => `${origin}/fixtures/looped.m3u8?seconds=${STALL_VIDEO_S}&run=${run}`, stall: true},
   'stall-dash': {source: (origin, run) => `${origin}/fixtures/looped.mpd?seconds=${STALL_VIDEO_S}&run=${run}`, stall: true},
+  // Clicks on the progress bar, as a user seeks (runClicks), after playing so long: the MP4 is all
+  // loaded after a minute on a fast line. Not DASH: the store holds only a manifest's first Period.
+  'click-mp4': {source: (origin, run) => `${origin}/fixtures/long-av.mp4?run=${run}`, clicksAfterMs: 15000},
+  'click-hls': {source: (origin, run) => `${origin}/fixtures/looped.m3u8?seconds=${STALL_VIDEO_S}&run=${run}`, clicksAfterMs: 30000},
+  // One click far past what it has (runFarClick), with none before it: both builds as alike as they can be there.
+  'click-far-mp4': {source: (origin, run) => `${origin}/fixtures/long-av.mp4?run=${run}`, farClickAfterMs: 5000},
+  'click-far-hls': {source: (origin, run) => `${origin}/fixtures/looped.m3u8?seconds=${STALL_VIDEO_S}&run=${run}`, farClickAfterMs: 30000},
 };
 // Where the stall scenarios seek to, as parts of the video's length: ahead, further, back.
 const STALL_SEEKS = [0.45, 0.75, 0.25];
+// The click scenarios: up to so many clicks into what it has downloaded ahead, while that is so long.
+const STORED_CLICKS = 3;
+const STORED_AHEAD_S = 30;
+// The far click scenarios: one click at this part of the video (+1 s), where that is at least so
+// far past what it has. The same place for both builds: where a click lands decides what it costs
+// (on the looped HLS, a 1 s segment or a 2 s one, and hls.js loads the one before too, but at a
+// loop's start).
+const FAR_CLICK_AT = 0.7;
+const FAR_PAST_S = 30;
+// After each, how long the cancelled downloads are counted.
+const CLICK_WATCH_MS = 3000;
 
 /**
  * Put into every page before its first script (addInitScript): records the moments above, counts
@@ -69,6 +87,16 @@ function probe(where) {
     // The stall scenarios: playback waiting for media, not for a seek (runStall sets it).
     stall: null,
   };
+  // Each run starts at 0: the player would resume a video where the run before left it (the runs'
+  // addresses differ only in their query), and its downloads and seeks would start elsewhere.
+  if (location.pathname.endsWith('/player/index.html')) {
+    try {
+      const saved = JSON.parse(localStorage.getItem('options') || '{}');
+      if (saved.storeProgress !== false) localStorage.setItem('options', JSON.stringify({...saved, storeProgress: false}));
+    } catch (e) {
+      console.warn('bench: could not switch resuming off', e);
+    }
+  }
   // Every media request, for the bytes a stall scenario fetched (the default keeps 250).
   performance.setResourceTimingBufferSize(100000);
   // The player's last errors and warnings, for a run that fails (waitFor): the page's console
@@ -129,6 +157,31 @@ function probe(where) {
       value?.setAutoPlay?.(true);
     },
   });
+  // A seek's "playing past the place", B.seek.resumed: polled every 10 ms (the original setInterval,
+  // not counted) while one is pending. 'timeupdate' comes every 250 ms while playing, which put
+  // each seek's time on a grid of its own (since 2026-12-05).
+  let seek = null;
+  let seekPoll = null;
+  Object.defineProperty(B, 'seek', {
+    configurable: true,
+    enumerable: true,
+    get: () => seek,
+    set: (value) => {
+      seek = value;
+      if (seekPoll !== null) original.clearInterval(seekPoll);
+      seekPoll = null;
+      if (!value) return;
+      seekPoll = original.setInterval(() => {
+        const playing = B.video;
+        if (seek !== value || value.resumed !== undefined) {
+          original.clearInterval(seekPoll);
+          seekPoll = null;
+        } else if (playing && !playing.paused && playing.currentTime >= value.to + 0.2) {
+          value.resumed = now() - value.start;
+        }
+      }, 10);
+    },
+  });
   B.observer = new MutationObserver((records) => {
     if (B.counting) B.mutations += records.length;
   });
@@ -154,11 +207,6 @@ function probe(where) {
     });
     found.addEventListener('seeked', () => {
       if (B.seek && B.seek.seeked === undefined) B.seek.seeked = now() - B.seek.start;
-    });
-    found.addEventListener('timeupdate', () => {
-      if (B.seek && B.seek.resumed === undefined && !found.paused && found.currentTime >= B.seek.to + 0.2) {
-        B.seek.resumed = now() - B.seek.start;
-      }
     });
     if (found.readyState >= 2) mark('firstFrame');
     original.clearInterval(watch);
@@ -383,6 +431,105 @@ async function runStall(result) {
 }
 
 /**
+ * Clicks the progress bar at a time as a user does: the pointer comes over the bar (the seek
+ * preview follows it), rests, presses (the video pauses and seeks) and lets go (it seeks again and
+ * plays). Counts the downloads cancelled (DownloadManager.cancelIfCheap), which the progress bar
+ * shows as its green part going, from the press until CLICK_WATCH_MS after it.
+ * @param {number} to - Seconds.
+ * @return {Promise<{ms: number, cancelled: number}>} From the press to playing past the place.
+ */
+async function clickAt(to) {
+  const at = await browser.execute((to) => {
+    const B = /** @type {any} */ (window).__bench;
+    const manager = /** @type {any} */ (window).fastStream.downloadManager;
+    if (!B.cancels) {
+      B.cancels = {count: 0, counting: false};
+      const cancelIfCheap = manager.cancelIfCheap.bind(manager);
+      manager.cancelIfCheap = (/** @type {any} */ details) => {
+        const cancelled = cancelIfCheap(details);
+        if (cancelled && B.cancels.counting) B.cancels.count++;
+        return cancelled;
+      };
+    }
+    const bar = /** @type {HTMLElement} */ (document.querySelector('.mainplayer .fluid_controls_progress_container'));
+    bar.addEventListener('mousedown', () => {
+      B.seek = {to, start: performance.now()};
+      B.cancels.count = 0;
+      B.cancels.counting = true;
+    }, {capture: true, once: true});
+    const box = bar.getBoundingClientRect();
+    return {x: Math.round(box.left + box.width * to / B.video.duration), y: Math.round(box.top + box.height / 2)};
+  }, to);
+  await browser.action('pointer')
+      .move({origin: 'viewport', x: at.x, y: at.y - 120}).pause(200)
+      .move({origin: 'viewport', x: at.x, y: at.y}).pause(400)
+      .down().pause(120).up().perform();
+  await browser.pause(CLICK_WATCH_MS);
+  const cancelled = await browser.execute(() => {
+    const counted = /** @type {any} */ (window).__bench.cancels;
+    counted.counting = false;
+    return counted.count;
+  });
+  const ms = await waitFor(() => /** @type {any} */ (window).__bench.seek?.resumed, 60000, `playing after the click at ${to} s`);
+  return {ms, cancelled};
+}
+
+/**
+ * A click scenario's run, from the moment it plays: clicks into what it has downloaded ahead,
+ * past what the element holds (hls.js keeps 10 s), while downloads run (up to STORED_CLICKS, each
+ * half way to the end of what it has, while that is STORED_AHEAD_S or more). Medians: storedClick,
+ * storedClickCancels. None past what it has after them: the builds have other downloads running by
+ * then, and a cancelled download's next piece still takes its time on the line (as bytes in flight
+ * do on a real one), so such a click measured what came before it (runFarClick instead).
+ * @param {Record<string, number>} result - Gets the measures.
+ * @param {number} afterMs - Played this long first.
+ * @return {Promise<void>}
+ */
+async function runClicks(result, afterMs) {
+  await browser.pause(afterMs);
+  const times = [];
+  const cancels = [];
+  for (let i = 0; i < STORED_CLICKS; i++) {
+    const to = await browser.execute((aheadAtLeast) => {
+      const client = /** @type {any} */ (window).fastStream;
+      const ahead = client.getVideoAhead();
+      if (ahead < aheadAtLeast || !client.downloadManager.runningCount()) return null;
+      return Math.floor(/** @type {any} */ (window).__bench.video.currentTime + ahead / 2);
+    }, STORED_AHEAD_S);
+    if (to === null) break;
+    const click = await clickAt(to);
+    times.push(click.ms);
+    cancels.push(click.cancelled);
+  }
+  if (times.length) {
+    const median = (/** @type {number[]} */ values) => values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
+    result.storedClick = median(times);
+    result.storedClickCancels = median(cancels);
+  }
+}
+
+/**
+ * A far click scenario's run, from the moment it plays: one click at FAR_CLICK_AT of the video, where
+ * that is FAR_PAST_S or more past the end of what it has: pastClick, pastClickCancels.
+ * @param {Record<string, number>} result - Gets the measures.
+ * @param {number} afterMs - Played this long first.
+ * @return {Promise<void>}
+ */
+async function runFarClick(result, afterMs) {
+  await browser.pause(afterMs);
+  const to = await browser.execute((part, beyond) => {
+    const client = /** @type {any} */ (window).fastStream;
+    const B = /** @type {any} */ (window).__bench;
+    const at = Math.floor(B.video.duration * part) + 1;
+    return at >= B.video.currentTime + client.getVideoAhead() + beyond ? at : null;
+  }, FAR_CLICK_AT, FAR_PAST_S);
+  if (to === null) return;
+  const click = await clickAt(to);
+  result.pastClick = click.ms;
+  result.pastClickCancels = click.cancelled;
+}
+
+/**
  * One run of a scenario on one build.
  * @param {string} name - The scenario.
  * @param {'A'|'B'} build
@@ -414,6 +561,14 @@ async function runOnce(name, build, run) {
 
   if (scenario.stall) {
     await runStall(result);
+    return result;
+  }
+  if (scenario.clicksAfterMs) {
+    await runClicks(result, scenario.clicksAfterMs);
+    return result;
+  }
+  if (scenario.farClickAfterMs) {
+    await runFarClick(result, scenario.farClickAfterMs);
     return result;
   }
 
