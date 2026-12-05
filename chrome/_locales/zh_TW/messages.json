@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "音量為 $1%。使用方向鍵調整，按 Enter 切換靜音。"
     },
+    "player_volume": {
+        "message": "音量"
+    },
+    "player_volume_muted": {
+        "message": "已靜音"
+    },
     "player_mute_label": {
         "message": "靜音"
     },
@@ -818,6 +824,12 @@
     "options_search_matched": {
         "message": "符合 $1 / $2"
     },
+    "options_search_count": {
+        "message": "符合的設定：$1 項"
+    },
+    "options_search_none": {
+        "message": "沒有符合「$1」的設定。"
+    },
     "options_update_header": {
         "message": "有更新可用！"
     },
@@ -1260,7 +1272,7 @@
         "message": "回復預設"
     },
     "options_keybinds_press": {
-        "message": "按任意鍵，按 Escape 則不設定"
+        "message": "請按任意鍵。按 Escape 取消，按 Backspace 清除設定。"
     },
     "options_keybinds_none": {
         "message": "無"

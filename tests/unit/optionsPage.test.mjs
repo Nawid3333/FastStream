@@ -191,16 +191,43 @@ describe('the options page once the saved options are read', () => {
     const box = keybindBox('SaveVideo');
     const before = box.textContent;
     box.focus();
+    box.fire('keydown', {key: 'Enter', code: 'Enter'});
+    const prompt = box.textContent;
+    expect(prompt).not.toBe(before);
     const event = box.fire('keydown', {key: 'Unidentified', code: ''});
     await settle();
     expect(event.defaultPrevented).toBe(true);
     expect(optionWrites()).toEqual([]);
-    expect(box.textContent).toBe(before);
+    expect(box.textContent).toBe(prompt);
 
     // The space bar still binds, by its key.
     box.fire('keydown', {key: ' ', code: ''});
     await settle();
     expect(optionWrites().at(-1).value.keybinds.SaveVideo).toBe('Space');
+  });
+
+  // The box is a button: Enter and Space pressed it and were bound, and Escape erased the binding.
+  it('records a key only once the box is pressed; Escape cancels and Backspace clears', async () => {
+    const box = keybindBox('Mute');
+    const shown = box.textContent;
+    box.focus();
+    expect(box.fire('keydown', {key: 'q', code: 'KeyQ'}).defaultPrevented).toBe(false);
+    box.fire('keydown', {key: 'Enter', code: 'Enter'});
+    box.fire('keydown', {key: 'Escape', code: 'Escape'});
+    await settle();
+    expect(optionWrites()).toEqual([]);
+    expect(box.textContent).toBe(shown);
+
+    box.fire('keydown', {key: ' ', code: 'Space'});
+    box.fire('keydown', {key: 'Shift', code: 'ShiftLeft', shiftKey: true});
+    box.fire('keydown', {key: 'Backspace', code: 'Backspace', shiftKey: true});
+    await settle();
+    expect(optionWrites().at(-1).value.keybinds.Mute).toBe('Shift+Backspace');
+
+    box.fire('keydown', {key: 'Backspace', code: 'Backspace'});
+    await settle();
+    expect(optionWrites().at(-1).value.keybinds.Mute).toBe('None');
+    expect(doc.activeElement).toBe(box);
   });
 });
 

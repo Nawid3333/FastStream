@@ -119,7 +119,7 @@ export class StatusManager {
       maxWidth: 0,
       /** @type {?(() => void)} */
       onClick: null,
-      // Not shown yet: whole above the bar if the bar cuts it short.
+      // Not shown yet: read out, and whole above the bar if the bar cuts it short.
       fresh: false,
       // When it showed first, and until when it shows whole (0: it fits, or it is gone).
       readFrom: 0,
@@ -185,6 +185,18 @@ export class StatusManager {
         e.stopPropagation();
         onClick();
       } : null;
+      element.onkeydown = onClick ? (e) => {
+        if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onClick();
+      } : null;
+      element.role = onClick ? 'button' : null;
+      if (onClick) {
+        element.tabIndex = 0;
+      } else {
+        element.removeAttribute('tabindex');
+      }
     });
 
     if (displayCount > 1) {
@@ -226,12 +238,16 @@ export class StatusManager {
     const bubble = DOMElements.statusFullText;
     const now = Date.now();
     this.displayed = toDisplayList;
+    /** @type {string[]} */
+    const news = [];
     toDisplayList.forEach((level, index) => {
       if (!level?.fresh) return;
       level.fresh = false;
       level.readFrom = now;
       level.readUntil = isCutShort(elements[index]) ? now + readingMs(level.message) : 0;
+      news.push(level.message);
     });
+    if (news.length && DOMElements.statusAnnounce) DOMElements.statusAnnounce.textContent = news.join(' ');
     const pointed = this.pointedAt;
     if (pointed && (now > pointed.until || (pointed.level && toDisplayList[pointed.index] !== pointed.level))) {
       this.pointedAt = null;

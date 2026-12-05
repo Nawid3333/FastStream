@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "Kelantangan $1%. Gunakan anak panah untuk menyesuaikan, enter untuk menogol senyap."
     },
+    "player_volume": {
+        "message": "Kelantangan"
+    },
+    "player_volume_muted": {
+        "message": "Senyap"
+    },
     "player_mute_label": {
         "message": "Redamkan audio"
     },
@@ -818,6 +824,12 @@
     "options_search_matched": {
         "message": "$1 / $2 sepadan"
     },
+    "options_search_count": {
+        "message": "Tetapan yang sepadan: $1"
+    },
+    "options_search_none": {
+        "message": "Tiada tetapan yang sepadan dengan “$1”."
+    },
     "options_update_header": {
         "message": "Kemas Kini Tersedia!"
     },
@@ -1260,7 +1272,7 @@
         "message": "Set Semula ke Lalai"
     },
     "options_keybinds_press": {
-        "message": "Tekan kekunci, atau Escape untuk tiada"
+        "message": "Tekan kekunci. Escape membatalkan, Backspace mengosongkan."
     },
     "options_keybinds_none": {
         "message": "Tiada"

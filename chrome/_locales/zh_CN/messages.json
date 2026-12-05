@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "音量为 $1%。使用方向键调整，按回车切换静音。"
     },
+    "player_volume": {
+        "message": "音量"
+    },
+    "player_volume_muted": {
+        "message": "已静音"
+    },
     "player_mute_label": {
         "message": "静音"
     },
@@ -818,6 +824,12 @@
     "options_search_matched": {
         "message": "匹配 $1 / $2"
     },
+    "options_search_count": {
+        "message": "匹配的设置：$1 项"
+    },
+    "options_search_none": {
+        "message": "没有与“$1”匹配的设置。"
+    },
     "options_update_header": {
         "message": "有可用更新！"
     },
@@ -1260,7 +1272,7 @@
         "message": "重置为默认"
     },
     "options_keybinds_press": {
-        "message": "请按任意键，或按 Esc 表示不设快捷键"
+        "message": "请按任意键。按 Esc 取消，按 Backspace 清除快捷键。"
     },
     "options_keybinds_none": {
         "message": "无"

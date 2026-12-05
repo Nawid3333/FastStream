@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "볼륨 $1%. 화살표 키로 조절하고 Enter로 음소거 전환."
     },
+    "player_volume": {
+        "message": "볼륨"
+    },
+    "player_volume_muted": {
+        "message": "음소거됨"
+    },
     "player_mute_label": {
         "message": "음소거"
     },
@@ -818,6 +824,12 @@
     "options_search_matched": {
         "message": "$1 / $2개 일치"
     },
+    "options_search_count": {
+        "message": "일치하는 설정: $1개"
+    },
+    "options_search_none": {
+        "message": "“$1”와(과) 일치하는 설정이 없습니다."
+    },
     "options_update_header": {
         "message": "업데이트가 있습니다!"
     },
@@ -1260,7 +1272,7 @@
         "message": "기본값으로 재설정"
     },
     "options_keybinds_press": {
-        "message": "키를 누르세요. 없음으로 하려면 Esc"
+        "message": "키를 누르세요. Esc는 취소, Backspace는 없음으로 설정"
     },
     "options_keybinds_none": {
         "message": "없음"

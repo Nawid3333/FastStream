@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "Volume : $1%. Utilisez les flèches pour régler, Entrée pour couper/rétablir le son."
     },
+    "player_volume": {
+        "message": "Volume"
+    },
+    "player_volume_muted": {
+        "message": "Son coupé"
+    },
     "player_mute_label": {
         "message": "Couper le son"
     },
@@ -818,6 +824,12 @@
     "options_search_matched": {
         "message": "$1 / $2 correspondances"
     },
+    "options_search_count": {
+        "message": "Paramètres correspondants : $1"
+    },
+    "options_search_none": {
+        "message": "Aucun paramètre ne correspond à « $1 »."
+    },
     "options_update_header": {
         "message": "Une mise à jour est disponible !"
     },
@@ -1260,7 +1272,7 @@
         "message": "Réinitialiser aux valeurs par défaut"
     },
     "options_keybinds_press": {
-        "message": "Appuyez sur une touche, ou sur Échap pour désactiver"
+        "message": "Appuyez sur une touche. Échap annule, Retour arrière désactive."
     },
     "options_keybinds_none": {
         "message": "Aucun"

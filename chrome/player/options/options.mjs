@@ -35,6 +35,7 @@ let Options = /** @type {typeof DefaultOptions} */ ({});
 const playStreamURLs = /** @type {HTMLInputElement} */ (document.getElementById('playstreamurls'));
 const playMP4URLs = /** @type {HTMLInputElement} */ (document.getElementById('playmp4urls'));
 const keybindsList = /** @type {HTMLElement} */ (document.getElementById('keybindslist'));
+const ModifierKeys = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta']);
 const autoEnableURLSInput = /** @type {HTMLTextAreaElement} */ (document.getElementById('autoEnableURLs'));
 const mpvModeToggle = /** @type {HTMLInputElement} */ (document.getElementById('mpvModeSectionToggle'));
 const mpvAllowlistInput = /** @type {HTMLTextAreaElement} */ (document.getElementById('mpvAllowlist'));
@@ -501,33 +502,51 @@ function createKeybindElement(keybind) {
   keybindInput.tabIndex = 0;
   keybindInput.title = keybindName;
   keybindInput.role = 'button';
+  let recording = false;
   const showKey = () => {
     keybindInput.dataset.key = Options.keybinds[keybind];
     keybindInput.textContent = keyDisplayName(Options.keybinds[keybind], Localize.getMessage('options_keybinds_none') || 'None');
   };
+  /** @param {boolean} on */
+  const record = (on) => {
+    recording = on;
+    keybindInput.classList.toggle('recording', on);
+    if (on) {
+      keybindInput.textContent = Localize.getMessage('options_keybinds_press');
+    } else {
+      showKey();
+    }
+  };
+  /** @param {string} key */
+  const setKey = (key) => {
+    Options.keybinds[keybind] = key;
+    record(false);
+    refreshKeybindConflicts();
+    optionChanged();
+  };
   showKey();
 
   keybindInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab') {
-      return;
+    if (e.key === 'Tab') return;
+    const plain = !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+    const clears = plain && (e.key === 'Backspace' || e.key === 'Delete');
+    if (!recording) {
+      if (plain && (e.key === 'Enter' || e.key === ' ')) {
+        record(true);
+      } else if (clears) {
+        setKey('None');
+      } else {
+        return;
+      }
     } else if (e.key === 'Escape') {
-      Options.keybinds[keybind] = 'None';
-      showKey();
-      refreshKeybindConflicts();
-      optionChanged();
-      keybindInput.blur();
-      return;
+      record(false);
+    } else if (clears) {
+      setKey('None');
+    } else if (!ModifierKeys.has(e.key) && (e.code || e.key === ' ')) {
+      setKey(WebUtils.getKeyString(e));
     }
     e.stopPropagation();
     e.preventDefault();
-    // A press with no key code names no key.
-    if (!e.code && e.key !== ' ') {
-      return;
-    }
-    Options.keybinds[keybind] = WebUtils.getKeyString(e);
-    showKey();
-    refreshKeybindConflicts();
-    optionChanged();
   });
 
   keybindInput.addEventListener('keyup', (e) => {
@@ -535,13 +554,8 @@ function createKeybindElement(keybind) {
     e.preventDefault();
   });
 
-  keybindInput.addEventListener('click', (e) => {
-    keybindInput.textContent = Localize.getMessage('options_keybinds_press');
-  });
-
-  keybindInput.addEventListener('blur', (e) => {
-    showKey();
-  });
+  keybindInput.addEventListener('click', () => record(true));
+  keybindInput.addEventListener('blur', () => record(false));
 
   containerElement.appendChild(keybindInput);
 

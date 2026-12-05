@@ -27,6 +27,7 @@
             <div class="next_video_cancel" style="display: none;" tabindex="0" role="button"
                 data-i18n-label="player_nextvideo_cancel">&#x2715;</div>
             <div class="status_full_text" style="display: none;" aria-hidden="true"></div>
+            <div class="status_announce" role="status"></div>
             <div class="fluid_controls_bottom_container">
                 <div class="fluid_controls_left">
                     <div class="tools_container_left">
@@ -300,24 +301,24 @@
                 </svg> <span data-i18n="player_nosource_instruction2p2"></span>
             </div>
         </div>
-        <div class="popwindow linkui_container" style="display: none;" tabindex="-1" role="dialog">
+        <div class="popwindow linkui_container" style="display: none;" tabindex="-1" role="dialog" aria-labelledby="sources_title">
             <div class="window_header">
-                <div class="title" data-i18n="player_sourcesbrowser_title"></div>
+                <div class="title" id="sources_title" data-i18n="player_sourcesbrowser_title"></div>
                 <div role="button" class="close_button" data-i18n-label="player_sourcesbrowser_close_label"></div>
             </div>
             <div class="content_container"></div>
 
         </div>
-        <div class="popwindow subui_container" style="display: none" tabindex="-1" role="dialog">
+        <div class="popwindow subui_container" style="display: none" tabindex="-1" role="dialog" aria-labelledby="subtitle_search_title">
             <div class="window_header">
-                <div class="title" data-i18n="player_opensubtitles_title"></div>
+                <div class="title" id="subtitle_search_title" data-i18n="player_opensubtitles_title"></div>
                 <div role="button" class="close_button" data-i18n-label="player_opensubtitles_close_label"></div>
             </div>
             <div class="content_container"></div>
         </div>
-        <div class="popwindow options_container" style="display: none" tabindex="-1" role="dialog">
+        <div class="popwindow options_container" style="display: none" tabindex="-1" role="dialog" aria-labelledby="settings_title">
             <div class="window_header">
-                <div class="title" data-i18n="player_settings_title"></div>
+                <div class="title" id="settings_title" data-i18n="player_settings_title"></div>
                 <div role="button" class="close_button" data-i18n-label="player_settings_close_label"></div>
             </div>
             <!-- Loaded by OptionsWindow after the first frame, or when the window opens. -->

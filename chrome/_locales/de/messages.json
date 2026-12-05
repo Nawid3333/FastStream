@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "Lautstärke bei $1%. Nutze die Pfeiltasten zum Anpassen und Eingabe, um die Stummschaltung umzuschalten."
     },
+    "player_volume": {
+        "message": "Lautstärke"
+    },
+    "player_volume_muted": {
+        "message": "Stumm"
+    },
     "player_mute_label": {
         "message": "Audio stummschalten"
     },
@@ -818,6 +824,12 @@
     "options_search_matched": {
         "message": "$1 / $2 Treffer"
     },
+    "options_search_count": {
+        "message": "Passende Einstellungen: $1"
+    },
+    "options_search_none": {
+        "message": "Keine Einstellung passt zu „$1“."
+    },
     "options_update_header": {
         "message": "Ein Update ist verfügbar!"
     },
@@ -1260,7 +1272,7 @@
         "message": "Auf Standard zurücksetzen"
     },
     "options_keybinds_press": {
-        "message": "Drücke eine Taste oder Esc, um keine Tastenbelegung festzulegen"
+        "message": "Drücke eine Taste. Esc bricht ab, die Rücktaste entfernt die Belegung."
     },
     "options_keybinds_none": {
         "message": "Keine"

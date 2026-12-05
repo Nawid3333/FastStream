@@ -290,12 +290,12 @@ export class SourcesBrowser {
 
   openUI() {
     InterfaceUtils.closeWindows();
-    DOMElements.linkuiContainer.style.display = '';
+    InterfaceUtils.showWindow(DOMElements.linkuiContainer);
     WebUtils.setLabels(DOMElements.linkButton, Localize.getMessage('player_sourcesbrowser_close_label'));
   }
 
   closeUI() {
-    DOMElements.linkuiContainer.style.display = 'none';
+    InterfaceUtils.hideWindow(DOMElements.linkuiContainer);
     WebUtils.setLabels(DOMElements.linkButton, Localize.getMessage('player_sourcesbrowser_open_label'));
   }
 

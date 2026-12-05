@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "Il volume è al $1%. Usa i tasti freccia per regolarlo, Invio per attivare/disattivare l'audio."
     },
+    "player_volume": {
+        "message": "Volume"
+    },
+    "player_volume_muted": {
+        "message": "Audio disattivato"
+    },
     "player_mute_label": {
         "message": "Disattiva l'audio"
     },
@@ -818,6 +824,12 @@
     "options_search_matched": {
         "message": "$1 / $2 corrispondenze"
     },
+    "options_search_count": {
+        "message": "Impostazioni corrispondenti: $1"
+    },
+    "options_search_none": {
+        "message": "Nessuna impostazione corrisponde a «$1»."
+    },
     "options_update_header": {
         "message": "È Disponibile un Aggiornamento!"
     },
@@ -1260,7 +1272,7 @@
         "message": "Ripristina Impostazioni Predefinite"
     },
     "options_keybinds_press": {
-        "message": "Premi un tasto, o Esc per disattivare"
+        "message": "Premi un tasto. Esc annulla, Backspace disattiva."
     },
     "options_keybinds_none": {
         "message": "Nessuno"

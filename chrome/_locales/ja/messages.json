@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "音量は $1% です。矢印キーで調整、ミュートを切り替えるにはエンターキーを使用します。"
     },
+    "player_volume": {
+        "message": "音量"
+    },
+    "player_volume_muted": {
+        "message": "ミュート中"
+    },
     "player_mute_label": {
         "message": "オーディオを消音"
     },
@@ -818,6 +824,12 @@
     "options_search_matched": {
         "message": "$1 / $2 件が一致"
     },
+    "options_search_count": {
+        "message": "一致する設定: $1 件"
+    },
+    "options_search_none": {
+        "message": "「$1」に一致する設定はありません。"
+    },
     "options_update_header": {
         "message": "アップデートが利用可能です!"
     },
@@ -1260,7 +1272,7 @@
         "message": "デフォルトにリセット"
     },
     "options_keybinds_press": {
-        "message": "キーを押してください。設定しない場合は Esc キーを押してください。"
+        "message": "キーを押してください。Esc でキャンセル、Backspace で設定を解除します。"
     },
     "options_keybinds_none": {
         "message": "なし"

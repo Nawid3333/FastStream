@@ -166,13 +166,15 @@ export class VolumeControls extends EventEmitter {
       DOMElements.volumeBanner.style.display = '';
     }
 
-    WebUtils.setLabels(DOMElements.volumeBlock, Localize.getMessage('player_volume_label', [Math.round(volume * 100)]));
-    // The block is a slider (role="slider"), and a screen reader reads a slider's value
-    // from these; it had none.
+    const percent = Math.round(volume * 100);
+    // A fixed name: the value is read from aria-valuetext, and a name with the value in it was read whole on every
+    // step. The tooltip keeps the value and the keys, and is the slider's description.
+    DOMElements.volumeBlock.ariaLabel = Localize.getMessage('player_volume');
+    DOMElements.volumeBlock.title = Localize.getMessage('player_volume_label', [percent]);
     DOMElements.volumeBlock.setAttribute('aria-valuemin', /** @type {any} */ (0));
     DOMElements.volumeBlock.setAttribute('aria-valuemax', /** @type {any} */ (Math.round(MAX_VOLUME * 100)));
-    DOMElements.volumeBlock.setAttribute('aria-valuenow', /** @type {any} */ (Math.round(volume * 100)));
-    DOMElements.volumeBlock.setAttribute('aria-valuetext', Math.round(volume * 100) + '%');
+    DOMElements.volumeBlock.setAttribute('aria-valuenow', /** @type {any} */ (percent));
+    DOMElements.volumeBlock.setAttribute('aria-valuetext', volume === 0 ? Localize.getMessage('player_volume_muted') : percent + '%');
   }
 
   async loadVolumeState() {

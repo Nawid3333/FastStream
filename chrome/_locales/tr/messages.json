@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "Ses seviyesi $1%. Ayarlamak için ok tuşlarını, sessize almak/açmak için Enter tuşunu kullanın."
     },
+    "player_volume": {
+        "message": "Ses seviyesi"
+    },
+    "player_volume_muted": {
+        "message": "Sessiz"
+    },
     "player_mute_label": {
         "message": "Sesi kapat"
     },
@@ -818,6 +824,12 @@
     "options_search_matched": {
         "message": "$1 / $2 eşleşme"
     },
+    "options_search_count": {
+        "message": "Eşleşen ayarlar: $1"
+    },
+    "options_search_none": {
+        "message": "“$1” ile eşleşen ayar yok."
+    },
     "options_update_header": {
         "message": "Bir güncelleme mevcut!"
     },
@@ -1260,7 +1272,7 @@
         "message": "Varsayılara Sıfırla"
     },
     "options_keybinds_press": {
-        "message": "Bir tuşa basın ya da hiçbiri için Escape'e basın"
+        "message": "Bir tuşa basın. Escape iptal eder, Backspace kaldırır."
     },
     "options_keybinds_none": {
         "message": "Yok"

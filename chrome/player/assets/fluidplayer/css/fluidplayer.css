@@ -1142,6 +1142,15 @@ body {
     max-height: calc(100vh - 145px);
 }
 
+.status_announce {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 .status_full_text.success {
     color: var(--status-success-color);
 }

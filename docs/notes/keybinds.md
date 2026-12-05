@@ -226,6 +226,13 @@ The pure logic is in `chrome/player/options/KeybindUtils.mjs` (no DOM, so Node c
 - **Options page menu.** Rows are named by `keybindLabel` ("Seek to 50%", "Speed preset 2.5x"),
   and a row whose key another action shares is marked with a warning naming the other action
   (`conflictPartners`; nothing stops the choice, the user may be mid-rearrangement).
+- **A key is recorded only after the box is pressed** (2026-12-05, a UI review). The box is a
+  button: a keyboard user who pressed Enter or Space on it bound that key, and Escape, the usual
+  "cancel", erased the binding. A click, Enter or Space now starts recording; while it records,
+  every key is the new one (Enter and Space too) except Escape, which cancels, and a bare
+  Backspace or Delete, which clears it (Shift+Backspace stays recordable: UndoSeek's default). A
+  modifier pressed alone keeps it waiting for the rest of the combination; before, a Shift
+  pressed first was recorded until the next key overwrote it.
 - **A binding to the "+" key fires and shows its clashes** (2026-11-13). `getKeyString` names
   that key by its character (the German + key, the numpad +, Shift+= on a US keyboard), so it is
   saved as `+` or `Control++`. `actionsForKey` split the string at every '+', found an empty key

@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "O volume é de $1%. Use as Setas do teclado para ajustar, enter para alternar o mudo."
     },
+    "player_volume": {
+        "message": "Volume"
+    },
+    "player_volume_muted": {
+        "message": "Mudo"
+    },
     "player_mute_label": {
         "message": "Silenciar áudio"
     },
@@ -818,6 +824,12 @@
     "options_search_matched": {
         "message": "$1 / $2 correspondências"
     },
+    "options_search_count": {
+        "message": "Configurações correspondentes: $1"
+    },
+    "options_search_none": {
+        "message": "Nenhuma configuração corresponde a “$1”."
+    },
     "options_update_header": {
         "message": "Uma atualização está disponível!"
     },
@@ -1260,7 +1272,7 @@
         "message": "Redefinir para os padrões"
     },
     "options_keybinds_press": {
-        "message": "Pressione uma tecla, ou Escape para nenhuma"
+        "message": "Pressione uma tecla. Esc cancela, Backspace remove a tecla."
     },
     "options_keybinds_none": {
         "message": "Nenhuma"

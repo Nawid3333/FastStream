@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "Volume is $1%. Gebruik de pijltjestoetsen om het aan te passen, Enter om dempen in/uit te schakelen."
     },
+    "player_volume": {
+        "message": "Volume"
+    },
+    "player_volume_muted": {
+        "message": "Gedempt"
+    },
     "player_mute_label": {
         "message": "Geluid dempen"
     },
@@ -818,6 +824,12 @@
     "options_search_matched": {
         "message": "$1 / $2 gevonden"
     },
+    "options_search_count": {
+        "message": "Overeenkomende instellingen: $1"
+    },
+    "options_search_none": {
+        "message": "Geen instellingen gevonden voor ‘$1’."
+    },
     "options_update_header": {
         "message": "Er is een update beschikbaar!"
     },
@@ -1260,7 +1272,7 @@
         "message": "Herstel standaardinstellingen"
     },
     "options_keybinds_press": {
-        "message": "Druk op een toets, of op Escape voor geen toets"
+        "message": "Druk op een toets. Escape annuleert, Backspace wist de toets."
     },
     "options_keybinds_none": {
         "message": "Geen"

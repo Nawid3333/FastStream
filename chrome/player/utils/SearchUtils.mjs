@@ -103,9 +103,11 @@ function renderSectionCounts(instance, query) {
   const filtering = query !== '';
   document.body.classList.toggle('search-active', filtering);
 
+  let matches = 0;
   instance.sections.forEach((section) => {
     const visibleItems = section.items.filter((item) => isElementVisible(item)).length;
     const hasSearchableItems = section.total > 0;
+    if (filtering && hasSearchableItems) matches += visibleItems;
     if (section.countEl) {
       if (filtering && hasSearchableItems) {
         section.countEl.textContent = Localize.getMessage('options_search_matched', [visibleItems, section.total]);
@@ -122,6 +124,13 @@ function renderSectionCounts(instance, query) {
       section.element.classList.remove('section-hidden-by-search');
     }
   });
+
+  const status = document.getElementById('searchstatus');
+  if (status) {
+    status.classList.toggle('no-match', filtering && matches === 0);
+    status.textContent = !filtering ? '' : matches ?
+      Localize.getMessage('options_search_count', [matches]) : Localize.getMessage('options_search_none', [query]);
+  }
 }
 
 /** @param {HTMLElement} el */

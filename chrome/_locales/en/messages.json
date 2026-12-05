@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "Volume is $1%. Use arrow keys to adjust, enter to toggle mute."
     },
+    "player_volume": {
+        "message": "Volume"
+    },
+    "player_volume_muted": {
+        "message": "Muted"
+    },
     "player_mute_label": {
         "message": "Mute audio"
     },
@@ -818,6 +824,12 @@
     "options_search_matched": {
         "message": "$1 / $2 matched"
     },
+    "options_search_count": {
+        "message": "Matching settings: $1"
+    },
+    "options_search_none": {
+        "message": "No settings match “$1”."
+    },
     "options_update_header": {
         "message": "An Update is Available!"
     },
@@ -1260,7 +1272,7 @@
         "message": "Reset to Defaults"
     },
     "options_keybinds_press": {
-        "message": "Press a key, or Escape for none"
+        "message": "Press a key. Escape cancels, Backspace clears."
     },
     "options_keybinds_none": {
         "message": "None"
