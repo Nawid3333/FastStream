@@ -275,6 +275,7 @@ const CHECKED = [
   'tools/splicer.mjs',
   'tools/sync-vendor.mjs',
   'tools/test-ext-github.mjs',
+  'tools/verify-doctor.mjs',
   'tools/verify-fsaunpack.mjs',
   'tools/verify-linux.mjs',
   'tools/verify-vtt.mjs',
