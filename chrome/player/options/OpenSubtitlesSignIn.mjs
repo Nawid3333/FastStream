@@ -76,7 +76,7 @@ export class OpenSubtitlesSignIn {
 
   /**
    * @param {?import('../utils/OpenSubtitlesAccount.mjs').OpenSubtitlesAccount} account
-   * @param {?{remaining: number, allowed: number}} [left]
+   * @param {?{remaining: number, allowed: number, resetAt?: number|null}} [left]
    */
   show(account, left = null) {
     const {form, signedIn, status} = this.els;
@@ -92,6 +92,11 @@ export class OpenSubtitlesSignIn {
     const parts = [Localize.getMessage('options_opensubtitles_signedin', [account.username])];
     if (account.password) parts.push(Localize.getMessage('options_opensubtitles_staying'));
     if (left) parts.push(Localize.getMessage('options_opensubtitles_left', [String(left.remaining), String(left.allowed)]));
+    if (left?.resetAt) {
+      // 23:59:59 UTC is shown as the minute after it.
+      const at = new Date(Math.ceil(left.resetAt / 60000) * 60000);
+      parts.push(Localize.getMessage('options_opensubtitles_newat', [at.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})]));
+    }
     status.textContent = parts.join(' ');
   }
 

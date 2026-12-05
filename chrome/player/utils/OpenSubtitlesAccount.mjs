@@ -17,6 +17,8 @@ const OPENSUBTITLES_HOST = 'api.opensubtitles.com';
 // the answer's base_url is not trusted with the token.
 const ASSIGNABLE_HOSTS = [OPENSUBTITLES_HOST, 'vip-api.opensubtitles.com'];
 export const ACCOUNT_KEY = 'openSubtitlesAccount';
+// When OpenSubtitles gives the downloads back, from the last download's answer.
+export const RESET_KEY = 'openSubtitlesReset';
 const CONSENT = /** @type {any} */ ({data_collection: ['authenticationInfo']});
 
 /**
@@ -380,11 +382,34 @@ export async function sendSignedIn(account, version, send) {
 }
 
 /**
+ * Keeps when OpenSubtitles gives the downloads back (a download's reset_time_utc). Its day is UTC's, not 24 hours
+ * from a download: a user who saw the count still down the next morning took it for a bug (#900).
+ * @param {unknown} resetTimeUtc
+ * @return {Promise<void>}
+ */
+export async function noteDownloadsReset(resetTimeUtc) {
+  const at = typeof resetTimeUtc === 'string' ? Date.parse(resetTimeUtc) : NaN;
+  if (!hasStorage() || !Number.isFinite(at)) return;
+  await chrome.storage.local.set({[RESET_KEY]: at});
+}
+
+/** @return {Promise<number|null>} When the downloads come back, if that is still ahead. */
+async function downloadsResetAt() {
+  if (!hasStorage()) return null;
+  const result = await new Promise((resolve) => {
+    chrome.storage.local.get(RESET_KEY, resolve);
+  });
+  const at = /** @type {Record<string, unknown>|undefined} */ (result)?.[RESET_KEY];
+  return typeof at === 'number' && at > Date.now() ? at : null;
+}
+
+/**
  * The account's downloads today, or that its sign-in expired.
  * @param {OpenSubtitlesAccount} account - From readAccount (so with the user's consent).
  * @param {string} version
- * @return {Promise<{remaining: number, allowed: number, account: OpenSubtitlesAccount}|{expired: true}|null>}
- *     account: the one asked for, or the one signed in again. Null when it could not be read.
+ * @return {Promise<{remaining: number, allowed: number, resetAt: number|null, account: OpenSubtitlesAccount}|
+ *     {expired: true}|null>} account: the one asked for, or the one signed in again. resetAt: when some were used and
+ *     the last download said when they come back. Null when it could not be read.
  */
 export async function downloadsLeft(account, version) {
   const {result, account: asked, ended} = await sendSignedIn(account, version,
@@ -394,5 +419,6 @@ export async function downloadsLeft(account, version) {
   const remaining = Number(data?.remaining_downloads);
   const allowed = Number(data?.allowed_downloads);
   if (!asked || result?.status !== 200 || !Number.isFinite(remaining) || !Number.isFinite(allowed)) return null;
-  return {remaining, allowed, account: asked};
+  const resetAt = remaining < allowed ? await downloadsResetAt().catch(() => null) : null;
+  return {remaining, allowed, resetAt, account: asked};
 }

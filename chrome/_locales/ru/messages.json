@@ -1070,6 +1070,9 @@
     "options_opensubtitles_left": {
         "message": "Осталось загрузок: $1 из $2."
     },
+    "options_opensubtitles_newat": {
+        "message": "Новые в $1."
+    },
     "options_opensubtitles_wrong": {
         "message": "opensubtitles.com не принял это имя пользователя и пароль. Аккаунт, созданный на opensubtitles.org, может там не существовать: попробуйте войти на www.opensubtitles.com и зарегистрируйтесь там, если это не сработает."
     },

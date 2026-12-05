@@ -522,7 +522,7 @@ describe('the downloads left', () => {
   it('are read with the token', async () => {
     useStorage({[Account.ACCOUNT_KEY]: signedIn});
     RequestUtils.request.mockResolvedValueOnce({status: 200, response: {data: {allowed_downloads: 20, remaining_downloads: 17, vip: false}}});
-    expect(await Account.downloadsLeft(signedIn, '1')).toEqual({remaining: 17, allowed: 20, account: signedIn});
+    expect(await Account.downloadsLeft(signedIn, '1')).toEqual({remaining: 17, allowed: 20, resetAt: null, account: signedIn});
     const sent = RequestUtils.request.mock.calls[0][0];
     expect(sent.url).toBe('https://api.opensubtitles.com/api/v1/infos/user');
     expect(sent.headers.Authorization).toBe('Bearer old.token');
@@ -541,8 +541,33 @@ describe('the downloads left', () => {
     RequestUtils.request.mockResolvedValueOnce({status: 401, response: {errors: ['Invalid token'], status: 401}});
     RequestUtils.request.mockResolvedValueOnce(loginAnswer({token: 'fresh.token'}));
     RequestUtils.request.mockResolvedValueOnce({status: 200, response: {data: {allowed_downloads: 20, remaining_downloads: 19}}});
-    expect(await Account.downloadsLeft(kept, '1')).toEqual({remaining: 19, allowed: 20, account: {...kept, token: 'fresh.token'}});
+    expect(await Account.downloadsLeft(kept, '1')).toEqual({remaining: 19, allowed: 20, resetAt: null, account: {...kept, token: 'fresh.token'}});
     expect(RequestUtils.request.mock.calls[2][0].headers.Authorization).toBe('Bearer fresh.token');
+  });
+
+  // OpenSubtitles counts the UTC day, not 24 hours from a download: a user saw the count still down the next morning
+  // (#900). A download's answer says when they come back.
+  it('say when they come back, once some were used', async () => {
+    const at = Date.now() + 3 * 3600e3;
+    useStorage({[Account.ACCOUNT_KEY]: signedIn, [Account.RESET_KEY]: at});
+    RequestUtils.request.mockResolvedValueOnce({status: 200, response: {data: {allowed_downloads: 20, remaining_downloads: 18}}});
+    expect(await Account.downloadsLeft(signedIn, '1')).toEqual({remaining: 18, allowed: 20, resetAt: at, account: signedIn});
+    RequestUtils.request.mockResolvedValueOnce({status: 200, response: {data: {allowed_downloads: 20, remaining_downloads: 20}}});
+    expect((await Account.downloadsLeft(signedIn, '1')).resetAt).toBeNull();
+  });
+
+  it('say nothing of a time that is past', async () => {
+    useStorage({[Account.ACCOUNT_KEY]: signedIn, [Account.RESET_KEY]: Date.now() - 1000});
+    RequestUtils.request.mockResolvedValueOnce({status: 200, response: {data: {allowed_downloads: 20, remaining_downloads: 18}}});
+    expect((await Account.downloadsLeft(signedIn, '1')).resetAt).toBeNull();
+  });
+
+  it('keep the time that a download answer gives, and nothing else', async () => {
+    const local = useStorage({});
+    await Account.noteDownloadsReset('2026-12-06T23:59:59.000Z');
+    expect(local.data[Account.RESET_KEY]).toBe(Date.parse('2026-12-06T23:59:59.000Z'));
+    for (const value of [undefined, null, 'soon', 12345]) await Account.noteDownloadsReset(value);
+    expect(local.data[Account.RESET_KEY]).toBe(Date.parse('2026-12-06T23:59:59.000Z'));
   });
 
   it('are unknown for any other answer', async () => {

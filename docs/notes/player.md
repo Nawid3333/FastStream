@@ -2703,6 +2703,12 @@ in the settings' Subtitles section signs in (`OpenSubtitlesSignIn.mjs` for the r
   from an answer), else the default host. The download (`POST /download`) sends it as
   `Authorization: Bearer`; the file itself, from the link the answer gives, gets no token. The
   settings, once seen, read the downloads left (`GET /infos/user`) at most once a minute.
+- **When the downloads come back.** OpenSubtitles counts per UTC day: the count is full again
+  at 23:59:59 UTC, not 24 hours after a download (#900: a user in Central Europe saw it still
+  down the next morning and took it for a bug). `/infos/user` does not say when; each
+  `/download` answer does (`reset_time_utc`), and `noteDownloadsReset` keeps it in
+  `storage.local`. While some are used and that time is ahead, the settings add "New ones at
+  01:00." in the computer's own time (the time rounded up to the minute).
 - **Expiry.** `sendSignedIn` makes the account's requests (the download, the downloads left): a
   401 renews the sign-in and sends once more. The token's own `exp` is not read: a first version
   renewed before sending once it had passed, and a computer clock a day ahead then forgot every

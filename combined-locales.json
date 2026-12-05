@@ -6425,6 +6425,24 @@
     "zh_CN": "剩余下载次数：$1 / $2。",
     "zh_TW": "剩餘下載次數：$1 / $2。"
   },
+  "options_opensubtitles_newat": {
+    "en": "New ones at $1.",
+    "de": "Neue ab $1.",
+    "es": "Nuevas a las $1.",
+    "fr": "Nouveaux à $1.",
+    "id": "Yang baru pukul $1.",
+    "it": "Nuovi alle $1.",
+    "ja": "$1 に回復します。",
+    "ko": "$1에 다시 채워집니다.",
+    "ms": "Yang baharu pada $1.",
+    "nl": "Nieuwe om $1.",
+    "pl": "Nowe o $1.",
+    "pt_BR": "Novos às $1.",
+    "ru": "Новые в $1.",
+    "tr": "Yenilenme: $1.",
+    "zh_CN": "$1 恢复。",
+    "zh_TW": "$1 恢復。"
+  },
   "options_opensubtitles_wrong": {
     "en": "opensubtitles.com did not accept this username and password. An account made on opensubtitles.org may not exist there: try signing in on www.opensubtitles.com, and register there if that fails.",
     "de": "opensubtitles.com hat diesen Benutzernamen und dieses Passwort nicht akzeptiert. Ein Konto, das auf opensubtitles.org erstellt wurde, existiert dort möglicherweise nicht: Versuche dich auf www.opensubtitles.com anzumelden, und registriere dich dort, wenn das fehlschlägt.",

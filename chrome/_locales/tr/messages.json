@@ -1070,6 +1070,9 @@
     "options_opensubtitles_left": {
         "message": "Kalan indirme: $1 / $2"
     },
+    "options_opensubtitles_newat": {
+        "message": "Yenilenme: $1."
+    },
     "options_opensubtitles_wrong": {
         "message": "opensubtitles.com bu kullanıcı adını ve parolayı kabul etmedi. opensubtitles.org üzerinde oluşturulan bir hesap orada mevcut olmayabilir: www.opensubtitles.com üzerinde oturum açmayı deneyin ve bu işe yaramazsa orada kaydolun."
     },

@@ -1070,6 +1070,9 @@
     "options_opensubtitles_left": {
         "message": "Verbleibende Downloads: $1 von $2."
     },
+    "options_opensubtitles_newat": {
+        "message": "Neue ab $1."
+    },
     "options_opensubtitles_wrong": {
         "message": "opensubtitles.com hat diesen Benutzernamen und dieses Passwort nicht akzeptiert. Ein Konto, das auf opensubtitles.org erstellt wurde, existiert dort möglicherweise nicht: Versuche dich auf www.opensubtitles.com anzumelden, und registriere dich dort, wenn das fehlschlägt."
     },
