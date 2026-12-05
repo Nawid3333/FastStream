@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "音量は $1% です。矢印キーで調整、ミュートを切り替えるにはエンターキーを使用します。"
     },
+    "player_volume": {
+        "message": "音量"
+    },
+    "player_volume_muted": {
+        "message": "ミュート中"
+    },
     "player_mute_label": {
         "message": "オーディオを消音"
     },
@@ -360,7 +366,7 @@
         "message": "信頼できるアップローダーから"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles は字幕のダウンロードを制限します! ダウンロードの残り回数がありません! クォータは、 $1 でリセットされます。"
+        "message": "OpenSubtitles のダウンロード回数が残っていません。$1 後にリセットされます。"
     },
     "player_opensubtitles_askopen": {
         "message": "OpenSubtitles の Web サイトを開いて字幕ファイルを手動でダウンロードしますか?"
@@ -438,7 +444,7 @@
         "message": "字幕トラックを読み込みました!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "字幕トラックの読み込みに失敗しました!"
+        "message": "字幕の読み込みに失敗しました"
     },
     "player_subtitles_nocues": {
         "message": "このファイルには字幕が見つかりませんでした。"
@@ -630,7 +636,7 @@
         "message": "スクリーンショットを保存しました!"
     },
     "player_screenshot_fail": {
-        "message": "スクリーンショットの撮影に失敗しました!"
+        "message": "スクリーンショットの撮影に失敗しました"
     },
     "player_savevideo_inprogress_alert": {
         "message": "すでに保存中です!"
@@ -639,7 +645,10 @@
         "message": "この動画は保存に対応していません!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "動画のダウンロードが完了していません! 本当に保存をしますか?"
+        "message": "動画はまだすべてダウンロードされていません。ダウンロード済みの部分を保存しますか？"
+    },
+    "player_savevideo_partial_confirm_button": {
+        "message": "保存"
     },
     "player_savevideo_incognito_confirm": {
         "message": "プライベートウィンドウでは、動画はディスクではなくメモリ（RAM）に保存されます。お使いのコンピューターには、動画全体を保存するのに十分なメモリがない可能性があります。\n続行しますか？"
@@ -657,10 +666,13 @@
         "message": "$1% を保存中"
     },
     "player_savevideo_fail": {
-        "message": "動画の保存に失敗しました!"
+        "message": "動画の保存に失敗しました"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "動画の保存に失敗しました!\n代わりに、ダウンロード済みの部分を FastStream アーカイブとして保存しますか？\n- アーカイブファイルをプレーヤーにドロップすると、再度再生できます"
+        "message": "動画の保存に失敗しました。代わりに FastStream アーカイブとして保存しますか？（再生するには、アーカイブをプレーヤーにドロップします。）"
+    },
+    "player_savevideo_archive_button": {
+        "message": "アーカイブを保存"
     },
     "player_savevideo_complete": {
         "message": "保存が完了しました!"
@@ -684,7 +696,7 @@
         "message": "アーカイブを保存しました!"
     },
     "player_archiver_fail": {
-        "message": "アーカイブの保存に失敗しました!"
+        "message": "アーカイブの保存に失敗しました"
     },
     "player_quality_current": {
         "message": "(現在)"
@@ -818,6 +830,12 @@
     "options_search_matched": {
         "message": "$1 / $2 件が一致"
     },
+    "options_search_count": {
+        "message": "一致する設定: $1 件"
+    },
+    "options_search_none": {
+        "message": "「$1」に一致する設定はありません。"
+    },
     "options_update_header": {
         "message": "アップデートが利用可能です!"
     },
@@ -831,7 +849,7 @@
         "message": "このアップデートを無視"
     },
     "options_reset_search": {
-        "message": "リセット"
+        "message": "クリア"
     },
     "options_video_header": {
         "message": "動画のオプション"
@@ -856,6 +874,9 @@
     },
     "options_section_reset": {
         "message": "このセクションをリセット"
+    },
+    "options_reset_undo": {
+        "message": "リセットを元に戻す"
     },
     "options_changed": {
         "message": "デフォルトから変更済み"
@@ -1260,7 +1281,7 @@
         "message": "デフォルトにリセット"
     },
     "options_keybinds_press": {
-        "message": "キーを押してください。設定しない場合は Esc キーを押してください。"
+        "message": "キーを押してください（Esc: キャンセル、Backspace: なし）"
     },
     "options_keybinds_none": {
         "message": "なし"

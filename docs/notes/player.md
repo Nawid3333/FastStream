@@ -2505,6 +2505,13 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   before outlives an update in its tab, and would have held that tab against the saved setting. The countdown's length stays on the options page;
   MPV autoplay keeps its own checkbox, its only switch without mpv-config's button.
   `interfaceControllerAudit.test.mjs`, `player-controls.e2e.mjs`.
+- **Short texts** (the owner, 2026-12-05: "faster to read and to understand"). A UI review rewrote the
+  errors and confirms into sentences that also said how to recover; he chose, one by one, the
+  short form: what failed, without the "!" ("Failed to save video", "Failed to load subtitles",
+  "No OpenSubtitles downloads left. Resets in $1."). A confirm whose "Yes" was vague names its
+  action on the button (`AlertPolyfill.confirm`'s third argument): "Save", "Save archive". No
+  hint names a subtitle format: the player reads SubRip, WebVTT and TTML/DFXP (and YouTube's
+  XML), not ASS files (only ASS tags inside SubRip cues).
 
 ## Utils, options, enums, dash2mp4: reasons behind the code
 

@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "Il volume è al $1%. Usa i tasti freccia per regolarlo, Invio per attivare/disattivare l'audio."
     },
+    "player_volume": {
+        "message": "Volume"
+    },
+    "player_volume_muted": {
+        "message": "Audio disattivato"
+    },
     "player_mute_label": {
         "message": "Disattiva l'audio"
     },
@@ -360,7 +366,7 @@
         "message": "Da un uploader affidabile"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles limita i download dei sottotitoli! Non hai più download rimasti! La tua quota si azzera tra $1"
+        "message": "Download di OpenSubtitles esauriti. Si ripristinano tra $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Vuoi aprire il sito web di OpenSubtitles per scaricare manualmente il file dei sottotitoli?"
@@ -438,7 +444,7 @@
         "message": "Traccia dei sottotitoli caricata!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Caricamento della traccia dei sottotitoli non riuscito!"
+        "message": "Caricamento dei sottotitoli non riuscito"
     },
     "player_subtitles_nocues": {
         "message": "Nessun sottotitolo trovato in questo file."
@@ -630,7 +636,7 @@
         "message": "Screenshot salvato!"
     },
     "player_screenshot_fail": {
-        "message": "Acquisizione dello screenshot fallita!"
+        "message": "Acquisizione dello screenshot fallita"
     },
     "player_savevideo_inprogress_alert": {
         "message": "Il salvataggio è già in corso!"
@@ -639,7 +645,10 @@
         "message": "Il salvataggio non è supportato per questo video!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Il video non è ancora stato scaricato! Vuoi davvero salvarlo?"
+        "message": "Il video non è ancora scaricato del tutto. Salvare quello che c'è?"
+    },
+    "player_savevideo_partial_confirm_button": {
+        "message": "Salva"
     },
     "player_savevideo_incognito_confirm": {
         "message": "Una finestra privata mantiene il video in memoria (RAM), non sul disco rigido. Il tuo computer potrebbe non avere abbastanza memoria per salvare l'intero video!\nVuoi continuare?"
@@ -657,10 +666,13 @@
         "message": "Salvataggio $1%"
     },
     "player_savevideo_fail": {
-        "message": "Salvataggio del video fallito!"
+        "message": "Salvataggio del video fallito"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Impossibile salvare il video!\nVuoi salvare invece ciò che è stato scaricato come archivio FastStream?\n- Trascina un file di archivio sul lettore per riprodurlo di nuovo"
+        "message": "Salvataggio del video fallito. Salvarlo invece come archivio FastStream? (Trascina l'archivio sul lettore per riprodurlo.)"
+    },
+    "player_savevideo_archive_button": {
+        "message": "Salva archivio"
     },
     "player_savevideo_complete": {
         "message": "Salvataggio completato!"
@@ -684,7 +696,7 @@
         "message": "Archivio salvato!"
     },
     "player_archiver_fail": {
-        "message": "Salvataggio dell'archivio fallito!"
+        "message": "Salvataggio dell'archivio fallito"
     },
     "player_quality_current": {
         "message": "(attuale)"
@@ -818,6 +830,12 @@
     "options_search_matched": {
         "message": "$1 / $2 corrispondenze"
     },
+    "options_search_count": {
+        "message": "Impostazioni corrispondenti: $1"
+    },
+    "options_search_none": {
+        "message": "Nessuna impostazione corrisponde a «$1»."
+    },
     "options_update_header": {
         "message": "È Disponibile un Aggiornamento!"
     },
@@ -831,7 +849,7 @@
         "message": "Ignora questo aggiornamento"
     },
     "options_reset_search": {
-        "message": "Reset"
+        "message": "Cancella"
     },
     "options_video_header": {
         "message": "Opzioni Video"
@@ -856,6 +874,9 @@
     },
     "options_section_reset": {
         "message": "Ripristina questa sezione"
+    },
+    "options_reset_undo": {
+        "message": "Annulla il ripristino"
     },
     "options_changed": {
         "message": "Modificato rispetto al valore predefinito"
@@ -1260,7 +1281,7 @@
         "message": "Ripristina Impostazioni Predefinite"
     },
     "options_keybinds_press": {
-        "message": "Premi un tasto, o Esc per disattivare"
+        "message": "Premi un tasto (Esc: annulla, Backspace: nessuno)"
     },
     "options_keybinds_none": {
         "message": "Nessuno"

@@ -231,13 +231,14 @@ export class AlertPolyfill {
   /**
    * @param {string} message
    * @param {string} [icon]
+   * @param {string} [confirmText] - The confirm button's label: the action it takes, else "Yes".
    * @return {Promise<boolean>}
    */
-  static async confirm(message, icon = undefined) {
+  static async confirm(message, icon = undefined, confirmText = Localize.getMessage('yes')) {
     return (await openDialog({
       icon,
       text: message,
-      confirmText: Localize.getMessage('yes'),
+      confirmText,
       cancelText: Localize.getMessage('cancel'),
     })).isConfirmed;
   }

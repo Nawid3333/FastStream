@@ -9,6 +9,8 @@
 // - What the page saves carries the layout version, so options that were migrated are not
 //   migrated again over a choice made afterwards.
 // - Options saved before the layout changed are shown migrated.
+// - A keyboard user records a key: Enter or Space starts recording and is not bound itself,
+//   Escape cancels, Backspace clears, and a modifier alone waits for the rest of the combination.
 
 import {browser, expect} from '@wdio/globals';
 
@@ -25,14 +27,19 @@ async function openOptions() {
       {timeout: 30000, timeoutMsg: 'the keybind list never rendered'});
 }
 
-// Presses a key in a row's box the way the page listens for it: a keydown on the box.
-// key: what the layout types, when it is not the US one (a German Z is KeyY, key 'z').
-const assignKey = (action, code, {shift, key: typed} = {}) => browser.execute((selector, code, shift, typed) => {
+// Keydowns on a row's box, the way the page listens for them. Each press: [code, key, {shift}].
+const press = (action, ...presses) => browser.execute((selector, presses) => {
   const box = document.querySelector(`${selector} .keybind-input`);
-  const key = typed || (code.startsWith('Digit') ? code.slice(5) : code.slice(3).toLowerCase());
   box.focus();
-  box.dispatchEvent(new KeyboardEvent('keydown', {code, key, shiftKey: shift, bubbles: true, cancelable: true}));
-}, row(action), code, !!shift, typed || '');
+  for (const [code, key, shiftKey] of presses) {
+    box.dispatchEvent(new KeyboardEvent('keydown', {code, key, shiftKey, bubbles: true, cancelable: true}));
+  }
+}, row(action), presses.map(([code, key, {shift} = {}]) => [code, key, !!shift]));
+
+// Records a key in a row's box: Enter starts recording, then the key.
+// key: what the layout types, when it is not the US one (a German Z is KeyY, key 'z').
+const assignKey = (action, code, {shift, key: typed} = {}) => press(action, ['Enter', 'Enter'],
+    [code, typed || (code.startsWith('Digit') ? code.slice(5) : code.slice(3).toLowerCase()), {shift}]);
 
 const rowState = (action) => browser.execute((selector) => {
   const container = document.querySelector(selector);
@@ -143,17 +150,32 @@ describe('Keybinding menu', function() {
     expect((await rowState('SpeedPreset3')).warning).toBe('');
   });
 
-  it('clears the mark when one of the two is unbound with Escape', async function() {
+  it('clears the mark when one of the two is unbound with Backspace', async function() {
     await assignKey('Mute', 'KeyQ');
-    await browser.execute((selector) => {
-      const box = document.querySelector(`${selector} .keybind-input`);
-      box.dispatchEvent(new KeyboardEvent('keydown', {code: 'Escape', key: 'Escape', bubbles: true, cancelable: true}));
-    }, row('Mute'));
+    await press('Mute', ['Backspace', 'Backspace']);
 
     expect((await rowState('Mute')).key).toBe('None');
     expect((await rowState('Mute')).shown).toBe('None');
     expect(await conflictCount()).toBe(0);
     await waitForSaved((saved) => saved.keybinds.Mute === 'None');
+  });
+
+  it('records from the keyboard: Enter and Space start, Escape cancels, a modifier alone waits', async function() {
+    await press('Mute', ['KeyQ', 'q']);
+    expect((await rowState('Mute')).key).toBe('KeyM');
+
+    await press('Mute', ['Enter', 'Enter']);
+    expect((await rowState('Mute')).key).toBe('KeyM');
+    expect((await rowState('Mute')).shown).toBe('Press a key (Esc: cancel, Backspace: none)');
+    await press('Mute', ['Escape', 'Escape']);
+    expect((await rowState('Mute')).key).toBe('KeyM');
+    expect((await rowState('Mute')).shown).toBe('M');
+
+    await press('Mute', ['Space', ' '], ['ShiftLeft', 'Shift', {shift: true}], ['Backspace', 'Backspace', {shift: true}]);
+    expect((await rowState('Mute')).key).toBe('Shift+Backspace');
+    await press('Mute', ['Space', ' '], ['Enter', 'Enter']);
+    expect((await rowState('Mute')).key).toBe('Enter');
+    await waitForSaved((saved) => saved.keybinds.Mute === 'Enter');
   });
 
   it('treats Shift+<key> as a different key from <key>', async function() {

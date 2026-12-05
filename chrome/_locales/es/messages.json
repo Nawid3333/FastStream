@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "El volumen es $1%. Usa las teclas de flecha para ajustar, enter para silenciar."
     },
+    "player_volume": {
+        "message": "Volumen"
+    },
+    "player_volume_muted": {
+        "message": "Silenciado"
+    },
     "player_mute_label": {
         "message": "Silenciar el audio"
     },
@@ -360,7 +366,7 @@
         "message": "De un usuario de confianza"
     },
     "player_opensubtitles_quota": {
-        "message": "¡OpenSubtitles limita las descargas de subtítulos! ¡No te quedan más descargas! Tu cuota se restablece en $1"
+        "message": "No quedan descargas de OpenSubtitles. Se restablecen en $1."
     },
     "player_opensubtitles_askopen": {
         "message": "¿Le gustaría abrir el sitio web de OpenSubtitles para descargar el archivo de subtítulos manualmente?"
@@ -438,7 +444,7 @@
         "message": "¡Pista de subtítulos cargada!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "¡Error al cargar la pista de subtítulos!"
+        "message": "Error al cargar los subtítulos"
     },
     "player_subtitles_nocues": {
         "message": "No se encontraron subtítulos en este archivo."
@@ -630,7 +636,7 @@
         "message": "¡Captura de pantalla guardada!"
     },
     "player_screenshot_fail": {
-        "message": "¡Error al tomar la captura de pantalla!"
+        "message": "Error al tomar la captura de pantalla"
     },
     "player_savevideo_inprogress_alert": {
         "message": "¡Ya se está guardando!"
@@ -639,7 +645,10 @@
         "message": "¡No se admite guardar este video!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "¡El video aún no ha terminado de descargarse! ¿Estás seguro de que quieres guardarlo?"
+        "message": "El video aún no se ha descargado por completo. ¿Guardar lo que hay?"
+    },
+    "player_savevideo_partial_confirm_button": {
+        "message": "Guardar"
     },
     "player_savevideo_incognito_confirm": {
         "message": "Una ventana privada guarda el video en la memoria (RAM), no en el disco. ¡Es posible que tu equipo no tenga suficiente memoria para guardar todo el video!\n¿Quieres continuar?"
@@ -657,10 +666,13 @@
         "message": "Guardando $1%"
     },
     "player_savevideo_fail": {
-        "message": "¡Error al guardar el video!"
+        "message": "Error al guardar el video"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "¡No se pudo guardar el video!\n¿Quieres guardar lo que se descargó como un archivo de FastStream en su lugar?\n- Arrastra un archivo de FastStream al reproductor para reproducirlo de nuevo"
+        "message": "Error al guardar el video. ¿Guardarlo como archivo de FastStream? (Arrastra el archivo al reproductor para reproducirlo.)"
+    },
+    "player_savevideo_archive_button": {
+        "message": "Guardar archivo de FastStream"
     },
     "player_savevideo_complete": {
         "message": "¡Guardado completo!"
@@ -684,7 +696,7 @@
         "message": "¡Archivo guardado!"
     },
     "player_archiver_fail": {
-        "message": "¡Error al guardar el archivo!"
+        "message": "Error al guardar el archivo"
     },
     "player_quality_current": {
         "message": "(actual)"
@@ -818,6 +830,12 @@
     "options_search_matched": {
         "message": "$1 / $2 coincidencias"
     },
+    "options_search_count": {
+        "message": "Ajustes que coinciden: $1"
+    },
+    "options_search_none": {
+        "message": "Ningún ajuste coincide con «$1»."
+    },
     "options_update_header": {
         "message": "¡Hay una actualización disponible!"
     },
@@ -831,7 +849,7 @@
         "message": "Ignorar esta actualización"
     },
     "options_reset_search": {
-        "message": "Reiniciar"
+        "message": "Borrar"
     },
     "options_video_header": {
         "message": "Opciones de video"
@@ -856,6 +874,9 @@
     },
     "options_section_reset": {
         "message": "Restablecer esta sección"
+    },
+    "options_reset_undo": {
+        "message": "Deshacer el restablecimiento"
     },
     "options_changed": {
         "message": "Cambiado respecto al predeterminado"
@@ -1260,7 +1281,7 @@
         "message": "Restablecer a los valores predeterminados"
     },
     "options_keybinds_press": {
-        "message": "Pulsa una tecla, o Escape para quitar la asignación"
+        "message": "Pulsa una tecla (Esc: cancelar, Retroceso: ninguno)"
     },
     "options_keybinds_none": {
         "message": "Ninguno"

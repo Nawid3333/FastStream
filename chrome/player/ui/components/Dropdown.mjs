@@ -35,13 +35,10 @@ export function createDropdown(defaultChoice, title, items, call, editableCallba
       div.dataset.val = name;
       div.textContent = items[name];
       div.role = 'option';
-
-      if (defaultChoice === name) {
-        div.style.backgroundColor = 'var(--popwindow-dropdown-item-selected-background-color)';
-      }
       itemListElement.appendChild(div);
     }
   }
+  markChosen(itemListElement, defaultChoice);
   container.appendChild(itemListElement);
   setupDropdown(itemListElement, text, container, call, title);
 
@@ -71,6 +68,19 @@ export function createDropdown(defaultChoice, title, items, call, editableCallba
     });
   }
   return container;
+}
+
+/**
+ * Marks the chosen item, for the eye and for a screen reader.
+ * @param {HTMLElement} itemListElement - The list of items, each a div with its key as data-val.
+ * @param {string|undefined} value - The chosen item's key.
+ */
+function markChosen(itemListElement, value) {
+  for (const item of /** @type {HTMLCollectionOf<HTMLElement>} */ (itemListElement.children)) {
+    const chosen = item.dataset.val === value;
+    item.style.backgroundColor = chosen ? 'var(--popwindow-dropdown-item-selected-background-color)' : '';
+    item.ariaSelected = String(chosen);
+  }
 }
 
 /**
@@ -118,12 +128,11 @@ function setupDropdown(itemListElement, text, container, call, title) {
     for (let j = 0; j < itemListElement.children.length; j++) {
       const element = /** @type {HTMLElement} */ (itemListElement.children[j]);
       if (element.dataset.val === container.dataset.val) {
-        element.style.backgroundColor = '';
         const newIndex = (j + indexAmount + itemListElement.children.length) % itemListElement.children.length;
         const nextElement = /** @type {HTMLElement} */ (itemListElement.children[newIndex]);
-        nextElement.style.backgroundColor = 'var(--popwindow-dropdown-item-selected-background-color)';
         main.textContent = nextElement.textContent;
         container.dataset.val = nextElement.dataset.val;
+        markChosen(itemListElement, container.dataset.val);
         // As a click on an item does, or a screen reader keeps the old value.
         container.ariaLabel = title + ': ' + nextElement.textContent;
         if (call) call(/** @type {string} */ (container.dataset.val), /** @type {string} */ (element.dataset.val));
@@ -161,14 +170,7 @@ function setupDropdown(itemListElement, text, container, call, title) {
         main.textContent = el.textContent;
         const prevValue = container.dataset.val;
         container.dataset.val = el.dataset.val;
-
-        for (let j = 0; j < itemListElement.children.length; j++) {
-          if (j === i) {
-            /** @type {HTMLElement} */ (itemListElement.children[j]).style.backgroundColor = 'var(--popwindow-dropdown-item-selected-background-color)';
-          } else {
-            /** @type {HTMLElement} */ (itemListElement.children[j]).style.backgroundColor = '';
-          }
-        }
+        markChosen(itemListElement, container.dataset.val);
         e.stopPropagation();
         container.ariaLabel = title + ': ' + el.textContent;
         if (call) call(/** @type {string} */ (container.dataset.val), /** @type {string} */ (prevValue));

@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "Volume is $1%. Use arrow keys to adjust, enter to toggle mute."
     },
+    "player_volume": {
+        "message": "Volume"
+    },
+    "player_volume_muted": {
+        "message": "Muted"
+    },
     "player_mute_label": {
         "message": "Mute audio"
     },
@@ -360,7 +366,7 @@
         "message": "From a trusted uploader"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles limits subtitle downloads! You have no more downloads left! Your quota resets in $1"
+        "message": "No OpenSubtitles downloads left. Resets in $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Would you like to open the OpenSubtitles website to download the subtitle file manually?"
@@ -438,7 +444,7 @@
         "message": "Subtitle track loaded!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Failed to load subtitle track!"
+        "message": "Failed to load subtitles"
     },
     "player_subtitles_nocues": {
         "message": "No subtitles found in this file."
@@ -630,7 +636,7 @@
         "message": "Screenshot saved!"
     },
     "player_screenshot_fail": {
-        "message": "Failed to take screenshot!"
+        "message": "Failed to take screenshot"
     },
     "player_savevideo_inprogress_alert": {
         "message": "A save is already in progress!"
@@ -639,7 +645,10 @@
         "message": "Saving is not supported for this video!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Video has not finished downloading yet! Are you sure you want to save it?"
+        "message": "The video is not fully downloaded yet. Save what is there?"
+    },
+    "player_savevideo_partial_confirm_button": {
+        "message": "Save"
     },
     "player_savevideo_incognito_confirm": {
         "message": "A private window keeps the video in memory (RAM), not on disk. Your computer may not have enough memory to save the whole video!\nDo you want to continue?"
@@ -657,10 +666,13 @@
         "message": "Saving $1%"
     },
     "player_savevideo_fail": {
-        "message": "Failed to save video!"
+        "message": "Failed to save video"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Failed to save the video!\nWould you like to save what was downloaded as a FastStream archive instead?\n- Drop an archive file on the player to play it again"
+        "message": "Failed to save video. Save it as a FastStream archive instead? (Drop the archive on the player to play it.)"
+    },
+    "player_savevideo_archive_button": {
+        "message": "Save archive"
     },
     "player_savevideo_complete": {
         "message": "Save complete!"
@@ -684,7 +696,7 @@
         "message": "Archive saved!"
     },
     "player_archiver_fail": {
-        "message": "Failed to save archive!"
+        "message": "Failed to save archive"
     },
     "player_quality_current": {
         "message": "(current)"
@@ -818,6 +830,12 @@
     "options_search_matched": {
         "message": "$1 / $2 matched"
     },
+    "options_search_count": {
+        "message": "Matching settings: $1"
+    },
+    "options_search_none": {
+        "message": "No settings match “$1”."
+    },
     "options_update_header": {
         "message": "An Update is Available!"
     },
@@ -831,7 +849,7 @@
         "message": "Ignore this update"
     },
     "options_reset_search": {
-        "message": "Reset"
+        "message": "Clear"
     },
     "options_video_header": {
         "message": "Video Options"
@@ -856,6 +874,9 @@
     },
     "options_section_reset": {
         "message": "Reset this section"
+    },
+    "options_reset_undo": {
+        "message": "Undo reset"
     },
     "options_changed": {
         "message": "Changed from the default"
@@ -1260,7 +1281,7 @@
         "message": "Reset to Defaults"
     },
     "options_keybinds_press": {
-        "message": "Press a key, or Escape for none"
+        "message": "Press a key (Esc: cancel, Backspace: none)"
     },
     "options_keybinds_none": {
         "message": "None"

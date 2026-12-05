@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "볼륨 $1%. 화살표 키로 조절하고 Enter로 음소거 전환."
     },
+    "player_volume": {
+        "message": "볼륨"
+    },
+    "player_volume_muted": {
+        "message": "음소거됨"
+    },
     "player_mute_label": {
         "message": "음소거"
     },
@@ -360,7 +366,7 @@
         "message": "신뢰할 수 있는 업로더가 업로드함"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles는 자막 다운로드에 제한을 둡니다! 더 이상 다운로드할 수 없습니다! 할당량은 $1 후에 초기화됩니다"
+        "message": "남은 OpenSubtitles 다운로드가 없습니다. $1 후 초기화됩니다."
     },
     "player_opensubtitles_askopen": {
         "message": "자막 파일을 수동으로 다운로드하려면 OpenSubtitles 웹사이트를 열겠습니까?"
@@ -438,7 +444,7 @@
         "message": "자막 트랙이 로드되었습니다!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "자막 트랙을 로드하지 못했습니다!"
+        "message": "자막을 로드하지 못했습니다"
     },
     "player_subtitles_nocues": {
         "message": "이 파일에서 자막을 찾을 수 없습니다."
@@ -630,7 +636,7 @@
         "message": "스크린샷 저장 완료!"
     },
     "player_screenshot_fail": {
-        "message": "스크린샷 저장 실패!"
+        "message": "스크린샷 저장 실패"
     },
     "player_savevideo_inprogress_alert": {
         "message": "이미 저장 중입니다!"
@@ -639,7 +645,10 @@
         "message": "이 비디오는 저장을 지원하지 않습니다!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "비디오 다운로드가 아직 완료되지 않았습니다! 그래도 저장하시겠습니까?"
+        "message": "비디오가 아직 모두 다운로드되지 않았습니다. 받은 부분을 저장할까요?"
+    },
+    "player_savevideo_partial_confirm_button": {
+        "message": "저장"
     },
     "player_savevideo_incognito_confirm": {
         "message": "시크릿 창에서는 비디오가 디스크가 아닌 메모리(RAM)에 유지됩니다. 컴퓨터에 전체 비디오를 저장할 충분한 메모리가 없을 수 있습니다!\n계속 진행하시겠습니까?"
@@ -657,10 +666,13 @@
         "message": "$1% 저장 중"
     },
     "player_savevideo_fail": {
-        "message": "비디오 저장 실패!"
+        "message": "비디오 저장 실패"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "비디오 저장에 실패했습니다!\n대신 다운로드된 내용을 FastStream 아카이브로 저장하시겠습니까?\n- 아카이브 파일을 플레이어에 끌어다 놓으면 다시 재생할 수 있습니다"
+        "message": "비디오 저장 실패. 대신 FastStream 아카이브로 저장할까요? (재생하려면 아카이브를 플레이어에 끌어다 놓으세요.)"
+    },
+    "player_savevideo_archive_button": {
+        "message": "아카이브 저장"
     },
     "player_savevideo_complete": {
         "message": "저장 완료!"
@@ -684,7 +696,7 @@
         "message": "아카이브가 저장되었습니다!"
     },
     "player_archiver_fail": {
-        "message": "아카이브 저장 실패!"
+        "message": "아카이브 저장 실패"
     },
     "player_quality_current": {
         "message": "(현재)"
@@ -818,6 +830,12 @@
     "options_search_matched": {
         "message": "$1 / $2개 일치"
     },
+    "options_search_count": {
+        "message": "일치하는 설정: $1개"
+    },
+    "options_search_none": {
+        "message": "“$1”와(과) 일치하는 설정이 없습니다."
+    },
     "options_update_header": {
         "message": "업데이트가 있습니다!"
     },
@@ -831,7 +849,7 @@
         "message": "이 업데이트 무시"
     },
     "options_reset_search": {
-        "message": "초기화"
+        "message": "지우기"
     },
     "options_video_header": {
         "message": "비디오 옵션"
@@ -856,6 +874,9 @@
     },
     "options_section_reset": {
         "message": "이 섹션 초기화"
+    },
+    "options_reset_undo": {
+        "message": "초기화 취소"
     },
     "options_changed": {
         "message": "기본값에서 변경됨"
@@ -1260,7 +1281,7 @@
         "message": "기본값으로 재설정"
     },
     "options_keybinds_press": {
-        "message": "키를 누르세요. 없음으로 하려면 Esc"
+        "message": "키를 누르세요 (Esc: 취소, Backspace: 없음)"
     },
     "options_keybinds_none": {
         "message": "없음"

@@ -94,6 +94,7 @@ describe('keybinds saved by an earlier version, in chrome.storage', function() {
     await browser.execute(() => {
       const box = document.querySelector('.keybind-container[data-keybind="SeekPercent50"] .keybind-input');
       box.focus();
+      box.dispatchEvent(new KeyboardEvent('keydown', {code: 'Enter', key: 'Enter', bubbles: true, cancelable: true}));
       box.dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyU', key: 'u', bubbles: true, cancelable: true}));
     });
     await browser.waitUntil(async () => (await getStored())?.keybinds?.SeekPercent50 === 'KeyU',

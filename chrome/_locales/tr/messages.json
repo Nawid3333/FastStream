@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "Ses seviyesi $1%. Ayarlamak için ok tuşlarını, sessize almak/açmak için Enter tuşunu kullanın."
     },
+    "player_volume": {
+        "message": "Ses seviyesi"
+    },
+    "player_volume_muted": {
+        "message": "Sessiz"
+    },
     "player_mute_label": {
         "message": "Sesi kapat"
     },
@@ -360,7 +366,7 @@
         "message": "Güvenilir bir yükleyiciden"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles altyazı indirme sınırı uyguluyor! Artık indirme hakkınız kalmadı! Kotanız $1 içinde sıfırlanacak"
+        "message": "OpenSubtitles indirme hakkı kalmadı. $1 içinde yenilenir."
     },
     "player_opensubtitles_askopen": {
         "message": "Altyazı dosyasını manuel indirmek için OpenSubtitles web sitesini açmak ister misiniz?"
@@ -438,7 +444,7 @@
         "message": "Altyazı yüklendi!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Altyazı yüklenemedi!"
+        "message": "Altyazı yüklenemedi"
     },
     "player_subtitles_nocues": {
         "message": "Bu dosyada altyazı bulunamadı."
@@ -630,7 +636,7 @@
         "message": "Ekran görüntüsü kaydedildi!"
     },
     "player_screenshot_fail": {
-        "message": "Ekran görüntüsü alınamadı!"
+        "message": "Ekran görüntüsü alınamadı"
     },
     "player_savevideo_inprogress_alert": {
         "message": "Kaydetme zaten devam ediyor!"
@@ -639,7 +645,10 @@
         "message": "Bu video için kaydetme desteklenmiyor!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Video henüz tamamen indirilmedi! Yine de kaydetmek istediğinizden emin misiniz?"
+        "message": "Video henüz tamamen indirilmedi. Mevcut kısım kaydedilsin mi?"
+    },
+    "player_savevideo_partial_confirm_button": {
+        "message": "Kaydet"
     },
     "player_savevideo_incognito_confirm": {
         "message": "Gizli pencere, videoyu disk yerine bellekte (RAM) tutar. Bilgisayarınızda tüm videoyu kaydetmek için yeterli bellek olmayabilir!\nDevam etmek istiyor musunuz?"
@@ -657,10 +666,13 @@
         "message": "%$1 kaydediliyor"
     },
     "player_savevideo_fail": {
-        "message": "Video kaydedilemedi!"
+        "message": "Video kaydedilemedi"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Video kaydedilemedi!\nİndirilenleri bunun yerine FastStream arşivi olarak kaydetmek ister misiniz?\n- Yeniden oynatmak için arşiv dosyasını oynatıcıya sürükleyip bırakın"
+        "message": "Video kaydedilemedi. Bunun yerine FastStream arşivi olarak kaydedilsin mi? (Oynatmak için arşivi oynatıcıya sürükleyin.)"
+    },
+    "player_savevideo_archive_button": {
+        "message": "Arşivi kaydet"
     },
     "player_savevideo_complete": {
         "message": "Kaydetme tamamlandı!"
@@ -684,7 +696,7 @@
         "message": "Arşiv kaydedildi!"
     },
     "player_archiver_fail": {
-        "message": "Arşiv kaydedilemedi!"
+        "message": "Arşiv kaydedilemedi"
     },
     "player_quality_current": {
         "message": "(mevcut)"
@@ -818,6 +830,12 @@
     "options_search_matched": {
         "message": "$1 / $2 eşleşme"
     },
+    "options_search_count": {
+        "message": "Eşleşen ayarlar: $1"
+    },
+    "options_search_none": {
+        "message": "“$1” ile eşleşen ayar yok."
+    },
     "options_update_header": {
         "message": "Bir güncelleme mevcut!"
     },
@@ -831,7 +849,7 @@
         "message": "Bu güncellemeyi yok say"
     },
     "options_reset_search": {
-        "message": "Sıfırla"
+        "message": "Temizle"
     },
     "options_video_header": {
         "message": "Video Seçenekleri"
@@ -856,6 +874,9 @@
     },
     "options_section_reset": {
         "message": "Bu bölümü sıfırla"
+    },
+    "options_reset_undo": {
+        "message": "Sıfırlamayı geri al"
     },
     "options_changed": {
         "message": "Varsayılandan farklı"
@@ -1260,7 +1281,7 @@
         "message": "Varsayılara Sıfırla"
     },
     "options_keybinds_press": {
-        "message": "Bir tuşa basın ya da hiçbiri için Escape'e basın"
+        "message": "Bir tuşa basın (Esc: iptal, Backspace: yok)"
     },
     "options_keybinds_none": {
         "message": "Yok"

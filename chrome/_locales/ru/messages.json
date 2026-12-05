@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "Громкость $1%. Клавиши со стрелками - регулировка, Enter - включение/отключение звука."
     },
+    "player_volume": {
+        "message": "Громкость"
+    },
+    "player_volume_muted": {
+        "message": "Звук отключён"
+    },
     "player_mute_label": {
         "message": "Отключить звук"
     },
@@ -360,7 +366,7 @@
         "message": "От проверенного загрузчика"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles ограничивает загрузку субтитров! У вас не осталось загрузок! Ваша квота обнулится через $1"
+        "message": "Загрузки OpenSubtitles закончились. Лимит восстановится через $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Хотите открыть сайт OpenSubtitles, чтобы загрузить субтитры вручную?"
@@ -438,7 +444,7 @@
         "message": "Субтитры загружены!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Не удалось загрузить субтитры!"
+        "message": "Не удалось загрузить субтитры"
     },
     "player_subtitles_nocues": {
         "message": "В этом файле субтитры не найдены."
@@ -630,7 +636,7 @@
         "message": "Скриншот сохранён!"
     },
     "player_screenshot_fail": {
-        "message": "Не удалось сделать скриншот!"
+        "message": "Не удалось сделать скриншот"
     },
     "player_savevideo_inprogress_alert": {
         "message": "Уже сохраняю!"
@@ -639,7 +645,10 @@
         "message": "Сохранение этого видео не поддерживается!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Загрузка видео ещё не завершена! Вы уверены, что хотите сохранить его?"
+        "message": "Видео ещё не загружено полностью. Сохранить то, что есть?"
+    },
+    "player_savevideo_partial_confirm_button": {
+        "message": "Сохранить"
     },
     "player_savevideo_incognito_confirm": {
         "message": "В приватном окне видео хранится в памяти (ОЗУ), а не на диске. На вашем компьютере может не хватить памяти, чтобы сохранить видео целиком!\nВы хотите продолжить?"
@@ -657,10 +666,13 @@
         "message": "Сохранение $1%"
     },
     "player_savevideo_fail": {
-        "message": "Не удалось сохранить видео!"
+        "message": "Не удалось сохранить видео"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Не удалось сохранить видео!\nХотите вместо этого сохранить загруженное в архив FastStream?\n- Перетащите файл архива на плеер, чтобы снова его воспроизвести"
+        "message": "Не удалось сохранить видео. Сохранить его как архив FastStream? (Чтобы воспроизвести, перетащите архив на плеер.)"
+    },
+    "player_savevideo_archive_button": {
+        "message": "Сохранить архив"
     },
     "player_savevideo_complete": {
         "message": "Сохранение завершено!"
@@ -684,7 +696,7 @@
         "message": "Архив сохранён!"
     },
     "player_archiver_fail": {
-        "message": "Не удалось сохранить архив!"
+        "message": "Не удалось сохранить архив"
     },
     "player_quality_current": {
         "message": "(текущее)"
@@ -818,6 +830,12 @@
     "options_search_matched": {
         "message": "Совпадений: $1 / $2"
     },
+    "options_search_count": {
+        "message": "Подходящих настроек: $1"
+    },
+    "options_search_none": {
+        "message": "Нет настроек, подходящих под «$1»."
+    },
     "options_update_header": {
         "message": "Доступно обновление!"
     },
@@ -831,7 +849,7 @@
         "message": "Игнорировать это обновление"
     },
     "options_reset_search": {
-        "message": "Сбросить"
+        "message": "Очистить"
     },
     "options_video_header": {
         "message": "Параметры видео"
@@ -856,6 +874,9 @@
     },
     "options_section_reset": {
         "message": "Сбросить этот раздел"
+    },
+    "options_reset_undo": {
+        "message": "Отменить сброс"
     },
     "options_changed": {
         "message": "Отличается от значения по умолчанию"
@@ -1260,7 +1281,7 @@
         "message": "Восстановить по умолчанию"
     },
     "options_keybinds_press": {
-        "message": "Нажмите клавишу или Escape, чтобы сбросить"
+        "message": "Нажмите клавишу (Esc — отмена, Backspace — нет)"
     },
     "options_keybinds_none": {
         "message": "Нет"

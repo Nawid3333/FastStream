@@ -64,13 +64,13 @@ export class OptionsWindow {
   openUI() {
     this.loadFrame();
     InterfaceUtils.closeWindows();
-    DOMElements.optionsContainer.style.display = '';
+    InterfaceUtils.showWindow(DOMElements.optionsContainer);
 
     WebUtils.setLabels(DOMElements.settingsButton, Localize.getMessage('player_settings_close_label'));
   }
 
   closeUI() {
-    DOMElements.optionsContainer.style.display = 'none';
+    InterfaceUtils.hideWindow(DOMElements.optionsContainer);
 
     WebUtils.setLabels(DOMElements.settingsButton, Localize.getMessage('player_settings_open_label'));
   }

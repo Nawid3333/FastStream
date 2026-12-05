@@ -112,12 +112,11 @@ export class OpenSubtitlesSearch extends EventEmitter {
 
   openUI() {
     InterfaceUtils.closeWindows();
-    DOMElements.subuiContainer.style.display = '';
-    this.subui.search.focus();
+    InterfaceUtils.showWindow(DOMElements.subuiContainer, this.subui.search);
   }
 
   closeUI() {
-    DOMElements.subuiContainer.style.display = 'none';
+    InterfaceUtils.hideWindow(DOMElements.subuiContainer);
   }
 
   isOpen() {

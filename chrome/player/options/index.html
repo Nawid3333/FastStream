@@ -4,6 +4,7 @@
 <head>
     <title data-i18n="options_title"></title>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="options.css">
 </head>
 
@@ -20,6 +21,7 @@
             <button data-i18n="options_reset_search" id="resetsearch" class="resetsearch"></button>
         </div>
     </header>
+    <p id="searchstatus" class="search-status" role="status"></p>
 
     <div id="updatebox">
         <h1 style="margin-top: 0px" data-i18n="options_update_header"></h1>
@@ -41,7 +43,7 @@
         <section class="options-section" data-search-section="video">
             <div class="section-heading">
                 <h1 data-i18n="options_video_header"></h1>
-                <span class="section-count" aria-live="polite"></span>
+                <span class="section-count"></span>
                 <button type="button" class="section-reset" data-i18n="options_section_reset" hidden></button>
             </div>
             <p data-i18n="options_video_body"></p>
@@ -88,7 +90,7 @@
         <section class="options-section" data-search-section="playback">
             <div class="section-heading">
                 <h1 data-i18n="options_playback_header"></h1>
-                <span class="section-count" aria-live="polite"></span>
+                <span class="section-count"></span>
                 <button type="button" class="section-reset" data-i18n="options_section_reset" hidden></button>
             </div>
 
@@ -145,7 +147,7 @@
         <section class="options-section" data-search-section="storage">
             <div class="section-heading">
                 <h1 data-i18n="options_storage_header"></h1>
-                <span class="section-count" aria-live="polite"></span>
+                <span class="section-count"></span>
                 <button type="button" class="section-reset" data-i18n="options_section_reset" hidden></button>
             </div>
 
@@ -242,7 +244,7 @@
         <section class="options-section" data-search-section="subtitles">
             <div class="section-heading">
                 <h1 data-i18n="options_subtitles_header"></h1>
-                <span class="section-count" aria-live="polite"></span>
+                <span class="section-count"></span>
                 <button type="button" class="section-reset" data-i18n="options_section_reset" hidden></button>
             </div>
 
@@ -287,7 +289,7 @@
         <section class="options-section" data-search-section="mouse">
             <div class="section-heading">
                 <h1 data-i18n="options_mouse_header"></h1>
-                <span class="section-count" aria-live="polite"></span>
+                <span class="section-count"></span>
                 <button type="button" class="section-reset" data-i18n="options_section_reset" hidden></button>
             </div>
 
@@ -337,7 +339,7 @@
         <section class="options-section" data-search-section="opening">
             <div class="section-heading">
                 <h1 data-i18n="options_opening_header"></h1>
-                <span class="section-count" aria-live="polite"></span>
+                <span class="section-count"></span>
                 <button type="button" class="section-reset" data-i18n="options_section_reset" hidden></button>
             </div>
 
@@ -361,7 +363,7 @@
         <section class="options-section" data-search-section="keybinds">
             <div class="section-heading">
                 <h1 data-i18n="options_keybinds_header"></h1>
-                <span class="section-count" aria-live="polite"></span>
+                <span class="section-count"></span>
             </div>
             <p data-i18n="options_keybinds_body"></p>
             <button class="search-target-remove search-target-text" id="resetdefault"
@@ -383,7 +385,7 @@
         <section class="options-section" data-search-section="autourl">
             <div class="section-heading">
                 <h1 class="search-target-text" data-i18n="options_autourl_header"></h1>
-                <span class="section-count" aria-live="polite"></span>
+                <span class="section-count"></span>
             </div>
             <div class="search-target-remove">
                 <p data-i18n="options_autourl_body"></p>
@@ -405,7 +407,7 @@
         <section class="options-section" data-search-section="patterns">
             <div class="section-heading">
                 <h1 class="search-target-text" data-i18n="options_pattern_header"></h1>
-                <span class="section-count" aria-live="polite"></span>
+                <span class="section-count"></span>
             </div>
             <div class="search-target-remove">
                 <p>
@@ -420,7 +422,7 @@
         <section class="options-section" data-search-section="mpv" id="mpvsection">
             <div class="section-heading">
                 <h1 data-i18n="options_mpv_header"></h1>
-                <span class="section-count" aria-live="polite"></span>
+                <span class="section-count"></span>
             </div>
             <p data-i18n="options_mpv_body"></p>
             <p>
@@ -477,7 +479,7 @@
         <section class="options-section" data-search-section="export">
             <div class="section-heading">
                 <h1 class="search-target-text" data-i18n="options_export_header"></h1>
-                <span class="section-count" aria-live="polite"></span>
+                <span class="section-count"></span>
             </div>
 
             <div class="search-target-remove">
@@ -501,7 +503,7 @@
         <section class="options-section" data-search-section="help">
             <div class="section-heading">
                 <h1 class="search-target-text" data-i18n="options_help_header"></h1>
-                <span class="section-count" aria-live="polite"></span>
+                <span class="section-count"></span>
             </div>
 
             <div class="search-target-remove">

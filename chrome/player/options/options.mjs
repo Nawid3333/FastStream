@@ -29,12 +29,14 @@ import {StoredNow} from './StoredNow.mjs';
 import {StringUtils} from '../utils/StringUtils.mjs';
 import {ignoredPatternLines, ignoredUrlLines, showIgnoredLines} from './IgnoredLines.mjs';
 import {BufferKeepChoices, bufferKeepLabel, bufferKeepSeconds} from './BufferKeep.mjs';
+import {ResetUndo} from './ResetUndo.mjs';
 
 // Empty until loadOptions: the select menus below are built before it.
 let Options = /** @type {typeof DefaultOptions} */ ({});
 const playStreamURLs = /** @type {HTMLInputElement} */ (document.getElementById('playstreamurls'));
 const playMP4URLs = /** @type {HTMLInputElement} */ (document.getElementById('playmp4urls'));
 const keybindsList = /** @type {HTMLElement} */ (document.getElementById('keybindslist'));
+const ModifierKeys = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta']);
 const autoEnableURLSInput = /** @type {HTMLTextAreaElement} */ (document.getElementById('autoEnableURLs'));
 const mpvModeToggle = /** @type {HTMLInputElement} */ (document.getElementById('mpvModeSectionToggle'));
 const mpvAllowlistInput = /** @type {HTMLTextAreaElement} */ (document.getElementById('mpvAllowlist'));
@@ -63,6 +65,7 @@ const bufferKeep = /** @type {HTMLSelectElement} */ (document.getElementById('bu
 const storedNowBox = /** @type {HTMLElement} */ (document.getElementById('storednow'));
 const storedNowText = /** @type {HTMLElement} */ (document.getElementById('storednowtext'));
 const resetButtons = /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('.section-reset'));
+const resetUndo = new ResetUndo();
 const seekStepSize = /** @type {HTMLInputElement} */ (document.getElementById('seekstepsize'));
 const autoplayCountdown = /** @type {HTMLInputElement} */ (document.getElementById('autoplaycountdown'));
 const qualityMenu = /** @type {HTMLElement} */ (document.getElementById('quality'));
@@ -501,33 +504,53 @@ function createKeybindElement(keybind) {
   keybindInput.tabIndex = 0;
   keybindInput.title = keybindName;
   keybindInput.role = 'button';
+  let recording = false;
   const showKey = () => {
     keybindInput.dataset.key = Options.keybinds[keybind];
     keybindInput.textContent = keyDisplayName(Options.keybinds[keybind], Localize.getMessage('options_keybinds_none') || 'None');
   };
+  /** @param {boolean} on */
+  const record = (on) => {
+    recording = on;
+    keybindInput.classList.toggle('recording', on);
+    if (on) {
+      keybindInput.textContent = Localize.getMessage('options_keybinds_press');
+    } else {
+      showKey();
+    }
+  };
+  /** @param {string} key */
+  const setKey = (key) => {
+    Options.keybinds[keybind] = key;
+    record(false);
+    refreshKeybindConflicts();
+    optionChanged();
+  };
   showKey();
 
   keybindInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab') {
-      return;
+    if (e.key === 'Tab') return;
+    const plain = !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+    const clears = plain && (e.key === 'Backspace' || e.key === 'Delete');
+    if (!recording) {
+      if (plain && (e.key === 'Enter' || e.key === ' ')) {
+        record(true);
+      } else if (clears) {
+        setKey('None');
+      } else {
+        return;
+      }
+    } else if (e.repeat) {
+      // The Enter or Space that started recording, held.
     } else if (e.key === 'Escape') {
-      Options.keybinds[keybind] = 'None';
-      showKey();
-      refreshKeybindConflicts();
-      optionChanged();
-      keybindInput.blur();
-      return;
+      record(false);
+    } else if (clears) {
+      setKey('None');
+    } else if (!ModifierKeys.has(e.key) && (e.code || e.key === ' ')) {
+      setKey(WebUtils.getKeyString(e));
     }
     e.stopPropagation();
     e.preventDefault();
-    // A press with no key code names no key.
-    if (!e.code && e.key !== ' ') {
-      return;
-    }
-    Options.keybinds[keybind] = WebUtils.getKeyString(e);
-    showKey();
-    refreshKeybindConflicts();
-    optionChanged();
   });
 
   keybindInput.addEventListener('keyup', (e) => {
@@ -535,13 +558,8 @@ function createKeybindElement(keybind) {
     e.preventDefault();
   });
 
-  keybindInput.addEventListener('click', (e) => {
-    keybindInput.textContent = Localize.getMessage('options_keybinds_press');
-  });
-
-  keybindInput.addEventListener('blur', (e) => {
-    showKey();
-  });
+  keybindInput.addEventListener('click', () => record(true));
+  keybindInput.addEventListener('blur', () => record(false));
 
   containerElement.appendChild(keybindInput);
 
@@ -926,11 +944,17 @@ for (const button of resetButtons) {
     /** @type {Object<string, *>} */
     const defaults = DefaultOptions;
     const section = /** @type {HTMLElement} */ (button.closest('section'));
-    for (const row of /** @type {NodeListOf<HTMLElement>} */ (section.querySelectorAll('[data-keys]'))) {
-      for (const key of (row.dataset.keys || '').split(',')) options[key] = structuredClone(defaults[key]);
-    }
+    const keys = Array.from(/** @type {NodeListOf<HTMLElement>} */ (section.querySelectorAll('[data-keys]')),
+        (row) => (row.dataset.keys || '').split(',')).flat();
+    const before = Object.fromEntries(keys.map((key) => [key, structuredClone(options[key])]));
+    for (const key of keys) options[key] = structuredClone(defaults[key]);
     loadOptions(Options);
     optionChanged();
+    resetUndo.offer(button, () => {
+      Object.assign(Options, structuredClone(before));
+      loadOptions(Options);
+      optionChanged();
+    });
   });
 }
 
@@ -1053,16 +1077,23 @@ optionsResetButton.addEventListener('click', () => {
   resetSearch();
 });
 
-/** @type {HTMLElement} */ (document.getElementById('resetdefault')).addEventListener('click', () => {
-  Options.keybinds = structuredClone(DefaultKeybinds);
-  // The seek step is this section's too.
-  Options.seekStepSize = DefaultOptions.seekStepSize;
-  seekStepSize.value = /** @type {any} */ (Options.seekStepSize);
-  renderKeybinds();
-  optionChanged();
+const resetKeybinds = /** @type {HTMLElement} */ (document.getElementById('resetdefault'));
+resetKeybinds.addEventListener('click', () => {
+  const before = {keybinds: Options.keybinds, seekStepSize: Options.seekStepSize};
+  /** @param {{keybinds: typeof Options.keybinds, seekStepSize: number}} values */
+  const apply = (values) => {
+    Options.keybinds = structuredClone(values.keybinds);
+    // The seek step is this section's too.
+    Options.seekStepSize = values.seekStepSize;
+    seekStepSize.value = /** @type {any} */ (Options.seekStepSize);
+    renderKeybinds();
+    optionChanged();
+  };
+  apply({keybinds: DefaultKeybinds, seekStepSize: DefaultOptions.seekStepSize});
+  resetUndo.offer(resetKeybinds, () => apply(before));
 });
 
-WebUtils.setupTabIndex(/** @type {HTMLElement} */ (document.getElementById('resetdefault')));
+WebUtils.setupTabIndex(resetKeybinds);
 
 autoEnableURLSInput.addEventListener('change', (e) => {
   Options.autoEnableURLs = autoEnableURLSInput.value.split('\n').map((o)=>o.trim()).filter((o)=>o.length);
@@ -1178,6 +1209,7 @@ function optionChanged() {
   if (!optionsLoaded) {
     return;
   }
+  resetUndo.drop();
   OptionsStore.replace(Options);
   ownSave = OptionsStore.get();
   markChanged();
@@ -1192,6 +1224,7 @@ if (parent !== window) {
 
 OptionsStore.subscribe((options) => {
   if (options !== ownSave) {
+    resetUndo.drop();
     loadOptions(options);
   }
 });

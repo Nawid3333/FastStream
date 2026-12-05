@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "Lautstärke bei $1%. Nutze die Pfeiltasten zum Anpassen und Eingabe, um die Stummschaltung umzuschalten."
     },
+    "player_volume": {
+        "message": "Lautstärke"
+    },
+    "player_volume_muted": {
+        "message": "Stumm"
+    },
     "player_mute_label": {
         "message": "Audio stummschalten"
     },
@@ -360,7 +366,7 @@
         "message": "Von einem vertrauenswürdigen Uploader"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles begrenzt Untertitel-Downloads! Du hast keine Downloads mehr übrig! Dein Kontingent wird zurückgesetzt in $1"
+        "message": "Keine OpenSubtitles-Downloads mehr übrig. Wieder verfügbar in $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Möchtest du OpenSubtitles direkt öffnen, um die Untertitel manuell herunterzuladen?"
@@ -438,7 +444,7 @@
         "message": "Untertitel geladen!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Untertitel laden fehlgeschlagen!"
+        "message": "Untertitel laden fehlgeschlagen"
     },
     "player_subtitles_nocues": {
         "message": "Keine Untertitel in dieser Datei gefunden."
@@ -630,7 +636,7 @@
         "message": "Bildschirmaufnahme gespeichert!"
     },
     "player_screenshot_fail": {
-        "message": "Bildschirmaufnahme fehlgeschlagen!"
+        "message": "Bildschirmaufnahme fehlgeschlagen"
     },
     "player_savevideo_inprogress_alert": {
         "message": "Speichervorgang läuft bereits!"
@@ -639,7 +645,10 @@
         "message": "Speichern wird für dieses Video nicht unterstützt!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Der Videodownload ist noch nicht abgeschlossen! Bist du sicher, dass du es speichern willst?"
+        "message": "Das Video ist noch nicht vollständig heruntergeladen. Das Vorhandene speichern?"
+    },
+    "player_savevideo_partial_confirm_button": {
+        "message": "Speichern"
     },
     "player_savevideo_incognito_confirm": {
         "message": "Ein privates Fenster speichert das Video im Arbeitsspeicher (RAM) und nicht auf der Festplatte. Dein Computer hat möglicherweise nicht genügend Speicher, um das gesamte Video zu speichern!\nMöchtest du fortfahren?"
@@ -657,10 +666,13 @@
         "message": "Speichern $1%"
     },
     "player_savevideo_fail": {
-        "message": "Video speichern fehlgeschlagen!"
+        "message": "Video speichern fehlgeschlagen"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Video speichern fehlgeschlagen!\nMöchtest du stattdessen die heruntergeladenen Daten als FastStream-Archiv speichern?\n- Ziehe eine Archivdatei auf den Player, um sie erneut abzuspielen"
+        "message": "Video speichern fehlgeschlagen. Stattdessen als FastStream-Archiv speichern? (Zum Abspielen das Archiv auf den Player ziehen.)"
+    },
+    "player_savevideo_archive_button": {
+        "message": "Archiv speichern"
     },
     "player_savevideo_complete": {
         "message": "Speichern abgeschlossen!"
@@ -684,7 +696,7 @@
         "message": "Archiv gespeichert!"
     },
     "player_archiver_fail": {
-        "message": "Archiv speichern fehlgeschlagen!"
+        "message": "Archiv speichern fehlgeschlagen"
     },
     "player_quality_current": {
         "message": "(aktuell)"
@@ -818,6 +830,12 @@
     "options_search_matched": {
         "message": "$1 / $2 Treffer"
     },
+    "options_search_count": {
+        "message": "Passende Einstellungen: $1"
+    },
+    "options_search_none": {
+        "message": "Keine Einstellung passt zu „$1“."
+    },
     "options_update_header": {
         "message": "Ein Update ist verfügbar!"
     },
@@ -831,7 +849,7 @@
         "message": "Diese Aktualisierung ignorieren"
     },
     "options_reset_search": {
-        "message": "Zurücksetzen"
+        "message": "Leeren"
     },
     "options_video_header": {
         "message": "Videooptionen"
@@ -856,6 +874,9 @@
     },
     "options_section_reset": {
         "message": "Diesen Abschnitt zurücksetzen"
+    },
+    "options_reset_undo": {
+        "message": "Zurücksetzen rückgängig machen"
     },
     "options_changed": {
         "message": "Vom Standard geändert"
@@ -1260,7 +1281,7 @@
         "message": "Auf Standard zurücksetzen"
     },
     "options_keybinds_press": {
-        "message": "Drücke eine Taste oder Esc, um keine Tastenbelegung festzulegen"
+        "message": "Taste drücken (Esc: Abbrechen, Rücktaste: Keine)"
     },
     "options_keybinds_none": {
         "message": "Keine"

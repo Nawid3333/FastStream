@@ -11,6 +11,9 @@
 // - follow the player's colour theme.
 
 import {browser, expect} from '@wdio/globals';
+import fs from 'node:fs';
+
+const en = JSON.parse(fs.readFileSync(new URL('../../../chrome/_locales/en/messages.json', import.meta.url), 'utf8'));
 
 /** Opens the player page without a source, its stored options applied. */
 async function openPlayer() {
@@ -148,6 +151,20 @@ describe('Dialogs', function() {
     await browser.action('pointer').move({origin: 'viewport', x: border.x, y: border.y}).down().up().perform();
     expect(await browser.execute(() => !!document.querySelector('dialog.fs-dialog[open]'))).toBe(true);
     await browser.action('pointer').move({origin: 'viewport', x: 5, y: 5}).down().up().perform();
+    expect(await answer()).toBe(false);
+  });
+
+  it('labels the confirm button with the action it takes, else Yes', async function() {
+    await openPlayer();
+    const label = () => browser.execute(() => document.querySelector('dialog.fs-dialog[open] .fs-dialog-confirm').textContent);
+    await open('confirm', 'Save it?', 'warning', 'Save partial video');
+    expect(await label()).toBe('Save partial video');
+    await (await browser.$('.fs-dialog-confirm')).click();
+    expect(await answer()).toBe(true);
+
+    await open('confirm', 'Go on?');
+    expect(await label()).toBe(en.yes.message);
+    await browser.keys(['Escape']);
     expect(await answer()).toBe(false);
   });
 

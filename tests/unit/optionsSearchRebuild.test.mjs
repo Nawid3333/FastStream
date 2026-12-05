@@ -15,7 +15,7 @@ vi.mock('../../chrome/player/modules/fuse.mjs', () => ({
     }
   },
 }));
-vi.mock('../../chrome/player/modules/Localize.mjs', () => ({Localize: {getMessage: (key) => key}}));
+vi.mock('../../chrome/player/modules/Localize.mjs', () => ({Localize: {getMessage: (key, args) => args ? `${key}:${args.join()}` : key}}));
 
 /** A row: a .search-target-remove holding its .search-target-text. */
 function row(text) {
@@ -37,6 +37,7 @@ beforeEach(() => {
   rows = [row('Open videos in fullscreen'), row('Pause the page while mpv plays'), row('Reuse one mpv window')];
   vi.stubGlobal('document', {
     body: {classList: {toggle: () => {}}},
+    getElementById: () => null,
     querySelectorAll: (selector) => ({
       '.search-target-remove': rows,
       '.search-target-text': rows.map((r) => r.label),
@@ -78,5 +79,38 @@ describe('the options search, rebuilt while a query hides rows', () => {
     searchWithQuery('mpv');
     initsearch();
     expect(rows.map((r) => r.style.display)).toEqual(['', 'none', '']);
+  });
+});
+
+// Each section's count was a live region of its own: up to 11 counts read out per key typed, and nothing at all
+// when no setting matched and the page went blank. One status line says how many match, or that none does.
+describe('the options search status line', () => {
+  it('counts the matches, says when none does, and empties with the box', async () => {
+    const status = {textContent: '', classes: new Set()};
+    status.classList = {toggle: (name, on) => on ? status.classes.add(name) : status.classes.delete(name)};
+    const section = {
+      classList: {add() {}, remove() {}},
+      querySelectorAll: () => rows,
+      querySelector: () => null,
+    };
+    const stub = globalThis.document;
+    vi.stubGlobal('document', {...stub,
+      getElementById: (id) => id === 'searchstatus' ? status : null,
+      querySelectorAll: (selector) => selector === '[data-search-section]' ? [section] : stub.querySelectorAll(selector),
+    });
+    const {initsearch, resetSearch, searchWithQuery} = await import('../../chrome/player/utils/SearchUtils.mjs');
+    initsearch();
+
+    searchWithQuery('mpv');
+    expect(status.textContent).toBe('options_search_count:2');
+    expect(status.classes.has('no-match')).toBe(false);
+
+    searchWithQuery('subtitles');
+    expect(status.textContent).toBe('options_search_none:subtitles');
+    expect(status.classes.has('no-match')).toBe(true);
+
+    resetSearch();
+    expect(status.textContent).toBe('');
+    expect(status.classes.has('no-match')).toBe(false);
   });
 });

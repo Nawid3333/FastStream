@@ -15,7 +15,15 @@ const frame = element({dataset: {src: './options/index.html'}, src: ''});
 vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({
   DOMElements: {optionsContainer: element(), optionsFrame: frame, settingsButton: element()},
 }));
-vi.mock('../../chrome/player/utils/InterfaceUtils.mjs', () => ({InterfaceUtils: {closeWindows() {}}}));
+vi.mock('../../chrome/player/utils/InterfaceUtils.mjs', () => ({InterfaceUtils: {
+  closeWindows() {},
+  showWindow(box) {
+    box.style.display = '';
+  },
+  hideWindow(box) {
+    box.style.display = 'none';
+  },
+}}));
 vi.mock('../../chrome/player/utils/WebUtils.mjs', () => ({WebUtils: {setupTabIndex() {}, setLabels() {}}}));
 vi.mock('../../chrome/player/modules/Localize.mjs', () => ({Localize: {getMessage: (key) => key}}));
 

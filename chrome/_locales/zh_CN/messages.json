@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "音量为 $1%。使用方向键调整，按回车切换静音。"
     },
+    "player_volume": {
+        "message": "音量"
+    },
+    "player_volume_muted": {
+        "message": "已静音"
+    },
     "player_mute_label": {
         "message": "静音"
     },
@@ -360,7 +366,7 @@
         "message": "来自可信的上传者"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles 限制字幕下载！您的下载次数已用尽！配额将在 $1 后重置"
+        "message": "OpenSubtitles 下载次数已用完。$1 后重置。"
     },
     "player_opensubtitles_askopen": {
         "message": "是否要打开 OpenSubtitles 网站手动下载字幕文件？"
@@ -438,7 +444,7 @@
         "message": "字幕轨道已加载!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "字幕轨道加载失败!"
+        "message": "字幕加载失败"
     },
     "player_subtitles_nocues": {
         "message": "此文件中未找到字幕。"
@@ -630,7 +636,7 @@
         "message": "截图已保存！"
     },
     "player_screenshot_fail": {
-        "message": "截图失败！"
+        "message": "截图失败"
     },
     "player_savevideo_inprogress_alert": {
         "message": "正在保存中！"
@@ -639,7 +645,10 @@
         "message": "此视频不支持保存！"
     },
     "player_savevideo_partial_confirm": {
-        "message": "视频尚未下载完成！确定要保存吗？"
+        "message": "视频尚未完全下载。保存已下载的部分？"
+    },
+    "player_savevideo_partial_confirm_button": {
+        "message": "保存"
     },
     "player_savevideo_incognito_confirm": {
         "message": "隐私窗口会把视频保存在内存（RAM）中，而不是磁盘上。你的电脑可能没有足够的内存来保存整个视频！\n确定要继续吗？"
@@ -657,10 +666,13 @@
         "message": "保存中 $1%"
     },
     "player_savevideo_fail": {
-        "message": "保存视频失败！"
+        "message": "保存视频失败"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "保存视频失败！\n是否改为将已下载的内容保存为 FastStream 归档？\n- 将归档文件拖放到播放器上即可再次播放"
+        "message": "保存视频失败。改为保存为 FastStream 归档？（将归档拖到播放器上即可播放。）"
+    },
+    "player_savevideo_archive_button": {
+        "message": "保存归档"
     },
     "player_savevideo_complete": {
         "message": "保存完成！"
@@ -684,7 +696,7 @@
         "message": "已保存归档！"
     },
     "player_archiver_fail": {
-        "message": "保存归档失败！"
+        "message": "保存归档失败"
     },
     "player_quality_current": {
         "message": "(当前)"
@@ -818,6 +830,12 @@
     "options_search_matched": {
         "message": "匹配 $1 / $2"
     },
+    "options_search_count": {
+        "message": "匹配的设置：$1 项"
+    },
+    "options_search_none": {
+        "message": "没有与“$1”匹配的设置。"
+    },
     "options_update_header": {
         "message": "有可用更新！"
     },
@@ -831,7 +849,7 @@
         "message": "忽略此更新"
     },
     "options_reset_search": {
-        "message": "重置"
+        "message": "清除"
     },
     "options_video_header": {
         "message": "视频选项"
@@ -856,6 +874,9 @@
     },
     "options_section_reset": {
         "message": "重置此部分"
+    },
+    "options_reset_undo": {
+        "message": "撤销重置"
     },
     "options_changed": {
         "message": "与默认值不同"
@@ -1260,7 +1281,7 @@
         "message": "重置为默认"
     },
     "options_keybinds_press": {
-        "message": "请按任意键，或按 Esc 表示不设快捷键"
+        "message": "请按一个键（Esc：取消，Backspace：无）"
     },
     "options_keybinds_none": {
         "message": "无"

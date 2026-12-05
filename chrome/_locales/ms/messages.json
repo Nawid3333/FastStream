@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "Kelantangan $1%. Gunakan anak panah untuk menyesuaikan, enter untuk menogol senyap."
     },
+    "player_volume": {
+        "message": "Kelantangan"
+    },
+    "player_volume_muted": {
+        "message": "Senyap"
+    },
     "player_mute_label": {
         "message": "Redamkan audio"
     },
@@ -360,7 +366,7 @@
         "message": "Daripada pengunggah dipercayai"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles mengehadkan muat turun sarikata! Anda tiada lagi muat turun yang tinggal! Kuota anda ditetapkan semula dalam $1"
+        "message": "Tiada lagi muat turun OpenSubtitles. Ditetapkan semula dalam $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Adakah anda ingin membuka laman web OpenSubtitles untuk memuat turun fail sarikata secara manual?"
@@ -438,7 +444,7 @@
         "message": "Trek sarikata dimuatkan!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Gagal memuatkan trek sarikata!"
+        "message": "Gagal memuatkan sarikata"
     },
     "player_subtitles_nocues": {
         "message": "Tiada sarikata ditemui dalam fail ini."
@@ -630,7 +636,7 @@
         "message": "Tangkapan skrin disimpan!"
     },
     "player_screenshot_fail": {
-        "message": "Gagal mengambil tangkapan skrin!"
+        "message": "Gagal mengambil tangkapan skrin"
     },
     "player_savevideo_inprogress_alert": {
         "message": "Sudah membuat simpanan!"
@@ -639,7 +645,10 @@
         "message": "Penyimpanan tidak disokong untuk video ini!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Video belum selesai dimuat turun! Adakah anda pasti mahu menyimpannya?"
+        "message": "Video belum dimuat turun sepenuhnya. Simpan yang sudah ada?"
+    },
+    "player_savevideo_partial_confirm_button": {
+        "message": "Simpan"
     },
     "player_savevideo_incognito_confirm": {
         "message": "Tetingkap peribadi menyimpan video dalam memori (RAM), bukan pada cakera. Komputer anda mungkin tidak mempunyai memori yang mencukupi untuk menyimpan keseluruhan video!\nAdakah anda mahu meneruskan?"
@@ -657,10 +666,13 @@
         "message": "Menyimpan $1%"
     },
     "player_savevideo_fail": {
-        "message": "Gagal menyimpan video!"
+        "message": "Gagal menyimpan video"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Gagal menyimpan video!\nAdakah anda mahu menyimpan apa yang telah dimuat turun sebagai arkib FastStream?\n- Seret dan lepaskan fail arkib pada pemain untuk memainkannya semula"
+        "message": "Gagal menyimpan video. Simpan sebagai arkib FastStream sahaja? (Seret arkib ke pemain untuk memainkannya.)"
+    },
+    "player_savevideo_archive_button": {
+        "message": "Simpan arkib"
     },
     "player_savevideo_complete": {
         "message": "Selesai disimpan!"
@@ -684,7 +696,7 @@
         "message": "Arkib disimpan!"
     },
     "player_archiver_fail": {
-        "message": "Gagal menyimpan arkib!"
+        "message": "Gagal menyimpan arkib"
     },
     "player_quality_current": {
         "message": "(semasa)"
@@ -818,6 +830,12 @@
     "options_search_matched": {
         "message": "$1 / $2 sepadan"
     },
+    "options_search_count": {
+        "message": "Tetapan yang sepadan: $1"
+    },
+    "options_search_none": {
+        "message": "Tiada tetapan yang sepadan dengan “$1”."
+    },
     "options_update_header": {
         "message": "Kemas Kini Tersedia!"
     },
@@ -831,7 +849,7 @@
         "message": "Abaikan kemas kini ini"
     },
     "options_reset_search": {
-        "message": "Tetapkan semula"
+        "message": "Kosongkan"
     },
     "options_video_header": {
         "message": "Pilihan Video"
@@ -856,6 +874,9 @@
     },
     "options_section_reset": {
         "message": "Set semula bahagian ini"
+    },
+    "options_reset_undo": {
+        "message": "Buat asal set semula"
     },
     "options_changed": {
         "message": "Berbeza daripada lalai"
@@ -1260,7 +1281,7 @@
         "message": "Set Semula ke Lalai"
     },
     "options_keybinds_press": {
-        "message": "Tekan kekunci, atau Escape untuk tiada"
+        "message": "Tekan kekunci (Esc: batal, Backspace: tiada)"
     },
     "options_keybinds_none": {
         "message": "Tiada"

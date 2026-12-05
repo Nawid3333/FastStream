@@ -275,6 +275,12 @@
     "player_volume_label": {
         "message": "Głośność: $1%. Użyj klawiszy strzałek, aby ją regulować, Enter — aby włączyć/wyłączyć wyciszenie."
     },
+    "player_volume": {
+        "message": "Głośność"
+    },
+    "player_volume_muted": {
+        "message": "Wyciszony"
+    },
     "player_mute_label": {
         "message": "Wycisz dźwięk"
     },
@@ -360,7 +366,7 @@
         "message": "Od zaufanego użytkownika"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles ogranicza pobieranie napisów! Nie masz już dostępnych pobrań! Twój limit zostanie zresetowany za $1"
+        "message": "Brak pobrań z OpenSubtitles. Limit odnowi się za $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Czy chcesz otworzyć stronę OpenSubtitles, aby ręcznie pobrać plik z napisami?"
@@ -438,7 +444,7 @@
         "message": "Ścieżka napisów załadowana!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Nie udało się załadować ścieżki napisów!"
+        "message": "Nie udało się załadować napisów"
     },
     "player_subtitles_nocues": {
         "message": "W tym pliku nie znaleziono napisów."
@@ -630,7 +636,7 @@
         "message": "Zrzut ekranu zapisany!"
     },
     "player_screenshot_fail": {
-        "message": "Nie udało się zrobić zrzutu ekranu!"
+        "message": "Nie udało się zrobić zrzutu ekranu"
     },
     "player_savevideo_inprogress_alert": {
         "message": "Zapisywanie już trwa!"
@@ -639,7 +645,10 @@
         "message": "Zapisywanie nie jest obsługiwane dla tego wideo!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Wideo nie zostało jeszcze w pełni pobrane! Czy na pewno chcesz je zapisać?"
+        "message": "Wideo nie jest jeszcze w pełni pobrane. Zapisać to, co już jest?"
+    },
+    "player_savevideo_partial_confirm_button": {
+        "message": "Zapisz"
     },
     "player_savevideo_incognito_confirm": {
         "message": "Okno prywatne przechowuje wideo w pamięci (RAM), a nie na dysku. Twój komputer może nie mieć wystarczającej pamięci, aby zapisać całe wideo!\nCzy chcesz kontynuować?"
@@ -657,10 +666,13 @@
         "message": "Zapisywanie $1%"
     },
     "player_savevideo_fail": {
-        "message": "Nie udało się zapisać wideo!"
+        "message": "Nie udało się zapisać wideo"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Nie udało się zapisać wideo!\nCzy chcesz zamiast tego zapisać pobrane dane jako archiwum FastStream?\n- Upuść plik archiwum na odtwarzacz, aby odtworzyć wideo ponownie"
+        "message": "Nie udało się zapisać wideo. Zapisać je jako archiwum FastStream? (Aby odtworzyć, upuść archiwum na odtwarzacz.)"
+    },
+    "player_savevideo_archive_button": {
+        "message": "Zapisz archiwum"
     },
     "player_savevideo_complete": {
         "message": "Zapis zakończony!"
@@ -684,7 +696,7 @@
         "message": "Archiwum zapisane!"
     },
     "player_archiver_fail": {
-        "message": "Nie udało się zapisać archiwum!"
+        "message": "Nie udało się zapisać archiwum"
     },
     "player_quality_current": {
         "message": "(aktualne)"
@@ -818,6 +830,12 @@
     "options_search_matched": {
         "message": "Pasujące: $1 / $2"
     },
+    "options_search_count": {
+        "message": "Pasujące ustawienia: $1"
+    },
+    "options_search_none": {
+        "message": "Brak ustawień pasujących do „$1”."
+    },
     "options_update_header": {
         "message": "Dostępna jest aktualizacja!"
     },
@@ -831,7 +849,7 @@
         "message": "Zignoruj tę aktualizację"
     },
     "options_reset_search": {
-        "message": "Resetuj"
+        "message": "Wyczyść"
     },
     "options_video_header": {
         "message": "Opcje wideo"
@@ -856,6 +874,9 @@
     },
     "options_section_reset": {
         "message": "Zresetuj tę sekcję"
+    },
+    "options_reset_undo": {
+        "message": "Cofnij resetowanie"
     },
     "options_changed": {
         "message": "Zmienione względem domyślnych"
@@ -1260,7 +1281,7 @@
         "message": "Przywróć domyślne"
     },
     "options_keybinds_press": {
-        "message": "Naciśnij klawisz lub Escape, aby nie ustawiać żadnego"
+        "message": "Naciśnij klawisz (Esc: anuluj, Backspace: brak)"
     },
     "options_keybinds_none": {
         "message": "Brak"

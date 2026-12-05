@@ -191,16 +191,54 @@ describe('the options page once the saved options are read', () => {
     const box = keybindBox('SaveVideo');
     const before = box.textContent;
     box.focus();
+    box.fire('keydown', {key: 'Enter', code: 'Enter'});
+    const prompt = box.textContent;
+    expect(prompt).not.toBe(before);
     const event = box.fire('keydown', {key: 'Unidentified', code: ''});
     await settle();
     expect(event.defaultPrevented).toBe(true);
     expect(optionWrites()).toEqual([]);
-    expect(box.textContent).toBe(before);
+    expect(box.textContent).toBe(prompt);
 
     // The space bar still binds, by its key.
     box.fire('keydown', {key: ' ', code: ''});
     await settle();
     expect(optionWrites().at(-1).value.keybinds.SaveVideo).toBe('Space');
+  });
+
+  // The box is a button: Enter and Space pressed it and were bound, and Escape erased the binding.
+  it('records a key only once the box is pressed; Escape cancels and Backspace clears', async () => {
+    const box = keybindBox('Mute');
+    const shown = box.textContent;
+    box.focus();
+    expect(box.fire('keydown', {key: 'q', code: 'KeyQ'}).defaultPrevented).toBe(false);
+    box.fire('keydown', {key: 'Enter', code: 'Enter'});
+    box.fire('keydown', {key: 'Escape', code: 'Escape'});
+    await settle();
+    expect(optionWrites()).toEqual([]);
+    expect(box.textContent).toBe(shown);
+
+    box.fire('keydown', {key: ' ', code: 'Space'});
+    box.fire('keydown', {key: 'Shift', code: 'ShiftLeft', shiftKey: true});
+    box.fire('keydown', {key: 'Backspace', code: 'Backspace', shiftKey: true});
+    await settle();
+    expect(optionWrites().at(-1).value.keybinds.Mute).toBe('Shift+Backspace');
+
+    box.fire('keydown', {key: 'Backspace', code: 'Backspace'});
+    await settle();
+    expect(optionWrites().at(-1).value.keybinds.Mute).toBe('None');
+    expect(doc.activeElement).toBe(box);
+
+    // While it records: a held Enter is not the new key, and Backspace clears.
+    box.fire('keydown', {key: 'Enter', code: 'Enter'});
+    box.fire('keydown', {key: 'Enter', code: 'Enter', repeat: true});
+    box.fire('keydown', {key: 'k', code: 'KeyK'});
+    await settle();
+    expect(optionWrites().at(-1).value.keybinds.Mute).toBe('KeyK');
+    box.fire('keydown', {key: 'Enter', code: 'Enter'});
+    box.fire('keydown', {key: 'Backspace', code: 'Backspace'});
+    await settle();
+    expect(optionWrites().at(-1).value.keybinds.Mute).toBe('None');
   });
 });
 
@@ -338,5 +376,64 @@ describe('importing a settings file', () => {
     };
     await importFile(settings);
     expect(optionWrites().at(-1).value).toMatchObject(settings);
+  });
+});
+
+// "Reset this section" and the shortcuts' "Reset to Defaults" put back every value in one click: an undo beside the
+// button takes it back, until the next change.
+describe('a reset', () => {
+  it('can be undone, and the focus goes to the undo and back', async () => {
+    const mp4 = byId('playmp4urls');
+    mp4.checked = !DefaultOptions.playMP4URLs;
+    mp4.fire('change');
+    await settle();
+    const reset = mp4.closest('section').querySelector('.section-reset');
+    expect(reset.hidden).toBe(false);
+
+    reset.click();
+    await settle();
+    expect(optionWrites().at(-1).value.playMP4URLs).toBe(DefaultOptions.playMP4URLs);
+    const undo = reset.nextElementSibling;
+    expect(undo.classList.contains('reset-undo')).toBe(true);
+    expect(undo.hidden).toBe(false);
+    expect(doc.activeElement).toBe(undo);
+
+    undo.click();
+    await settle();
+    expect(optionWrites().at(-1).value.playMP4URLs).toBe(!DefaultOptions.playMP4URLs);
+    expect(mp4.checked).toBe(!DefaultOptions.playMP4URLs);
+    expect(undo.hidden).toBe(true);
+    expect(doc.activeElement).toBe(reset);
+  });
+
+  it('is withdrawn by the next change', async () => {
+    const mp4 = byId('playmp4urls');
+    const reset = mp4.closest('section').querySelector('.section-reset');
+    reset.click();
+    await settle();
+    const undo = reset.nextElementSibling;
+    expect(undo.hidden).toBe(false);
+
+    mp4.checked = !mp4.checked;
+    mp4.fire('change');
+    await settle();
+    expect(undo.hidden).toBe(true);
+  });
+
+  it('of the shortcuts can be undone, the seek step with them', async () => {
+    const box = keybindBox('Mute');
+    box.focus();
+    box.fire('click');
+    box.fire('keydown', {key: 'u', code: 'KeyU'});
+    await settle();
+    const resetAll = byId('resetdefault');
+    resetAll.click();
+    await settle();
+    expect(optionWrites().at(-1).value.keybinds.Mute).toBe('KeyM');
+
+    resetAll.nextElementSibling.click();
+    await settle();
+    expect(optionWrites().at(-1).value.keybinds.Mute).toBe('KeyU');
+    expect(keybindBox('Mute').dataset.key).toBe('KeyU');
   });
 });

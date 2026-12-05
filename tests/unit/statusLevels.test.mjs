@@ -9,7 +9,7 @@ import {describe, expect, it, vi} from 'vitest';
 // player's code gives it is one StatusManager registers.
 
 const {elements} = vi.hoisted(() => ({
-  elements: [0, 1].map(() => ({style: {}, textContent: '', title: '', className: '', onclick: null})),
+  elements: [0, 1].map(() => ({style: {}, textContent: '', title: '', className: '', onclick: null, removeAttribute() {}})),
 }));
 vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({DOMElements: {statusMessages: elements}}));
 
