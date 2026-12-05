@@ -366,7 +366,7 @@
         "message": "От проверенного загрузчика"
     },
     "player_opensubtitles_quota": {
-        "message": "У вас не осталось загрузок OpenSubtitles. Лимит обнулится через $1."
+        "message": "У вас не осталось загрузок OpenSubtitles. Лимит восстановится через $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Хотите открыть сайт OpenSubtitles, чтобы загрузить субтитры вручную?"

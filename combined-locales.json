@@ -2208,7 +2208,7 @@
     "nl": "Je hebt geen OpenSubtitles-downloads meer over. Je limiet wordt gereset over $1.",
     "pl": "Nie masz już pobrań w OpenSubtitles. Limit zostanie zresetowany za $1.",
     "pt_BR": "Você não tem mais downloads no OpenSubtitles. Seu limite é redefinido em $1.",
-    "ru": "У вас не осталось загрузок OpenSubtitles. Лимит обнулится через $1.",
+    "ru": "У вас не осталось загрузок OpenSubtitles. Лимит восстановится через $1.",
     "tr": "OpenSubtitles indirme hakkınız kalmadı. Sınırınız $1 içinde sıfırlanacak.",
     "zh_CN": "您的 OpenSubtitles 下载次数已用完。限额将在 $1 后重置。",
     "zh_TW": "您的 OpenSubtitles 下載次數已用完。限額將於 $1 後重置。"
