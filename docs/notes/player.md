@@ -1222,7 +1222,9 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
   (`hls.loadLevel`); a real change still switches at once.
 - **`PlayheadFirst`.** Under 10 s ahead a player runs at most two downloads, only within 30 s of
   the playhead, and cancels the cheap ones outside (`cancelIfCheap`); from 20 s on it
-  downloads ahead in parallel as before. A seek does the same at once.
+  downloads ahead in parallel as before. A seek does the same at once, where the new place has
+  under 10 s downloaded ahead (since 2026-12-04; before, at every seek: "A seek into what it has
+  downloaded" below).
 - **The half-done check held nothing, and is gone (2026-11-13).** A seek and a yield were to
   spare a running download at least half in. The check read the downloader's stats, which were
   null until FetchLoader's progress, and FetchLoader gives that once, after the whole body: every
@@ -1350,6 +1352,64 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
     not) the same; HLS and DASH the same there, and every measure the same on the 6 Mbit/s line,
     with 3 connections capped, with 20 % of answers cut, and on the 3 Mbit/s line falling to a
     quarter (preview, stalls and seeks). A first DASH +21 ms (p 0.032) did not repeat.
+- **A seek into what it has downloaded keeps the downloads going (2026-12-04, the owner's report).**
+  A click on the progress bar inside the downloaded part took the green part (the downloads
+  running) away until the video played at the new place. Two causes, both general:
+  - A seek set the player short of video (`concentrating`) and cancelled the downloads more than
+    30 s after the new place (`cancelFarDownloads`), whatever it had there. The running downloads
+    sit at the end of the downloaded part, so a click more than 30 s before that end cancelled all
+    of them (a click seeks twice, on press and on release), and they came again from their first
+    byte with the next round (once a second). Now a seek decides from what the new place has
+    ahead (`shouldConcentrate(getVideoAhead(), false)`): under 10 s it is short and does as
+    before; with more, it cancels nothing. The window stays counted from the playhead: counted
+    from the end of what it has, it would also keep far downloads when playback runs short, where
+    they count against the two `PlayheadFirst` allows and the next fragment needs the line.
+    It decides before the player takes the new place: the request playback lets go of there
+    (`DownloadManager.letGo`) cancels the far downloads when the player concentrates, and was
+    judged by the old place - a player short of video there that jumped back into what it had
+    lost the downloads at its end all the same.
+  - A click sought twice, on the press and again on the release, to the same time; a move up or
+    down along the bar did too. The MP4 player starts its range again at a seek to a place not in
+    the element yet (`reloadUnlessBuffered`), so what came during the press was lost. The bar now
+    seeks only when the time changes (`ProgressBar`, `soughtTo`).
+  - The hold above (while the video waits, on a line the downloads share) also held a seek the
+    store answers, and cancelled the downloads beside it. It now lets go where the store has, in
+    every track, the fragments from 1.5 s before the playhead to 0.5 s after it
+    (`PlayheadFirst.storeHoldsPlayhead`), and playback has asked the network for nothing
+    (`playbackAsked`). The margins: at a fragment's edge hls.js takes the one before or after the
+    playhead (maxFragLookUpTolerance 0.25 s, maxBufferHole 0.5 s), the reason the hold asks the
+    element and not the store; an MP4's times are whole seconds, floored, so a range can hold the
+    video of up to a second before the time it starts at (a review found both). A seek to a place
+    it has not downloaded is held as before.
+  - `BufferAhead.downloadedAhead` skipped a range of no length: an MP4 over about 8 Mbit/s has
+    1 MB ranges shorter than a second, which start and end on the same whole second, and one still
+    downloading counted as downloaded, the ranges after it as video ahead. It is a hole now, and
+    so is a range without times still downloading inside what it counts (`RangeTimes` gives none
+    where no sample starts, inside a frame over 1 MB; the range before stretches over it).
+    A second review pass found the latter.
+  - A/B (2026-12-05, `tools/bench-ab.mjs`, main against the fix, 5 rounds each, with the bench's
+    clicks and the fixes to it below). 6 Mbit/s, 100 ms to the first byte: a click into what it
+    has downloaded cancelled 5 downloads on main and none with the fix (MP4; HLS 4 and none, both
+    "better", p 0.008), and played past the place as soon (MP4 450 and 443 ms, HLS 481 and
+    460 ms); a click far past it the same (MP4 2605 and 2641 ms, HLS 1504 and 1470 ms, the same
+    downloads cancelled); seeks far into it the same (HLS 1161 and 1145 ms, DASH 1498 and
+    1525 ms); first frames, playback, stalls, megabytes, MP4's seek and seek preview the same.
+    DASH's start falls on about 2.7, 3.2 or 3.7 s in both builds, how often each from run to run
+    (medians 990 ms apart once, p 0.15, the other way round the run before). 3 Mbit/s falling to
+    a quarter every 5 s, 150 ms to the first byte: everything the same (stalls and time stalled,
+    far seeks MP4 2408 and 2438 ms, HLS 2953 and 2954 ms, DASH 3066 and 2681 ms, a far click 2508
+    and 2511 ms); no click into what it had there, as it keeps less than 30 s ahead.
+  - Looked at and left (a review's points): the seek preview's segments go at playback's
+    priority through the same download manager - on purpose (2026-10-09 above: a click where the
+    pointer rests plays at once), and over what it has they come from the store; an aborted
+    download's downloader counts in the speed test - its speed is a 10 s window over all its
+    requests (`SpeedTracker`), so one cut short moves it little; a download of the old quality
+    still running after a quality change is not cancelled by a seek (only the current level's
+    fragments are looked at) - it takes a quality change and a seek within the same seconds.
+  - Tests: `FastStreamClient.test.mjs` ("the downloads running at a seek", "a seek or a stall where
+    the store has the playhead's fragments holds nothing back"), `PlayheadFirst.test.mjs`,
+    `PlayerPeers.test.mjs` (`downloadedAhead`), `interfaceControllerAudit.test.mjs` ("a click and a
+    drag").
 - **The download line counts the connections again (2026-10-22, the owner's wish):**
   "3C ↓9.6 Mbit/s 50%", as upstream showed until 2026-10-09, now with the speed in Mbit/s
   (`DownloadStatusText.mjs`). The count is the downloads running at that moment
@@ -2700,6 +2760,37 @@ cuts D % of the media answers part-way, at the byte chosen - the same requests f
 (by path, place and where the range ends, not the run), and only a run's first ask, so a retry
 gets through, also one that goes on from where the cut stopped. The megabytes count requests
 finished in the playing time. The long MP4 (17 MB) is often all loaded after a minute on a fast
-line: its seeks then time a seek into what is there (after `--stall-ms 5000`, 4 MB in, mostly not). A trial, main against
+line: its seeks then time a seek into what is there (after `--stall-ms 5000`, 4 MB in, mostly not).
+**Clicks** (2026-12-04/05). `--scenarios click-mp4,click-hls` play the long MP4 for 15 s and the
+looped HLS for 30 s, then click the progress bar as a user does (`clickAt`: the pointer over the
+bar, the seek preview following it, a rest of 400 ms, a press of 120 ms): up to three clicks into
+what it has downloaded ahead, past what the element holds, while downloads run and 30 s or more
+is there. `click-far-mp4`, `click-far-hls` play 5 s and 30 s, then click once at 70 % of the video
+(+1 s), where that is 30 s or more past what it has. Each: the time to playing past the place, and
+the downloads cancelled from the press to 3 s after it (a counter on
+`DownloadManager.cancelIfCheap`). None into what it has where the line keeps less ahead (the
+falling 3 Mbit/s line). Not DASH: the store holds only a manifest's first Period. The far click
+first came after the clicks into what it had, 30 s past what each build had: it cost the fix
++576 ms ("worse", p 0.008), all from where it landed (traced: main's on the looped HLS's 1 s
+segment, the fix's, with more downloaded, on a 2 s one). At one place for both, still +112 ms
+(p 0.008), from what was in flight when it cancelled (below), which the clicks before it had left
+different. In a scenario of its own, both builds come to it alike.
+**What a cancel costs on the bench's line**: each answer books the line for its next 64 KiB piece
+before it sends it, and a cancelled answer's booking stays, as the bytes in flight of a real line
+do: up to 64 KiB a cancelled download (four: about 350 ms at 6 Mbit/s). What ran before a far
+seek so decides part of its time.
+**Each run starts at 0** (since 2026-12-05): the probe switches the player's resuming
+(`storeProgress`) off. The runs' addresses differ only in their query, so a run often went on
+where the one before had left the video (in the stall scenarios at 452 s, their second seek), and
+its far seeks found other downloads running: on the looped HLS, +300 ms on the median of three
+seeks in 3 of 5 rounds of one build ("worse" once, p 0.032), and the click scenarios clicked in
+only about half their runs. Traced seek by seek with both builds starting at 0, each seek took
+the same. At a seek to exactly a segment's start, hls.js asked for the segment before it first,
+also across a discontinuity (the stall scenarios' 452 s and 150 s: two segments, about 1.85 s on
+the 6 Mbit/s line; 271 s, inside one, about 1.2 s).
+**Seek times polled** (since 2026-12-05): "playing past the place" is read every 10 ms while a
+seek is pending. It came from `timeupdate`, which Firefox sends every 250 ms while playing, so
+each seek's time fell on a grid of its own: a click into what it had showed -136 ms for the fix
+that was -19 ms polled. A trial, main against
 itself, 1 round, 3 Mbit/s with jitter 5000, 150 ms to the first byte, 5 % cut: first frame 9-10 s
 (MP4), 6-7 s (HLS, DASH); seeks 2.4-7.9 s.

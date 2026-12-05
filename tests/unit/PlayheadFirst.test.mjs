@@ -1,7 +1,8 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {DownloadStatus} from '../../chrome/player/enums/DownloadStatus.mjs';
-import {besidePlayhead, downloadingOutside, HEALTHY_S, shouldConcentrate, SHORT_S} from '../../chrome/player/network/PlayheadFirst.mjs';
+import {besidePlayhead, downloadingOutside, HEALTHY_S, shouldConcentrate, SHORT_S, storeHoldsPlayhead}
+  from '../../chrome/player/network/PlayheadFirst.mjs';
 
 vi.mock('../../chrome/player/modules/FSBlob.mjs', () => ({
   FSBlob: class {
@@ -51,6 +52,39 @@ describe('PlayheadFirst', () => {
     expect(besidePlayhead([video, audio, null], 72).map((fragment) => fragment.start)).toEqual([60, 76, 74]);
     // A playhead on a fragment's edge keeps the one starting just after it (0.1 s).
     expect(besidePlayhead([video], 75.95).map((fragment) => fragment.start)).toEqual([60, 68]);
+  });
+
+  it('tells a playhead whose fragments the store has, in every track, from one that waits for the network', () => {
+    // A seek back into what was downloaded cancelled the downloads ahead and held new ones until
+    // the video played again, though it needed nothing from the network.
+    const track = (...complete) => [0, 2, 4, 6, 8, 10].map((start) => ({start, end: start + 2,
+      status: complete.includes(start) ? DownloadStatus.DOWNLOAD_COMPLETE : DownloadStatus.DOWNLOAD_INITIATED}));
+    const stored = track(0, 2, 4, 6);
+    expect(storeHoldsPlayhead([stored, stored], 3)).toBe(true);
+    expect(storeHoldsPlayhead([stored, undefined], 0.2)).toBe(true);
+    // The other track's fragment there still downloads.
+    expect(storeHoldsPlayhead([stored, track(0, 2)], 5)).toBe(false);
+    // Within 0.25 s of a fragment's end hls.js may take the next one: up to 0.5 s before the end of
+    // the stored part.
+    expect(storeHoldsPlayhead([stored], 7.45)).toBe(true);
+    expect(storeHoldsPlayhead([stored], 7.6)).toBe(false);
+    // At a fragment's edge hls.js may take the one before the playhead: from 1.5 s before it.
+    expect(storeHoldsPlayhead([track(4, 6)], 4.1)).toBe(false);
+    expect(storeHoldsPlayhead([track(4, 6)], 5.4)).toBe(false);
+    expect(storeHoldsPlayhead([track(4, 6)], 5.6)).toBe(true);
+    // An MP4's whole-second times: the range labelled 11-12 can hold the video at 12.5.
+    const mp4 = (status11) => [{start: 10, end: 11, status: DownloadStatus.DOWNLOAD_COMPLETE},
+      {start: 11, end: 12, status: status11}, {start: 12, end: 12, status: DownloadStatus.DOWNLOAD_COMPLETE},
+      {start: 12, end: 14, status: DownloadStatus.DOWNLOAD_COMPLETE}, {start: 14, end: 16, status: DownloadStatus.DOWNLOAD_COMPLETE}];
+    expect(storeHoldsPlayhead([mp4(DownloadStatus.DOWNLOAD_INITIATED)], 12.5)).toBe(false);
+    expect(storeHoldsPlayhead([mp4(DownloadStatus.DOWNLOAD_COMPLETE)], 12.5)).toBe(true);
+    // A range of no length (12-12) still downloading.
+    const short = mp4(DownloadStatus.DOWNLOAD_COMPLETE);
+    short[2].status = DownloadStatus.DOWNLOAD_INITIATED;
+    expect(storeHoldsPlayhead([short], 12.2)).toBe(false);
+    // Nothing to tell by: no fragments, or none with times yet (-1).
+    expect(storeHoldsPlayhead([undefined, []], 3)).toBe(false);
+    expect(storeHoldsPlayhead([[{start: -1, end: -1, status: DownloadStatus.DOWNLOAD_COMPLETE}]], 3)).toBe(false);
   });
 });
 

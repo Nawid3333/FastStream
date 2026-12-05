@@ -18,13 +18,23 @@ const COMPLETE = 3;
 export function downloadedAhead(fragments, time) {
   if (!fragments || !Number.isFinite(time)) return 0;
   let reached = time;
+  let counting = false;
   for (const fragment of fragments) {
     if (!fragment || !Number.isFinite(fragment.start) || !Number.isFinite(fragment.end)) continue;
-    if (fragment.end <= reached) continue;
+    // Without times (-1): an MP4 range no sample starts in (inside a frame over 1 MB), which the range before
+    // stretches over, or one not parsed yet.
+    if (fragment.start < 0) {
+      if (counting && fragment.status !== COMPLETE) break;
+      continue;
+    }
+    // One of no length where it got to still counts: an MP4's times are whole seconds, and a range shorter
+    // than one (over about 8 Mbit/s) starts and ends on the same second.
+    if (fragment.end < reached || (fragment.end === reached && fragment.start < fragment.end)) continue;
     // A small tolerance for the rounding between one fragment's end and the next's start.
     if (fragment.start > reached + 0.05) break;
     if (fragment.status !== COMPLETE) break;
     reached = fragment.end;
+    counting = true;
   }
   return reached - time;
 }

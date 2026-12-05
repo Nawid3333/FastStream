@@ -36,6 +36,11 @@ export const MEASURES = {
   stallPlayed: {label: 'seconds played in the playing time', unit: 's', floor: 1, lowerIsBetter: false},
   stallMB: {label: 'megabytes fetched while playing', unit: 'MB', floor: 1},
   stallSeek: {label: 'seek far into it: playing past the place (median of 3)', unit: 'ms', floor: 250},
+  // The click scenarios (ab.bench.mjs runClicks, runFarClick).
+  storedClick: {label: 'click into what it downloaded ahead: playing past the place (median)', unit: 'ms', floor: 100},
+  storedClickCancels: {label: '... downloads cancelled, press to 3 s after (median)', unit: '', floor: 1},
+  pastClick: {label: 'click far past what it downloaded: playing past the place', unit: 'ms', floor: 100},
+  pastClickCancels: {label: '... downloads cancelled, press to 3 s after', unit: '', floor: 1},
 };
 
 /**
