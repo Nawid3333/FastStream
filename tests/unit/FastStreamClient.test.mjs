@@ -61,6 +61,7 @@ const {EventEmitter} = await import('../../chrome/player/modules/eventemitter.mj
 const {DefaultPlayerEvents} = await import('../../chrome/player/enums/DefaultPlayerEvents.mjs');
 const {PreviewSeeks, SeekLostMs} = await import('../../chrome/player/ui/PreviewSeeks.mjs');
 const {DownloadStatus} = await import('../../chrome/player/enums/DownloadStatus.mjs');
+const {DownloadScheduler} = await import('../../chrome/player/network/DownloadScheduler.mjs');
 const {ReferenceTypes} = await import('../../chrome/player/enums/ReferenceTypes.mjs');
 const {DEFAULT_BUDGET_BYTES, DISK_ONLY_ROOM_BYTES, LOW} = await import('../../chrome/player/network/MemoryBudget.mjs');
 const {MessageTypes} = await import('../../chrome/player/enums/MessageTypes.mjs');
@@ -227,6 +228,7 @@ function makeClient(options = {}) {
   });
   client.levelManager = new LevelManager(client);
   client.addedSounds = new AddedSounds(client);
+  client.scheduler = new DownloadScheduler(client);
   return client;
 }
 
@@ -541,12 +543,12 @@ describe('FastStreamClient, remembered times', () => {
     player.videoLevel = 'video-1';
     player.getVideoLevels = () => new Map([['video-1', {bitrate: 5e6}]]);
     client.player = player;
-    client.hasDownloadSpace = true;
+    client.scheduler.hasDownloadSpace = true;
     client.storageAvailable = 1e12;
 
-    client.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
 
-    expect(client.hasDownloadSpace).toBe(false);
+    expect(client.scheduler.hasDownloadSpace).toBe(false);
     expect(client.interfaceController.setStatusMessage).not.toHaveBeenCalled();
   });
 
@@ -559,20 +561,20 @@ describe('FastStreamClient, remembered times', () => {
     player.videoLevel = 'video-1';
     player.getVideoLevels = () => new Map([['video-1', {bitrate: 5e5}]]);
     client.player = player;
-    client.hasDownloadSpace = true;
+    client.scheduler.hasDownloadSpace = true;
     client.storageAvailable = 1e12;
 
-    client.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
     expect(client.interfaceController.setStatusMessage).not.toHaveBeenCalled();
-    expect(client.shouldDownloadAll()).toBeFalsy();
+    expect(client.scheduler.shouldDownloadAll()).toBeFalsy();
 
     // turned on mid-video: too big for the 10 MB, warned once, buffer window only
     client.options.downloadAll = true;
-    client.updateHasDownloadSpace();
-    client.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
     expect(client.interfaceController.setStatusMessage).toHaveBeenCalledTimes(1);
-    expect(client.hasDownloadSpace).toBe(false);
-    expect(client.shouldDownloadAll()).toBeFalsy();
+    expect(client.scheduler.hasDownloadSpace).toBe(false);
+    expect(client.scheduler.shouldDownloadAll()).toBeFalsy();
   });
 
   it('applies the remembered time when an options change looked it up first', async () => {
@@ -1107,7 +1109,7 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
     player.videoLevel = 'video-1';
     player.getVideoLevels = () => new Map([['video-1', {bitrate: 5e6}]]);
     client.player = player;
-    client.hasDownloadSpace = true;
+    client.scheduler.hasDownloadSpace = true;
     client.storageAvailable = 1e12;
     return client;
   }
@@ -1123,8 +1125,8 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
   it('predownloads a video that fits in the budget, 2 GB or 8 GB, as with the disk', () => {
     for (const ramBudget of [2 * GB, 8 * GB]) {
       const client = clientWithVideo({bufferToDisk: false, ramBudget});
-      client.updateHasDownloadSpace();
-      expect(client.hasDownloadSpace, String(ramBudget)).toBe(true);
+      client.scheduler.updateHasDownloadSpace();
+      expect(client.scheduler.hasDownloadSpace, String(ramBudget)).toBe(true);
       expect(client.state.bufferAhead, String(ramBudget)).toBeGreaterThanOrEqual(300);
       expect(client.interfaceController.setStatusMessage).not.toHaveBeenCalled();
     }
@@ -1134,9 +1136,9 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
     const client = clientWithVideo({bufferToDisk: false, ramBudget: 500 * MB});
     const fragment = {status: DownloadStatus.DOWNLOAD_COMPLETE, dataSize: null, addReference: vi.fn()};
     client.fragmentsStore['video-1'] = [fragment];
-    client.updateHasDownloadSpace();
-    client.updateHasDownloadSpace();
-    expect(client.hasDownloadSpace).toBe(false);
+    client.scheduler.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
+    expect(client.scheduler.hasDownloadSpace).toBe(false);
     // Less the 20 s kept behind, as with the disk: with predownload on, that is how it counts.
     expect(client.state.bufferAhead).toBe(fits(500 * MB) - 20);
     expect(client.interfaceController.setStatusMessage).toHaveBeenCalledTimes(1);
@@ -1147,17 +1149,17 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
 
     // With the disk, the same video is predownloaded whole: what does not fit goes there.
     const withDisk = clientWithVideo({bufferToDisk: true, ramBudget: 500 * MB});
-    withDisk.updateHasDownloadSpace();
-    expect(withDisk.hasDownloadSpace).toBe(true);
+    withDisk.scheduler.updateHasDownloadSpace();
+    expect(withDisk.scheduler.hasDownloadSpace).toBe(true);
   });
 
   it('keeps to the budget, and says so once, when no disk backend works', () => {
     // every disk backend failed: the buffer is planned for RAM, not the disk's free space
     const client = clientWithVideo({bufferToDisk: true, ramBudget: 500 * MB});
     client.downloadManager = {...client.downloadManager, blobStore: {diskGone: true}};
-    client.updateHasDownloadSpace();
-    client.updateHasDownloadSpace();
-    expect(client.hasDownloadSpace).toBe(false);
+    client.scheduler.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
+    expect(client.scheduler.hasDownloadSpace).toBe(false);
     expect(client.state.bufferAhead).toBe(fits(500 * MB) - 20);
     const said = client.interfaceController.setStatusMessage.mock.calls.map((call) => call[1]);
     expect(said.filter((key) => key === 'player_outofstorage')).toHaveLength(1);
@@ -1167,43 +1169,43 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
     const client = clientWithVideo({bufferToDisk: true, ramBudget: 500 * MB});
     const blobStore = {diskGone: true, diskFull: true};
     client.downloadManager = {...client.downloadManager, blobStore};
-    client.updateHasDownloadSpace();
-    client.updateHasDownloadSpace();
-    expect(client.keepsNothingOnDisk()).toBe(true);
-    expect(client.hasDownloadSpace).toBe(false);
+    client.scheduler.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
+    expect(client.scheduler.keepsNothingOnDisk()).toBe(true);
+    expect(client.scheduler.hasDownloadSpace).toBe(false);
     expect(client.state.bufferAhead).toBe(fits(500 * MB) - 20);
     const said = () => client.interfaceController.setStatusMessage.mock.calls.map((call) => call[1]);
     // One message: not the one for a storage that never opened, and no "not loaded whole" beside it.
     expect(said()).toEqual(['player_disk_full']);
 
     client.source = {...client.source};
-    client.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
     expect(said()).toEqual(['player_disk_full', 'player_disk_full']);
   });
 
   it('keeps ahead what fits in the RAM "Disk only" keeps anyway at 0, and has no limit with an empty field', () => {
     // Nothing ahead at all, the video waited for each part.
     const none = clientWithVideo({bufferToDisk: false, ramBudget: 0});
-    none.updateHasDownloadSpace();
-    expect(none.hasDownloadSpace).toBe(false);
+    none.scheduler.updateHasDownloadSpace();
+    expect(none.scheduler.hasDownloadSpace).toBe(false);
     expect(none.state.bufferAhead).toBe(fits(DISK_ONLY_ROOM_BYTES));
     expect(none.state.bufferAhead).toBeGreaterThan(0);
 
     const unlimited = clientWithVideo({bufferToDisk: false, ramBudget: -1});
-    unlimited.updateHasDownloadSpace();
-    expect(unlimited.hasDownloadSpace).toBe(true);
+    unlimited.scheduler.updateHasDownloadSpace();
+    expect(unlimited.scheduler.hasDownloadSpace).toBe(true);
     expect(unlimited.state.bufferAhead).toBeGreaterThanOrEqual(300);
   });
 
   it('fits "Buffer ahead" in a small budget without predownload too, whatever is kept behind', () => {
     // 300 s at 5 Mbit/s is 188 MB: in a 100 MB budget it went round and round.
     const client = clientWithVideo({bufferToDisk: false, ramBudget: 100 * MB, downloadAll: false});
-    client.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
     expect(client.state.bufferAhead).toBe(fits(100 * MB));
     // Behind is what the budget lets go of first: 1000 s of it left nothing ahead.
     for (const behind of [1000, Infinity]) {
       client.state.bufferBehind = behind;
-      client.updateHasDownloadSpace();
+      client.scheduler.updateHasDownloadSpace();
       expect(client.state.bufferAhead, String(behind)).toBe(fits(100 * MB));
     }
   });
@@ -1213,35 +1215,35 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
     const client = clientWithVideo({bufferToDisk: false, ramBudget: 2 * GB});
     client.state.playing = true;
     client.peers = {visible: () => true, livePeers: () => [{ramBytes: 1.5 * GB, visible: true, playing: true}]};
-    client.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
     // Its share: half of 2 GB (equal weights), 1 GB; 875 MB is more than 75 % of it.
-    expect(client.hasDownloadSpace).toBe(false);
+    expect(client.scheduler.hasDownloadSpace).toBe(false);
     expect(client.state.bufferAhead).toBe(fits(1 * GB) - 20);
 
     // Alone, the same video fits.
     const alone = clientWithVideo({bufferToDisk: false, ramBudget: 2 * GB});
-    alone.updateHasDownloadSpace();
-    expect(alone.hasDownloadSpace).toBe(true);
+    alone.scheduler.updateHasDownloadSpace();
+    expect(alone.scheduler.hasDownloadSpace).toBe(true);
   });
 
   it('counts the RAM budget as room beside a small disk quota, as Firefox for Android gives one', () => {
     // An emulator's 6.2 GB of storage: its quota is a tenth, 623 MB; 60 % of it held no 875 MB video.
     const client = clientWithVideo({bufferToDisk: true, ramBudget: 2 * GB});
     client.storageAvailable = 623 * MB;
-    client.updateHasDownloadSpace();
-    expect(client.hasDownloadSpace).toBe(true);
+    client.scheduler.updateHasDownloadSpace();
+    expect(client.scheduler.hasDownloadSpace).toBe(true);
     expect(client.interfaceController.setStatusMessage).not.toHaveBeenCalled();
 
     const unlimited = clientWithVideo({bufferToDisk: true, ramBudget: -1});
     unlimited.storageAvailable = 10 * MB;
-    unlimited.updateHasDownloadSpace();
-    expect(unlimited.hasDownloadSpace).toBe(true);
+    unlimited.scheduler.updateHasDownloadSpace();
+    expect(unlimited.scheduler.hasDownloadSpace).toBe(true);
 
     // Neither holds it, nor both together: what fits in both, and the warning.
     const small = clientWithVideo({bufferToDisk: true, ramBudget: 500 * MB});
     small.storageAvailable = 300 * MB;
-    small.updateHasDownloadSpace();
-    expect(small.hasDownloadSpace).toBe(false);
+    small.scheduler.updateHasDownloadSpace();
+    expect(small.scheduler.hasDownloadSpace).toBe(false);
     expect(small.state.bufferAhead).toBe(Math.floor((500 * MB * 0.75 + 300 * MB * 0.6) * 8 / 5e6 / 1.1) - 20);
     expect(small.interfaceController.setStatusMessage.mock.calls.map((call) => call[1])).toEqual(['player_buffer_disk_warning']);
   });
@@ -1258,7 +1260,7 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
       client.player.duration = 3 * 3600;
       client.player.getVideoLevels = () => new Map([['video-1', {bitrate: 1e7}]]);
       client.storageAvailable = free;
-      client.updateHasDownloadSpace();
+      client.scheduler.updateHasDownloadSpace();
       return client;
     };
     const said = (client) => client.interfaceController.setStatusMessage.mock.calls.map((call) => call[1]);
@@ -1266,7 +1268,7 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
     it('predownloads it whole with no limit set, on the disk Firefox gives with unlimitedStorage', () => {
       // unlimitedStorage: a persistent origin, its quota a share of the disk (900 GB measured in Firefox 160).
       const client = movie({maxVideoSize: -1}, 900 * GB);
-      expect(client.hasDownloadSpace).toBe(true);
+      expect(client.scheduler.hasDownloadSpace).toBe(true);
       expect(said(client)).toEqual([]);
     });
 
@@ -1275,7 +1277,7 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
       // held no 13.5 GB.
       const message = vi.spyOn(Localize, 'getMessage');
       const client = movie({maxVideoSize: -1}, 10 * 1024 ** 3);
-      expect(client.hasDownloadSpace).toBe(false);
+      expect(client.scheduler.hasDownloadSpace).toBe(false);
       expect(said(client)).toEqual(['player_buffer_disk_warning']);
       // What the video may fill: the RAM share and 60 % of the quota, not the whole quota (a 7 GB video was said to be
       // larger than 10 GiB).
@@ -1287,7 +1289,7 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
       // The default 5 GB: the issue's movie kept 1-2 hours ahead and said only "the predownload limits".
       const message = vi.spyOn(Localize, 'getMessage');
       const client = movie({maxVideoSize: 5 * GB}, 900 * GB);
-      expect(client.hasDownloadSpace).toBe(false);
+      expect(client.scheduler.hasDownloadSpace).toBe(false);
       expect(client.state.bufferAhead).toBe(Math.floor(5 * GB * 8 / 1e7 / 1.1) - 20);
       expect(message).toHaveBeenCalledWith('player_buffer_size_warning', [StringUtils.formatSize(13.5 * GB),
         StringUtils.formatSize(5 * GB), StringUtils.formatDuration(client.state.bufferAhead)]);
@@ -1298,33 +1300,33 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
     it('says nothing when nothing is kept ahead: a RAM limit too small for a second of it', () => {
       // "It still plays normally and keeps loading 0 s ahead" would not hold.
       const client = movie({bufferToDisk: false, ramBudget: 1}, 900 * GB);
-      expect(client.hasDownloadSpace).toBe(false);
+      expect(client.scheduler.hasDownloadSpace).toBe(false);
       expect(said(client)).toEqual([]);
     });
 
     it('says what "Disk only" keeps ahead where nothing goes to the disk', () => {
       const client = movie({bufferToDisk: false, ramBudget: 0}, 900 * GB);
-      expect(client.hasDownloadSpace).toBe(false);
+      expect(client.scheduler.hasDownloadSpace).toBe(false);
       expect(said(client)).toEqual(['player_buffer_ram_warning']);
     });
 
     it('says it once per video, though a moving bitrate crosses the line again', () => {
       const client = movie({maxVideoSize: 5 * GB}, 900 * GB);
-      client.updateHasDownloadSpace();
+      client.scheduler.updateHasDownloadSpace();
       // A lower quality fits, the higher one again does not.
       client.player.getVideoLevels = () => new Map([['video-1', {bitrate: 2e6}]]);
-      client.updateHasDownloadSpace();
-      expect(client.hasDownloadSpace).toBe(true);
+      client.scheduler.updateHasDownloadSpace();
+      expect(client.scheduler.hasDownloadSpace).toBe(true);
       client.player.getVideoLevels = () => new Map([['video-1', {bitrate: 1e7}]]);
-      client.updateHasDownloadSpace();
-      expect(client.hasDownloadSpace).toBe(false);
+      client.scheduler.updateHasDownloadSpace();
+      expect(client.scheduler.hasDownloadSpace).toBe(false);
       expect(said(client)).toEqual(['player_buffer_size_warning']);
       // The next video is told again.
       client.source = {};
       client.player.getVideoLevels = () => new Map([['video-1', {bitrate: 2e6}]]);
-      client.updateHasDownloadSpace();
+      client.scheduler.updateHasDownloadSpace();
       client.player.getVideoLevels = () => new Map([['video-1', {bitrate: 1e7}]]);
-      client.updateHasDownloadSpace();
+      client.scheduler.updateHasDownloadSpace();
       expect(said(client)).toEqual(['player_buffer_size_warning', 'player_buffer_size_warning']);
     });
   });
@@ -1332,48 +1334,48 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
   it('does not let the disk\'s free space limit what is kept in RAM', () => {
     const client = clientWithVideo({bufferToDisk: false, ramBudget: 2 * GB});
     client.storageAvailable = 100 * MB;
-    client.updateHasDownloadSpace();
-    expect(client.hasDownloadSpace).toBe(true);
+    client.scheduler.updateHasDownloadSpace();
+    expect(client.scheduler.hasDownloadSpace).toBe(true);
   });
 
   it('keeps "Buffer ahead" at 0 when the bitrate is not known yet, and reads a broken setting as the default', () => {
     // What does not fit the RAM "Disk only" keeps is let go of (keepWithinMemoryBudget).
     const client = clientWithVideo({bufferToDisk: false, ramBudget: 0});
     client.player.getVideoLevels = () => new Map([['video-1', {}]]);
-    client.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
     expect(client.state.bufferAhead).toBe(client.options.bufferAhead);
     expect(client.state.bufferAhead).toBeGreaterThan(0);
 
     // 350 MB: fits the default, not 0.
     const broken = clientWithVideo({bufferToDisk: false, ramBudget: NaN});
     broken.player.getVideoLevels = () => new Map([['video-1', {bitrate: 2e6}]]);
-    broken.updateHasDownloadSpace();
-    expect(broken.hasDownloadSpace).toBe(true);
+    broken.scheduler.updateHasDownloadSpace();
+    expect(broken.scheduler.hasDownloadSpace).toBe(true);
     const small = clientWithVideo({bufferToDisk: false, ramBudget: NaN, downloadAll: false});
     small.player.getVideoLevels = () => new Map([['video-1', {bitrate: 1e8}]]);
-    small.updateHasDownloadSpace();
+    small.scheduler.updateHasDownloadSpace();
     expect(small.state.bufferAhead).toBe(Math.floor(DEFAULT_BUDGET_BYTES * 8 * 0.75 / 1e8 / 1.1));
   });
 
   it('fits a private window\'s buffer in the budget too, whatever the switch says', () => {
     vi.spyOn(EnvUtils, 'isIncognito').mockReturnValue(true);
     const client = clientWithVideo({bufferToDisk: true, ramBudget: 100 * MB});
-    client.updateHasDownloadSpace();
-    expect(client.hasDownloadSpace).toBe(false);
+    client.scheduler.updateHasDownloadSpace();
+    expect(client.scheduler.hasDownloadSpace).toBe(false);
     expect(client.state.bufferAhead).toBe(fits(100 * MB));
   });
 
   it('predownloads in a private window what fits in its share, as with the disk off, and says so when it does not', () => {
     vi.spyOn(EnvUtils, 'isIncognito').mockReturnValue(true);
     const fits875 = clientWithVideo({bufferToDisk: true, ramBudget: 2 * GB});
-    fits875.updateHasDownloadSpace();
-    expect(fits875.hasDownloadSpace).toBe(true);
+    fits875.scheduler.updateHasDownloadSpace();
+    expect(fits875.scheduler.hasDownloadSpace).toBe(true);
     expect(fits875.interfaceController.setStatusMessage).not.toHaveBeenCalled();
 
     const client = clientWithVideo({bufferToDisk: true, ramBudget: 500 * MB});
-    client.updateHasDownloadSpace();
-    client.updateHasDownloadSpace();
-    expect(client.hasDownloadSpace).toBe(false);
+    client.scheduler.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
+    expect(client.scheduler.hasDownloadSpace).toBe(false);
     expect(client.state.bufferAhead).toBe(fits(500 * MB) - 20);
     const said = client.interfaceController.setStatusMessage.mock.calls.map((call) => call[1]);
     expect(said).toEqual(['player_buffer_private_warning']);
@@ -1392,11 +1394,11 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
         client.player.getAudioLevels = () => new Map([['audio-1', {bitrate: 2.56e5}]]);
         client.fragmentsStore['audio-1'] = [];
       }
-      client.updateHasDownloadSpace();
+      client.scheduler.updateHasDownloadSpace();
       return client;
     };
-    expect(withAudio(true).hasDownloadSpace).toBe(false);
-    expect(withAudio(false).hasDownloadSpace).toBe(true);
+    expect(withAudio(true).scheduler.hasDownloadSpace).toBe(false);
+    expect(withAudio(false).scheduler.hasDownloadSpace).toBe(true);
   });
 
   it('gives a private window\'s buffer back when its share grows again, and takes a new "Buffer ahead"', () => {
@@ -1405,29 +1407,29 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
     const client = clientWithVideo({ramBudget: 2 * GB, bufferAhead: 1200, downloadAll: false});
     client.state.playing = true;
     client.peers = {visible: () => true, livePeers: () => [{ramBytes: 1.9 * GB, visible: true, playing: true}]};
-    client.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
     const shared = client.state.bufferAhead;
     expect(shared).toBe(fits(1 * GB));
     client.peers = {visible: () => true, livePeers: () => []};
-    client.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
     // Alone, all of "Buffer ahead" fits again.
     expect(fits(2 * GB)).toBeGreaterThan(1200);
     expect(client.state.bufferAhead).toBe(1200);
     client.options.bufferAhead = 600;
-    client.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
     expect(client.state.bufferAhead).toBe(600);
   });
 
   it('takes a new "Buffer ahead" during a live stream with nothing on disk', () => {
     const client = clientWithVideo({bufferToDisk: false, ramBudget: 2 * GB});
     client.player.duration = Infinity;
-    client.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
     expect(client.state.bufferAhead).toBe(300);
     client.options.bufferAhead = 60;
-    client.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
     expect(client.state.bufferAhead).toBe(60);
     client.options.bufferAhead = 120;
-    client.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
     expect(client.state.bufferAhead).toBe(120);
   });
 });
@@ -1445,15 +1447,15 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
     player.videoLevel = 'video-1';
     player.getVideoLevels = () => new Map([['video-1', {bitrate: 5e5}]]);
     client.player = player;
-    client.hasDownloadSpace = true;
+    client.scheduler.hasDownloadSpace = true;
     client.storageAvailable = 1e12;
     return client;
   }
 
   it('predownloads all of it with no limit', () => {
     const unlimited = clientWithVideo({downloadAll: true, maxVideoSize: -1});
-    unlimited.updateHasDownloadSpace();
-    expect(unlimited.hasDownloadSpace).toBe(true);
+    unlimited.scheduler.updateHasDownloadSpace();
+    expect(unlimited.scheduler.hasDownloadSpace).toBe(true);
   });
 
   /**
@@ -1465,15 +1467,15 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
     const client = makeClient({maxSpeed});
     const fragment = {start: 1, end: 2, canFree: () => true, getContext: () => ({})};
     let waiting = [fragment];
-    client.getNextToDownload = () => waiting.shift() || null;
+    client.scheduler.getNextToDownload = () => waiting.shift() || null;
     client.getVideoAhead = () => 120;
     client.needsUserInteraction = () => false;
     client.videoAnalyzer = {isRunning: () => false};
     client.interfaceController.saveManager = {makingDownload: false};
-    client.downloadManager = {yielding: false, memoryFull: false, holdTest: vi.fn(), getSpeed: () => speed,
+    client.downloadManager = {yielding: false, holdTest: vi.fn(), getSpeed: () => speed,
       canGetFile: () => true, activeCount: () => 0};
     client.player = {getVideo: () => null, downloadFragment: vi.fn(() => Promise.resolve())};
-    client.predownloadFragments();
+    client.scheduler.predownloadFragments();
     waiting = [];
     return client.player.downloadFragment.mock.calls.length;
   }
@@ -1491,19 +1493,19 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
       vi.stubGlobal('navigator', {onLine: true});
       const client = makeClient({maxSpeed: -1});
       const waiting = Array.from({length: 8}, (_, i) => ({start: i * 4, end: i * 4 + 4, canFree: () => true, getContext: () => ({})}));
-      client.getNextToDownload = () => waiting.shift() || null;
+      client.scheduler.getNextToDownload = () => waiting.shift() || null;
       client.getVideoAhead = () => 2;
-      client.concentrating = true;
+      client.scheduler.concentrating = true;
       client.needsUserInteraction = () => false;
       client.interfaceController.saveManager = {makingDownload: false};
       let running = 0;
-      client.downloadManager = {yielding: false, memoryFull: false, holdTest: vi.fn(), getSpeed: () => 0,
+      client.downloadManager = {yielding: false, holdTest: vi.fn(), getSpeed: () => 0,
         canGetFile: () => true, activeCount: () => running, urgentParallel: () => urgentParallel};
       client.player = {duration: 1400, getVideo: () => null, downloadFragment: vi.fn(() => {
         running++;
         return Promise.resolve();
       })};
-      client.predownloadFragments();
+      client.scheduler.predownloadFragments();
       return running;
     };
     expect(started(2)).toBe(2);
@@ -1548,14 +1550,14 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
       Object.defineProperty(client, 'fragments', {value: known.filter((fragment) => fragment.track === 'video')});
       Object.defineProperty(client, 'audioFragments', {value: known.filter((fragment) => fragment.track === 'audio')});
       client.state.currentTime = 10.5;
-      client.getNextToDownload = () => waiting.shift() || null;
+      client.scheduler.getNextToDownload = () => waiting.shift() || null;
       client.getVideoAhead = () => 0;
-      client.concentrating = true;
+      client.scheduler.concentrating = true;
       client.isLive = () => live;
       client.needsUserInteraction = () => false;
       client.interfaceController.saveManager = {makingDownload: false};
       const started = [];
-      client.downloadManager = {yielding: false, memoryFull: false, getSpeed: () => 0,
+      client.downloadManager = {yielding: false, getSpeed: () => 0,
         canGetFile: () => true, activeCount: () => started.length, urgentParallel: () => 6,
         sharesLine: () => sharesLine, playbackAsked: () => asked, testing,
         cancelIfCheap: (/** @type {{name: string}} */ details) => cancelled.push(details.name),
@@ -1564,7 +1566,7 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
         started.push(`${fragment.track}:${fragment.start}`);
         return Promise.resolve();
       })};
-      client.predownloadFragments();
+      client.scheduler.predownloadFragments();
       return started;
     };
 
@@ -1692,16 +1694,16 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
     const fragments = [fragment(0, 0, 10), fragment(1, 10, 20), fragment(2, 20, 600), fragment(3, -1, -1)];
     client.player = {};
     client.getFragments = () => fragments;
-    client.getNextToDownload = () => fragments[3];
+    client.scheduler.getNextToDownload = () => fragments[3];
     client.needsUserInteraction = () => false;
     client.isLive = () => false;
-    client.downloadManager = {downloaders: [], paused: false, memoryFull: false, activeCount: () => 0};
+    client.downloadManager = {downloaders: [], paused: false, activeCount: () => 0};
     client.state.currentTime = 35;
-    expect(client.wantsNetwork()).toBe(true);
+    expect(client.scheduler.wantsNetwork()).toBe(true);
     // Placed far ahead of what it keeps ahead: not wanted, as predownloadFragments would not start it.
     client.state.bufferAhead = 2;
     client.state.currentTime = 1;
-    expect(client.wantsNetwork()).toBe(false);
+    expect(client.scheduler.wantsNetwork()).toBe(false);
   });
 
   /** Whether the RAM budget counts this player full, holding this many bytes in RAM. */
@@ -1709,10 +1711,10 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
     const client = makeClient({ramBudget, bufferToDisk: toDisk});
     client.state.playing = true;
     client.peers = {visible: () => true, livePeers: () => []};
-    client.downloadManager = {blobStore: {}, memoryFull: false, ramBytes: () => held,
+    client.downloadManager = {blobStore: {}, ramBytes: () => held,
       spillingBytes: () => 0, canSpill: () => toDisk, ramBytesOf: () => 0};
-    client.keepWithinMemoryBudget();
-    return client.downloadManager.memoryFull;
+    client.scheduler.keepWithinMemoryBudget();
+    return client.scheduler.memoryFull;
   }
 
   it('downloads ahead to disk with a RAM budget of 0, and has no bound with no limit', () => {
@@ -1761,7 +1763,7 @@ describe('FastStreamClient, the RAM budget while writes to disk are slow', () =>
     // url -> what finishes its write.
     const writing = new Map();
     const manager = {
-      blobStore: {}, memoryFull: false,
+      blobStore: {},
       ramBytes: () => inRam.size * BYTES,
       spillingBytes: () => writing.size * BYTES,
       canSpill: () => true,
@@ -1793,16 +1795,16 @@ describe('FastStreamClient, the RAM budget while writes to disk are slow', () =>
   it('lets go of nothing still being written, and writes each fragment once', async () => {
     for (const ramBudget of [0, 2e6]) {
       const {client, manager, fragments, arrive, finishWrites} = clientWithSlowDisk(ramBudget);
-      client.keepWithinMemoryBudget();
+      client.scheduler.keepWithinMemoryBudget();
       await settle();
       // All but the next 10 s.
       expect(manager.spill, String(ramBudget)).toHaveBeenCalledTimes(34);
 
       // The downloads that were running come in; the writes have not finished.
       arrive(40, 50);
-      client.keepWithinMemoryBudget();
+      client.scheduler.keepWithinMemoryBudget();
       await settle();
-      client.keepWithinMemoryBudget();
+      client.scheduler.keepWithinMemoryBudget();
       await settle();
       finishWrites();
       await settle();
@@ -1819,23 +1821,23 @@ describe('FastStreamClient, the RAM budget while writes to disk are slow', () =>
   it('downloads ahead again when the downloads running as it let go come in after', async () => {
     // 40 held of a budget of 40: full (over HIGH), it writes 10 to disk, down to LOW (30).
     const {client, manager, arrive, finishWrites} = clientWithSlowDisk(40 * BYTES);
-    client.keepWithinMemoryBudget();
-    expect(manager.memoryFull).toBe(true);
+    client.scheduler.keepWithinMemoryBudget();
+    expect(client.scheduler.memoryFull).toBe(true);
     expect(manager.spill).toHaveBeenCalledTimes(10);
     // Two that were downloading come in, then the writes finish: 32 held, over LOW, under HIGH.
     arrive(40, 42);
-    client.keepWithinMemoryBudget();
+    client.scheduler.keepWithinMemoryBudget();
     finishWrites();
     await settle();
     for (let tick = 0; tick < 3; tick++) {
-      client.keepWithinMemoryBudget();
+      client.scheduler.keepWithinMemoryBudget();
       finishWrites();
       await settle();
     }
     // Before: nothing more let go of, full for good, and no download ahead again.
     expect(manager.spill).toHaveBeenCalledTimes(12);
-    client.keepWithinMemoryBudget();
-    expect(manager.memoryFull).toBe(false);
+    client.scheduler.keepWithinMemoryBudget();
+    expect(client.scheduler.memoryFull).toBe(false);
   });
 
   it('writes what was kept for good when the room ran out to disk, and deletes none of it', async () => {
@@ -1843,12 +1845,12 @@ describe('FastStreamClient, the RAM budget while writes to disk are slow', () =>
     // them out, and those held in RAM never left it: full for good.
     const {client, manager, fragments, finishWrites} = clientWithSlowDisk(40 * BYTES);
     for (const fragment of fragments) fragment.addReference(ReferenceTypes.GRANDFATHERED);
-    client.keepWithinMemoryBudget();
+    client.scheduler.keepWithinMemoryBudget();
     expect(manager.spill).toHaveBeenCalledTimes(10);
     finishWrites();
     await settle();
-    client.keepWithinMemoryBudget();
-    expect(manager.memoryFull).toBe(false);
+    client.scheduler.keepWithinMemoryBudget();
+    expect(client.scheduler.memoryFull).toBe(false);
     expect(manager.removeFile).not.toHaveBeenCalled();
     expect(fragments.every((fragment) => !fragment.canFree())).toBe(true);
   });
@@ -1859,12 +1861,12 @@ describe('FastStreamClient, the RAM budget while writes to disk are slow', () =>
     const {client, manager, fragments} = clientWithSlowDisk(40 * BYTES);
     for (const fragment of fragments) fragment.addReference(ReferenceTypes.GRANDFATHERED);
     manager.spill = vi.fn(() => Promise.resolve(false));
-    client.keepWithinMemoryBudget();
-    expect(manager.memoryFull).toBe(true);
+    client.scheduler.keepWithinMemoryBudget();
+    expect(client.scheduler.memoryFull).toBe(true);
     await settle();
     expect(manager.removeFile).toHaveBeenCalledTimes(10);
-    client.keepWithinMemoryBudget();
-    expect(manager.memoryFull).toBe(false);
+    client.scheduler.keepWithinMemoryBudget();
+    expect(client.scheduler.memoryFull).toBe(false);
 
     // A save's hold stays, disk full or not.
     const saved = clientWithSlowDisk(40 * BYTES);
@@ -1873,7 +1875,7 @@ describe('FastStreamClient, the RAM budget while writes to disk are slow', () =>
       fragment.addReference(ReferenceTypes.SAVER);
     }
     saved.manager.spill = vi.fn(() => Promise.resolve(false));
-    saved.client.keepWithinMemoryBudget();
+    saved.client.scheduler.keepWithinMemoryBudget();
     await settle();
     expect(saved.manager.removeFile).not.toHaveBeenCalled();
   });
@@ -1881,7 +1883,7 @@ describe('FastStreamClient, the RAM budget while writes to disk are slow', () =>
   it('control: keeps a fragment a save holds in RAM', () => {
     const {client, manager, fragments} = clientWithSlowDisk(40 * BYTES);
     for (const fragment of fragments) fragment.addReference(ReferenceTypes.SAVER);
-    client.keepWithinMemoryBudget();
+    client.scheduler.keepWithinMemoryBudget();
     expect(manager.spill).not.toHaveBeenCalled();
   });
 });
@@ -3316,7 +3318,7 @@ describe('FastStreamClient, a fragmented MP4\'s ranges not parsed yet, in a down
     client.getVideoAhead = () => 120;
     client.needsUserInteraction = () => false;
     client.interfaceController.saveManager = {makingDownload: false};
-    client.downloadManager = {yielding: false, waiting: false, memoryFull: false, holdTest: vi.fn(), getSpeed: () => 0, removeFile: vi.fn(),
+    client.downloadManager = {yielding: false, waiting: false, holdTest: vi.fn(), getSpeed: () => 0, removeFile: vi.fn(),
       canGetFile: () => true, activeCount: () => 0, urgentParallel: () => 6};
     client.player = {duration: 600, getVideo: () => null, currentFragment: frags[Math.min(3, Math.floor(time / 60))], currentAudioFragment: null,
       getCurrentVideoLevelID: () => 'L', getCurrentAudioLevelID: () => null,
@@ -3331,27 +3333,27 @@ describe('FastStreamClient, a fragmented MP4\'s ranges not parsed yet, in a down
 
   it('goes on downloading them ahead past 19 s, as far as the window reaches', () => {
     const {client} = windowed(25);
-    expect(client.shouldDownloadAll()).toBeFalsy();
-    client.predownloadFragments();
+    expect(client.scheduler.shouldDownloadAll()).toBeFalsy();
+    client.scheduler.predownloadFragments();
     // 300 s ahead of 25 s: the ranges that start, about, at 360 s and after wait.
     expect(started(client)).toEqual([]);
     const far = windowed(100);
-    far.client.predownloadFragments();
+    far.client.scheduler.predownloadFragments();
     expect(started(far.client)).toEqual([6]);
     const farther = windowed(200);
-    farther.client.predownloadFragments();
+    farther.client.scheduler.predownloadFragments();
     expect(started(farther.client)).toEqual([6, 7, 8]);
   });
 
   it('keeps the ones it downloaded ahead, and lets go of those the window has passed', () => {
     const {client, frags} = windowed(25);
-    client.freeFragments(frags);
+    client.scheduler.freeFragments(frags);
     expect(client.downloadManager.removeFile).not.toHaveBeenCalled();
     expect(frags[4].status).toBe(DownloadStatus.DOWNLOAD_COMPLETE);
 
     // Sought back to the start with a short window: they lie past it now.
     const short = windowed(5, {bufferAhead: 120});
-    short.client.freeFragments(short.frags);
+    short.client.scheduler.freeFragments(short.frags);
     expect(short.frags[4].status).toBe(DownloadStatus.WAITING);
     expect(short.frags[5].status).toBe(DownloadStatus.WAITING);
   });
@@ -3363,9 +3365,9 @@ describe('FastStreamClient, a fragmented MP4\'s ranges not parsed yet, in a down
       fragment.start = -1;
       fragment.end = -1;
     }
-    client.freeFragments(frags);
+    client.scheduler.freeFragments(frags);
     expect(client.downloadManager.removeFile).not.toHaveBeenCalled();
-    client.predownloadFragments();
+    client.scheduler.predownloadFragments();
     expect(started(client)).toEqual([6, 7, 8, 9]);
   });
 });
@@ -3378,7 +3380,7 @@ describe('FastStreamClient, what the other players hear (peerState)', () => {
     client.downloadManager = manager;
     client.getVideoAhead = () => 0;
     client.isLive = () => false;
-    client.wantsNetwork = () => true;
+    client.scheduler.wantsNetwork = () => true;
     client.videoRate = () => 0;
     return client.peerState().shared;
   };
@@ -3538,13 +3540,13 @@ describe('FastStreamClient, the player-core audit', () => {
     player.videoLevel = 'video-1';
     player.getVideoLevels = () => new Map([['video-1', {bitrate: 5e6}]]);
     client.player = player;
-    client.hasDownloadSpace = true;
+    client.scheduler.hasDownloadSpace = true;
     client.storageAvailable = 1e12;
 
-    client.updateHasDownloadSpace();
+    client.scheduler.updateHasDownloadSpace();
 
-    expect(client.hasDownloadSpace).toBe(false);
-    expect(client.shouldDownloadAll()).toBeFalsy();
+    expect(client.scheduler.hasDownloadSpace).toBe(false);
+    expect(client.scheduler.shouldDownloadAll()).toBeFalsy();
   });
 
   it('does not go on to the next video while a live stream waits at its live edge', async () => {
@@ -3754,9 +3756,9 @@ describe('FastStreamClient.currentTime, the downloads running at a seek', () => 
     const player = new FakePlayer(makeSource('http://127.0.0.1/film.mp4'));
     player.duration = 400;
     if (wasShort) {
-      client.concentrating = true;
+      client.scheduler.concentrating = true;
       Object.defineProperty(player, 'currentTime', {get: () => to, set: () => {
-        if (client.concentrating) client.cancelFarDownloads();
+        client.scheduler.playbackLetGo();
       }});
     }
     client.player = player;
@@ -3916,5 +3918,186 @@ describe('FastStreamClient, a buffer taken back', () => {
     const client = clientTaking({taken: 0, bytes: 0});
     await setSource(client, makeSource('https://cdn.example/v.m3u8'));
     expect(client.interfaceController.showBufferKept).not.toHaveBeenCalled();
+  });
+});
+
+// What the download scheduling does as a whole, pinned before it moved out of the client: the next fragment, a save's
+// reserved ones, the order of the steps on the tick and at a seek, and when the player wants the network.
+describe('FastStreamClient, the download scheduling as a whole', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /**
+   * A fragment of a level, 4 s long.
+   * @param {string} level
+   * @param {number} sn
+   * @param {string} [status]
+   * @return {Object}
+   */
+  const frag = (level, sn, status = DownloadStatus.WAITING) => ({level, sn, start: sn * 4, end: sn * 4 + 4, status,
+    canFree: () => true, getContext: () => ({url: `${level}/${sn}`})});
+
+  /**
+   * A client playing level v (and a: its own audio) at a time, its fragments by sn.
+   * @param {Array<Object>} video
+   * @param {?Array<Object>} audio
+   * @param {number} time
+   * @return {Object}
+   */
+  function playing(video, audio, time) {
+    const client = makeClient();
+    client.fragmentsStore = {v: video, ...(audio ? {a: audio} : {})};
+    client.state.currentTime = time;
+    client.player = {currentFragment: video[Math.floor(time / 4)] || null,
+      currentAudioFragment: audio ? audio[Math.floor(time / 4)] || null : null,
+      getCurrentVideoLevelID: () => 'v', getCurrentAudioLevelID: () => audio ? 'a' : null};
+    return client;
+  }
+
+  it('downloads next the first fragment waiting from the one playing on, else the last before it', () => {
+    const {WAITING, DOWNLOAD_COMPLETE: DONE} = DownloadStatus;
+    const statuses = (list) => list.map((status, sn) => frag('v', sn, status));
+    expect(playing(statuses([WAITING, DONE, DONE, DONE, WAITING, WAITING]), null, 9).scheduler.getNextToDownload().sn).toBe(4);
+    expect(playing(statuses([WAITING, WAITING, DONE, DONE, DONE, DONE]), null, 9).scheduler.getNextToDownload().sn).toBe(1);
+    // The one playing itself, when it waits.
+    expect(playing(statuses([DONE, DONE, WAITING, WAITING]), null, 9).scheduler.getNextToDownload().sn).toBe(2);
+    expect(playing(statuses([DONE, DONE, DONE]), null, 9).scheduler.getNextToDownload()).toBeFalsy();
+    const none = playing(statuses([WAITING]), null, 0);
+    none.player.currentFragment = null;
+    expect(none.scheduler.getNextToDownload()).toBeNull();
+  });
+
+  it('takes, of the video and the audio waiting, the one that starts nearer the playhead; the audio on a tie', () => {
+    const {WAITING, DOWNLOAD_COMPLETE: DONE} = DownloadStatus;
+    const track = (level, list) => list.map((status, sn) => frag(level, sn, status));
+    // At 9 s: the video's next starts at 16 s, the audio's at 12 s.
+    const nearer = playing(track('v', [DONE, DONE, DONE, DONE, WAITING]), track('a', [DONE, DONE, DONE, WAITING]), 9);
+    expect(nearer.scheduler.getNextToDownload().level).toBe('a');
+    const video = playing(track('v', [DONE, DONE, DONE, WAITING]), track('a', [DONE, DONE, DONE, DONE, WAITING]), 9);
+    expect(video.scheduler.getNextToDownload().level).toBe('v');
+    const tie = playing(track('v', [DONE, DONE, DONE, WAITING]), track('a', [DONE, DONE, DONE, WAITING]), 9);
+    expect(tie.scheduler.getNextToDownload().level).toBe('a');
+    const audioOnly = playing(track('v', [DONE, DONE, DONE]), track('a', [DONE, DONE, DONE, WAITING]), 9);
+    expect(audioOnly.scheduler.getNextToDownload().level).toBe('a');
+  });
+
+  /**
+   * A save running with nothing else to download: the fragments it holds (canFree false) that wait.
+   * @param {Array<number>} videoStarts
+   * @param {Array<number>} audioStarts
+   * @param {number} room - How many downloads canGetFile takes.
+   * @return {{downloaded: boolean, started: string[]}}
+   */
+  function saving(videoStarts, audioStarts, room) {
+    vi.stubGlobal('navigator', {onLine: true});
+    const reserved = (level, start) => ({level, start, end: start + 4, status: DownloadStatus.WAITING, canFree: () => false,
+      getContext: () => ({})});
+    const client = makeClient({maxSpeed: -1});
+    client.fragmentsStore = {v: videoStarts.map((start) => reserved('v', start)), a: audioStarts.map((start) => reserved('a', start))};
+    client.fragmentsStore.v.push(frag('v', 9, DownloadStatus.WAITING));
+    client.player = {getCurrentVideoLevelID: () => 'v', getCurrentAudioLevelID: () => 'a', getVideo: () => null,
+      currentFragment: null, currentAudioFragment: null, downloadFragment: vi.fn(() => Promise.resolve())};
+    client.getVideoAhead = () => 120;
+    client.needsUserInteraction = () => false;
+    client.interfaceController.saveManager = {makingDownload: true};
+    let left = room;
+    client.downloadManager = {yielding: false, waiting: false, holdTest: vi.fn(), getSpeed: () => 0,
+      canGetFile: () => left-- > 0, activeCount: () => 0};
+    const downloaded = client.scheduler.predownloadFragments();
+    return {downloaded, started: client.player.downloadFragment.mock.calls.map(([fragment]) => `${fragment.level}:${fragment.start}`)};
+  }
+
+  it('while a save runs and nothing else downloads, downloads the fragments the save holds, the audio first when it starts sooner', () => {
+    expect(saving([8, 12], [4, 8], 10)).toEqual({downloaded: true, started: ['a:4', 'a:8']});
+    expect(saving([4, 8], [8, 12], 10)).toEqual({downloaded: true, started: ['v:4', 'v:8']});
+    expect(saving([4, 8], [], 1)).toEqual({downloaded: true, started: ['v:4']});
+    expect(saving([4, 8], [], 0)).toEqual({downloaded: false, started: []});
+  });
+
+  /**
+   * One tick of the main loop, its steps recorded.
+   * @param {Object} options
+   * @return {string[]}
+   */
+  function tickSteps(options) {
+    vi.useFakeTimers();
+    const steps = [];
+    const client = makeClient(options);
+    client.needsUserInteraction = () => false;
+    client.player = {};
+    client.fragmentsStore = {v: [], a: []};
+    client.getCurrentVideoLevelID = () => 'v';
+    client.getCurrentAudioLevelID = () => 'a';
+    client.interfaceController.tick = () => steps.push('interface');
+    client.updatePeers = () => steps.push('peers');
+    client.updatePreview = () => steps.push('preview');
+    client.checkLevelChange = () => steps.push('level');
+    client.scheduler.enforceMemoryBudget = () => steps.push('budget');
+    client.scheduler.predownloadFragments = () => steps.push('predownload');
+    client.scheduler.freeFragments = (fragments) => steps.push(fragments === client.fragmentsStore.v ? 'free video' : 'free audio');
+    client.scheduler.updateHasDownloadSpace = () => steps.push('room');
+    client.scheduler.hasDownloadSpace = true;
+    client.mainloop();
+    return steps;
+  }
+
+  it('on each tick, keeps to the RAM budget, then downloads ahead, then lets go behind, then measures the room', () => {
+    expect(tickSteps({downloadAll: false})).toEqual(['peers', 'budget', 'preview', 'predownload', 'free video', 'free audio',
+      'interface', 'level', 'room']);
+    // A video downloaded whole keeps what it has.
+    expect(tickSteps({downloadAll: true})).toEqual(['peers', 'budget', 'preview', 'predownload', 'interface', 'level', 'room']);
+  });
+
+  it('at a seek, decides whether it is short of video before the player moves, and cancels after the others heard', () => {
+    const steps = [];
+    const client = makeClient();
+    const player = new FakePlayer(makeSource('http://127.0.0.1/film.mp4'));
+    player.duration = 400;
+    Object.defineProperty(player, 'currentTime', {get: () => 0, set: () => steps.push('player')});
+    client.player = player;
+    client.isLive = () => false;
+    client.getVideoAhead = () => {
+      steps.push('ahead');
+      return 0;
+    };
+    client.peers = {noteSeek: () => steps.push('noteSeek')};
+    client.updatePeers = () => steps.push('peers');
+    client.syncedAudioPlayer = {setCurrentTime: () => steps.push('audio')};
+    const fragments = Array.from({length: 100}, (_, i) => ({start: i * 4, end: i * 4 + 4,
+      status: i === 60 ? DownloadStatus.DOWNLOAD_INITIATED : DownloadStatus.WAITING, canFree: () => true, getContext: () => ({})}));
+    Object.defineProperty(client, 'fragments', {value: fragments});
+    Object.defineProperty(client, 'audioFragments', {value: undefined});
+    client.downloadManager = {cancelIfCheap: () => steps.push('cancel')};
+    client.currentTime = 20;
+    expect(steps).toEqual(['ahead', 'player', 'noteSeek', 'peers', 'cancel', 'audio']);
+  });
+
+  it('wants the network only with downloaders running, unpaused, below its RAM share, online, with something it would start', () => {
+    vi.stubGlobal('navigator', {onLine: true});
+    const wants = ({manager = {}, memoryFull = false, next = frag('v', 2), downloadAll = false, room = true, time = 0, ...rest} = {}) => {
+      const client = makeClient({maxSpeed: -1, downloadAll, ...rest});
+      client.player = {};
+      client.isLive = () => false;
+      client.needsUserInteraction = () => false;
+      client.scheduler.getNextToDownload = () => next;
+      client.scheduler.hasDownloadSpace = room;
+      client.scheduler.memoryFull = memoryFull;
+      client.state.currentTime = time;
+      client.downloadManager = {downloaders: [], paused: false, activeCount: () => 0, ...manager};
+      return client.scheduler.wantsNetwork();
+    };
+    expect(wants()).toBe(true);
+    expect(wants({memoryFull: true})).toBe(false);
+    expect(wants({manager: {paused: true}})).toBe(false);
+    expect(wants({manager: {downloaders: null}})).toBe(false);
+    expect(wants({maxSpeed: 0})).toBe(false);
+    expect(wants({next: null})).toBe(false);
+    expect(wants({next: null, manager: {activeCount: () => 1}})).toBe(true);
+    // Past "Buffer ahead" (300 s), or behind "Buffer behind" (20 s): not unless the whole video is downloaded.
+    expect(wants({next: frag('v', 100)})).toBe(false);
+    expect(wants({next: frag('v', 1), time: 100})).toBe(false);
+    expect(wants({next: frag('v', 100), downloadAll: true})).toBe(true);
+    expect(wants({next: frag('v', 100), downloadAll: true, room: false})).toBe(false);
   });
 });

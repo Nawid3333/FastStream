@@ -746,7 +746,7 @@ describe('FSBlob', () => {
   });
 
   it('keeps a downloaded fragment in RAM until it is spilled to disk', async () => {
-    // fragments go to disk only past the RAM budget (FastStreamClient.enforceMemoryBudget)
+    // fragments go to disk only past the RAM budget (DownloadScheduler.enforceMemoryBudget)
     const root = new FakeDir();
     const manager = await startManager(root);
     const {fsblob} = withOpfs(manager);
@@ -869,7 +869,7 @@ describe('FSBlob', () => {
 
   it('writes nothing more to disk once "Keep video on disk" is off, and reads what is there', async () => {
     // The option: off, what does not fit in the RAM budget is let go of
-    // instead (FastStreamClient.keepWithinMemoryBudget, through canSpill).
+    // instead (DownloadScheduler.keepWithinMemoryBudget, through canSpill).
     const root = new FakeDir();
     const manager = await startManager(root);
     const {fsblob} = withOpfs(manager);

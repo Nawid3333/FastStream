@@ -53,7 +53,7 @@ afterEach(() => {
  * @return {DownloadManager}
  */
 function makeDownloadManager() {
-  const client = {predownloadFragments() {}, resetFailed() {}, options: {maximumDownloaders: 1}};
+  const client = {resetFailed() {}, options: {maximumDownloaders: 1}};
   const downloadManager = new DownloadManager(client);
   downloadManager.addDownloader();
   return downloadManager;

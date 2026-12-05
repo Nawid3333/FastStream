@@ -339,7 +339,7 @@ each): reads are not the bottleneck at one piece per 4 s of video; the writes we
   window alone is bigger than the share, all but the next 10 s may go. Fragments without times
   (a fragmented MP4's ranges before they are parsed) are placed by their distance from the
   fragment playing; init segments are never released. Until it is back at `LOW` it starts no
-  downloads ahead (`DownloadManager.memoryFull`); playback's own requests still go.
+  downloads ahead (`DownloadScheduler.memoryFull`); playback's own requests still go.
 - **Normal windows** write what they let go of to disk (`FSBlob.spill`) and read it from there;
   one that cannot be written (the disk full) is let go of instead.
 - **0 is straight to disk** (the owner's decision of 2026-10-09; it stopped every download
@@ -347,7 +347,7 @@ each): reads are not the bottleneck at one piece per 4 s of video; the writes we
   normal window writes the rest to disk as it comes, and downloads ahead go on while the player
   holds under `MemoryBudget.DISK_ONLY_ROOM_BYTES` (64 MB): what is on its way to disk. Where
   nothing goes to disk (a private window, the disk gone) 0 is that 64 MB in RAM
-  (`FastStreamClient.memoryShare`, since 2026-11-22: before, nothing was downloaded ahead and the
+  (`DownloadScheduler.memoryShare`, since 2026-11-22: before, nothing was downloaded ahead and the
   video waited for each part). (ram-budget.e2e: 4 MB of a 33 MB stream in RAM, the rest on disk;
   the old client never finished the download.)
 - **Private windows keep nothing on disk** (`FSBlob` `memoryOnly`): the owner's decision of

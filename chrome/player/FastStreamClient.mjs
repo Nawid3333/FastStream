@@ -26,7 +26,6 @@ import {DefaultToolSettings} from './options/defaults/ToolSettings.mjs';
 import {AudioAnalyzer} from './modules/analyzer/AudioAnalyzer.mjs';
 import {PreviewFrameExtractor} from './modules/analyzer/PreviewFrameExtractor.mjs';
 import {URLUtils} from './utils/URLUtils.mjs';
-import {StringUtils} from './utils/StringUtils.mjs';
 import {StatusTypes} from './ui/StatusManager.mjs';
 import {InterfaceUtils} from './utils/InterfaceUtils.mjs';
 import {VirtualAudioNode} from './ui/audio/VirtualAudioNode.mjs';
@@ -43,13 +42,11 @@ import {PageFetch} from './network/PageFetch.mjs';
 import {StreamQuery} from './network/StreamQuery.mjs';
 import {aheadOfPlayhead} from './network/BufferAhead.mjs';
 import {handOffOrder} from './network/HandOffOrder.mjs';
-import {AT_PLAYHEAD_S, besidePlayhead, downloadingOutside, KEEP_AHEAD_S, KEEP_BEHIND_S, shouldConcentrate,
-  storeHoldsPlayhead} from './network/PlayheadFirst.mjs';
-import {isTimed, untimedSpans} from './network/UntimedSpans.mjs';
+import {DownloadScheduler} from './network/DownloadScheduler.mjs';
 import {SILENT_MAX_PLAYBACK_RATE} from './options/KeybindUtils.mjs';
 import {BufferKeepDefault, bufferKeepSeconds} from './options/BufferKeep.mjs';
 import {resumedMessage} from './ui/PlaybackNotices.mjs';
-import {chooseToRelease, DEFAULT_BUDGET_BYTES, DISK_ONLY_ROOM_BYTES, HIGH, isFull, KEEP_IN_RAM_ONLY_WINDOW, KEEP_ON_DISK_WINDOW, LOW, shareOf, weightOf} from './network/MemoryBudget.mjs';
+import {DEFAULT_BUDGET_BYTES} from './network/MemoryBudget.mjs';
 import {VideoTransformUtils} from './utils/VideoTransformUtils.mjs';
 import {VideoLevel} from './players/Levels.mjs';
 import {WebStorage} from './utils/WebStorage.mjs';
@@ -235,7 +232,9 @@ export class FastStreamClient extends EventEmitter {
     this.interfaceController = new InterfaceController(this);
     this.keybindManager = new KeybindManager(this);
     this.frameStepper = new FrameStepper();
-    this.downloadManager = new DownloadManager(this);
+    // What downloads next, what is cancelled and what RAM is let go of.
+    this.scheduler = new DownloadScheduler(this);
+    this.downloadManager = new DownloadManager(this, this.scheduler);
     // Other FastStream players: a watched one short of video gets the network; background tabs download in turns.
     this.peers = new PlayerPeers({
       state: () => this.peerState(),
@@ -377,11 +376,6 @@ export class FastStreamClient extends EventEmitter {
     }
   }
 
-  /** @return {boolean|undefined} Falsy for no; undefined without a source. */
-  shouldDownloadAll() {
-    return (this.options.downloadAll && this.hasDownloadSpace) || this.source?.loadedFromArchive;
-  }
-
   userInteracted() {
     if (!this.state.hasUserInteracted) {
       this.state.hasUserInteracted = true;
@@ -476,7 +470,7 @@ export class FastStreamClient extends EventEmitter {
     // Seconds; an empty field (-1) is no limit: the whole video ahead, everything played kept.
     this.options.bufferAhead = FastStreamClient.bufferSeconds(options.bufferAhead);
     this.options.bufferBehind = FastStreamClient.bufferSeconds(options.bufferBehind);
-    // At once, as "Buffer ahead" is (updateHasDownloadSpace).
+    // At once, as "Buffer ahead" is (DownloadScheduler.updateHasDownloadSpace).
     this.state.bufferBehind = this.options.bufferBehind;
     this.options.seekStepSize = options.seekStepSize;
     this.options.singleClickAction = options.singleClickAction;
@@ -540,7 +534,7 @@ export class FastStreamClient extends EventEmitter {
     // Always: MPV mode may have changed while a video is open, and it gates the mpv button.
     this.interfaceController.updateToolVisibility();
 
-    this.updateHasDownloadSpace();
+    this.scheduler.updateHasDownloadSpace();
     this.interfaceController.updateAutoNextIndicator();
 
     this.updateSound();
@@ -608,9 +602,19 @@ export class FastStreamClient extends EventEmitter {
     return this.interfaceController.subtitlesManager.loadTrackAndActivateBest(subtitleTrack, autoset);
   }
 
+  /**
+   * A notice about the video in the status line: why it is not kept whole (DownloadScheduler).
+   * @param {string} message
+   * @param {string} kind - 'info' or 'warning'.
+   * @param {number} ms - How long it stays.
+   */
+  showInfo(message, kind, ms) {
+    this.interfaceController.setStatusMessage(StatusTypes.INFO, message, kind, ms);
+  }
+
   updateDuration() {
     this.interfaceController.durationChanged();
-    this.updateHasDownloadSpace();
+    this.scheduler.updateHasDownloadSpace();
   }
 
   /** @param {number} time */
@@ -751,7 +755,7 @@ export class FastStreamClient extends EventEmitter {
   updateQualityLevels() {
     this.interfaceController.updateQualityLevels();
     this.interfaceController.updateLanguageTracks();
-    this.updateHasDownloadSpace();
+    this.scheduler.updateHasDownloadSpace();
   }
 
   /**
@@ -787,178 +791,6 @@ export class FastStreamClient extends EventEmitter {
         this.setCurrentAudioLevelID(chosen.id);
       }
     }
-  }
-
-  /**
-   * The seconds ahead of the playhead that fit in RAM next to those kept behind it.
-   * @param {number} room - Bits; Infinity for no limit.
-   * @param {number} bitrate - Bits per second; unknown (0, NaN) fits anything.
-   * @return {number}
-   */
-  ramAheadSeconds(room, bitrate) {
-    if (room === 0) return 0;
-    if (!Number.isFinite(room) || !(bitrate > 0)) return Infinity;
-    // What is kept behind is let go of first (MemoryBudget.chooseToRelease): it takes nothing from the room ahead.
-    return Math.floor(room / bitrate / 1.1);
-  }
-
-  /**
-   * The RAM budget for all players, and this player's share of it (MemoryBudget.shareOf).
-   * @return {{budget: number, share: number}} Bytes; Infinity for no limit.
-   */
-  /** @return {boolean} A private window, "RAM only", or no disk backend (FSBlob.diskGone). */
-  keepsNothingOnDisk() {
-    return EnvUtils.isIncognito() || this.options.bufferToDisk === false || this.downloadManager?.blobStore?.diskGone === true;
-  }
-
-  memoryShare() {
-    // -1 (an empty field) is no limit, and 0 none ("Disk only"); anything else unreadable is the default.
-    const setting = this.options.ramBudget;
-    let budget = setting < 0 ? Infinity : Number.isFinite(setting) ? setting : DEFAULT_BUDGET_BYTES;
-    // "Disk only" where nothing goes to the disk (a private window, the disk gone): the RAM it keeps anyway, what is on
-    // its way to the disk. With none, nothing was downloaded ahead and the video waited for each part.
-    if (budget === 0 && this.keepsNothingOnDisk()) budget = DISK_ONLY_ROOM_BYTES;
-    if (!this.peers) return {budget, share: budget};
-    const watched = this.peers.visible() && !!this.state.playing;
-    const others = this.peers.livePeers().map((peer) => ({
-      ramBytes: peer.ramBytes,
-      weight: weightOf(peer.visible && peer.playing),
-    }));
-    return {budget, share: shareOf(budget, weightOf(watched), others)};
-  }
-
-  updateHasDownloadSpace() {
-    const levels = this.getVideoLevels();
-    if (!levels) return;
-
-    const currentVideoLevelID = this.getCurrentVideoLevelID();
-    const level = levels.get(/** @type {string} */ (currentVideoLevelID));
-    if (!level) return;
-
-    if (this.source?.loadedFromArchive) {
-      return;
-    }
-
-    let bitrate = level.bitrate;
-    const fragments = this.fragments;
-    if (fragments) {
-      bitrate = Utils.measuredBitrate(fragments) ?? bitrate;
-    }
-    // A separate audio track (DASH, HLS with its own audio) is held beside the video: fitted on the video alone, the
-    // two outgrew the RAM budget, which let go of what predownload fetched again, round and round.
-    const audioLevelID = this.getCurrentAudioLevelID();
-    const audioFragments = this.audioFragments;
-    if (bitrate && audioFragments && audioLevelID !== currentVideoLevelID) {
-      const audioLevel = this.getAudioLevels().get(/** @type {string} */ (audioLevelID));
-      bitrate += Utils.measuredBitrate(audioFragments) ?? audioLevel?.bitrate ?? 0;
-    }
-    // With nothing on disk (a private window, "RAM only", no disk backend or a full disk: FSBlob.diskGone),
-    // what is kept must fit in this player's RAM share below MemoryBudget.LOW, or it is fetched again and again.
-    const blobStore = this.downloadManager?.blobStore;
-    const diskGone = blobStore?.diskGone === true;
-    if (diskGone && blobStore?.diskFull === true) {
-      // Once per video: the next one tries the disk again (FSBlob.clear).
-      if (this.diskFullSaidFor !== this.source) {
-        /** @type {*} The video it was said for. */
-        this.diskFullSaidFor = this.source;
-        this.interfaceController.setStatusMessage(StatusTypes.INFO, Localize.getMessage('player_disk_full'), 'warning', 10000);
-      }
-    } else if (diskGone && !this.diskGoneSaid) {
-      this.diskGoneSaid = true;
-      this.interfaceController.setStatusMessage(StatusTypes.INFO, Localize.getMessage('player_outofstorage'), 'warning', 10000);
-    }
-    const incognito = EnvUtils.isIncognito();
-    const ramOnly = this.keepsNothingOnDisk();
-    // Bits: RAM is filled first, and the disk takes only what goes beyond this player's share.
-    const ramShare = this.memoryShare().share * 8 * LOW;
-    const ramRoom = ramOnly ? ramShare : Infinity;
-
-    // "Buffer ahead" decides on every tick where the room does not; the RAM fit only lowers it.
-    if (this.isLive()) {
-      // A live stream has no size to fit, and is freed behind playback.
-      this.state.bufferAhead = this.options.bufferAhead;
-      this.hasDownloadSpace = false;
-    } else if (bitrate && this.duration) {
-      // The RAM share, and with a disk 60 % of its free quota too: a small quota (Firefox's is a tenth of the
-      // device's storage) left no room for a video the RAM budget holds.
-      const room = ramOnly ? ramShare : ramShare + (/** @type {number} */ (this.storageAvailable) * 8) * 0.6;
-      // -1 is no limit.
-      const capped = this.options.maxVideoSize >= 0 && this.options.maxVideoSize * 8 < room;
-      const storageAvailable = capped ? this.options.maxVideoSize * 8 : room;
-
-      const canBufferTime = storageAvailable / bitrate / 1.1;
-      let bufferAhead = Math.max(Math.floor(canBufferTime - this.state.bufferBehind), 0);
-
-      if (bufferAhead < this.options.bufferAhead || !this.options.downloadAll) {
-        this.state.bufferAhead = this.options.bufferAhead;
-        bufferAhead = 0;
-      } else if (bufferAhead > 0 && Math.abs(this.state.bufferAhead - bufferAhead) > 30) {
-        this.state.bufferAhead = Math.max(bufferAhead, this.options.bufferAhead);
-      }
-
-      const newHasDownloadSpace = (bitrate * this.duration) * (this.hasDownloadSpace ? 1 : 1.1) < storageAvailable;
-      // Only with predownload on: without it the maximum size is not used.
-      if (!newHasDownloadSpace && this.hasDownloadSpace && this.options.downloadAll) {
-        // Storage ran out mid-session: what is downloaded is grandfathered, so the window only holds back new downloads.
-        // With nothing on disk, nothing is pinned: the RAM budget could not let go of it.
-        /** @param {Fragment} frag */
-        const grandfather = (frag) => {
-          if (frag && frag.status === DownloadStatus.DOWNLOAD_COMPLETE) {
-            frag.addReference(ReferenceTypes.GRANDFATHERED);
-          }
-        };
-        // The quality on now may have no fragments yet (just switched to)
-        if (fragments && !ramOnly) fragments.forEach(grandfather);
-        if (this.audioFragments && !ramOnly) this.audioFragments.forEach(grandfather);
-        // Once per video: a bitrate that moves (measured, another quality) crosses the line again and again.
-        const warning = this.roomWarnedFor === this.source ? null : this.roomWarning({
-          capped, incognito, diskGone, ramShare, room,
-          ahead: Math.min(this.state.bufferAhead, this.ramAheadSeconds(ramRoom, bitrate)),
-          size: bitrate * this.duration / 8,
-        });
-        if (warning) {
-          this.roomWarnedFor = this.source;
-          this.interfaceController.setStatusMessage(StatusTypes.INFO, warning, 'info', 12000);
-        }
-      }
-      this.hasDownloadSpace = newHasDownloadSpace || !this.options.downloadAll;
-    } else {
-      this.state.bufferAhead = this.options.bufferAhead;
-      this.hasDownloadSpace = true;
-    }
-
-    // Ahead, too, only what fits in RAM.
-    if (ramOnly && this.state.bufferAhead > this.ramAheadSeconds(ramRoom, bitrate)) {
-      this.state.bufferAhead = this.ramAheadSeconds(ramRoom, bitrate);
-    }
-  }
-
-  /**
-   * Why a video is not predownloaded whole, and what would change it: a setting, a private window or the disk.
-   * Each says the video plays as usual: read as an error, the old "does not fit in the limits" became an issue.
-   * @param {{capped: boolean, incognito: boolean, diskGone: boolean, ramShare: number, room: number,
-   *   ahead: number, size: number}} why - ramShare and room (what the video may fill) in bits, ahead in seconds,
-   *   size in bytes.
-   * @return {?string} Null for no disk backend or a full disk (player_outofstorage, player_disk_full said it).
-   */
-  roomWarning({capped, incognito, diskGone, ramShare, room, ahead, size}) {
-    // Nothing kept ahead (a RAM share too small for a second of it): "plays normally" would not hold.
-    if (!Number.isFinite(ahead) || ahead <= 0) return null;
-    const video = StringUtils.formatSize(size);
-    const kept = StringUtils.formatDuration(ahead);
-    if (capped) {
-      return Localize.getMessage('player_buffer_size_warning', [video, StringUtils.formatSize(this.options.maxVideoSize), kept]);
-    }
-    if (incognito) {
-      return Localize.getMessage('player_buffer_private_warning', [video, StringUtils.formatSize(ramShare / 8), kept]);
-    }
-    if (diskGone) return null;
-    if (this.options.bufferToDisk === false) {
-      return Localize.getMessage('player_buffer_ram_warning', [video, StringUtils.formatSize(ramShare / 8), kept]);
-    }
-    // What the video may fill (the RAM share and 60 % of the quota), not the whole quota: a video between the two was
-    // "larger" than a bigger number.
-    return Localize.getMessage('player_buffer_disk_warning', [video, StringUtils.formatSize(room / 8), kept]);
   }
 
   /**
@@ -1469,82 +1301,6 @@ export class FastStreamClient extends EventEmitter {
     }
   }
 
-  /** @return {Fragment|null|undefined} None when nothing waits. */
-  getNextToDownload() {
-    const currentFragment = this.currentFragment;
-    const audioFragment = this.currentAudioFragment;
-
-    const nextVideo = this.getNextToDownloadTrack(currentFragment);
-    const nextAudio = this.getNextToDownloadTrack(audioFragment);
-
-    if (!nextVideo) {
-      return nextAudio;
-    }
-
-    if (!nextAudio) {
-      return nextVideo;
-    }
-    const diffV = Math.abs(nextVideo.start - this.state.currentTime);
-    const diffA = Math.abs(nextAudio.start - this.state.currentTime);
-
-    if (diffV < diffA) {
-      return nextVideo;
-    } else {
-      return nextAudio;
-    }
-  }
-
-  /**
-   * @param {Fragment|null} currentFragment - The track's fragment playing, if any.
-   * @return {Fragment|null|undefined} None when nothing of the track waits.
-   */
-  getNextToDownloadTrack(currentFragment) {
-    if (!currentFragment) {
-      return null;
-    }
-
-    const fragments = this.getFragments(currentFragment.level);
-    if (!fragments) {
-      return null;
-    }
-
-    const index = currentFragment.sn;
-
-    const nextItem = this.getNextForward(fragments, index) || this.getNextBackward(fragments, index);
-
-    return nextItem;
-  }
-
-  /**
-   * @param {Array<Fragment>} fragments - A level's, by sn.
-   * @param {number} index
-   * @return {Fragment|undefined}
-   */
-  getNextForward(fragments, index) {
-    for (let i = index; i < fragments.length; i++) {
-      const fragment = fragments[i];
-      if (fragment && fragment.status === DownloadStatus.WAITING) {
-        return fragment;
-      }
-    }
-    return undefined;
-  }
-
-  /**
-   * @param {Array<Fragment>} fragments - A level's, by sn.
-   * @param {number} index
-   * @return {Fragment|undefined}
-   */
-  getNextBackward(fragments, index) {
-    for (let i = index - 1; i >= 0; i--) {
-      const fragment = fragments[i];
-      if (fragment && fragment.status === DownloadStatus.WAITING) {
-        return fragment;
-      }
-    }
-    return undefined;
-  }
-
   mainloop() {
     if (this.destroyed) return;
     setTimeout(this.mainloop.bind(this), 1000);
@@ -1556,21 +1312,17 @@ export class FastStreamClient extends EventEmitter {
     }
 
     this.updatePeers();
-    this.enforceMemoryBudget();
+    this.scheduler.enforceMemoryBudget();
 
     if (this.player) {
       this.updatePreview();
-      this.predownloadFragments();
-
-      if (!this.shouldDownloadAll()) {
-        if (this.fragments) this.freeFragments(this.fragments);
-        if (this.audioFragments) this.freeFragments(this.audioFragments);
-      }
+      this.scheduler.predownloadFragments();
+      this.scheduler.freeOutsideWindow();
     }
 
     this.interfaceController.tick();
     this.checkLevelChange();
-    this.updateHasDownloadSpace();
+    this.scheduler.updateHasDownloadSpace();
     if (this.syncedAudioPlayer) this.syncedAudioPlayer.watcherLoop();
     this.emit('tick', this);
   }
@@ -1586,80 +1338,6 @@ export class FastStreamClient extends EventEmitter {
       buffered: this.player?.buffered,
       time: this.state.currentTime,
     });
-  }
-
-  /**
-   * Keeps this player's RAM-held video within its share of the RAM budget (MemoryBudget): over HIGH it lets go
-   * down to LOW, furthest behind first, then furthest ahead, never the next seconds; to disk where it can.
-   * Until then no downloads ahead start (DownloadManager.memoryFull).
-   */
-  enforceMemoryBudget() {
-    // On the client's tick: a throw here skipped the rest of it, the downloads ahead with it.
-    try {
-      this.keepWithinMemoryBudget();
-    } catch (e) {
-      console.warn('Could not keep within the RAM budget', e);
-    }
-  }
-
-  keepWithinMemoryBudget() {
-    const manager = this.downloadManager;
-    if (!manager?.blobStore || !this.peers) return;
-    // A budget of 0 keeps nothing in RAM: all of it on disk (DISK_ONLY_ROOM_BYTES), or, with
-    // nothing on disk, nothing ahead.
-    const {budget, share} = this.memoryShare();
-    const held = manager.ramBytes();
-    const leaving = manager.spillingBytes();
-    const toDisk = manager.canSpill();
-    const room = budget === 0 && toDisk ? DISK_ONLY_ROOM_BYTES : share;
-    manager.memoryFull = isFull(held, leaving, room, manager.memoryFull);
-    // Let go down to LOW, not just under HIGH: downloads in flight land a little over LOW, and "full" must end.
-    if (held - leaving <= share * (manager.memoryFull ? LOW : HIGH)) return;
-
-    const time = this.state.currentTime;
-    const current = this.currentFragment;
-    const candidates = [];
-    for (const fragments of Object.values(this.fragmentsStore || {})) {
-      for (const fragment of fragments || []) {
-        // Init segments (sn -1) every fragment of their level needs.
-        if (!fragment || fragment.sn < 0 || fragment.status !== DownloadStatus.DOWNLOAD_COMPLETE) continue;
-        // A grandfathered one may still go to disk, or RAM stays "full" for the rest of the video.
-        if (!fragment.canFree() && !(toDisk && fragment.references.every((type) => type === ReferenceTypes.GRANDFATHERED))) continue;
-        const bytes = manager.ramBytesOf(fragment.getContext());
-        if (!(bytes > 0)) continue;
-        // On its way to disk already, counted as leaving; chosen again, its spill would answer false and drop it.
-        if (manager.isSpilling(fragment.getContext())) continue;
-        let start = fragment.start;
-        let end = fragment.end;
-        if (!isTimed(fragment)) {
-          // No times yet (a fragmented MP4 before parsing): placed by sn distance from the one playing; next to it, kept.
-          // Never released, they would let a private window's RAM grow without bound.
-          if (!current || current.level !== fragment.level || Math.abs(fragment.sn - current.sn) <= 2) continue;
-          const distance = fragment.sn - current.sn;
-          start = distance > 0 ? time + 1e7 + distance : time - 1e7 + distance;
-          end = start;
-        }
-        candidates.push({fragment, start, end, bytes});
-      }
-    }
-    const keep = toDisk ? KEEP_ON_DISK_WINDOW : KEEP_IN_RAM_ONLY_WINDOW;
-    for (const {fragment} of chooseToRelease(candidates, time, keep, held - leaving - share * LOW)) {
-      if (toDisk) {
-        // One that cannot go to disk (the disk full) is let go of instead of staying in RAM; kept for good is kept on
-        // disk, so with the disk full that goes too, or RAM stays full for the rest of the video.
-        manager.spill(fragment.getContext()).then((stored) => {
-          if (stored || fragment.status !== DownloadStatus.DOWNLOAD_COMPLETE || !(manager.ramBytesOf(fragment.getContext()) > 0)) {
-            return;
-          }
-          if (fragment.references.length && fragment.references.every((type) => type === ReferenceTypes.GRANDFATHERED)) {
-            fragment.removeReference(ReferenceTypes.GRANDFATHERED);
-          }
-          if (fragment.canFree()) this.freeFragment(fragment);
-        }).catch((e) => console.warn('Could not write a fragment to disk', e));
-      } else {
-        this.freeFragment(fragment);
-      }
-    }
   }
 
   /** Tells the other players how this one is doing, and steps aside for them or not. */
@@ -1696,36 +1374,13 @@ export class FastStreamClient extends EventEmitter {
       buffering: !!this.state.buffering,
       // What there is beyond what it has; none for a live stream or a video without a length.
       room: !live && Number.isFinite(duration) && duration > 0 ? duration - this.state.currentTime - ahead : undefined,
-      wants: this.wantsNetwork(),
+      wants: this.scheduler.wantsNetwork(),
       received: manager?.received?.() || 0,
       rate: this.videoRate(),
       shared: !manager?.limitedPerConnection?.(),
       host: manager?.lastHost || '',
       saving: !!this.interfaceController?.saveManager?.makingDownload,
     };
-  }
-
-  /**
-   * Whether this player has video to download ahead that it would start now with the network to itself
-   * (PlayerTurns); not a live stream, paused or limited downloads, or a used-up RAM share.
-   * @return {boolean}
-   */
-  wantsNetwork() {
-    const manager = this.downloadManager;
-    if (this.destroyed || !this.player || !manager?.downloaders || manager.paused || manager.memoryFull) return false;
-    if (!navigator.onLine || this.needsUserInteraction() || this.options.maxSpeed === 0 || this.isLive()) return false;
-    if (manager.activeCount() > 0) return true;
-    const next = this.getNextToDownload();
-    if (!next) return false;
-    // Placed as predownloadFragments places them, or a background player wants nothing it would download.
-    if (next.canFree() && !this.shouldDownloadAll()) {
-      const span = this.windowSpan(next, new Map());
-      if (span && (span.start > this.state.currentTime + this.state.bufferAhead ||
-          span.end < this.state.currentTime - this.state.bufferBehind)) {
-        return false;
-      }
-    }
-    return true;
   }
 
   /**
@@ -1740,213 +1395,6 @@ export class FastStreamClient extends EventEmitter {
       bitrate = levels && id !== null && id !== undefined ? levels.get(/** @type {string} */ (id))?.bitrate ?? null : null;
     }
     return Number(bitrate) > 0 ? Number(bitrate) / 8 : 0;
-  }
-
-  /** Cancels the downloads ahead outside the next seconds around the playhead (PlayheadFirst). */
-  cancelFarDownloads() {
-    if (this.isLive() || !this.downloadManager) return;
-    const time = this.state.currentTime;
-    for (const fragments of [this.fragments, this.audioFragments]) {
-      for (const fragment of downloadingOutside(fragments, time, KEEP_BEHIND_S, KEEP_AHEAD_S)) {
-        // A fragment a save or the analyzer holds is theirs to finish.
-        if (fragment.canFree()) this.downloadManager.cancelIfCheap(fragment.getContext());
-      }
-    }
-  }
-
-  /** @return {boolean} */
-  predownloadFragments() {
-    // The video waits for the network: a seek, or playing without data ahead (LoopPace), to a place the store does
-    // not have yet, or where playback asked for more. During the speed test only a seek holds it.
-    const video = this.currentVideo;
-    const hasPlayed = !!video && video.played?.length > 0 && !this.isLive();
-    const videoWaits = hasPlayed && (video.seeking || (!video.paused && video.readyState < 3)) &&
-      (this.downloadManager.playbackAsked() || !storeHoldsPlayhead([this.fragments, this.audioFragments], this.state.currentTime));
-    const seeks = videoWaits && video.seeking;
-    this.downloadManager.holdTest(seeks);
-
-    // Another watched player needs the network (setYield), or it is another player's turn (setWaiting).
-    if (this.downloadManager.yielding || this.downloadManager.waiting) {
-      return false;
-    }
-
-    // Its share of the RAM budget is used up (enforceMemoryBudget).
-    if (this.downloadManager.memoryFull) {
-      return false;
-    }
-
-    // Short of video: the next seconds first, on few connections (PlayheadFirst).
-    const wasConcentrating = this.concentrating;
-    this.concentrating = shouldConcentrate(this.getVideoAhead(), !!this.concentrating);
-    if (this.concentrating && !wasConcentrating) {
-      this.cancelFarDownloads();
-    }
-    // While the video waits on a shared line, only playback's requests and the playhead's fragments download:
-    // a download beside them halves their line. Only once it has played, and not where each connection has its own speed.
-    const playheadOnly = videoWaits &&
-      (this.downloadManager.sharesLine() || (seeks && this.downloadManager.testing));
-    // A seek: the downloads ahead already running beside the playhead's fragment go as well.
-    if (playheadOnly && seeks) {
-      for (const fragment of besidePlayhead([this.fragments, this.audioFragments], this.state.currentTime)) {
-        this.downloadManager.cancelIfCheap(fragment.getContext());
-      }
-    }
-
-    if (!navigator.onLine) {
-      return false;
-    }
-
-    if (this.needsUserInteraction()) {
-      return false;
-    }
-
-    // A limit of 0 downloads nothing ahead; saves fetch their own and playback's requests still go.
-    if (this.options.maxSpeed === 0) {
-      return false;
-    }
-    const speed = this.downloadManager.getSpeed();
-    if (this.options.maxSpeed > 0 && speed > this.options.maxSpeed) {
-      return false;
-    }
-
-    let nextDownload = this.getNextToDownload();
-    let hasDownloaded = false;
-    let index = 0;
-    /** @type {Map<string|number, Map<number, import('./network/UntimedSpans.mjs').Span>>} */
-    const untimed = new Map();
-
-    while (nextDownload) {
-      if (nextDownload.canFree() && !this.shouldDownloadAll()) {
-        // One without times and nothing to place it by is downloaded; the RAM budget lets go of it by distance.
-        const span = this.windowSpan(nextDownload, untimed);
-        if (span && span.start > this.state.currentTime + this.state.bufferAhead) {
-          break;
-        }
-
-        if (span && span.end < this.state.currentTime - this.state.bufferBehind) {
-          break;
-        }
-      }
-
-      // (A live stream's fragments are placed on its own clock: no window there.)
-      if (this.concentrating && (this.downloadManager.activeCount() >= this.downloadManager.urgentParallel() ||
-          (!this.isLive() && nextDownload.start > this.state.currentTime + KEEP_AHEAD_S))) {
-        break;
-      }
-      // Only the fragment the playhead is in; checked before each, as playback's request joins it once it asks.
-      if (playheadOnly && (this.downloadManager.playbackAsked() || (isTimed(nextDownload) &&
-          (nextDownload.start > this.state.currentTime + AT_PLAYHEAD_S || nextDownload.end <= this.state.currentTime)))) {
-        break;
-      }
-
-      if (!this.downloadManager.canGetFile(nextDownload.getContext())) {
-        break;
-      }
-
-      hasDownloaded = true;
-      this.player.downloadFragment(nextDownload).catch((/** @type {unknown} */ e) => {
-
-      });
-      nextDownload = this.getNextToDownload();
-      if (index++ > 10000) {
-        throw new Error('Infinite loop detected');
-      }
-    }
-
-    if (!hasDownloaded && this.interfaceController.saveManager.makingDownload) {
-      hasDownloaded = this.predownloadReservedFragments();
-    }
-    return hasDownloaded;
-  }
-
-  /**
-   * Where a fragment lies in the video for the download window: its times, or, for one without times yet,
-   * about where (UntimedSpans).
-   * @param {Fragment} fragment
-   * @param {Map<string|number, Map<number, import('./network/UntimedSpans.mjs').Span>>} placed - The levels placed in this pass.
-   * @return {import('./network/UntimedSpans.mjs').Span|null} None when nothing tells.
-   */
-  windowSpan(fragment, placed) {
-    if (isTimed(fragment)) return fragment;
-    let spans = placed.get(fragment.level);
-    if (!spans) {
-      spans = untimedSpans(this.getFragments(fragment.level) || []);
-      placed.set(fragment.level, spans);
-    }
-    return spans.get(fragment.sn) || null;
-  }
-
-  /** @return {boolean} */
-  predownloadReservedFragments() {
-    const fragments = this.getWaitingReservedFragments(this.fragments);
-    const audioFragments = this.getWaitingReservedFragments(this.audioFragments);
-
-    let hasDownloaded = false;
-
-    if (audioFragments.length > 0 && (
-      fragments.length === 0 || fragments[0].start > audioFragments[0].start
-    )) {
-      audioFragments.every((fragment) => {
-        if (!this.downloadManager.canGetFile(fragment.getContext())) {
-          return false;
-        }
-        this.player.downloadFragment(fragment).catch((/** @type {unknown} */ e) => {
-
-        });
-        hasDownloaded = true;
-        return true;
-      });
-    }
-
-    if (hasDownloaded) {
-      return true;
-    }
-
-    fragments.every((fragment) => {
-      if (!this.downloadManager.canGetFile(fragment.getContext())) {
-        return false;
-      }
-      this.player.downloadFragment(fragment).catch((/** @type {unknown} */ e) => {
-
-      });
-      hasDownloaded = true;
-      return true;
-    });
-
-    return hasDownloaded;
-  }
-
-  /**
-   * @param {Array<Fragment>|undefined} fragments - None for a level with no fragments yet.
-   * @return {Array<Fragment>}
-   */
-  getWaitingReservedFragments(fragments) {
-    if (!fragments) return [];
-    return fragments.filter((fragment) => {
-      return fragment && fragment.status === DownloadStatus.WAITING && !fragment.canFree();
-    });
-  }
-
-  /** @param {Array<Fragment>} fragments - A level's, by sn. */
-  freeFragments(fragments) {
-    /** @type {Map<number, import('./network/UntimedSpans.mjs').Span>|null} */
-    let untimed = null;
-    for (let i = 0; i < fragments.length; i++) {
-      const fragment = fragments[i];
-      if (fragment && fragment.status === DownloadStatus.DOWNLOAD_COMPLETE && fragment.canFree()) {
-        /** @type {import('./network/UntimedSpans.mjs').Span|undefined} */
-        let span = fragment;
-        if (!isTimed(fragment)) {
-          // Downloaded ahead of the parser (windowSpan): placed by UntimedSpans; one nothing places stays.
-          untimed ??= untimedSpans(fragments);
-          span = untimed.get(i);
-        }
-        if (span && (span.end < this.state.currentTime - this.state.bufferBehind ||
-            span.start > this.state.currentTime + this.state.bufferAhead)) {
-          this.freeFragment(fragment);
-        }
-      }
-    }
   }
 
   /** @param {Fragment} fragment */
@@ -2491,13 +1939,12 @@ export class FastStreamClient extends EventEmitter {
     this.droppedFrameWatch.reset();
 
     promises.push(this.downloadManager.reset());
+    this.scheduler.reset();
     this.interfaceController.reset();
 
     this.state.buffering = false;
 
     this.storageAvailable = 0;
-    /** @type {boolean|undefined} */
-    this.hasDownloadSpace = true;
     this.getLevelManager().reset();
 
     await Promise.all(promises);
@@ -2997,15 +2444,13 @@ export class FastStreamClient extends EventEmitter {
       this.savePosition();
     }
     this.state.currentTime = value;
-    // Decided for the new place before the player moves there, as DownloadManager.letGo cancels by it: short of
-    // video there, the old place's downloads give way at once; inside what is downloaded, they go on.
-    this.concentrating = shouldConcentrate(this.getVideoAhead(), false);
+    this.scheduler.beforeSeek();
     if (this.player) {
       this.player.currentTime = value;
     }
     this.peers?.noteSeek();
     this.updatePeers();
-    if (this.concentrating) this.cancelFarDownloads();
+    this.scheduler.afterSeek();
     if (this.syncedAudioPlayer) this.syncedAudioPlayer.setCurrentTime(value);
   }
 

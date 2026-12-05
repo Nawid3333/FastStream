@@ -1225,6 +1225,21 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
   downloads ahead in parallel as before. A seek does the same at once, where the new place has
   under 10 s downloaded ahead (since 2026-12-04; before, at every seek: "A seek into what it has
   downloaded" below).
+- **Where these rules are applied: `network/DownloadScheduler.mjs` (2026-12-05).** What downloads
+  next, what is cancelled and what RAM is let go of moved out of `FastStreamClient` unchanged: the
+  window around the playhead ("Buffer ahead"/"Buffer behind", one rule, `outsideWindow`, for
+  downloading, wanting the network and letting go), `PlayheadFirst`'s short-of-video concentration
+  and the playhead-only hold, the cancellations, the RAM budget (`memoryFull`) and whether the whole
+  video fits (`hasDownloadSpace`). The client feeds it (its tracks, the element, the options, the
+  other players) and calls it on its tick - the RAM budget, the downloads ahead, letting go, the
+  room, in that order - and at a seek: `beforeSeek` once the playhead has the new time and before
+  the player moves (the player's `letGo` cancels by its verdict, the order #907 depends on),
+  `afterSeek` once the other players heard. `DownloadManager` asks it for the downloads ahead when
+  one can start, and tells it when playback lets go of a download (`playbackLetGo`); the client no
+  longer sets flags on the manager, nor does the manager read the client's. The rules themselves
+  stay pure in `PlayheadFirst`, `BufferAhead`, `MemoryBudget` and `UntimedSpans`. Tests:
+  `DownloadScheduler.test.mjs` (a real `DownloadManager`, a store in RAM), the client's in
+  `FastStreamClient.test.mjs` ("the download scheduling as a whole" and those above).
 - **The half-done check held nothing, and is gone (2026-11-13).** A seek and a yield were to
   spare a running download at least half in. The check read the downloader's stats, which were
   null until FetchLoader's progress, and FetchLoader gives that once, after the whole body: every

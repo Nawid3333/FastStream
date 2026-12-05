@@ -275,7 +275,7 @@ describe('Players in four tabs at once', function() {
                 if (file !== '_meta.json') files.push(`${name}/${file}`);
               }
             }
-            return {files: files.length, some: files.slice(0, 3), share: window.fastStream.memoryShare().share};
+            return {files: files.length, some: files.slice(0, 3), share: window.fastStream.scheduler.memoryShare().share};
           }, gone);
           return left.files === 0 && left.share === BUDGET;
         }, {timeout: 15000, interval: 500});
