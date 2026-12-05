@@ -158,7 +158,11 @@ describe('the mpv test button', () => {
     const page = await openOptionsPage();
     page.byId('mpvtest').fire('click');
     expect(page.sent.filter((message) => message.type === 'MPV_TEST')).toHaveLength(1);
-    expect(page.chrome.permissions.contains).not.toHaveBeenCalled();
+    // The OpenSubtitles row reads its own data permission as the page opens.
+    const nativeMessaging = (/** @type {import('vitest').Mock} */ mock) =>
+      mock.mock.calls.filter(([asked]) => JSON.stringify(asked).includes('nativeMessaging'));
+    expect(nativeMessaging(page.chrome.permissions.contains)).toEqual([]);
+    expect(nativeMessaging(page.chrome.permissions.request)).toEqual([]);
     expect(page.chrome.permissions.request).not.toHaveBeenCalled();
     await settle();
     expect(page.byId('mpvtestresult').textContent).toBe('options_mpv_test_nompv');
