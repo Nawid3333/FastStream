@@ -25,6 +25,7 @@ vi.mock('../../chrome/player/modules/FSBlob.mjs', () => ({
       });
       this.dropSession = vi.fn();
       this.spill = vi.fn(async (id) => this.inRam.delete(id));
+      this.ownBlob = vi.fn(async (id) => this.inRam.has(id));
       this.deleteBlob = vi.fn(async (id) => {
         this.blobStore.delete(id);
         this.inRam.delete(id);
@@ -105,6 +106,28 @@ describe('DownloadManager.handOff', () => {
     // Plain records: nothing of the entry itself (functions do not survive the message).
     expect(Object.keys(entries[0]).sort()).toEqual(['blob', 'dataSize', 'rangeEnd', 'rangeStart', 'responseType', 'url']);
   });
+
+  it('hands over at most ramLimit of its RAM, in ramOrder, and every disk file', async () => {
+    const manager = playerWithDownloads();
+    await Promise.resolve();
+    const id = (n) => manager.getIdentifier({url: seg(n), responseType: 'arraybuffer'});
+    // "two" (3 bytes) first, then "one" (3 bytes): only the first fits in 4 bytes.
+    const {entries} = manager.handOff({ramOrder: [id(2), id(1)], ramLimit: 4});
+    expect(entries.map((e) => [e.url, e.blob ? 'ram' : e.file])).toEqual([[seg(2), 'ram'], [seg(3), 'f7']]);
+    // Not in the order: after those in it, as they were.
+    expect(manager.handOff({ramOrder: [id(2)]}).entries.map((e) => e.url)).toEqual([seg(2), seg(1), seg(3)]);
+    expect(manager.handOff({ramLimit: 0}).entries.map((e) => e.url)).toEqual([seg(3)]);
+  });
+
+  it('ranks a RAM file still under the link before a new one by its place without the signature', async () => {
+    const manager = playerWithDownloads();
+    await Promise.resolve();
+    manager.relink(OLD, NEW);
+    // The fragments ask under the new link now; the files are kept under the old one.
+    const loose = (n) => manager.looseIdentifier({url: seg(n, NEW_SIG), responseType: 'arraybuffer'}, false);
+    const {entries} = manager.handOff({ramOrder: [loose(2), loose(1)], ramLimit: 4});
+    expect(entries.map((e) => e.url)).toEqual([seg(2), seg(3)]);
+  });
 });
 
 describe('DownloadManager.adopt', () => {
@@ -128,6 +151,15 @@ describe('DownloadManager.adopt', () => {
     }}, 0);
     return {stored, entry};
   };
+
+  it('copies the RAM files it took back into this page, in the order they came', async () => {
+    const manager = new DownloadManager(null);
+    manager.downloaders = [];
+    manager.adopt(handOff, OLD);
+    await new Promise((resolve) => setTimeout(resolve));
+    const id = (n) => manager.getIdentifier({url: seg(n), responseType: 'arraybuffer'});
+    expect(manager.blobStore.ownBlob.mock.calls.map(([identifier]) => identifier)).toEqual([id(1), id(2)]);
+  });
 
   it('answers the same link\'s requests from what it took back', async () => {
     const manager = new DownloadManager(null);
@@ -159,8 +191,8 @@ describe('DownloadManager.adopt', () => {
     const again = taker.handOff();
     expect(again.session).toBe(taker.blobStore.opfsManager.sessionName);
     expect(again.entries.map((e) => [e.url, e.blob ? 'ram' : e.file])).toEqual([
-      [seg(2), 'ram'], [seg(3), taker.blobStore.names.get(taker.getIdentifier({url: seg(3), responseType: 'arraybuffer'}))],
-      [seg(1, NEW_SIG), 'ram'],
+      [seg(2), 'ram'], [seg(1, NEW_SIG), 'ram'],
+      [seg(3), taker.blobStore.names.get(taker.getIdentifier({url: seg(3), responseType: 'arraybuffer'}))],
     ]);
     // In RAM once each: the budget counts what it holds, no more.
     expect(taker.blobStore.inRam.size).toBe(2);

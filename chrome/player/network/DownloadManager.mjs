@@ -57,6 +57,8 @@ export class DownloadManager {
   static SlowDownSettleMs = 2000;
   /** A lent buffer's check gives up after this: before the stash has it back (BufferStash's LendMs, 60 s). */
   static LentCheckMs = 50000;
+  /** The most of its RAM a going player hands over (handOff): what is in RAM beyond it is downloaded again. */
+  static HandOffRamBytes = 500e6;
 
   /** @param {import('../FastStreamClient.mjs').FastStreamClient} client */
   constructor(client) {
@@ -300,12 +302,20 @@ export class DownloadManager {
 
   /**
    * The finished downloads as plain records for the next player after a reload (BufferStash).
-   * Only a video's files, in RAM or in this session's OPFS.
+   * Only a video's files: all of this session's OPFS ones, and of those in RAM at most HandOffRamBytes, in
+   * ramOrder. A Blob handed over keeps its bytes in Firefox's main process until the next player owns it
+   * (FSBlob.ownBlob): 2.6 GB in RAM held 5.2 GB there (docs/notes/storage.md, "A reload keeps the buffer").
+   * @param {Object} [options]
+   * @param {string[]} [options.ramOrder] - The next player's first need first (handOffOrder), as looseIdentifier
+   *   names them for the link now; RAM files not in it come after those in it.
+   * @param {number} [options.ramLimit] - Bytes.
    * @return {{session: ?string, entries: import('../../background/BufferStash.mjs').HandedEntry[]}}
    */
-  handOff() {
+  handOff({ramOrder = [], ramLimit = DownloadManager.HandOffRamBytes} = {}) {
     /** @type {import('../../background/BufferStash.mjs').HandedEntry[]} */
     const entries = [];
+    /** @type {Array<{entry: DownloadEntry, record: import('../../background/BufferStash.mjs').HandedEntry}>} */
+    const inRam = [];
     const store = this.blobStore;
     const opfs = store?.opfsManager;
     // A buffer still checked is another player's: the stash has it back (a lent one) or it goes.
@@ -320,7 +330,7 @@ export class DownloadManager {
         responseType: entry.responseType, dataSize: entry.dataSize};
       const data = store.blobStore.get(blobId);
       if (store.isInRam(blobId) && data instanceof Blob) {
-        entries.push({...record, blob: data});
+        inRam.push({entry, record: {...record, blob: data}});
         return;
       }
       const file = opfs?.fileName(blobId);
@@ -328,7 +338,19 @@ export class DownloadManager {
         entries.push({...record, file});
       }
     });
-    return {session: opfs?.sessionName ?? null, entries};
+    const rank = new Map(ramOrder.map((identifier, i) => [identifier, i]));
+    // One still under the link before a new one (adopt, relink) is named as that link's.
+    const rankOf = (/** @type {DownloadEntry} */ entry) =>
+      rank.get(this.looseIdentifier(entry, false)) ?? rank.get(this.looseIdentifier(entry, true)) ?? ramOrder.length;
+    inRam.sort((a, b) => rankOf(a.entry) - rankOf(b.entry));
+    let bytes = 0;
+    const handed = [];
+    for (const {record} of inRam) {
+      bytes += /** @type {Blob} */ (record.blob).size;
+      if (bytes > ramLimit) break;
+      handed.push(record);
+    }
+    return {session: opfs?.sessionName ?? null, entries: [...handed, ...entries]};
   }
 
   /**
@@ -378,6 +400,8 @@ export class DownloadManager {
     const disk = [];
     /** @type {Set<string>} */
     const seen = new Set();
+    /** @type {string[]} */
+    const inRam = [];
     for (const record of handOff.entries) {
       if (typeof record?.url !== 'string' || record.responseType !== 'arraybuffer') continue;
       const entry = new DownloadEntry({url: record.url, rangeStart: record.rangeStart, rangeEnd: record.rangeEnd,
@@ -394,6 +418,7 @@ export class DownloadManager {
         if (this.storage.has(identifier)) continue;
         entry.data = record.blob;
         this.keepAdopted(entry);
+        inRam.push(identifier);
         taken++;
         bytes += entry.dataSize;
       } else if (typeof record.file === 'string' && handOff.session) {
@@ -423,7 +448,27 @@ export class DownloadManager {
       });
       return this.adoptDiskFiles(disk, session);
     });
+    Promise.all([checked, confirmed]).then(([used, kept]) => used && kept && this.ownAdopted(inRam))
+        .catch((e) => console.warn('Could not copy a handed-over buffer', e));
     return {taken, bytes, onDisk, checked, check};
+  }
+
+  /**
+   * Copies the RAM part of a buffer taken back into this page, one file at a time in the order it was handed over
+   * in (the playhead's first): until then Firefox's main process holds it as well (FSBlob.ownBlob).
+   * @param {string[]} identifiers
+   * @return {Promise<void>}
+   */
+  async ownAdopted(identifiers) {
+    const store = this.blobStore;
+    for (const identifier of identifiers) {
+      if (this.blobStore !== store) return;
+      try {
+        await store.ownBlob(identifier);
+      } catch (e) {
+        console.warn('Could not copy a handed-over download', e);
+      }
+    }
   }
 
   /**

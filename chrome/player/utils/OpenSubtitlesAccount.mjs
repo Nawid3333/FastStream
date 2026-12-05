@@ -301,8 +301,7 @@ async function renew(account, version) {
   }
   if (answer.error === 'busy' || answer.error === 'down') return {account: null, ended: false};
   // The password was changed on OpenSubtitles' site: it goes with the sign-in.
-  await chrome.storage.local.remove(ACCOUNT_KEY);
-  await giveBackConsent();
+  await endSignIn();
   return {account: null, ended: true};
 }
 
@@ -354,6 +353,11 @@ export async function signOut(version) {
 async function forgetExpired(token) {
   const account = await storedAccount();
   if (account?.token !== token) return;
+  await endSignIn();
+}
+
+/** Forgets the sign-in and gives the consent back: it stands only while signed in. */
+async function endSignIn() {
   await chrome.storage.local.remove(ACCOUNT_KEY);
   await giveBackConsent();
 }

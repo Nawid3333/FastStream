@@ -668,8 +668,8 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
   `DownloadManager.handOff`): RAM ones as their Blobs, disk ones as their OPFS file names plus the
   session directory. Plain records only (no `DownloadEntry`, no functions); no playlist or
   manifest (text: they carry the old signatures, a live one moves on), no key (raw), nothing in
-  the Cache API or IndexedDB. Measured: 256 MB of Blobs sent in 1 ms, the data shared, not copied,
-  and intact after the sender's page was gone. Since 2026-11-13 (a review) the hand-off keeps its
+  the Cache API or IndexedDB. Measured: 256 MB of Blobs sent in 1 ms and intact after the sender's
+  page was gone; the bytes then live in Firefox's main process (next point). Since 2026-11-13 (a review) the hand-off keeps its
   files from the player's reset (`DownloadManager.keepStorageOnce`), and `destroy()` closes the
   download manager only once the reset is over. Before, `destroy()` did not await the reset: its
   clear of the files on disk (`FSBlob.clear` waits for its store first) reached the OPFS worker
@@ -679,6 +679,27 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
   goes now deletes its own files before its store closes. A reset that first waited for a
   running save then ran on the destroyed manager and threw; a destroyed manager's reset does
   nothing now. `DownloadManager.test.mjs`, `FastStreamClient.test.mjs`.
+- **Where the handed-over bytes live, and the 500 MB cap** (#900, 2026-12-05: "the RAM is not
+  decreased after I close the tab"). A Blob sent over runtime messaging keeps its bytes in
+  Firefox's main process for as long as any page holds it. Measured on 1.3.82.265 (headless
+  Firefox 161, `ChromeUtils.requestProcInfo`, a page with the player framed, 2.6 GB of video in RAM):
+  - page closed, keep 20 s: the main process went from 650 MB to 5150 MB within a second and held
+    it to about +45 s (until the idle event page went), then 455 MB. Keep Off: back to normal in
+    1 s. A player in a tab of its own hands nothing over: 3065 -> 146 MB in 5 s.
+  - page reloaded: the reloaded player held its 2668 MB and the main process 5.3 GB beside it for
+    as long as the video was open (Firefox 4.3 -> 5.8 GB; "Minimize memory usage" kept it). The
+    RAM budget, which counts what the player holds, never saw it.
+  So a player hands over at most `DownloadManager.HandOffRamBytes` (500 MB) of its RAM, init
+  segments first, then the levels playing from the playhead on, nearest first, then behind it, then
+  the levels left the same way (`HandOffOrder.mjs`; a file still under the link before a new one is
+  matched without the signature), and all of its disk files (they cost no RAM). What is left out is downloaded again. The player
+  that takes it back copies each RAM file into its own page once it knows the buffer is its video's
+  (`DownloadManager.ownAdopted` -> `FSBlob.ownBlob`, one at a time, the playhead's first; one on
+  its way to the disk waits for that write, and is copied if the write failed). Measured the same way after the change: 500 MB taken
+  back, the main process 1470 MB at +5 s and 525 MB from +60 s on; Firefox 3.7 GB with the whole
+  video downloaded again. The owner's choice (2026-12-05) over handing everything over and copying
+  it (the 45 s after a close stay at 2x), a cap alone (up to 0.9 GB doubled for the whole video) and
+  keep Off by default (a reload downloads everything again).
 - **`runtime.getBackgroundPage()` is not there in a player iframe inside a web page** (it is in an
   extension tab), so the hand-off is a runtime message; from such an iframe, messages and ports
   still go out at `beforeunload` and `pagehide` as its page reloads (measured).
