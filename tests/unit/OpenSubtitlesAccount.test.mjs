@@ -278,6 +278,53 @@ describe('the consent left on with no sign-in', () => {
     expect(off.permissions.remove).not.toHaveBeenCalled();
     expect(off.permissions.request).not.toHaveBeenCalled();
   });
+
+  it('stays when the account cannot be read: a failed read is not "nobody signed in"', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    // Firefox's storage.local.get passes no result when it fails.
+    local.get = (key, callback) => setTimeout(() => callback(undefined), 0);
+    await Account.releaseUnusedConsent();
+    expect(local.permissions.remove).not.toHaveBeenCalled();
+    expect(local.permissions.state.granted).toBe(true);
+  });
+});
+
+describe('a sign-in that does not end signed in', () => {
+  it('keeps nothing when the consent is withdrawn while OpenSubtitles answers', async () => {
+    // In about:addons, or by another settings page that opened then and found nobody signed in.
+    const local = useStorage();
+    RequestUtils.request.mockImplementationOnce(async () => {
+      local.permissions.state.granted = false;
+      return loginAnswer();
+    });
+    expect(await Account.signIn('someone', PASSWORD, '1')).toEqual({error: 'consent'});
+    expect(local.data).toEqual({});
+    expect(local.set).not.toHaveBeenCalled();
+  });
+
+  it('gives the consent back when the request fails', async () => {
+    const local = useStorage();
+    RequestUtils.request.mockRejectedValueOnce(new Error('NetworkError when attempting to fetch resource.'));
+    await expect(Account.signIn('someone', PASSWORD, '1')).rejects.toThrow('NetworkError');
+    expect(local.data).toEqual({});
+    expect(local.permissions.state.granted).toBe(false);
+  });
+
+  it('gives the consent back when the account cannot be written', async () => {
+    const local = useStorage();
+    RequestUtils.request.mockResolvedValueOnce(loginAnswer());
+    local.set.mockRejectedValueOnce(new Error('QuotaExceededError'));
+    await expect(Account.signIn('someone', PASSWORD, '1')).rejects.toThrow('QuotaExceededError');
+    expect(local.permissions.state.granted).toBe(false);
+  });
+
+  it('keeps the consent of another sign-in kept, when the request fails', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    RequestUtils.request.mockRejectedValueOnce(new Error('NetworkError'));
+    await expect(Account.signIn('other', PASSWORD, '1')).rejects.toThrow('NetworkError');
+    expect(local.data[Account.ACCOUNT_KEY]).toEqual(signedIn);
+    expect(local.permissions.state.granted).toBe(true);
+  });
 });
 
 describe('a player framed in a page, without the permissions API', () => {

@@ -171,7 +171,7 @@ async function giveBackConsent() {
  * starts again at any time and could do it in the middle of a sign-in.
  */
 export async function releaseUnusedConsent() {
-  if (!(await storedAccount()) && (await consentGranted()) === true) await giveBackConsent();
+  if ((await nothingKept()) && (await consentGranted()) === true) await giveBackConsent();
 }
 
 /**
@@ -188,18 +188,37 @@ export function watchConsent() {
   readAccount().catch((e) => console.error('Reading the OpenSubtitles consent failed', e));
 }
 
+/**
+ * @return {Promise<{account: ?OpenSubtitlesAccount}|undefined>} The account kept, consent or not;
+ *     undefined when the read failed or there is no extension storage.
+ */
+async function readStored() {
+  if (!hasStorage()) return undefined;
+  try {
+    const result = await new Promise((resolve) => {
+      chrome.storage.local.get(ACCOUNT_KEY, resolve);
+    });
+    // A failed read passes no result.
+    if (!result || typeof result !== 'object') return undefined;
+    const stored = /** @type {Record<string, unknown>} */ (result)[ACCOUNT_KEY];
+    return {account: isAccount(stored) ? stored : null};
+  } catch (e) {
+    return undefined;
+  }
+}
+
 /** @return {Promise<?OpenSubtitlesAccount>} The account kept, consent or not. */
 async function storedAccount() {
-  if (!hasStorage()) return null;
-  try {
-    const stored = await new Promise((resolve) => {
-      // A failed read passes no result.
-      chrome.storage.local.get(ACCOUNT_KEY, (result) => resolve(result?.[ACCOUNT_KEY]));
-    });
-    return isAccount(stored) ? stored : null;
-  } catch (e) {
-    return null;
-  }
+  return (await readStored())?.account ?? null;
+}
+
+/**
+ * @return {Promise<boolean>} Whether no account is kept, for certain: a failed read is not
+ *     "nothing", or giving the consent back would end a sign-in that is kept.
+ */
+async function nothingKept() {
+  const read = await readStored();
+  return !!read && !read.account;
 }
 
 /**
@@ -226,14 +245,22 @@ export async function readAccount() {
 export async function signIn(username, password, version, keep = false) {
   if (!hasStorage()) return {error: 'down'};
   if (!canAskConsent() || (await consentGranted()) !== true) return {error: 'consent'};
-  const answer = await login(username, password, version, keep);
-  if ('account' in answer) {
+  let kept = false;
+  try {
+    const answer = await login(username, password, version, keep);
+    if (!('account' in answer)) return answer;
+    // Withdrawn while OpenSubtitles answered: in about:addons, or by another settings page that
+    // opened then and found no sign-in kept (releaseUnusedConsent). Kept, it would be forgotten
+    // at the next read, after the page had said "signed in".
+    if ((await consentGranted()) !== true) return {error: 'consent'};
     await chrome.storage.local.set({[ACCOUNT_KEY]: answer.account});
-  } else if (!(await storedAccount())) {
-    // Not signed in after all: the consent goes back, as it was before the click.
-    await giveBackConsent();
+    kept = true;
+    return answer;
+  } finally {
+    // Not signed in after all, also when the request or the write threw: the consent goes back,
+    // as it was before the click. Not while another sign-in is kept.
+    if (!kept && (await nothingKept())) await giveBackConsent();
   }
-  return answer;
 }
 
 /** @type {?Promise<Renewal>} */
