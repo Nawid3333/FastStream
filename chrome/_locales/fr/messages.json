@@ -1025,6 +1025,9 @@
     "options_opensubtitles_account_desc": {
         "message": "Pour plus de téléchargements de sous-titres par jour depuis la recherche de sous-titres : OpenSubtitles en autorise 5 sans compte, plus avec un compte gratuit et 1000 avec VIP. Il faut un compte sur opensubtitles.com ; un compte créé sur l'ancien opensubtitles.org peut ne pas fonctionner ici. OpenSubtitles met fin à une connexion après 24 heures. Votre mot de passe est envoyé à OpenSubtitles et n'est pas conservé : FastStream conserve uniquement la connexion renvoyée par OpenSubtitles, sur cet ordinateur, pour que vous vous reconnectiez lorsqu'elle prend fin. Avec « Rester connecté », FastStream garde aussi votre mot de passe sur cet ordinateur et se reconnecte de lui-même. Ni la connexion ni le mot de passe ne sont jamais inclus dans un export des paramètres ni dans la copie cloud."
     },
+    "options_opensubtitles_permission": {
+        "message": "Dans les paramètres du module de Firefox (Permissions et données), cette connexion apparaît comme le partage d'informations d'authentification avec les développeurs : elles ne vont qu'à OpenSubtitles, pas à FastStream. C'est désactivé jusqu'à ce que vous vous connectiez, et cela se désactive de nouveau quand vous vous déconnectez ou que la connexion prend fin ; le désactiver là-bas vous déconnecte."
+    },
     "options_opensubtitles_username": {
         "message": "Nom d'utilisateur (pas votre e-mail)"
     },

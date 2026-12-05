@@ -1025,6 +1025,9 @@
     "options_opensubtitles_account_desc": {
         "message": "Para más descargas de subtítulos al día desde la búsqueda de subtítulos: OpenSubtitles permite 5 sin cuenta, más con una cuenta gratuita y 1000 con VIP. Se necesita una cuenta en opensubtitles.com; una creada en el antiguo opensubtitles.org puede que no funcione aquí. OpenSubtitles finaliza el inicio de sesión después de 24 horas. Tu contraseña se envía a OpenSubtitles y no se guarda: FastStream solo conserva el inicio de sesión que OpenSubtitles devuelve, en este ordenador, para que vuelvas a iniciar sesión cuando termine. Con «Mantener la sesión iniciada», FastStream también guarda tu contraseña en este ordenador e inicia sesión de nuevo por sí solo. Ni el inicio de sesión ni la contraseña se incluyen nunca en una exportación de configuraciones ni en la copia en la nube."
     },
+    "options_opensubtitles_permission": {
+        "message": "En los ajustes del complemento en Firefox (Permisos y datos), este inicio de sesión aparece como compartir información de autenticación con los desarrolladores: solo va a OpenSubtitles, no a FastStream. Está desactivado hasta que inicias sesión y se desactiva de nuevo cuando cierras la sesión o esta termina; desactivarlo allí cierra tu sesión."
+    },
     "options_opensubtitles_username": {
         "message": "Nombre de usuario (no tu correo electrónico)"
     },

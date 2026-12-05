@@ -1025,6 +1025,9 @@
     "options_opensubtitles_account_desc": {
         "message": "Untuk lebih banyak muat turun sarikata sehari daripada carian sarikata: OpenSubtitles membenarkan 5 tanpa akaun, lebih banyak dengan akaun percuma dan 1000 dengan VIP. Anda memerlukan akaun di opensubtitles.com; akaun yang dibuat di opensubtitles.org yang lama mungkin tidak berfungsi di sini. OpenSubtitles menamatkan log masuk selepas 24 jam. Kata laluan anda dihantar ke OpenSubtitles dan tidak disimpan: FastStream hanya menyimpan log masuk yang dikembalikan oleh OpenSubtitles, pada komputer ini, supaya anda log masuk semula apabila ia tamat. Dengan “Kekal log masuk”, FastStream juga menyimpan kata laluan anda pada komputer ini dan log masuk semula secara automatik. Baik log masuk mahupun kata laluan tidak pernah dimasukkan ke dalam eksport tetapan atau salinan awan."
     },
+    "options_opensubtitles_permission": {
+        "message": "Dalam tetapan alat tambah Firefox (Kebenaran dan data), log masuk ini dipaparkan sebagai berkongsi maklumat pengesahan dengan pembangun: ia hanya dihantar kepada OpenSubtitles, bukan kepada FastStream. Ia dimatikan sehingga anda log masuk dan dimatikan semula apabila anda log keluar atau log masuk tamat; mematikannya di sana akan melog keluar anda."
+    },
     "options_opensubtitles_username": {
         "message": "Nama pengguna (bukan e-mel anda)"
     },

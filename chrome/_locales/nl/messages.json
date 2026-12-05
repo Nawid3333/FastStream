@@ -1025,6 +1025,9 @@
     "options_opensubtitles_account_desc": {
         "message": "Voor meer ondertiteldownloads per dag uit de ondertitelzoekopdracht: OpenSubtitles staat 5 toe zonder account, meer met een gratis account en 1000 met VIP. Je hebt een account op opensubtitles.com nodig; een account dat op het oudere opensubtitles.org is gemaakt, werkt hier mogelijk niet. OpenSubtitles beëindigt een aanmelding na 24 uur. Je wachtwoord wordt naar OpenSubtitles gestuurd en niet bewaard: FastStream bewaart alleen de aanmelding die OpenSubtitles teruggeeft, op deze computer, zodat je je opnieuw aanmeldt wanneer die eindigt. Met ‘Aangemeld blijven’ bewaart FastStream ook je wachtwoord op deze computer en meldt zichzelf opnieuw aan. Geen van beide komt ooit in een export van instellingen of de cloudkopie."
     },
+    "options_opensubtitles_permission": {
+        "message": "In de add-on-instellingen van Firefox (Toestemmingen en gegevens) staat deze aanmelding als het delen van authenticatiegegevens met de ontwikkelaars: ze gaan alleen naar OpenSubtitles, niet naar FastStream. Het staat uit tot je je aanmeldt en gaat weer uit als je je afmeldt of de aanmelding afloopt; het daar uitzetten meldt je af."
+    },
     "options_opensubtitles_username": {
         "message": "Gebruikersnaam (niet je e-mailadres)"
     },

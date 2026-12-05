@@ -1025,6 +1025,9 @@
     "options_opensubtitles_account_desc": {
         "message": "Para mais downloads de legendas por dia na busca de legendas: o OpenSubtitles permite 5 sem conta, mais com uma conta gratuita e 1000 com VIP. É preciso uma conta no opensubtitles.com; uma conta criada no antigo opensubtitles.org pode não funcionar aqui. O OpenSubtitles encerra um login após 24 horas. Sua senha é enviada ao OpenSubtitles e não é armazenada: o FastStream mantém apenas o login que o OpenSubtitles retorna, neste computador, para que você faça login novamente quando ele terminar. Com “Manter conectado”, o FastStream também mantém sua senha neste computador e faz login novamente sozinho. Nem o login nem a senha vão jamais para uma exportação de configurações ou para a cópia na nuvem."
     },
+    "options_opensubtitles_permission": {
+        "message": "Nas configurações da extensão no Firefox (Permissões e dados), este login aparece como compartilhar informações de autenticação com os desenvolvedores: elas vão só para o OpenSubtitles, não para o FastStream. Fica desativado até você entrar e é desativado de novo quando você sai ou o login expira; desativá-lo lá encerra sua sessão."
+    },
     "options_opensubtitles_username": {
         "message": "Nome de usuário (não seu e-mail)"
     },

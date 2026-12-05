@@ -28,11 +28,12 @@ const settle = async () => {
 /**
  * The row on a fresh options page, in a stand-in extension.
  * @param {?Object} stored - The account kept, or none.
+ * @param {{framed?: boolean, consentOn?: boolean}} [setup] - consentOn: the consent stands (with an account, by default).
  */
-async function openRow(stored = null, {framed = false} = {}) {
+async function openRow(stored = null, {framed = false, consentOn = !!stored} = {}) {
   const data = stored ? {[ACCOUNT_KEY]: structuredClone(stored)} : {};
   const failSet = {refuse: false};
-  const consent = {granted: !!stored, answer: true};
+  const consent = {granted: consentOn, answer: true};
   const permissions = {
     request: vi.fn(async () => {
       if (consent.answer) consent.granted = true;
@@ -304,5 +305,24 @@ describe('the OpenSubtitles account row', () => {
     expect(sentTo(0)).toMatchObject({method: 'DELETE', url: 'https://api.opensubtitles.com/api/v1/logout'});
     expect(page.signedOut()).toBe(true);
     expect(page.consent.granted).toBe(false);
+  });
+
+  it('switches the consent off as it opens with nobody signed in', async () => {
+    // A sign-in that ended in a player framed in a page left it on in about:addons.
+    const page = await openRow(null, {consentOn: true});
+    expect(page.consent.granted).toBe(false);
+    expect(page.signedOut()).toBe(true);
+    const kept = await openRow(account);
+    expect(kept.consent.granted).toBe(true);
+    expect(kept.permissions.remove).not.toHaveBeenCalled();
+  });
+
+  it('a failed sign-in switches the consent off again', async () => {
+    const page = await openRow();
+    RequestUtils.request.mockResolvedValueOnce({status: 401, response: {message: 'Error, invalid username/password'}});
+    await page.signIn('someone', PASSWORD);
+    expect(page.permissions.request).toHaveBeenCalledTimes(1);
+    expect(page.consent.granted).toBe(false);
+    expect(page.signedOut()).toBe(true);
   });
 });

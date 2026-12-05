@@ -1025,6 +1025,9 @@
     "options_opensubtitles_account_desc": {
         "message": "Altyazı aramasından günde daha fazla altyazı indirmek için: OpenSubtitles hesapsız 5, ücretsiz hesapla daha fazla ve VIP ile 1000 indirmeye izin verir. opensubtitles.com üzerinde bir hesap gerekir; eski opensubtitles.org üzerinde oluşturulan bir hesap burada çalışmayabilir. OpenSubtitles 24 saat sonra oturum açmayı sonlandırır. Parolanız OpenSubtitles'a gönderilir ve saklanmaz: FastStream yalnızca OpenSubtitles'ın geri verdiği oturum açma bilgisini bu bilgisayarda tutar, böylece oturum sona erdiğinde yeniden oturum açarsınız. “Oturum açık kalsın” seçeneğiyle FastStream parolanızı da bu bilgisayarda tutar ve kendiliğinden yeniden oturum açar. Ne oturum açma bilgisi ne de parola hiçbir zaman ayar dışa aktarımına veya bulut kopyasına konur."
     },
+    "options_opensubtitles_permission": {
+        "message": "Firefox eklenti ayarlarında (İzinler ve veriler) bu oturum açma, kimlik doğrulama bilgilerini geliştiricilerle paylaşma olarak görünür: bilgiler yalnızca OpenSubtitles'a gider, FastStream'e gitmez. Oturum açana kadar kapalıdır; oturumu kapattığınızda veya oturum sona erdiğinde yeniden kapanır. Orada kapatmak oturumunuzu kapatır."
+    },
     "options_opensubtitles_username": {
         "message": "Kullanıcı adı (e-postanız değil)"
     },

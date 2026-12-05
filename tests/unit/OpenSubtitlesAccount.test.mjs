@@ -138,7 +138,17 @@ describe('signing in', () => {
       RequestUtils.request.mockResolvedValueOnce(result);
       expect(await Account.signIn(username, PASSWORD, '1'), JSON.stringify(result)).toEqual({error, reason});
       expect(local.data).toEqual({});
+      // Not signed in: the consent goes back, and about:addons shows it off again.
+      expect(local.permissions.state.granted).toBe(false);
     }
+  });
+
+  it('keeps the consent when a sign-in fails while another is kept', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    RequestUtils.request.mockResolvedValueOnce({status: 401, response: {}});
+    expect(await Account.signIn('other', PASSWORD, '1')).toMatchObject({error: 'wrong'});
+    expect(local.data[Account.ACCOUNT_KEY]).toEqual(signedIn);
+    expect(local.permissions.state.granted).toBe(true);
   });
 
   it('takes a new account in place of the one before', async () => {
@@ -250,6 +260,73 @@ describe('the consent', () => {
   });
 });
 
+describe('the consent left on with no sign-in', () => {
+  // A sign-in that ended in a player framed in a page, which cannot give the consent back.
+  it('goes back when the settings page opens', async () => {
+    const local = useStorage();
+    await Account.releaseUnusedConsent();
+    expect(local.permissions.remove).toHaveBeenCalledTimes(1);
+    expect(local.permissions.state.granted).toBe(false);
+  });
+
+  it('stays with a sign-in kept, and is not asked for again when it is off', async () => {
+    const kept = useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    await Account.releaseUnusedConsent();
+    expect(kept.permissions.state.granted).toBe(true);
+    const off = useStorage({}, {consent: false});
+    await Account.releaseUnusedConsent();
+    expect(off.permissions.remove).not.toHaveBeenCalled();
+    expect(off.permissions.request).not.toHaveBeenCalled();
+  });
+
+  it('stays when the account cannot be read: a failed read is not "nobody signed in"', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    // Firefox's storage.local.get passes no result when it fails.
+    local.get = (key, callback) => setTimeout(() => callback(undefined), 0);
+    await Account.releaseUnusedConsent();
+    expect(local.permissions.remove).not.toHaveBeenCalled();
+    expect(local.permissions.state.granted).toBe(true);
+  });
+});
+
+describe('a sign-in that does not end signed in', () => {
+  it('keeps nothing when the consent is withdrawn while OpenSubtitles answers', async () => {
+    // In about:addons, or by another settings page that opened then and found nobody signed in.
+    const local = useStorage();
+    RequestUtils.request.mockImplementationOnce(async () => {
+      local.permissions.state.granted = false;
+      return loginAnswer();
+    });
+    expect(await Account.signIn('someone', PASSWORD, '1')).toEqual({error: 'consent'});
+    expect(local.data).toEqual({});
+    expect(local.set).not.toHaveBeenCalled();
+  });
+
+  it('gives the consent back when the request fails', async () => {
+    const local = useStorage();
+    RequestUtils.request.mockRejectedValueOnce(new Error('NetworkError when attempting to fetch resource.'));
+    await expect(Account.signIn('someone', PASSWORD, '1')).rejects.toThrow('NetworkError');
+    expect(local.data).toEqual({});
+    expect(local.permissions.state.granted).toBe(false);
+  });
+
+  it('gives the consent back when the account cannot be written', async () => {
+    const local = useStorage();
+    RequestUtils.request.mockResolvedValueOnce(loginAnswer());
+    local.set.mockRejectedValueOnce(new Error('QuotaExceededError'));
+    await expect(Account.signIn('someone', PASSWORD, '1')).rejects.toThrow('QuotaExceededError');
+    expect(local.permissions.state.granted).toBe(false);
+  });
+
+  it('keeps the consent of another sign-in kept, when the request fails', async () => {
+    const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
+    RequestUtils.request.mockRejectedValueOnce(new Error('NetworkError'));
+    await expect(Account.signIn('other', PASSWORD, '1')).rejects.toThrow('NetworkError');
+    expect(local.data[Account.ACCOUNT_KEY]).toEqual(signedIn);
+    expect(local.permissions.state.granted).toBe(true);
+  });
+});
+
 describe('a player framed in a page, without the permissions API', () => {
   it('uses the account kept: it is kept only while the consent stands', async () => {
     const local = useStorage({[Account.ACCOUNT_KEY]: signedIn}, {framed: true});
@@ -350,8 +427,11 @@ describe('staying signed in', () => {
     const local = useStorage({[Account.ACCOUNT_KEY]: signedIn});
     expect(await Account.renewSignIn({...signedIn, token: 'older.token'}, '1')).toEqual({account: null, ended: true});
     expect(local.data[Account.ACCOUNT_KEY]).toEqual(signedIn);
+    // The newer one keeps the consent.
+    expect(local.permissions.state.granted).toBe(true);
     expect(await Account.renewSignIn(signedIn, '1')).toEqual({account: null, ended: true});
     expect(local.data).toEqual({});
+    expect(local.permissions.state.granted).toBe(false);
     expect(RequestUtils.request).not.toHaveBeenCalled();
   });
 
@@ -361,6 +441,7 @@ describe('staying signed in', () => {
       RequestUtils.request.mockResolvedValueOnce({status, response: {message: 'Error, invalid username/password'}});
       expect(await Account.renewSignIn(kept, '1'), String(status)).toEqual({account: null, ended: true});
       expect(local.data).toEqual({});
+      expect(local.permissions.state.granted).toBe(false);
     }
   });
 
