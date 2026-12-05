@@ -187,6 +187,8 @@ export class StatusManager {
       } : null;
       element.onkeydown = onClick ? (e) => {
         if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+        // A click focuses the notice too: after it, Space stays the player's play/pause.
+        if (e.key === ' ' && !element.matches(':focus-visible')) return;
         e.preventDefault();
         e.stopPropagation();
         onClick();

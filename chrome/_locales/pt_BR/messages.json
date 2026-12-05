@@ -1275,7 +1275,7 @@
         "message": "Redefinir para os padrões"
     },
     "options_keybinds_press": {
-        "message": "Pressione uma tecla. Esc cancela, Backspace remove a tecla."
+        "message": "Pressione uma tecla. Esc cancela, Backspace remove o atalho."
     },
     "options_keybinds_none": {
         "message": "Nenhuma"

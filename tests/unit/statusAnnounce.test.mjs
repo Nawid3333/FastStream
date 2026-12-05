@@ -6,7 +6,10 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 const {elements, announce} = vi.hoisted(() => ({
   elements: [0, 1, 2].map(() => ({style: {}, textContent: '', className: '', onclick: null, onkeydown: null,
-    role: null, tabIndex: -1, scrollWidth: 0, clientWidth: 0,
+    role: null, tabIndex: -1, scrollWidth: 0, clientWidth: 0, focusVisible: true,
+    matches(selector) {
+      return selector === ':focus-visible' && this.focusVisible;
+    },
     removeAttribute(name) {
       if (name === 'tabindex') this.tabIndex = -1;
     }})),
@@ -54,6 +57,19 @@ describe('a notice with a click of its own', () => {
     expect(enter.defaultPrevented && enter.stopped).toBe(true);
     element.onkeydown(keydown(' '));
     expect(onClick).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves Space to the player after a click on it, which focuses it too', () => {
+    const onClick = vi.fn();
+    manager.setStatusMessage(StatusTypes.MPV, 'Click here to open it in mpv', 'info', 0, onClick);
+    const element = elements[1];
+    element.focusVisible = false;
+    const space = keydown(' ');
+    element.onkeydown(space);
+    expect(space.stopped).toBe(false);
+    element.onkeydown(keydown('Enter'));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    element.focusVisible = true;
   });
 
   it('leaves other keys, held keys and modified presses to the player', () => {

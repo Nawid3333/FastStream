@@ -495,10 +495,6 @@ body.frame .searchbar-shell {
   outline-offset: 2px;
 }
 
-.search-status:empty {
-  display: none;
-}
-
 .search-status:not(.no-match) {
   position: absolute;
   width: 1px;

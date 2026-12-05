@@ -828,7 +828,7 @@
         "message": "Paramètres correspondants : $1"
     },
     "options_search_none": {
-        "message": "Aucun paramètre ne correspond à « $1 »."
+        "message": "Aucun paramètre ne correspond à « $1 »."
     },
     "options_update_header": {
         "message": "Une mise à jour est disponible !"

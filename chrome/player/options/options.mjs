@@ -540,6 +540,8 @@ function createKeybindElement(keybind) {
       } else {
         return;
       }
+    } else if (e.repeat) {
+      // The Enter or Space that started recording, held.
     } else if (e.key === 'Escape') {
       record(false);
     } else if (clears) {

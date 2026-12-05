@@ -228,6 +228,17 @@ describe('the options page once the saved options are read', () => {
     await settle();
     expect(optionWrites().at(-1).value.keybinds.Mute).toBe('None');
     expect(doc.activeElement).toBe(box);
+
+    // While it records: a held Enter is not the new key, and Backspace clears.
+    box.fire('keydown', {key: 'Enter', code: 'Enter'});
+    box.fire('keydown', {key: 'Enter', code: 'Enter', repeat: true});
+    box.fire('keydown', {key: 'k', code: 'KeyK'});
+    await settle();
+    expect(optionWrites().at(-1).value.keybinds.Mute).toBe('KeyK');
+    box.fire('keydown', {key: 'Enter', code: 'Enter'});
+    box.fire('keydown', {key: 'Backspace', code: 'Backspace'});
+    await settle();
+    expect(optionWrites().at(-1).value.keybinds.Mute).toBe('None');
   });
 });
 

@@ -113,6 +113,7 @@ const CHECKED = [
   'chrome/player/options/StoredNow.mjs',
   'chrome/player/options/MpvSuggestion.mjs',
   'chrome/player/options/OpenSubtitlesSignIn.mjs',
+  'chrome/player/options/ResetUndo.mjs',
   'chrome/player/options/StorageMode.mjs',
   'chrome/player/options/IgnoredLines.mjs',
   'chrome/player/options/OptionsStore.mjs',

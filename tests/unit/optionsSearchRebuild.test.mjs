@@ -15,7 +15,7 @@ vi.mock('../../chrome/player/modules/fuse.mjs', () => ({
     }
   },
 }));
-vi.mock('../../chrome/player/modules/Localize.mjs', () => ({Localize: {getMessage: (key) => key}}));
+vi.mock('../../chrome/player/modules/Localize.mjs', () => ({Localize: {getMessage: (key, args) => args ? `${key}:${args.join()}` : key}}));
 
 /** A row: a .search-target-remove holding its .search-target-text. */
 function row(text) {
@@ -102,11 +102,11 @@ describe('the options search status line', () => {
     initsearch();
 
     searchWithQuery('mpv');
-    expect(status.textContent).toBe('options_search_count');
+    expect(status.textContent).toBe('options_search_count:2');
     expect(status.classes.has('no-match')).toBe(false);
 
     searchWithQuery('subtitles');
-    expect(status.textContent).toBe('options_search_none');
+    expect(status.textContent).toBe('options_search_none:subtitles');
     expect(status.classes.has('no-match')).toBe(true);
 
     resetSearch();
