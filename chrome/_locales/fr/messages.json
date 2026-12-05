@@ -366,7 +366,7 @@
         "message": "D'un uploader de confiance"
     },
     "player_opensubtitles_quota": {
-        "message": "Vous n'avez plus de téléchargements OpenSubtitles. Votre quota sera réinitialisé dans $1."
+        "message": "Plus de téléchargements OpenSubtitles. Réinitialisation dans $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Voulez-vous ouvrir le site OpenSubtitles pour télécharger le fichier de sous-titres manuellement ?"
@@ -444,7 +444,7 @@
         "message": "Piste de sous-titres chargée !"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Impossible de charger les sous-titres."
+        "message": "Impossible de charger les sous-titres"
     },
     "player_subtitles_nocues": {
         "message": "Aucun sous-titre trouvé dans ce fichier."
@@ -636,7 +636,7 @@
         "message": "Capture d'écran enregistrée !"
     },
     "player_screenshot_fail": {
-        "message": "Impossible d'enregistrer la capture d'écran."
+        "message": "Échec de la capture d'écran"
     },
     "player_savevideo_inprogress_alert": {
         "message": "Sauvegarde déjà en cours !"
@@ -645,10 +645,10 @@
         "message": "La sauvegarde n'est pas prise en charge pour cette vidéo !"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Sauvegarder seulement ce qui est déjà téléchargé ? Les parties pas encore téléchargées ne sont pas incluses."
+        "message": "La vidéo n'est pas encore entièrement téléchargée. Sauvegarder ce qui est là ?"
     },
     "player_savevideo_partial_confirm_button": {
-        "message": "Sauvegarder la vidéo partielle"
+        "message": "Sauvegarder"
     },
     "player_savevideo_incognito_confirm": {
         "message": "Une fenêtre privée conserve la vidéo en mémoire (RAM), et non sur le disque. Votre ordinateur pourrait ne pas avoir assez de mémoire pour sauvegarder la vidéo entière !\nVoulez-vous continuer ?"
@@ -666,10 +666,10 @@
         "message": "Sauvegarde $1%"
     },
     "player_savevideo_fail": {
-        "message": "Impossible de sauvegarder la vidéo. Réessayez."
+        "message": "Échec de la sauvegarde de la vidéo"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Impossible de sauvegarder la vidéo. Enregistrer plutôt ce qui a été téléchargé sous forme d'archive FastStream ?\nPour lire une archive, déposez son fichier sur le lecteur."
+        "message": "Échec de la sauvegarde de la vidéo. La sauvegarder plutôt comme archive FastStream ? (Déposez l'archive sur le lecteur pour la lire.)"
     },
     "player_savevideo_archive_button": {
         "message": "Enregistrer l'archive"
@@ -696,7 +696,7 @@
         "message": "Archive enregistrée !"
     },
     "player_archiver_fail": {
-        "message": "Impossible d'enregistrer l'archive."
+        "message": "Échec de la sauvegarde de l'archive"
     },
     "player_quality_current": {
         "message": "(actuel)"
@@ -849,7 +849,7 @@
         "message": "Ignorer cette mise à jour"
     },
     "options_reset_search": {
-        "message": "Effacer la recherche"
+        "message": "Effacer"
     },
     "options_video_header": {
         "message": "Options vidéo"
@@ -1281,7 +1281,7 @@
         "message": "Réinitialiser aux valeurs par défaut"
     },
     "options_keybinds_press": {
-        "message": "Appuyez sur une touche. Échap annule, Retour arrière désactive."
+        "message": "Appuyez sur une touche (Échap : annuler, Retour arrière : aucun)"
     },
     "options_keybinds_none": {
         "message": "Aucun"

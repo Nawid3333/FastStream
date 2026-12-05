@@ -366,7 +366,7 @@
         "message": "De un usuario de confianza"
     },
     "player_opensubtitles_quota": {
-        "message": "No te quedan descargas de OpenSubtitles. Tu límite se restablece en $1."
+        "message": "No quedan descargas de OpenSubtitles. Se restablecen en $1."
     },
     "player_opensubtitles_askopen": {
         "message": "¿Le gustaría abrir el sitio web de OpenSubtitles para descargar el archivo de subtítulos manualmente?"
@@ -444,7 +444,7 @@
         "message": "¡Pista de subtítulos cargada!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "No se pudieron cargar los subtítulos."
+        "message": "Error al cargar los subtítulos"
     },
     "player_subtitles_nocues": {
         "message": "No se encontraron subtítulos en este archivo."
@@ -636,7 +636,7 @@
         "message": "¡Captura de pantalla guardada!"
     },
     "player_screenshot_fail": {
-        "message": "No se pudo guardar la captura de pantalla."
+        "message": "Error al tomar la captura de pantalla"
     },
     "player_savevideo_inprogress_alert": {
         "message": "¡Ya se está guardando!"
@@ -645,10 +645,10 @@
         "message": "¡No se admite guardar este video!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "¿Guardar solo lo descargado hasta ahora? Las partes que aún no se han descargado no se incluyen."
+        "message": "El video aún no se ha descargado por completo. ¿Guardar lo que hay?"
     },
     "player_savevideo_partial_confirm_button": {
-        "message": "Guardar video parcial"
+        "message": "Guardar"
     },
     "player_savevideo_incognito_confirm": {
         "message": "Una ventana privada guarda el video en la memoria (RAM), no en el disco. ¡Es posible que tu equipo no tenga suficiente memoria para guardar todo el video!\n¿Quieres continuar?"
@@ -666,10 +666,10 @@
         "message": "Guardando $1%"
     },
     "player_savevideo_fail": {
-        "message": "No se pudo guardar el video. Inténtalo de nuevo."
+        "message": "Error al guardar el video"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "No se pudo guardar el video. ¿Guardar lo descargado como un archivo de FastStream en su lugar?\nPara reproducir un archivo de FastStream, arrástralo al reproductor."
+        "message": "Error al guardar el video. ¿Guardarlo como archivo de FastStream? (Arrastra el archivo al reproductor para reproducirlo.)"
     },
     "player_savevideo_archive_button": {
         "message": "Guardar archivo de FastStream"
@@ -696,7 +696,7 @@
         "message": "¡Archivo guardado!"
     },
     "player_archiver_fail": {
-        "message": "No se pudo guardar el archivo de FastStream."
+        "message": "Error al guardar el archivo"
     },
     "player_quality_current": {
         "message": "(actual)"
@@ -849,7 +849,7 @@
         "message": "Ignorar esta actualización"
     },
     "options_reset_search": {
-        "message": "Borrar búsqueda"
+        "message": "Borrar"
     },
     "options_video_header": {
         "message": "Opciones de video"
@@ -1281,7 +1281,7 @@
         "message": "Restablecer a los valores predeterminados"
     },
     "options_keybinds_press": {
-        "message": "Pulsa una tecla. Escape cancela, Retroceso quita la asignación."
+        "message": "Pulsa una tecla (Esc: cancelar, Retroceso: ninguno)"
     },
     "options_keybinds_none": {
         "message": "Ninguno"

@@ -366,7 +366,7 @@
         "message": "來自可信賴的上傳者"
     },
     "player_opensubtitles_quota": {
-        "message": "您的 OpenSubtitles 下載次數已用完。限額將於 $1 後重置。"
+        "message": "OpenSubtitles 下載次數已用完。$1 後重設。"
     },
     "player_opensubtitles_askopen": {
         "message": "要開啟 OpenSubtitles 網站手動下載字幕檔嗎？"
@@ -444,7 +444,7 @@
         "message": "字幕已載入！"
     },
     "player_subtitles_addtrack_error": {
-        "message": "無法載入字幕。"
+        "message": "字幕載入失敗"
     },
     "player_subtitles_nocues": {
         "message": "這個檔案中找不到字幕。"
@@ -636,7 +636,7 @@
         "message": "擷圖已儲存！"
     },
     "player_screenshot_fail": {
-        "message": "無法儲存擷圖。"
+        "message": "擷圖失敗"
     },
     "player_savevideo_inprogress_alert": {
         "message": "已在儲存中！"
@@ -645,10 +645,10 @@
         "message": "此影片不支援儲存！"
     },
     "player_savevideo_partial_confirm": {
-        "message": "只儲存目前已下載的部分？尚未下載的部分不會包含在內。"
+        "message": "影片尚未完整下載。要儲存已下載的部分嗎？"
     },
     "player_savevideo_partial_confirm_button": {
-        "message": "儲存部分影片"
+        "message": "儲存"
     },
     "player_savevideo_incognito_confirm": {
         "message": "私人視窗會將影片保存在記憶體（RAM）中，而不是存在磁碟上。你的電腦可能沒有足夠的記憶體來儲存整段影片！\n確定要繼續嗎？"
@@ -666,10 +666,10 @@
         "message": "儲存中 $1%"
     },
     "player_savevideo_fail": {
-        "message": "無法儲存影片。請再試一次。"
+        "message": "儲存影片失敗"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "無法儲存影片。要改為將已下載的內容儲存成 FastStream 封存檔嗎？\n若要播放封存檔，請將檔案拖放到播放器。"
+        "message": "儲存影片失敗。改為儲存成 FastStream 封存檔？（將封存檔拖到播放器上即可播放。）"
     },
     "player_savevideo_archive_button": {
         "message": "儲存封存檔"
@@ -696,7 +696,7 @@
         "message": "已存檔！"
     },
     "player_archiver_fail": {
-        "message": "無法儲存封存檔。"
+        "message": "儲存封存檔失敗"
     },
     "player_quality_current": {
         "message": "(目前)"
@@ -849,7 +849,7 @@
         "message": "忽略此更新"
     },
     "options_reset_search": {
-        "message": "清除搜尋"
+        "message": "清除"
     },
     "options_video_header": {
         "message": "影片選項"
@@ -1281,7 +1281,7 @@
         "message": "回復預設"
     },
     "options_keybinds_press": {
-        "message": "請按任意鍵。按 Escape 取消，按 Backspace 清除設定。"
+        "message": "請按一個鍵（Esc：取消，Backspace：無）"
     },
     "options_keybinds_none": {
         "message": "無"

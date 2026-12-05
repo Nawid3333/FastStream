@@ -366,7 +366,7 @@
         "message": "Güvenilir bir yükleyiciden"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles indirme hakkınız kalmadı. Sınırınız $1 içinde sıfırlanacak."
+        "message": "OpenSubtitles indirme hakkı kalmadı. $1 içinde yenilenir."
     },
     "player_opensubtitles_askopen": {
         "message": "Altyazı dosyasını manuel indirmek için OpenSubtitles web sitesini açmak ister misiniz?"
@@ -444,7 +444,7 @@
         "message": "Altyazı yüklendi!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Altyazı yüklenemedi."
+        "message": "Altyazı yüklenemedi"
     },
     "player_subtitles_nocues": {
         "message": "Bu dosyada altyazı bulunamadı."
@@ -636,7 +636,7 @@
         "message": "Ekran görüntüsü kaydedildi!"
     },
     "player_screenshot_fail": {
-        "message": "Ekran görüntüsü kaydedilemedi."
+        "message": "Ekran görüntüsü alınamadı"
     },
     "player_savevideo_inprogress_alert": {
         "message": "Kaydetme zaten devam ediyor!"
@@ -645,10 +645,10 @@
         "message": "Bu video için kaydetme desteklenmiyor!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Yalnızca şimdiye kadar indirilen kısım kaydedilsin mi? Henüz indirilmeyen kısımlar dahil edilmez."
+        "message": "Video henüz tamamen indirilmedi. Mevcut kısım kaydedilsin mi?"
     },
     "player_savevideo_partial_confirm_button": {
-        "message": "Kısmi videoyu kaydet"
+        "message": "Kaydet"
     },
     "player_savevideo_incognito_confirm": {
         "message": "Gizli pencere, videoyu disk yerine bellekte (RAM) tutar. Bilgisayarınızda tüm videoyu kaydetmek için yeterli bellek olmayabilir!\nDevam etmek istiyor musunuz?"
@@ -666,10 +666,10 @@
         "message": "%$1 kaydediliyor"
     },
     "player_savevideo_fail": {
-        "message": "Video kaydedilemedi. Yeniden kaydetmeyi deneyin."
+        "message": "Video kaydedilemedi"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Video kaydedilemedi. Bunun yerine indirilenler FastStream arşivi olarak kaydedilsin mi?\nBir arşivi oynatmak için dosyasını oynatıcıya sürükleyip bırakın."
+        "message": "Video kaydedilemedi. Bunun yerine FastStream arşivi olarak kaydedilsin mi? (Oynatmak için arşivi oynatıcıya sürükleyin.)"
     },
     "player_savevideo_archive_button": {
         "message": "Arşivi kaydet"
@@ -696,7 +696,7 @@
         "message": "Arşiv kaydedildi!"
     },
     "player_archiver_fail": {
-        "message": "Arşiv kaydedilemedi."
+        "message": "Arşiv kaydedilemedi"
     },
     "player_quality_current": {
         "message": "(mevcut)"
@@ -849,7 +849,7 @@
         "message": "Bu güncellemeyi yok say"
     },
     "options_reset_search": {
-        "message": "Aramayı temizle"
+        "message": "Temizle"
     },
     "options_video_header": {
         "message": "Video Seçenekleri"
@@ -1281,7 +1281,7 @@
         "message": "Varsayılara Sıfırla"
     },
     "options_keybinds_press": {
-        "message": "Bir tuşa basın. Escape iptal eder, Backspace kaldırır."
+        "message": "Bir tuşa basın (Esc: iptal, Backspace: yok)"
     },
     "options_keybinds_none": {
         "message": "Yok"

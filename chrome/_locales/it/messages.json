@@ -366,7 +366,7 @@
         "message": "Da un uploader affidabile"
     },
     "player_opensubtitles_quota": {
-        "message": "Non hai più download disponibili su OpenSubtitles. La tua quota si azzera tra $1."
+        "message": "Download di OpenSubtitles esauriti. Si ripristinano tra $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Vuoi aprire il sito web di OpenSubtitles per scaricare manualmente il file dei sottotitoli?"
@@ -444,7 +444,7 @@
         "message": "Traccia dei sottotitoli caricata!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Impossibile caricare i sottotitoli."
+        "message": "Caricamento dei sottotitoli non riuscito"
     },
     "player_subtitles_nocues": {
         "message": "Nessun sottotitolo trovato in questo file."
@@ -636,7 +636,7 @@
         "message": "Screenshot salvato!"
     },
     "player_screenshot_fail": {
-        "message": "Impossibile salvare lo screenshot."
+        "message": "Acquisizione dello screenshot fallita"
     },
     "player_savevideo_inprogress_alert": {
         "message": "Il salvataggio è già in corso!"
@@ -645,10 +645,10 @@
         "message": "Il salvataggio non è supportato per questo video!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Salvare solo la parte scaricata finora? Le parti non ancora scaricate non saranno incluse."
+        "message": "Il video non è ancora scaricato del tutto. Salvare quello che c'è?"
     },
     "player_savevideo_partial_confirm_button": {
-        "message": "Salva video parziale"
+        "message": "Salva"
     },
     "player_savevideo_incognito_confirm": {
         "message": "Una finestra privata mantiene il video in memoria (RAM), non sul disco rigido. Il tuo computer potrebbe non avere abbastanza memoria per salvare l'intero video!\nVuoi continuare?"
@@ -666,10 +666,10 @@
         "message": "Salvataggio $1%"
     },
     "player_savevideo_fail": {
-        "message": "Impossibile salvare il video. Riprova."
+        "message": "Salvataggio del video fallito"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Impossibile salvare il video. Salvare invece ciò che è stato scaricato come archivio FastStream?\nPer riprodurre un archivio, trascina il suo file sul lettore."
+        "message": "Salvataggio del video fallito. Salvarlo invece come archivio FastStream? (Trascina l'archivio sul lettore per riprodurlo.)"
     },
     "player_savevideo_archive_button": {
         "message": "Salva archivio"
@@ -696,7 +696,7 @@
         "message": "Archivio salvato!"
     },
     "player_archiver_fail": {
-        "message": "Impossibile salvare l'archivio."
+        "message": "Salvataggio dell'archivio fallito"
     },
     "player_quality_current": {
         "message": "(attuale)"
@@ -849,7 +849,7 @@
         "message": "Ignora questo aggiornamento"
     },
     "options_reset_search": {
-        "message": "Cancella ricerca"
+        "message": "Cancella"
     },
     "options_video_header": {
         "message": "Opzioni Video"
@@ -1281,7 +1281,7 @@
         "message": "Ripristina Impostazioni Predefinite"
     },
     "options_keybinds_press": {
-        "message": "Premi un tasto. Esc annulla, Backspace disattiva."
+        "message": "Premi un tasto (Esc: annulla, Backspace: nessuno)"
     },
     "options_keybinds_none": {
         "message": "Nessuno"

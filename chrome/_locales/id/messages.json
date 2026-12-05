@@ -366,7 +366,7 @@
         "message": "Dari pengunggah tepercaya"
     },
     "player_opensubtitles_quota": {
-        "message": "Kuota unduhan OpenSubtitles Anda sudah habis. Kuota akan direset dalam $1."
+        "message": "Tidak ada sisa unduhan OpenSubtitles. Diatur ulang dalam $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Ingin membuka situs OpenSubtitles untuk mengunduh file subtitle secara manual?"
@@ -444,7 +444,7 @@
         "message": "Trek subtitle dimuat!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Tidak dapat memuat subtitle."
+        "message": "Gagal memuat subtitle"
     },
     "player_subtitles_nocues": {
         "message": "Tidak ada subtitle yang ditemukan di berkas ini."
@@ -636,7 +636,7 @@
         "message": "Tangkapan layar tersimpan!"
     },
     "player_screenshot_fail": {
-        "message": "Tidak dapat menyimpan tangkapan layar."
+        "message": "Gagal mengambil tangkapan layar"
     },
     "player_savevideo_inprogress_alert": {
         "message": "Sedang menyimpan!"
@@ -645,10 +645,10 @@
         "message": "Penyimpanan tidak didukung untuk video ini!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Simpan hanya bagian yang sudah diunduh? Bagian yang belum diunduh tidak disertakan."
+        "message": "Video belum selesai diunduh. Simpan yang sudah ada?"
     },
     "player_savevideo_partial_confirm_button": {
-        "message": "Simpan sebagian video"
+        "message": "Simpan"
     },
     "player_savevideo_incognito_confirm": {
         "message": "Jendela pribadi menyimpan video di memori (RAM), bukan di disk. Komputer Anda mungkin tidak memiliki cukup memori untuk menyimpan seluruh video!\nApakah Anda ingin melanjutkan?"
@@ -666,10 +666,10 @@
         "message": "Menyimpan $1%"
     },
     "player_savevideo_fail": {
-        "message": "Tidak dapat menyimpan video. Coba simpan lagi."
+        "message": "Gagal menyimpan video"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Tidak dapat menyimpan video. Simpan bagian yang sudah diunduh sebagai arsip FastStream saja?\nUntuk memutar arsip, seret dan lepas berkasnya ke pemutar."
+        "message": "Gagal menyimpan video. Simpan sebagai arsip FastStream saja? (Seret arsip ke pemutar untuk memutarnya.)"
     },
     "player_savevideo_archive_button": {
         "message": "Simpan arsip"
@@ -696,7 +696,7 @@
         "message": "Arsip tersimpan!"
     },
     "player_archiver_fail": {
-        "message": "Tidak dapat menyimpan arsip."
+        "message": "Gagal menyimpan arsip"
     },
     "player_quality_current": {
         "message": "(saat ini)"
@@ -849,7 +849,7 @@
         "message": "Abaikan pembaruan ini"
     },
     "options_reset_search": {
-        "message": "Hapus pencarian"
+        "message": "Hapus"
     },
     "options_video_header": {
         "message": "Opsi Video"
@@ -1281,7 +1281,7 @@
         "message": "Kembalikan ke Default"
     },
     "options_keybinds_press": {
-        "message": "Tekan tombol. Escape membatalkan, Backspace menghapus pintasan."
+        "message": "Tekan tombol (Esc: batal, Backspace: tidak ada)"
     },
     "options_keybinds_none": {
         "message": "Tidak ada"

@@ -366,7 +366,7 @@
         "message": "신뢰할 수 있는 업로더가 업로드함"
     },
     "player_opensubtitles_quota": {
-        "message": "남은 OpenSubtitles 다운로드가 없습니다. 한도는 $1 후에 초기화됩니다."
+        "message": "남은 OpenSubtitles 다운로드가 없습니다. $1 후 초기화됩니다."
     },
     "player_opensubtitles_askopen": {
         "message": "자막 파일을 수동으로 다운로드하려면 OpenSubtitles 웹사이트를 열겠습니까?"
@@ -444,7 +444,7 @@
         "message": "자막 트랙이 로드되었습니다!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "자막을 불러올 수 없습니다."
+        "message": "자막을 로드하지 못했습니다"
     },
     "player_subtitles_nocues": {
         "message": "이 파일에서 자막을 찾을 수 없습니다."
@@ -636,7 +636,7 @@
         "message": "스크린샷 저장 완료!"
     },
     "player_screenshot_fail": {
-        "message": "스크린샷을 저장할 수 없습니다."
+        "message": "스크린샷 저장 실패"
     },
     "player_savevideo_inprogress_alert": {
         "message": "이미 저장 중입니다!"
@@ -645,10 +645,10 @@
         "message": "이 비디오는 저장을 지원하지 않습니다!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "지금까지 다운로드된 부분만 저장하시겠습니까? 아직 다운로드되지 않은 부분은 포함되지 않습니다."
+        "message": "비디오가 아직 모두 다운로드되지 않았습니다. 받은 부분을 저장할까요?"
     },
     "player_savevideo_partial_confirm_button": {
-        "message": "일부 비디오 저장"
+        "message": "저장"
     },
     "player_savevideo_incognito_confirm": {
         "message": "시크릿 창에서는 비디오가 디스크가 아닌 메모리(RAM)에 유지됩니다. 컴퓨터에 전체 비디오를 저장할 충분한 메모리가 없을 수 있습니다!\n계속 진행하시겠습니까?"
@@ -666,10 +666,10 @@
         "message": "$1% 저장 중"
     },
     "player_savevideo_fail": {
-        "message": "비디오를 저장할 수 없습니다. 다시 저장해 보세요."
+        "message": "비디오 저장 실패"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "비디오를 저장할 수 없습니다. 대신 다운로드된 내용을 FastStream 아카이브로 저장하시겠습니까?\n아카이브를 재생하려면 파일을 플레이어에 끌어다 놓으세요."
+        "message": "비디오 저장 실패. 대신 FastStream 아카이브로 저장할까요? (재생하려면 아카이브를 플레이어에 끌어다 놓으세요.)"
     },
     "player_savevideo_archive_button": {
         "message": "아카이브 저장"
@@ -696,7 +696,7 @@
         "message": "아카이브가 저장되었습니다!"
     },
     "player_archiver_fail": {
-        "message": "아카이브를 저장할 수 없습니다."
+        "message": "아카이브 저장 실패"
     },
     "player_quality_current": {
         "message": "(현재)"
@@ -849,7 +849,7 @@
         "message": "이 업데이트 무시"
     },
     "options_reset_search": {
-        "message": "검색 지우기"
+        "message": "지우기"
     },
     "options_video_header": {
         "message": "비디오 옵션"
@@ -1281,7 +1281,7 @@
         "message": "기본값으로 재설정"
     },
     "options_keybinds_press": {
-        "message": "키를 누르세요. Esc는 취소, Backspace는 없음으로 설정"
+        "message": "키를 누르세요 (Esc: 취소, Backspace: 없음)"
     },
     "options_keybinds_none": {
         "message": "없음"

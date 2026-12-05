@@ -366,7 +366,7 @@
         "message": "信頼できるアップローダーから"
     },
     "player_opensubtitles_quota": {
-        "message": "OpenSubtitles のダウンロード回数が残っていません。回数は $1 後にリセットされます。"
+        "message": "OpenSubtitles のダウンロード回数が残っていません。$1 後にリセットされます。"
     },
     "player_opensubtitles_askopen": {
         "message": "OpenSubtitles の Web サイトを開いて字幕ファイルを手動でダウンロードしますか?"
@@ -444,7 +444,7 @@
         "message": "字幕トラックを読み込みました!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "字幕を読み込めませんでした。"
+        "message": "字幕の読み込みに失敗しました"
     },
     "player_subtitles_nocues": {
         "message": "このファイルには字幕が見つかりませんでした。"
@@ -636,7 +636,7 @@
         "message": "スクリーンショットを保存しました!"
     },
     "player_screenshot_fail": {
-        "message": "スクリーンショットを保存できませんでした。"
+        "message": "スクリーンショットの撮影に失敗しました"
     },
     "player_savevideo_inprogress_alert": {
         "message": "すでに保存中です!"
@@ -645,10 +645,10 @@
         "message": "この動画は保存に対応していません!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "これまでにダウンロードした部分だけを保存しますか？ まだダウンロードしていない部分は含まれません。"
+        "message": "動画はまだすべてダウンロードされていません。ダウンロード済みの部分を保存しますか？"
     },
     "player_savevideo_partial_confirm_button": {
-        "message": "途中までの動画を保存"
+        "message": "保存"
     },
     "player_savevideo_incognito_confirm": {
         "message": "プライベートウィンドウでは、動画はディスクではなくメモリ（RAM）に保存されます。お使いのコンピューターには、動画全体を保存するのに十分なメモリがない可能性があります。\n続行しますか？"
@@ -666,10 +666,10 @@
         "message": "$1% を保存中"
     },
     "player_savevideo_fail": {
-        "message": "動画を保存できませんでした。もう一度保存してみてください。"
+        "message": "動画の保存に失敗しました"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "動画を保存できませんでした。代わりに、ダウンロード済みの部分を FastStream アーカイブとして保存しますか？\nアーカイブを再生するには、そのファイルをプレーヤーにドロップします。"
+        "message": "動画の保存に失敗しました。代わりに FastStream アーカイブとして保存しますか？（再生するには、アーカイブをプレーヤーにドロップします。）"
     },
     "player_savevideo_archive_button": {
         "message": "アーカイブを保存"
@@ -696,7 +696,7 @@
         "message": "アーカイブを保存しました!"
     },
     "player_archiver_fail": {
-        "message": "アーカイブを保存できませんでした。"
+        "message": "アーカイブの保存に失敗しました"
     },
     "player_quality_current": {
         "message": "(現在)"
@@ -849,7 +849,7 @@
         "message": "このアップデートを無視"
     },
     "options_reset_search": {
-        "message": "検索をクリア"
+        "message": "クリア"
     },
     "options_video_header": {
         "message": "動画のオプション"
@@ -1281,7 +1281,7 @@
         "message": "デフォルトにリセット"
     },
     "options_keybinds_press": {
-        "message": "キーを押してください。Esc でキャンセル、Backspace で設定を解除します。"
+        "message": "キーを押してください（Esc: キャンセル、Backspace: なし）"
     },
     "options_keybinds_none": {
         "message": "なし"

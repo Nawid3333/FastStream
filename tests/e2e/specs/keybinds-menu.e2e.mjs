@@ -166,7 +166,7 @@ describe('Keybinding menu', function() {
 
     await press('Mute', ['Enter', 'Enter']);
     expect((await rowState('Mute')).key).toBe('KeyM');
-    expect((await rowState('Mute')).shown).toBe('Press a key. Escape cancels, Backspace clears.');
+    expect((await rowState('Mute')).shown).toBe('Press a key (Esc: cancel, Backspace: none)');
     await press('Mute', ['Escape', 'Escape']);
     expect((await rowState('Mute')).key).toBe('KeyM');
     expect((await rowState('Mute')).shown).toBe('M');

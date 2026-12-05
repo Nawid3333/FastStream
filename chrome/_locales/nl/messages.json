@@ -366,7 +366,7 @@
         "message": "Van een vertrouwde uploader"
     },
     "player_opensubtitles_quota": {
-        "message": "Je hebt geen OpenSubtitles-downloads meer over. Je limiet wordt gereset over $1."
+        "message": "Geen OpenSubtitles-downloads meer over. Weer beschikbaar over $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Wil je de OpenSubtitles-website openen om het ondertitelbestand handmatig te downloaden?"
@@ -444,7 +444,7 @@
         "message": "Ondertitelbestand geladen!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Kan de ondertitels niet laden."
+        "message": "Ondertitels laden mislukt"
     },
     "player_subtitles_nocues": {
         "message": "Geen ondertitels gevonden in dit bestand."
@@ -636,7 +636,7 @@
         "message": "Screenshot opgeslagen!"
     },
     "player_screenshot_fail": {
-        "message": "Kan de screenshot niet opslaan."
+        "message": "Screenshot maken mislukt"
     },
     "player_savevideo_inprogress_alert": {
         "message": "Er wordt al opgeslagen!"
@@ -645,10 +645,10 @@
         "message": "Opslaan wordt niet ondersteund voor deze video!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Alleen opslaan wat tot nu toe is gedownload? Delen die nog niet zijn gedownload, ontbreken."
+        "message": "De video is nog niet volledig gedownload. Opslaan wat er al is?"
     },
     "player_savevideo_partial_confirm_button": {
-        "message": "Gedeeltelijke video opslaan"
+        "message": "Opslaan"
     },
     "player_savevideo_incognito_confirm": {
         "message": "Een privévenster bewaart de video in het geheugen (RAM), niet op schijf. Je computer heeft mogelijk niet genoeg geheugen om de hele video op te slaan!\nWil je doorgaan?"
@@ -666,10 +666,10 @@
         "message": "Opslaan $1%"
     },
     "player_savevideo_fail": {
-        "message": "Kan de video niet opslaan. Probeer het opnieuw."
+        "message": "Video opslaan mislukt"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Kan de video niet opslaan. In plaats daarvan het gedownloade als FastStream-archief opslaan?\nSleep een archiefbestand naar de speler om het af te spelen."
+        "message": "Video opslaan mislukt. In plaats daarvan opslaan als FastStream-archief? (Sleep het archief naar de speler om het af te spelen.)"
     },
     "player_savevideo_archive_button": {
         "message": "Archief opslaan"
@@ -696,7 +696,7 @@
         "message": "Archief opgeslagen!"
     },
     "player_archiver_fail": {
-        "message": "Kan het archief niet opslaan."
+        "message": "Archief opslaan mislukt"
     },
     "player_quality_current": {
         "message": "(huidig)"
@@ -849,7 +849,7 @@
         "message": "Negeer deze update"
     },
     "options_reset_search": {
-        "message": "Zoekopdracht wissen"
+        "message": "Wissen"
     },
     "options_video_header": {
         "message": "Video-opties"
@@ -1281,7 +1281,7 @@
         "message": "Herstel standaardinstellingen"
     },
     "options_keybinds_press": {
-        "message": "Druk op een toets. Escape annuleert, Backspace wist de toets."
+        "message": "Druk op een toets (Esc: annuleren, Backspace: geen)"
     },
     "options_keybinds_none": {
         "message": "Geen"

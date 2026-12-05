@@ -366,7 +366,7 @@
         "message": "Von einem vertrauenswürdigen Uploader"
     },
     "player_opensubtitles_quota": {
-        "message": "Du hast keine OpenSubtitles-Downloads mehr übrig. Dein Kontingent wird in $1 zurückgesetzt."
+        "message": "Keine OpenSubtitles-Downloads mehr übrig. Wieder verfügbar in $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Möchtest du OpenSubtitles direkt öffnen, um die Untertitel manuell herunterzuladen?"
@@ -444,7 +444,7 @@
         "message": "Untertitel geladen!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Die Untertitel konnten nicht geladen werden."
+        "message": "Untertitel laden fehlgeschlagen"
     },
     "player_subtitles_nocues": {
         "message": "Keine Untertitel in dieser Datei gefunden."
@@ -636,7 +636,7 @@
         "message": "Bildschirmaufnahme gespeichert!"
     },
     "player_screenshot_fail": {
-        "message": "Die Bildschirmaufnahme konnte nicht gespeichert werden."
+        "message": "Bildschirmaufnahme fehlgeschlagen"
     },
     "player_savevideo_inprogress_alert": {
         "message": "Speichervorgang läuft bereits!"
@@ -645,10 +645,10 @@
         "message": "Speichern wird für dieses Video nicht unterstützt!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Nur speichern, was bisher heruntergeladen ist? Noch nicht heruntergeladene Teile fehlen in der Datei."
+        "message": "Das Video ist noch nicht vollständig heruntergeladen. Das Vorhandene speichern?"
     },
     "player_savevideo_partial_confirm_button": {
-        "message": "Teilvideo speichern"
+        "message": "Speichern"
     },
     "player_savevideo_incognito_confirm": {
         "message": "Ein privates Fenster speichert das Video im Arbeitsspeicher (RAM) und nicht auf der Festplatte. Dein Computer hat möglicherweise nicht genügend Speicher, um das gesamte Video zu speichern!\nMöchtest du fortfahren?"
@@ -666,10 +666,10 @@
         "message": "Speichern $1%"
     },
     "player_savevideo_fail": {
-        "message": "Das Video konnte nicht gespeichert werden. Versuche es erneut."
+        "message": "Video speichern fehlgeschlagen"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Das Video konnte nicht gespeichert werden. Stattdessen das Heruntergeladene als FastStream-Archiv speichern?\nUm ein Archiv abzuspielen, ziehe seine Datei auf den Player."
+        "message": "Video speichern fehlgeschlagen. Stattdessen als FastStream-Archiv speichern? (Zum Abspielen das Archiv auf den Player ziehen.)"
     },
     "player_savevideo_archive_button": {
         "message": "Archiv speichern"
@@ -696,7 +696,7 @@
         "message": "Archiv gespeichert!"
     },
     "player_archiver_fail": {
-        "message": "Das Archiv konnte nicht gespeichert werden."
+        "message": "Archiv speichern fehlgeschlagen"
     },
     "player_quality_current": {
         "message": "(aktuell)"
@@ -849,7 +849,7 @@
         "message": "Diese Aktualisierung ignorieren"
     },
     "options_reset_search": {
-        "message": "Suche löschen"
+        "message": "Leeren"
     },
     "options_video_header": {
         "message": "Videooptionen"
@@ -1281,7 +1281,7 @@
         "message": "Auf Standard zurücksetzen"
     },
     "options_keybinds_press": {
-        "message": "Drücke eine Taste. Esc bricht ab, die Rücktaste entfernt die Belegung."
+        "message": "Taste drücken (Esc: Abbrechen, Rücktaste: Keine)"
     },
     "options_keybinds_none": {
         "message": "Keine"

@@ -366,7 +366,7 @@
         "message": "De um uploader confiável"
     },
     "player_opensubtitles_quota": {
-        "message": "Você não tem mais downloads no OpenSubtitles. Seu limite é redefinido em $1."
+        "message": "Sem downloads do OpenSubtitles restantes. Renova em $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Gostaria de abrir o site OpenSubtitles para fazer o download do arquivo de legenda manualmente?"
@@ -444,7 +444,7 @@
         "message": "Faixa de legenda carregada!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Não foi possível carregar as legendas."
+        "message": "Falha ao carregar as legendas"
     },
     "player_subtitles_nocues": {
         "message": "Nenhuma legenda encontrada neste arquivo."
@@ -636,7 +636,7 @@
         "message": "Captura de tela salva!"
     },
     "player_screenshot_fail": {
-        "message": "Não foi possível salvar a captura de tela."
+        "message": "Falha na captura de tela"
     },
     "player_savevideo_inprogress_alert": {
         "message": "Já está salvando!"
@@ -645,10 +645,10 @@
         "message": "Não há suporte para salvar este vídeo!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Salvar só o que foi baixado até agora? As partes ainda não baixadas ficam de fora."
+        "message": "O vídeo ainda não foi baixado por completo. Salvar o que já foi baixado?"
     },
     "player_savevideo_partial_confirm_button": {
-        "message": "Salvar vídeo parcial"
+        "message": "Salvar"
     },
     "player_savevideo_incognito_confirm": {
         "message": "Uma janela privativa mantém o vídeo na memória (RAM), não no disco. Seu computador pode não ter memória suficiente para salvar o vídeo inteiro!\nDeseja continuar?"
@@ -666,10 +666,10 @@
         "message": "Salvando $1%"
     },
     "player_savevideo_fail": {
-        "message": "Não foi possível salvar o vídeo. Tente salvar novamente."
+        "message": "Falha ao salvar vídeo"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "Não foi possível salvar o vídeo. Salvar o que foi baixado como um arquivo FastStream?\nPara reproduzir um arquivo FastStream, solte-o no reprodutor."
+        "message": "Falha ao salvar vídeo. Salvar como arquivo do FastStream? (Arraste o arquivo para o player para reproduzi-lo.)"
     },
     "player_savevideo_archive_button": {
         "message": "Salvar arquivo FastStream"
@@ -696,7 +696,7 @@
         "message": "Arquivo salvo!"
     },
     "player_archiver_fail": {
-        "message": "Não foi possível salvar o arquivo FastStream."
+        "message": "Falha ao salvar o arquivo"
     },
     "player_quality_current": {
         "message": "(atual)"
@@ -849,7 +849,7 @@
         "message": "Ignorar esta atualização"
     },
     "options_reset_search": {
-        "message": "Limpar pesquisa"
+        "message": "Limpar"
     },
     "options_video_header": {
         "message": "Opções de vídeo"
@@ -1281,7 +1281,7 @@
         "message": "Redefinir para os padrões"
     },
     "options_keybinds_press": {
-        "message": "Pressione uma tecla. Esc cancela, Backspace remove o atalho."
+        "message": "Pressione uma tecla (Esc: cancelar, Backspace: nenhuma)"
     },
     "options_keybinds_none": {
         "message": "Nenhuma"

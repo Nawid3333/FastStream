@@ -366,7 +366,7 @@
         "message": "From a trusted uploader"
     },
     "player_opensubtitles_quota": {
-        "message": "You have no OpenSubtitles downloads left. Your limit resets in $1."
+        "message": "No OpenSubtitles downloads left. Resets in $1."
     },
     "player_opensubtitles_askopen": {
         "message": "Would you like to open the OpenSubtitles website to download the subtitle file manually?"
@@ -444,7 +444,7 @@
         "message": "Subtitle track loaded!"
     },
     "player_subtitles_addtrack_error": {
-        "message": "Could not load the subtitles."
+        "message": "Failed to load subtitles"
     },
     "player_subtitles_nocues": {
         "message": "No subtitles found in this file."
@@ -636,7 +636,7 @@
         "message": "Screenshot saved!"
     },
     "player_screenshot_fail": {
-        "message": "Could not save the screenshot."
+        "message": "Failed to take screenshot"
     },
     "player_savevideo_inprogress_alert": {
         "message": "A save is already in progress!"
@@ -645,10 +645,10 @@
         "message": "Saving is not supported for this video!"
     },
     "player_savevideo_partial_confirm": {
-        "message": "Save only what has downloaded so far? The parts not downloaded yet are left out."
+        "message": "The video is not fully downloaded yet. Save what is there?"
     },
     "player_savevideo_partial_confirm_button": {
-        "message": "Save partial video"
+        "message": "Save"
     },
     "player_savevideo_incognito_confirm": {
         "message": "A private window keeps the video in memory (RAM), not on disk. Your computer may not have enough memory to save the whole video!\nDo you want to continue?"
@@ -666,10 +666,10 @@
         "message": "Saving $1%"
     },
     "player_savevideo_fail": {
-        "message": "Could not save the video. Try saving it again."
+        "message": "Failed to save video"
     },
     "player_savevideo_failed_ask_archive": {
-        "message": "The video could not be saved. Save what has downloaded as a FastStream archive instead?\nTo play an archive, drop its file on the player."
+        "message": "Failed to save video. Save it as a FastStream archive instead? (Drop the archive on the player to play it.)"
     },
     "player_savevideo_archive_button": {
         "message": "Save archive"
@@ -696,7 +696,7 @@
         "message": "Archive saved!"
     },
     "player_archiver_fail": {
-        "message": "Could not save the archive."
+        "message": "Failed to save archive"
     },
     "player_quality_current": {
         "message": "(current)"
@@ -849,7 +849,7 @@
         "message": "Ignore this update"
     },
     "options_reset_search": {
-        "message": "Clear search"
+        "message": "Clear"
     },
     "options_video_header": {
         "message": "Video Options"
@@ -1281,7 +1281,7 @@
         "message": "Reset to Defaults"
     },
     "options_keybinds_press": {
-        "message": "Press a key. Escape cancels, Backspace clears."
+        "message": "Press a key (Esc: cancel, Backspace: none)"
     },
     "options_keybinds_none": {
         "message": "None"
