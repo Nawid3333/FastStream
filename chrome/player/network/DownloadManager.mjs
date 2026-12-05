@@ -60,9 +60,14 @@ export class DownloadManager {
   /** The most of its RAM a going player hands over (handOff): what is in RAM beyond it is downloaded again. */
   static HandOffRamBytes = 500e6;
 
-  /** @param {import('../FastStreamClient.mjs').FastStreamClient} client */
-  constructor(client) {
+  /**
+   * @param {import('../FastStreamClient.mjs').FastStreamClient} client
+   * @param {import('./DownloadScheduler.mjs').DownloadScheduler} [scheduler] - Asked for the downloads ahead when one can
+   *   start, and told when playback lets go of a download; without one, only what is asked for downloads.
+   */
+  constructor(client, scheduler) {
     this.client = client;
+    this.scheduler = scheduler ?? null;
     /** @type {DownloadEntry[]} */
     this.queue = [];
 
@@ -125,7 +130,6 @@ export class DownloadManager {
     this.failed = 0;
 
     this.blobStore = new FSBlob({memoryOnly: EnvUtils.isIncognito() || client?.options?.bufferToDisk === false});
-    this.memoryFull = false;
 
     this.failedOffline = false;
     this.onNetworkBack = this.onNetworkBack.bind(this);
@@ -170,7 +174,7 @@ export class DownloadManager {
     }
 
     const identifier = entry.blobId ?? this.getIdentifier(entry);
-    // Kept in RAM; the client writes it to disk only when the RAM budget needs it to.
+    // Kept in RAM; the scheduler writes it to disk only when the RAM budget needs it to.
     await this.blobStore.saveBlobAsync(/** @type {Blob} */ (entry.data), identifier, {deferred: true});
 
     entry.data = () => {
@@ -801,8 +805,8 @@ export class DownloadManager {
     } else {
       return;
     }
-    if (was >= PLAYBACK_PRIORITY && priority < PLAYBACK_PRIORITY && this.client?.concentrating) {
-      this.client.cancelFarDownloads();
+    if (was >= PLAYBACK_PRIORITY && priority < PLAYBACK_PRIORITY) {
+      this.scheduler?.playbackLetGo();
     }
   }
 
@@ -831,7 +835,7 @@ export class DownloadManager {
     // The user's choice (the add-downloader key): all of them run, short of video too.
     this.perConnection = true;
     this.perConnectionFound = true;
-    this.client.predownloadFragments();
+    this.scheduler?.predownloadFragments();
     this.queueNext();
   }
 
@@ -953,7 +957,7 @@ export class DownloadManager {
   resume() {
     if (!this.paused) return;
     this.paused = false;
-    this.client.predownloadFragments();
+    this.scheduler?.predownloadFragments();
     for (let i = 0; i < this.downloaders.length; i++) {
       this.queueNext();
     }
@@ -970,7 +974,7 @@ export class DownloadManager {
     const hold = yielding && holdPlayback;
     const holdChanged = this.yieldHold !== hold;
     const yieldChanged = this.yielding !== yielding;
-    // Both set before anything starts again: queueNext and the client read them.
+    // Both set before anything starts again: queueNext and the scheduler read them.
     this.yieldHold = hold;
     this.holdingPlayback = hold || this.waitHold;
     this.yielding = yielding;
@@ -992,7 +996,7 @@ export class DownloadManager {
       }
     }
     if (yieldChanged && !yielding) {
-      this.client?.predownloadFragments?.();
+      this.scheduler?.predownloadFragments();
     }
     if (yieldChanged || holdChanged) {
       this.queueNext();
@@ -1013,7 +1017,7 @@ export class DownloadManager {
     this.waiting = waiting;
     this.waitHold = hold;
     this.holdingPlayback = this.yieldHold || hold;
-    if (changed && !waiting) this.client?.predownloadFragments?.();
+    if (changed && !waiting) this.scheduler?.predownloadFragments();
     if ((changed && !waiting) || holdChanged) this.queueNext();
   }
 
@@ -1301,7 +1305,7 @@ export class DownloadManager {
     }
 
 
-    this.client.predownloadFragments();
+    this.scheduler?.predownloadFragments();
     this.queueNext();
     // The others hear at once: a background tab's next tick may be 15 s away.
     this.client.updatePeers?.();
@@ -1382,7 +1386,6 @@ export class DownloadManager {
     // keepStorageOnce() asks for this reset only; resetOverride() for as long as it is on.
     const keep = this.dontClearStorage || this.keepStorageNext;
     this.keepStorageNext = false;
-    this.memoryFull = false;
     this.lastHost = '';
     if (!keep) {
       await this.clearStorage();

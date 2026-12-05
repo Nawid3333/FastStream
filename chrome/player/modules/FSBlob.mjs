@@ -29,7 +29,7 @@ export class FSBlob {
    * @param {boolean} [options.memoryOnly] - Never write to disk: a private window's store,
    *   as Firefox keeps a private window's media in RAM (browser.privatebrowsing.
    *   forceMediaMemoryCache). Its blobs stay in RAM, and what does not fit in the RAM budget
-   *   is let go of and downloaded again when needed (FastStreamClient.enforceMemoryBudget).
+   *   is let go of and downloaded again when needed (DownloadScheduler.enforceMemoryBudget).
    */
   constructor({memoryOnly = false} = {}) {
     // Each blob by its identifier: the Blob in RAM, what a backend gave back for it (OPFS a
@@ -41,7 +41,7 @@ export class FSBlob {
     this.blobStorePromises = new Map();
     this.memoryOnly = memoryOnly;
     // The blobs held in RAM, with their sizes: a deferred save keeps its blob here until
-    // spill() writes it to disk (the RAM budget, FastStreamClient.enforceMemoryBudget).
+    // spill() writes it to disk (the RAM budget, DownloadScheduler.enforceMemoryBudget).
     /** @type {Map<string, number>} */
     this.inRam = new Map();
     // The ones being written to disk now.
@@ -58,7 +58,7 @@ export class FSBlob {
     // it may write to disk after all (setMemoryOnly).
     this.chainStarted = !memoryOnly;
     // Every disk backend failed: what comes stays in RAM, and the player has to plan for
-    // that (DownloadManager.canSpill, FastStreamClient.updateHasDownloadSpace). Its warning
+    // that (DownloadManager.canSpill, DownloadScheduler.updateHasDownloadSpace). Its warning
     // sat in a catch around activateNextBackend() that nothing reached: that absorbs each
     // backend's failure itself.
     this.diskGone = false;

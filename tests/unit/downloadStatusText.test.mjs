@@ -39,7 +39,7 @@ describe('the download line', () => {
 
     /** A video's manager, its three downloaders there and ten downloads queued, none started. */
     async function managerWithWork() {
-      const manager = new DownloadManager({options: {maximumDownloaders: 6}, predownloadFragments: () => {}});
+      const manager = new DownloadManager({options: {maximumDownloaders: 6}});
       await manager.reset();
       for (let i = 0; i < 10; i++) {
         // A download whose request never comes: it runs until it is stopped.

@@ -174,7 +174,7 @@ async function holdings() {
       }
       const total = client.fragments.reduce((sum, fragment) => sum + (fragment?.dataSize || 0), 0);
       done({ram: manager.ramBytes(), leaving: manager.spillingBytes(), total, files, others,
-        letGo: client.letGo, opfs: !!store.opfsManager, full: manager.memoryFull});
+        letGo: client.letGo, opfs: !!store.opfsManager, full: client.scheduler.memoryFull});
     })();
   }), PAGE_ANSWER_MS * 4);
 }

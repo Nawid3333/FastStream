@@ -4,7 +4,7 @@ import {describe, expect, it} from 'vitest';
 import {isTimed, untimedSpans} from '../../chrome/player/network/UntimedSpans.mjs';
 
 // Where a fragmented MP4's ranges that the player has not parsed yet lie in the video, about:
-// what the download window goes by for them (FastStreamClient.windowSpan, freeFragments).
+// what the download window goes by for them (DownloadScheduler.windowSpan, freeFragments).
 
 const timed = (start, end = start + 10) => ({start, end});
 const untimed = () => ({start: -1, end: -1});

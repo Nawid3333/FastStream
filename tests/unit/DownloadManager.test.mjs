@@ -19,6 +19,7 @@ vi.mock('../../chrome/player/modules/FSBlob.mjs', () => ({
 const {DownloadManager} = await import('../../chrome/player/network/DownloadManager.mjs');
 const {EnvUtils} = await import('../../chrome/player/utils/EnvUtils.mjs');
 const {StandardDownloader} = await import('../../chrome/player/network/StandardDownloader.mjs');
+const {DownloadScheduler} = await import('../../chrome/player/network/DownloadScheduler.mjs');
 
 describe('DownloadManager', () => {
   beforeEach(() => {
@@ -31,7 +32,7 @@ describe('DownloadManager', () => {
 
   it('keeps the buffer off the disk with "Keep video on disk" off, and in a private window always', () => {
     // The option: what does not fit in the RAM budget is let go of instead
-    // (FastStreamClient.keepWithinMemoryBudget asks canSpill).
+    // (DownloadScheduler.keepWithinMemoryBudget asks canSpill).
     expect(new DownloadManager(null).canSpill()).toBe(true);
     const manager = new DownloadManager({options: {bufferToDisk: false}});
     expect(manager.canSpill()).toBe(false);
@@ -71,8 +72,9 @@ describe('DownloadManager', () => {
     vi.stubGlobal('addEventListener', window.addEventListener.bind(window));
     vi.stubGlobal('removeEventListener', window.removeEventListener.bind(window));
     try {
-      const client = {resetFailed: vi.fn(), predownloadFragments: vi.fn()};
-      const manager = new DownloadManager(client);
+      const client = {resetFailed: vi.fn()};
+      const scheduler = {predownloadFragments: vi.fn()};
+      const manager = new DownloadManager(client, scheduler);
       manager.testing = false;
       const waiting = {retryNow: vi.fn(() => true)};
       const downloader = /** @type {any} */ ({loader: waiting, destroy: vi.fn()});
@@ -108,7 +110,7 @@ describe('DownloadManager', () => {
 
   it('stays destroyed when a reset comes after it', async () => {
     // a reset as the player goes copes with downloaders already gone
-    const manager = new DownloadManager({predownloadFragments: vi.fn()});
+    const manager = new DownloadManager({}, {predownloadFragments: vi.fn()});
     manager.destroy();
     await expect(manager.reset()).resolves.toBeUndefined();
     expect(manager.downloaders).toBe(null);
@@ -149,8 +151,9 @@ describe('DownloadManager', () => {
     // left half the downloaders for the rest of it.
     vi.stubGlobal('navigator', {onLine: true});
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    const client = {resetFailed: vi.fn(), predownloadFragments: vi.fn()};
-    const manager = new DownloadManager(client);
+    const client = {resetFailed: vi.fn()};
+    const scheduler = {predownloadFragments: vi.fn()};
+    const manager = new DownloadManager(client, scheduler);
     manager.testing = false;
     const [failed, other] = [idleDownloader(), idleDownloader()];
     manager.downloaders = [failed, other];
@@ -179,7 +182,7 @@ describe('DownloadManager', () => {
     // made one more than the option allows.
     vi.stubGlobal('navigator', {onLine: true});
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    const manager = new DownloadManager({resetFailed: vi.fn(), predownloadFragments: vi.fn(), options: {maximumDownloaders: 2}});
+    const manager = new DownloadManager({resetFailed: vi.fn(), options: {maximumDownloaders: 2}}, {predownloadFragments: vi.fn()});
     manager.testing = false;
     const [failed, other] = [idleDownloader(), idleDownloader()];
     manager.downloaders = [failed, other];
@@ -254,8 +257,9 @@ describe('DownloadManager', () => {
   it('yielding cancels the downloads ahead, one nearly done too, not what playback waits for', () => {
     // Another player short of video (PlayerPeers.shouldYield) cancels downloads ahead
     // (cancelIfCheap), nearly done too.
-    const client = {predownloadFragments: vi.fn()};
-    const manager = new DownloadManager(client);
+    const client = {};
+    const scheduler = {predownloadFragments: vi.fn()};
+    const manager = new DownloadManager(client, scheduler);
     const running = (priority, loaded, total, delivering = false) => {
       const entry = {priority, abort: vi.fn()};
       return {entry, delivering, stats: total ? {loaded, total} : null};
@@ -281,13 +285,13 @@ describe('DownloadManager', () => {
     // Taking the network back starts the downloads ahead again.
     manager.setYield(false);
     expect(manager.yielding).toBe(false);
-    expect(client.predownloadFragments).toHaveBeenCalledTimes(1);
+    expect(scheduler.predownloadFragments).toHaveBeenCalledTimes(1);
   });
 
   it('a paused player that yields holds even its playback\'s requests until it stops yielding', () => {
     // Paused MP4 players in background tabs do not ask for their own ranges ahead once those were
     // cancelled.
-    const manager = new DownloadManager({predownloadFragments: vi.fn()});
+    const manager = new DownloadManager({}, {predownloadFragments: vi.fn()});
     manager.downloaders = [idleDownloader()];
     manager.setYield(true, true);
     const entry = manager.getFile({url: 'https://example.com/range', responseType: 'arraybuffer'}, {}, 1000).entry;
@@ -301,7 +305,7 @@ describe('DownloadManager', () => {
 
   it('yielding never cancels a save, and a paused player that holds still lets a save run', () => {
     // A save downloads at priority -1 (SaveFragmentFetcher): the user asked for it.
-    const manager = new DownloadManager({predownloadFragments: vi.fn()});
+    const manager = new DownloadManager({}, {predownloadFragments: vi.fn()});
     const saving = {entry: {priority: -1, abort: vi.fn()}, delivering: false, stats: {loaded: 0, total: 100}, canHandle: () => false};
     manager.downloaders = [saving, idleDownloader()];
     const queuedAhead = {status: DownloadStatus.ENQUEUED, priority: 0, details: {}, abort: vi.fn()};
@@ -323,8 +327,9 @@ describe('DownloadManager', () => {
   it('waiting for its turn cancels nothing and holds nothing: only the client starts no more ahead', () => {
     // A player in a background tab while another's turn it is (PlayerPeers.shouldWait,
     // PlayerTurns). Soft, unlike a yield: a wait that ends a second later has cost nothing.
-    const client = {predownloadFragments: vi.fn()};
-    const manager = new DownloadManager(client);
+    const client = {};
+    const scheduler = {predownloadFragments: vi.fn()};
+    const manager = new DownloadManager(client, scheduler);
     const ahead = {entry: {priority: 0, abort: vi.fn()}, delivering: false, stats: null, canHandle: () => false};
     manager.downloaders = [ahead, idleDownloader()];
     const queuedAhead = {status: DownloadStatus.ENQUEUED, priority: 0, details: {}, abort: vi.fn()};
@@ -335,7 +340,7 @@ describe('DownloadManager', () => {
     expect(manager.yielding).toBe(false);
     expect(ahead.entry.abort).not.toHaveBeenCalled();
     expect(queuedAhead.abort).not.toHaveBeenCalled();
-    expect(client.predownloadFragments).not.toHaveBeenCalled();
+    expect(scheduler.predownloadFragments).not.toHaveBeenCalled();
     // Its own playback's request goes at once, paused or not.
     manager.queue.length = 0;
     const playback = manager.getFile({url: 'https://example.com/p', responseType: 'arraybuffer'}, {}, 1000).entry;
@@ -345,14 +350,15 @@ describe('DownloadManager', () => {
     manager.setWaiting(false);
     manager.setWaiting(false);
     expect(manager.waiting).toBe(false);
-    expect(client.predownloadFragments).toHaveBeenCalledTimes(1);
+    expect(scheduler.predownloadFragments).toHaveBeenCalledTimes(1);
   });
 
   it('a paused player that waits with its next seconds holds its playback\'s requests, a save\'s never', () => {
     // A paused MP4 player's own loading reads 30 ranges ahead at playback's priority: while
     // it waited for its turn, it took them all the same.
-    const client = {predownloadFragments: vi.fn()};
-    const manager = new DownloadManager(client);
+    const client = {};
+    const scheduler = {predownloadFragments: vi.fn()};
+    const manager = new DownloadManager(client, scheduler);
     const running = {entry: {priority: 1000, abort: vi.fn()}, delivering: false, stats: null, canHandle: () => false};
     manager.downloaders = [running, idleDownloader()];
 
@@ -369,11 +375,11 @@ describe('DownloadManager', () => {
     // Played (still waiting: a player that plays unseen keeps its own next seconds): it goes.
     manager.setWaiting(true, false);
     expect(manager.downloaders[1].entry).toBe(playback);
-    expect(client.predownloadFragments).not.toHaveBeenCalled();
+    expect(scheduler.predownloadFragments).not.toHaveBeenCalled();
   });
 
   it('keeps a yield\'s hold when a wait\'s ends, and a wait\'s when a yield\'s ends', () => {
-    const manager = new DownloadManager({predownloadFragments: vi.fn()});
+    const manager = new DownloadManager({}, {predownloadFragments: vi.fn()});
     manager.downloaders = [idleDownloader()];
     manager.setYield(true, true);
     manager.setWaiting(true, true);
@@ -390,7 +396,7 @@ describe('DownloadManager', () => {
   it('counts what it has received: the finished downloads and what the running ones have so far', () => {
     // What a player tells the others of its speed (PlayerPeers.measure), and whether a byte
     // came at all (a dead server holds nobody).
-    const manager = new DownloadManager({predownloadFragments: vi.fn(), updatePeers: vi.fn()});
+    const manager = new DownloadManager({updatePeers: vi.fn()}, {predownloadFragments: vi.fn()});
     const running = {entry: {priority: 0}, loader: {stats: {loaded: 300}}, stats: null};
     const idle = {entry: null, loader: {stats: {loaded: 999}}};
     manager.downloaders = [running, idle, {entry: {priority: 0}, loader: null}];
@@ -412,8 +418,9 @@ describe('DownloadManager', () => {
   it('tells the other players at once when a download ends, not at the page\'s next tick', () => {
     // A hidden page's timers run late; the next player in turn starts when this one says it
     // has all it wanted (PlayerTurns), so that goes out with the download's end.
-    const client = {predownloadFragments: vi.fn(), updatePeers: vi.fn()};
-    const manager = new DownloadManager(client);
+    const client = {updatePeers: vi.fn()};
+    const scheduler = {predownloadFragments: vi.fn()};
+    const manager = new DownloadManager(client, scheduler);
     manager.downloaders = [];
     manager.testing = false;
     const done = {entry: {status: DownloadStatus.DOWNLOAD_COMPLETE}, stats: {loaded: 1000}};
@@ -460,7 +467,7 @@ describe('DownloadManager', () => {
       vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
       let manager;
       try {
-        manager = new DownloadManager({options: {maximumDownloaders: 6}, resetFailed() {}, predownloadFragments() {}});
+        manager = new DownloadManager({options: {maximumDownloaders: 6}, resetFailed() {}});
         const resetting = manager.reset();
         expect(manager.downloaders).toHaveLength(0);
         const watcher = manager.getFile(details, callbacks());
@@ -480,7 +487,7 @@ describe('DownloadManager', () => {
       vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
       let manager;
       try {
-        manager = new DownloadManager({options: {maximumDownloaders: 6}, resetFailed() {}, predownloadFragments() {}});
+        manager = new DownloadManager({options: {maximumDownloaders: 6}, resetFailed() {}});
         manager.lastFailed = Date.now();
         await manager.reset();
         const watcher = manager.getFile(details, callbacks());
@@ -498,7 +505,7 @@ describe('DownloadManager', () => {
       vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
       let manager;
       try {
-        manager = new DownloadManager({options: {maximumDownloaders: 1}, resetFailed() {}, predownloadFragments() {}});
+        manager = new DownloadManager({options: {maximumDownloaders: 1}, resetFailed() {}});
         const first = manager.reset();
         const second = manager.reset();
         await Promise.all([first, second]);
@@ -525,7 +532,7 @@ describe('DownloadManager', () => {
   // The speed test starts with three downloaders and decides per sample; a 429 or 503 gets half.
   describe('a fast start that backs off when a server asks', () => {
     const client = (maximumDownloaders = 6) => ({
-      options: {maximumDownloaders}, resetFailed: vi.fn(), predownloadFragments: vi.fn(),
+      options: {maximumDownloaders}, resetFailed: vi.fn(),
     });
     /** A downloader that finished a download, failed with an HTTP status or not. */
     const finished = (code, retryAfter) => Object.assign(idleDownloader(), {
@@ -892,7 +899,7 @@ describe('DownloadManager', () => {
 
   describe('backing off and coming back', () => {
     const client = (maximumDownloaders = 6) => ({
-      options: {maximumDownloaders}, resetFailed: vi.fn(), predownloadFragments: vi.fn(),
+      options: {maximumDownloaders}, resetFailed: vi.fn(),
     });
     /** A downloader that is not downloading anything. slowDown() retires the ones it cuts. */
     const idleDownloader = () => ({
@@ -1269,7 +1276,7 @@ describe('DownloadManager stopping every download (a new source, a failed load)'
     // next video back.
     vi.stubGlobal('navigator', {onLine: true});
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    const manager = new DownloadManager({resetFailed: vi.fn(), predownloadFragments: vi.fn()});
+    const manager = new DownloadManager({resetFailed: vi.fn()}, {predownloadFragments: vi.fn()});
     manager.testing = false;
     const downloaders = await running(manager, 4);
     manager.downloaders = downloaders.slice();
@@ -1281,14 +1288,14 @@ describe('DownloadManager stopping every download (a new source, a failed load)'
     expect(manager.downloaders).toHaveLength(4);
     // ... and starts no download in the middle of the stop (the stopping flag): each stopped
     // one asked for the next fragment of the video being torn down.
-    expect(manager.client.predownloadFragments).not.toHaveBeenCalled();
+    expect(manager.scheduler.predownloadFragments).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 
   it('counts a downloader taken away with the minus key as no failed download', async () => {
     vi.stubGlobal('navigator', {onLine: true});
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    const manager = new DownloadManager({resetFailed: vi.fn(), predownloadFragments: vi.fn()});
+    const manager = new DownloadManager({resetFailed: vi.fn()}, {predownloadFragments: vi.fn()});
     manager.testing = false;
     const downloaders = await running(manager, 3);
     manager.downloaders = downloaders.slice();
@@ -1302,7 +1309,7 @@ describe('DownloadManager stopping every download (a new source, a failed load)'
   it('stops all of them when the downloaders are taken away', async () => {
     vi.stubGlobal('navigator', {onLine: true});
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    const manager = new DownloadManager({resetFailed: vi.fn(), predownloadFragments: vi.fn()});
+    const manager = new DownloadManager({resetFailed: vi.fn()}, {predownloadFragments: vi.fn()});
     manager.testing = false;
     const downloaders = await running(manager, 3);
     manager.downloaders = downloaders.slice();
@@ -1332,7 +1339,7 @@ describe('DownloadManager cancelling a running download however far in (setYield
         },
       }), {status: 200, headers: {'content-length': '1000'}});
     }));
-    const manager = new DownloadManager({predownloadFragments: vi.fn()});
+    const manager = new DownloadManager({}, {predownloadFragments: vi.fn()});
     manager.downloaders = sent.map(() => new StandardDownloader(manager));
     const details = sent.map((_, i) => ({url: `https://cdn.test/seg-${i}.ts`, responseType: 'arraybuffer'}));
     const watchers = details.map((detail) => manager.getFile(detail, {onSuccess: vi.fn(), onAbort: vi.fn()}, 0));
@@ -1370,15 +1377,23 @@ describe('DownloadManager cancelling a running download however far in (setYield
 
   describe('a segment playback asked for and gave up (letGo)', () => {
     // A download ahead holding a segment the player gave up at a seek is cancelled with the rest.
+    // A real scheduler, short of video or not, its cancellations recorded and nothing downloaded ahead.
+    const concentrating = (manager, short, cancelFarDownloads) => {
+      const scheduler = new DownloadScheduler(/** @type {any} */ ({}));
+      scheduler.concentrating = short;
+      scheduler.cancelFarDownloads = cancelFarDownloads;
+      scheduler.predownloadFragments = vi.fn(() => false);
+      manager.scheduler = scheduler;
+    };
 
-    it('falls back to the priority of the download ahead, and has the client cancel the far ones (its window)', async () => {
+    it('falls back to the priority of the download ahead, and has the scheduler cancel the far ones (its window)', async () => {
       const {manager, details, watchers} = await downloading([100]);
       try {
         const playback = manager.getFile(details[0], {onSuccess: vi.fn(), onAbort: vi.fn()}, 1000);
         expect(manager.cancelIfCheap(details[0])).toBe(false);
-        manager.client = {...manager.client, concentrating: true, cancelFarDownloads: vi.fn(() => manager.cancelIfCheap(details[0]))};
+        concentrating(manager, true, vi.fn(() => manager.cancelIfCheap(details[0])));
         playback.abort();
-        expect(manager.client.cancelFarDownloads).toHaveBeenCalledTimes(1);
+        expect(manager.scheduler.cancelFarDownloads).toHaveBeenCalledTimes(1);
         expect(watchers[0].entry.status).toBe(DownloadStatus.DOWNLOAD_FAILED);
         expect(watchers[0].callbacks.onAbort).toHaveBeenCalled();
       } finally {
@@ -1390,9 +1405,9 @@ describe('DownloadManager cancelling a running download however far in (setYield
       const {manager, details, watchers} = await downloading([100]);
       try {
         const playback = manager.getFile(details[0], {onSuccess: vi.fn(), onAbort: vi.fn()}, 1000);
-        manager.client = {...manager.client, concentrating: false, cancelFarDownloads: vi.fn()};
+        concentrating(manager, false, vi.fn());
         playback.abort();
-        expect(manager.client.cancelFarDownloads).not.toHaveBeenCalled();
+        expect(manager.scheduler.cancelFarDownloads).not.toHaveBeenCalled();
         expect(watchers[0].entry.status).toBe(DownloadStatus.DOWNLOAD_INITIATED);
         expect(watchers[0].entry.priority).toBe(0);
       } finally {
@@ -1405,10 +1420,10 @@ describe('DownloadManager cancelling a running download however far in (setYield
       try {
         const first = manager.getFile(details[0], {onSuccess: vi.fn()}, 1000);
         manager.getFile(details[0], {onSuccess: vi.fn()}, 1000);
-        manager.client = {...manager.client, concentrating: true, cancelFarDownloads: vi.fn()};
+        concentrating(manager, true, vi.fn());
         first.abort();
         expect(watchers[0].entry.priority).toBe(1000);
-        expect(manager.client.cancelFarDownloads).not.toHaveBeenCalled();
+        expect(manager.scheduler.cancelFarDownloads).not.toHaveBeenCalled();
       } finally {
         manager.destroy();
       }

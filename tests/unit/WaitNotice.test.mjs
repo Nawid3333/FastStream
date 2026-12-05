@@ -7,7 +7,7 @@ vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({DOMElements: {}}));
 const {WaitNotice, waitCause} = await import('../../chrome/player/ui/WaitNotice.mjs');
 
 // A video that stops to load names the setting behind it, when one is: the #798 pattern for the other limits. Each of
-// these keeps the client from downloading ahead (FastStreamClient.predownloadFragments, updateHasDownloadSpace), so
+// these keeps the client from downloading ahead (DownloadScheduler.predownloadFragments, updateHasDownloadSpace), so
 // only the players' own 10-30 s are buffered and a short slowdown of the line stops the video.
 
 const MB = 1e6;
