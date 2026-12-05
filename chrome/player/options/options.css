@@ -160,8 +160,14 @@ body.frame .keybind-input {
 }
 
 body:not(.frame) {
-  min-width: 600px;
   margin: auto;
+}
+
+/* about:addons shows the page inline, as wide as its content: below 600px it was cramped. A phone is narrower. */
+@media (min-width: 481px) {
+  body:not(.frame) {
+    min-width: 600px;
+  }
 }
 
 #version {
@@ -615,7 +621,7 @@ body.frame .searchbar-shell {
   display: grid;
   gap: var(--space-2);
   /* Wide enough for the longest choices in German ("Abspielen/Pausieren umschalten" was cut off at 220px). */
-  grid-template-columns: 1fr 240px;
+  grid-template-columns: 1fr minmax(0, 240px);
   align-items: center;
   grid-column: 1 / -1;
 }
@@ -860,4 +866,19 @@ input[type="checkbox"]:focus-visible {
   align-items: center;
   /* In line with the rows below (.option .label's margin). */
   margin-left: var(--space-2);
+}
+
+/* A phone: each setting's control under its name. */
+@media (max-width: 480px) {
+  .option.grid2 {
+    grid-template-columns: 1fr;
+  }
+
+  .option.grid2 .label,
+  .option.grid2 .number,
+  .option.grid2 select,
+  .option.grid2 .select,
+  .option.grid2 .amount {
+    grid-column: 1;
+  }
 }
