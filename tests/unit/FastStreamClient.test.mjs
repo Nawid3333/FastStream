@@ -224,7 +224,7 @@ function makeClient(options = {}) {
     audioOutput: {updateChannelCount: vi.fn()},
     frameStepper: {watch: vi.fn()},
     sourcesBrowser: {updateSources: vi.fn()},
-    playerLoader: {createPlayer: vi.fn(async (mode, c, config) => new FakePlayer(null))},
+    playerLoader: {load: vi.fn(async () => ({})), createPlayer: vi.fn(async (mode, c, config) => new FakePlayer(null))},
   });
   client.levelManager = new LevelManager(client);
   client.addedSounds = new AddedSounds(client);
@@ -306,6 +306,28 @@ describe('FastStreamClient, a source that never shows a picture', () => {
     await client.resetPlayer();
 
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('FastStreamClient, the player module', () => {
+  it('starts loading while the last player is torn down, before the player is built', async () => {
+    const client = makeClient();
+    let resetDone = () => {};
+    client.downloadManager.reset = vi.fn(() => new Promise((resolve) => (resetDone = resolve)));
+    const setting = setSource(client, makeSource('http://127.0.0.1/a.m3u8'));
+    await settle();
+    expect(client.playerLoader.load).toHaveBeenCalledWith('hls');
+    expect(client.playerLoader.createPlayer).not.toHaveBeenCalled();
+    resetDone();
+    expect(await setting).toBeTruthy();
+  });
+
+  it('leaves a module that fails to load to the build, which reports it', async () => {
+    const client = makeClient();
+    client.playerLoader.load = vi.fn(async () => {
+      throw new Error('offline');
+    });
+    expect(await setSource(client, makeSource('http://127.0.0.1/a.m3u8'))).toBeTruthy();
   });
 });
 

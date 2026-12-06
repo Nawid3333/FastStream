@@ -1014,6 +1014,8 @@ export class FastStreamClient extends EventEmitter {
       if (!start.rebuild && !start.keepChoice) this.addedSounds.clear();
 
       console.log('setSource', source.url, source.mode); // no headers: see addSource
+      // The player's module (hls.js's or dash.js's the most of the start) loads while the last player goes.
+      this.playerLoader.load(source.mode).catch(() => {});
       await this.resetPlayer();
       if (!start.rebuild) this.playedSource = null;
       this.restoreCarriedDecodeFailures(source);

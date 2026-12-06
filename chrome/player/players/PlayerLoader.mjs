@@ -3,34 +3,37 @@ import {PlayerModes} from '../enums/PlayerModes.mjs';
 
 export class PlayerLoader {
   /**
-   * Literal specifiers, so static readers (addons-linter) see every file; lazy, as dash.js and hls.js are big.
    * @param {string} mode
    * @param {import('../FastStreamClient.mjs').FastStreamClient} client
    * @param {{isPreview?: boolean, isAudioOnly?: boolean}} options
    * @return {Promise<import('../FastStreamClient.mjs').Player>}
    */
   async createPlayer(mode, client, options) {
-    let module;
+    const {default: Player} = await this.load(mode);
+    return new Player(client, options);
+  }
+
+  /**
+   * A mode's player module, loaded once: a second call gets the first's. Literal specifiers, so static readers
+   * (addons-linter) see every file; lazy, as dash.js and hls.js are big.
+   * @param {string} mode
+   * @return {Promise<{default: new (client: import('../FastStreamClient.mjs').FastStreamClient,
+   *   options: {isPreview?: boolean, isAudioOnly?: boolean}) => import('../FastStreamClient.mjs').Player}>}
+   */
+  async load(mode) {
     switch (mode) {
       case PlayerModes.DIRECT:
-        module = await import('./DirectVideoPlayer.mjs');
-        break;
+        return import('./DirectVideoPlayer.mjs');
       case PlayerModes.ACCELERATED_MP4:
-        module = await import('./mp4/MP4Player.mjs');
-        break;
+        return import('./mp4/MP4Player.mjs');
       case PlayerModes.ACCELERATED_HLS:
-        module = await import('./hls/HLSPlayer.mjs');
-        break;
+        return import('./hls/HLSPlayer.mjs');
       case PlayerModes.ACCELERATED_DASH:
-        module = await import('./dash/DashPlayer.mjs');
-        break;
+        return import('./dash/DashPlayer.mjs');
       case PlayerModes.ACCELERATED_VM:
-        module = await import('./vm/VMPlayer.mjs');
-        break;
+        return import('./vm/VMPlayer.mjs');
       default:
         throw new Error(`Unknown player mode: ${mode}`);
     }
-    const Player = module.default;
-    return new Player(client, options);
   }
 }
