@@ -273,13 +273,13 @@ jobs:
   # group a job of its own, all side by side. One after another, a platform's suites took
   # 30 minutes on Linux and 45 on Windows (CI run 37347420774); a job a suite, 17 (run
   # 37382065299: each Windows suite about 15 minutes, the setup about 2). The groups are
-  # of about the same running time (E2E_SHARD, tests/e2e/shardSpecs.mjs): three a suite on
-  # each platform, about 6.5 to 8 minutes of tests a job on Windows, a little less on Linux.
-  # More groups would mostly queue: a run is 16 jobs at once, of the account's 20. Each job
-  # builds the extension itself, in seconds, rather than wait for `verify`'s. fail-fast
-  # off: one failing group would cancel the others, and with them their lists of retried
-  # specs. auto-release.yml waits for the whole
-  # workflow, so a release ships only when every one passes.
+  # of about the same running time (E2E_SHARD, tests/e2e/shardSpecs.mjs): three a suite,
+  # four for the extension suite on Windows (the longest there, with mpv's specs), so that
+  # each job runs about 5 to 7 minutes of tests. A run is 17 jobs at once, of the account's
+  # 20: more groups would mostly queue. Each job builds the extension itself, in seconds,
+  # rather than wait for `verify`'s. fail-fast off: one failing group would cancel the
+  # others, and with them their lists of retried specs. auto-release.yml waits for the
+  # whole workflow, so a release ships only when every one passes.
   #
   # The GitHub build gets a smoke set (tools/test-ext-github.mjs, about 30 s): it shares all
   # its code with the AMO build but the options page's update checker. It runs as a step of
@@ -289,7 +289,7 @@ jobs:
     needs: tested-in-pr
     # Also when tested-in-pr was skipped (any run but a push to main) or failed.
     if: ${{ !cancelled() && needs.tested-in-pr.outputs.skip != 'yes' }}
-    name: e2e (${{ matrix.os }}, ${{ matrix.suite }} ${{ matrix.shard }}/3)
+    name: e2e (${{ matrix.os }}, ${{ matrix.suite }} ${{ matrix.shard }}/${{ matrix.os == 'Windows' && matrix.suite == 'extension' && 4 || 3 }})
     runs-on: ${{ matrix.os == 'Windows' && (inputs.windows-runner || 'windows-latest') || (inputs.linux-runner || 'ubuntu-latest') }}
     timeout-minutes: 20
     strategy:
@@ -299,9 +299,14 @@ jobs:
         # playback: real playback (wdio.conf.mjs), and the GitHub build's smoke set in the
         # third group. extension: the AMO build installed, and in a private window (seconds).
         suite: [playback, extension]
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
+        exclude:
+          - suite: playback
+            shard: 4
+          - os: Linux
+            shard: 4
     env:
-      E2E_SHARD: ${{ matrix.shard }}/3
+      E2E_SHARD: ${{ matrix.shard }}/${{ matrix.os == 'Windows' && matrix.suite == 'extension' && 4 || 3 }}
     defaults:
       run:
         shell: bash

@@ -440,7 +440,10 @@
   about 25 s on tests and 1.5-2.5 minutes on setup as a job of its own per platform; it is now
   a step of the third playback group (also after a failed playback step). Still 12 e2e jobs,
   16 at once with the others, of the account's 20: two runs at once (a pull request's and
-  main's) queue either way.
+  main's) queue either way. The first runs on it (47699411755, and main's after #926) took
+  10.6 minutes: Linux jobs 6.1-8.8, Windows playback 6.9-8.6, Windows extension 9.3-10.5, now
+  the longest by far. So the extension suite on Windows runs in four groups (about 350 s each
+  by the weights, from 470): 13 e2e jobs, 17 at once.
   `fail-fast: false`, so one failing group does not cancel the others and their lists of
   retried specs. Per-job artifacts: `e2e-retried-<os>-<suite>-<group>`,
   `e2e-logs-<os>-<suite>-<group>`; `e2e-moz-logs-windows-<suite>-<group>` only from the Windows
