@@ -322,7 +322,7 @@ describe('FastStreamClient, the player module', () => {
     expect(await setting).toBeTruthy();
   });
 
-  it('leaves a module that fails to load to the build, which reports it', async () => {
+  it('lets an early module load that fails go unreported: the player build asks again', async () => {
     const client = makeClient();
     client.playerLoader.load = vi.fn(async () => {
       throw new Error('offline');
