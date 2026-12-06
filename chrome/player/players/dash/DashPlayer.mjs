@@ -106,6 +106,10 @@ export default class DashPlayer extends EventEmitter {
         capabilities: {
           useMediaCapabilitiesApi: false,
         },
+        // FastStream listens to no DASH event: dash.js's own (an MPD's reload, a callback) may wait a second.
+        events: {
+          eventControllerRefreshDelay: 1000,
+        },
       },
       errors: {
         recoverAttempts: {

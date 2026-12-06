@@ -19,11 +19,26 @@ import {canSaveHlsAudio, saveHlsAudio} from './HLSAudioSave.mjs';
 /** @typedef {import('./HLSFragment.mjs').HLSFragment} HLSFragment */
 
 // No mid-fragment quality drop: _abandonRulesCheck is an instance property, reassigned after super().
-class FastStreamAbrController extends /** @type {any} */ (AbrController) {
+export class FastStreamAbrController extends /** @type {any} */ (AbrController) {
   /** @param {Hls} hls */
   constructor(hls) {
     super(hls);
     this._abandonRulesCheck = () => {};
+  }
+
+  /**
+   * As hls.js's, without the 100 ms timer that ran the check while each fragment loads.
+   * @param {string} event
+   * @param {{frag: *, part?: *}} data
+   */
+  onFragLoading(event, data) {
+    const frag = data.frag;
+    if (this.ignoreFragment(frag)) return;
+    if (!frag.bitrateTest) {
+      this.fragCurrent = frag;
+      this.partCurrent = data.part ?? null;
+    }
+    this.clearTimer();
   }
 }
 
