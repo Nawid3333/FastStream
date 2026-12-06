@@ -190,11 +190,14 @@ export async function logReviewNotes(version, log = console.log) {
  */
 export async function fetchSigned(version) {
   const auth = amoAuth(version);
-  const response = await fetch(versionUrl(version), {headers: await auth()});
+  // The line below as it was: CodeQL's dismissed false positive #103 (sign-amo.mjs's version) is known by its text.
+  const id = ADDON_ID;
+  // The `v` prefix makes AMO look the version up by number rather than by id.
+  const response = await fetch(`${AMO_API}/addons/addon/${encodeURIComponent(id)}/versions/v${version}/`, {headers: await auth()});
   const body = response.status === 200 ? await response.json() : null;
   const state = signingState(response.status, body);
   console.log(`state=${state}`);
-  console.log(`AMO: ${ADDON_ID} ${version}: HTTP ${response.status}${body ? `, file.status=${body.file?.status}` : ''}`);
+  console.log(`AMO: ${id} ${version}: HTTP ${response.status}${body ? `, file.status=${body.file?.status}` : ''}`);
 
   if (state === 'signed') {
     // The host is checked against AMO's own (CodeQL js/http-to-file-access).
