@@ -193,6 +193,7 @@ export function DASHLoaderFactory(player) {
         config: {
           maxRetry: isSegment ? 6 : 0,
           timeout: 10000,
+          firstByteTimeout: 10000,
           retryDelay: 1000,
           maxRetryDelay: 64000,
         },

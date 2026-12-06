@@ -9,7 +9,7 @@ import {StreamQuery} from './StreamQuery.mjs';
 
 /** @typedef {{aborted: boolean, timedout: boolean, loaded: number, total: number, retry: number, chunkCount: number, bwEstimate: number, loading: {start: number, first: number, end: number}, parsing: {start: number, end: number}, buffering: {start: number, first: number, end: number}, error?: {code: number, text: string, retryAfter?: number, page?: string, viaPage?: boolean}}} LoaderStats */
 /** @typedef {{url: string, method?: string, headers?: Object<string, string>, body?: *, responseType?: string, rangeStart: number, rangeEnd: number}} LoaderRequest */
-/** @typedef {{retryDelay: number, timeout: number, maxRetry: number, maxRetryDelay: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
+/** @typedef {{retryDelay: number, timeout: number, firstByteTimeout?: number, maxRetry: number, maxRetryDelay: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
 /** @typedef {{url: string, status: number, headers: Object<string, string>, data: string|ArrayBuffer}} LoaderResponse */
 /** @typedef {{onError: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onProgress?: (stats: LoaderStats, request: LoaderRequest, data: string|ArrayBuffer, networkDetails: null) => void, onSuccess: (response: LoaderResponse, stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onTimeout: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onSlowDown?: (retryAfter: number|null) => void, onRefused?: (status: number, url: string) => void, onChunk?: (chunk: Uint8Array, offset: number, answer: PartialAnswer) => void}} LoaderCallbacks */
 /** @typedef {{status: number, contentRange: string, headers: Object<string, string>}} PartialAnswer */
@@ -24,6 +24,8 @@ import {StreamQuery} from './StreamQuery.mjs';
 const REFUSALS = new Set([401, 403, 404, 410]);
 
 export const STALL_TIMEOUT_MS = 10000;
+// Until an answer's body starts: a server slow to begin (10 s and more) is no dead connection.
+export const FIRST_BYTE_TIMEOUT_MS = 30000;
 
 /**
  * One of REFUSALS, or a web page where media was asked for.
@@ -223,6 +225,9 @@ export class FetchLoader {
       },
     };
     this.retryDelay = 0;
+    // What the armed timeout waits, for its error.
+    /** @type {number|undefined} */
+    this.armedMs = undefined;
     this.controller = null;
     // An attempt that can be resumed, and what a cut one received: the next asks for the rest.
     /** @type {?Received} */
@@ -286,12 +291,19 @@ export class FetchLoader {
     this.teardownAttempt();
   }
 
-  rearmTimeout() {
+  /** @param {number} [ms] - The stall timeout (config.timeout) unless given. */
+  rearmTimeout(ms = this.config.timeout) {
     self.clearTimeout(this.requestTimeout);
+    this.armedMs = ms;
     this.requestTimeout = self.setTimeout(
         this.loadtimeout.bind(this),
-        this.config.timeout,
+        ms,
     );
+  }
+
+  /** @return {number} How long an attempt may wait for its body's first byte. */
+  firstByteTimeout() {
+    return this.config.firstByteTimeout ?? this.config.timeout;
   }
 
   async loadInternal() {
@@ -358,7 +370,7 @@ export class FetchLoader {
     // A torn-down attempt's AbortError is no failure of the load: counted, it would retry twice.
     const isStale = () => stats.aborted || controller.signal.aborted;
 
-    this.rearmTimeout();
+    this.rearmTimeout(this.firstByteTimeout());
 
     const isArrayBuffer = request.responseType === 'arraybuffer';
     const viaPage = PageFetch.routes(request.url);
@@ -447,7 +459,7 @@ export class FetchLoader {
     if (stats.loading.first === 0) {
       stats.loading.first = Math.max(self.performance.now(), stats.loading.start);
     }
-    this.rearmTimeout();
+    this.rearmTimeout(this.firstByteTimeout());
 
     const status = response.status;
     if (resume && (status === 416 || (status >= 200 && status < 300 && !continuesAt(response, resume)))) {
@@ -724,7 +736,7 @@ export class FetchLoader {
     }
 
     /** @type {NonNullable<LoaderStats['error']>} */
-    const error = {code: 0, text: 'No data for ' + this.config.timeout / 1000 + ' s'};
+    const error = {code: 0, text: 'No data for ' + (this.armedMs ?? this.config.timeout) / 1000 + ' s'};
     if (this.pageFailure) error.page = this.pageFailure;
     if (this.viaPage) error.viaPage = true;
     this.stats.error = error;

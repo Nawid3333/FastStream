@@ -42,6 +42,27 @@ describe('StandardDownloader', () => {
     }
   });
 
+  it('gives an answer 30 s to start and 10 s between its pieces, unless the download says otherwise', () => {
+    globalThis.self = globalThis;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    try {
+      const configs = [{}, {timeout: 20000}, {timeout: 10000, firstByteTimeout: 10000}].map((config) => {
+        const downloader = new StandardDownloader({onDownloaderFinished: vi.fn()});
+        let loaded;
+        downloader.run({priority: 0, config, onAbort: vi.fn(), getRequest: () => ({then: (go) => {
+          go({url: 'https://example.com/a.ts', responseType: 'arraybuffer', headers: {}});
+          loaded = downloader.loader.config;
+          downloader.abort();
+          return {catch: () => {}};
+        }})});
+        return loaded;
+      });
+      expect(configs.map(({timeout, firstByteTimeout}) => [timeout, firstByteTimeout])).toEqual([[10000, 30000], [20000, 30000], [10000, 10000]]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('is free again after a download whose entry failed to take the response', async () => {
     const manager = {onDownloaderFinished: vi.fn()};
     const downloader = new StandardDownloader(manager);
