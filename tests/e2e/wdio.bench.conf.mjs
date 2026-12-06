@@ -99,8 +99,8 @@ const asked = new Map();
 
 /**
  * Where an answer stops part-way: cut (BENCH_DROP_PCT), or silent with its connection left open
- * (BENCH_HANG_PCT). The same requests for both builds, first ask only, by the range's end; the two
- * pick their requests independently.
+ * (BENCH_HANG_PCT). The same requests for both builds, first ask only, by the range's end; one draw
+ * for both, so each gets its share exactly and no answer is both.
  * @param {string} rel
  * @param {URLSearchParams} params
  * @param {{start: number, end: number}} range
@@ -117,8 +117,9 @@ function cutAt(rel, params, range) {
   asked.set(`${run}|${key}`, count);
   const hash = crypto.createHash('sha1').update(key).digest();
   if (count > 1) return none;
-  const cut = hash.readUInt16BE(0) % 1000 < dropPct * 10;
-  const hang = !cut && hash.readUInt16BE(4) % 1000 < hangPct * 10;
+  const draw = hash.readUInt16BE(0) % 1000;
+  const cut = draw < dropPct * 10;
+  const hang = !cut && draw < (dropPct + hangPct) * 10;
   if (!cut && !hang) return none;
   // Somewhere from a tenth to nine tenths in.
   return {at: range.start + Math.floor((range.end - range.start + 1) * (0.1 + (hash.readUInt16BE(2) % 800) / 1000)), hang};
@@ -274,6 +275,8 @@ let protocolSaid = false;
 const servers = [];
 /** @type {Set<http2.ServerHttp2Session>} Open HTTP/2 sessions, ended with the run. */
 const sessions = new Set();
+/** @type {Set<import('node:tls').TLSSocket>} Its connections, HTTP/1.1 ones too (no session for those), ended with the run. */
+const sockets = new Set();
 /** @type {?{key: string, cert: string}} */
 let tls = null;
 
@@ -290,6 +293,10 @@ function makeServer(handler) {
   server.on('session', (session) => {
     sessions.add(session);
     session.once('close', () => sessions.delete(session));
+  });
+  server.on('secureConnection', (socket) => {
+    sockets.add(socket);
+    socket.once('close', () => sockets.delete(socket));
   });
   return server;
 }
@@ -334,6 +341,7 @@ The test server on ${host}:${BENCH_PORTS[name]} failed: ${error.message}
   afterTest: undefined,
   onComplete: function() {
     for (const session of sessions) session.destroy();
+    for (const socket of sockets) socket.destroy();
     return Promise.all(servers.map((server) => new Promise((resolve) => {
       if ('closeAllConnections' in server) server.closeAllConnections();
       server.close(resolve);

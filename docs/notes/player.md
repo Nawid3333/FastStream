@@ -2848,6 +2848,8 @@ answer is cut or left silent, never both. `--http2` serves the media over HTTP/2
 made in memory at each start (`tests/e2e/bench/selfSignedCert.mjs`, valid two days, never
 written to disk), and the e2e Firefox takes it (`acceptInsecureCerts`). The line is shaped per
 answer as before: each stream of the one connection books the shared line as a connection did.
+Over HTTP/2 `--hang` silences one stream, not its connection: the other streams, and a retry on the
+same connection, go on. It measures a silent answer there, not a dead HTTP/2 connection.
 HTTP/3 is left out: Node (26.14) has no QUIC or HTTP/3 server (`node:quic` is not there), and
 one from a package would be a new dependency for a measurement only.
 What HTTP/2 changes, main against itself, 4 rounds, 6 Mbit/s, 100 ms to the first byte (A/A
