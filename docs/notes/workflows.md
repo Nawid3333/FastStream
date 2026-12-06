@@ -835,7 +835,8 @@
   where the list starts each fail a check when undone).
 - **The secrets** that can do harm are no repository secrets any more: the AMO keys are the `release`
   environment's (main only; tags `v*` too until 2026-12-06, when `release.yml` stopped
-  signing), `UPDATE_PRS_TOKEN` the `update-prs` one's (main only), so no other branch's workflow can read them; the jobs that use them name the
+  signing), `UPDATE_PRS_TOKEN` the `update-prs` one's (main only), so no other branch's
+  workflow can read them; the jobs that use them name the
   environment with `deployment: false` (no deployment records), and
   `tests/unit/workflowSecrets.test.mjs` fails for a job that reads one without it
   (docs/maintenance.md, "Secrets in environments").
