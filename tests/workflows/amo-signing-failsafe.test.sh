@@ -13,7 +13,11 @@
 #   "Fail unless the latest release reaches Firefox": red without the signed xpi or updates.json
 #   (AMO refused every upload for six releases while the runs stayed green), or with a broken
 #   update path; green when the network only kept the path check from running.
-# gh and git are stubs answering from $FIX; calls are logged to $LOG.
+#   "Fetch the signed xpi from AMO, or sign it": a version AMO does not have (every new release,
+#   since signing follows publishing) is uploaded; when the upload's wait ends unsigned, AMO is
+#   asked once more, so a version in review reads as pending, not as a failed upload.
+# gh and git are stubs answering from $FIX; calls are logged to $LOG. So are node (AMO's
+# answers, as fetch-amo-signed.mjs's exit codes) and pnpm (sign:amo) for the sign step.
 source "$(dirname "$0")/lib.sh"
 
 here=$(mktemp -d)
@@ -23,6 +27,7 @@ step_script amo-signing-failsafe.yml 'Start release.yml again for a tag it did n
 step_script amo-signing-failsafe.yml 'Look at the newest tag and the latest release' > "$here/look.sh" || exit 1
 step_script amo-signing-failsafe.yml "Report this workflow's own failure" > "$here/report.sh" || exit 1
 step_script amo-signing-failsafe.yml 'Fail unless the latest release reaches Firefox' > "$here/reaches.sh" || exit 1
+step_script amo-signing-failsafe.yml 'Fetch the signed xpi from AMO, or sign it' > "$here/sign.sh" || exit 1
 
 mkdir -p "$here/bin"
 cat > "$here/bin/gh" <<'EOF'
@@ -71,7 +76,24 @@ case "$1" in
 esac
 EOF
 printf '#!/usr/bin/env bash\n' > "$here/bin/sleep"
-chmod +x "$here/bin/gh" "$here/bin/git" "$here/bin/sleep"
+# node tools/fetch-amo-signed.mjs <version> [--wait <minutes>]: exits with the next code in
+# $FIX/amo, one a line (0 signed, 3 pending, 4 missing, 5 rejected, 1 error).
+cat > "$here/bin/node" <<'STUB'
+#!/usr/bin/env bash
+printf 'node %s\n' "$*" >> "$LOG"
+code=$(head -n 1 "$FIX/amo")
+sed -i 1d "$FIX/amo"
+exit "$code"
+STUB
+# pnpm run sign:amo: exits with $FIX/upload's code; 0 leaves a signed xpi, as web-ext does.
+cat > "$here/bin/pnpm" <<'STUB'
+#!/usr/bin/env bash
+printf 'pnpm %s\n' "$*" >> "$LOG"
+code=$(cat "$FIX/upload")
+if [ "$code" = 0 ]; then mkdir -p web-ext-artifacts && : > web-ext-artifacts/faststream-1.3.82.272.xpi; fi
+exit "$code"
+STUB
+chmod +x "$here/bin/gh" "$here/bin/git" "$here/bin/sleep" "$here/bin/node" "$here/bin/pnpm"
 
 export GITHUB_REPOSITORY=me/fs OWNER=nawid GITHUB_SERVER_URL=https://github.com
 fresh() {
@@ -244,6 +266,57 @@ report() {
   RUN_URL=https://github.com/me/fs/actions/runs/7 TITLE='Release failsafe failed' \
     PATH="$here/bin:$PATH" run_step "$here/report.sh" > "$FIX/out" 2>&1
 }
+
+# sign <AMO's answers> <sign:amo's exit code>: runs "Fetch the signed xpi from AMO, or sign it" for
+# 1.3.82.272 in an empty folder; the state it hands on is in $FIX/output.
+sign() {
+  tr ' ' '\n' <<< "$1" > "$FIX/amo"
+  echo "$2" > "$FIX/upload"
+  mkdir -p "$FIX/work"
+  (cd "$FIX/work" && VERSION=1.3.82.272 WAIT_MINUTES=40 GITHUB_OUTPUT="$FIX/output" \
+    PATH="$here/bin:$PATH" run_step "$here/sign.sh") > "$FIX/out" 2>&1
+}
+
+echo 'a new release: AMO does not have it, the upload is signed'
+fresh
+check 'the step passes' sign 4 0
+check 'uploads it' contains "$LOG" 'pnpm run sign:amo'
+check 'hands on signed' contains "$FIX/output" 'state=signed'
+
+echo 'a new release: uploaded, but AMO has not signed it within the wait'
+fresh
+check 'the step passes' sign '4 3' 1
+check 'asks AMO again, without a wait' grep -qx 'node tools/fetch-amo-signed.mjs 1.3.82.272' "$LOG"
+check 'hands on pending, not error' contains "$FIX/output" 'state=pending'
+
+echo 'a new release: the upload failed, AMO still does not have it'
+fresh
+check 'the step passes' sign '4 4' 1
+check 'hands on error' contains "$FIX/output" 'state=error'
+
+echo 'a new release: AMO rejected the upload'
+fresh
+check 'the step passes' sign '4 5' 1
+check 'hands on rejected' contains "$FIX/output" 'state=rejected'
+
+echo 'a version AMO has, still in review'
+fresh
+check 'the step passes' sign 3 0
+check 'waits for it' contains "$LOG" 'node tools/fetch-amo-signed.mjs 1.3.82.272 --wait 40'
+check 'uploads nothing' lacks "$LOG" 'pnpm'
+check 'hands on pending' contains "$FIX/output" 'state=pending'
+
+echo 'a version AMO has signed'
+fresh
+check 'the step passes' sign 0 0
+check 'uploads nothing' lacks "$LOG" 'pnpm'
+check 'hands on signed' contains "$FIX/output" 'state=signed'
+
+echo 'AMO could not be asked'
+fresh
+check 'the step passes' sign 1 0
+check 'uploads nothing' lacks "$LOG" 'pnpm'
+check 'hands on error' contains "$FIX/output" 'state=error'
 
 echo 'the failsafe failed, no issue open'
 fresh

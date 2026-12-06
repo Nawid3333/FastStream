@@ -46,12 +46,19 @@ const jobs = files.flatMap((file) => {
 describe('secrets kept in environments', () => {
   it('are read only by jobs that name their environment', () => {
     const readers = jobs.filter(({job}) => secretsOf(job).some((s) => s in SECRET_ENVIRONMENT));
-    // release.yml, the AMO signing failsafe and update-prs.yml read them today.
-    expect(readers.length).toBeGreaterThanOrEqual(3);
+    // The release failsafe (it signs) and update-prs.yml read them today.
+    expect(readers.length).toBeGreaterThanOrEqual(2);
     const wrong = readers.flatMap(({where, job}) => secretsOf(job).filter((s) => s in SECRET_ENVIRONMENT)
         .filter((s) => environmentOf(job) !== SECRET_ENVIRONMENT[s])
         .map((s) => `${where} reads ${s} with environment ${environmentOf(job) ?? '(none)'}, not ${SECRET_ENVIRONMENT[s]}`));
     expect(wrong).toEqual([]);
+  });
+
+  it('stay out of release.yml, which publishes without them: the release failsafe signs', () => {
+    const release = jobs.filter(({where}) => where.startsWith('release.yml '));
+    expect(release.length).toBeGreaterThan(0);
+    expect(release.filter(({job}) => secretsOf(job).some((s) => s in SECRET_ENVIRONMENT) || environmentOf(job))
+        .map(({where}) => where)).toEqual([]);
   });
 
   it('are not handed on whole, where this check could not follow them', () => {
@@ -67,7 +74,7 @@ describe('secrets kept in environments', () => {
     // reaches them. Each step that calls gh gets it itself.
     const token = /secrets\s*\.\s*GITHUB_TOKEN|github\s*\.\s*token/;
     const signers = jobs.filter(({job}) => environmentOf(job) === 'release');
-    expect(signers.length).toBeGreaterThanOrEqual(2);
+    expect(signers.length).toBeGreaterThanOrEqual(1);
     const leaks = signers.flatMap(({where, job}) => [
       ...(token.test(JSON.stringify(job.env || {})) ? [`${where}: the job's env`] : []),
       ...(job.steps || []).filter((step) => /\bpnpm (install|run build)|\bnpm (ci|install)\b/.test(step.run || '') &&

@@ -220,8 +220,8 @@ summary. The next week's issue closes it, and so does a week with no retry.
 
 Three more watchers send issues (their details: `docs/notes/workflows.md`):
 
-- **Release failsafe** (`amo-signing-failsafe.yml`, after every release run and every 3
-  hours) makes sure each release reaches Firefox. "Release <tag> failed": a version tag got
+- **Release failsafe** (`amo-signing-failsafe.yml`, after every release run and once a
+  day) signs each release on AMO and makes sure it reaches Firefox. "Release <tag> failed": a version tag got
   no release, and two automatic retries did not help; fix what it reports, then run
   `gh workflow run release.yml --ref <tag>`. "AMO signing incomplete: <tag>": Mozilla rejected
   the version, or had not signed it 24 hours after it was published. "Update path broken:
@@ -392,11 +392,12 @@ nothing.
 
 The three secrets that can do harm live in GitHub Environments, not as repository secrets
 (#163, 2026-10-03): `AMO_API_KEY` and `AMO_API_SECRET` (they sign and publish the add-on) in
-**release**, which only `main` and tags `v*` may use, and `UPDATE_PRS_TOKEN` in
+**release**, which only `main` and tags `v*` may use (only `main` is needed since 2026-12-06,
+when signing moved from `release.yml`, which runs on the tag, to the failsafe), and `UPDATE_PRS_TOKEN` in
 **update-prs**, which only `main` may use. A workflow file on any other branch - an upstream
 sync's, a pull request's - runs with this repository's token but cannot read them: GitHub
 hands a job an environment's secrets only when the job names that environment and its
-branch or tag is allowed there. `release.yml`, the release failsafe and `update-prs.yml` name
+branch or tag is allowed there. The release failsafe and `update-prs.yml` name
 them (`environment:` with `deployment: false`, so no deployment is recorded);
 `tests/unit/workflowSecrets.test.mjs` fails for a job that reads one of these secrets
 without its environment.
