@@ -735,6 +735,26 @@ is about to delete; wait for idle queues (`toDo` empty, not `updating`) as well.
   fed, the Content-Range start check, a piece counted only once mp4box took it) are in.
   `tests/unit/mp4Progressive.test.mjs`, and the piece relay in the FetchLoader and DownloadEntry
   tests.
+- **A seek's range starts at its keyframe** (`MP4Player.seekTail`, FetchLoader `tailFrom`,
+  2026-12-06). After a seek the range holding the keyframe came from its start: on the bench's long
+  MP4 the keyframe lay 110-906 kB into its 1 MB range (500 kB on average), all of it before the
+  first frame. Now the seek's first range (the player's and the seek preview's, in a file read by
+  its sample table) is asked for from the keyframe's byte to its end, then its head, in one load:
+  FetchLoader answers both as one 206 for the whole range, so the store, a save, the RAM budget and
+  a hand-off see one whole range as before. Once the tail is with mp4box the next range is asked
+  for and the head finishes beside it (a place past the range's end needs the next range, not the
+  head); the head goes to mp4box when the range is in. Ranges ahead stay 1 MB. A server that will
+  not answer the tail (a 200, another range), or a head of another file (size, ETag, Last-Modified),
+  gets the range asked for whole. A tail from another player's request is taken too, once the moov
+  is known: the click joins the range the preview asked for as the pointer rested (first form, the
+  preview asking whole ranges: the far click gained nothing). Keyframes under 64 KiB into the range:
+  whole, as before. `tools/bench-ab.mjs`, 5 rounds: at 3 Mbit/s an answer, 150 ms
+  (`--conn 3 --ttfb 150`), the seek to 80 s 2650 -> 1309 ms and the far click 4268 -> 1658 ms; on
+  a shared 3 Mbit/s line dropping to a quarter every other 5 s (`--rate 3 --ttfb 150 --jitter
+  5000`), the seek to 80 s 7810 -> 2354 ms, the seek preview at 120 s 14333 -> 1949 ms, the far
+  click 7481 -> 5117 ms (all 5 of 5, p 0.008). First frames, stalls, seconds played and megabytes
+  fetched the same on both lines; the stall scenario's three seeks the same (3544 -> 3569 ms,
+  "same").
 - **The seek preview of a fragmented MP4 without a `mehd` box shows the place pointed at
   (2026-11-13).** For such a file (ffmpeg's `frag_keyframe+empty_moov`, live recorders) it
   showed the frame at about 9 s for every place past 9 s. Its duration is known only as far as

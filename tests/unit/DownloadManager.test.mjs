@@ -52,6 +52,15 @@ describe('DownloadManager', () => {
     }
   });
 
+  it('keeps a range asked for from a byte in it as the same download, and tells its loader where (tailFrom)', async () => {
+    const {DownloadEntry} = await import('../../chrome/player/network/DownloadEntry.mjs');
+    const manager = new DownloadManager(null);
+    const details = {url: 'https://cdn.example/v.mp4', rangeStart: 0, rangeEnd: 100, responseType: 'arraybuffer'};
+    expect(manager.getIdentifier({...details, tailFrom: 40})).toBe(manager.getIdentifier(details));
+    expect(await new DownloadEntry({...details, tailFrom: 40}).getRequest()).toMatchObject({rangeStart: 0, rangeEnd: 100, tailFrom: 40});
+    expect(await new DownloadEntry(details).getRequest()).not.toHaveProperty('tailFrom');
+  });
+
   it('leaves no retry behind once destroyed', () => {
     // Right after a failed download, queueNext waits a second before the next one.
     const manager = new DownloadManager(null);

@@ -10,7 +10,7 @@ const DATA_GONE = new Error('The stored download is gone');
 
 /**
  * @typedef {{url: string, rangeStart?: number, rangeEnd?: number, responseType?: string,
- *   headers?: Object<string, string>}} DownloadRequest
+ *   headers?: Object<string, string>, tailFrom?: number}} DownloadRequest
  */
 
 /** @typedef {Partial<import('./FetchLoader.mjs').LoaderConfig> & Object<string, *>} DownloadConfig */
@@ -42,6 +42,8 @@ export class DownloadEntry {
     this.rangeStart = details.rangeStart;
     this.rangeEnd = details.rangeEnd;
     this.responseType = details.responseType;
+    // Asked from here to its end first, then its head (FetchLoader): not part of what it is.
+    this.tailFrom = details.tailFrom;
 
     this.headers = details.headers;
     this.storeRaw = details.storeRaw;
@@ -175,6 +177,7 @@ export class DownloadEntry {
 
   /** @return {Promise<DownloadRequest>} */
   async getRequest() {
+    /** @type {DownloadRequest} */
     const request = {
       url: this.url,
       rangeStart: this.rangeStart,
@@ -182,6 +185,7 @@ export class DownloadEntry {
       responseType: this.responseType,
       headers: this.headers,
     };
+    if (this.tailFrom !== undefined) request.tailFrom = this.tailFrom;
     if (this.preProcessor) {
       try {
         return await this.preProcessor(this, request);

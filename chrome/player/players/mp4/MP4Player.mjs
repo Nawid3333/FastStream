@@ -36,6 +36,8 @@ import {StallWatchdog, bufferedAhead} from './StallWatchdog.mjs';
 import {StoredFileReader, canSaveMp4Audio, saveMp4Audio} from './MP4AudioSave.mjs';
 import {CONVERTED_MIME, SoundConverter, canConvertSound, soundConversionFailed} from '../DolbySound.mjs';
 const FRAGMENT_SIZE = 1000000;
+// A seek's keyframe this far into its range or more: the range is asked for from the keyframe, its head after (seekTail).
+const MIN_TAIL_SKIP = 64 * 1024;
 // How far past the back buffer a SourceBuffer may run before it is trimmed, in seconds.
 const BACK_BUFFER_SLACK = 1;
 // The least maxBufferLength comes down to (a SourceBuffer that is full), in seconds.
@@ -54,6 +56,18 @@ const CONVERSION_PRIORITY = 999;
  */
 function warnRefused(e) {
   console.warn('The SourceBuffer refused an operation', e);
+}
+
+/**
+ * @param {MP4BoxBuffer} data - A range's.
+ * @param {number} start
+ * @param {number} end
+ * @return {MP4BoxBuffer} Its bytes start to end, at their place in the file.
+ */
+function bytesOf(data, start, end) {
+  const part = /** @type {MP4BoxBuffer} */ (data.slice(start, end));
+  part.fileStart = data.fileStart + start;
+  return part;
 }
 
 export default class MP4Player extends EventEmitter {
@@ -135,9 +149,14 @@ export default class MP4Player extends EventEmitter {
     /** @type {Array<MP4Fragment>} */
     this.currentFragments = [];
     this.rangeRetries = new Map();
-    // How much of each range mp4box has had while it downloads (feedPiece).
-    /** @type {Map<MP4Fragment, {bytes: number, off: boolean, hadMetaData: boolean, moovInFirstPiece: boolean}>} */
+    // What of each range mp4box has had while it downloads, from..bytes in the range (feedPiece).
+    /** @type {Map<MP4Fragment, {from: number, bytes: number, off: boolean, hadMetaData: boolean, moovInFirstPiece: boolean}>} */
     this.fedRanges = new Map();
+    // A range asked for from a seek's keyframe (seekTail) once its tail is in, its head still loading beside the next range.
+    /** @type {?MP4Fragment} */
+    this.headFrag = null;
+    /** @type {?ReturnType<MP4FragmentRequester['requestFragment']>} */
+    this.headLoader = null;
 
     this._duration = 0;
     this.durationSync = new DurationSync(() => this.mediaSource,
@@ -878,7 +897,8 @@ export default class MP4Player extends EventEmitter {
       }
 
 
-      if (!this.currentFragments.includes(frag)) {
+      if (!this.currentFragments.includes(frag) && frag !== this.headFrag) {
+        const tailFrom = i === currentFragment.sn ? this.seekTail(frag) : undefined;
         const loader = this.loader = this.fragmentRequester.requestFragment(frag, {
           /**
            * @param {DownloadEntry} entry
@@ -887,6 +907,8 @@ export default class MP4Player extends EventEmitter {
           onSuccess: (entry, data) => {
             if (this.loader === loader) {
               this.loader = null;
+            } else if (this.headLoader === loader) {
+              this.headLoader = this.headFrag = null;
             } else return;
 
             // Another range than this one: its bytes would go to mp4box at the wrong place.
@@ -940,10 +962,12 @@ export default class MP4Player extends EventEmitter {
             const fedBytes = fed?.bytes || 0;
             if (!fedBytes) {
               this.mp4box.appendBuffer(data);
-            } else if (fedBytes < (data?.byteLength || 0)) {
-              const rest = /** @type {MP4BoxBuffer} */ (data.slice(fedBytes));
-              rest.fileStart = data.fileStart + fedBytes;
-              this.mp4box.appendBuffer(rest);
+            } else {
+              // A tail's head too: mp4box takes what it needs of it, if anything.
+              if (fed?.from) this.mp4box.appendBuffer(bytesOf(data, 0, fed.from));
+              if (this.mp4box && fedBytes < (data?.byteLength || 0)) {
+                this.mp4box.appendBuffer(bytesOf(data, fedBytes, data.byteLength));
+              }
             }
             // Destroyed by a listener of what the append emitted (SyncedAudioPlayer's PLAY_DIRECTLY).
             if (!this.mp4box) return;
@@ -996,12 +1020,24 @@ export default class MP4Player extends EventEmitter {
            * @param {import('../../network/FetchLoader.mjs').PartialAnswer} answer
            */
           onChunk: (chunk, offset, answer) => {
-            if (this.loader === loader) this.feedPiece(frag, chunk, offset, answer);
+            if (this.loader !== loader) return;
+            this.feedPiece(frag, chunk, offset, answer);
+            // Destroyed by a listener of the append, or a head still loading: no hand-off.
+            if (this.loader !== loader || !this.mp4box || this.headLoader) return;
+            // The tail is in: the next range goes now, beside the head.
+            if (this.tailFed(frag)) {
+              this.loader = null;
+              this.headLoader = loader;
+              this.headFrag = frag;
+              queueMicrotask(() => this.runLoad());
+            }
           },
           /** @param {DownloadEntry} entry */
           onFail: (entry) => {
             if (this.loader === loader) {
               this.loader = null;
+            } else if (this.headLoader === loader) {
+              this.headLoader = this.headFrag = null;
             }
             // Read on without a length: 416 for the range after the end. The file ends there.
             if (!this.fileLength && frag.rangeStart > 0 && entry?.stats?.error?.code === 416) {
@@ -1012,32 +1048,61 @@ export default class MP4Player extends EventEmitter {
           onAbort: (entry) => {
             if (this.loader === loader) {
               this.loader = null;
+            } else if (this.headLoader === loader) {
+              this.headLoader = this.headFrag = null;
             }
           },
 
-        }, null, 1000);
+        }, null, 1000, tailFrom);
         return;
       }
     }
   }
 
   /**
-   * Gives mp4box a piece of a range while it downloads: the range's own answer, from its start, no holes.
-   * Before the moov only the first range. The rest goes when the range is in (onSuccess).
+   * Where a seek's first range is asked for from: the keyframe it plays from, when that lies well into the range.
+   * Its head comes after it, and the range is stored whole (FetchLoader). Not in a fragmented file, read in order.
+   * The seek preview too: the range it asks for as the pointer rests is often the one the click then joins.
+   * @param {MP4Fragment} frag - The range the keyframe is in.
+   * @return {number|undefined}
+   */
+  seekTail(frag) {
+    if (!this.metaData || this.metaData.isFragmented || !this.fileLength) return undefined;
+    const from = this.startOffset();
+    return from - frag.rangeStart >= MIN_TAIL_SKIP && from < frag.rangeEnd ? from : undefined;
+  }
+
+  /**
+   * @param {MP4Fragment} frag
+   * @return {boolean} Whether mp4box has all of the range from the keyframe a seek asked it from (seekTail).
+   */
+  tailFed(frag) {
+    const fed = this.fedRanges.get(frag);
+    return !!fed && fed.from > 0 && !fed.off && fed.bytes === frag.rangeEnd - frag.rangeStart;
+  }
+
+  /**
+   * Gives mp4box a piece of a range while it downloads: the range's own answer, from its start (or from the keyframe
+   * it was asked from, seekTail), no holes. Before the moov only the first range. The rest goes when the range is in
+   * (onSuccess).
    * @param {MP4Fragment} frag
    * @param {Uint8Array} chunk
-   * @param {number} offset - Its place in the range.
+   * @param {number} offset - Its place in the answer.
    * @param {import('../../network/FetchLoader.mjs').PartialAnswer} answer
    */
   feedPiece(frag, chunk, offset, answer) {
+    const answerStart = parseInt(/^bytes (\d+)-/.exec(answer.contentRange)?.[1] ?? '', 10);
     let state = this.fedRanges.get(frag);
     if (!state) {
       // A download joined on the way, its first pieces missed: all of it at its end.
       if (offset !== 0) return;
-      state = {bytes: 0, off: false, hadMetaData: !!this.metaData, moovInFirstPiece: false};
+      state = {from: 0, bytes: 0, off: false, hadMetaData: !!this.metaData, moovInFirstPiece: false};
       this.fedRanges.set(frag, state);
-      // Only an answer that is this range from its start.
-      if (parseInt(/^bytes (\d+)-/.exec(answer.contentRange)?.[1] ?? '', 10) !== frag.rangeStart) {
+      if (answerStart > frag.rangeStart && answerStart < frag.rangeEnd && this.metaData && !this.metaData.isFragmented) {
+        // A tail (seekTail), this player's or another's: its head comes when the range is in.
+        state.from = state.bytes = answerStart - frag.rangeStart;
+      } else if (answerStart !== frag.rangeStart) {
+        // Only an answer that is this range from its start.
         state.off = true;
         return;
       }
@@ -1056,24 +1121,25 @@ export default class MP4Player extends EventEmitter {
       }
     }
     if (state.off) return;
+    const at = answerStart - frag.rangeStart + offset;
     // A hole (a piece missed): the rest at the range's end.
-    if (offset > state.bytes) {
+    if (at > state.bytes) {
       state.off = true;
       return;
     }
-    const end = Math.min(offset + chunk.byteLength, frag.rangeEnd - frag.rangeStart);
+    const end = Math.min(at + chunk.byteLength, frag.rangeEnd - frag.rangeStart);
     if (end <= state.bytes) return;
-    const piece = /** @type {MP4BoxBuffer} */ (chunk.slice(state.bytes - offset, end - offset).buffer);
+    const piece = /** @type {MP4BoxBuffer} */ (chunk.slice(state.bytes - at, end - at).buffer);
     piece.fileStart = frag.rangeStart + state.bytes;
     // Counted once mp4box has it: a piece it refused goes again with the rest (onSuccess).
     this.mp4box.appendBuffer(piece);
-    if (state.bytes === 0) state.moovInFirstPiece = !!this.metaData;
+    if (state.bytes === state.from) state.moovInFirstPiece = !!this.metaData;
     state.bytes = end;
   }
 
   /**
    * Whether a range fed in pieces lost its samples: its moov came after the first piece, with media before it.
-   * @param {{bytes: number, hadMetaData: boolean, moovInFirstPiece: boolean}} [fed]
+   * @param {{from: number, bytes: number, hadMetaData: boolean, moovInFirstPiece: boolean}} [fed]
    * @return {boolean}
    */
   moovCameAfterFedMedia(fed) {
@@ -1198,6 +1264,8 @@ export default class MP4Player extends EventEmitter {
       this.loader.abort();
       this.loader = null;
     }
+    this.headLoader?.abort();
+    this.headLoader = this.headFrag = null;
 
     // Its holds on the fragments it appended go with it, or the memory budget could never free them.
     for (const frag of this.currentFragments.splice(0)) {
@@ -1270,6 +1338,8 @@ export default class MP4Player extends EventEmitter {
       this.loader.abort();
       this.loader = null;
     }
+    this.headLoader?.abort();
+    this.headLoader = this.headFrag = null;
 
     this.currentFragments.forEach((frag) => {
       frag.removeReference(ReferenceTypes.MP4PLAYER);
@@ -1522,6 +1592,13 @@ export default class MP4Player extends EventEmitter {
   }
 
   get currentFragment() {
+    const index = Math.floor(this.startOffset() / FRAGMENT_SIZE);
+
+    return /** @type {?MP4Fragment} */ (this.client.getFragment(this.getCurrentVideoLevelID(), index));
+  }
+
+  /** @return {number} The byte the current time plays from: its keyframe's in the tracks played. */
+  startOffset() {
     let startOffset = 0;
     if (!this.metaData && this.mp4box.nextParsePosition) {
       startOffset = this.mp4box.nextParsePosition;
@@ -1539,11 +1616,7 @@ export default class MP4Player extends EventEmitter {
       // No keyframe in any track yet: read on from where mp4box stopped.
       startOffset = keyframeOffset(sortedSamples, time) ?? (this.mp4box.nextParsePosition || 0);
     }
-
-
-    const index = Math.floor(startOffset / FRAGMENT_SIZE);
-
-    return /** @type {?MP4Fragment} */ (this.client.getFragment(this.getCurrentVideoLevelID(), index));
+    return startOffset;
   }
 
   canSave() {
