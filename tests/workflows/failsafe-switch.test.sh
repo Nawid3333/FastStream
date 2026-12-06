@@ -2,12 +2,14 @@
 # The failsafe's daily run happens only while a release waits:
 #   amo-signing-failsafe.yml "Keep the daily run only while a release waits" turns the
 #   workflow off after a green run that followed a complete release's update path, with no
-#   tag waiting for its release and no other failsafe or release.yml run still to come, and
-#   on in every other case (a run beside it may have turned it off).
+#   tag waiting for its release and no other failsafe, release.yml or auto-release.yml run
+#   still to come, and on in every other case (a run beside it may have turned it off); and
+#   on again when such a run started while it switched off.
 #   auto-release.yml "Trigger the release build" turns it on before it starts release.yml, so
 #   the schedule finds the tag should that start fail.
 # gh is a stub: `run list` answers from $FIX/runs-<workflow file>.json, PUTs and dispatches
-# are logged to $LOG; $FIX/runs-fail, put-fails and run-fails make those calls fail.
+# are logged to $LOG; $FIX/runs-fail, put-fails and run-fails make those calls fail, and
+# $FIX/starts-on-disable is release.yml's runs once the workflow was switched off.
 source "$(dirname "$0")/lib.sh"
 
 here=$(mktemp -d)
@@ -31,7 +33,11 @@ case "$1 $2" in
   'run list')
     [ ! -f "$FIX/runs-fail" ] || { echo 'stub gh: HTTP 502' >&2; exit 1; }
     jq -r "$jqf" "$FIX/runs-$workflow.json" ;;
-  'api -X') [ ! -f "$FIX/put-fails" ] || { echo 'stub gh: HTTP 502' >&2; exit 1; } ;;
+  'api -X')
+    [ ! -f "$FIX/put-fails" ] || { echo 'stub gh: HTTP 502' >&2; exit 1; }
+    if [[ $4 == */disable ]] && [ -f "$FIX/starts-on-disable" ]; then
+      cp "$FIX/starts-on-disable" "$FIX/runs-release.yml.json"
+    fi ;;
   'workflow run') [ ! -f "$FIX/run-fails" ] || { echo 'stub gh: HTTP 502' >&2; exit 1; } ;;
   *) echo "stub gh: unexpected call: $*" >&2; exit 2 ;;
 esac
@@ -54,17 +60,21 @@ switch() {
     run_step "$here/switch.sh" > "$here/out" 2>&1
 }
 
-# quiet: only this run is going, and release.yml has none.
+# quiet: only this run is going; release.yml and auto-release.yml have none.
 quiet() {
-  rm -f "$FIX"/runs-fail "$FIX"/put-fails
+  rm -f "$FIX"/runs-fail "$FIX"/put-fails "$FIX"/starts-on-disable
   runs amo-signing-failsafe.yml '[{"databaseId":500,"status":"in_progress"},{"databaseId":499,"status":"completed"}]'
   runs release.yml '[{"databaseId":400,"status":"completed"}]'
+  runs auto-release.yml '[{"databaseId":300,"status":"completed"}]'
 }
 
 echo 'a green run found the latest release reaching Firefox, nothing else going'
 quiet
 check 'the step passes' switch success holds
-check 'turns the workflow off, this run not counting as another' [ "$(tail -n 1 "$LOG")" = "$off" ]
+check 'turns the workflow off, this run not counting as another' contains "$LOG" "$off"
+check 'and not on again' lacks "$LOG" "$on"
+check 'having read the runs again after switching off' \
+  [ "$(awk '/disable/ { after = 1 } after' "$LOG" | grep -c 'run list')" -eq 3 ]
 check 'says so' contains "$here/out" 'v1.2.3 reaches Firefox: the daily run is off until the next release turns it on.'
 
 echo 'another failsafe run waits its turn'
@@ -79,6 +89,21 @@ quiet
 runs release.yml '[{"databaseId":401,"status":"in_progress"}]'
 check 'the step passes' switch success holds
 check 'leaves it on' [ "$(tail -n 1 "$LOG")" = "$on" ]
+
+echo 'auto-release.yml is running (it may be about to push a tag)'
+quiet
+runs auto-release.yml '[{"databaseId":301,"status":"queued"}]'
+check 'the step passes' switch success holds
+check 'leaves it on' [ "$(tail -n 1 "$LOG")" = "$on" ]
+check 'without switching off' lacks "$LOG" "$off"
+
+echo 'release.yml starts while this run switches off'
+quiet
+echo '[{"databaseId":402,"status":"queued"}]' > "$FIX/starts-on-disable"
+check 'the step passes' switch success holds
+check 'switches off, then on again' [ "$(grep -xF -e "$off" -e "$on" "$LOG")" = "$off
+$on" ]
+check 'says why' contains "$here/out" 'A run started while this one switched off'
 
 echo 'the runs cannot be read'
 quiet

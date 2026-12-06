@@ -153,12 +153,17 @@ after every release run, and a schedule once a day as well (every 3 hours until 
 when AMO held four versions for a day and each run waited 40 minutes). The schedule runs only
 while a release waits (the owner, the same day: no runs for nothing): the failsafe's last step
 turns its workflow off after a green run that followed a complete release's update path, with
-no tag waiting for its release and no other failsafe or `release.yml` run still to come, and on
-in every other case; `release.yml` turns it on as its first step and again before it starts it
-(GitHub refuses to start a workflow that is off), and `auto-release.yml` before it starts
-`release.yml`, so a tag whose start failed is still found. A run that has just attached the
-files leaves the path check to the next day's run, so each release ends with one short run
-that checks and turns it off (`tests/workflows/failsafe-switch.test.sh`). It checks the latest
+no tag waiting for its release and no other failsafe, `release.yml` or `auto-release.yml` run
+still to come, and on in every other case. It reads those runs again after switching off and
+turns it back on when one has started meanwhile: each of them turns it on, and that may have
+come just before the switch (a review of the first version caught the window). `release.yml`
+turns it on as its first step and again before it starts it (GitHub refuses to start a
+workflow that is off); `auto-release.yml` and `tools/cut-release.mjs` before they make a tag,
+so a tag whose `release.yml` never ran a step is still found. A run that has just attached
+the files leaves the path check to the next day's run, so each release ends with one short
+run that checks and turns it off (`tests/workflows/failsafe-switch.test.sh`). The price:
+between releases nothing follows the update path, so a deleted asset or a changed redirect
+shows only at the next release. It checks the latest
 release and, if incomplete, builds that tag and asks AMO for the version
 (`tools/fetch-amo-signed.mjs --wait 40`, the daily run `--wait 0`; no upload; the tools are
 main's, the build the tag's): signed -> download (byte-identical to web-ext's file, checked

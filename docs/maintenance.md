@@ -232,6 +232,7 @@ Three more watchers send issues (their details: `docs/notes/workflows.md`):
   `updates.json` (AMO's answer is in the run's error line, e.g. `error` for a refused upload)
   or its update path is broken. Between releases the Actions tab shows it as disabled: it
   turns itself off once the latest release reaches Firefox, and the next release turns it on.
+  So between releases nothing checks the update path; a break shows at the next release.
   To run it by hand then: `gh workflow enable amo-signing-failsafe.yml`, then
   `gh workflow run amo-signing-failsafe.yml`. Turning it off yourself lasts only until the
   next release; to stop releases, turn off Auto release and Release.
