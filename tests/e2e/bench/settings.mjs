@@ -25,9 +25,13 @@ export function boundedNumber(name, fallback, max) {
   return value;
 }
 
+// BENCH_HTTP2=1: every server speaks HTTP/2 over TLS (and HTTP/1.1 to a client that asks for it).
+const http2 = env.BENCH_HTTP2 === '1';
+const scheme = http2 ? 'https' : 'http';
+
 export const bench = {
   dirs: {A: env.BENCH_A_DIR || '', B: env.BENCH_B_DIR || ''},
-  origins: {A: `http://127.0.0.1:${BENCH_PORTS.A}`, B: `http://127.0.0.1:${BENCH_PORTS.B}`},
+  origins: {A: `${scheme}://127.0.0.1:${BENCH_PORTS.A}`, B: `${scheme}://127.0.0.1:${BENCH_PORTS.B}`},
   labels: {A: env.BENCH_A_LABEL || 'A', B: env.BENCH_B_LABEL || 'B'},
   rounds: boundedNumber('BENCH_ROUNDS', 5, 100),
   warmup: boundedNumber('BENCH_WARMUP', 1, 10),
@@ -49,6 +53,10 @@ export const bench = {
     // Answers cut part-way, in percent: decided per request by its path and range, the first
     // time only, so both builds lose the same answers and a retry gets through.
     dropPct: boundedNumber('BENCH_DROP_PCT', 0, 50),
+    // Answers that go silent part-way and stay open, as a dead connection does, in percent: chosen
+    // as the cut ones are (other requests), the first time only.
+    hangPct: boundedNumber('BENCH_HANG_PCT', 0, 50),
+    http2,
   },
   // How long the stall scenarios play before their seeks.
   stallMs: boundedNumber('BENCH_STALL_MS', 60000, 3600000),

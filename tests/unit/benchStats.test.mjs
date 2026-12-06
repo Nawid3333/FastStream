@@ -85,6 +85,27 @@ describe('A/B benchmark numbers', () => {
     expect(report).toContain('| mp4 | wake-ups while paused | 41 /s | 9 /s | -32 (-78 %) | 0 | 0.008 | 5/5 | better |');
     expect(report).toContain('- hls branch round 2: timed out');
   });
+
+  it('names HTTP/2 and the silent answers in the line', () => {
+    const report = renderReport({labels: {A: 'main', B: 'branch'}, rounds: 1, warmup: 1, failures: [], results: {},
+      line: {rateMbit: 6, ttfbMs: 100, dropPct: 5, hangPct: 10, http2: true}});
+    expect(report).toContain('media: HTTP/2, 6 Mbit/s shared line, 100 ms to first byte, 5 % of answers cut part-way, ' +
+      '10 % of answers silent part-way, their connection left open.');
+  });
+});
+
+describe('the HTTP/2 servers\' certificate', () => {
+  it('is a self-signed X.509 certificate for the loopback addresses it names, made in memory', async () => {
+    const crypto = await import('node:crypto');
+    const {selfSignedCert} = await import('../e2e/bench/selfSignedCert.mjs');
+    const {key, cert} = selfSignedCert({ips: ['127.0.0.1', '127.0.0.5'], dnsNames: ['localhost']});
+    const x509 = new crypto.X509Certificate(cert);
+    expect(x509.verify(x509.publicKey)).toBe(true);
+    expect(x509.checkIP('127.0.0.5')).toBe('127.0.0.5');
+    expect(x509.checkHost('localhost')).toBe('localhost');
+    expect(x509.checkPrivateKey(crypto.createPrivateKey(key))).toBe(true);
+    expect(new Date(x509.validTo).getTime()).toBeGreaterThan(Date.now());
+  });
 });
 
 describe('A/B benchmark settings', () => {

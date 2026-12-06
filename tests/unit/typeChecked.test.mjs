@@ -253,6 +253,7 @@ const CHECKED = [
   'chrome/player/utils/WebStorage.mjs',
   'chrome/player/utils/WebUtils.mjs',
   'native-host/faststream-mpv-host.mjs',
+  'tests/e2e/bench/selfSignedCert.mjs',
   'tools/ast-compare.mjs',
   'tools/check-patched-updates.mjs',
   'tools/check-toolchain.mjs',

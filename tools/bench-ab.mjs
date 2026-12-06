@@ -10,6 +10,10 @@
 //   --conn C            each answer at most C Mbit/s, as servers that throttle a connection
 //   --drop D            D percent of answers cut part-way (the same ones for both builds; a
 //                       retry gets through)
+//   --hang H            H percent of answers go silent part-way and keep their connection open,
+//                       as a dead one does (other answers than --drop's; a retry gets through)
+//   --http2             the servers speak HTTP/2 over TLS (a certificate made for the run, in
+//                       memory), as most video hosts do; the line options apply the same way
 //   --stall-ms S        how long the stall-* scenarios play before their seeks (60000)
 //   --where             also lists which places in the player's code woke it up
 //   --label-a/--label-b names for the report (default: the ref and its commit)
@@ -37,6 +41,8 @@ const {values: args} = parseArgs({options: {
   'jitter-factor': {type: 'string', default: '0.25'},
   'conn': {type: 'string', default: '0'},
   'drop': {type: 'string', default: '0'},
+  'hang': {type: 'string', default: '0'},
+  'http2': {type: 'boolean', default: false},
   'stall-ms': {type: 'string', default: '60000'},
   'trees': {type: 'string', default: path.join(os.tmpdir(), 'faststream-bench')},
   'clean': {type: 'boolean', default: false},
@@ -163,6 +169,7 @@ const run = spawnSync(process.execPath, [wdio, 'run', path.join(root, 'tests', '
     BENCH_RATE_MBIT: args.rate, BENCH_TTFB_MS: args.ttfb,
     BENCH_JITTER_MS: args.jitter, BENCH_JITTER_FACTOR: args['jitter-factor'],
     BENCH_CONN_MBIT: args.conn, BENCH_DROP_PCT: args.drop, BENCH_STALL_MS: args['stall-ms'],
+    BENCH_HANG_PCT: args.hang, BENCH_HTTP2: args.http2 ? '1' : '0',
   },
 });
 process.exit(run.status ?? 1);
