@@ -152,9 +152,11 @@ export default class MP4Player extends EventEmitter {
     // What of each range mp4box has had while it downloads, from..bytes in the range (feedPiece).
     /** @type {Map<MP4Fragment, {from: number, bytes: number, off: boolean, hadMetaData: boolean, moovInFirstPiece: boolean}>} */
     this.fedRanges = new Map();
-    // The range a seek asked for from its keyframe, and the keyframe's byte (seekTail).
-    /** @type {?{frag: MP4Fragment, from: number}} */
-    this.tailAsked = null;
+    // A range asked for from a seek's keyframe (seekTail) once its tail is in, its head still loading beside the next range.
+    /** @type {?MP4Fragment} */
+    this.headFrag = null;
+    /** @type {?ReturnType<MP4FragmentRequester['requestFragment']>} */
+    this.headLoader = null;
 
     this._duration = 0;
     this.durationSync = new DurationSync(() => this.mediaSource,
@@ -895,9 +897,8 @@ export default class MP4Player extends EventEmitter {
       }
 
 
-      if (!this.currentFragments.includes(frag)) {
+      if (!this.currentFragments.includes(frag) && frag !== this.headFrag) {
         const tailFrom = i === currentFragment.sn ? this.seekTail(frag) : undefined;
-        this.tailAsked = tailFrom === undefined ? null : {frag, from: tailFrom};
         const loader = this.loader = this.fragmentRequester.requestFragment(frag, {
           /**
            * @param {DownloadEntry} entry
@@ -906,6 +907,8 @@ export default class MP4Player extends EventEmitter {
           onSuccess: (entry, data) => {
             if (this.loader === loader) {
               this.loader = null;
+            } else if (this.headLoader === loader) {
+              this.headLoader = this.headFrag = null;
             } else return;
 
             // Another range than this one: its bytes would go to mp4box at the wrong place.
@@ -954,7 +957,6 @@ export default class MP4Player extends EventEmitter {
             // What mp4box had of it while it downloaded (feedPiece): the rest goes now.
             const fed = this.fedRanges.get(frag);
             this.fedRanges.delete(frag);
-            if (this.tailAsked?.frag === frag) this.tailAsked = null;
             // As it was before its first piece: a moov in a fed range is no moov after the media.
             const hadMetaData = fed?.bytes ? fed.hadMetaData : !!this.metaData;
             const fedBytes = fed?.bytes || 0;
@@ -1018,12 +1020,22 @@ export default class MP4Player extends EventEmitter {
            * @param {import('../../network/FetchLoader.mjs').PartialAnswer} answer
            */
           onChunk: (chunk, offset, answer) => {
-            if (this.loader === loader) this.feedPiece(frag, chunk, offset, answer);
+            if (this.loader !== loader) return;
+            this.feedPiece(frag, chunk, offset, answer);
+            // The tail is in: the next range goes now, beside the head.
+            if (this.tailFed(frag)) {
+              this.loader = null;
+              this.headLoader = loader;
+              this.headFrag = frag;
+              queueMicrotask(() => this.runLoad());
+            }
           },
           /** @param {DownloadEntry} entry */
           onFail: (entry) => {
             if (this.loader === loader) {
               this.loader = null;
+            } else if (this.headLoader === loader) {
+              this.headLoader = this.headFrag = null;
             }
             // Read on without a length: 416 for the range after the end. The file ends there.
             if (!this.fileLength && frag.rangeStart > 0 && entry?.stats?.error?.code === 416) {
@@ -1034,6 +1046,8 @@ export default class MP4Player extends EventEmitter {
           onAbort: (entry) => {
             if (this.loader === loader) {
               this.loader = null;
+            } else if (this.headLoader === loader) {
+              this.headLoader = this.headFrag = null;
             }
           },
 
@@ -1046,13 +1060,23 @@ export default class MP4Player extends EventEmitter {
   /**
    * Where a seek's first range is asked for from: the keyframe it plays from, when that lies well into the range.
    * Its head comes after it, and the range is stored whole (FetchLoader). Not in a fragmented file, read in order.
+   * The seek preview too: the range it asks for as the pointer rests is often the one the click then joins.
    * @param {MP4Fragment} frag - The range the keyframe is in.
    * @return {number|undefined}
    */
   seekTail(frag) {
-    if (this.isPreview || this.isAudioOnly || !this.metaData || this.metaData.isFragmented || !this.fileLength) return undefined;
+    if (!this.metaData || this.metaData.isFragmented || !this.fileLength) return undefined;
     const from = this.startOffset();
     return from - frag.rangeStart >= MIN_TAIL_SKIP && from < frag.rangeEnd ? from : undefined;
+  }
+
+  /**
+   * @param {MP4Fragment} frag
+   * @return {boolean} Whether mp4box has all of the range from the keyframe a seek asked it from (seekTail).
+   */
+  tailFed(frag) {
+    const fed = this.fedRanges.get(frag);
+    return !!fed && fed.from > 0 && !fed.off && fed.bytes === frag.rangeEnd - frag.rangeStart;
   }
 
   /**
@@ -1072,7 +1096,8 @@ export default class MP4Player extends EventEmitter {
       if (offset !== 0) return;
       state = {from: 0, bytes: 0, off: false, hadMetaData: !!this.metaData, moovInFirstPiece: false};
       this.fedRanges.set(frag, state);
-      if (this.tailAsked?.frag === frag && answerStart === this.tailAsked.from) {
+      if (answerStart > frag.rangeStart && answerStart < frag.rangeEnd && this.metaData && !this.metaData.isFragmented) {
+        // A tail (seekTail), this player's or another's: its head comes when the range is in.
         state.from = state.bytes = answerStart - frag.rangeStart;
       } else if (answerStart !== frag.rangeStart) {
         // Only an answer that is this range from its start.
@@ -1237,6 +1262,8 @@ export default class MP4Player extends EventEmitter {
       this.loader.abort();
       this.loader = null;
     }
+    this.headLoader?.abort();
+    this.headLoader = this.headFrag = null;
 
     // Its holds on the fragments it appended go with it, or the memory budget could never free them.
     for (const frag of this.currentFragments.splice(0)) {
@@ -1301,7 +1328,6 @@ export default class MP4Player extends EventEmitter {
     this.mp4box.flush();
     this.mp4box.stream.buffers.length = 0;
     this.fedRanges?.clear();
-    this.tailAsked = null;
 
     this.metaData.tracks.forEach((track) => {
       this.freeSamples(track.id);
@@ -1310,6 +1336,8 @@ export default class MP4Player extends EventEmitter {
       this.loader.abort();
       this.loader = null;
     }
+    this.headLoader?.abort();
+    this.headLoader = this.headFrag = null;
 
     this.currentFragments.forEach((frag) => {
       frag.removeReference(ReferenceTypes.MP4PLAYER);

@@ -139,31 +139,45 @@ describe('MP4Player.feedPiece', () => {
     const p = player();
     const frag = range(2);
     const from = frag.rangeStart + 4;
-    p.tailAsked = {frag, from};
     feed(p, frag, bytes(5, 6), 0, tailAnswer(frag, from));
     feed(p, frag, bytes(7, 8, 9, 10), 2, tailAnswer(frag, from));
     expect(p.fed).toEqual([[2000004, [5, 6]], [2000006, [7, 8, 9, 10]]]);
     expect(p.fedRanges.get(frag)).toMatchObject({from: 4, bytes: 10, off: false});
   });
 
-  it('takes a tail only from the place the player asked for it, for that range', () => {
-    const elsewhere = player();
+  it('takes a tail only with the moov, of a file read by its sample table, and only inside the range', () => {
     const frag = range(2);
-    elsewhere.tailAsked = {frag, from: frag.rangeStart + 4};
-    feed(elsewhere, frag, bytes(6, 7), 0, tailAnswer(frag, frag.rangeStart + 5));
-    // Another player's (a preview's) tail, joined: whole when it is in.
-    const notAsked = player();
-    feed(notAsked, frag, bytes(5, 6), 0, tailAnswer(frag, frag.rangeStart + 4));
-    for (const q of [elsewhere, notAsked]) {
+    const noMoov = player({metaData: false});
+    const fragmented = player();
+    fragmented.metaData = {isFragmented: true};
+    const outside = player();
+    feed(noMoov, frag, bytes(5, 6), 0, tailAnswer(frag, frag.rangeStart + 4));
+    feed(fragmented, frag, bytes(5, 6), 0, tailAnswer(frag, frag.rangeStart + 4));
+    feed(outside, frag, bytes(5, 6), 0, tailAnswer(range(3), range(3).rangeStart + 4));
+    for (const q of [noMoov, fragmented, outside]) {
       expect(q.fed).toEqual([]);
       expect(q.fedRanges.get(frag)).toMatchObject({from: 0, bytes: 0, off: true});
     }
   });
 
+  it('tells when the tail is all in, so the next range need not wait for the head', () => {
+    const tailFed = MP4Player.prototype.tailFed;
+    const p = player();
+    const frag = range(2);
+    const from = frag.rangeStart + 4;
+    feed(p, frag, bytes(5, 6), 0, tailAnswer(frag, from));
+    expect(tailFed.call(p, frag)).toBe(false);
+    feed(p, frag, bytes(7, 8, 9, 10), 2, tailAnswer(frag, from));
+    expect(tailFed.call(p, frag)).toBe(true);
+    // A range fed from its start is no tail, however much of it is in.
+    const whole = player();
+    feed(whole, frag, bytes(1, 2, 3, 4, 5, 6, 7, 8, 9, 10), 0);
+    expect(tailFed.call(whole, frag)).toBe(false);
+  });
+
   it('takes the range\'s own answer as before when the server would not give the tail', () => {
     const p = player();
     const frag = range(2);
-    p.tailAsked = {frag, from: frag.rangeStart + 4};
     feed(p, frag, bytes(1, 2, 3), 0);
     expect(p.fed).toEqual([[2000000, [1, 2, 3]]]);
     expect(p.fedRanges.get(frag)).toMatchObject({from: 0, bytes: 3});
@@ -174,7 +188,7 @@ describe('MP4Player.seekTail', () => {
   const seekTail = MP4Player.prototype.seekTail;
   const frag = {rangeStart: 3000000, rangeEnd: 4000000};
   /** A stand-in player whose current time plays from this byte. */
-  const at = (offset, state = {}) => ({metaData: {isFragmented: false}, fileLength: 5000000, isPreview: false, isAudioOnly: false,
+  const at = (offset, state = {}) => ({metaData: {isFragmented: false}, fileLength: 5000000, isPreview: false,
     startOffset: () => offset, ...state});
 
   it('asks a seek\'s range from the keyframe it plays from, when that lies well into it', () => {
@@ -187,10 +201,14 @@ describe('MP4Player.seekTail', () => {
     expect(seekTail.call(at(4000000), frag)).toBeUndefined();
   });
 
-  it('asks it whole for a preview, a sound-only player, a fragmented file, and before the moov or the length', () => {
-    for (const state of [{isPreview: true}, {isAudioOnly: true}, {metaData: {isFragmented: true}}, {metaData: null}, {fileLength: 0}]) {
+  it('asks it whole for a fragmented file, and before the moov or the length', () => {
+    for (const state of [{metaData: {isFragmented: true}}, {metaData: null}, {fileLength: 0}]) {
       expect(seekTail.call(at(3500000, state), frag)).toBeUndefined();
     }
+  });
+
+  it('asks the seek preview\'s from its keyframe too: the click often joins it', () => {
+    expect(seekTail.call(at(3500000, {isPreview: true}), frag)).toBe(3500000);
   });
 });
 
