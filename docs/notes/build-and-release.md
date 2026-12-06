@@ -156,13 +156,13 @@ failed the step, and the release lacked its xpi and `updates.json` until the fai
 itself with `fetch-amo-signed.mjs`'s check, every 30 s, within the same 30 minutes; a
 version AMO never received is uploaded once more. AMO's own answers (a refused upload, a
 failed validation, the approval timeout) still fail the step as before.
-**A version AMO holds says why only on the developer hub** (2026-12-06: 1.3.82.267-269 stayed
+**A version AMO holds says why only on the developer hub** (2026-12-06: 1.3.82.267-270 stayed
 `unreviewed` for a day, while 261-265 had taken 2-6 minutes and 266 25; another unlisted add-on
-reported the same on Mozilla's forum that day). The API's version answer has no reason, so a
-wait that ends pending or rejected logs the version's review notes (AMO's `reviewnotes`
-endpoint): each note's action and date, never its text or author, as the log is public. None
-means no reviewer has acted on it yet; a "Reviewer Reply" or a request for information is the
-owner's to answer on the developer hub.
+reported the same on Mozilla's forum that day). The API's version answer has no reason, and AMO's
+review notes (`/versions/<id>/reviewnotes/`) answer the signing key 401: that API takes only AMO's
+internal (session) authentication (its docs, checked the same day). Mozilla's own words: signing can
+take up to 24 hours, "or longer if your submission is selected for manual review"; a request for
+information reaches the owner by e-mail and on the developer hub.
 
 **Every release is checked to reach Firefox** (2026-09-28, the failsafe). A version tag
 without a release - `release.yml` failed before publishing, or was never started, which no

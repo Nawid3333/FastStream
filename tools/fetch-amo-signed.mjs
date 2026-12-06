@@ -5,7 +5,6 @@
 //   Credentials as in tools/sign-amo.mjs: .amo-credentials.json, or AMO_API_KEY and
 //   AMO_API_SECRET. build_firefox_amo/manifest.json must be ADDON_ID at that version.
 //   --wait keeps asking every 30 s while the version is pending or the network fails, up to that many minutes.
-//   A version still pending or rejected at the end gets its review notes logged (action and date).
 // Prints `state=<state>` for the workflow and exits with:
 //   0  signed   - the xpi is saved in web-ext-artifacts/
 //   3  pending  - uploaded, still awaiting review: try again later
@@ -108,7 +107,6 @@ export async function waitForSigned(check, {
 // The add-on AMO signs: build.mjs's gecko id. The requests name this one, not the file's (CodeQL
 // js/file-access-to-http); the built manifest must say the same.
 export const ADDON_ID = 'thanatus@Nawid';
-const ADDON = `${AMO_API}/addons/addon/${encodeURIComponent(ADDON_ID)}`;
 
 /**
  * Checks that the built add-on is this version of ADDON_ID, and gives AMO's authentication.
@@ -131,57 +129,6 @@ function amoAuth(version) {
   // web-ext sign's own authentication (a short-lived HS256 token per request).
   const jwt = new JwtApiAuth({apiKey, apiSecret});
   return async () => ({Authorization: await jwt.getAuthHeader()});
-}
-
-/**
- * @param {string} version
- * @return {string} The version's API address; the `v` prefix makes AMO look it up by number rather than by id.
- */
-function versionUrl(version) {
-  return `${ADDON}/versions/v${encodeURIComponent(version)}/`;
-}
-
-/**
- * AMO's review notes on a version, as log lines: each one's action and date only. The text and its author stay on
- * the developer hub, as the log is public.
- * @param {Array<{action?: string, action_label?: string, date?: string}>} notes
- * @return {string[]}
- */
-export function describeNotes(notes) {
-  return notes.map((note) => `${(note.date || '?').slice(0, 16).replace('T', ' ')} UTC: ${note.action_label || note.action || 'a note'}`);
-}
-
-/**
- * Logs what AMO's reviewers did with a version that waits or was refused: whether a person looked at it, and asked
- * for something only the developer hub shows.
- * @param {string} version
- * @param {(message: string) => void} [log]
- * @return {Promise<void>}
- */
-export async function logReviewNotes(version, log = console.log) {
-  const auth = amoAuth(version);
-  const detail = await fetch(versionUrl(version), {headers: await auth()});
-  if (detail.status !== 200) {
-    log(`AMO review notes: the version answered HTTP ${detail.status}`);
-    return;
-  }
-  const {id: versionId} = await detail.json();
-  if (!Number.isSafeInteger(versionId)) {
-    log(`AMO review notes: the version has no numeric id (${typeof versionId})`);
-    return;
-  }
-  const response = await fetch(`${ADDON}/versions/${versionId}/reviewnotes/`, {headers: await auth()});
-  if (response.status !== 200) {
-    log(`AMO review notes: HTTP ${response.status}`);
-    return;
-  }
-  const {count, results = []} = await response.json();
-  if (!results.length) {
-    log(`AMO review notes on ${version}: none (no reviewer has acted on it)`);
-    return;
-  }
-  log(`AMO review notes on ${version} (${count ?? results.length}; their text is on the developer hub):`);
-  for (const line of describeNotes(results)) log(`  ${line}`);
 }
 
 /**
@@ -249,9 +196,6 @@ async function main() {
   const state = waitMinutes > 0 ?
     await waitForSigned(() => fetchSigned(version), {deadline: Date.now() + waitMinutes * 60 * 1000}) :
     await fetchSigned(version);
-  if (state === 'pending' || state === 'rejected') {
-    await logReviewNotes(version).catch((error) => console.log(`AMO review notes: ${error.message}`));
-  }
   process.exitCode = EXIT[/** @type {'signed'|'pending'|'missing'|'rejected'|'error'} */ (state)];
 }
 

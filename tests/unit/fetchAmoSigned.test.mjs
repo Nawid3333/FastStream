@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {ADDON_ID, EXIT, describeNotes, isNetworkError, parseArgs, signingState, waitForSigned} from '../../tools/fetch-amo-signed.mjs';
+import {ADDON_ID, EXIT, isNetworkError, parseArgs, signingState, waitForSigned} from '../../tools/fetch-amo-signed.mjs';
 
 // The AMO signing failsafe acts on what signingState answers: a wrong answer never collects a
 // build, or uploads one AMO already has.
@@ -130,24 +130,5 @@ describe('ADDON_ID', () => {
     const ids = [...build.matchAll(/^\s+id: '([^']+)',$/gm)].map((match) => match[1]);
     expect(ids.length).toBeGreaterThanOrEqual(2);
     expect(new Set(ids)).toEqual(new Set([ADDON_ID]));
-  });
-});
-
-describe('describeNotes', () => {
-  it('logs each review note\'s action and date, never its text or author (the log is public)', () => {
-    const notes = [
-      {action: 'reviewer_reply', action_label: 'Reviewer Reply', date: '2026-12-06T10:15:42Z', comments: 'Please send the source',
-        user: {name: 'Jane Example', username: 'jexample'}},
-      {action: 'approve_version', date: '2026-12-07T08:00:00Z'},
-      {},
-    ];
-    const lines = describeNotes(notes);
-    expect(lines).toEqual(['2026-12-06 10:15 UTC: Reviewer Reply', '2026-12-07 08:00 UTC: approve_version', '? UTC: a note']);
-    expect(lines.join('\n')).not.toMatch(/source|Jane|jexample/);
-  });
-
-  it('runs once a wait ends pending or rejected, and its failure never changes the exit code', () => {
-    const source = fs.readFileSync(new URL('../../tools/fetch-amo-signed.mjs', import.meta.url), 'utf8');
-    expect(source).toMatch(/if \(state === 'pending' \|\| state === 'rejected'\) \{\s+await logReviewNotes\(version\)\.catch\(/);
   });
 });
