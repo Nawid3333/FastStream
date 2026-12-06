@@ -1,6 +1,6 @@
 {
   "name": "faststream",
-  "version": "1.3.82.267",
+  "version": "1.3.82.268",
   "description": "Stream videos without buffering. Fix bad video players on the internet.",
   "packageManager": "pnpm@12.27.0",
   "engines": {
