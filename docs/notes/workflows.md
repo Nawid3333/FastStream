@@ -431,13 +431,22 @@
   classic-specs together) from 325 to 306 s; one run's group times vary by more than that
   (338 to 600 s for the same group), so the gain shows only on average. Without
   E2E_SHARD a config runs all its spec files (local `pnpm run verify`). The private
-  browsing suite (one spec file) runs in the first extension group only. A run is 18 jobs
-  at once of the account's 20, so more groups would only queue.
+  browsing suite (one spec file) runs in the first extension group only.
+  **Three groups on Linux too, the GitHub smoke set inside a group** (2026-12-06): the suites
+  had grown into 8-12-minute jobs (run 47696934315: Linux extension 2/2 641 s of tests, the
+  run 12 minutes), and 29 of 112 spec files were missing from the weights, so counted as the
+  median. The weights were refreshed from runs 47692952832 and 47696934315; by them a Windows
+  group is about 400 s (playback) or 470 s (extension). The GitHub build's smoke set spent
+  about 25 s on tests and 1.5-2.5 minutes on setup as a job of its own per platform; it is now
+  a step of the third playback group (also after a failed playback step). Still 12 e2e jobs,
+  16 at once with the others, of the account's 20: two runs at once (a pull request's and
+  main's) queue either way.
   `fail-fast: false`, so one failing group does not cancel the others and their lists of
   retried specs. Per-job artifacts: `e2e-retried-<os>-<suite>-<group>`,
   `e2e-logs-<os>-<suite>-<group>`; `e2e-moz-logs-windows-<suite>-<group>` only from the Windows
   jobs (the ones that set `E2E_MOZ_LOG`). firefox-beta.yml and firefox-stable.yml
-  split the same way (playback, extension; three groups on Windows, two on Linux).
+  split their suites by the same weights (playback, extension; three groups on Windows, two on
+  Linux: they run on a schedule, where fewer jobs matter more than minutes).
 - **e2e setup, faster** (2026-10-06, `.github/actions/e2e-setup`): Linux installs ffmpeg and
   PulseAudio in one apt run without recommended packages (the separate runs took 29 s and
   ~5 s, 105 MB for ffmpeg); Windows takes ffmpeg.exe and ffprobe.exe from the Actions
