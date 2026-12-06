@@ -2839,3 +2839,21 @@ each seek's time fell on a grid of its own: a click into what it had showed -136
 that was -19 ms polled. A trial, main against
 itself, 1 round, 3 Mbit/s with jitter 5000, 150 ms to the first byte, 5 % cut: first frame 9-10 s
 (MP4), 6-7 s (HLS, DASH); seeks 2.4-7.9 s.
+**Dead connections and HTTP/2** (2026-12-06). `--hang H` leaves H % of the media answers silent
+part-way, at the byte `--drop` would cut them (chosen the same way: the same answers for both
+builds, only a run's first ask), their connection open for five minutes: a server or proxy that
+stops sending without closing, which only the loaders' stall timeouts end. With `--drop` too, an
+answer is cut or left silent, never both. `--http2` serves the media over HTTP/2 with TLS
+(`http2.createSecureServer`, HTTP/1.1 still offered): a certificate for the loopback addresses is
+made in memory at each start (`tests/e2e/bench/selfSignedCert.mjs`, valid two days, never
+written to disk), and the e2e Firefox takes it (`acceptInsecureCerts`). The line is shaped per
+answer as before: each stream of the one connection books the shared line as a connection did.
+HTTP/3 is left out: Node (26.14) has no QUIC or HTTP/3 server (`node:quic` is not there), and
+one from a package would be a new dependency for a measurement only.
+What HTTP/2 changes, main against itself, 4 rounds, 6 Mbit/s, 100 ms to the first byte (A/A
+runs; within each every row "same" but one, a chance in an A/A run: DASH modules ready +23 ms,
+p 0.029, over HTTP/1.1. Medians, HTTP/1.1 -> HTTP/2): first frame MP4 1041 -> 1019 ms,
+HLS 1739 -> 1752 ms, DASH 3206 -> 3201 ms; the seek to 80 s playing past it 1575 -> 1596 ms; a
+click far past what it has 2589 -> 2628 ms (MP4), 1759 -> 1738 ms (HLS); wake-ups and DOM changes
+the same. Nothing to change in the player: its loaders ask the same way on both, and the one
+connection's streams share the line as six connections did.
