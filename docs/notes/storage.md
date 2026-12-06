@@ -311,6 +311,15 @@ each): reads are not the bottleneck at one piece per 4 s of video; the writes we
   between private and normal windows. The count is the sizes of the Blobs held, an estimate,
   not resident memory; MSE SourceBuffers (Firefox caps them at 150 MiB video / 20 MiB audio each,
   and the players keep only 20-40 s there) are not counted.
+- **The budget against what Firefox shows** (#900, 2026-12-06: "the settings say 4 GB, Firefox uses more").
+  Measured on 1.3.82.269 (verify-faststream's `ram-after-page` recipe with a reading and about:memory's
+  "Minimize memory usage" while the video is open; headless Firefox 161, RAM, then disk, an HLS page,
+  3.6 GB downloaded into RAM at the local server's ~150 MB/s): the page's process 4.28 GB right after,
+  4.06 GB 30 s later, 3.97 GB after the minimize with 3.72 GB in the player's RAM; Firefox in all 5.55,
+  4.89, then 4.55 GB (0.95 GB before the page opened). So the player costs ~250 MB beyond what the
+  budget counts; the 1.3 GB more right after the fill is garbage of that fast download, collected later.
+  A budget of 4 GB is a Firefox of 4.5-5 GB with the video open, more with other tabs. Closed: 0.69 GB
+  from +60 s, with keep 20 s and 1 h alike (the handed-over 500 MB, below, held until then).
 - **Too much for the computer** (issue #798, 2026-11-21: an 8 GB laptop froze with the budget at
   20 GB, and nothing on the page said that was too much). Since 2026-11-27 nothing can be picked
   above 4 GB, and the question below is gone (the owner: "no RAM question"). Until then, with no
@@ -665,7 +674,7 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
 
 - **The hand-off.** At the player's `beforeunload`, before `destroy()`, the client sends its finished
   video files to the background (`BUFFER_STASH`, `FastStreamClient.handOffBuffer` ->
-  `DownloadManager.handOff`): RAM ones as their Blobs, disk ones as their OPFS file names plus the
+  `BufferHandOff.handOff`): RAM ones as their Blobs, disk ones as their OPFS file names plus the
   session directory. Plain records only (no `DownloadEntry`, no functions); no playlist or
   manifest (text: they carry the old signatures, a live one moves on), no key (raw), nothing in
   the Cache API or IndexedDB. Measured: 256 MB of Blobs sent in 1 ms and intact after the sender's
@@ -689,12 +698,12 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
   - page reloaded: the reloaded player held its 2668 MB and the main process 5.3 GB beside it for
     as long as the video was open (Firefox 4.3 -> 5.8 GB; "Minimize memory usage" kept it). The
     RAM budget, which counts what the player holds, never saw it.
-  So a player hands over at most `DownloadManager.HandOffRamBytes` (500 MB) of its RAM, init
+  So a player hands over at most `BufferHandOff.HandOffRamBytes` (500 MB) of its RAM, init
   segments first, then the levels playing from the playhead on, nearest first, then behind it, then
   the levels left the same way (`HandOffOrder.mjs`; a file still under the link before a new one is
   matched without the signature), and all of its disk files (they cost no RAM). What is left out is downloaded again. The player
   that takes it back copies each RAM file into its own page once it knows the buffer is its video's
-  (`DownloadManager.ownAdopted` -> `FSBlob.ownBlob`, one at a time, the playhead's first; one on
+  (`BufferHandOff.ownAdopted` -> `FSBlob.ownBlob`, one at a time, the playhead's first; one on
   its way to the disk waits for that write, and is copied if the write failed). Measured the same way after the change: 500 MB taken
   back, the main process 1470 MB at +5 s and 525 MB from +60 s on; Firefox 3.7 GB with the whole
   video downloaded again. The owner's choice (2026-12-05) over handing everything over and copying
@@ -759,18 +768,18 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
   shipped release's source; it installs an unsigned add-on for good), 1.3.82.233 on the release build.
   A pitfall of such checks: after an install, WebdriverIO's `newWindow` answered with the welcome tab's
   handle, and the check closed the welcome tab while the video played on; find the tab by its address.
-- **A moved file whose part was let go of** is deleted (`adoptOne`), but not when the same part was downloaded
+- **A moved file whose part was let go of** is deleted (`BufferHandOff.adoptOne`), but not when the same part was downloaded
   again meanwhile: that download is saved under the same key, and deleting it lost it (an area review, 2026-11-21).
   "Its data under the key" is `entry.blobId ?? key` (`keepsDataUnder`): a download moved on to a new link keeps its
   data under the old key.
-- **Taking it back.** `FastStreamClient.takeBackBuffer` runs in `setSourceInternal` after the reset
+- **Taking it back.** `takeBackBuffer` (`BufferHandOff.mjs`) runs in `setSourceInternal` after the reset
   and before the player is built. The answer is `structuredClone`d into the player's realm first:
   its Blobs were not `instanceof Blob` there, and none was taken (measured). RAM Blobs go into the
   player's FSBlob as deferred saves (in its RAM budget); disk files are moved into its own session
   (`FileSystemFileHandle.move` on the main thread: 4 ms for 1 MB in Firefox 159), 8 at a time,
   then the old directory is deleted. Each disk file is a finished download from the start, its
   data read once its file is moved: in its turn, or at once when the player reads it first
-  (`DownloadManager.adoptOne`). The player asks for where it starts or resumes before those files'
+  (`BufferHandOff.adoptOne`). The player asks for where it starts or resumes before those files'
   turn, and they were downloaded again (`reload-keeps-buffer.e2e`, twice in the week to
   2026-11-02, #620); one that cannot be moved is dropped as lost data and downloaded then.
 - **A new signed link** (vidmoly: `?t=&s=` new at every load): `LinkSignature.linkChange` names
@@ -798,7 +807,7 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
     in the same page): out of the stash meanwhile, its disk files left where they are (the check
     reads one there, `OPFSManager.readSessionFile`), and the player says whose it is
     (BUFFER_LENT, `endLend`). Its video's: the player has it for good, its files are moved then
-    (`confirmLent`). Another's: back under its own key for the rest of its time (a newer one of
+    (`BufferHandOff.confirmLent`). Another's: back under its own key for the rest of its time (a newer one of
     that video there meanwhile wins), so the first language's buffer is still there when the user
     goes back to it. A player that never says: back after `LendMs` (60 s); a player whose check
     compares nothing (no part asked for, its twin unreadable) gives up before that (`LentCheckMs`,
@@ -809,7 +818,7 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
     ranges.
   - Beyond the query, and for every lent one (its query alone changed too: on another hoster page
     a query may name another video, `?id=`), nothing of it is used until one part downloaded anew
-    is the same, byte for byte (`DownloadManager.checkAdopted`): the parts asked for meanwhile
+    is the same, byte for byte (`BufferHandOff.checkAdopted`): the parts asked for meanwhile
     download anew, and the first one done decides. Other bytes: another video's, none of it used,
     nothing of it goes on in this player's own hand-off. A check ended before its word (a new
     source, a new link) leaves none of it behind. The notice of a buffer taken back waits for that
@@ -829,7 +838,7 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
     links change differently from its master's.
 - **Downloading the video again** (the owner, 2026-11-22): a reload to mend a load that went wrong
   keeps what it downloaded, broken parts too. A buffer taken back says so for 15 s, with its size
-  (`DownloadManager.adopt` counts the bytes of RAM and disk); its button, or the more menu's
+  (`BufferHandOff.adopt` counts the bytes of RAM and disk); its button, or the more menu's
   (`redownload`, any stream from the network), runs `FastStreamClient.downloadAgain`: the same
   source again at the current second, quality and audio track kept, playing if it played, without
   `keepStorage`, so the reset deletes everything downloaded, in RAM and on the disk.
@@ -889,7 +898,7 @@ holds the segments until all four report (a burst before a tab's probe went unse
 - **`OPFSManager.setFile`** - The Blob itself goes to the worker, which reads it in its turn: a
   Blob crosses to a worker without a copy. Read on the main thread first, every fragment a memory
   budget spilled at once sat in RAM twice before the first was written.
-- **`DownloadManager.adopt`** - One file under two issues of the link (a FreshLink renewal
+- **`BufferHandOff.adopt`** - One file under two issues of the link (a FreshLink renewal
   downloaded it again) is taken once, the twin left out: both were otherwise handed on at every
   later reload.
 - **`DownloadManager.onDownloaderFinished`** - A speed-test round counts each downloader once,

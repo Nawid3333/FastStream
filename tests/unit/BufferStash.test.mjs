@@ -90,7 +90,7 @@ describe('BufferStash', () => {
 });
 
 // The hoster's frame or the stream's link came anew in another form: its own key finds nothing, and the tab's page
-// does. Under another link it is only lent: the taker checks the data (DownloadManager.adopt) and says whose it is.
+// does. Under another link it is only lent: the taker checks the data (BufferHandOff.adopt) and says whose it is.
 describe('BufferStash.lendNear', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());

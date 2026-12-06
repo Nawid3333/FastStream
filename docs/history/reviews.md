@@ -1795,3 +1795,15 @@ Their findings, checked against the code:
   Shift+click on the player's settings button did nothing in a framed player for the same reason).
 - The comparison: both took 5-6 minutes; DeepSeek thought 335 KB, GLM 96 KB; each found two real problems and made
   one wrong claim; GLM also said what it checked and found sound.
+
+## Claude API review of the buffer hand-off move (2026-12-06)
+
+The player's hand-off and take-back moved out of `DownloadManager` and `FastStreamClient` into `BufferHandOff.mjs`
+(no behaviour change). The review compared each moved method with its original: no difference in what runs or when
+(host getters read where the fields were read, `stored()`'s early return, `clearStorage`'s new order unobservable as
+nothing is adopted when the check ends, `this` in the closures, `confirmLent` looked up in the callback as before).
+- **Rejected:** "`clientTaking` in `FastStreamClient.test.mjs` replaces the whole `bufferHandOff` and breaks a real
+  manager's `stored`/`clearStorage`": that file mocks `DownloadManager` as an empty class, so there is no real manager.
+- **Checked, nothing found:** callers of the removed members (`adopt`, `handOff`, `confirmLent`, `looseIdentifier`,
+  `adopted`, `adoptCheck`, `storageGeneration`, the two statics, `takeBackBuffer`): none left in `chrome/`, `tests/`,
+  `tools/`, `.claude/` or `docs/`.

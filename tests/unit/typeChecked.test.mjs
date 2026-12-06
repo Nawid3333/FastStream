@@ -86,6 +86,7 @@ const CHECKED = [
   'chrome/player/modules/remux/mp4-writer.mjs',
   'chrome/player/modules/remux/remuxer.mjs',
   'chrome/player/network/BufferAhead.mjs',
+  'chrome/player/network/BufferHandOff.mjs',
   'chrome/player/network/DownloadEntry.mjs',
   'chrome/player/network/DownloadManager.mjs',
   'chrome/player/network/DownloadScheduler.mjs',

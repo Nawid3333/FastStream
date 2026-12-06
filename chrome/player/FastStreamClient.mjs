@@ -41,7 +41,7 @@ import {PlayerPeers} from './network/PlayerPeers.mjs';
 import {PageFetch} from './network/PageFetch.mjs';
 import {StreamQuery} from './network/StreamQuery.mjs';
 import {aheadOfPlayhead} from './network/BufferAhead.mjs';
-import {handOffOrder} from './network/HandOffOrder.mjs';
+import {handOffBuffer, takeBackBuffer} from './network/BufferHandOff.mjs';
 import {DownloadScheduler} from './network/DownloadScheduler.mjs';
 import {SILENT_MAX_PLAYBACK_RATE} from './options/KeybindUtils.mjs';
 import {BufferKeepDefault, bufferKeepSeconds} from './options/BufferKeep.mjs';
@@ -1052,7 +1052,7 @@ export class FastStreamClient extends EventEmitter {
 
       this.storageAvailable = await EnvUtils.getAvailableStorage();
       // What an earlier player of this video on this page downloaded (handOffBuffer), before anything is asked for.
-      await this.takeBackBuffer(source);
+      await takeBackBuffer(this, source);
 
       const options = {};
       built = await this.playerLoader.createPlayer(source.mode, this, options);
@@ -1724,83 +1724,7 @@ export class FastStreamClient extends EventEmitter {
    * (BufferStash): a reload keeps what was downloaded.
    */
   handOffBuffer() {
-    const source = this.source;
-    // For the page takeBackBuffer was told (bufferPage): no page, no hand-off. Kept for no time ("Off"): none
-    // either, and the reset deletes the files at once.
-    if (!source || !this.bufferPage || source.identifier !== this.bufferPage.identifier || !this.downloadManager ||
-        this.options.bufferKeep === 0) {
-      return;
-    }
-    const manager = this.downloadManager;
-    const {session, entries} = manager.handOff({
-      ramOrder: handOffOrder(this.fragmentsStore, this.state.currentTime,
-          [this.getCurrentVideoLevelID(), this.getCurrentAudioLevelID()], (context) => manager.looseIdentifier(context, false)),
-    });
-    if (entries.length === 0) {
-      return;
-    }
-    // At once: the page is going. Sent in 1 ms (256 MB), but Firefox keeps the Blobs' bytes in its main process until
-    // the next player copies them (DownloadManager.handOff).
-    chrome.runtime.sendMessage({type: MessageTypes.BUFFER_STASH, page: this.bufferPage.page,
-      near: this.bufferPage.near, identifier: source.identifier, url: source.url, session, entries})
-        .catch((e) => console.warn('Could not hand the buffer over', e));
-    // Its disk files are the stash's now: this player's reset must not delete them.
-    this.downloadManager.keepStorageOnce();
-  }
-
-  /**
-   * Takes back the buffer an earlier player of this video on this page handed over (handOffBuffer).
-   * @param {VideoSource} source
-   * @return {Promise<void>}
-   */
-  async takeBackBuffer(source) {
-    this.bufferPage = null;
-    if (!EnvUtils.isExtension() || source.loadedFromArchive || !/^https?:/i.test(source.url)) {
-      return;
-    }
-    /** @type {*} */
-    let answer = null;
-    try {
-      answer = await chrome.runtime.sendMessage({type: MessageTypes.BUFFER_TAKE, identifier: source.identifier,
-        url: source.url});
-    } catch (e) {
-      console.warn('Could not ask for a handed-over buffer', e);
-      return;
-    }
-    if (this.source !== source) {
-      return;
-    }
-    // The page this player is on, which its own hand-off names (handOffBuffer).
-    this.bufferPage = typeof answer?.page === 'string' ?
-      {page: answer.page, near: typeof answer.near === 'string' ? answer.near : '', identifier: source.identifier} : null;
-    if (!Array.isArray(answer?.handOff?.entries) || answer.handOff.entries.length === 0) {
-      return;
-    }
-    // Into this realm: Blobs from another realm are not `instanceof Blob` here; their data is shared, not copied.
-    const handOff = structuredClone(answer.handOff);
-    // The RAM's at once; the disk's while the player starts.
-    // Under another link than its own (another host, a token in the path), its data is checked before it plays; one
-    // found by the tab's page alone is lent, and told the check's verdict.
-    const lent = typeof answer.lent === 'number' ? answer.lent : null;
-    const {taken, bytes, onDisk, checked, check} = this.downloadManager.adopt(handOff, source.url, {lent: lent !== null});
-    /** @type {{taken: number, of: number, checked?: boolean}} */
-    const record = this.bufferTakenBack = {taken, of: handOff.entries.length};
-    checked.then(async (same) => {
-      if (lent !== null) {
-        // Another source meanwhile: the stash has it back.
-        same = same && this.source === source;
-        const kept = await chrome.runtime.sendMessage({type: MessageTypes.BUFFER_LENT, lent, same}).catch(() => false);
-        same = this.downloadManager.confirmLent(check, same && kept === true);
-      }
-      record.checked = same;
-      if (!same || !(bytes > 0) || this.source !== source) return;
-      // A reload to mend a load that went wrong keeps what it downloaded: one click starts over without it.
-      this.interfaceController.showBufferKept(bytes, () => this.source === source && this.downloadAgain());
-    }).catch((e) => console.warn('Could not check a handed-over buffer', e));
-    onDisk.then((fromDisk) => {
-      record.taken += fromDisk;
-      console.log(`Took back ${record.taken} of the ${record.of} downloads a player of this video had`);
-    }).catch((e) => console.warn('Could not take back the handed-over files on the disk', e));
+    handOffBuffer(this);
   }
 
   /**
