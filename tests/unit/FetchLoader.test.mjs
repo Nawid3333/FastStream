@@ -503,6 +503,62 @@ describe('FetchLoader', () => {
     expect(new Uint8Array(response.data)).toEqual(new Uint8Array([1, 2, 3]));
   });
 
+  it('waits firstByteTimeout for an answer\'s body to start, and timeout between its pieces', async () => {
+    // A server slow to begin (12 s to its first byte, as some do) against one that stops part-way.
+    const times = [];
+    vi.stubGlobal('fetch', vi.fn((url, init) => {
+      times.push(Date.now());
+      if (times.length === 1) {
+        return new Promise((resolve) => self.setTimeout(() => resolve(new Response(new Uint8Array([1, 2, 3]).buffer, {status: 200})), 12000));
+      }
+      return Promise.resolve(new Response(new Uint8Array([9]).buffer, {status: 200}));
+    }));
+    const slow = new FetchLoader();
+    const recorder = makeCallbackRecorder();
+    slow.addCallbacks(recorder);
+    slow.load(makeRequest(), makeConfig({timeout: 10000, firstByteTimeout: 30000, maxRetry: 6}));
+    await vi.runAllTimersAsync();
+    expect(times).toHaveLength(1);
+    expect(new Uint8Array(recorder.calls.find((c) => c.type === 'onSuccess').args[0].data)).toEqual(new Uint8Array([1, 2, 3]));
+
+    // One piece, then nothing.
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1]));
+      },
+    }), {status: 200}))));
+    const stopped = new FetchLoader();
+    const stoppedRecorder = makeCallbackRecorder();
+    stopped.addCallbacks(stoppedRecorder);
+    stopped.load(makeRequest(), makeConfig({timeout: 10000, firstByteTimeout: 30000, maxRetry: 0}));
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(stoppedRecorder.calls).toEqual([]);
+    await vi.advanceTimersByTimeAsync(2);
+    expect(stoppedRecorder.calls.map((c) => c.type)).toEqual(['onTimeout']);
+    expect(stopped.stats.error.text).toBe('No data for 10 s');
+  });
+
+  it('waits firstByteTimeout for the first byte, else timeout, and names the wait that ran out', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    const loader = new FetchLoader();
+    const recorder = makeCallbackRecorder();
+    loader.addCallbacks(recorder);
+    loader.load(makeRequest(), makeConfig({timeout: 200, firstByteTimeout: 3000, maxRetry: 0}));
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(recorder.calls).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(loader.stats.error).toEqual({code: 0, text: 'No data for 3 s'});
+
+    const plain = new FetchLoader();
+    const plainRecorder = makeCallbackRecorder();
+    plain.addCallbacks(plainRecorder);
+    plain.load(makeRequest(), makeConfig({timeout: 200, maxRetry: 0}));
+    await vi.advanceTimersByTimeAsync(199);
+    expect(plainRecorder.calls).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(plain.stats.error).toEqual({code: 0, text: 'No data for 0.2 s'});
+  });
+
   it('gives up with onTimeout once retry.maxRetry/2 stall-retries are exhausted', async () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
 

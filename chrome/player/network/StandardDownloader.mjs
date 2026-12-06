@@ -1,7 +1,7 @@
 // @ts-check
 import {DownloadStatus} from '../enums/DownloadStatus.mjs';
 import {SpeedTracker} from './SpeedTracker.mjs';
-import {FetchLoader, STALL_TIMEOUT_MS} from './FetchLoader.mjs';
+import {FIRST_BYTE_TIMEOUT_MS, FetchLoader, STALL_TIMEOUT_MS} from './FetchLoader.mjs';
 
 export const PLAYBACK_PRIORITY = 1000;
 
@@ -90,6 +90,7 @@ export class StandardDownloader {
 
     const defaultConfig = {
       timeout: STALL_TIMEOUT_MS,
+      firstByteTimeout: FIRST_BYTE_TIMEOUT_MS,
       maxRetry: 6,
       retryDelay: 1000,
       maxRetryDelay: 64000,

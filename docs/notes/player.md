@@ -614,12 +614,24 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   read, except for the remuxer: it reads the store's own Blobs as it writes, after reading them
   all, and a fragment freed before that reads nothing. Those stay pinned until the save ends.
 - **`HLSLoader`** - hls.js's `timeout` is the longest a whole load may take (120 s for a segment),
-  FetchLoader's how long nothing may come; it is capped at `STALL_TIMEOUT_MS`, else a dead
+  FetchLoader's how long nothing may come; it is capped at `STALL_TIMEOUT_MS` (below), else a dead
   connection held playback for two minutes. A stored segment answers a request only for its own
   place (`isSamePlace`): a live stream that starts its numbering again gives a new segment a
   stored one's number, and only when both its address without the query (a rotating token) and
   its place (start, duration) differ is it another. hls.js's playlist loader passes no `onAbort`,
   so a failed playlist is reported as an error, which hls.js retries.
+- **A body that stops is tried again after 10 s; an answer may take 30 s to start**
+  (`STALL_TIMEOUT_MS`, `FIRST_BYTE_TIMEOUT_MS`, 2026-12-06). A connection that goes silent
+  part-way (a server or proxy that stops sending without closing) held playback for the whole
+  stall timeout, 30 s. Measured with `tools/bench-ab.mjs --hang 40` (40 % of the media answers
+  silent part-way, the same for both builds), 5 rounds, 6 Mbit/s, 100 ms, `--stall-ms 20000`:
+  MP4 stalled 10235 -> 2597 ms and played 9.8 -> 17.3 s of its 20 s; HLS 2972 -> 63 ms, 17.1 ->
+  20 s; HLS's seeks far into the video 32210 -> 12211 ms (all p 0.008, 5 of 5 rounds); first
+  frames and the clean seeks the same. 10 s for the first byte too (the first form) never played
+  from a server that takes 10 s to begin (`--ttfb 10000`: every attempt timed out; main 11.0 s), so
+  the wait for an answer's first body byte stays 30 s (`firstByteTimeout`; with it 11.2 s, 2
+  rounds). A 6 s first byte (`--ttfb 6000`, 4 rounds, the 10 s form) timed nothing out: every row
+  the same. DASH segments keep their 10 s for both (`DashLoader`, as before).
 - **`DashLoader`** - The loader dash.js extends has `resetInitialSettings`: HTTPLoader calls it
   when a decode error resets the MediaSource, and without it the reset threw and the stream never
   recovered. A segment it downloads itself gets the download manager's retries (dash.js retries
