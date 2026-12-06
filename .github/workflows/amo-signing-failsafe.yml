@@ -446,16 +446,27 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TITLE: 'Release failsafe failed'
+          TAG: ${{ steps.release.outputs.tag }}
+          SIGN_STATE: ${{ steps.sign.outputs.state }}
         run: |
           set -euo pipefail
+          # The issue is public: a version Mozilla has not signed yet is said to be that, not a
+          # broken FastStream.
+          why=''
+          if [ "${SIGN_STATE:-}" = pending ] && [ -n "${TAG:-}" ]; then
+            why="$TAG: AMO says pending, Mozilla has not signed it yet. Firefox stays on the last signed version until then."
+          fi
           # When the issues cannot be read, a second issue is better than none.
           number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number,title \
             --jq '[.[] | select(.title == env.TITLE)][0].number // empty') || number=''
           if [ -n "$number" ]; then
             printf 'Failed again: %s\n' "$RUN_URL" > "$RUNNER_TEMP/comment.md"
+            if [ -n "$why" ]; then printf '\n%s\n' "$why" >> "$RUNNER_TEMP/comment.md"; fi
             gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
             exit 0
           fi
-          printf 'amo-signing-failsafe.yml (Release failsafe) failed: %s\n\nThe run log names the failed command. Until it runs cleanly, a release that did not publish or sign, or a broken update path, may go unnoticed. Close this issue once it is fixed; a later failure opens a new one.\n' \
-            "$RUN_URL" > "$RUNNER_TEMP/body.md"
+          printf 'amo-signing-failsafe.yml (Release failsafe) failed: %s\n\n' "$RUN_URL" > "$RUNNER_TEMP/body.md"
+          if [ -n "$why" ]; then printf '%s\n\n' "$why" >> "$RUNNER_TEMP/body.md"; fi
+          printf 'The run log names the failed command. Until it runs cleanly, a release that did not publish or sign, or a broken update path, may go unnoticed. Close this issue once it is fixed; a later failure opens a new one.\n' \
+            >> "$RUNNER_TEMP/body.md"
           gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"

@@ -255,5 +255,23 @@ fresh
 check 'the step passes' report '[{"number": 3, "title": "Other"}, {"number": 12, "title": "Release failsafe failed"}]'
 check 'comments on it' contains "$LOG" 'issue comment 12 --repo me/fs'
 check 'opens no second one' lacks "$LOG" 'issue create'
+check 'names no AMO state it was not given' lacks "$RUNNER_TEMP/comment.md" 'AMO says'
+
+echo 'the failsafe failed again as AMO has not signed the latest release yet'
+fresh
+export TAG=v1.3.82.269 SIGN_STATE=pending
+check 'the step passes' report '[{"number": 12, "title": "Release failsafe failed"}]'
+check 'comments on its issue' contains "$LOG" 'issue comment 12 --repo me/fs'
+check 'the comment says Mozilla has not signed it yet' \
+  contains "$RUNNER_TEMP/comment.md" 'v1.3.82.269: AMO says pending, Mozilla has not signed it yet.'
+
+echo 'the failsafe failed while AMO has not signed the latest release yet, no issue open'
+fresh
+check 'the step passes' report '[]'
+check 'opens "Release failsafe failed"' contains "$LOG" 'issue create --repo me/fs --title Release failsafe failed'
+check 'its text says Mozilla has not signed it yet' \
+  contains "$RUNNER_TEMP/body.md" 'v1.3.82.269: AMO says pending, Mozilla has not signed it yet.'
+check 'and still how to read the run' contains "$RUNNER_TEMP/body.md" 'The run log names the failed command.'
+unset TAG SIGN_STATE
 
 finish
