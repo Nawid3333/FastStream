@@ -111,7 +111,7 @@ async function main() {
     deadline: Date.now() + APPROVAL_TIMEOUT,
   });
 
-  // Not signed fails the step (continue-on-error); amo-signing-failsafe.yml completes the release.
+  // Not signed fails; amo-signing-failsafe.yml, which runs this, then asks AMO whether the version waits for review.
   if (!result.signed) {
     console.error(result.state === 'not downloaded' ?
         `\nSigning failed: web-ext finished without downloading a signed xpi of ${version}.` :

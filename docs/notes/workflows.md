@@ -112,12 +112,13 @@
   a fake `gh` in WSL, 47 cases, each of eight mutations caught, and a GLM review before they
   went in. Not covered: a push GitHub never delivers.
 - **`release.yml`** checks the tag against `package.json` and `chrome/manifest.json` before
-  building, and runs lint + unit tests (a hand-cut tag reaches it without CI). Only
+  building, and runs lint + unit tests (a hand-cut tag reaches it without CI). Since
+  2026-12-06 it does not sign: it publishes at once, without the AMO keys, and the failsafe
+  signs (see "Signing follows publishing" in build-and-release.md). Only
   lowercase `v` tags: the 106 capital-`V` tags in the repository are upstream's, copied at
   the fork. Run again for a tag that has a release, it replaces the files. Its last step,
   whatever happened, starts the failsafe. Since 2026-11-13 it also refuses a tag whose
-  commit is not on `main` ("Check the tag is on main", before the install, the build and the
-  signing; `tests/workflows/release-provenance.test.sh`): `auto-release.yml` pushes `main` and
+  commit is not on `main` ("Check the tag is on main", before the install and the build; `tests/workflows/release-provenance.test.sh`): `auto-release.yml` pushes `main` and
   the tag together and `tools/cut-release.mjs` runs on `main`, so only a tag cut on a branch
   by mistake stops there. The check is in the tag's own copy of the file, so it guards
   against mistakes only; the failsafe below runs `main`'s copy, and a tag ruleset (only the
@@ -128,8 +129,9 @@
   was needed). A release run again keeps its text (`gh release upload`).
   `releaseInstallNotes.test.mjs` pins the flag and the file's points, the Firefox floor read
   from `build.mjs`.
-- **`amo-signing-failsafe.yml`** ("Release failsafe"; after every release run, and every
-  3 h): completes a release whose AMO signing did not finish, re-runs one that did not
+- **`amo-signing-failsafe.yml`** ("Release failsafe"; after every release run, and once a
+  day): signs each release (since 2026-12-06; before, it completed one whose signing in
+  `release.yml` did not finish), re-runs one that did not
   publish, checks the update path; see "AMO signing no longer depends on a timer" and
   "Every release is checked to reach Firefox" above. Since 2026-11-13: a newest tag not on
   `main` is not started again (a warning), and a latest release whose tag is not on `main`

@@ -94,7 +94,7 @@ red push is never released), then bumps just the trailing build number
 the remote, since a reverted release takes the version back and leaves its tag), commits
 `chore: release <version>`, tags it, and pushes both in one `git push --atomic` (a
 refused push leaves neither, never a release commit without its tag), then explicitly runs `gh workflow run
-release.yml --ref v<version>` to do the actual build/sign/publish.
+release.yml --ref v<version>` to build and publish it (AMO signing follows in the failsafe, below).
 That last step has to be explicit: the tag push is authenticated with the
 default `GITHUB_TOKEN`, and GitHub deliberately does not let a
 `GITHUB_TOKEN`-authenticated push fire other workflows' `push` triggers
@@ -115,8 +115,11 @@ artifact) and the latest release's `firefox-github-*.zip` and signed xpi, unzips
 runs `diff -rq`: the github zip against its zip, the AMO build against the xpi minus
 `META-INF/` (Mozilla's signature; otherwise the xpi is that build, checked on 1.3.82.52).
 Until #164 (2026-10-03) only the github zip was compared, so a change to the AMO build
-alone (its `update_url`) released nothing. A release still waiting for its xpi cannot be
-compared, so a push then releases. Identical means the push touched only tools, tests,
+alone (its `update_url`) released nothing. While the latest release still waits for its xpi
+(every release does for a few minutes since signing follows publishing, and AMO held some for a
+day in 2026-12) the github zips are compared, and `build.mjs`, which alone makes the AMO build's
+manifest, must be unchanged since that tag; until 2026-12-06 such a push released, and merging a
+tools-only PR cut 1.3.82.270. Identical means the push touched only tools, tests,
 workflows, docs or dev dependencies, and the release would differ from the
 last one only in its version number (v1.3.82.33 after PR #21 was exactly
 that), so it stops with a notice and nothing is released. Any doubt - no
@@ -133,23 +136,36 @@ the next build number. Run it by hand right before the push you want that
 version on; auto-release's next build-number bump continues from whatever
 version that leaves in `package.json`.
 
-**AMO signing no longer depends on a timer.** AMO has no webhook for "signed" (its API
+**Signing follows publishing** (2026-12-06). `release.yml` publishes the github zip and
+`native-host.sha256` without waiting for AMO, then starts **`amo-signing-failsafe.yml`**
+("Release failsafe"), which uploads the version to AMO, waits for the signature and attaches
+the xpi and `updates.json`. Until then `release.yml` signed before publishing and waited up
+to 30 minutes for it; when AMO held 1.3.82.267-271 for a day, each release sat in that wait,
+and the next push's release waited behind it. Firefox's update check reads the latest
+release's `updates.json`, so until the failsafe attaches it, Firefox finds no update and
+stays on the version it has, as it did after a failed signing before. Only the failsafe
+holds the AMO keys now (the `release` environment); `release.yml` has none.
+
+**AMO signing does not depend on a timer.** AMO has no webhook for "signed" (its API
 documents none), so `tools/sign-amo.mjs` uploads and polls, waiting up to 30 minutes
-(`approvalTimeout`). Measured over 30 releases: 2-6 minutes, once 15. When the wait runs
-out, the release is published without the xpi and `updates.json` (the sign step is
-`continue-on-error`), and **`amo-signing-failsafe.yml`** ("Release failsafe") completes it:
-`release.yml` starts it after every run, and a schedule once a day as well (every 3 hours until
-2026-12-06, when AMO held four versions for a day and each run waited 40 minutes). It checks the
-latest release and, if incomplete, builds that tag and asks AMO for the version
-(`tools/fetch-amo-signed.mjs --wait 40`, the daily run `--wait 0`; no upload; the tools are main's, the build the
-tag's): signed -> download (byte-identical to web-ext's
-file, checked on 1.3.82.27; the regenerated `updates.json` matched the published one
-exactly) and attach both; pending -> next run; missing (never uploaded) -> sign now;
-rejected, or still incomplete after 24 h -> one issue, closed when the
-release is complete. Re-running `web-ext sign` cannot do this: AMO refuses a second upload
-of a version. v1.3.79.0 and v1.3.82.2, the two releases without an xpi, are both `public`
-on AMO - the failsafe would have collected them. `release.yml`'s `timeout-minutes: 45`
-covers the 30-minute wait. **A network error does not end the wait** (2026-09-28):
+(`approvalTimeout`). Measured over 30 releases: 2-6 minutes, once 15. The failsafe runs
+after every release run, and a schedule once a day as well (every 3 hours until 2026-12-06,
+when AMO held four versions for a day and each run waited 40 minutes). It checks the latest
+release and, if incomplete, builds that tag and asks AMO for the version
+(`tools/fetch-amo-signed.mjs --wait 40`, the daily run `--wait 0`; no upload; the tools are
+main's, the build the tag's): signed -> download (byte-identical to web-ext's file, checked
+on 1.3.82.27; the regenerated `updates.json` matched the published one exactly) and attach
+both; pending -> next run; missing (a new release, or an upload that failed) -> upload it with
+`sign-amo.mjs`, and when that ends unsigned ask AMO again with the same wait (pending -> next
+run, still missing -> error), so a release gets up to 70 minutes, as when `release.yml` waited
+30 and the failsafe 40 (a review of the first version of this change caught it giving 30); rejected, or still incomplete after 24 h -> one issue, closed when the
+release is complete. Re-running `web-ext sign` would not do: AMO refuses a second upload
+of a version. v1.3.79.0 and v1.3.82.2, the two releases without an xpi then, are both `public`
+on AMO - the failsafe would have collected them. A run `release.yml` starts after it published
+(`-f newer_release=true`) cancels one still waiting for an older release (Firefox skips that
+one once the newer one is signed); any other run waits its turn, since after a `release.yml`
+run that failed before publishing the run waiting may be the latest release's
+(`tests/workflows/release-start-failsafe.test.sh`). **A network error does not end the wait** (2026-09-28):
 v1.3.82.37 passed validation, then one `fetch failed` while web-ext polled for approval
 failed the step, and the release lacked its xpi and `updates.json` until the failsafe
 (run by hand) collected them 10 minutes later. `sign-amo.mjs` now goes on asking AMO

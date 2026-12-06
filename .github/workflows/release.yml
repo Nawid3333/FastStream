@@ -16,16 +16,13 @@ name: Release
 # on), copied when it was forked. Run again for a tag that already has a release, it
 # replaces that release's files instead of failing.
 #
-# AMO signing happens once per release, right here (the old publish-amo.yml,
-# which signed on every merge to main, was removed).
-#
-# continue-on-error on the sign step: AMO taking longer than the 30-minute wait,
-# or a credential problem, fails it independently of everything else in the
-# release, and should not hold back the zip. tools/sign-amo.mjs already waits
-# out a network error. Whatever the outcome, the last step starts
-# amo-signing-failsafe.yml, which attaches the xpi and updates.json once AMO
-# has signed, re-runs a release that failed before publishing, checks the
-# update path Firefox uses, and opens an issue when any of that needs a person.
+# AMO signing is not done here (since 2026-12-06): this publishes the release at once, then
+# starts amo-signing-failsafe.yml, which uploads the version to AMO, waits for Mozilla's
+# signature, and attaches the xpi and updates.json. Until then this run waited up to 30
+# minutes for AMO before publishing anything, and when AMO held versions for a day each
+# release sat behind that wait. Whatever the outcome, the last step starts the failsafe,
+# which also re-runs a release that failed before publishing, checks the update path
+# Firefox uses, and opens an issue when any of that needs a person.
 #
 # Self-hosted auto-update: the AMO build's manifest points
 # browser_specific_settings.gecko.update_url at
@@ -33,8 +30,9 @@ name: Release
 # resolves to whatever the newest Release publishes under that filename. So
 # "Check for Updates" in about:addons (and Firefox's own periodic check)
 # works without a store listing, as long as every release re-publishes an
-# updates.json alongside the xpi it describes -- tools/gen-update-manifest.mjs
-# does that from the just-signed xpi, only when signing succeeded.
+# updates.json alongside the xpi it describes -- the failsafe makes it with
+# tools/gen-update-manifest.mjs from the signed xpi. Until it has, the release has
+# no updates.json and Firefox's check finds no update: it stays on the version it has.
 
 on:
   push:
@@ -48,7 +46,7 @@ permissions:
   actions: write
 
 # One run per tag at a time: a second one (the failsafe's restart, a run by hand) waits for
-# the first to end instead of signing and publishing the same version beside it, racing it to
+# the first to end instead of publishing the same version beside it, racing it to
 # `gh release create`. GitHub keeps one waiting run per group, and a newer one replaces it:
 # for one tag, that is the same release asked for again.
 concurrency:
@@ -59,17 +57,9 @@ jobs:
   release:
     name: Build and publish release
     runs-on: ubuntu-latest
-    # The AMO keys are secrets of the "release" environment, which only main and v* tags may
-    # use (Settings, Environments): a workflow file on any other branch - a pull request's -
-    # cannot read them (#163). The environment only guards the secrets,
-    # so no deployment is recorded.
-    environment:
-      name: release
-      deployment: false
-    # AMO signing waits up to 30 minutes for approval (approvalTimeout in
-    # tools/sign-amo.mjs); after that amo-signing-failsafe.yml takes over, so
-    # the job needs those 30 minutes plus the checks, build and upload.
-    timeout-minutes: 45
+    # No AMO keys here, so not the "release" environment that guards them (#163): the
+    # failsafe signs. The checks, the build and the upload.
+    timeout-minutes: 20
 
     steps:
       # The token is not kept in .git/config (persist-credentials: false): every later
@@ -88,13 +78,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           check-latest: true
-          # No cache: other workflows' runs write it, and this job holds the AMO keys. setup-node
+          # No cache: other workflows' runs write it, and this job builds what is published. setup-node
           # caches on its own when package.json names a package manager, so it is turned off.
           package-manager-cache: false
 
-      # Before anything is built or signed: a release whose tag disagrees with
-      # the version inside it would sign and publish an xpi under the wrong
-      # number, and updates.json would point Firefox at it. auto-release.yml
+      # Before anything is built: a release whose tag disagrees with the version
+      # inside it would publish a build under the wrong number, the failsafe would
+      # sign it, and updates.json would point Firefox at it. auto-release.yml
       # always writes both files before tagging; a tag cut by hand might not.
       # Ported from the sibling Python repos' release.yml.
       - name: Check the tag matches the version
@@ -113,7 +103,7 @@ jobs:
 
       # A release comes from main only: auto-release.yml pushes main and the tag together, and
       # tools/cut-release.mjs is run on main. A tag on another commit (cut on a branch by
-      # mistake) stops here, before the install, the build and the signing. The failsafe, which
+      # mistake) stops here, before the install and the build. The failsafe, which
       # runs main's copy of its workflow, refuses such a tag as well.
       - name: Check the tag is on main
         env:
@@ -145,22 +135,6 @@ jobs:
       - name: Build
         run: pnpm run build:keep
 
-      # See the header comment for why this is allowed to fail without
-      # blocking the rest of the release.
-      - name: Sign Firefox build (AMO, unlisted)
-        id: sign
-        continue-on-error: true
-        env:
-          AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
-          AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
-        run: pnpm run sign:amo
-
-      - name: Generate self-update manifest
-        if: steps.sign.outcome == 'success'
-        env:
-          TAG: ${{ github.ref_name }}
-        run: node tools/gen-update-manifest.mjs "$GITHUB_REPOSITORY" "$TAG"
-
       # The helper's files, as the release's tag has them: mpv-config's one-click installer
       # downloads them from the tag and runs them only when both match this list. Without it,
       # whatever answered at that address ran (a moved tag, a changed or broken download).
@@ -170,21 +144,17 @@ jobs:
           sha256sum install.ps1 faststream-mpv-host.mjs > ../built/native-host.sha256
           cat ../built/native-host.sha256
 
+      # The signed xpi and updates.json come from amo-signing-failsafe.yml, started below.
       - name: Publish release
+        id: publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
-          SIGNED: ${{ steps.sign.outcome }}
         run: |
           assets=(
             built/firefox-github-*.zip
             built/native-host.sha256
           )
-          if [ "$SIGNED" = "success" ]; then
-            assets+=(web-ext-artifacts/*.xpi web-ext-artifacts/updates.json)
-          else
-            echo "::warning::AMO signing did not finish -- releasing without the signed xpi or updates.json. amo-signing-failsafe.yml, started below, attaches both once AMO has signed the version."
-          fi
           # A tag released before (a run by hand to redo a release) gets its files
           # replaced; `gh release create` would fail on it.
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
@@ -196,17 +166,22 @@ jobs:
               --title "FastStream $TAG" --notes-file .github/release-notes.md --generate-notes
           fi
 
-      # After every run, published or not: the failsafe completes a release whose
-      # signing did not finish, re-runs one that failed before publishing, and checks
-      # the update path Firefox reads. Waiting for its schedule could leave Firefox
-      # without the update for hours.
+      # After every run, published or not: the failsafe signs the release (uploads it to AMO,
+      # attaches the xpi and updates.json), re-runs one that failed before publishing, and
+      # checks the update path Firefox reads. Waiting for its schedule could leave Firefox
+      # without the update for a day. Only after a release was published does its run replace
+      # one still waiting for AMO (newer_release); after a failure, that one may be waiting for
+      # the latest release.
       - name: Start the release failsafe
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISHED: ${{ steps.publish.outcome }}
         run: |
+          newer=false
+          if [ "$PUBLISHED" = success ]; then newer=true; fi
           for attempt in 1 2 3; do
-            gh workflow run amo-signing-failsafe.yml --repo "$GITHUB_REPOSITORY" && exit 0
+            gh workflow run amo-signing-failsafe.yml --repo "$GITHUB_REPOSITORY" -f newer_release="$newer" && exit 0
             echo "Starting the failsafe failed (attempt $attempt of 3); trying again in 20 s."
             sleep 20
           done

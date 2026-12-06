@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# release.yml's "Check the tag is on main": a release is built and signed only from a commit
+# release.yml's "Check the tag is on main": a release is built and published only from a commit
 # of main. auto-release.yml pushes main and the tag together, tools/cut-release.mjs is run on
 # main; a tag on any other commit (cut on a branch by mistake) stops the release before the
-# install, the build and the signing. Runs the step in a real git repository, as the
+# install and the build. Runs the step in a real git repository, as the
 # checkout leaves it: the tag's commit checked out, main as refs/remotes/origin/main.
 source "$(dirname "$0")/lib.sh"
 

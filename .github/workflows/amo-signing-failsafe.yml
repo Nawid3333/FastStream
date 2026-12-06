@@ -1,10 +1,12 @@
 name: Release failsafe
 
-# Makes sure every release reaches Firefox, and says so when it cannot. (The file keeps
-# its first name, from when it only completed AMO signing.)
+# Signs every release and makes sure it reaches Firefox, and says so when it cannot. (The
+# file keeps its first name, from when it only completed AMO signing.)
 #
-# release.yml starts this after every run, published or not; a schedule runs it once a day
-# (06:15 UTC) as well, for anything that slipped past. Each run looks at:
+# release.yml publishes a release without the signed xpi and starts this as its last step,
+# published or not; a schedule runs it once a day (06:15 UTC) as well, for anything that
+# slipped past. Signing happens here since 2026-12-06: AMO held versions for a day, and
+# while release.yml waited for it, no release came out. Each run looks at:
 #
 # 1. The newest version tag. A tag without a release means release.yml failed before it
 #    published - a build error, the network failing during the install - or was never
@@ -16,12 +18,15 @@ name: Release failsafe
 #    Firefox's update check reads the latest release's updates.json, so without it the
 #    self-update path is stuck.
 #    - Incomplete: build its tag and ask AMO about the version (tools/fetch-amo-signed.mjs,
-#      which uploads nothing), waiting up to 40 minutes, through network failures, for
-#      the signature - release.yml's own wait ends after 30 minutes, and AMO has taken 15.
+#      which uploads nothing). A run started by release.yml waits up to 40 minutes, through
+#      network failures, for a version AMO has but has not signed; the daily run asks once.
 #        signed    download the xpi (byte-identical to what web-ext saves), generate
 #                  updates.json, attach both (and the zip, if that is missing too)
 #        pending   the next run asks again
-#        missing   AMO never received it (the upload itself failed): sign it now
+#        missing   not uploaded yet (a new release) or the upload failed: upload it now
+#                  (tools/sign-amo.mjs, which waits up to 30 minutes for the signature),
+#                  then ask again as above: a release gets up to 70 minutes, as when
+#                  release.yml signed it and this run collected it
 #        rejected  waiting will not help
 #      Rejected, or still incomplete 24 hours after it was published: the issue "AMO
 #      signing incomplete: <tag>".
@@ -42,27 +47,36 @@ on:
   schedule:
     - cron: '15 6 * * *'
   workflow_dispatch:
+    inputs:
+      newer_release:
+        description: "Set by release.yml when it published a release: cancels a run still waiting for an older one"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
   issues: write
   actions: write   # start release.yml again for a tag it did not publish
 
+# One run at a time. A run for a release release.yml has just published replaces one still
+# waiting for AMO: that one is for an older release, which Firefox skips once the newer one is
+# signed. Any other run (the schedule, a release.yml run that published nothing, a run by
+# hand) waits its turn, so the latest release's wait is not thrown away.
 concurrency:
   group: amo-signing-failsafe
-  cancel-in-progress: false
+  cancel-in-progress: ${{ inputs.newer_release == true }}
 
 jobs:
   failsafe:
     name: Make sure the latest release reaches Firefox
     runs-on: ubuntu-latest
-    # The AMO keys: secrets of the "release" environment, as in release.yml (#163). This runs
-    # on main (schedule, and release.yml's dispatch), which the environment allows.
+    # The AMO keys: secrets of the "release" environment (#163), which only this workflow uses.
+    # This runs on main (schedule, and release.yml's dispatch), which the environment allows.
     environment:
       name: release
       deployment: false
-    # Up to 15 minutes for a release.yml run to finish, the build, and 40 for AMO.
-    timeout-minutes: 75
+    # Up to 15 minutes for a release.yml run still going, the build, and 70 for AMO.
+    timeout-minutes: 95
     # No GH_TOKEN here: each step that calls gh gets it itself, so the install and the build
     # of the tag (dependencies' install scripts included) never see it
     # (tests/unit/workflowSecrets.test.mjs).
@@ -193,10 +207,10 @@ jobs:
               --json status,createdAt --jq "[.[] | select(.createdAt >= env.TAGGED_AT)] | $1"
           }
           # release.yml starts this failsafe as its last step, so its run for the tag is
-          # usually still finishing. One still going after 15 minutes (AMO signing slowly, while
-          # the schedule ran this) is left to finish, and the next run of this failsafe looks
-          # again: another release.yml beside it would sign and publish the same tag twice at
-          # once. Until 2026-10-04 the end of the wait started one all the same.
+          # usually still finishing. One still going after 15 minutes (a slow install, while the
+          # schedule ran this) is left to finish, and the next run of this failsafe looks
+          # again: another release.yml beside it would publish the same tag twice at once.
+          # Until 2026-10-04 the end of the wait started one all the same.
           running=1
           for _ in $(seq 1 30); do
             running=$(runs '[.[] | select(.status != "completed")] | length')
@@ -340,25 +354,29 @@ jobs:
           VERSION: ${{ steps.release.outputs.version }}
           # The daily run asks once: a version AMO holds for days would cost 40 runner minutes a day
           # for nothing. A run release.yml starts waits, as AMO usually signs within minutes of it.
+          # A version AMO does not have yet (a new release) is answered at once, without the wait.
           WAIT_MINUTES: ${{ github.event_name == 'schedule' && '0' || '40' }}
         run: |
+          state_of() {
+            case "$1" in 0) echo signed ;; 3) echo pending ;; 4) echo missing ;; 5) echo rejected ;; *) echo error ;; esac
+          }
           code=0
           node tools/fetch-amo-signed.mjs "$VERSION" --wait "$WAIT_MINUTES" || code=$?
-          case "$code" in
-            0) state=signed ;;
-            3) state=pending ;;
-            5) state=rejected ;;
-            4)
-              echo "AMO has no $VERSION: the upload never happened. Signing it now."
-              if pnpm run sign:amo && ls web-ext-artifacts/*.xpi > /dev/null 2>&1; then
-                state=signed
-              else
-                # Not "pending": AMO has nothing to review, the upload itself failed.
-                state=error
-              fi
-              ;;
-            *) state=error ;;
-          esac
+          state=$(state_of "$code")
+          if [ "$state" = missing ]; then
+            echo "AMO has no $VERSION yet: uploading it for signing."
+            if pnpm run sign:amo && ls web-ext-artifacts/*.xpi > /dev/null 2>&1; then
+              state=signed
+            else
+              # sign-amo.mjs gives up after 30 minutes, and fails on an upload AMO refused as
+              # well: ask AMO which it was, waiting as above while it is in review. Still
+              # missing means the upload itself failed.
+              code=0
+              node tools/fetch-amo-signed.mjs "$VERSION" --wait "$WAIT_MINUTES" || code=$?
+              state=$(state_of "$code")
+              if [ "$state" = missing ]; then state=error; fi
+            fi
+          fi
           echo "Signing state for $VERSION: $state"
           echo "state=$state" >> "$GITHUB_OUTPUT"
 

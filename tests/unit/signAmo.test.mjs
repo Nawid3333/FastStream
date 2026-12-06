@@ -1,10 +1,11 @@
 import {describe, expect, it} from 'vitest';
 import {signOrCollect} from '../../tools/sign-amo.mjs';
 
-// release.yml attaches the xpi and updates.json only when sign:amo succeeds. v1.3.82.37
-// went out without them: AMO had the upload and signed it within minutes, but one
-// "fetch failed" while web-ext polled for the signature ended the step, and the release
-// waited for amo-signing-failsafe.yml. signOrCollect keeps waiting instead.
+// The xpi and updates.json are attached only when sign:amo succeeds (by release.yml until
+// 2026-12-06, by the release failsafe since). v1.3.82.37 went out without them: AMO had the
+// upload and signed it within minutes, but one "fetch failed" while web-ext polled for the
+// signature ended the step, and the release waited for the failsafe's next run.
+// signOrCollect keeps waiting instead.
 
 const MINUTE = 60 * 1000;
 
@@ -80,7 +81,7 @@ describe('signOrCollect', () => {
   });
 
   it('is not signed when web-ext finishes without a file (#172)', async () => {
-    // release.yml's update manifest step needs the xpi: a "signed" with nothing downloaded
+    // The update manifest step needs the xpi: a "signed" with nothing downloaded
     // passed the sign step and failed the release there, instead of publishing the zip.
     expect(await run([{id: 'thanatus@Nawid'}], ['pending'])).toMatchObject({signed: false, files: [], state: 'not downloaded'});
     expect(await run([{id: 'thanatus@Nawid', downloadedFiles: []}], ['pending'])).toMatchObject({signed: false, state: 'not downloaded'});
