@@ -521,29 +521,24 @@ describe('FetchLoader', () => {
     expect(times).toHaveLength(1);
     expect(new Uint8Array(recorder.calls.find((c) => c.type === 'onSuccess').args[0].data)).toEqual(new Uint8Array([1, 2, 3]));
 
-    let pulls = 0;
-    vi.stubGlobal('fetch', vi.fn((url, init) => {
-      const body = new ReadableStream({
-        pull(controller) {
-          if (pulls++ === 0) controller.enqueue(new Uint8Array([1]));
-          else init.signal.addEventListener('abort', () => controller.error(new DOMException('aborted', 'AbortError')));
-          return new Promise(() => {});
-        },
-      });
-      return Promise.resolve(new Response(body, {status: 200}));
-    }));
+    // One piece, then nothing.
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1]));
+      },
+    }), {status: 200}))));
     const stopped = new FetchLoader();
     const stoppedRecorder = makeCallbackRecorder();
     stopped.addCallbacks(stoppedRecorder);
-    const start = Date.now();
     stopped.load(makeRequest(), makeConfig({timeout: 10000, firstByteTimeout: 30000, maxRetry: 0}));
-    await vi.advanceTimersByTimeAsync(10001);
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(stoppedRecorder.calls).toEqual([]);
+    await vi.advanceTimersByTimeAsync(2);
     expect(stoppedRecorder.calls.map((c) => c.type)).toEqual(['onTimeout']);
     expect(stopped.stats.error.text).toBe('No data for 10 s');
-    expect(Date.now() - start).toBeLessThan(11000);
   });
 
-  it('waits timeout for the first byte without a firstByteTimeout, and names the wait that ran out', async () => {
+  it('waits firstByteTimeout for the first byte, else timeout, and names the wait that ran out', async () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
     const loader = new FetchLoader();
     const recorder = makeCallbackRecorder();
@@ -553,6 +548,15 @@ describe('FetchLoader', () => {
     expect(recorder.calls).toEqual([]);
     await vi.advanceTimersByTimeAsync(1);
     expect(loader.stats.error).toEqual({code: 0, text: 'No data for 3 s'});
+
+    const plain = new FetchLoader();
+    const plainRecorder = makeCallbackRecorder();
+    plain.addCallbacks(plainRecorder);
+    plain.load(makeRequest(), makeConfig({timeout: 200, maxRetry: 0}));
+    await vi.advanceTimersByTimeAsync(199);
+    expect(plainRecorder.calls).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(plain.stats.error).toEqual({code: 0, text: 'No data for 0.2 s'});
   });
 
   it('gives up with onTimeout once retry.maxRetry/2 stall-retries are exhausted', async () => {
