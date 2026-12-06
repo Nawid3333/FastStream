@@ -2,7 +2,8 @@
 # auto-release.yml's "Did anything shipped change since the last release?": CI's build of the
 # commit (both zips of faststream-bundles) against the latest release (its firefox-github zip,
 # and its signed xpi, which is the AMO build plus Mozilla's META-INF/). release=no only when
-# both are file for file the same; any doubt releases. gh is a stub that hands out fixture
+# both are file for file the same, or, while AMO has not signed the release (no xpi), the github
+# zips are and build.mjs is unchanged since its tag; any doubt releases. gh is a stub that hands out fixture
 # zips as the real one does: the artifact's two zips, and the release's assets matching a
 # --pattern.
 source "$(dirname "$0")/lib.sh"
@@ -49,7 +50,15 @@ exec python3 -m zipfile -e "$2" "$4"
 EOF
   chmod +x "$here/bin/unzip"
 fi
-chmod +x "$here/bin/gh"
+# git: only `git diff --quiet <tag> HEAD -- build.mjs`, answered by $FIX/build-changed.
+cat > "$here/bin/git" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$FIX/git.log"
+[ "$*" = 'diff --quiet v1.3.82.52 HEAD -- build.mjs' ] || { echo "stub git: unexpected call: $*" >&2; exit 2; }
+[ -f "$FIX/build-changed" ] && exit 1
+exit 0
+EOF
+chmod +x "$here/bin/gh" "$here/bin/git"
 
 export GH_TOKEN=stub GITHUB_REPOSITORY='Nawid3333/FastStream' RUN_ID=37065133847
 
@@ -75,7 +84,7 @@ fixtures() {
   export FIX="$here/fix" RUNNER_TEMP="$here/fix/tmp" GITHUB_OUTPUT="$here/fix/output"
   rm -rf "$FIX"
   mkdir -p "$RUNNER_TEMP"
-  : > "$FIX/gh.log"; : > "$GITHUB_OUTPUT"
+  : > "$FIX/gh.log"; : > "$FIX/git.log"; : > "$GITHUB_OUTPUT"
   echo v1.3.82.52 > "$FIX/tag"
   build old-github.zip '' 'play()'
   build old.xpi "$URL" 'play()' signed
@@ -94,6 +103,7 @@ run 'a1 both builds as released (the xpi with its signature) -> no release'
 check 'succeeds' test "$status" -eq 0
 check 'release=no' released no
 check 'asked for the github zip and the xpi' contains "$FIX/gh.log" '--pattern firefox-github-*.zip --pattern *.xpi'
+check 'needs no build.mjs check with the xpi there' test ! -s "$FIX/git.log"
 
 fixtures
 build new-github.zip '' 'play(); fix()'
@@ -110,7 +120,32 @@ check "names the AMO build's manifest" contains "$FIX/out" 'amo/manifest.json'
 
 fixtures
 rm -f "$FIX/old.xpi"
-run 'a4 the latest release has no signed xpi yet -> released as usual, with a warning'
+run 'a4 no signed xpi yet (AMO holds it), the github build and build.mjs as released -> no release'
+check 'succeeds' test "$status" -eq 0
+check 'release=no' released no
+check 'asked whether build.mjs changed since the tag' contains "$FIX/git.log" 'diff --quiet v1.3.82.52 HEAD -- build.mjs'
+check 'says the github build was compared' contains "$FIX/out" 'AMO has not signed it yet, so its GitHub build was compared'
+
+fixtures
+rm -f "$FIX/old.xpi"
+touch "$FIX/build-changed"
+run 'a4b no signed xpi yet, build.mjs changed since the tag (the AMO build may have) -> a release'
+check 'succeeds' test "$status" -eq 0
+check 'release=yes' released yes
+check 'says why' contains "$FIX/out" 'build.mjs changed since'
+
+fixtures
+rm -f "$FIX/old.xpi"
+build new-github.zip '' 'play(); fix()'
+run 'a4c no signed xpi yet, the github build changed -> a release'
+check 'succeeds' test "$status" -eq 0
+check 'release=yes' released yes
+check 'names the change' contains "$FIX/out" 'player.js'
+
+fixtures
+build old.xpi "$URL" 'play()'
+printf 'not a zip\n' > "$FIX/old.xpi"
+run 'a4d an xpi that does not unzip -> released as usual, with a warning'
 check 'succeeds' test "$status" -eq 0
 check 'release=yes' released yes
 check 'warns' contains "$FIX/out" 'Could not compare this build with the latest release'
