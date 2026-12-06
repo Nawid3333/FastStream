@@ -130,7 +130,7 @@
   `releaseInstallNotes.test.mjs` pins the flag and the file's points, the Firefox floor read
   from `build.mjs`.
 - **`amo-signing-failsafe.yml`** ("Release failsafe"; after every release run, and once a
-  day): signs each release (since 2026-12-06; before, it completed one whose signing in
+  day while a release waits: off in between, see build-and-release.md): signs each release (since 2026-12-06; before, it completed one whose signing in
   `release.yml` did not finish), re-runs one that did not
   publish, checks the update path; see "AMO signing no longer depends on a timer" and
   "Every release is checked to reach Firefox" above. Since 2026-11-13: a newest tag not on

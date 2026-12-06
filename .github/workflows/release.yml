@@ -62,6 +62,20 @@ jobs:
     timeout-minutes: 20
 
     steps:
+      # The failsafe is off between releases (it turns itself off once the latest release
+      # reaches Firefox). On first, so its daily schedule finds this release should the run
+      # end before its last step starts the failsafe.
+      - name: Turn the release failsafe on
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for attempt in 1 2 3; do
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/amo-signing-failsafe.yml/enable" --silent && exit 0
+            echo "Turning the failsafe on failed (attempt $attempt of 3); trying again in 20 s."
+            sleep 20
+          done
+          echo "::warning::Could not turn amo-signing-failsafe.yml on; the last step tries again."
+
       # The token is not kept in .git/config (persist-credentials: false): every later
       # step could read it there, dev dependencies' install scripts included.
       # The whole history, main's included: "Check the tag is on main" needs both.
@@ -171,7 +185,8 @@ jobs:
       # checks the update path Firefox reads. Waiting for its schedule could leave Firefox
       # without the update for a day. Only after a release was published does its run replace
       # one still waiting for AMO (newer_release); after a failure, that one may be waiting for
-      # the latest release.
+      # the latest release. Turned on again first: GitHub refuses to start a workflow that is
+      # off, and a failsafe run that ended since the first step may have turned it off.
       - name: Start the release failsafe
         if: always()
         env:
@@ -181,8 +196,9 @@ jobs:
           newer=false
           if [ "$PUBLISHED" = success ]; then newer=true; fi
           for attempt in 1 2 3; do
-            gh workflow run amo-signing-failsafe.yml --repo "$GITHUB_REPOSITORY" -f newer_release="$newer" && exit 0
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/amo-signing-failsafe.yml/enable" --silent &&
+              gh workflow run amo-signing-failsafe.yml --repo "$GITHUB_REPOSITORY" -f newer_release="$newer" && exit 0
             echo "Starting the failsafe failed (attempt $attempt of 3); trying again in 20 s."
             sleep 20
           done
-          echo "::warning::Could not start amo-signing-failsafe.yml; its daily schedule runs it."
+          echo "::warning::Could not start amo-signing-failsafe.yml; its daily schedule runs it if the first step turned it on."

@@ -6,7 +6,11 @@ name: Release failsafe
 # release.yml publishes a release without the signed xpi and starts this as its last step,
 # published or not; a schedule runs it once a day (06:15 UTC) as well, for anything that
 # slipped past. Signing happens here since 2026-12-06: AMO held versions for a day, and
-# while release.yml waited for it, no release came out. Each run looks at:
+# while release.yml waited for it, no release came out.
+#
+# The schedule runs only while something waits: the last step turns this workflow off once
+# a run finds the latest release reaching Firefox, and release.yml (and auto-release.yml,
+# before it starts release.yml) turns it on again. Each run looks at:
 #
 # 1. The newest version tag. A tag without a release means release.yml failed before it
 #    published - a build error, the network failing during the install - or was never
@@ -491,3 +495,38 @@ jobs:
           printf 'The run log names the failed command. Until it runs cleanly, a release that did not publish or sign, or a broken update path, may go unnoticed. Close this issue once it is fixed; a later failure opens a new one.\n' \
             >> "$RUNNER_TEMP/body.md"
           gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+
+      # Off only after a green run that followed the update path of a complete release (a run
+      # that has just attached the files leaves that to the next one), with no tag waiting for
+      # its release and no other run of this workflow or release.yml still to come: that one
+      # decides. Anything else turns it on, in case a run beside this one turned it off.
+      - name: Keep the daily run only while a release waits
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_STATUS: ${{ job.status }}
+          PATH_STATE: ${{ steps.path.outputs.state }}
+          ORPHAN: ${{ steps.release.outputs.orphan }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -uo pipefail
+          busy() { # workflow file -> how many of its runs, this one left out, have not ended
+            gh run list --repo "$GITHUB_REPOSITORY" --workflow "$1" --limit 20 --json databaseId,status \
+              --jq '[.[] | select(.status != "completed" and (.databaseId | tostring) != env.GITHUB_RUN_ID)] | length'
+          }
+          switch=enable
+          if [ "$JOB_STATUS" = success ] && [ "$PATH_STATE" = holds ] && [ -z "$ORPHAN" ]; then
+            if failsafe=$(busy amo-signing-failsafe.yml) && release=$(busy release.yml) &&
+               [ "$failsafe" = 0 ] && [ "$release" = 0 ]; then
+              switch=disable
+            else
+              echo "Another run of this workflow or release.yml has not ended (or the runs could not be read): that one decides."
+            fi
+          fi
+          if ! gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/amo-signing-failsafe.yml/$switch" --silent; then
+            echo "::warning::Could not $switch this workflow; the next run tries again."
+          elif [ "$switch" = disable ]; then
+            echo "$TAG reaches Firefox: the daily run is off until the next release turns it on."
+          else
+            echo "The daily run stays on until a run finds the latest release reaching Firefox."
+          fi
