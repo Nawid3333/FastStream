@@ -14,7 +14,8 @@ import http from 'node:http';
 import {browser, expect} from '@wdio/globals';
 
 import {NPM_FILE_TYPES, PLAYER_LIBRARIES, npmFile, npmPackage, playerLibraryFile} from '../npmPackages.mjs';
-import {STREAMS, enterPlayer, pageVideos, playFor, seekAndPlay, setOptions, waitPlayable} from './liveSite.mjs';
+import {setOptions} from '../extension-page.mjs';
+import {STREAMS, enterPlayer, pageVideos, playFor, seekAndPlay, waitPlayable} from './liveSite.mjs';
 
 const SITE_PORT = 41960;
 const SITE = `http://127.0.0.1:${SITE_PORT}`;

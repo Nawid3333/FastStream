@@ -68,6 +68,23 @@ describe('the A-B loop\'s check', () => {
     expect(client.currentTime).toBe(2);
   });
 
+  it('keeps a playing video within the loop in a background tab, where no animation frames come', () => {
+    const {menu, client} = setup();
+    client.paused = false;
+    vi.stubGlobal('document', {hidden: true});
+    client.currentTime = 7;
+    menu.timeupdateHandler();
+    expect(client.currentTime).toBe(2);
+  });
+
+  it('leaves a playing video in a shown tab to the animation frames', () => {
+    const {menu, client} = setup();
+    client.paused = false;
+    client.currentTime = 7;
+    menu.timeupdateHandler();
+    expect(client.currentTime).toBe(7);
+  });
+
   it('is started again by every play', () => {
     // InterfaceController imports coloris.mjs, which the build generates: read from the source.
     const ui = fs.readFileSync(new URL('../../chrome/player/ui/InterfaceController.mjs', import.meta.url), 'utf8');

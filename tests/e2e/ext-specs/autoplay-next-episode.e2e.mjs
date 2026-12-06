@@ -5,7 +5,7 @@ import http from 'node:http';
 
 import {browser, expect} from '@wdio/globals';
 
-import {setOptions} from '../live-specs/liveSite.mjs';
+import {setOptions} from '../extension-page.mjs';
 
 const PORT = 41874;
 const SITE = `http://127.0.0.1:${PORT}`;

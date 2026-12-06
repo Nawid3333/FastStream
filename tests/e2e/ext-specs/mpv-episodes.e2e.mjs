@@ -8,7 +8,7 @@ import * as url from 'node:url';
 import {browser, expect} from '@wdio/globals';
 
 import {closeSpecMpv, hostInstalled, ipcServerOf, mpvProcesses, mpvRequest, specMpvPids} from '../mpvTestProcesses.mjs';
-import {setOptions} from '../live-specs/liveSite.mjs';
+import {setOptions} from '../extension-page.mjs';
 
 const root = path.resolve(url.fileURLToPath(new URL('.', import.meta.url)), '../../..');
 

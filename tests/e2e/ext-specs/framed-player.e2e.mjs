@@ -20,7 +20,7 @@ import path from 'node:path';
 
 import {browser, expect} from '@wdio/globals';
 
-import {inExtensionPage} from '../extension-page.mjs';
+import {setOptions} from '../extension-page.mjs';
 import {EXTENSION_UUID, OPENER_URL} from '../wdio.extension.conf.mjs';
 
 const ORIGIN = `moz-extension://${EXTENSION_UUID}`;
@@ -51,22 +51,6 @@ function linkWithHeaders(name) {
  */
 function playerWithSource(name) {
   return `${PLAYER}#${linkWithHeaders(name)}`;
-}
-
-/**
- * Saves options the way the options page does (everything else at its default), and has
- * the background load them: it rebuilds the redirect rules.
- * @param {Object} options
- */
-async function setOptions(options) {
-  await inExtensionPage((options, done) => {
-    chrome.storage.local.set({options: JSON.stringify(options)}, () => {
-      chrome.runtime.sendMessage({type: 'LOAD_OPTIONS'}, () => {
-        void chrome.runtime.lastError;
-        setTimeout(() => done(true), 500);
-      });
-    });
-  }, options);
 }
 
 /**

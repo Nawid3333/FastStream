@@ -11,7 +11,7 @@ import path from 'node:path';
 
 import {browser, expect} from '@wdio/globals';
 
-import {inExtensionPage} from '../extension-page.mjs';
+import {setOptions} from '../extension-page.mjs';
 import {loopedPlaylist} from '../loopedPlaylist.mjs';
 import {EXTENSION_UUID, OPENER_URL} from '../wdio.extension.conf.mjs';
 
@@ -57,22 +57,6 @@ function sendPaced(res, bytes, line) {
     }, line.freeAt - now);
   };
   next();
-}
-
-/**
- * The options, saved as the options page does and loaded by the background.
- * @param {Object} options
- * @return {Promise<void>}
- */
-async function setOptions(options) {
-  await inExtensionPage((options, done) => {
-    chrome.storage.local.set({options: JSON.stringify(options)}, () => {
-      chrome.runtime.sendMessage({type: 'LOAD_OPTIONS'}, () => {
-        void chrome.runtime.lastError;
-        setTimeout(() => done(true), 500);
-      });
-    });
-  }, options);
 }
 
 /**

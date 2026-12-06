@@ -10,7 +10,7 @@ import path from 'node:path';
 
 import {browser, expect} from '@wdio/globals';
 
-import {inExtensionPage} from '../extension-page.mjs';
+import {inExtensionPage, setOptions} from '../extension-page.mjs';
 import {loopedPlaylist} from '../loopedPlaylist.mjs';
 
 const PORT = 41875;
@@ -238,22 +238,6 @@ async function loadAndBuffer(page, ahead) {
   await browser.waitUntil(async () => placesFor(sig).size >= ahead,
       {timeout: 30000, timeoutMsg: `fewer than ${ahead} segments were downloaded ahead`});
   return sig;
-}
-
-/**
- * The options, saved as the options page does and loaded by the background.
- * @param {Object} options
- * @return {Promise<void>}
- */
-async function setOptions(options) {
-  await inExtensionPage((options, done) => {
-    chrome.storage.local.set({options: JSON.stringify(options)}, () => {
-      chrome.runtime.sendMessage({type: 'LOAD_OPTIONS'}, () => {
-        void chrome.runtime.lastError;
-        setTimeout(() => done(true), 500);
-      });
-    });
-  }, options);
 }
 
 describe('A reload of the page', function() {

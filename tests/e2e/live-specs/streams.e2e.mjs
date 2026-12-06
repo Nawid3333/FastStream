@@ -26,7 +26,8 @@ import {browser, expect} from '@wdio/globals';
 
 import {npmFile} from '../npmPackages.mjs';
 import {OPENER_URL} from '../wdio.extension.conf.mjs';
-import {ORIGIN, STREAMS, enterPlayer, playFor, seekAndPlay, setOptions, waitPlayable} from './liveSite.mjs';
+import {setOptions} from '../extension-page.mjs';
+import {ORIGIN, STREAMS, enterPlayer, playFor, seekAndPlay, waitPlayable} from './liveSite.mjs';
 
 const SITE_PORT = 41987;
 // Two origins on one server: the player-in-an-iframe case needs the frame to be

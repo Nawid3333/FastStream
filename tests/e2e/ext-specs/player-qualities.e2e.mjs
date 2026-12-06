@@ -20,7 +20,7 @@ import path from 'node:path';
 import {browser, expect} from '@wdio/globals';
 
 import {h264Encoder} from '../buildFixtures.mjs';
-import {setOptions} from '../live-specs/liveSite.mjs';
+import {setOptions} from '../extension-page.mjs';
 import {ensureMp4Shape, fixturesDir} from '../mp4Shapes.mjs';
 import {NPM_FILE_TYPES, PLAYER_LIBRARIES, npmPackage, playerLibraryFile} from '../npmPackages.mjs';
 import {byteRange, sendFile} from '../serveFile.mjs';
