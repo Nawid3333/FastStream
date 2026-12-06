@@ -311,6 +311,15 @@ each): reads are not the bottleneck at one piece per 4 s of video; the writes we
   between private and normal windows. The count is the sizes of the Blobs held, an estimate,
   not resident memory; MSE SourceBuffers (Firefox caps them at 150 MiB video / 20 MiB audio each,
   and the players keep only 20-40 s there) are not counted.
+- **The budget against what Firefox shows** (#900, 2026-12-06: "the settings say 4 GB, Firefox uses more").
+  Measured on 1.3.82.269 (verify-faststream's `ram-after-page` recipe with a reading and about:memory's
+  "Minimize memory usage" while the video is open; headless Firefox 161, RAM, then disk, an HLS page,
+  3.6 GB downloaded into RAM at the local server's ~150 MB/s): the page's process 4.28 GB right after,
+  4.06 GB 30 s later, 3.97 GB after the minimize with 3.72 GB in the player's RAM; Firefox in all 5.55,
+  4.89, then 4.55 GB (0.95 GB before the page opened). So the player costs ~250 MB beyond what the
+  budget counts; the 1.3 GB more right after the fill is garbage of that fast download, collected later.
+  A budget of 4 GB is a Firefox of 4.5-5 GB with the video open, more with other tabs. Closed: 0.69 GB
+  from +60 s, with keep 20 s and 1 h alike (the handed-over 500 MB, below, held until then).
 - **Too much for the computer** (issue #798, 2026-11-21: an 8 GB laptop froze with the budget at
   20 GB, and nothing on the page said that was too much). Since 2026-11-27 nothing can be picked
   above 4 GB, and the question below is gone (the owner: "no RAM question"). Until then, with no
