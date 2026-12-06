@@ -599,7 +599,14 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   outranked hardware decoding at every height on that site.
 - **`HLSPlayer`'s hls.js config** - `_abandonRulesCheck` (hls.js dropping quality mid-fragment)
   fights pre-buffering far ahead; it is an instance property set in the base constructor, so it
-  is reassigned after `super()`. hls.js's text tracks and metadata cues are off: FastStream shows
+  is reassigned after `super()`. `onFragLoading` is hls.js's without the 100 ms timer that ran
+  that check while each fragment loaded (`FastStreamAbrController`, 2026-12-06): it still woke the
+  player for nothing. dash.js checks for DASH events (inband `emsg`, an MPD's `EventStream`) every
+  second instead of every 100 ms (`eventControllerRefreshDelay`): FastStream listens to none of
+  them, and dash.js's own (an MPD reload, a callback) can wait a second; its window to start an
+  event grows with the interval, so none is missed. `tools/bench-ab.mjs`, 7 rounds, 6 Mbit/s,
+  100 ms: wake-ups while playing HLS 56.5 -> 49.1/s, DASH 69.3 -> 51.5/s (7 of 7, p < 0.001);
+  first frames, DOM changes and frame gaps the same. hls.js's text tracks and metadata cues are off: FastStream shows
   none of them, and hls.js otherwise decodes CEA-608 captions and makes ID3, emsg and DATERANGE
   cues for every fragment. Interstitials are off: hls.js plays each in a player of its own made
   from this config, which FastStream does not drive (measured: a replacing break skipped the
