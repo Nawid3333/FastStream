@@ -328,7 +328,7 @@ describe('type-checked files', () => {
   });
 
   it('are all listed here, so none drops out unnoticed', () => {
-    const checked = [...scripts('chrome'), ...scripts('native-host'), ...scripts('tools')].filter(isChecked).sort();
+    const checked = [...scripts('chrome'), ...scripts('native-host'), ...scripts('tests'), ...scripts('tools')].filter(isChecked).sort();
     expect(checked).toEqual([...CHECKED].sort());
   });
 
