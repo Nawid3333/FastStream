@@ -158,8 +158,9 @@ still to come, and on in every other case. It reads those runs again after switc
 turns it back on when one has started meanwhile: each of them turns it on, and that may have
 come just before the switch (a review of the first version caught the window). `release.yml`
 turns it on as its first step and again before it starts it (GitHub refuses to start a
-workflow that is off); `auto-release.yml` and `tools/cut-release.mjs` before they make a tag,
-so a tag whose `release.yml` never ran a step is still found. A run that has just attached
+workflow that is off); `auto-release.yml` before it starts `release.yml` for its tag, and
+`tools/cut-release.mjs` before it pushes one, so a tag whose `release.yml` never ran a step is
+still found. A run that has just attached
 the files leaves the path check to the next day's run, so each release ends with one short
 run that checks and turns it off (`tests/workflows/failsafe-switch.test.sh`). The price:
 between releases nothing follows the update path, so a deleted asset or a changed redirect

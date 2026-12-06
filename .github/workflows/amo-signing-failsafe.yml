@@ -10,8 +10,8 @@ name: Release failsafe
 #
 # The schedule runs only while something waits: the last step turns this workflow off once
 # a run finds the latest release reaching Firefox, and release.yml turns it on again, as do
-# auto-release.yml and tools/cut-release.mjs before they make a tag. Between releases nothing
-# follows the update path. Each run looks at:
+# auto-release.yml before it starts release.yml for its tag and tools/cut-release.mjs before
+# it pushes one. Between releases nothing follows the update path. Each run looks at:
 #
 # 1. The newest version tag. A tag without a release means release.yml failed before it
 #    published - a build error, the network failing during the install - or was never
