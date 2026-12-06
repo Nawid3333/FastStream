@@ -392,8 +392,8 @@ nothing.
 
 The three secrets that can do harm live in GitHub Environments, not as repository secrets
 (#163, 2026-10-03): `AMO_API_KEY` and `AMO_API_SECRET` (they sign and publish the add-on) in
-**release**, which only `main` and tags `v*` may use (only `main` is needed since 2026-12-06,
-when signing moved from `release.yml`, which runs on the tag, to the failsafe), and `UPDATE_PRS_TOKEN` in
+**release**, which only `main` may use (tags `v*` too until 2026-12-06, when signing moved from
+`release.yml`, which runs on the tag, to the failsafe), and `UPDATE_PRS_TOKEN` in
 **update-prs**, which only `main` may use. A workflow file on any other branch - an upstream
 sync's, a pull request's - runs with this repository's token but cannot read them: GitHub
 hands a job an environment's secrets only when the job names that environment and its
@@ -408,8 +408,8 @@ or `update-prs` is listed already, click it instead of **New environment**.)
 
 1. **New environment**, name `release`, **Configure environment**. In the **Deployment
    branches** dropdown pick **Selected branches and tags**. **Add deployment branch or tag
-   rule**: Ref type **Branch**, name pattern `main`, **Add rule**. Again: Ref type **Tag**,
-   name pattern `v*`, **Add rule**. Leave reviewers and wait timer off.
+   rule**: Ref type **Branch**, name pattern `main`, **Add rule**. Leave reviewers and wait
+   timer off.
 2. Under **Environment secrets**, **Add Secret** twice: `AMO_API_KEY` (AMO's "JWT issuer")
    and `AMO_API_SECRET` (its "JWT secret"), with the same values as before. GitHub never
    shows a secret again: if you no longer have them, make new credentials on AMO's API key

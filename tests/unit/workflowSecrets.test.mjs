@@ -4,7 +4,7 @@ import path from 'node:path';
 import * as yaml from 'js-yaml';
 import {describe, expect, it} from 'vitest';
 
-// The AMO keys and UPDATE_PRS_TOKEN are secrets of Environments allowed only on main and v* tags:
+// The AMO keys and UPDATE_PRS_TOKEN are secrets of Environments allowed only on main:
 // each job reading one must name its environment.
 
 const dir = path.resolve(import.meta.dirname, '../../.github/workflows');
