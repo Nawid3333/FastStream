@@ -1070,6 +1070,9 @@
     "options_opensubtitles_left": {
         "message": "Sisa unduhan: $1 dari $2."
     },
+    "options_opensubtitles_newat": {
+        "message": "Yang baru pukul $1."
+    },
     "options_opensubtitles_wrong": {
         "message": "opensubtitles.com tidak menerima nama pengguna dan kata sandi ini. Akun yang dibuat di opensubtitles.org mungkin tidak ada di sana: coba masuk di www.opensubtitles.com, dan daftar di sana jika itu gagal."
     },

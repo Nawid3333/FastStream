@@ -1070,6 +1070,9 @@
     "options_opensubtitles_left": {
         "message": "Muat turun berbaki: $1 daripada $2."
     },
+    "options_opensubtitles_newat": {
+        "message": "Yang baharu pada $1."
+    },
     "options_opensubtitles_wrong": {
         "message": "opensubtitles.com tidak menerima nama pengguna dan kata laluan ini. Akaun yang dibuat di opensubtitles.org mungkin tidak wujud di sana: cuba log masuk di www.opensubtitles.com, dan daftar di sana jika itu gagal."
     },

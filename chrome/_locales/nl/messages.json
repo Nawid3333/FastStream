@@ -1070,6 +1070,9 @@
     "options_opensubtitles_left": {
         "message": "Resterende downloads: $1 van $2."
     },
+    "options_opensubtitles_newat": {
+        "message": "Nieuwe om $1."
+    },
     "options_opensubtitles_wrong": {
         "message": "opensubtitles.com heeft deze gebruikersnaam en dit wachtwoord niet geaccepteerd. Een account dat op opensubtitles.org is gemaakt, bestaat daar mogelijk niet: probeer in te loggen op www.opensubtitles.com en registreer je daar als dat niet lukt."
     },

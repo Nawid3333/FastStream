@@ -1070,6 +1070,9 @@
     "options_opensubtitles_left": {
         "message": "남은 다운로드: $1 / $2"
     },
+    "options_opensubtitles_newat": {
+        "message": "$1에 다시 채워집니다."
+    },
     "options_opensubtitles_wrong": {
         "message": "opensubtitles.com이 이 사용자 이름과 비밀번호를 받아들이지 않았습니다. opensubtitles.org에서 만든 계정은 거기에 존재하지 않을 수 있습니다. www.opensubtitles.com에서 로그인해 보고, 그래도 안 되면 거기서 가입하세요."
     },

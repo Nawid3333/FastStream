@@ -12,7 +12,7 @@ import {DOMElements} from '../DOMElements.mjs';
 import {createPagesBar} from '../components/PagesBar.mjs';
 import {chooseTitles, describeSubtitle, titleQuery, titlesFromFeatures, titlesFromSubtitles} from './SubtitleSearchTitles.mjs';
 import {WebStorage} from '../../utils/WebStorage.mjs';
-import {apiRequest, readAccount, sendSignedIn, userAgent} from '../../utils/OpenSubtitlesAccount.mjs';
+import {apiRequest, noteDownloadsReset, readAccount, sendSignedIn, userAgent} from '../../utils/OpenSubtitlesAccount.mjs';
 
 /** @typedef {import('./SubtitleSearchTitles.mjs').TitleCandidate} TitleCandidate */
 
@@ -613,8 +613,9 @@ export class OpenSubtitlesSearch extends EventEmitter {
               data: JSON.stringify({file_id: item.attributes.files[0].file_id, sub_format: 'webvtt'}),
             }));
         if (ended) AlertPolyfill.toast('info', Localize.getMessage('player_opensubtitles_expired'));
-        /** @type {{link?: string, remaining?: number|null, reset_time?: string}} */
+        /** @type {{link?: string, remaining?: number|null, reset_time?: string, reset_time_utc?: string}} */
         const data = answer?.response ?? {};
+        noteDownloadsReset(data.reset_time_utc).catch(() => {});
 
         if (!data.link && data.remaining !== undefined && data.remaining !== null && Number(data.remaining) <= 0) {
           item.downloading = false;

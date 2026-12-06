@@ -15,7 +15,7 @@ const english = JSON.parse(fs.readFileSync(path.join(root, 'chrome/_locales/en/m
 const message = (key, subs = []) => english[key].message.replace(/\$(\d)/g, (m, n) => subs[n - 1]);
 
 const {RequestUtils} = await import('../../chrome/player/utils/RequestUtils.mjs');
-const {ACCOUNT_KEY} = await import('../../chrome/player/utils/OpenSubtitlesAccount.mjs');
+const {ACCOUNT_KEY, RESET_KEY} = await import('../../chrome/player/utils/OpenSubtitlesAccount.mjs');
 const {OpenSubtitlesSignIn} = await import('../../chrome/player/options/OpenSubtitlesSignIn.mjs');
 
 const PASSWORD = 'correct horse battery staple';
@@ -201,6 +201,17 @@ describe('the OpenSubtitles account row', () => {
     expect(page.status()).toBe([message('options_opensubtitles_signedin', ['someone']), message('options_opensubtitles_staying'),
       message('options_opensubtitles_left', ['20', '20'])].join(' '));
     expect(page.result()).toBe('');
+  });
+
+  it('says when the downloads come back, in local time, from the last download answer', async () => {
+    const at = Date.now() + 3 * 3600e3;
+    const time = new Date(Math.ceil(at / 60000) * 60000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    const page = await openRow(account);
+    page.data[RESET_KEY] = at;
+    RequestUtils.request.mockResolvedValueOnce({status: 200, response: {data: {allowed_downloads: 20, remaining_downloads: 18}}});
+    await page.row.pageSeen();
+    expect(page.status()).toBe([message('options_opensubtitles_signedin', ['someone']),
+      message('options_opensubtitles_left', ['18', '20']), message('options_opensubtitles_newat', [time])].join(' '));
   });
 
   it('shows the account kept, and its downloads left once the page is seen', async () => {

@@ -1070,6 +1070,9 @@
     "options_opensubtitles_left": {
         "message": "剩餘下載次數：$1 / $2。"
     },
+    "options_opensubtitles_newat": {
+        "message": "$1 恢復。"
+    },
     "options_opensubtitles_wrong": {
         "message": "opensubtitles.com 未接受此使用者名稱和密碼。在 opensubtitles.org 上建立的帳戶可能在那裡不存在：請嘗試在 www.opensubtitles.com 上登入，如果失敗，請在那裡註冊。"
     },

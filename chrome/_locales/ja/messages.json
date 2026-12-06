@@ -1070,6 +1070,9 @@
     "options_opensubtitles_left": {
         "message": "残りのダウンロード: $1 / $2"
     },
+    "options_opensubtitles_newat": {
+        "message": "$1 に回復します。"
+    },
     "options_opensubtitles_wrong": {
         "message": "opensubtitles.com はこのユーザー名とパスワードを受け付けませんでした。opensubtitles.org で作成したアカウントはそこに存在しない場合があります。www.opensubtitles.com でサインインしてみて、それでもうまくいかない場合はそこで登録してください。"
     },

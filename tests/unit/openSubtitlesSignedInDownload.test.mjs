@@ -18,7 +18,7 @@ vi.mock('../../chrome/player/utils/RequestUtils.mjs', () => ({RequestUtils: {req
 const {OpenSubtitlesSearch} = await import('../../chrome/player/ui/subtitles/OpenSubtitlesSearch.mjs');
 const {RequestUtils} = await import('../../chrome/player/utils/RequestUtils.mjs');
 const {AlertPolyfill} = await import('../../chrome/player/utils/AlertPolyfill.mjs');
-const {ACCOUNT_KEY} = await import('../../chrome/player/utils/OpenSubtitlesAccount.mjs');
+const {ACCOUNT_KEY, RESET_KEY} = await import('../../chrome/player/utils/OpenSubtitlesAccount.mjs');
 
 const account = {username: 'someone', token: 'jwt.token', host: 'vip-api.opensubtitles.com'};
 
@@ -71,6 +71,14 @@ describe('a download while signed in', () => {
     expect(JSON.parse(sent.data)).toEqual({file_id: 7, sub_format: 'webvtt'});
     // The file itself, from the link: no token goes there.
     expect(RequestUtils.request.mock.calls[1][0].headers).toBeUndefined();
+  });
+
+  it('keeps when the downloads come back, from the download answer', async () => {
+    const data = useStorage(account);
+    RequestUtils.request.mockResolvedValueOnce({status: 200, response: {link: 'https://www.opensubtitles.com/download/x/sub.vtt', remaining: 17, reset_time_utc: '2026-12-06T23:59:59.000Z'}});
+    RequestUtils.request.mockResolvedValueOnce({status: 410, response: null, getResponseHeader: () => null});
+    await download(item());
+    expect(data[RESET_KEY]).toBe(Date.parse('2026-12-06T23:59:59.000Z'));
   });
 
   it('forgets an expired sign-in and downloads without it', async () => {
