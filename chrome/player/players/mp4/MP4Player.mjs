@@ -1022,6 +1022,8 @@ export default class MP4Player extends EventEmitter {
           onChunk: (chunk, offset, answer) => {
             if (this.loader !== loader) return;
             this.feedPiece(frag, chunk, offset, answer);
+            // Destroyed by a listener of the append, or a head still loading: no hand-off.
+            if (this.loader !== loader || !this.mp4box || this.headLoader) return;
             // The tail is in: the next range goes now, beside the head.
             if (this.tailFed(frag)) {
               this.loader = null;

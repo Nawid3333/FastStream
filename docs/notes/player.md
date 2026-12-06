@@ -755,6 +755,7 @@ is about to delete; wait for idle queues (`toDo` empty, not `updating`) as well.
   click 7481 -> 5117 ms (all 5 of 5, p 0.008). First frames, stalls, seconds played and megabytes
   fetched the same on both lines; the stall scenario's three seeks the same (3544 -> 3569 ms,
   "same").
+- **The seek preview of a fragmented MP4 without a `mehd` box shows the place pointed at
   (2026-11-13).** For such a file (ffmpeg's `frag_keyframe+empty_moov`, live recorders) it
   showed the frame at about 9 s for every place past 9 s. Its duration is known only as far as
   its moofs have been parsed ("mp4box 2.x's `info.fragment_duration`", below), and the preview

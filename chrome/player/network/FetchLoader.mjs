@@ -559,6 +559,11 @@ export class FetchLoader {
       this.loadInternal();
       return;
     }
+    if (tail && /** @type {ArrayBuffer} */ (data).byteLength !== tail.from - request.rangeStart) {
+      this.tail = null;
+      this.loadInternal();
+      return;
+    }
     if (tail) {
       const whole = new Uint8Array(request.rangeEnd - request.rangeStart);
       whole.set(new Uint8Array(/** @type {ArrayBuffer} */ (data)));

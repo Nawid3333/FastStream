@@ -1229,6 +1229,15 @@ describe('FetchLoader, a range asked for from a byte in it (tailFrom)', () => {
     expect(success.args[0].headers['content-range']).toBe('bytes 10-79/100');
   });
 
+  it('loads the range whole when its head ends short of what its Content-Range says', async () => {
+    const {fetch, ranges} = server((range, n) => n === 2 ?
+      new Response(FILE.slice(10, 30).buffer, {status: 206, headers: {'content-range': 'bytes 10-39/100'}}) : null);
+    vi.stubGlobal('fetch', fetch);
+    const {data} = await load({rangeStart: 10, rangeEnd: 80, tailFrom: 40});
+    expect(ranges).toEqual(['bytes=40-79', 'bytes=10-39', 'bytes=10-79']);
+    expect(data).toEqual(FILE.slice(10, 80));
+  });
+
   it('resumes a head cut on the way, and keeps the tail', async () => {
     let sent = false;
     const cut = new ReadableStream({
