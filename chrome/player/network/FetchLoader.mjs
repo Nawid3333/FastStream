@@ -23,7 +23,7 @@ import {StreamQuery} from './StreamQuery.mjs';
 // Answers that refuse FastStream what the page may get: tried once more through the page.
 const REFUSALS = new Set([401, 403, 404, 410]);
 
-export const STALL_TIMEOUT_MS = 30000;
+export const STALL_TIMEOUT_MS = 10000;
 
 /**
  * One of REFUSALS, or a web page where media was asked for.
