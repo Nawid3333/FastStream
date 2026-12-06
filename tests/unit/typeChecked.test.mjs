@@ -253,6 +253,7 @@ const CHECKED = [
   'chrome/player/utils/WebStorage.mjs',
   'chrome/player/utils/WebUtils.mjs',
   'native-host/faststream-mpv-host.mjs',
+  'tests/e2e/bench/selfSignedCert.mjs',
   'tools/ast-compare.mjs',
   'tools/check-patched-updates.mjs',
   'tools/check-toolchain.mjs',
@@ -327,7 +328,7 @@ describe('type-checked files', () => {
   });
 
   it('are all listed here, so none drops out unnoticed', () => {
-    const checked = [...scripts('chrome'), ...scripts('native-host'), ...scripts('tools')].filter(isChecked).sort();
+    const checked = [...scripts('chrome'), ...scripts('native-host'), ...scripts('tests'), ...scripts('tools')].filter(isChecked).sort();
     expect(checked).toEqual([...CHECKED].sort());
   });
 
