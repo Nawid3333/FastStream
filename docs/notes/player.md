@@ -2407,6 +2407,16 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   dynamic imports): imported with the player, it had to be read before the player's modules were ready, at every
   start (2026-12-04, `tools/bench-ab.mjs`, 7 of 7 rounds: MP4 first frame 756 -> 607 ms, HLS 1119 -> 996 ms,
   modules ready 420 -> 282 ms). The start's module graph went from 3.15 to 1.49 MB.
+- **The player's module loads while the last player goes** (`PlayerLoader.load`, from
+  `FastStreamClient.setSourceInternal`, 2026-12-06): the source's player module (hls.js's or
+  dash.js's the most of it) was imported only after the reset of the player before it. It starts
+  now, before the reset; a module that fails to load is left to `createPlayer`, which reports it
+  as before. `tools/bench-ab.mjs`, 7 rounds, 6 Mbit/s, 100 ms: first frame MP4 1316 -> 925 ms,
+  HLS 2164 -> 1607 ms (both 7 of 7, p < 0.001), modules ready 546 -> 251 and 673 -> 263 ms; DASH
+  first frame 3611 -> 3692 ms (+81, within twice its spread: "same", p 0.026), its wake-ups and DOM
+  changes slightly fewer; seeks the same. Main's modules were ready in about 260 ms in the runs
+  just before, on the same machine, and 550-670 ms in this one: the gain is the larger the slower
+  the module load (the audit's prototype, at about 260 ms: HLS first frame -118 ms).
 - **The media keys and Windows' media overlay** (`MediaKeys`): without the player's Media
   Session, next and previous did nothing and the overlay showed only "FastStream".
 - **A GIF from a video that taints the canvas** (another site's, played by the element) cannot
