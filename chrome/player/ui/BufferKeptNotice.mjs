@@ -6,7 +6,7 @@ import {DOMElements} from './DOMElements.mjs';
 
 /**
  * In the middle of the bottom bar, for a while after the player took back what an earlier player of this video
- * downloaded (FastStreamClient.takeBackBuffer): how much it reuses, and a quiet button that downloads the video again,
+ * downloaded (BufferHandOff.takeBackBuffer): how much it reuses, and a quiet button that downloads the video again,
  * for a kept buffer that plays wrong. Each part explains itself on hover. Apart from the status line, whose messages
  * (errors, a failed load) are not this one, and only in the room the bar has left: the size, then the button's word,
  * then the button go when it lacks the room (fit). The more menu's "Download the video again" stays for later.

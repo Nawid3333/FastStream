@@ -8,7 +8,7 @@ export const StatusTypes = {
   WAIT: 'wait',
   SUBTITLES_HINT: 'subtitles-hint',
   RESUMED: 'resumed',
-  // A buffer an earlier player of the video handed over, taken back (FastStreamClient.takeBackBuffer): one click starts over.
+  // A buffer an earlier player of the video handed over, taken back (BufferHandOff.takeBackBuffer): one click starts over.
   REQINTERACTION: 'reqinteraction',
   INFO: 'info',
   ERROR: 'error',

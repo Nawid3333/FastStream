@@ -72,7 +72,7 @@ export class DownloadEntry {
 
     this.responseURL = null;
 
-    // Where the store keeps its data when not under its identifier: a handed-over download (adopt).
+    // Where the store keeps its data when not under its identifier: a handed-over download (BufferHandOff.adopt).
     /** @type {?string} */
     this.blobId = null;
 

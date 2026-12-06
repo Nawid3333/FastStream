@@ -227,7 +227,7 @@ export class BufferStash {
    * A buffer handed over in the same tab page when the video's own key finds none: first one from the same hoster's
    * page (its link issued anew), then one whose link looks like this one's, the newest of them. Under this very link it
    * is taken; under another it is lent, as it may be another video's (a hoster's other language on the same page):
-   * the taker checks its data (DownloadManager.adopt) and says so (endLend); until then it is out of the stash, its
+   * the taker checks its data (BufferHandOff.adopt) and says so (endLend); until then it is out of the stash, its
    * files where they are.
    * @param {string} near - nearKey.
    * @param {string} url - The new player's stream.

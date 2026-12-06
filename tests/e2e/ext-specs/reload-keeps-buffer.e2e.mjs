@@ -2,7 +2,7 @@
 // RAM and OPFS within 20 s.
 //
 // The link is signed anew at every load (?sig=s<n>, as vidmoly does): the same file under a new
-// address is found (DownloadManager.adopt).
+// address is found (BufferHandOff.adopt).
 
 import fs from 'node:fs';
 import http from 'node:http';

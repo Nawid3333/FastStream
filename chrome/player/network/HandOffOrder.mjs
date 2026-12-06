@@ -5,7 +5,7 @@ import {DownloadStatus} from '../enums/DownloadStatus.mjs';
 /** @typedef {(context: import('./DownloadEntry.mjs').DownloadRequest) => string} IdentifierOf */
 
 /**
- * The order a going player's downloads are handed over in (DownloadManager.handOff), the part the next player needs
+ * The order a going player's downloads are handed over in (BufferHandOff.handOff), the part the next player needs
  * first at the front: init segments, then the levels playing (from the playhead on, nearest first, then behind it,
  * nearest first), then the other levels the same way.
  * @param {Object<string, Array<?Fragment>>} fragmentsStore - Every level's and track's fragments.
