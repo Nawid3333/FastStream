@@ -19,13 +19,14 @@ name: Release failsafe
 #    self-update path is stuck.
 #    - Incomplete: build its tag and ask AMO about the version (tools/fetch-amo-signed.mjs,
 #      which uploads nothing). A run started by release.yml waits up to 40 minutes, through
-#      network failures, for a version AMO already has; the daily run asks once.
+#      network failures, for a version AMO has but has not signed; the daily run asks once.
 #        signed    download the xpi (byte-identical to what web-ext saves), generate
 #                  updates.json, attach both (and the zip, if that is missing too)
 #        pending   the next run asks again
 #        missing   not uploaded yet (a new release) or the upload failed: upload it now
-#                  (tools/sign-amo.mjs) and wait up to 30 minutes for the signature; not
-#                  signed by then, it is pending
+#                  (tools/sign-amo.mjs, which waits up to 30 minutes for the signature),
+#                  then ask again as above: a release gets up to 70 minutes, as when
+#                  release.yml signed it and this run collected it
 #        rejected  waiting will not help
 #      Rejected, or still incomplete 24 hours after it was published: the issue "AMO
 #      signing incomplete: <tag>".
@@ -46,18 +47,24 @@ on:
   schedule:
     - cron: '15 6 * * *'
   workflow_dispatch:
+    inputs:
+      newer_release:
+        description: "Set by release.yml when it published a release: cancels a run still waiting for an older one"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
   issues: write
   actions: write   # start release.yml again for a tag it did not publish
 
-# One run at a time. A run release.yml starts replaces one still waiting for AMO: that one is
-# for an older release, which Firefox skips once the newer one is signed. The schedule waits
-# its turn instead.
+# One run at a time. A run for a release release.yml has just published replaces one still
+# waiting for AMO: that one is for an older release, which Firefox skips once the newer one is
+# signed. Any other run (the schedule, a release.yml run that published nothing, a run by
+# hand) waits its turn, so the latest release's wait is not thrown away.
 concurrency:
   group: amo-signing-failsafe
-  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+  cancel-in-progress: ${{ inputs.newer_release == true }}
 
 jobs:
   failsafe:
@@ -68,8 +75,8 @@ jobs:
     environment:
       name: release
       deployment: false
-    # Up to 15 minutes for a release.yml run still going, the build, and 30-40 for AMO.
-    timeout-minutes: 75
+    # Up to 15 minutes for a release.yml run still going, the build, and 70 for AMO.
+    timeout-minutes: 95
     # No GH_TOKEN here: each step that calls gh gets it itself, so the install and the build
     # of the tag (dependencies' install scripts included) never see it
     # (tests/unit/workflowSecrets.test.mjs).
@@ -362,9 +369,10 @@ jobs:
               state=signed
             else
               # sign-amo.mjs gives up after 30 minutes, and fails on an upload AMO refused as
-              # well: ask AMO which it was. Still missing means the upload itself failed.
+              # well: ask AMO which it was, waiting as above while it is in review. Still
+              # missing means the upload itself failed.
               code=0
-              node tools/fetch-amo-signed.mjs "$VERSION" || code=$?
+              node tools/fetch-amo-signed.mjs "$VERSION" --wait "$WAIT_MINUTES" || code=$?
               state=$(state_of "$code")
               if [ "$state" = missing ]; then state=error; fi
             fi

@@ -156,13 +156,16 @@ release and, if incomplete, builds that tag and asks AMO for the version
 main's, the build the tag's): signed -> download (byte-identical to web-ext's file, checked
 on 1.3.82.27; the regenerated `updates.json` matched the published one exactly) and attach
 both; pending -> next run; missing (a new release, or an upload that failed) -> upload it with
-`sign-amo.mjs`, and when that ends unsigned ask AMO once more (pending -> next run, still
-missing -> error); rejected, or still incomplete after 24 h -> one issue, closed when the
+`sign-amo.mjs`, and when that ends unsigned ask AMO again with the same wait (pending -> next
+run, still missing -> error), so a release gets up to 70 minutes, as when `release.yml` waited
+30 and the failsafe 40 (a review of the first version of this change caught it giving 30); rejected, or still incomplete after 24 h -> one issue, closed when the
 release is complete. Re-running `web-ext sign` would not do: AMO refuses a second upload
 of a version. v1.3.79.0 and v1.3.82.2, the two releases without an xpi then, are both `public`
-on AMO - the failsafe would have collected them. A run `release.yml` starts cancels one still
-waiting for an older release (Firefox skips that one once the newer one is signed); the
-schedule waits its turn. **A network error does not end the wait** (2026-09-28):
+on AMO - the failsafe would have collected them. A run `release.yml` starts after it published
+(`-f newer_release=true`) cancels one still waiting for an older release (Firefox skips that
+one once the newer one is signed); any other run waits its turn, since after a `release.yml`
+run that failed before publishing the run waiting may be the latest release's
+(`tests/workflows/release-start-failsafe.test.sh`). **A network error does not end the wait** (2026-09-28):
 v1.3.82.37 passed validation, then one `fetch failed` while web-ext polled for approval
 failed the step, and the release lacked its xpi and `updates.json` until the failsafe
 (run by hand) collected them 10 minutes later. `sign-amo.mjs` now goes on asking AMO

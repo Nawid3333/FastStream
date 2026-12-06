@@ -267,13 +267,14 @@ report() {
     PATH="$here/bin:$PATH" run_step "$here/report.sh" > "$FIX/out" 2>&1
 }
 
-# sign <AMO's answers> <sign:amo's exit code>: runs "Fetch the signed xpi from AMO, or sign it" for
-# 1.3.82.272 in an empty folder; the state it hands on is in $FIX/output.
+# sign <AMO's answers> <sign:amo's exit code> [WAIT_MINUTES, 40 as in a run release.yml
+# starts]: runs "Fetch the signed xpi from AMO, or sign it" for 1.3.82.272 in an empty
+# folder; the state it hands on is in $FIX/output.
 sign() {
   tr ' ' '\n' <<< "$1" > "$FIX/amo"
   echo "$2" > "$FIX/upload"
   mkdir -p "$FIX/work"
-  (cd "$FIX/work" && VERSION=1.3.82.272 WAIT_MINUTES=40 GITHUB_OUTPUT="$FIX/output" \
+  (cd "$FIX/work" && VERSION=1.3.82.272 WAIT_MINUTES=${3:-40} GITHUB_OUTPUT="$FIX/output" \
     PATH="$here/bin:$PATH" run_step "$here/sign.sh") > "$FIX/out" 2>&1
 }
 
@@ -286,8 +287,17 @@ check 'hands on signed' contains "$FIX/output" 'state=signed'
 echo 'a new release: uploaded, but AMO has not signed it within the wait'
 fresh
 check 'the step passes' sign '4 3' 1
-check 'asks AMO again, without a wait' grep -qx 'node tools/fetch-amo-signed.mjs 1.3.82.272' "$LOG"
+check 'asks AMO first, then uploads, then waits up to 40 minutes more' \
+  [ "$(grep -E '^(node|pnpm) ' "$LOG" | tr '\n' '|')" = \
+    'node tools/fetch-amo-signed.mjs 1.3.82.272 --wait 40|pnpm run sign:amo|node tools/fetch-amo-signed.mjs 1.3.82.272 --wait 40|' ]
 check 'hands on pending, not error' contains "$FIX/output" 'state=pending'
+
+echo 'the daily run uploads a version AMO does not have, unsigned within the upload'"'"'s wait'
+fresh
+check 'the step passes' sign '4 3' 1 0
+check 'asks AMO again once, without waiting' \
+  [ "$(grep -c '^node tools/fetch-amo-signed.mjs 1.3.82.272 --wait 0$' "$LOG")" -eq 2 ]
+check 'hands on pending' contains "$FIX/output" 'state=pending'
 
 echo 'a new release: the upload failed, AMO still does not have it'
 fresh

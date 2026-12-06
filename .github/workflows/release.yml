@@ -146,6 +146,7 @@ jobs:
 
       # The signed xpi and updates.json come from amo-signing-failsafe.yml, started below.
       - name: Publish release
+        id: publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
@@ -168,14 +169,19 @@ jobs:
       # After every run, published or not: the failsafe signs the release (uploads it to AMO,
       # attaches the xpi and updates.json), re-runs one that failed before publishing, and
       # checks the update path Firefox reads. Waiting for its schedule could leave Firefox
-      # without the update for a day.
+      # without the update for a day. Only after a release was published does its run replace
+      # one still waiting for AMO (newer_release); after a failure, that one may be waiting for
+      # the latest release.
       - name: Start the release failsafe
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISHED: ${{ steps.publish.outcome }}
         run: |
+          newer=false
+          if [ "$PUBLISHED" = success ]; then newer=true; fi
           for attempt in 1 2 3; do
-            gh workflow run amo-signing-failsafe.yml --repo "$GITHUB_REPOSITORY" && exit 0
+            gh workflow run amo-signing-failsafe.yml --repo "$GITHUB_REPOSITORY" -f newer_release="$newer" && exit 0
             echo "Starting the failsafe failed (attempt $attempt of 3); trying again in 20 s."
             sleep 20
           done
