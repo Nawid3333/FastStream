@@ -270,8 +270,10 @@ describe('A page that offers its video in several qualities', function() {
     expect(picked).toBe(true);
     await browser.waitUntil(async () => (await playerState()).width === 1280,
         {timeout: 30000, interval: 250, timeoutMsg: 'the 720p file never played again'});
-    // Four times the warm-up and a stretch, playing on.
-    await browser.pause(16000);
+    // The watch skips the version picked by hand. A judgement takes the warm-up and 100 frames (about 4.5 s at
+    // the 30 frames a second counted here); 8 s playing on holds one with room to spare.
+    expect(await browser.execute(() => window.fastStream.droppedFrameWatch.chosen)).toBe('page-quality:1');
+    await browser.pause(8000);
     const state = await playerState();
     console.log('      after the pick:', JSON.stringify(state));
     expect(state.current).toBe('page-quality:1');

@@ -11,7 +11,7 @@ import path from 'node:path';
 
 import {browser, expect} from '@wdio/globals';
 
-import {inExtensionPage} from '../extension-page.mjs';
+import {setOptions} from '../extension-page.mjs';
 import {loopedPlaylist} from '../loopedPlaylist.mjs';
 
 const PORT = 41907;
@@ -209,22 +209,6 @@ const WAYS = {
 const WaysBack = new Map(Object.entries(WAYS));
 
 /**
- * The options, saved as the options page does and loaded by the background.
- * @param {Object} options
- * @return {Promise<void>}
- */
-async function setOptions(options) {
-  await inExtensionPage((options, done) => {
-    chrome.storage.local.set({options: JSON.stringify(options)}, () => {
-      chrome.runtime.sendMessage({type: 'LOAD_OPTIONS'}, () => {
-        void chrome.runtime.lastError;
-        setTimeout(() => done(true), 500);
-      });
-    });
-  }, options);
-}
-
-/**
  * Buffers an episode, goes away and back the given way, and says what the new player took back.
  * @param {string} mode
  * @param {string} way - One of WAYS.
@@ -240,11 +224,17 @@ async function wayBack(mode, way) {
   if (typeof goBack !== 'function') throw new Error(`No way back called ${way}`);
   await goBack(page);
   const second = await playing(name, 1).catch((e) => ({load: -1, downloaded: new Set(), error: String(e)}));
+  // Until what it took back is checked and its count stays the same for 2 s: from another address one part is
+  // always downloaded anew, and from another video nothing is taken, so `taken` can stay below `of` for good.
   let tookBack = null;
+  let lastTaken = -1;
+  let sameSince = 0;
   await browser.waitUntil(async () => {
     tookBack = (await playerState()).tookBack;
-    return !!tookBack && tookBack.taken === tookBack.of;
-  }, {timeout: 10000, interval: 300}).catch(() => {});
+    if (typeof tookBack?.checked !== 'boolean') return false;
+    if (tookBack.taken !== lastTaken) [lastTaken, sameSince] = [tookBack.taken, Date.now()];
+    return tookBack.taken === tookBack.of || Date.now() - sameSince >= 2000;
+  }, {timeout: 10000, interval: 300}).catch(() => console.log(`      ${name}: what was taken back did not settle within 10 s`));
   await browser.pause(2000);
   const again = [...placesFor(tagOf(mode, second.load))].filter((place) => first.downloaded.has(place));
   const result = {tookBack, buffered: first.downloaded.size, again: again.length, failed: (await playerState()).failed};

@@ -1807,3 +1807,27 @@ nothing is adopted when the check ends, `this` in the closures, `confirmLent` lo
 - **Checked, nothing found:** callers of the removed members (`adopt`, `handOff`, `confirmLent`, `looseIdentifier`,
   `adopted`, `adoptCheck`, `storageGeneration`, the two statics, `takeBackBuffer`): none left in `chrome/`, `tests/`,
   `tools/`, `.claude/` or `docs/`.
+
+## e2e suite review for time, redundancy and slop (2026-12-06)
+
+A read of all 111 e2e spec files with the CI times of run 47696934315 (about 2500 s Windows, 2270 s Linux), each
+claim checked against the code before anything changed.
+- **Fixed:** `keep-buffer-ways-back` waited for `taken === of` to its 10 s timeout in four cases on each platform
+  (from another address one part is always downloaded anew, from another video nothing is taken; the `.catch`
+  hid it): it waits until the count is checked and settled for 2 s, and says when it did not.
+- **Fixed:** `page-qualities` held 16 s to show a version picked by hand is not stepped down: it checks
+  `droppedFrameWatch.chosen` and holds 8 s, one judgement with room.
+- **Fixed:** `player-menus` "keeps a hidden tab's video within its loop" passed with the hidden-tab branch removed
+  (the video was paused, and a paused video is kept within the loop anyway): the player counts as playing now; it and
+  a new unit case in `loopMenuFrames.test.mjs` fail without `document.hidden` (both tried).
+- **Fixed (slop):** five copies of `setOptions` and the live suite's own: one, in `extension-page.mjs`.
+- **Rejected, they would test less:** dropping `setOptions`' 500 ms (the background answers once its own options are
+  loaded, open tabs get them after); `player-controls`' 2.6 s holds cut to 300 ms (a hide on the 2 s default delay is
+  what they catch); `content-cleanup`'s 1.5 s in `playingAfterPlay` as a wait (a late re-pause is what it catches);
+  the save specs' 3-6 s of playback as a buffered condition (fragments behind the playhead are what they save);
+  `cut-answer` and `mp4-loading` "flaky" seeking instead of playing through (a stall at the cut segment's start
+  would pass); `shortcut-page-cancels` without its hold on opening; `autoplay-next-episode`'s countdown test (the
+  only one that carries the saved option to the player; `player-controls` sets `client.options` directly).
+- **Not done, owner's call:** `MP4Player`'s `RANGE_RETRY_DELAYS_MS` (2, 4, 8 s) as a static a test could shorten
+  (about 24 s a run); `keep-buffer-long`'s 25 s as a check of the kept record's deadline (a state check instead of
+  behaviour).

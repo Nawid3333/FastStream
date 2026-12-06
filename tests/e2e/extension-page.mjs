@@ -115,3 +115,18 @@ export async function inExtensionPage(fn, arg) {
     await browser.switchToWindow(opener);
   }
 }
+
+/**
+ * Saves options the way the options page does, and has the background reload them.
+ * @param {Object} options - The options to save; everything else takes its default.
+ */
+export async function setOptions(options) {
+  await inExtensionPage((options, done) => {
+    chrome.storage.local.set({options: JSON.stringify(options)}, () => {
+      chrome.runtime.sendMessage({type: 'LOAD_OPTIONS'}, () => {
+        void chrome.runtime.lastError;
+        setTimeout(() => done(true), 500);
+      });
+    });
+  }, options);
+}

@@ -4,7 +4,6 @@
 import {browser, expect} from '@wdio/globals';
 
 import {EXTENSION_UUID} from '../wdio.extension.conf.mjs';
-import {inExtensionPage} from '../extension-page.mjs';
 
 export const ORIGIN = `moz-extension://${EXTENSION_UUID}`;
 
@@ -23,20 +22,6 @@ export const STREAMS = {
   mp4: 'https://raw.githubusercontent.com/mediaelement/mediaelement-files/master/big_buck_bunny.mp4',
 };
 
-/**
- * Saves options the way the options page does, and has the background reload them.
- * @param {Object} options - The options to save; everything else takes its default.
- */
-export async function setOptions(options) {
-  await inExtensionPage((options, done) => {
-    chrome.storage.local.set({options: JSON.stringify(options)}, () => {
-      chrome.runtime.sendMessage({type: 'LOAD_OPTIONS'}, () => {
-        void chrome.runtime.lastError;
-        setTimeout(() => done(true), 500);
-      });
-    });
-  }, options);
-}
 
 /**
  * What the page's own videos are doing, for a failure message: open shadow roots and

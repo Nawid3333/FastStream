@@ -465,14 +465,17 @@ describe('Player menus', function() {
       }
       loop.loopEnabled = true;
       loop.updateLoopAndGif();
-      // As in a background tab: the animation frames stopped, and only timeupdate comes.
+      // As in a background tab: the video plays, the animation frames stopped, and only timeupdate comes.
+      // (Paused, the loop keeps a seek within it on its own.)
       loop.loopLoopRunning = true;
       loop.loopEnabled = true;
       Object.defineProperty(document, 'hidden', {configurable: true, get: () => true});
+      Object.defineProperty(window.fastStream, 'paused', {configurable: true, get: () => false});
       window.fastStream.currentTime = 3;
       window.fastStream.currentVideo.dispatchEvent(new Event('timeupdate'));
       const after = window.fastStream.currentTime;
       delete document.hidden;
+      delete window.fastStream.paused;
       return after;
     });
     expect(time).toBe(1);

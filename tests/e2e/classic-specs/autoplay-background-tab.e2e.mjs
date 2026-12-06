@@ -9,7 +9,7 @@ import http from 'node:http';
 import {browser, expect} from '@wdio/globals';
 
 import {hasExtensionApi} from '../extension-api.mjs';
-import {setOptions} from '../live-specs/liveSite.mjs';
+import {setOptions} from '../extension-page.mjs';
 import {EXTENSION_UUID, OPENER_URL} from '../wdio.extension.conf.mjs';
 
 const ORIGIN = `moz-extension://${EXTENSION_UUID}`;
