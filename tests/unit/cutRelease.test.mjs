@@ -101,4 +101,41 @@ describe('cut-release.mjs', {timeout: 30000}, () => {
     expect(ref(origin, 'main')).toBe(start);
     expect(ref(origin, 'refs/tags/v1.3.90.0')).toBe(null);
   });
+
+  // The release failsafe is off between releases; a hand-cut tag turns it on before the push.
+  // A fake gh first in PATH logs its call and the tags origin had then. A shell script, so not
+  // on Windows, where execFileSync runs no script without a shell.
+  /**
+   * Runs the script with the fake gh.
+   * @param {string} work
+   * @param {string} origin
+   * @return {{result: import('node:child_process').SpawnSyncReturns<string>, log: string}}
+   */
+  function cutWithGh(work, origin) {
+    const bin = path.join(dir, 'bin');
+    const log = path.join(dir, 'gh.log');
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\necho "$*" >> '${log}'\ngit -C '${origin}' tag -l 'v*' >> '${log}'\n`);
+    fs.chmodSync(path.join(bin, 'gh'), 0o755);
+    const result = spawnSync(process.execPath, ['tools/cut-release.mjs', '1.3.90.0'],
+        {cwd: work, encoding: 'utf8', env: {...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`}});
+    return {result, log: fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : ''};
+  }
+
+  it.skipIf(process.platform === 'win32')('turns the release failsafe on before pushing to GitHub', () => {
+    const {work, origin} = repo();
+    git(work, 'remote', 'set-url', 'origin', 'https://github.com/me/fs.git');
+    git(work, 'config', `url.${origin}.insteadOf`, 'https://github.com/me/fs.git');
+    const {result, log} = cutWithGh(work, origin);
+    expect(result.status, result.stderr).toBe(0);
+    expect(log).toBe('api -X PUT repos/me/fs/actions/workflows/amo-signing-failsafe.yml/enable --silent\n');
+    expect(ref(origin, 'refs/tags/v1.3.90.0^{commit}')).toBe(ref(origin, 'main'));
+  });
+
+  it.skipIf(process.platform === 'win32')('asks nothing of GitHub for another origin', () => {
+    const {work, origin} = repo();
+    const {result, log} = cutWithGh(work, origin);
+    expect(result.status, result.stderr).toBe(0);
+    expect(log).toBe('');
+  });
 });

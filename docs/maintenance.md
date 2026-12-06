@@ -221,7 +221,7 @@ summary. The next week's issue closes it, and so does a week with no retry.
 Three more watchers send issues (their details: `docs/notes/workflows.md`):
 
 - **Release failsafe** (`amo-signing-failsafe.yml`, after every release run and once a
-  day) signs each release on AMO and makes sure it reaches Firefox. "Release <tag> failed": a version tag got
+  day while a release waits) signs each release on AMO and makes sure it reaches Firefox. "Release <tag> failed": a version tag got
   no release, and two automatic retries did not help; fix what it reports, then run
   `gh workflow run release.yml --ref <tag>`. "AMO signing incomplete: <tag>": Mozilla rejected
   the version, or had not signed it 24 hours after it was published. "Update path broken:
@@ -230,7 +230,12 @@ Three more watchers send issues (their details: `docs/notes/workflows.md`):
   resolved. "Release failsafe failed" is the workflow's own failure; it is also red, with a
   comment on that issue each run, while the latest release lacks its signed xpi or
   `updates.json` (AMO's answer is in the run's error line, e.g. `error` for a refused upload)
-  or its update path is broken.
+  or its update path is broken. Between releases the Actions tab shows it as disabled: it
+  turns itself off once the latest release reaches Firefox, and the next release turns it on.
+  So between releases nothing checks the update path; a break shows at the next release.
+  To run it by hand then: `gh workflow enable amo-signing-failsafe.yml`, then
+  `gh workflow run amo-signing-failsafe.yml`. Turning it off yourself lasts only until the
+  next release; to stop releases, turn off Auto release and Release.
 - **Real streams** (`live-streams.yml`, Mondays) plays real streams and sites' players.
   "Real streams stop playing (<date>)" means a scheduled run failed; it closes itself once a
   scheduled run passes. A stream or site it uses may just be down: run it again by hand

@@ -71,6 +71,18 @@ git(['add', 'package.json', 'chrome/manifest.json']);
 git(['commit', '-m', `chore: release ${newVersion}`]);
 console.log('Committed version bump.');
 
+// The release failsafe is off between releases: on before the push, so its daily schedule finds
+// the tag should release.yml never start for it. Needs gh signed in; release.yml turns it on too.
+const repo = /github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(git(['config', '--get', 'remote.origin.url']))?.[1];
+if (repo) {
+  try {
+    execFileSync('gh', ['api', '-X', 'PUT', `repos/${repo}/actions/workflows/amo-signing-failsafe.yml/enable`, '--silent'],
+        {cwd: root, stdio: 'inherit'});
+  } catch {
+    console.warn('Could not turn the release failsafe on (is gh signed in?); release.yml turns it on as well.');
+  }
+}
+
 // 4. Branch and tag in one atomic push: a refused tag would leave a bump that is never built.
 const tag = `v${newVersion}`;
 git(['tag', '-a', tag, '-m', `FastStream ${newVersion}`]);

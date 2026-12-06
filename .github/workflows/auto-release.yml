@@ -388,13 +388,16 @@ jobs:
       # tag just pushed - see the header comment - so dispatch it directly
       # against that tag instead of waiting on a push event that never
       # comes. Should that fail three times, amo-signing-failsafe.yml finds the tag
-      # without a release within a day and starts release.yml for it.
+      # without a release within a day and starts release.yml for it: turned on first, as
+      # it is off between releases.
       - name: Trigger the release build
         if: steps.shipped.outputs.release == 'yes' && steps.head.outputs.current == 'yes'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NEW_TAG: ${{ steps.bump.outputs.tag }}
         run: |
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/amo-signing-failsafe.yml/enable" --silent ||
+            echo "::warning::Could not turn amo-signing-failsafe.yml on; release.yml turns it on as well."
           for attempt in 1 2 3; do
             gh workflow run release.yml --ref "$NEW_TAG" && exit 0
             echo "Starting release.yml failed (attempt $attempt of 3); trying again in 20 s."
