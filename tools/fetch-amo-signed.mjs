@@ -3,7 +3,7 @@
 // AMO has no "signed" callback and refuses a second upload: amo-signing-failsafe.yml collects a late xpi.
 // Usage: node tools/fetch-amo-signed.mjs <version> [--wait <minutes>]
 //   Credentials as in tools/sign-amo.mjs: .amo-credentials.json, or AMO_API_KEY and
-//   AMO_API_SECRET. The add-on id is read from build_firefox_amo/manifest.json.
+//   AMO_API_SECRET. build_firefox_amo/manifest.json must be ADDON_ID at that version.
 //   --wait keeps asking every 30 s while the version is pending or the network fails, up to that many minutes.
 //   A version still pending or rejected at the end gets its review notes logged (action and date).
 // Prints `state=<state>` for the workflow and exits with:
@@ -105,33 +105,40 @@ export async function waitForSigned(check, {
   }
 }
 
+// The add-on AMO signs: build.mjs's gecko id. The requests name this one, not the file's (CodeQL
+// js/file-access-to-http); the built manifest must say the same.
+export const ADDON_ID = 'thanatus@Nawid';
+const ADDON = `${AMO_API}/addons/addon/${encodeURIComponent(ADDON_ID)}`;
+
 /**
- * The add-on's id from the built manifest, and AMO's authentication.
- * @param {string} version - Must be the built one.
- * @return {{id: string, auth: () => Promise<{Authorization: string}>}}
+ * Checks that the built add-on is this version of ADDON_ID, and gives AMO's authentication.
+ * @param {string} version
+ * @return {() => Promise<{Authorization: string}>}
  */
-function amo(version) {
+function amoAuth(version) {
   const {apiKey, apiSecret} = credentials();
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'build_firefox_amo', 'manifest.json'), 'utf8'));
   const id = manifest.browser_specific_settings?.gecko?.id;
   if (!id) {
     throw new Error('no gecko id in build_firefox_amo/manifest.json: run pnpm run build:keep first');
   }
+  if (id !== ADDON_ID) {
+    throw new Error(`build_firefox_amo is ${id}, not ${ADDON_ID}`);
+  }
   if (manifest.version !== version) {
     throw new Error(`build_firefox_amo is version ${manifest.version}, not ${version}: build the right tag first`);
   }
   // web-ext sign's own authentication (a short-lived HS256 token per request).
   const jwt = new JwtApiAuth({apiKey, apiSecret});
-  return {id, auth: async () => ({Authorization: await jwt.getAuthHeader()})};
+  return async () => ({Authorization: await jwt.getAuthHeader()});
 }
 
 /**
- * @param {string} id
  * @param {string} version
  * @return {string} The version's API address; the `v` prefix makes AMO look it up by number rather than by id.
  */
-function versionUrl(id, version) {
-  return `${AMO_API}/addons/addon/${encodeURIComponent(id)}/versions/v${version}/`;
+function versionUrl(version) {
+  return `${ADDON}/versions/v${encodeURIComponent(version)}/`;
 }
 
 /**
@@ -152,15 +159,18 @@ export function describeNotes(notes) {
  * @return {Promise<void>}
  */
 export async function logReviewNotes(version, log = console.log) {
-  const {id, auth} = amo(version);
-  const detail = await fetch(versionUrl(id, version), {headers: await auth()});
+  const auth = amoAuth(version);
+  const detail = await fetch(versionUrl(version), {headers: await auth()});
   if (detail.status !== 200) {
     log(`AMO review notes: the version answered HTTP ${detail.status}`);
     return;
   }
   const {id: versionId} = await detail.json();
-  const response = await fetch(`${AMO_API}/addons/addon/${encodeURIComponent(id)}/versions/${versionId}/reviewnotes/`,
-      {headers: await auth()});
+  if (!Number.isSafeInteger(versionId)) {
+    log(`AMO review notes: the version has no numeric id (${typeof versionId})`);
+    return;
+  }
+  const response = await fetch(`${ADDON}/versions/${versionId}/reviewnotes/`, {headers: await auth()});
   if (response.status !== 200) {
     log(`AMO review notes: HTTP ${response.status}`);
     return;
@@ -179,12 +189,12 @@ export async function logReviewNotes(version, log = console.log) {
  * @return {Promise<string>}
  */
 export async function fetchSigned(version) {
-  const {id, auth} = amo(version);
-  const response = await fetch(versionUrl(id, version), {headers: await auth()});
+  const auth = amoAuth(version);
+  const response = await fetch(versionUrl(version), {headers: await auth()});
   const body = response.status === 200 ? await response.json() : null;
   const state = signingState(response.status, body);
   console.log(`state=${state}`);
-  console.log(`AMO: ${id} ${version}: HTTP ${response.status}${body ? `, file.status=${body.file?.status}` : ''}`);
+  console.log(`AMO: ${ADDON_ID} ${version}: HTTP ${response.status}${body ? `, file.status=${body.file?.status}` : ''}`);
 
   if (state === 'signed') {
     // The host is checked against AMO's own (CodeQL js/http-to-file-access).

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {EXIT, describeNotes, isNetworkError, parseArgs, signingState, waitForSigned} from '../../tools/fetch-amo-signed.mjs';
+import {ADDON_ID, EXIT, describeNotes, isNetworkError, parseArgs, signingState, waitForSigned} from '../../tools/fetch-amo-signed.mjs';
 
 // The AMO signing failsafe acts on what signingState answers: a wrong answer never collects a
 // build, or uploads one AMO already has.
@@ -119,6 +119,15 @@ describe('parseArgs', () => {
     expect(() => parseArgs(['--wait', '40'])).toThrow(/usage/);
     expect(() => parseArgs(['1.3.82.37', '--wait'])).toThrow(/unknown argument/);
     expect(() => parseArgs(['1.3.82.37', '--wait', 'soon'])).toThrow(/unknown argument/);
+  });
+});
+
+describe('ADDON_ID', () => {
+  it('is the gecko id build.mjs gives both builds, so the failsafe asks AMO about the add-on it built', () => {
+    const build = fs.readFileSync(new URL('../../build.mjs', import.meta.url), 'utf8');
+    const ids = [...build.matchAll(/^\s+id: '([^']+)',$/gm)].map((match) => match[1]);
+    expect(ids.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(ids)).toEqual(new Set([ADDON_ID]));
   });
 });
 
