@@ -25,9 +25,10 @@ export class MP4FragmentRequester {
    * @param {FragmentCallbacks} callbacks
    * @param {?{headers?: Object<string, string>}} config - Null for the default.
    * @param {number} priority - Higher first.
+   * @param {number} [tailFrom] - Asks from this byte to the range's end first (FetchLoader).
    * @return {ReturnType<import('../../network/DownloadManager.mjs').DownloadManager['getFile']>}
    */
-  requestFragment(fragment, callbacks, config, priority) {
+  requestFragment(fragment, callbacks, config, priority, tailFrom) {
     const context = fragment.getContext();
     config = config || {};
 
@@ -35,6 +36,7 @@ export class MP4FragmentRequester {
 
     return this.player.getClient().downloadManager.getFile({
       ...context,
+      ...(tailFrom === undefined ? {} : {tailFrom}),
       config,
       headers: {
         ...config.headers,

@@ -8,7 +8,7 @@ import {StreamQuery} from './StreamQuery.mjs';
 // fetch() with stall timeouts, retries and byte ranges, for everything the player loads.
 
 /** @typedef {{aborted: boolean, timedout: boolean, loaded: number, total: number, retry: number, chunkCount: number, bwEstimate: number, loading: {start: number, first: number, end: number}, parsing: {start: number, end: number}, buffering: {start: number, first: number, end: number}, error?: {code: number, text: string, retryAfter?: number, page?: string, viaPage?: boolean}}} LoaderStats */
-/** @typedef {{url: string, method?: string, headers?: Object<string, string>, body?: *, responseType?: string, rangeStart: number, rangeEnd: number}} LoaderRequest */
+/** @typedef {{url: string, method?: string, headers?: Object<string, string>, body?: *, responseType?: string, rangeStart: number, rangeEnd: number, tailFrom?: number}} LoaderRequest */
 /** @typedef {{retryDelay: number, timeout: number, firstByteTimeout?: number, maxRetry: number, maxRetryDelay: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
 /** @typedef {{url: string, status: number, headers: Object<string, string>, data: string|ArrayBuffer}} LoaderResponse */
 /** @typedef {{onError: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onProgress?: (stats: LoaderStats, request: LoaderRequest, data: string|ArrayBuffer, networkDetails: null) => void, onSuccess: (response: LoaderResponse, stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onTimeout: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onSlowDown?: (retryAfter: number|null) => void, onRefused?: (status: number, url: string) => void, onChunk?: (chunk: Uint8Array, offset: number, answer: PartialAnswer) => void}} LoaderCallbacks */
@@ -18,6 +18,10 @@ import {StreamQuery} from './StreamQuery.mjs';
  * @typedef {{chunks: Uint8Array[], length: number, start: number, end: number, total: number,
  *   answer: ?PartialAnswer, etag: ?string, lastModified: ?string,
  *   first?: {url: string, status: number, headers: Object<string, string>}}} Received
+ */
+/**
+ * A range asked for from a byte in it (tailFrom) to its end first, then its head: given whole, as one answer.
+ * @typedef {{from: number, data?: ArrayBuffer, total?: number, etag?: ?string, lastModified?: ?string}} Tail
  */
 
 // Answers that refuse FastStream what the page may get: tried once more through the page.
@@ -175,6 +179,31 @@ export function continuesAt(response, received) {
 }
 
 /**
+ * @param {LoaderRequest} request
+ * @return {?Tail}
+ */
+function tailOf(request) {
+  const from = request.tailFrom;
+  if (from === undefined || request.responseType !== 'arraybuffer' || (request.method && request.method !== 'GET') ||
+      request.body !== undefined) {
+    return null;
+  }
+  return Number.isSafeInteger(from) && from > (request.rangeStart || 0) && from < request.rangeEnd ? {from} : null;
+}
+
+/**
+ * @param {Response} response
+ * @param {number} start
+ * @param {number} end - Exclusive.
+ * @return {?number} The file's size, when the answer is its bytes start to end.
+ */
+function answersRange(response, start, end) {
+  if (response.status !== 206 || encoded(response)) return null;
+  const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range') || '');
+  return range && Number(range[1]) === start && Number(range[2]) + 1 === end ? Number(range[3]) : null;
+}
+
+/**
  * @param {Response} response
  * @return {Object<string, string>} Its headers, by lower-case name.
  */
@@ -234,6 +263,8 @@ export class FetchLoader {
     this.receiving = null;
     /** @type {?Received} */
     this.received = null;
+    /** @type {?Tail} */
+    this.tail = null;
   }
 
   /** @param {LoaderCallbacks} callbacks */
@@ -258,6 +289,7 @@ export class FetchLoader {
     /** @type {LoaderConfig} */
     this.config = config;
     this.retryDelay = config.retryDelay;
+    this.tail = tailOf(request);
     this.loadInternal();
   };
 
@@ -288,6 +320,7 @@ export class FetchLoader {
     this.stats.aborted = true;
     this.received = null;
     this.receiving = null;
+    this.tail = null;
     this.teardownAttempt();
   }
 
@@ -308,7 +341,10 @@ export class FetchLoader {
 
   async loadInternal() {
     const resume = this.received;
-    if (!resume) this.stats.loading.start = self.performance.now();
+    const tail = this.tail;
+    // A tail's head goes on with its load: its time and first byte are the tail's.
+    const head = !!tail?.data;
+    if (!resume && !head) this.stats.loading.start = self.performance.now();
 
     const {config, request} = this;
     if (!config) {
@@ -316,7 +352,7 @@ export class FetchLoader {
     }
     request.url = StreamQuery.apply(request.url);
     const stats = this.stats;
-    stats.loading.first = 0;
+    if (!head) stats.loading.first = 0;
     stats.loaded = 0;
     this.pageFailure = null;
     this.viaPage = false;
@@ -364,6 +400,8 @@ export class FetchLoader {
     }
     if (resume) {
       fetchHeaders['Range'] = 'bytes=' + (resume.start + resume.length) + '-' + (resume.end - 1);
+    } else if (tail) {
+      fetchHeaders['Range'] = head ? 'bytes=' + request.rangeStart + '-' + (tail.from - 1) : 'bytes=' + tail.from + '-' + (request.rangeEnd - 1);
     }
 
     const controller = (this.controller = new AbortController());
@@ -462,6 +500,12 @@ export class FetchLoader {
     this.rearmTimeout(this.firstByteTimeout());
 
     const status = response.status;
+    if (tail && !resume && (status === 416 || (status >= 200 && status < 300 && !this.takesTail(response, tail, request)))) {
+      response.body?.cancel().catch(() => {});
+      this.tail = null;
+      this.loadInternal();
+      return;
+    }
     if (resume && (status === 416 || (status >= 200 && status < 300 && !continuesAt(response, resume)))) {
       response.body?.cancel().catch(() => {});
       console.warn('The rest of a cut download is not the same file; loading it whole again:', request.url);
@@ -508,6 +552,21 @@ export class FetchLoader {
       return;
     }
 
+    if (tail && !head) {
+      const bytes = /** @type {ArrayBuffer} */ (data);
+      if (bytes.byteLength !== request.rangeEnd - tail.from) this.tail = null;
+      else tail.data = bytes;
+      this.loadInternal();
+      return;
+    }
+    if (tail) {
+      const whole = new Uint8Array(request.rangeEnd - request.rangeStart);
+      whole.set(new Uint8Array(/** @type {ArrayBuffer} */ (data)));
+      whole.set(new Uint8Array(/** @type {ArrayBuffer} */ (tail.data)), tail.from - request.rangeStart);
+      data = whole.buffer;
+      this.tail = null;
+    }
+
     if (wholeFile && !(isArrayBuffer ? /** @type {ArrayBuffer} */ (data).byteLength : /** @type {string} */ (data).length)) {
       // The file ends before the range starts.
       this.handleLoadFailure(416, 'Range Not Satisfiable');
@@ -541,11 +600,38 @@ export class FetchLoader {
       headers: first ? first.headers : headersOf(response),
       data: data,
     };
+    if (head) {
+      responseObj.headers = {
+        ...responseObj.headers,
+        'content-range': 'bytes ' + request.rangeStart + '-' + (request.rangeEnd - 1) + '/' + tail.total,
+        'content-length': String(request.rangeEnd - request.rangeStart),
+      };
+    }
 
     this.callbacks.forEach((callbacks) => {
       callbacks.onSuccess(responseObj, stats, request, null);
     });
     this.callbacks = null;
+  }
+
+  /**
+   * Whether an answer is the part of the tail's load it asked for: the tail, or its head of the same file.
+   * @param {Response} response
+   * @param {Tail} tail
+   * @param {LoaderRequest} request
+   * @return {boolean}
+   */
+  takesTail(response, tail, request) {
+    if (!tail.data) {
+      const total = answersRange(response, tail.from, request.rangeEnd);
+      if (total === null) return false;
+      tail.total = total;
+      tail.etag = strongEtag(response.headers.get('etag'));
+      tail.lastModified = response.headers.get('last-modified');
+      return true;
+    }
+    return continuesAt(response, {chunks: [], length: 0, start: request.rangeStart, end: tail.from, total: /** @type {number} */ (tail.total),
+      answer: null, etag: tail.etag ?? null, lastModified: tail.lastModified ?? null});
   }
 
   /**
@@ -575,7 +661,9 @@ export class FetchLoader {
     const contentRange = response.headers.get('content-range');
     /** @type {?PartialAnswer} */
     let partial = null;
-    if (isArrayBuffer && !range && response.status === 206 && contentRange && this.callbacks?.some((callbacks) => callbacks.onChunk)) {
+    // A tail's head comes after its pieces: they go on from the tail's.
+    if (isArrayBuffer && !range && response.status === 206 && contentRange && !this.tail?.data &&
+        this.callbacks?.some((callbacks) => callbacks.onChunk)) {
       partial = {status: 206, contentRange, headers: headersOf(response)};
     }
     // A resumed attempt's pieces go on with the first answer's, at their place in it; its size

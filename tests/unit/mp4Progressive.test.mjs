@@ -128,6 +128,70 @@ describe('MP4Player.feedPiece', () => {
       expect(q.fileLength).toBe(0);
     }
   });
+
+  /** The answer to a seek's range asked for from a byte in it (seekTail). */
+  const tailAnswer = (frag, from) => {
+    const contentRange = `bytes ${from}-${frag.rangeEnd - 1}/5000000`;
+    return {status: 206, contentRange, headers: {'content-range': contentRange}};
+  };
+
+  it('takes a seek\'s range asked for from its keyframe from there, and none of its head', () => {
+    const p = player();
+    const frag = range(2);
+    const from = frag.rangeStart + 4;
+    p.tailAsked = {frag, from};
+    feed(p, frag, bytes(5, 6), 0, tailAnswer(frag, from));
+    feed(p, frag, bytes(7, 8, 9, 10), 2, tailAnswer(frag, from));
+    expect(p.fed).toEqual([[2000004, [5, 6]], [2000006, [7, 8, 9, 10]]]);
+    expect(p.fedRanges.get(frag)).toMatchObject({from: 4, bytes: 10, off: false});
+  });
+
+  it('takes a tail only from the place the player asked for it, for that range', () => {
+    const elsewhere = player();
+    const frag = range(2);
+    elsewhere.tailAsked = {frag, from: frag.rangeStart + 4};
+    feed(elsewhere, frag, bytes(6, 7), 0, tailAnswer(frag, frag.rangeStart + 5));
+    // Another player's (a preview's) tail, joined: whole when it is in.
+    const notAsked = player();
+    feed(notAsked, frag, bytes(5, 6), 0, tailAnswer(frag, frag.rangeStart + 4));
+    for (const q of [elsewhere, notAsked]) {
+      expect(q.fed).toEqual([]);
+      expect(q.fedRanges.get(frag)).toMatchObject({from: 0, bytes: 0, off: true});
+    }
+  });
+
+  it('takes the range\'s own answer as before when the server would not give the tail', () => {
+    const p = player();
+    const frag = range(2);
+    p.tailAsked = {frag, from: frag.rangeStart + 4};
+    feed(p, frag, bytes(1, 2, 3), 0);
+    expect(p.fed).toEqual([[2000000, [1, 2, 3]]]);
+    expect(p.fedRanges.get(frag)).toMatchObject({from: 0, bytes: 3});
+  });
+});
+
+describe('MP4Player.seekTail', () => {
+  const seekTail = MP4Player.prototype.seekTail;
+  const frag = {rangeStart: 3000000, rangeEnd: 4000000};
+  /** A stand-in player whose current time plays from this byte. */
+  const at = (offset, state = {}) => ({metaData: {isFragmented: false}, fileLength: 5000000, isPreview: false, isAudioOnly: false,
+    startOffset: () => offset, ...state});
+
+  it('asks a seek\'s range from the keyframe it plays from, when that lies well into it', () => {
+    expect(seekTail.call(at(3500000), frag)).toBe(3500000);
+    expect(seekTail.call(at(3000000 + 64 * 1024), frag)).toBe(3000000 + 64 * 1024);
+  });
+
+  it('asks it whole for a keyframe near its start, and outside it', () => {
+    expect(seekTail.call(at(3000000 + 64 * 1024 - 1), frag)).toBeUndefined();
+    expect(seekTail.call(at(4000000), frag)).toBeUndefined();
+  });
+
+  it('asks it whole for a preview, a sound-only player, a fragmented file, and before the moov or the length', () => {
+    for (const state of [{isPreview: true}, {isAudioOnly: true}, {metaData: {isFragmented: true}}, {metaData: null}, {fileLength: 0}]) {
+      expect(seekTail.call(at(3500000, state), frag)).toBeUndefined();
+    }
+  });
 });
 
 describe('a moov in a later piece than the media', () => {

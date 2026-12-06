@@ -1146,6 +1146,128 @@ describe('FetchLoader, a download cut on the way', () => {
 // A server that is overloaded or limits its clients answers 503 or 429 with a Retry-After:
 // how long to wait. The retry of a 503 waits at least that (up to maxRetryDelay), and a
 // final error hands it to the DownloadManager, which holds every download back for it.
+describe('FetchLoader, a range asked for from a byte in it (tailFrom)', () => {
+  beforeEach(() => {
+    globalThis.self = globalThis;
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const FILE = Uint8Array.from({length: 100}, (_, i) => i);
+
+  /**
+   * A server for FILE that answers each Range; `answer` may answer a request (by its number) otherwise.
+   * @param {(range: ?string, n: number) => ?Response} [answer]
+   * @param {(n: number) => Object} [headers]
+   */
+  function server(answer = () => null, headers = () => ({})) {
+    const ranges = [];
+    const fetch = vi.fn(async (url, init) => {
+      const range = init.headers?.Range ?? null;
+      ranges.push(range);
+      const own = answer(range, ranges.length);
+      if (own) return own;
+      const asked = /^bytes=(\d+)-(\d*)$/.exec(range || '');
+      const start = Number(asked[1]);
+      const end = asked[2] ? Number(asked[2]) + 1 : 100;
+      return new Response(FILE.slice(start, end).buffer, {status: 206,
+        headers: {'content-range': `bytes ${start}-${end - 1}/100`, 'content-length': String(end - start), ...headers(ranges.length)}});
+    });
+    return {fetch, ranges};
+  }
+
+  async function load(request) {
+    const loader = new FetchLoader();
+    const recorder = makeCallbackRecorder();
+    recorder.onChunk = (chunk, offset, answer) => recorder.calls.push({type: 'onChunk', args: [Array.from(chunk), offset, answer]});
+    loader.addCallbacks(recorder);
+    loader.load(makeRequest(request), makeConfig());
+    await vi.runAllTimersAsync();
+    const success = recorder.calls.find((c) => c.type === 'onSuccess');
+    return {loader, recorder, success, data: success ? new Uint8Array(success.args[0].data) : null};
+  }
+
+  it('asks for the tail first, then its head, and gives the range whole as its own answer', async () => {
+    const {fetch, ranges} = server();
+    vi.stubGlobal('fetch', fetch);
+    const {success, data} = await load({rangeStart: 10, rangeEnd: 80, tailFrom: 40});
+    expect(ranges).toEqual(['bytes=40-79', 'bytes=10-39']);
+    expect(data).toEqual(FILE.slice(10, 80));
+    expect(success.args[0].status).toBe(206);
+    expect(success.args[0].headers).toMatchObject({'content-range': 'bytes 10-79/100', 'content-length': '70'});
+  });
+
+  it('gives the tail\'s pieces as they come, with the tail\'s place, and none of its head', async () => {
+    const {fetch} = server();
+    vi.stubGlobal('fetch', fetch);
+    const {recorder} = await load({rangeStart: 10, rangeEnd: 80, tailFrom: 40});
+    const pieces = recorder.calls.filter((c) => c.type === 'onChunk');
+    expect(pieces.map((c) => [c.args[0], c.args[1], c.args[2].contentRange])).toEqual([[Array.from(FILE.slice(40, 80)), 0, 'bytes 40-79/100']]);
+    expect(recorder.calls.findIndex((c) => c.type === 'onChunk')).toBeLessThan(recorder.calls.findIndex((c) => c.type === 'onSuccess'));
+  });
+
+  it('loads the range as usual from a server that answers the tail with the whole file', async () => {
+    const {fetch, ranges} = server((range, n) => n === 1 ?
+      new Response(FILE.slice().buffer, {status: 200, headers: {'content-length': '100'}}) : null);
+    vi.stubGlobal('fetch', fetch);
+    const {data, loader} = await load({rangeStart: 10, rangeEnd: 80, tailFrom: 40});
+    expect(ranges).toEqual(['bytes=40-79', 'bytes=10-79']);
+    expect(data).toEqual(FILE.slice(10, 80));
+    expect(loader.stats.retry).toBe(0);
+  });
+
+  it('loads the range whole when its head is of another file than its tail', async () => {
+    const {fetch, ranges} = server(undefined, (n) => ({'etag': n === 1 ? '"v1"' : '"v2"'}));
+    vi.stubGlobal('fetch', fetch);
+    const {data, success} = await load({rangeStart: 10, rangeEnd: 80, tailFrom: 40});
+    expect(ranges).toEqual(['bytes=40-79', 'bytes=10-39', 'bytes=10-79']);
+    expect(data).toEqual(FILE.slice(10, 80));
+    expect(success.args[0].headers['content-range']).toBe('bytes 10-79/100');
+  });
+
+  it('resumes a head cut on the way, and keeps the tail', async () => {
+    let sent = false;
+    const cut = new ReadableStream({
+      pull(controller) {
+        if (!sent) {
+          sent = true;
+          controller.enqueue(FILE.slice(10, 20));
+        } else {
+          controller.error(new TypeError('NetworkError when attempting to fetch resource.'));
+        }
+      },
+    });
+    const {fetch, ranges} = server((range, n) => n === 2 ?
+      new Response(cut, {status: 206, headers: {'content-range': 'bytes 10-39/100'}}) : null);
+    vi.stubGlobal('fetch', fetch);
+    const {data} = await load({rangeStart: 10, rangeEnd: 80, tailFrom: 40});
+    expect(ranges).toEqual(['bytes=40-79', 'bytes=10-39', 'bytes=20-39']);
+    expect(data).toEqual(FILE.slice(10, 80));
+  });
+
+  it('asks for the tail again after a tail that failed', async () => {
+    const {fetch, ranges} = server((range, n) => n === 1 ? new Response('', {status: 503}) : null);
+    vi.stubGlobal('fetch', fetch);
+    const {data} = await load({rangeStart: 10, rangeEnd: 80, tailFrom: 40});
+    expect(ranges).toEqual(['bytes=40-79', 'bytes=40-79', 'bytes=10-39']);
+    expect(data).toEqual(FILE.slice(10, 80));
+  });
+
+  it('takes no tail outside the range, nor for a text', async () => {
+    for (const request of [{rangeStart: 10, rangeEnd: 80, tailFrom: 10}, {rangeStart: 10, rangeEnd: 80, tailFrom: 80},
+      {rangeStart: 10, rangeEnd: 80, tailFrom: 40, responseType: 'text'}]) {
+      const {fetch, ranges} = server();
+      vi.stubGlobal('fetch', fetch);
+      await load(request);
+      expect(ranges).toEqual(['bytes=10-79']);
+    }
+  });
+});
+
 describe('FetchLoader and Retry-After', () => {
   beforeEach(() => {
     globalThis.self = globalThis;
