@@ -138,9 +138,10 @@ documents none), so `tools/sign-amo.mjs` uploads and polls, waiting up to 30 min
 (`approvalTimeout`). Measured over 30 releases: 2-6 minutes, once 15. When the wait runs
 out, the release is published without the xpi and `updates.json` (the sign step is
 `continue-on-error`), and **`amo-signing-failsafe.yml`** ("Release failsafe") completes it:
-`release.yml` starts it after every run, and a schedule every 3 hours as well. It checks the
+`release.yml` starts it after every run, and a schedule once a day as well (every 3 hours until
+2026-12-06, when AMO held four versions for a day and each run waited 40 minutes). It checks the
 latest release and, if incomplete, builds that tag and asks AMO for the version
-(`tools/fetch-amo-signed.mjs --wait 40`, no upload; the tools are main's, the build the
+(`tools/fetch-amo-signed.mjs --wait 40`, the daily run `--wait 0`; no upload; the tools are main's, the build the
 tag's): signed -> download (byte-identical to web-ext's
 file, checked on 1.3.82.27; the regenerated `updates.json` matched the published one
 exactly) and attach both; pending -> next run; missing (never uploaded) -> sign now;

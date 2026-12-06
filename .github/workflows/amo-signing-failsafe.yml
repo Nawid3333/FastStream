@@ -3,8 +3,8 @@ name: Release failsafe
 # Makes sure every release reaches Firefox, and says so when it cannot. (The file keeps
 # its first name, from when it only completed AMO signing.)
 #
-# release.yml starts this after every run, published or not; a schedule runs it every 3
-# hours as well, for anything that slipped past. Each run looks at:
+# release.yml starts this after every run, published or not; a schedule runs it once a day
+# (06:15 UTC) as well, for anything that slipped past. Each run looks at:
 #
 # 1. The newest version tag. A tag without a release means release.yml failed before it
 #    published - a build error, the network failing during the install - or was never
@@ -40,7 +40,7 @@ name: Release failsafe
 
 on:
   schedule:
-    - cron: '15 */3 * * *'
+    - cron: '15 6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -338,9 +338,12 @@ jobs:
           AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
           AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
           VERSION: ${{ steps.release.outputs.version }}
+          # The daily run asks once: a version AMO holds for days would cost 40 runner minutes a day
+          # for nothing. A run release.yml starts waits, as AMO usually signs within minutes of it.
+          WAIT_MINUTES: ${{ github.event_name == 'schedule' && '0' || '40' }}
         run: |
           code=0
-          node tools/fetch-amo-signed.mjs "$VERSION" --wait 40 || code=$?
+          node tools/fetch-amo-signed.mjs "$VERSION" --wait "$WAIT_MINUTES" || code=$?
           case "$code" in
             0) state=signed ;;
             3) state=pending ;;
@@ -404,7 +407,7 @@ jobs:
           {
             printf '%s has no signed xpi and updates.json yet, %s hours after it was published. AMO says: **%s**.\n\n' "$TAG" "$AGE" "$STATE"
             printf 'Until it does, Firefox finds no update: its update check reads the latest release'"'"'s updates.json.\n\n'
-            printf -- '- `pending`: still in AMO review. This workflow keeps checking every 3 hours and closes this issue once it is attached.\n'
+            printf -- '- `pending`: still in AMO review. This workflow keeps checking (after each release, and once a day) and closes this issue once it is attached.\n'
             printf -- '- `rejected`: AMO disabled or rejected the version. Look it up on the AMO developer hub; waiting will not help.\n'
             printf -- '- `error`: see the run: %s\n' "$run_url"
           } > "$RUNNER_TEMP/body.md"

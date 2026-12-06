@@ -112,6 +112,8 @@ describe('parseArgs', () => {
   it('reads the version, and --wait in minutes', () => {
     expect(parseArgs(['1.3.82.37'])).toEqual({version: '1.3.82.37', waitMinutes: 0});
     expect(parseArgs(['1.3.82.37', '--wait', '40'])).toEqual({version: '1.3.82.37', waitMinutes: 40});
+    // The failsafe's daily run: one question, no wait.
+    expect(parseArgs(['1.3.82.37', '--wait', '0'])).toEqual({version: '1.3.82.37', waitMinutes: 0});
   });
 
   it('refuses what it does not know, rather than ignoring it', () => {

@@ -210,4 +210,4 @@ jobs:
             echo "Starting the failsafe failed (attempt $attempt of 3); trying again in 20 s."
             sleep 20
           done
-          echo "::warning::Could not start amo-signing-failsafe.yml; its schedule runs it within 3 hours."
+          echo "::warning::Could not start amo-signing-failsafe.yml; its daily schedule runs it."
