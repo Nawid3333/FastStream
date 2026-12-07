@@ -332,6 +332,16 @@ export class BufferStash {
   }
 
   /**
+   * @param {string} session
+   * @return {Promise<boolean>} Whether a buffer kept or lent out has its files there.
+   */
+  async holds(session) {
+    await this.ready;
+    return [...this.kept.values(), ...[...this.lent.values()].map((lent) => lent.kept)]
+        .some((kept) => kept.handOff.session === session);
+  }
+
+  /**
    * @param {?string} session
    * @param {Promise<void>} [after] - A write to it that runs now.
    */

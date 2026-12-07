@@ -543,6 +543,18 @@ export function handOffBuffer(client) {
 }
 
 /**
+ * Names the session directory the player's reset deletes as it goes: a closing tab's OPFS worker can end before that
+ * delete runs, and the background deletes it then (GoneSessions). Called before the reset, after handOffBuffer.
+ * @param {FastStreamClient} client
+ */
+export function tellSessionGone(client) {
+  const session = client.downloadManager?.sessionToClear();
+  if (!session || !EnvUtils.isExtension()) return;
+  chrome.runtime.sendMessage({type: MessageTypes.SESSION_GONE, session})
+      .catch((e) => console.warn('Could not name the player\'s files to delete', e));
+}
+
+/**
  * Takes back the buffer an earlier player of this video on this page handed over (handOffBuffer).
  * @param {FastStreamClient} client
  * @param {VideoSource} source

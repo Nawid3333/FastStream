@@ -14,6 +14,7 @@ import {BackgroundUtils} from './BackgroundUtils.mjs';
 import {watchSettingsForCloud} from './CloudAutoUpload.mjs';
 import {bufferKey, BufferStash, nearKey} from './BufferStash.mjs';
 import {BufferKeepAlarm, keptBufferDisk} from './KeptBufferDisk.mjs';
+import {fsblobRoot, GoneSessions} from './GoneSessions.mjs';
 import {bufferKeepMs} from '../player/options/BufferKeep.mjs';
 import {pruneSessions, STALE_MS} from '../player/network/SessionPrune.mjs';
 import {isLocalAddress} from './LocalAddress.mjs';
@@ -664,6 +665,7 @@ export const MessageSenders = {
   [MessageTypes.BUFFER_STASH]: 'own',
   [MessageTypes.BUFFER_TAKE]: 'own',
   [MessageTypes.BUFFER_LENT]: 'own',
+  [MessageTypes.SESSION_GONE]: 'own',
   [MessageTypes.REQUEST_SOURCES]: 'own',
   [MessageTypes.CLEAR_SOURCES]: 'own',
   [MessageTypes.SET_HEADERS]: 'own',
@@ -832,6 +834,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (sender.tab && typeof msg.key === 'string' && typeof msg.code === 'string') {
       onCancelledShortcut(msg, sender.tab);
     }
+    return;
+  } else if (msg.type === MessageTypes.SESSION_GONE) {
+    if (BackgroundUtils.isUrlPlayerUrl(sender.url || '')) goneSessions.gone(msg.session);
     return;
   }
 
@@ -1584,17 +1589,12 @@ chrome.runtime.onInstalled.addListener(pruneSessionsLater);
 
 /** @return {Promise<void>} */
 async function pruneLeftSessions() {
-  if (typeof navigator.storage?.getDirectory !== 'function') return;
-  let fsblob;
-  try {
-    fsblob = await (await navigator.storage.getDirectory()).getDirectoryHandle('fsblob');
-  } catch (e) {
-    // No player ever wrote to the disk.
-    if (/** @type {DOMException} */ (e)?.name === 'NotFoundError') return;
-    throw e;
-  }
-  await pruneSessions(fsblob);
+  const fsblob = await fsblobRoot();
+  if (fsblob) await pruneSessions(fsblob);
 }
+
+// A player whose page went before its reset deleted its files (GoneSessions).
+const goneSessions = new GoneSessions({kept: (session) => bufferStash.holds(session)});
 
 // A buffer kept on the disk past the event page's life goes at its time (KeptBufferDisk). The work is returned:
 // Firefox keeps the event page up while a listener's promise is pending.

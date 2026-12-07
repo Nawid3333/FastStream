@@ -248,17 +248,21 @@ export class DownloadScheduler {
    * Keeps this player's RAM-held video within its share of the RAM budget (MemoryBudget): over HIGH it lets go
    * down to LOW, furthest behind first, then furthest ahead, never the next seconds; to disk where it can.
    * Until then no downloads ahead start (memoryFull).
+   * @param {boolean} [holdDownloads] - Says whether downloads ahead wait (memoryFull): on the tick. As each download
+   *   finishes it only lets go: a share smaller than the next seconds, which stay in RAM, is full at every download,
+   *   and the downloads ahead go on to the disk between ticks.
    */
-  enforceMemoryBudget() {
+  enforceMemoryBudget(holdDownloads = true) {
     // On the client's tick: a throw here skipped the rest of it, the downloads ahead with it.
     try {
-      this.keepWithinMemoryBudget();
+      this.keepWithinMemoryBudget(holdDownloads);
     } catch (e) {
       console.warn('Could not keep within the RAM budget', e);
     }
   }
 
-  keepWithinMemoryBudget() {
+  /** @param {boolean} [holdDownloads] - enforceMemoryBudget's. */
+  keepWithinMemoryBudget(holdDownloads = true) {
     const client = this.client;
     const manager = client.downloadManager;
     if (!manager?.blobStore || !client.peers) return;
@@ -268,10 +272,14 @@ export class DownloadScheduler {
     const held = manager.ramBytes();
     const leaving = manager.spillingBytes();
     const toDisk = manager.canSpill();
+    // With no disk, letting go between ticks without holding the downloads ahead would download the
+    // same fragments again at once: the tick does both.
+    if (!holdDownloads && !toDisk) return;
     const room = budget === 0 && toDisk ? DISK_ONLY_ROOM_BYTES : share;
-    this.memoryFull = isFull(held, leaving, room, this.memoryFull);
+    const full = isFull(held, leaving, room, this.memoryFull);
+    if (holdDownloads) this.memoryFull = full;
     // Let go down to LOW, not just under HIGH: downloads in flight land a little over LOW, and "full" must end.
-    if (held - leaving <= share * (this.memoryFull ? LOW : HIGH)) return;
+    if (held - leaving <= share * (full ? LOW : HIGH)) return;
 
     const time = client.state.currentTime;
     const current = client.currentFragment;
@@ -305,6 +313,7 @@ export class DownloadScheduler {
         // One that cannot go to disk (the disk full) is let go of instead of staying in RAM; kept for good is kept on
         // disk, so with the disk full that goes too, or RAM stays full for the rest of the video.
         manager.spill(fragment.getContext()).then((stored) => {
+          if (stored) this.spilled();
           if (stored || fragment.status !== DownloadStatus.DOWNLOAD_COMPLETE || !(manager.ramBytesOf(fragment.getContext()) > 0)) {
             return;
           }
@@ -317,6 +326,17 @@ export class DownloadScheduler {
         client.freeFragment(fragment);
       }
     }
+  }
+
+  /**
+   * A write to disk finished: what it freed is downloaded into now, not at the next tick, which in a background tab
+   * Firefox may hold back for seconds.
+   */
+  spilled() {
+    const client = this.client;
+    if (!this.memoryFull || client.destroyed || !client.player) return;
+    this.enforceMemoryBudget();
+    if (!this.memoryFull) this.predownloadFragments();
   }
 
   /**

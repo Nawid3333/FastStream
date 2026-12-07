@@ -875,17 +875,56 @@ holds the segments until all four report (a burst before a tab's probe went unse
   younger than `STALE_MS`, no prune's. One file at a time only when the directory cannot go (a save
   holds a file open). The spec failed before (237-253 files) and passes after;
   `opfsStorage.test.mjs` ("opfs-worker: clear").
+- **A closed tab's whole directory stayed** (the weekly flaky report of 2026-12-07, #935). After the
+  one-call delete, 4 CI runs in a week (Linux and Windows, `main` too) still found one closed tab's
+  whole session, 108-113 files (all it had written), 15 s after the close, its share already back.
+  The worker's delete had not happened before the page went: never sent, refused while a heartbeat
+  held `_meta.json` and the worker ended in its wait for it, or dropped with the worker. Which one,
+  the logs cannot tell (no line of any worker is in the driver logs, of a failed attempt or a passed
+  one, so the missing "did not go in one call" warning proves nothing), and it did not happen in 11
+  local runs on Windows. Now the background deletes it too (`GoneSessions.mjs`): the
+  player names the session its reset deletes as it goes (`SESSION_GONE`, `BufferHandOff.tellSessionGone`
+  from `destroy()`; none when its files were handed over, `DownloadManager.sessionToClear`), and the
+  background removes that directory 2 s later, tried again at 4, 8 and 14 s while a file in it is still
+  held (an ending worker's sync access handle refuses the delete), unless the stash keeps it for the next
+  player of the video (`BufferStash.holds`, kept or lent) or its `_kept.json` says kept. Only a player's
+  own name (`fsblob-<ms>-<digits>`): a kept buffer's own directory (`-kept…`) never. The background sees
+  the default OPFS partition only: a container's player gets nothing done (not found), a private window
+  has no OPFS session. Measured with a build whose player deleted nothing as it went (its reset kept its
+  files, as a worker that ends first): the spec failed with all 346 files of the three closed tabs, and
+  passed 3 of 3 with the background's delete alone. `backgroundGoneSessions.test.mjs`,
+  `DownloadManagerHandOff.test.mjs` ("a player going"), `FastStreamClient.test.mjs`.
 - **A page that goes leaves an empty directory.** A clear as the page goes makes the new directory
   too; it holds nothing and is pruned like any other. A spec that took "the newest directory" as the
   player's found such a one (the extension page the specs set options from): ask the player for its
   session (`reload-keeps-buffer.e2e.mjs` `playerSession`). Tried and dropped: making the new
   directory only at its first file. Taking a hand-off back moves files into the player's directory
   on the main thread before the worker writes anything, so it needed the directory made there too.
-- **The budget holds, with a second of the line on top.** It is kept on the client's tick, once a
+- **The budget holds, with a second of the line on top.** Downloads ahead are held on the client's tick, once a
   second: the four held 46-56 MB in RAM together once done and written (`ramBytes()`, what is on its
   way to the disk included), and at most 73-88 MB on the 200 Mbit/s line. From a local server,
   unpaced (hundreds of MB/s), the most was 100-163 MB (1.7-2.7 budgets), for a moment: on a real
   line it is at most a second of the line per player.
+- **A background tab's late tick let it download past its share** (the weekly flaky report of
+  2026-12-07, #935). Twice in a week on CI's Windows runner the four held 109.9 and 110.6 MB at once
+  (the bound 109 MB; retries 84-85, Linux 72-88), with two background players far above their part
+  (38.7 and 29.6 MB, a fair part 8.6 MB). What went past a player's share was written to the disk on
+  the tick alone, while each finished download started the next ones (`DownloadManager.onDownloaderFinished`),
+  and Firefox holds a background tab's timers back (at least 1 s, longer under load): until its late
+  tick a player kept a line's worth more in RAM each second. Measured locally by making the tick slower
+  (the same spec, Windows, Firefox 161): every 1 s 72-83 MB at most (18 runs), every 2 s 96-98 MB (3
+  runs), every 3 s 116-118 MB (2 runs), failing the bound as on CI, background players over their part
+  again. CI's ticks were not measured: late timers on its loaded runner are the likely cause, not a
+  proven one. Now each finished download lets go of what is past the share first
+  (`enforceMemoryBudget(false)` before `predownloadFragments`), and a write to the disk that finishes
+  lets a full player download into the room it freed at once (`DownloadScheduler.spilled`), not at the
+  tick: every 3 s then 72.7-75.9 MB (3 runs); every 1 s 64.2-74.5 MB (8 runs), the spec 25-26 s (28-31 s
+  before). Whether downloads ahead wait (`memoryFull`) is still said on the tick only. With no disk (RAM only, a private window) the early check does nothing: letting go without holding the downloads ahead would download the same fragments again at once. Tried and
+  dropped: saying it at each finished download too (every 3 s: 61.6-65.0 MB), as a share smaller than
+  the next 10 s, which stay in RAM (`KEEP_AT_LEAST`), is then full at every download, and nothing more
+  is downloaded ahead to the disk: `reload-keeps-buffer.e2e` (2 MB) failed 4 of 4, "fewer than 12
+  segments were downloaded ahead". The bound stays. `DownloadManager.test.mjs` ("a download that fills
+  the RAM share"), `FastStreamClient.test.mjs` ("downloads ahead again once its writes finish").
 - **Nothing froze.** The tab in front's 50 ms timer was at most 2-17 ms late; all four played and
   downloaded their whole video; the one left had the whole budget once the others closed, and
   played on.

@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {DownloadStatus} from '../../chrome/player/enums/DownloadStatus.mjs';
 
 // A player hands its finished downloads over as its page goes (handOff), and the next player of
@@ -56,7 +56,7 @@ vi.mock('../../chrome/player/modules/FSBlob.mjs', () => ({
   },
 }));
 const {DownloadManager} = await import('../../chrome/player/network/DownloadManager.mjs');
-const {BufferHandOff} = await import('../../chrome/player/network/BufferHandOff.mjs');
+const {BufferHandOff, handOffBuffer, tellSessionGone} = await import('../../chrome/player/network/BufferHandOff.mjs');
 
 const OLD = 'https://cdn.test/hls/x/master.m3u8?t=AAA&s=100&e=43200';
 const NEW = 'https://cdn.test/hls/x/master.m3u8?t=BBB&s=200&e=43200';
@@ -606,5 +606,44 @@ describe('DownloadManager.relink', () => {
       stored = true;
     }}, 0);
     expect(stored).toBe(true);
+  });
+});
+
+describe('a player going', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /**
+   * @param {number} bufferKeep - Seconds its buffer is kept for the next player; 0 none.
+   * @return {Object} A player with downloads on its page, as it goes.
+   */
+  function goingPlayer(bufferKeep) {
+    const manager = playerWithDownloads();
+    return {source: {identifier: OLD, url: OLD}, bufferPage: {page: 'https://site.test/watch', near: 'https://site.test/',
+      identifier: OLD}, options: {bufferKeep}, fragmentsStore: {}, state: {currentTime: 0},
+    getCurrentVideoLevelID: () => null, getCurrentAudioLevelID: () => null, downloadManager: manager};
+  }
+
+  it('names the session its reset deletes, for the background to delete if the page goes first', async () => {
+    // A closing tab's OPFS worker could end before the reset's delete ran: the files stayed until a later player's start.
+    const sendMessage = vi.fn(async () => {});
+    vi.stubGlobal('chrome', {extension: {}, runtime: {sendMessage}});
+    const client = goingPlayer(0);
+    await Promise.resolve();
+    handOffBuffer(client);
+    tellSessionGone(client);
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith({type: 'SESSION_GONE',
+      session: client.downloadManager.blobStore.opfsManager.sessionName});
+  });
+
+  it('names none it handed over: those files are the next player\'s', async () => {
+    const sendMessage = vi.fn(async () => {});
+    vi.stubGlobal('chrome', {extension: {}, runtime: {sendMessage}});
+    const client = goingPlayer(20);
+    await Promise.resolve();
+    handOffBuffer(client);
+    tellSessionGone(client);
+    expect(sendMessage.mock.calls.map(([message]) => message.type)).toEqual(['BUFFER_STASH']);
   });
 });
