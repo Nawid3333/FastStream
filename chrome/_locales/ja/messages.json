@@ -1274,6 +1274,12 @@
     "options_cloud_failed": {
         "message": "Firefox の同期ストレージでエラーが発生しました: $1"
     },
+    "options_cloud_auto": {
+        "message": "変更を自動でアップロード"
+    },
+    "options_cloud_other": {
+        "message": "クラウドに別の設定があります"
+    },
     "options_keybinds_header": {
         "message": "キーボードショートカット"
     },

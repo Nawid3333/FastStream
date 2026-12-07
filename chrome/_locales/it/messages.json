@@ -1274,6 +1274,12 @@
     "options_cloud_failed": {
         "message": "Lo spazio di sincronizzazione di Firefox ha dato un errore: $1"
     },
+    "options_cloud_auto": {
+        "message": "Carica automaticamente le modifiche"
+    },
+    "options_cloud_other": {
+        "message": "Altre impostazioni nel cloud"
+    },
     "options_keybinds_header": {
         "message": "Associazioni di Tasti"
     },

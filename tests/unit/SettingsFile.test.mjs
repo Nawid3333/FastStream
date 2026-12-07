@@ -1,9 +1,11 @@
 import fs from 'node:fs';
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {DefaultOptions} from '../../chrome/player/options/defaults/DefaultOptions.mjs';
 import {DefaultKeybinds} from '../../chrome/player/options/defaults/DefaultKeybinds.mjs';
+import {DefaultSubtitlesSettings} from '../../chrome/player/options/defaults/DefaultSubtitlesSettings.mjs';
+import {DefaultToolSettings} from '../../chrome/player/options/defaults/ToolSettings.mjs';
 import {KEYBINDS_VERSION, findKeybindConflicts, migrateKeybinds} from '../../chrome/player/options/KeybindUtils.mjs';
-import {holdImportedNumbers, importedForMigration, settingsForExport} from '../../chrome/player/options/SettingsFile.mjs';
+import {holdImportedNumbers, importedForMigration, keepLocalOnly, settingsForExport, settingsToExport} from '../../chrome/player/options/SettingsFile.mjs';
 import {Utils} from '../../chrome/player/utils/Utils.mjs';
 
 // The options page's settings file:
@@ -14,18 +16,50 @@ import {Utils} from '../../chrome/player/utils/Utils.mjs';
 // - an imported number only had to be a number: -5 GB of RAM, an Infinity of buffer, a zoom of
 //   1e9 went in as they were.
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('settingsForExport', () => {
-  it('leaves out the mpv path, and nothing else', () => {
-    const saved = {mpvPath: 'C:\\Users\\example\\mpv\\mpv.exe', ramBudget: 5, keybinds: {PlayPause: 'Space'}};
+  it('leaves out the mpv path and the cloud upload switch, and nothing else', () => {
+    const saved = {mpvPath: 'C:\\Users\\example\\mpv\\mpv.exe', cloudAutoUpload: true, ramBudget: 5, keybinds: {PlayPause: 'Space'}};
     expect(settingsForExport(saved)).toEqual({ramBudget: 5, keybinds: {PlayPause: 'Space'}});
     expect(saved.mpvPath).toBeDefined();
+    expect(saved.cloudAutoUpload).toBe(true);
   });
 
-  it('is what the options page exports', () => {
+  it('is what the options page exports, and the background uploads', async () => {
     const page = fs.readFileSync(new URL('../../chrome/player/options/options.mjs', import.meta.url), 'utf8');
-    expect(page).toMatch(/\.\.\.settingsForExport\(await Utils\.getOptionsFromStorage\(\)\)/);
+    expect(page).not.toMatch(/function settingsToExport/);
+    expect(page).toMatch(/new Blob\(\[JSON\.stringify\(await settingsToExport\(\), null, 2\)\]/);
     expect(page).toMatch(/newOptionsObj = importedForMigration\(newOptionsObj\);\n\s+const newOptions =/);
     expect(page).toMatch(/holdToFields\(newOptions\);\n\s+holdImportedNumbers\(newOptions\);/);
+    expect(page).toMatch(/keepLocalOnly\(newOptions, Options\);/);
+
+    const stored = {
+      options: {mpvPath: 'C:\\mpv\\mpv.exe', cloudAutoUpload: true, seekStepSize: 7},
+      subtitlesSettings: {fontSize: '5vw'},
+    };
+    vi.spyOn(Utils, 'readStoredConfig').mockImplementation(async (key) => stored[key] ?? null);
+    const out = await settingsToExport();
+    expect(out).not.toHaveProperty('mpvPath');
+    expect(out).not.toHaveProperty('cloudAutoUpload');
+    expect(out.seekStepSize).toBe(7);
+    expect(out.subtitlesSettings).toEqual({...DefaultSubtitlesSettings, fontSize: '5vw'});
+    expect(out.toolSettings).toEqual(DefaultToolSettings);
+    // Options already read are not read again.
+    expect(await settingsToExport({...DefaultOptions, seekStepSize: 3})).toMatchObject({seekStepSize: 3});
+  });
+});
+
+describe('keepLocalOnly', () => {
+  it('keeps this computer\'s mpv path and cloud upload switch over imported ones', () => {
+    const imported = {...DefaultOptions, mpvPath: 'C:\\planted\\mpv.exe', cloudAutoUpload: true, seekStepSize: 9};
+    keepLocalOnly(imported, {...DefaultOptions, mpvPath: 'C:\\mine\\mpv.exe', cloudAutoUpload: false});
+    expect(imported).toMatchObject({mpvPath: 'C:\\mine\\mpv.exe', cloudAutoUpload: false, seekStepSize: 9});
+    // A value of the wrong type is the default's.
+    keepLocalOnly(imported, {mpvPath: 5, cloudAutoUpload: 'yes'});
+    expect(imported).toMatchObject({mpvPath: '', cloudAutoUpload: false});
   });
 });
 

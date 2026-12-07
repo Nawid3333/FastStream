@@ -1847,3 +1847,19 @@ The failsafe signs every release without `updates.json`, not only the latest (on
   outputs example); `look` failing skips `sign` and turns `finish` red; the expression coercions; `failure()` and
   `job.status` in `finish` see only its own steps, which is why its first step turns the needed jobs' results into
   its exit code.
+
+## Claude API review of the automatic cloud upload (2026-12-07)
+
+- **Fixed:** the page's export and the background's upload could write at once: each `set()`s its copy and then
+  removes the chunks past its own count, so the shorter one's tidying could remove chunks the longer copy's meta
+  names, and the copy read as incomplete. `saveCloudCopy` writes under a Web Lock; a unit test that lands both
+  `set()`s together fails without it ("incomplete").
+- **Fixed:** `deviceId()` made by the page and the background at once could hand each its own id; under a lock now.
+- **Fixed:** the "same settings" notice test checked a hidden line before the page's read had finished; it waits
+  for the status first.
+- **Accepted:** an import of a copy written by another add-on version (other keys, clamped numbers) exports to
+  different bytes, so the background uploads it once as this computer's. Nothing imports by itself, so no loop.
+- **Checked, fine:** `storage.onChanged` wakes a suspended event page (Firefox's `PERSISTENT_EVENTS`); the
+  migrations `readChanges` runs write nothing; the player saves `subtitlesSettings` and `toolSettings` as JSON
+  strings, which `readChanges` parses; no ping-pong between two computers (Sync writes `storage.sync`, the
+  listener hears `storage.local` only).

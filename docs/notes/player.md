@@ -2632,8 +2632,9 @@ the buttons is always shown.
   buttons; the focus goes to "Replace"). The question holds the copy it names: "Cancel", or a
   click on either cloud button, takes it down unanswered, so a Replace after a newer export
   brings no stale copy in; another import asks about the copy there then.
-- **Layout.** `fsCloudMeta` = `{v: 1, savedAt, os, chunks, length, sha256}` (the system from
-  `runtime.getPlatformInfo`; no device name), and `fsCloud0`.. the compact JSON cut into
+- **Layout.** `fsCloudMeta` = `{v: 1, savedAt, os, chunks, length, sha256, device}` (the system from
+  `runtime.getPlatformInfo`; `device` is the writer's random id, below, absent in older copies;
+  no device name), and `fsCloud0`.. the compact JSON cut into
   strings, each item (key and the slice's JSON, in UTF-8) at most 8000 bytes: `"` and `\` count
   2, a control character 2 or 6, a lone surrogate 6 (`\uXXXX`), and a surrogate pair is never
   cut. Export is one `set()` of the meta and all chunks, then a `remove()` of the chunks past
@@ -2654,6 +2655,40 @@ the buttons is always shown.
   are emptied in the same `set()` and removed after it: kept whole beside the new chunks, they
   could push a copy that fits over 102400 (glm). A failed removal is only logged: the copy is
   written, and import reads only the chunks its meta names.
+- **Automatic upload** ("Upload changes automatically", under the cloud buttons, the `cloudAutoUpload` option,
+  off by default). Upload only: nothing is ever imported by itself. It runs in the background
+  (`background/CloudAutoUpload.mjs`), not on the page, because a player saves options too
+  (`OptionsStore.set`, the subtitle and tool settings): `storage.onChanged` for `options`,
+  `subtitlesSettings` and `toolSettings` in `storage.local` hears every save. A save counts only
+  when the copy would change (old and new value compared as `settingsToExport` makes them, so a
+  save of the same values, of the mpv path or of the switch is none); changes in a row are
+  uploaded once, 2 s after the last, one upload at a time; the write is skipped when the meta's
+  length and SHA-256 already match these settings, so an import (whose settings then equal the
+  copy) uploads nothing back, and unchanged settings cost no sync writes. A failed upload (quota,
+  storage error) is only `console.warn`ed; the next change tries again. `storage.onChanged` is one
+  of Firefox's persistent events (`PERSISTENT_EVENTS` in `parent/ext-storage.js`), so a save wakes
+  the background when it was suspended.
+  - **One writer at a time.** `saveCloudCopy` writes under a Web Lock (`fsCloudCopy`), which the
+    options page and the background share: it `set()`s the copy, then removes the chunks past its
+    own count, and a second writer between those two steps lost chunks its meta names (the
+    "keeps a whole copy when two writers save at once" test fails without the lock). `deviceId()`
+    takes its own lock, so the page and the background asking for the first time get one id.
+  - **The switch and the id are this computer's own.** `cloudAutoUpload` is in `SettingsFile.mjs`'s
+    `LOCAL_ONLY` with the mpv path: never exported, and an import keeps this computer's value
+    (`keepLocalOnly`). The id (`cloudDeviceId` in `storage.local`, outside the options, a
+    `crypto.randomUUID()` made on first use) goes into the meta on every write, the manual export's
+    too.
+  - **Turning it on never overwrites another computer's copy.** A new computer with the switch
+    on would otherwise put its defaults over the settings the user wanted to bring over. Turned
+    on, it uploads at once only over no copy, this computer's own (same id), or one that already
+    holds these settings; another computer's copy, one from before the ids, or one it cannot read
+    stays, until the next real change here. A change saved in the same 2 s as the switch waits
+    for the next one too.
+  - **The line "Other settings in the cloud"** beside "Import from cloud", only while the switch is
+    on: the copy is another computer's (another or no id) and not these settings. Read with the
+    status (when seen, on the copy's `storage.sync` changes, and on this computer's settings
+    saves), so it goes once an import or an upload makes them match. No pop-up, badge or
+    notification. Hidden on Android with the rest of the box.
 - **Firefox for Android** keeps `storage.sync` on the phone (browser-compat-data: "Data isn't
   synchronized with the user's Mozilla account"; nor are the quotas enforced there), so the
   buttons, the status and the hint are hidden there, decided as MPV mode is (`EnvUtils.isAndroid()`,
@@ -2670,8 +2705,14 @@ the buttons is always shown.
   computer's cut), `optionsCloud.test.mjs` (the page: same object as the file, the file import's
   checks, the question and its focus, Cancel, a question taken down by an export or another
   import, the messages, one click at a time, Android and no `storage.sync`),
-  `optionsPage.test.mjs` (hidden in the web build), and `cloud-settings.e2e.mjs` (no copy, export,
-  the items in Firefox's `storage.sync`, a cancelled and a replaced import, and the quota steps).
+  `optionsPage.test.mjs` (hidden in the web build), `CloudAutoUpload.test.mjs` (what counts as a
+  change, one upload for changes in a row, the skip when the copy holds the settings, the id,
+  turning it on over no copy, its own, another computer's, an old or a broken one, quota and
+  storage errors, Android), `optionsCloud.test.mjs` again for the switch (local only, never
+  imported), the id and the line, and `cloud-settings.e2e.mjs` (no copy, export, the items in
+  Firefox's `storage.sync`, a cancelled and a replaced import, the quota steps, and the automatic
+  upload in Firefox: on over no copy, a change, another computer's copy kept when turned on
+  again, and no upload back after its import).
 
 ## OpenSubtitles sign-in
 

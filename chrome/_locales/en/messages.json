@@ -1274,6 +1274,12 @@
     "options_cloud_failed": {
         "message": "Firefox's sync storage failed: $1"
     },
+    "options_cloud_auto": {
+        "message": "Upload changes automatically"
+    },
+    "options_cloud_other": {
+        "message": "Other settings in the cloud"
+    },
     "options_keybinds_header": {
         "message": "Keyboard Shortcuts"
     },

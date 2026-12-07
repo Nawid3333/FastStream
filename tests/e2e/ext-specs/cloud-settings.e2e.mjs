@@ -79,6 +79,37 @@ async function importAnswering(answer) {
   }))};
 }
 
+// Longer than the background's wait before an upload (CloudAutoUpload.mjs) and the upload itself.
+const UPLOAD_WAIT_MS = 5000;
+
+/**
+ * Switches the automatic upload by a click, and waits until it is saved.
+ * @param {boolean} on
+ */
+async function setAutoUpload(on) {
+  await browser.execute((on) => {
+    const toggle = document.getElementById('cloudauto');
+    if (toggle.checked !== on) toggle.click();
+  }, on);
+  await browser.waitUntil(async () => await browser.execute(() => import('/player/utils/Utils.mjs')
+      .then(({Utils}) => Utils.getOptionsFromStorage()).then((options) => options.cloudAutoUpload)) === on,
+  {timeout: 10000, timeoutMsg: `the switch was never saved ${on ? 'on' : 'off'}`});
+}
+
+/** @return {Promise<?Object<string, *>>} The cloud copy's settings and its meta's device; null for none. */
+const cloudCopy = () => browser.execute(() => import('/player/options/CloudSettings.mjs')
+    .then(({readCloudCopy}) => readCloudCopy(chrome.storage.sync))
+    .then(({meta, settings}) => ({...settings, device: meta.device}), () => null));
+
+/**
+ * @param {(copy: ?Object<string, *>) => boolean} test
+ * @param {string} timeoutMsg
+ */
+const waitForCloud = (test, timeoutMsg) => browser.waitUntil(async () => test(await cloudCopy()),
+    {timeout: 15000, timeoutMsg});
+
+const noticeShown = () => browser.execute(() => !document.getElementById('cloudnotice').hidden);
+
 describe('the options page\'s cloud copy', function() {
   it('keeps the quota rules the unit tests\' stand-in keeps', async function() {
     await openOptionsPage();
@@ -139,6 +170,48 @@ describe('the options page\'s cloud copy', function() {
     await browser.waitUntil(async () => await savedSeekStep() === 7,
         {timeout: 10000, timeoutMsg: 'the imported seek step was never saved'});
     expect(await browser.execute(() => document.getElementById('seekstepsize').value)).toBe('7');
+    await browser.execute(() => chrome.storage.sync.clear());
+  });
+
+  it('uploads by itself while switched on, but never over another computer\'s copy when turned on', async function() {
+    await openOptionsPage();
+    await browser.execute(() => chrome.storage.sync.clear());
+    await setAutoUpload(false);
+    await setSeekStep(4);
+    const device = await browser.execute(() => import('/player/options/CloudSettings.mjs').then(({deviceId}) => deviceId()));
+
+    // No copy: turned on, it uploads at once.
+    await setAutoUpload(true);
+    await waitForCloud((copy) => copy?.device === device && copy.seekStepSize === 4, 'the switch never uploaded');
+    expect(await cloudCopy()).not.toHaveProperty('cloudAutoUpload');
+    // A change uploads by itself.
+    await setSeekStep(5);
+    await waitForCloud((copy) => copy?.seekStepSize === 5, 'the change was never uploaded');
+    expect(await noticeShown()).toBe(false);
+
+    // Another computer's copy comes through Sync: the line says so.
+    await browser.execute(() => import('/player/options/CloudSettings.mjs').then(async ({readCloudCopy, saveCloudCopy}) => {
+      const {settings} = await readCloudCopy(chrome.storage.sync);
+      await saveCloudCopy(chrome.storage.sync, {...settings, seekStepSize: 9}, 'linux', Date.now(), 'other-computer');
+    }));
+    await browser.waitUntil(noticeShown, {timeout: 10000, timeoutMsg: 'the line about the other settings never showed'});
+    expect(await text('cloudnotice')).toBe(await message('options_cloud_other'));
+
+    // Turned off and on again: that copy stays.
+    await setAutoUpload(false);
+    await setAutoUpload(true);
+    await browser.pause(UPLOAD_WAIT_MS);
+    expect(await cloudCopy()).toMatchObject({device: 'other-computer', seekStepSize: 9});
+    expect(await noticeShown()).toBe(true);
+
+    // Imported: the line goes, and nothing is uploaded back.
+    await importAnswering('cloudreplace');
+    await browser.waitUntil(async () => await savedSeekStep() === 9 && !await noticeShown(),
+        {timeout: 10000, timeoutMsg: 'the import never took the line down'});
+    await browser.pause(UPLOAD_WAIT_MS);
+    expect(await cloudCopy()).toMatchObject({device: 'other-computer', seekStepSize: 9});
+
+    await setAutoUpload(false);
     await browser.execute(() => chrome.storage.sync.clear());
   });
 });

@@ -1274,6 +1274,12 @@
     "options_cloud_failed": {
         "message": "Błąd pamięci synchronizacji Firefoksa: $1"
     },
+    "options_cloud_auto": {
+        "message": "Automatycznie przesyłaj zmiany"
+    },
+    "options_cloud_other": {
+        "message": "Inne ustawienia w chmurze"
+    },
     "options_keybinds_header": {
         "message": "Skróty klawiszowe"
     },

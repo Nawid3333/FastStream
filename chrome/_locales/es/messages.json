@@ -1274,6 +1274,12 @@
     "options_cloud_failed": {
         "message": "Falló el almacenamiento de sincronización de Firefox: $1"
     },
+    "options_cloud_auto": {
+        "message": "Subir los cambios automáticamente"
+    },
+    "options_cloud_other": {
+        "message": "Otros ajustes en la nube"
+    },
     "options_keybinds_header": {
         "message": "Atajos de Teclado"
     },

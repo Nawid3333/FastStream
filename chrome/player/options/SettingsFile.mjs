@@ -2,10 +2,15 @@
 import {DefaultOptions} from './defaults/DefaultOptions.mjs';
 import {KEYBINDS_VERSION} from './KeybindUtils.mjs';
 import {bufferKeepSeconds} from './BufferKeep.mjs';
+import {DefaultToolSettings} from './defaults/ToolSettings.mjs';
+import {Utils} from '../utils/Utils.mjs';
 
-// Never imported (a shared file could name a program planted on this computer), never exported
-// (it names the Windows account).
-const LOCAL_ONLY = ['mpvPath'];
+// Never exported, never imported: this computer's own. The mpv path names the Windows account, and
+// a shared file could name a program planted on this computer; the cloud upload switch decides
+// what this computer sends.
+const LOCAL_ONLY = ['mpvPath', 'cloudAutoUpload'];
+// The storage.local items settingsToExport reads.
+export const SETTINGS_KEYS = ['options', 'subtitlesSettings', 'toolSettings'];
 
 /**
  * @param {Object<string, *>} options - The saved options.
@@ -15,6 +20,32 @@ export function settingsForExport(options) {
   const out = {...options};
   for (const name of LOCAL_ONLY) delete out[name];
   return out;
+}
+
+/**
+ * What the settings file and the cloud copy hold.
+ * @param {Object<string, *>} [options] - The saved options, when already read.
+ * @return {Promise<Object<string, *>>}
+ */
+export async function settingsToExport(options) {
+  return {
+    ...settingsForExport(options ?? await Utils.getOptionsFromStorage()),
+    subtitlesSettings: await Utils.getSubtitlesSettingsFromStorage(),
+    toolSettings: await Utils.loadAndParseOptions('toolSettings', DefaultToolSettings),
+  };
+}
+
+/**
+ * Puts this computer's own options back into imported ones.
+ * @param {Object<string, *>} imported - Merged over DefaultOptions; changed in place.
+ * @param {Object<string, *>} current - The options this computer has now.
+ */
+export function keepLocalOnly(imported, current) {
+  /** @type {Object<string, *>} */
+  const defaults = DefaultOptions;
+  for (const name of LOCAL_ONLY) {
+    imported[name] = typeof current[name] === typeof defaults[name] ? current[name] : defaults[name];
+  }
 }
 
 /**
