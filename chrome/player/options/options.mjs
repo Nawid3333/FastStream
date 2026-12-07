@@ -19,7 +19,7 @@ import {DefaultQualities} from './defaults/DefaultQualities.mjs';
 import {AspectRatios} from './defaults/AspectRatios.mjs';
 import {ColorThemes} from './defaults/ColorThemes.mjs';
 import {MpvSuggestion} from './MpvSuggestion.mjs';
-import {holdImportedNumbers, importedForMigration, settingsForExport} from './SettingsFile.mjs';
+import {holdImportedNumbers, importedForMigration, keepLocalOnly, settingsToExport} from './SettingsFile.mjs';
 import {CloudSettings} from './CloudSettings.mjs';
 import {OpenSubtitlesSignIn} from './OpenSubtitlesSignIn.mjs';
 import {canAskConsent, hasStorage} from '../utils/OpenSubtitlesAccount.mjs';
@@ -44,6 +44,7 @@ const mpvPathInput = /** @type {HTMLInputElement} */ (document.getElementById('m
 const mpvFullscreenToggle = /** @type {HTMLInputElement} */ (document.getElementById('mpvfullscreen'));
 const mpvPausePageToggle = /** @type {HTMLInputElement} */ (document.getElementById('mpvpausepage'));
 const mpvSingleInstanceToggle = /** @type {HTMLInputElement} */ (document.getElementById('mpvsingleinstance'));
+const cloudAutoToggle = /** @type {HTMLInputElement} */ (document.getElementById('cloudauto'));
 const mpvTestButton = /** @type {HTMLButtonElement} */ (document.getElementById('mpvtest'));
 const mpvTestResult = /** @type {HTMLElement} */ (document.getElementById('mpvtestresult'));
 const autoSub = /** @type {HTMLInputElement} */ (document.getElementById('autosub'));
@@ -140,11 +141,14 @@ const cloudSettings = new CloudSettings({
   cancelButton: /** @type {HTMLButtonElement} */ (document.getElementById('cloudcancel')),
   status: /** @type {HTMLElement} */ (document.getElementById('cloudstatus')),
   result: /** @type {HTMLElement} */ (document.getElementById('cloudresult')),
+  notice: /** @type {HTMLElement} */ (document.getElementById('cloudnotice')),
   area: EnvUtils.isExtension() ? chrome.storage?.sync : undefined,
-  settings: settingsToExport,
+  settings: () => settingsToExport(),
   apply: applyImportedSettings,
   os: () => EnvUtils.os(),
   isAndroid: () => EnvUtils.isAndroid(),
+  autoUpload: async () => !!(await Utils.getOptionsFromStorage()).cloudAutoUpload,
+  localChanges: EnvUtils.isExtension() ? chrome.storage?.onChanged : undefined,
 });
 const openSubtitlesSignIn = new OpenSubtitlesSignIn({
   box: /** @type {HTMLElement} */ (document.getElementById('osaccount')),
@@ -222,6 +226,7 @@ async function loadOptions(newOptions) {
   mpvFullscreenToggle.checked = !!Options.mpvFullscreen;
   mpvPausePageToggle.checked = !!Options.mpvPausePage;
   mpvSingleInstanceToggle.checked = !!Options.mpvSingleInstance;
+  cloudAutoToggle.checked = !!Options.cloudAutoUpload;
   previewEnabled.checked = !!Options.previewEnabled;
   decodingAwareQuality.checked = Options.decodingAwareQuality !== false;
   lowerOnDroppedFrames.checked = Options.lowerOnDroppedFrames !== false;
@@ -635,6 +640,11 @@ mpvPausePageToggle.addEventListener('change', () => {
 
 mpvSingleInstanceToggle.addEventListener('change', () => {
   Options.mpvSingleInstance = mpvSingleInstanceToggle.checked;
+  optionChanged();
+});
+
+cloudAutoToggle.addEventListener('change', () => {
+  Options.cloudAutoUpload = cloudAutoToggle.checked;
   optionChanged();
 });
 
@@ -1167,8 +1177,7 @@ function applyImportedSettings(newOptionsObj) {
   newOptionsObj = importedForMigration(newOptionsObj);
   const newOptions = Utils.migrateClickActions(Utils.migrateSizes(Utils.migrateKeybinds(
       Utils.mergeOptions(DefaultOptions, newOptionsObj), newOptionsObj), newOptionsObj), newOptionsObj);
-  // Never imported: a shared file could name a program planted on this computer.
-  /** @type {Object<string, *>} */ (newOptions).mpvPath = typeof Options.mpvPath === 'string' ? Options.mpvPath : '';
+  keepLocalOnly(newOptions, Options);
   holdToFields(newOptions);
   holdImportedNumbers(newOptions);
   // Always, whatever storageVersion the file names: it comes from outside, and only saved settings keep what was
@@ -1181,18 +1190,6 @@ function applyImportedSettings(newOptionsObj) {
 
   Utils.setConfig('subtitlesSettings', JSON.stringify(subtitlesSettings));
   Utils.setConfig('toolSettings', JSON.stringify(toolSettings));
-}
-
-/**
- * What the settings file and the cloud copy hold.
- * @return {Promise<Object<string, *>>}
- */
-async function settingsToExport() {
-  return {
-    ...settingsForExport(await Utils.getOptionsFromStorage()),
-    subtitlesSettings: await Utils.getSubtitlesSettingsFromStorage(),
-    toolSettings: await Utils.loadAndParseOptions('toolSettings', DefaultToolSettings),
-  };
 }
 
 exportButton.addEventListener('click', async () => {

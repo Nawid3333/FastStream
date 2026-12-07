@@ -1274,6 +1274,12 @@
     "options_cloud_failed": {
         "message": "Le stockage de synchronisation de Firefox a échoué : $1"
     },
+    "options_cloud_auto": {
+        "message": "Envoyer automatiquement les modifications vers le cloud"
+    },
+    "options_cloud_other": {
+        "message": "Autres paramètres dans le cloud"
+    },
     "options_keybinds_header": {
         "message": "Raccourcis clavier"
     },

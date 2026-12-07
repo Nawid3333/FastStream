@@ -1274,6 +1274,12 @@
     "options_cloud_failed": {
         "message": "Firefox'un eşitleme depolaması başarısız oldu: $1"
     },
+    "options_cloud_auto": {
+        "message": "Değişiklikleri buluta otomatik yükle"
+    },
+    "options_cloud_other": {
+        "message": "Bulutta başka ayarlar var"
+    },
     "options_keybinds_header": {
         "message": "Klavye Kısayolları"
     },

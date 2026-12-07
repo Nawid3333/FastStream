@@ -1274,6 +1274,12 @@
     "options_cloud_failed": {
         "message": "Penyimpanan sinkronisasi Firefox gagal: $1"
     },
+    "options_cloud_auto": {
+        "message": "Unggah perubahan ke cloud secara otomatis"
+    },
+    "options_cloud_other": {
+        "message": "Pengaturan lain di cloud"
+    },
     "options_keybinds_header": {
         "message": "Pintasan Keyboard"
     },

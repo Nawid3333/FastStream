@@ -64,4 +64,6 @@ export const DefaultOptions = {
   miniPos: MiniplayerPositions.BOTTOM_RIGHT,
   videoDelay: 0,
   maximumDownloaders: 6,
+  // This computer's settings go to the cloud copy by themselves (background/CloudAutoUpload.mjs); never exported.
+  cloudAutoUpload: false,
 };

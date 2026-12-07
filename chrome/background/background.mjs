@@ -11,6 +11,7 @@ import {EnvUtils} from '../player/utils/EnvUtils.mjs';
 import {desiredHeight, listForSource, pickQuality} from '../player/utils/PageQualityPick.mjs';
 import {startMenuChoice, withMenuQualities} from './PageMenuQuality.mjs';
 import {BackgroundUtils} from './BackgroundUtils.mjs';
+import {watchSettingsForCloud} from './CloudAutoUpload.mjs';
 import {bufferKey, BufferStash, nearKey} from './BufferStash.mjs';
 import {BufferKeepAlarm, keptBufferDisk} from './KeptBufferDisk.mjs';
 import {bufferKeepMs} from '../player/options/BufferKeep.mjs';
@@ -84,6 +85,7 @@ chrome.permissions.onAdded.addListener(async (added) => {
 });
 chrome.permissions.onRemoved.addListener(() => refreshProxyPermission());
 watchOpenSubtitlesConsent();
+watchSettingsForCloud();
 
 // Guards the manual "send to mpv" button against repeat clicks.
 const ManualMpvRepeatMs = 3000;

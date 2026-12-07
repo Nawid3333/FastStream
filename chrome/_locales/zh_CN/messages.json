@@ -1274,6 +1274,12 @@
     "options_cloud_failed": {
         "message": "Firefox 同步存储出错：$1"
     },
+    "options_cloud_auto": {
+        "message": "自动将更改上传到云端"
+    },
+    "options_cloud_other": {
+        "message": "云端有其他设置"
+    },
     "options_keybinds_header": {
         "message": "键盘快捷键"
     },

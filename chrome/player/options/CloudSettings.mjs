@@ -1,5 +1,7 @@
 // @ts-check
 import {Localize} from '../modules/Localize.mjs';
+import {Utils} from '../utils/Utils.mjs';
+import {SETTINGS_KEYS} from './SettingsFile.mjs';
 
 // The settings' copy in storage.sync, which Firefox Sync takes to the user's other computers
 // (docs/notes/player.md, "Settings in the cloud"). Firefox's limits, measured on Firefox 160: an
@@ -11,9 +13,12 @@ const CHUNK_PREFIX = 'fsCloud';
 const FORMAT = 1;
 // Under Firefox's 8192 for an item.
 export const ITEM_BYTES = 8000;
+// This computer's id in storage.local, outside the options: never exported.
+export const DEVICE_KEY = 'cloudDeviceId';
 
 /**
- * @typedef {{v: number, savedAt: number, os: string, chunks: number, length: number, sha256: string}} CloudMeta
+ * @typedef {{v: number, savedAt: number, os: string, chunks: number, length: number, sha256: string, device?: string}} CloudMeta
+ *     device: the id of the computer that wrote it; none in a copy from before the ids.
  */
 
 /**
@@ -115,8 +120,9 @@ export async function sha256Hex(text) {
  * @param {*} meta
  * @return {meta is CloudMeta}
  */
-function isMeta(meta) {
+export function isMeta(meta) {
   return !!meta && typeof meta === 'object' && meta.v === FORMAT && Number.isFinite(meta.savedAt) &&
+    (meta.device === undefined || typeof meta.device === 'string') &&
     typeof meta.os === 'string' && Number.isSafeInteger(meta.chunks) && meta.chunks >= 1 && meta.chunks <= 512 &&
     Number.isSafeInteger(meta.length) && meta.length >= 0 &&
     typeof meta.sha256 === 'string' && /^[0-9a-f]{64}$/.test(meta.sha256);
@@ -129,14 +135,16 @@ function isMeta(meta) {
  * @param {Object} settings - The object the settings file holds.
  * @param {string} os - runtime.getPlatformInfo().os.
  * @param {number} [now]
+ * @param {string} [device] - This computer's id (deviceId).
  * @return {Promise<CloudMeta>}
  * @throws {CloudCopyError} 'quota' when it does not fit.
  */
-export async function saveCloudCopy(area, settings, os, now = Date.now()) {
+export async function saveCloudCopy(area, settings, os, now = Date.now(), device) {
   const text = JSON.stringify(settings);
   const slices = splitForSync(text);
   /** @type {CloudMeta} */
   const meta = {v: FORMAT, savedAt: now, os, chunks: slices.length, length: text.length, sha256: await sha256Hex(text)};
+  if (device) meta.device = device;
   /** @type {Object<string, *>} */
   const items = {[META_KEY]: meta};
   slices.forEach((slice, i) => {
@@ -168,6 +176,28 @@ export async function saveCloudCopy(area, settings, os, now = Date.now()) {
 export async function readCloudMeta(area) {
   const meta = (await area.get(META_KEY))?.[META_KEY];
   return isMeta(meta) ? meta : null;
+}
+
+/**
+ * @param {CloudMeta} meta
+ * @param {Object} settings - The object the settings file holds.
+ * @return {Promise<boolean>} Whether the copy the meta names holds exactly these settings.
+ */
+export async function holdsSettings(meta, settings) {
+  const text = JSON.stringify(settings);
+  return meta.length === text.length && meta.sha256 === await sha256Hex(text);
+}
+
+/**
+ * This computer's id, written into the cloud meta: made once, at random.
+ * @return {Promise<string>}
+ */
+export async function deviceId() {
+  const stored = await Utils.getConfig(DEVICE_KEY);
+  if (typeof stored === 'string' && stored) return stored;
+  await Utils.setConfig(DEVICE_KEY, crypto.randomUUID());
+  // Whichever id was written last, should two callers have made one at once.
+  return String(await Utils.getConfig(DEVICE_KEY));
 }
 
 /**
@@ -224,7 +254,9 @@ function errorMessage(error) {
 }
 
 /**
- * The options page's "Export to cloud" and "Import from cloud", and the copy's status. The import
+ * The options page's "Export to cloud" and "Import from cloud", the copy's status, and with the
+ * automatic upload on (background/CloudAutoUpload.mjs) a line when the copy is another computer's
+ * other settings, which that upload does not replace by itself when it is turned on. The import
  * asks on the page, not with window.confirm: the page is embedded in about:addons and framed in
  * the player inside web pages, where a dialog is not known to work.
  */
@@ -240,14 +272,18 @@ export class CloudSettings {
    * @param {HTMLButtonElement} parts.cancelButton
    * @param {HTMLElement} parts.status - When the copy was saved, or that there is none.
    * @param {HTMLElement} parts.result - What the last click did.
+   * @param {HTMLElement} parts.notice - That the copy is another computer's other settings.
    * @param {SyncArea|undefined} parts.area - storage.sync; none in the web build.
    * @param {() => Promise<Object>} parts.settings - The object the file export writes.
    * @param {(settings: Object<string, *>) => void} parts.apply - The file import's way in.
    * @param {() => Promise<string>} parts.os
    * @param {() => boolean} parts.isAndroid
+   * @param {() => Promise<boolean>} parts.autoUpload - Whether the automatic upload is on, as saved.
+   * @param {{addListener: (fn: (changes: Object<string, *>, area: string) => void) => void}} [parts.localChanges] -
+   *     storage.onChanged: the settings saved here, from the page or a player.
    */
   constructor({box, exportButton, importButton, question, questionText, replaceButton, cancelButton, status, result,
-    area, settings, apply, os, isAndroid}) {
+    notice, area, settings, apply, os, isAndroid, autoUpload, localChanges}) {
     this.box = box;
     this.exportButton = exportButton;
     this.importButton = importButton;
@@ -256,12 +292,16 @@ export class CloudSettings {
     this.replaceButton = replaceButton;
     this.status = status;
     this.result = result;
+    this.notice = notice;
     this.area = area;
     this.settings = settings;
     this.apply = apply;
     this.os = os;
     this.isAndroid = isAndroid;
+    this.autoUpload = autoUpload;
     this.seen = false;
+    // Only the latest read is shown: a slider saves once a frame, and reads may finish out of order.
+    this.reads = 0;
     /** @type {?Object<string, *>} The copy the open question is about. */
     this.asked = null;
 
@@ -271,6 +311,9 @@ export class CloudSettings {
     cancelButton.addEventListener('click', () => this.closeQuestion(true));
     area?.onChanged?.addListener((changes) => {
       if (Object.keys(changes).some(isCloudKey)) this.refresh();
+    });
+    localChanges?.addListener((changes, areaName) => {
+      if (this.seen && areaName === 'local' && SETTINGS_KEYS.some((key) => Object.hasOwn(changes, key))) this.refresh();
     });
     this.showWhereItWorks();
   }
@@ -295,21 +338,39 @@ export class CloudSettings {
   /** @return {Promise<void>} */
   async refresh() {
     if (!this.area || this.box.hidden) return;
+    const read = ++this.reads;
+    let status;
+    let other = false;
     try {
       const meta = await readCloudMeta(this.area);
-      this.status.textContent = meta ?
+      status = meta ?
         Localize.getMessage('options_cloud_status_saved', savedOn(meta)) :
         Localize.getMessage('options_cloud_status_none');
+      other = !!meta && await this.othersCopy(meta);
     } catch (e) {
-      this.status.textContent = errorMessage(e);
+      status = errorMessage(e);
     }
+    if (read !== this.reads) return;
+    this.status.textContent = status;
+    this.notice.hidden = !other;
+  }
+
+  /**
+   * @param {CloudMeta} meta
+   * @return {Promise<boolean>} Whether, with the automatic upload on, the copy is another
+   *     computer's and holds other settings than these.
+   */
+  async othersCopy(meta) {
+    if (!await this.autoUpload()) return false;
+    if (meta.device === await deviceId()) return false;
+    return !await holdsSettings(meta, await this.settings());
   }
 
   /** @return {Promise<void>} */
   async exportCopy() {
     this.closeQuestion();
     await this.#busy(async (area) => {
-      await saveCloudCopy(area, await this.settings(), await this.os());
+      await saveCloudCopy(area, await this.settings(), await this.os(), Date.now(), await deviceId());
       this.result.textContent = Localize.getMessage('options_cloud_export_done');
     });
   }

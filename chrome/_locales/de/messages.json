@@ -1274,6 +1274,12 @@
     "options_cloud_failed": {
         "message": "Der Sync-Speicher von Firefox meldet einen Fehler: $1"
     },
+    "options_cloud_auto": {
+        "message": "Änderungen automatisch in die Cloud hochladen"
+    },
+    "options_cloud_other": {
+        "message": "Andere Einstellungen in der Cloud"
+    },
     "options_keybinds_header": {
         "message": "Tastenbelegungen"
     },

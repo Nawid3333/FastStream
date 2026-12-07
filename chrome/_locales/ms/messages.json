@@ -1274,6 +1274,12 @@
     "options_cloud_failed": {
         "message": "Storan penyegerakan Firefox gagal: $1"
     },
+    "options_cloud_auto": {
+        "message": "Muat naik perubahan ke awan secara automatik"
+    },
+    "options_cloud_other": {
+        "message": "Tetapan lain dalam awan"
+    },
     "options_keybinds_header": {
         "message": "Pintasan Papan Kekunci"
     },

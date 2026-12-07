@@ -1274,6 +1274,12 @@
     "options_cloud_failed": {
         "message": "Ошибка хранилища синхронизации Firefox: $1"
     },
+    "options_cloud_auto": {
+        "message": "Автоматически загружать изменения в облако"
+    },
+    "options_cloud_other": {
+        "message": "В облаке другие настройки"
+    },
     "options_keybinds_header": {
         "message": "Сочетания клавиш"
     },

@@ -1274,6 +1274,12 @@
     "options_cloud_failed": {
         "message": "Firefox 同步儲存空間發生錯誤：$1"
     },
+    "options_cloud_auto": {
+        "message": "自動將變更上傳到雲端"
+    },
+    "options_cloud_other": {
+        "message": "雲端有其他設定"
+    },
     "options_keybinds_header": {
         "message": "快捷鍵"
     },

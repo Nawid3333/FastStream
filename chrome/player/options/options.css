@@ -401,6 +401,7 @@ button:focus-visible {
 
 #cloudsettings[hidden],
 #cloudquestion[hidden],
+#cloudnotice[hidden],
 #osaccount[hidden],
 #ossignin[hidden],
 #ossignedin[hidden],
@@ -449,6 +450,11 @@ button:focus-visible {
   margin-top: var(--space-2);
 }
 
+#cloudnotice {
+  margin-left: var(--space-2);
+}
+
+#cloudautorow,
 #cloudstatus,
 #cloudresult:not(:empty) {
   margin-top: var(--space-2);

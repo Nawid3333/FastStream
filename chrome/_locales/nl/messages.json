@@ -1274,6 +1274,12 @@
     "options_cloud_failed": {
         "message": "De synchronisatieopslag van Firefox gaf een fout: $1"
     },
+    "options_cloud_auto": {
+        "message": "Wijzigingen automatisch naar de cloud uploaden"
+    },
+    "options_cloud_other": {
+        "message": "Andere instellingen in de cloud"
+    },
     "options_keybinds_header": {
         "message": "Sneltoetsen"
     },
