@@ -53,9 +53,19 @@ jobs:
             echo "Deleted mpv-update ($SHA)."
             exit 0
           fi
-          if grep -qE 'stale info|remote ref does not exist' "$RUNNER_TEMP/err"; then
-            echo 'mpv-update was gone already, or holds a newer build now: kept.'
-            exit 0
+          # Refused: asked where the branch points now rather than read from the message, which
+          # differs: GitHub says "cannot lock ref" for a branch deleted while this pushed.
+          if now=$(git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" ls-remote \
+              "https://github.com/$GH_REPO.git" refs/heads/mpv-update); then
+            now=${now%%[[:space:]]*}
+            if [ -z "$now" ]; then
+              echo 'mpv-update was gone already.'
+              exit 0
+            fi
+            if [ "$now" != "$SHA" ]; then
+              echo 'mpv-update holds a newer build now: kept.'
+              exit 0
+            fi
           fi
           cat "$RUNNER_TEMP/err" >&2
           exit 1

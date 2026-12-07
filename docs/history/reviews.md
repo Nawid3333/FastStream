@@ -1831,3 +1831,19 @@ claim checked against the code before anything changed.
 - **Not done, owner's call:** `MP4Player`'s `RANGE_RETRY_DELAYS_MS` (2, 4, 8 s) as a static a test could shorten
   (about 24 s a run); `keep-buffer-long`'s 25 s as a check of the kept record's deadline (a state check instead of
   behaviour).
+
+## Claude API review of the release failsafe's queue (2026-12-07)
+
+The failsafe signs every release without `updates.json`, not only the latest (one job a release).
+- **Fixed:** an upload ran the tag's own `pnpm run sign:amo` with the AMO keys in the step's environment: an old tag's
+  script could do something else. It runs main's `node tools/sign-amo.mjs` now (the test's `pnpm` stub fails).
+- **Fixed:** an older release still pending kept the daily run on, the run green, and no one told: it opens its
+  "AMO signing incomplete" issue at once, which says how to stop asking for it.
+- **Fixed:** the issue lookup inside `[ "$(gh ...)" = true ]` ignored a failing `gh` and opened a second issue; read
+  into a variable, the step fails instead.
+- **Accepted, documented:** ten missing versions in one catch-up can use up AMO's 10 submissions an hour; a release
+  right after fails its upload once and the next run signs it.
+- **Checked, fine:** the latest release's job output survives other legs that leave it unset (GitHub's matrix
+  outputs example); `look` failing skips `sign` and turns `finish` red; the expression coercions; `failure()` and
+  `job.status` in `finish` see only its own steps, which is why its first step turns the needed jobs' results into
+  its exit code.

@@ -221,17 +221,23 @@ summary. The next week's issue closes it, and so does a week with no retry.
 Three more watchers send issues (their details: `docs/notes/workflows.md`):
 
 - **Release failsafe** (`amo-signing-failsafe.yml`, after every release run and once a
-  day while a release waits) signs each release on AMO and makes sure it reaches Firefox. "Release <tag> failed": a version tag got
+  day while a release waits) signs each release on AMO and makes sure it reaches Firefox. Every
+  release without `updates.json` waits in its queue until it has its signed xpi, so each one can
+  be installed from its release page; one Mozilla rejected says so in its release text and is
+  not asked for again. "Release <tag> failed": a version tag got
   no release, and two automatic retries did not help; fix what it reports, then run
   `gh workflow run release.yml --ref <tag>`. "AMO signing incomplete: <tag>": Mozilla rejected
-  the version, or had not signed it 24 hours after it was published. "Update path broken:
+  the version, or had not signed the latest release 24 hours after it was published. "Update path broken:
   <tag>": the way Firefox finds the update, from the `update_url` to the signed xpi, fails
   somewhere; the issue quotes the check's output. Each closes itself at the first run that finds it
   resolved. "Release failsafe failed" is the workflow's own failure; it is also red, with a
   comment on that issue each run, while the latest release lacks its signed xpi or
-  `updates.json` (AMO's answer is in the run's error line, e.g. `error` for a refused upload)
-  or its update path is broken. Between releases the Actions tab shows it as disabled: it
-  turns itself off once the latest release reaches Firefox, and the next release turns it on.
+  `updates.json` (AMO's answer is in the run's error line, e.g. `error` for a refused upload),
+  its update path is broken, or signing an older release failed; the next run that passes
+  closes it. Between releases the Actions tab shows it as disabled: it turns itself off once
+  the latest release reaches Firefox and no release waits for its files, and the next release
+  turns it on. To give up on a release it cannot sign, put the line
+  `<!-- release failsafe: AMO rejected this version -->` into that release's text.
   So between releases nothing checks the update path; a break shows at the next release.
   To run it by hand then: `gh workflow enable amo-signing-failsafe.yml`, then
   `gh workflow run amo-signing-failsafe.yml`. Turning it off yourself lasts only until the

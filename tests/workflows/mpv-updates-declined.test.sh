@@ -6,6 +6,7 @@
 # request is still open before it is retitled, and the whole step of mpv-update-closed.yml,
 # and runs them with a stub gh (and git pushing to a local repository).
 source "$(dirname "$0")/lib.sh"
+not() { ! "$@"; }
 
 here=$(mktemp -d)
 trap 'rm -rf "$here"' EXIT
@@ -53,6 +54,16 @@ cat > "$here/bin/git" <<EOF
 args=()
 for a in "\$@"; do
   if [ "\$a" = "https://github.com/\$GH_REPO.git" ]; then a=\$REMOTE; fi
+  # GitHub's refusals: the branch deleted while the push ran (#933), or any other.
+  if [ "\$a" = push ] && [ -f "\$FIX/gone-while-pushing" ]; then
+    "$REAL_GIT" -C "\$REMOTE" update-ref -d refs/heads/mpv-update
+    echo " ! [remote rejected] mpv-update (cannot lock ref 'refs/heads/mpv-update': unable to resolve reference 'refs/heads/mpv-update')" >&2
+    exit 1
+  fi
+  if [ "\$a" = push ] && [ -f "\$FIX/refuse" ]; then
+    echo ' ! [remote rejected] mpv-update (refused)' >&2
+    exit 1
+  fi
   args+=("\$a")
 done
 exec "$REAL_GIT" "\${args[@]}"
@@ -124,5 +135,22 @@ check 'and says so' contains "$here/out" 'holds a newer build now: kept.'
 git -C "$REMOTE" update-ref -d refs/heads/mpv-update
 SHA=$a run "$here/closed.sh"
 check 'a branch gone already is fine' contains "$here/out" 'gone already'
+
+# The owner deleted the branch while the push ran (#933): GitHub refused the delete with its own words.
+export SHA=$a
+git -C "$here/src" push -q -f "$REMOTE" "$a:refs/heads/mpv-update"
+: > "$FIX/gone-while-pushing"
+check 'a branch deleted while the push ran is fine' run "$here/closed.sh"
+rm "$FIX/gone-while-pushing"
+check 'and says it was gone' contains "$here/out" 'gone already'
+
+# A refusal with the branch still at the offered commit is a real failure.
+git -C "$here/src" push -q -f "$REMOTE" "$a:refs/heads/mpv-update"
+: > "$FIX/refuse"
+check 'a refused delete of the offered branch fails' not run "$here/closed.sh"
+rm "$FIX/refuse"
+check 'and keeps the branch' branch_at "$a"
+check 'and shows GitHub'"'"'s answer' contains "$here/out" '(refused)'
+unset SHA
 
 finish

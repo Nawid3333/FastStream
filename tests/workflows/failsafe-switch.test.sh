@@ -2,7 +2,8 @@
 # The failsafe's daily run happens only while a release waits:
 #   amo-signing-failsafe.yml "Keep the daily run only while a release waits" turns the
 #   workflow off after a green run that followed a complete release's update path, with no
-#   tag waiting for its release and no other failsafe, release.yml or auto-release.yml run
+#   release left to sign, no tag waiting for its release and no other failsafe, release.yml
+#   or auto-release.yml run
 #   still to come, and on in every other case (a run beside it may have turned it off); and
 #   on again when such a run started while it switched off.
 #   auto-release.yml "Trigger the release build" turns it on before it starts release.yml, so
@@ -53,10 +54,10 @@ runs() {
   printf '%s\n' "$2" > "$FIX/runs-$1.json"
 }
 
-# switch <job status> <path state> [orphan]: runs the failsafe's step; its status is the test's.
+# switch <job status> <path state> [orphan] [queue]: runs the failsafe's step; its status is the test's.
 switch() {
   : > "$LOG"
-  JOB_STATUS=$1 PATH_STATE=$2 ORPHAN=${3-} TAG=v1.2.3 PATH="$here/bin:$PATH" \
+  JOB_STATUS=$1 PATH_STATE=$2 ORPHAN=${3-} QUEUE=${4-[]} TAG=v1.2.3 PATH="$here/bin:$PATH" \
     run_step "$here/switch.sh" > "$here/out" 2>&1
 }
 
@@ -75,7 +76,7 @@ check 'turns the workflow off, this run not counting as another' contains "$LOG"
 check 'and not on again' lacks "$LOG" "$on"
 check 'having read the runs again after switching off' \
   [ "$(awk '/disable/ { after = 1 } after' "$LOG" | grep -c 'run list')" -eq 3 ]
-check 'says so' contains "$here/out" 'v1.2.3 reaches Firefox: the daily run is off until the next release turns it on.'
+check 'says so' contains "$here/out" 'v1.2.3 reaches Firefox and every release has its files: the daily run is off until the next release turns it on.'
 
 echo 'another failsafe run waits its turn'
 quiet
@@ -130,6 +131,17 @@ check 'leaves it on' [ "$(cat "$LOG")" = "$on" ]
 echo 'a newer tag waits for its release'
 quiet
 check 'the step passes' switch success holds v1.2.4
+check 'leaves it on' [ "$(cat "$LOG")" = "$on" ]
+
+echo 'older releases were in the queue (signed by this run, or still pending at AMO)'
+quiet
+check 'the step passes' switch success holds '' '[{"tag":"v1.2.1","version":"1.2.1","latest":false}]'
+check 'leaves it on, for the next run to look again' [ "$(cat "$LOG")" = "$on" ]
+check 'says until when' contains "$here/out" 'no release waiting for its files'
+
+echo 'looking at the releases failed, so no queue came'
+quiet
+check 'the step passes' switch failure '' '' ''
 check 'leaves it on' [ "$(cat "$LOG")" = "$on" ]
 
 echo 'GitHub refuses the switch'
