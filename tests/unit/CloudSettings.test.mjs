@@ -112,6 +112,37 @@ describe('the cloud copy', () => {
     expect(JSON.stringify(read.settings)).toBe(text);
   });
 
+  it('keeps a whole copy when two writers save at once (the page\'s export, the background\'s upload)', async () => {
+    const area = fakeStorageSync();
+    // Two set() calls arriving within 50 ms land together, the shorter copy's first: without one writer
+    // at a time, its tidying then ran after the longer one's set() and removed chunks that copy's meta names.
+    /** @type {Array<{items: Object, resolve: Function, reject: Function}>} */
+    const arrived = [];
+    let timer;
+    const land = async () => {
+      clearTimeout(timer);
+      const batch = arrived.splice(0).sort((a, b) => Object.keys(a.items).length - Object.keys(b.items).length);
+      // Both written before either writer goes on to tidy.
+      const results = [];
+      for (const {items} of batch) results.push(await area.set(items).then(() => null, (e) => e));
+      batch.forEach(({resolve, reject}, i) => results[i] ? reject(results[i]) : resolve());
+    };
+    const together = {
+      get: (keys) => area.get(keys),
+      remove: (keys) => area.remove(keys),
+      set: (items) => new Promise((resolve, reject) => {
+        arrived.push({items, resolve, reject});
+        if (arrived.length === 2) land();
+        else timer = setTimeout(land, 50);
+      }),
+    };
+    const short = defaults();
+    const long = large(300);
+    await Promise.all([saveCloudCopy(together, short, 'win', NOW), saveCloudCopy(together, long, 'linux', NOW + 1)]);
+    // Whichever came last, whole.
+    expect([short, long]).toContainEqual((await readCloudCopy(area)).settings);
+  });
+
   it('removes the chunks an older, longer copy left', async () => {
     const area = fakeStorageSync();
     const long = await saveCloudCopy(area, large(300), 'win', NOW);

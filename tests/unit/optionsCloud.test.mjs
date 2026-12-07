@@ -420,6 +420,8 @@ describe('the automatic upload switch, and the line about another computer\'s se
     const same = await openOptionsPage({sync: await cloudWith({seekStepSize: 7}, 'other-pc'),
       options: {seekStepSize: 7, cloudAutoUpload: true}, local: {[DEVICE_KEY]: THIS_PC}});
     await settle();
+    // Its read has finished (the notice starts hidden, so null alone would not say so).
+    expect(same.status()).toBe(`Cloud copy: saved ${shown(NOW)} (Linux)`);
     expect(same.notice()).toBe(null);
     // A change here: the copy is no longer these settings.
     same.byId('seekstepsize').value = '6';

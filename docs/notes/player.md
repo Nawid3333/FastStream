@@ -2665,7 +2665,14 @@ the buttons is always shown.
   uploaded once, 2 s after the last, one upload at a time; the write is skipped when the meta's
   length and SHA-256 already match these settings, so an import (whose settings then equal the
   copy) uploads nothing back, and unchanged settings cost no sync writes. A failed upload (quota,
-  storage error) is only `console.warn`ed; the next change tries again.
+  storage error) is only `console.warn`ed; the next change tries again. `storage.onChanged` is one
+  of Firefox's persistent events (`PERSISTENT_EVENTS` in `parent/ext-storage.js`), so a save wakes
+  the background when it was suspended.
+  - **One writer at a time.** `saveCloudCopy` writes under a Web Lock (`fsCloudCopy`), which the
+    options page and the background share: it `set()`s the copy, then removes the chunks past its
+    own count, and a second writer between those two steps lost chunks its meta names (the
+    "keeps a whole copy when two writers save at once" test fails without the lock). `deviceId()`
+    takes its own lock, so the page and the background asking for the first time get one id.
   - **The switch and the id are this computer's own.** `cloudAutoUpload` is in `SettingsFile.mjs`'s
     `LOCAL_ONLY` with the mpv path: never exported, and an import keeps this computer's value
     (`keepLocalOnly`). The id (`cloudDeviceId` in `storage.local`, outside the options, a

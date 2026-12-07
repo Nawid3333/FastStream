@@ -153,20 +153,37 @@ export async function saveCloudCopy(area, settings, os, now = Date.now(), device
   // The chunks of an older, longer copy are emptied in the same set(): Firefox counts the total over
   // what is stored, and kept whole beside the new chunks they could push a copy that fits over it.
   const stale = () => area.get(null).then((all) => Object.keys(all).filter((key) => chunkIndex(key) >= slices.length));
-  for (const key of await stale()) items[key] = '';
-  try {
-    await area.set(items);
-  } catch (e) {
-    throw String(/** @type {*} */ (e)?.message ?? e).includes('QuotaExceededError') ? new CloudCopyError('quota') : e;
-  }
-  // The copy is written: what is left over is only tidied away.
-  try {
-    const left = await stale();
-    if (left.length) await area.remove(left);
-  } catch (e) {
-    console.warn('The cloud copy\'s old chunks were not removed', e);
-  }
-  return meta;
+  // One writer at a time: the page's export and the background's upload would each tidy away
+  // chunks the other's copy names.
+  return exclusively('fsCloudCopy', async () => {
+    for (const key of await stale()) items[key] = '';
+    try {
+      await area.set(items);
+    } catch (e) {
+      throw String(/** @type {*} */ (e)?.message ?? e).includes('QuotaExceededError') ? new CloudCopyError('quota') : e;
+    }
+    // The copy is written: what is left over is only tidied away.
+    try {
+      const left = await stale();
+      if (left.length) await area.remove(left);
+    } catch (e) {
+      console.warn('The cloud copy\'s old chunks were not removed', e);
+    }
+    return meta;
+  });
+}
+
+/**
+ * Runs fn under a Web Lock, which the options pages, the players and the background share (one
+ * origin); at once where there are none.
+ * @template T
+ * @param {string} name
+ * @param {() => Promise<T>} fn
+ * @return {Promise<T>}
+ */
+function exclusively(name, fn) {
+  const locks = globalThis.navigator?.locks;
+  return locks ? locks.request(name, fn) : fn();
 }
 
 /**
@@ -189,15 +206,18 @@ export async function holdsSettings(meta, settings) {
 }
 
 /**
- * This computer's id, written into the cloud meta: made once, at random.
+ * This computer's id, written into the cloud meta: made once, at random. Under a lock, so the page
+ * and the background asking at once get the same one.
  * @return {Promise<string>}
  */
-export async function deviceId() {
-  const stored = await Utils.getConfig(DEVICE_KEY);
-  if (typeof stored === 'string' && stored) return stored;
-  await Utils.setConfig(DEVICE_KEY, crypto.randomUUID());
-  // Whichever id was written last, should two callers have made one at once.
-  return String(await Utils.getConfig(DEVICE_KEY));
+export function deviceId() {
+  return exclusively(DEVICE_KEY, async () => {
+    const stored = await Utils.getConfig(DEVICE_KEY);
+    if (typeof stored === 'string' && stored) return stored;
+    const id = crypto.randomUUID();
+    await Utils.setConfig(DEVICE_KEY, id);
+    return id;
+  });
 }
 
 /**
