@@ -1275,7 +1275,7 @@
         "message": "Lo spazio di sincronizzazione di Firefox ha dato un errore: $1"
     },
     "options_cloud_auto": {
-        "message": "Carica automaticamente le modifiche nel cloud"
+        "message": "Carica automaticamente le modifiche"
     },
     "options_cloud_other": {
         "message": "Altre impostazioni nel cloud"

@@ -1275,7 +1275,7 @@
         "message": "Firefox'un eşitleme depolaması başarısız oldu: $1"
     },
     "options_cloud_auto": {
-        "message": "Değişiklikleri buluta otomatik yükle"
+        "message": "Değişiklikleri otomatik yükle"
     },
     "options_cloud_other": {
         "message": "Bulutta başka ayarlar var"

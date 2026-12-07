@@ -1275,7 +1275,7 @@
         "message": "Storan penyegerakan Firefox gagal: $1"
     },
     "options_cloud_auto": {
-        "message": "Muat naik perubahan ke awan secara automatik"
+        "message": "Muat naik perubahan secara automatik"
     },
     "options_cloud_other": {
         "message": "Tetapan lain dalam awan"

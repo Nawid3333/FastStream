@@ -359,7 +359,7 @@ describe('the automatic upload switch, and the line about another computer\'s se
     const box = page.byId('cloudauto').parentNode;
     expect(page.byId('cloudauto').checked).toBe(false);
     expect(box.parentNode).toBe(page.box());
-    expect(english[page.byId('cloudauto').dataset.i18nLabel].message).toBe('Upload changes to the cloud automatically');
+    expect(english[page.byId('cloudauto').dataset.i18nLabel].message).toBe('Upload changes automatically');
     expect(OTHER).toBe('Other settings in the cloud');
 
     await toggle(page, true);

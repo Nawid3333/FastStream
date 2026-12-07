@@ -2655,7 +2655,7 @@ the buttons is always shown.
   are emptied in the same `set()` and removed after it: kept whole beside the new chunks, they
   could push a copy that fits over 102400 (glm). A failed removal is only logged: the copy is
   written, and import reads only the chunks its meta names.
-- **Automatic upload** ("Upload changes to the cloud automatically", the `cloudAutoUpload` option,
+- **Automatic upload** ("Upload changes automatically", under the cloud buttons, the `cloudAutoUpload` option,
   off by default). Upload only: nothing is ever imported by itself. It runs in the background
   (`background/CloudAutoUpload.mjs`), not on the page, because a player saves options too
   (`OptionsStore.set`, the subtitle and tool settings): `storage.onChanged` for `options`,

@@ -1275,7 +1275,7 @@
         "message": "Penyimpanan sinkronisasi Firefox gagal: $1"
     },
     "options_cloud_auto": {
-        "message": "Unggah perubahan ke cloud secara otomatis"
+        "message": "Unggah perubahan secara otomatis"
     },
     "options_cloud_other": {
         "message": "Pengaturan lain di cloud"

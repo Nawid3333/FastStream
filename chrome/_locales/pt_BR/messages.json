@@ -1275,7 +1275,7 @@
         "message": "O armazenamento de sincronização do Firefox falhou: $1"
     },
     "options_cloud_auto": {
-        "message": "Enviar alterações para a nuvem automaticamente"
+        "message": "Enviar alterações automaticamente"
     },
     "options_cloud_other": {
         "message": "Outras configurações na nuvem"

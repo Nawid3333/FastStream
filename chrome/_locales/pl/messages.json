@@ -1275,7 +1275,7 @@
         "message": "Błąd pamięci synchronizacji Firefoksa: $1"
     },
     "options_cloud_auto": {
-        "message": "Automatycznie przesyłaj zmiany do chmury"
+        "message": "Automatycznie przesyłaj zmiany"
     },
     "options_cloud_other": {
         "message": "Inne ustawienia w chmurze"

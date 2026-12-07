@@ -1275,7 +1275,7 @@
         "message": "Der Sync-Speicher von Firefox meldet einen Fehler: $1"
     },
     "options_cloud_auto": {
-        "message": "Änderungen automatisch in die Cloud hochladen"
+        "message": "Änderungen automatisch hochladen"
     },
     "options_cloud_other": {
         "message": "Andere Einstellungen in der Cloud"

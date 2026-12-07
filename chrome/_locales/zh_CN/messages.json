@@ -1275,7 +1275,7 @@
         "message": "Firefox 同步存储出错：$1"
     },
     "options_cloud_auto": {
-        "message": "自动将更改上传到云端"
+        "message": "自动上传更改"
     },
     "options_cloud_other": {
         "message": "云端有其他设置"
