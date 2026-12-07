@@ -78,7 +78,7 @@ jobs:
 
       # No pnpm cache: its post step would save the store a new release was installed into,
       # under main's key, for CI and every other workflow on main to restore.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           check-latest: true
@@ -192,7 +192,7 @@ jobs:
 
       # For tools/check-patched-updates.mjs, which needs nothing but Node itself: nothing is
       # installed in this job.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           check-latest: true
