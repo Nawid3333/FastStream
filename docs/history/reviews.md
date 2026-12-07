@@ -1883,3 +1883,8 @@ Details and measurements: `docs/notes/storage.md`, "Players in many tabs".
   76 MB; every 1 s 64-75 MB, the spec faster). **Dropped**: holding the downloads ahead at each finished download too,
   which stopped a player whose share is smaller than the next 10 s (`reload-keeps-buffer`, 4 of 4 failed). The bound
   stays. `DownloadManager.test.mjs`, `FastStreamClient.test.mjs`.
+- **Claude API review of this fix:** with no disk (RAM only, a private window), the check at each finished download
+  let go of the furthest-ahead fragment without holding the downloads ahead, which then fetched it again until the
+  tick: **fixed**, the early check does nothing without a disk (a unit test fails without it). Rejected: "the
+  queued downloads wait for a later queueNext" (`getFile` starts the queue itself), and a diff of main's newer
+  commits read as reverts (the review was given a diff against a main that had moved on).

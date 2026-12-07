@@ -272,6 +272,9 @@ export class DownloadScheduler {
     const held = manager.ramBytes();
     const leaving = manager.spillingBytes();
     const toDisk = manager.canSpill();
+    // With no disk, letting go between ticks without holding the downloads ahead would download the
+    // same fragments again at once: the tick does both.
+    if (!holdDownloads && !toDisk) return;
     const room = budget === 0 && toDisk ? DISK_ONLY_ROOM_BYTES : share;
     const full = isFull(held, leaving, room, this.memoryFull);
     if (holdDownloads) this.memoryFull = full;

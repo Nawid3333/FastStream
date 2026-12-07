@@ -919,7 +919,7 @@ holds the segments until all four report (a burst before a tab's probe went unse
   (`enforceMemoryBudget(false)` before `predownloadFragments`), and a write to the disk that finishes
   lets a full player download into the room it freed at once (`DownloadScheduler.spilled`), not at the
   tick: every 3 s then 72.7-75.9 MB (3 runs); every 1 s 64.2-74.5 MB (8 runs), the spec 25-26 s (28-31 s
-  before). Whether downloads ahead wait (`memoryFull`) is still said on the tick only. Tried and
+  before). Whether downloads ahead wait (`memoryFull`) is still said on the tick only. With no disk (RAM only, a private window) the early check does nothing: letting go without holding the downloads ahead would download the same fragments again at once. Tried and
   dropped: saying it at each finished download too (every 3 s: 61.6-65.0 MB), as a share smaller than
   the next 10 s, which stay in RAM (`KEEP_AT_LEAST`), is then full at every download, and nothing more
   is downloaded ahead to the disk: `reload-keeps-buffer.e2e` (2 MB) failed 4 of 4, "fewer than 12

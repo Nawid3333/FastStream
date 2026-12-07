@@ -1521,4 +1521,39 @@ describe('DownloadManager, a download that fills the RAM share', () => {
     expect(scheduler.memoryFull).toBe(false);
     expect(scheduler.predownloadFragments).toHaveBeenCalledTimes(2);
   });
+
+  it('lets go of nothing between ticks with no disk (RAM only, a private window)', async () => {
+    // Freed without the downloads ahead held, the furthest-ahead fragment was the next to download again.
+    const {Fragment} = await import('../../chrome/player/players/Fragment.mjs');
+    const fragments = [];
+    for (let sn = 0; sn < 20; sn++) {
+      const fragment = new Fragment('0:0', sn);
+      fragment.start = sn * 2;
+      fragment.end = sn * 2 + 2;
+      fragment.getContext = () => ({url: `https://cdn.test/${sn}.ts`});
+      fragment.status = DownloadStatus.DOWNLOAD_COMPLETE;
+      fragments.push(fragment);
+    }
+    const client = {options: {ramBudget: 10e6, bufferToDisk: false}, state: {currentTime: 0, playing: false},
+      peers: {visible: () => false, livePeers: () => []}, fragmentsStore: {'0:0': fragments}, updatePeers: vi.fn(),
+      freeFragment: vi.fn()};
+    const scheduler = new DownloadScheduler(client);
+    scheduler.predownloadFragments = vi.fn();
+    const manager = new DownloadManager(client, scheduler);
+    client.downloadManager = manager;
+    manager.testing = false;
+    manager.canSpill = () => false;
+    manager.ramBytes = () => 20e6;
+    manager.spillingBytes = () => 0;
+    manager.ramBytesOf = () => 1e6;
+    manager.isSpilling = () => false;
+    const downloader = /** @type {any} */ ({destroy: vi.fn()});
+    manager.downloaders.push(downloader);
+    manager.onDownloaderFinished(downloader, /** @type {any} */ ({status: DownloadStatus.DOWNLOAD_COMPLETE}));
+    expect(client.freeFragment).not.toHaveBeenCalled();
+    // The tick lets go and holds the downloads ahead, together.
+    scheduler.enforceMemoryBudget();
+    expect(client.freeFragment).toHaveBeenCalled();
+    expect(scheduler.memoryFull).toBe(true);
+  });
 });
