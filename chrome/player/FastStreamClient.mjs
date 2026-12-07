@@ -41,7 +41,7 @@ import {PlayerPeers} from './network/PlayerPeers.mjs';
 import {PageFetch} from './network/PageFetch.mjs';
 import {StreamQuery} from './network/StreamQuery.mjs';
 import {aheadOfPlayhead} from './network/BufferAhead.mjs';
-import {handOffBuffer, takeBackBuffer} from './network/BufferHandOff.mjs';
+import {handOffBuffer, takeBackBuffer, tellSessionGone} from './network/BufferHandOff.mjs';
 import {DownloadScheduler} from './network/DownloadScheduler.mjs';
 import {SILENT_MAX_PLAYBACK_RATE} from './options/KeybindUtils.mjs';
 import {BufferKeepDefault, bufferKeepSeconds} from './options/BufferKeep.mjs';
@@ -440,6 +440,7 @@ export class FastStreamClient extends EventEmitter {
     this.peers.stop();
     // The download manager goes once the reset is over, its disk files deleted first unless handed over (handOffBuffer).
     const downloadManager = this.downloadManager;
+    tellSessionGone(this);
     this.resetPlayer().catch((e) => console.error('Could not reset the player as it went', e))
         .finally(() => downloadManager.destroy());
     this.interfaceController.destroy();

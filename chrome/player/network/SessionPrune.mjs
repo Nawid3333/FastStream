@@ -51,7 +51,7 @@ function sessionCreatedTime(name) {
  * @param {string} name
  * @return {Promise<number>}
  */
-async function keptUntil(root, name) {
+export async function keptUntil(root, name) {
   try {
     const dir = await root.getDirectoryHandle(name);
     const until = JSON.parse(await (await (await dir.getFileHandle(KeptRecordFile)).getFile()).text())?.until;

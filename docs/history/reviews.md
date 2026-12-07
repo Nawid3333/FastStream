@@ -1863,3 +1863,23 @@ The failsafe signs every release without `updates.json`, not only the latest (on
   migrations `readChanges` runs write nothing; the player saves `subtitlesSettings` and `toolSettings` as JSON
   strings, which `readChanges` parses; no ping-pong between two computers (Sync writes `storage.sync`, the
   listener hears `storage.local` only).
+
+## The weekly flaky report of 2026-12-07 (#935): `many-tabs`
+
+`ext-specs/many-tabs.e2e.mjs` failed its first attempt 6 times in the week (all passed on the retry), in two ways.
+Details and measurements: `docs/notes/storage.md`, "Players in many tabs".
+- **A closed tab's whole session stayed** (4 runs, Linux and Windows, `main` too): 108-113 files 15 s after the close,
+  the share already back. The player's own delete (its reset, as the page goes) had not run before the page and its
+  OPFS worker went; which step was cut short the logs cannot tell, and 11 local runs did not show it. **Fixed** with a
+  backstop: the player names the session its reset deletes (`SESSION_GONE`), and the background deletes it 2 s later,
+  tried again while a file is held, never one the stash keeps (`GoneSessions.mjs`). A build whose player deleted nothing
+  as it went failed the spec with all 346 files of the three tabs, and passed with the background's delete alone.
+  `backgroundGoneSessions.test.mjs`.
+- **Four players held 109.9 and 110.6 MB together** (2 runs, Windows; the bound 109 MB). Not the bound's fault: what
+  went past a player's share was written to the disk on the client's tick alone while each finished download started
+  the next, and a background tab's tick comes late, so it kept more in RAM until then. Made slower on purpose, the tick
+  reproduced it (every 3 s: 116-118 MB). **Fixed**: each finished download lets go of what is past the share, and a
+  finished write to the disk lets a full player download into the room it freed at once (every 3 s then: at most
+  76 MB; every 1 s 64-75 MB, the spec faster). **Dropped**: holding the downloads ahead at each finished download too,
+  which stopped a player whose share is smaller than the next 10 s (`reload-keeps-buffer`, 4 of 4 failed). The bound
+  stays. `DownloadManager.test.mjs`, `FastStreamClient.test.mjs`.

@@ -22,8 +22,11 @@ const TABS = ['a', 'b', 'c', 'd'];
 // Each about 70 MB: 280 MB for a budget of 60 MB together.
 const SECONDS = 243;
 const BUDGET = 60e6;
-// One fast home line for all of them: the budget is kept on the client's tick, once a second, and a player
-// downloads up to a second of the line past its share before it (a local server unpaced: 2-2.7 budgets at most).
+// One fast home line for all of them: what goes past a player's share is written to the disk as each download
+// finishes, the downloads ahead held on the client's tick, and a player sizes its share by the others' RAM as they
+// last announced it: a second of the line is room for that (a local server unpaced: 2-2.7 budgets at most). Written
+// on the tick alone, a background tab whose timers Firefox held back kept more in RAM until its late tick
+// (storage.md, "Players in many tabs").
 const LINE_BYTES_PER_S = 25e6;
 // Per player, its next seconds (MemoryBudget.KEEP_AT_LEAST, 2-3 MB here) and the downloads in flight.
 const SLACK_PER_PLAYER = 6e6;

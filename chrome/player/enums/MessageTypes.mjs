@@ -47,6 +47,8 @@ export const MessageTypes = {
   BUFFER_STASH: 'BUFFER_STASH',
   BUFFER_TAKE: 'BUFFER_TAKE',
   BUFFER_LENT: 'BUFFER_LENT',
+  // A player going names the disk session its reset deletes, for the background to delete if the page goes first.
+  SESSION_GONE: 'SESSION_GONE',
   DOWNLOAD: 'DOWNLOAD',
   HANDLE_DOWNLOAD: 'HANDLE_DOWNLOAD',
   PAUSE_MEDIA: 'PAUSE_MEDIA',

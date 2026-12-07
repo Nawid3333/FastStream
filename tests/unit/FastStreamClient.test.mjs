@@ -1862,6 +1862,20 @@ describe('FastStreamClient, the RAM budget while writes to disk are slow', () =>
     expect(client.scheduler.memoryFull).toBe(false);
   });
 
+  it('downloads ahead again once its writes finish, not at the next tick', async () => {
+    // A background tab's tick may come seconds late: kept within its share on each finished download, the player
+    // waited for that tick with the room its writes had freed.
+    const {client, finishWrites} = clientWithSlowDisk(40 * BYTES);
+    client.player = {};
+    const predownload = vi.spyOn(client.scheduler, 'predownloadFragments').mockReturnValue(false);
+    client.scheduler.keepWithinMemoryBudget();
+    expect(client.scheduler.memoryFull).toBe(true);
+    finishWrites();
+    await settle();
+    expect(client.scheduler.memoryFull).toBe(false);
+    expect(predownload).toHaveBeenCalled();
+  });
+
   it('writes what was kept for good when the room ran out to disk, and deletes none of it', async () => {
     // updateHasDownloadSpace pins every downloaded fragment (GRANDFATHERED). The budget left
     // them out, and those held in RAM never left it: full for good.
@@ -3101,6 +3115,8 @@ describe('FastStreamClient, going while its buffer is on the disk', () => {
     await vi.runAllTimersAsync();
 
     expect(ops).toEqual(['destroy', 'terminated']);
+    // Nothing for the background to delete: the files are the next player's.
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledTimes(1);
   });
 
   it('hands over nothing when the user keeps no buffer ("Off"), and deletes its files', async () => {
@@ -3116,7 +3132,10 @@ describe('FastStreamClient, going while its buffer is on the disk', () => {
 
   it('deletes its files on the disk before it closes its store, with nothing handed over', async () => {
     const {client, manager, ops} = await goingClient();
+    chrome.runtime.sendMessage = vi.fn(async () => {});
     client.destroy();
+    // And names them, for the background to delete if the page goes before the worker does (GoneSessions).
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledExactlyOnceWith({type: MessageTypes.SESSION_GONE, session: 'fsblob-1-1'});
     await vi.runAllTimersAsync();
 
     expect(ops).toEqual(['clear', 'destroy', 'terminated']);
@@ -3134,6 +3153,7 @@ describe('FastStreamClient, going while its buffer is on the disk', () => {
       }),
       resetMpvContentType: vi.fn(),
     };
+    chrome.runtime.sendMessage = vi.fn(async () => {});
     client.destroy();
     expect(client.interfaceController.saveManager.downloadCancel).toHaveBeenCalled();
     setTimeout(saveEnded, 100);

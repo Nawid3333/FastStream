@@ -18,6 +18,7 @@ const CHECKED = [
   'chrome/background/DownloadFilename.mjs',
   'chrome/background/LocalAddress.mjs',
   'chrome/background/FreshLink.mjs',
+  'chrome/background/GoneSessions.mjs',
   'chrome/background/KeptBufferDisk.mjs',
   'chrome/background/KeyShortcut.mjs',
   'chrome/background/ManifestSniffer.mjs',

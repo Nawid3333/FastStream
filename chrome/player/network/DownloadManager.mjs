@@ -864,6 +864,9 @@ export class DownloadManager {
     }
 
 
+    // What went past its RAM share goes to the disk now: on the tick alone, a background tab whose timers Firefox
+    // holds back kept a line's worth more in RAM each second until its late tick (storage.md, "Players in many tabs").
+    this.scheduler?.enforceMemoryBudget(false);
     this.scheduler?.predownloadFragments();
     this.queueNext();
     // The others hear at once: a background tab's next tick may be 15 s away.
@@ -969,6 +972,12 @@ export class DownloadManager {
    */
   keepStorageOnce() {
     this.keepStorageNext = true;
+  }
+
+  /** @return {?string} The OPFS session directory the next reset deletes; null when it keeps its files. */
+  sessionToClear() {
+    if (this.dontClearStorage || this.keepStorageNext) return null;
+    return this.blobStore?.opfsManager?.sessionName ?? null;
   }
 
   async clearStorage() {
