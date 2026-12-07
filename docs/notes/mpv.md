@@ -973,7 +973,11 @@ it that keeps up (retitled per build; the owner merges it; the
 pin ships nothing, so his merge releases nothing). Closing that pull request
 unmerged rejects its build: the closed pull request is the record, so that
 build is never offered again, only a newer one, and `mpv-update-closed.yml`
-deletes the branch (2026-11-19). Until 2026-10-02 the pin
+deletes the branch (2026-11-19). When GitHub refuses that delete, the step asks where the
+branch points (`git ls-remote`) instead of reading the refusal's words: gone means nothing to
+do, another commit means a newer build is kept. GitHub words a branch deleted while the push
+ran as "cannot lock ref ... unable to resolve reference" (#933, 2026-12-07), which the earlier
+match on git's own "stale info" missed, and the run failed. Until 2026-10-02 the pin
 commit went onto main directly. A failed build,
 or a pinned release gone upstream (shinchiro keeps about 30), opens or updates
 one issue, "mpv update failed: ...", which a later pass closes. A

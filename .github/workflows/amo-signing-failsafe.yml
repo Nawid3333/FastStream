@@ -9,44 +9,51 @@ name: Release failsafe
 # while release.yml waited for it, no release came out.
 #
 # The schedule runs only while something waits: the last step turns this workflow off once
-# a run finds the latest release reaching Firefox, and release.yml turns it on again, as do
-# auto-release.yml before it starts release.yml for its tag and tools/cut-release.mjs before
-# it pushes one. Between releases nothing follows the update path. Each run looks at:
+# a run finds the latest release reaching Firefox and no release waiting for its files, and
+# release.yml turns it on again, as do auto-release.yml before it starts release.yml for its
+# tag and tools/cut-release.mjs before it pushes one. Between releases nothing follows the
+# update path. Each run:
 #
-# 1. The newest version tag. A tag without a release means release.yml failed before it
-#    published - a build error, the network failing during the install - or was never
-#    started. This starts release.yml for the tag again, at most twice in all, and when
-#    that has not helped opens the issue "Release <tag> failed". Firefox does not get a
-#    version until it is published.
+# 1. Looks at the newest version tag. A tag without a release means release.yml failed before
+#    it published - a build error, the network failing during the install - or was never
+#    started. This starts release.yml for the tag again, at most twice in all, and when that
+#    has not helped opens the issue "Release <tag> failed". Firefox does not get a version
+#    until it is published.
 #
-# 2. The latest release. Complete means it has the zip, the signed xpi and updates.json;
-#    Firefox's update check reads the latest release's updates.json, so without it the
-#    self-update path is stuck.
-#    - Incomplete: build its tag and ask AMO about the version (tools/fetch-amo-signed.mjs,
-#      which uploads nothing). A run started by release.yml waits up to 40 minutes, through
-#      network failures, for a version AMO has but has not signed; the daily run asks once.
+# 2. Signs every release that has no updates.json yet, so each one can be installed: the
+#    queue. It holds the releases from FIRST_SELF_UPDATING on (the older ones never update
+#    themselves), newest first, at most 10 a run; a release with its files never enters it
+#    again, nor one AMO rejected (its release text says so then). Each is built from its tag
+#    in a job of its own, and AMO is asked about the version (tools/fetch-amo-signed.mjs, which
+#    uploads nothing). The latest release, in a run release.yml starts, waits up to 40 minutes,
+#    through network failures, for a version AMO has but has not signed; the rest ask once.
 #        signed    download the xpi (byte-identical to what web-ext saves), generate
 #                  updates.json, attach both (and the zip, if that is missing too)
 #        pending   the next run asks again
-#        missing   not uploaded yet (a new release) or the upload failed: upload it now
-#                  (tools/sign-amo.mjs, which waits up to 30 minutes for the signature),
-#                  then ask again as above: a release gets up to 70 minutes, as when
-#                  release.yml signed it and this run collected it
-#        rejected  waiting will not help
-#      Rejected, or still incomplete 24 hours after it was published: the issue "AMO
-#      signing incomplete: <tag>".
-#    - Complete: follow the update path the way Firefox does (tools/check-update-path.mjs):
-#      the update_url redirect, updates.json, the xpi's hash, Mozilla's signature, the
-#      version and the add-on id. Broken: the issue "Update path broken: <tag>". A check
-#      the network stopped is not reported; the next run makes it again.
+#        missing   not uploaded yet (a new release, or one AMO refused to take) or the upload
+#                  failed: upload it now (tools/sign-amo.mjs, which waits up to 30 minutes for
+#                  the signature), then ask again as above: a release gets up to 70 minutes,
+#                  as when release.yml signed it and this run collected it
+#        rejected  waiting will not help: noted in the release, and the issue
+#                  "AMO signing incomplete: <tag>"
+#    So does an older release still pending (it keeps the daily run on), and the latest one
+#    still incomplete 24 hours after it was published. Uploads use main's tools/sign-amo.mjs,
+#    never a tag's own package.json script: the keys are in that step's environment.
+#    AMO takes 3 submissions a minute and 10 an hour from an account: two jobs sign at a time.
 #
-# 3. At the end, the run is red unless the latest release has its signed xpi and updates.json, and
-#    its update path holds (or the network kept the check from running). Until 2026-12-04 a run
-#    that got neither stayed green: AMO refused every upload for six releases (254-259, a new
-#    distribution agreement to accept) and no run said so.
+# 3. The latest release complete: follows the update path the way Firefox does
+#    (tools/check-update-path.mjs): the update_url redirect, updates.json, the xpi's hash,
+#    Mozilla's signature, the version and the add-on id. Broken: the issue "Update path broken:
+#    <tag>". A check the network stopped is not reported; the next run makes it again.
 #
-# Every issue is opened once, and closed by the first run that finds it resolved. A run of this workflow
-# that fails opens "Release failsafe failed" (the runs release.yml starts email no one).
+# 4. At the end, the run is red unless the latest release has its signed xpi and updates.json and
+#    its update path holds (or the network kept the check from running), and red when signing a
+#    release failed. Until 2026-12-04 a run that got neither stayed green: AMO refused every
+#    upload for six releases (254-259, a new distribution agreement to accept) and no run said so.
+#
+# Every issue is opened once, and closed by the first run that finds it resolved. A run of this
+# workflow that fails opens "Release failsafe failed" (the runs release.yml starts email no one),
+# and the next green run closes it.
 
 on:
   schedule:
@@ -59,41 +66,44 @@ on:
         default: false
 
 permissions:
-  contents: write
-  issues: write
-  actions: write   # start release.yml again for a tag it did not publish
+  contents: read
 
 # One run at a time. A run for a release release.yml has just published replaces one still
 # waiting for AMO: that one is for an older release, which Firefox skips once the newer one is
-# signed. Any other run (the schedule, a release.yml run that published nothing, a run by
-# hand) waits its turn, so the latest release's wait is not thrown away.
+# signed, and the next run signs it. Any other run (the schedule, a release.yml run that
+# published nothing, a run by hand) waits its turn, so the latest release's wait is not thrown away.
 concurrency:
   group: amo-signing-failsafe
   cancel-in-progress: ${{ inputs.newer_release == true }}
 
+# No GH_TOKEN here: each step that calls gh gets it itself, so the install and the build of a
+# tag (dependencies' install scripts included) never see it (tests/unit/workflowSecrets.test.mjs).
+env:
+  SIGNING_PREFIX: 'AMO signing incomplete: '
+  PATH_PREFIX: 'Update path broken: '
+  # In the text of a release AMO rejected: it leaves the queue for good.
+  REJECTED_MARK: '<!-- release failsafe: AMO rejected this version -->'
+
 jobs:
-  failsafe:
-    name: Make sure the latest release reaches Firefox
+  look:
+    name: Look at the releases
     runs-on: ubuntu-latest
-    # The AMO keys: secrets of the "release" environment (#163), which only this workflow uses.
-    # This runs on main (schedule, and release.yml's dispatch), which the environment allows.
-    environment:
-      name: release
-      deployment: false
-    # Up to 15 minutes for a release.yml run still going, the build, and 70 for AMO.
-    timeout-minutes: 95
-    # No GH_TOKEN here: each step that calls gh gets it itself, so the install and the build
-    # of the tag (dependencies' install scripts included) never see it
-    # (tests/unit/workflowSecrets.test.mjs).
-    env:
-      SIGNING_PREFIX: 'AMO signing incomplete: '
-      PATH_PREFIX: 'Update path broken: '
+    permissions:
+      contents: read
+      issues: write
+      actions: write   # start release.yml again for a tag it did not publish
+    # Up to 15 minutes for a release.yml run still going, and the update path.
+    timeout-minutes: 25
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      age_hours: ${{ steps.release.outputs.age_hours }}
+      orphan: ${{ steps.release.outputs.orphan }}
+      queue: ${{ steps.release.outputs.queue }}
+      path_state: ${{ steps.path.outputs.state }}
 
     steps:
       # The token is not kept in .git/config (persist-credentials: false): every later
-      # step could read it there, dev dependencies' install scripts included.
-      # main, with every tag: the release tools below are main's, and a tag is checked out
-      # only to build it.
+      # step could read it there. main, with every tag: whether a tag is on main.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -103,6 +113,10 @@ jobs:
         id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The first release whose add-on updates itself (update_url): the older ones need
+          # no updates.json, and 1.3.79.0, the one before, has its signed xpi.
+          FIRST_SELF_UPDATING: v1.3.80.0
+          QUEUE_MAX: 10
         run: |
           set -euo pipefail
           # Read into a variable first: a failed gh inside `read <<< "$(...)"` went unnoticed
@@ -135,23 +149,45 @@ jobs:
             echo "::warning::$orphan is not on main, so it is not released. Delete the tag, and tag a commit of main."
             orphan=
           fi
+
+          # The queue: the releases without updates.json, newest first. Asking for the latest
+          # release apart above keeps a hiccup of this list from passing for "nothing to sign".
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq \
+            '.[] | select((.draft | not) and (any(.assets[]; .name == "updates.json") | not) and ((.body // "") | contains(env.REJECTED_MARK) | not)) | .tag_name' \
+            > "$RUNNER_TEMP/unsigned.txt"
+          queue=()
+          while read -r t; do
+            [[ "$t" =~ ^v[0-9]+(\.[0-9]+)+$ ]] || continue
+            [ "$(printf '%s\n%s\n' "$FIRST_SELF_UPDATING" "$t" | sort -V | head -1)" = "$FIRST_SELF_UPDATING" ] || continue
+            # A tag that is not on main is neither built nor signed: release.yml refuses one
+            # too, so its release was published by other means, for a person to look at.
+            if ! git merge-base --is-ancestor "$t" refs/remotes/origin/main 2> /dev/null; then
+              echo "::error::$t has a release but is not on main: it is neither built nor signed here."
+              continue
+            fi
+            queue+=("$t")
+          done < <(sort -rV "$RUNNER_TEMP/unsigned.txt")
+          if [ "${#queue[@]}" -gt "$QUEUE_MAX" ]; then
+            echo "${#queue[@]} releases wait for their signed xpi; this run signs the newest $QUEUE_MAX, the next ones the rest."
+            queue=("${queue[@]:0:$QUEUE_MAX}")
+          fi
+          queue_json=$(jq -cn --arg latest "$tag" '$ARGS.positional | map({tag: ., version: ltrimstr("v"), latest: (. == $latest)})' --args "${queue[@]}")
+
           echo "Latest release $tag, published ${age_hours} h ago, complete: $complete. Newest tag: ${newest:-none}${orphan:+, which has no release}."
+          echo "To sign: ${queue[*]:-none}."
           {
             echo "tag=$tag"
-            echo "version=${tag#[vV]}"
-            echo "assets=$assets"
             echo "age_hours=$age_hours"
             echo "complete=$complete"
             echo "orphan=$orphan"
+            echo "queue=$queue_json"
           } >> "$GITHUB_OUTPUT"
 
       # already_reported <title>, for the steps below: true when an issue with that title is
       # open, or was closed by a person (the owner closing one means: stop telling me). Not
       # when this workflow closed it itself, once the problem was gone: the same thing can
       # break again, and then it is news. Who closed one comes from its events, as gh issue
-      # list does not say. A close it cannot attribute counts as a person's. The steps below
-      # run on the release's tag checked out, so the function lives in the runner's temp
-      # folder, not in a file of the repository.
+      # list does not say. A close it cannot attribute counts as a person's.
       - name: Define already_reported
         run: |
           set -euo pipefail
@@ -173,20 +209,21 @@ jobs:
       - name: Close the issues that are resolved
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.release.outputs.tag }}
-          COMPLETE: ${{ steps.release.outputs.complete }}
         run: |
           set -euo pipefail
           open_issues() { # title prefix -> "number<TAB>title" of each open issue
             gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title \
               --jq ".[] | select(.title | startswith(\"$1\")) | \"\(.number)\t\(.title)\""
           }
-          if [ "$COMPLETE" = true ]; then
-            open_issues "$SIGNING_PREFIX" | while IFS=$'\t' read -r number _; do
+          open_issues "$SIGNING_PREFIX" | while IFS=$'\t' read -r number title; do
+            signed=${title#"$SIGNING_PREFIX"}
+            files=$(gh release view "$signed" --repo "$GITHUB_REPOSITORY" --json assets \
+              --jq 'any(.assets[]; .name == "updates.json")' 2> /dev/null) || files=''
+            if [ "$files" = true ]; then
               gh issue close "$number" --repo "$GITHUB_REPOSITORY" \
-                --comment "The latest release, $TAG, has its signed xpi and updates.json. Closing."
-            done
-          fi
+                --comment "$signed has its signed xpi and updates.json. Closing."
+            fi
+          done
           open_issues 'Release v' | while IFS=$'\t' read -r number title; do
             failed=${title#Release }
             failed=${failed% failed}
@@ -295,7 +332,7 @@ jobs:
             done
             exit 0
           fi
-          # The issue says what broke; the last step turns the run red.
+          # The issue says what broke; the last job turns the run red.
           echo "::warning::The update path of $TAG is broken; see the issue \"$PATH_PREFIX$TAG\"."
           title="$PATH_PREFIX$TAG"
           # shellcheck source=/dev/null
@@ -313,30 +350,54 @@ jobs:
           } > "$RUNNER_TEMP/body.md"
           gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/body.md"
 
-      # --- The latest release is incomplete: collect what AMO signed.
+  # --- Each release in the queue: collect what AMO signed, or have it signed.
+  sign:
+    name: Sign ${{ matrix.release.tag }}
+    needs: look
+    if: needs.look.outputs.queue != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # attach the files, note a rejection in the release
+      issues: write
+    # The AMO keys: secrets of the "release" environment (#163), which only this job uses.
+    # This runs on main (schedule, and release.yml's dispatch), which the environment allows.
+    environment:
+      name: release
+      deployment: false
+    # The build, and up to 70 minutes for AMO.
+    timeout-minutes: 95
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        release: ${{ fromJSON(needs.look.outputs.queue) }}
+    outputs:
+      # Set by the latest release's job alone, so no other job's answer replaces it.
+      latest_state: ${{ steps.sign.outputs.latest_state }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       # The build is the tag's; the release tools stay main's, since a tag's own copies may
-      # predate what this workflow asks of them (--wait, the network retries). A tag that is
-      # not on main is neither built nor signed: release.yml refuses one too, so a release of
-      # it was published by other means, and this run fails for a person to look.
+      # predate what this workflow asks of them (--wait, the network retries).
       - name: Check out the release's tag, with main's release tools
-        if: steps.release.outputs.complete == 'false'
         env:
-          TAG: ${{ steps.release.outputs.tag }}
+          TAG: ${{ matrix.release.tag }}
         run: |
           set -euo pipefail
           if ! git merge-base --is-ancestor "$TAG" refs/remotes/origin/main; then
-            echo "::error::The latest release, $TAG, is not on main: it is neither built nor signed here."
+            echo "::error::$TAG is not on main: it is neither built nor signed here."
             exit 1
           fi
           git checkout -q "$TAG"
           git checkout -q "$GITHUB_SHA" -- tools/fetch-amo-signed.mjs tools/sign-amo.mjs tools/gen-update-manifest.mjs
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: steps.release.outputs.complete == 'false'
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.release.outputs.complete == 'false'
         with:
           node-version-file: .nvmrc
           check-latest: true
@@ -345,22 +406,22 @@ jobs:
           package-manager-cache: false
 
       - name: Build the release's tag
-        if: steps.release.outputs.complete == 'false'
         run: |
           pnpm install --frozen-lockfile
           pnpm run build:keep
 
       - name: Fetch the signed xpi from AMO, or sign it
         id: sign
-        if: steps.release.outputs.complete == 'false'
         env:
           AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
           AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
-          VERSION: ${{ steps.release.outputs.version }}
-          # The daily run asks once: a version AMO holds for days would cost 40 runner minutes a day
-          # for nothing. A run release.yml starts waits, as AMO usually signs within minutes of it.
-          # A version AMO does not have yet (a new release) is answered at once, without the wait.
-          WAIT_MINUTES: ${{ github.event_name == 'schedule' && '0' || '40' }}
+          VERSION: ${{ matrix.release.version }}
+          LATEST: ${{ matrix.release.latest }}
+          # The latest release, in a run release.yml starts, waits: AMO usually signs within
+          # minutes of it. The daily run and older releases ask once: a version AMO holds for
+          # days would cost 40 runner minutes a day for nothing. A version AMO does not have yet
+          # is answered at once, without the wait.
+          WAIT_MINUTES: ${{ matrix.release.latest && github.event_name != 'schedule' && '40' || '0' }}
         run: |
           state_of() {
             case "$1" in 0) echo signed ;; 3) echo pending ;; 4) echo missing ;; 5) echo rejected ;; *) echo error ;; esac
@@ -370,7 +431,8 @@ jobs:
           state=$(state_of "$code")
           if [ "$state" = missing ]; then
             echo "AMO has no $VERSION yet: uploading it for signing."
-            if pnpm run sign:amo && ls web-ext-artifacts/*.xpi > /dev/null 2>&1; then
+            # main's tool, not the tag's own sign:amo script, which this step's keys would reach.
+            if node tools/sign-amo.mjs && ls web-ext-artifacts/*.xpi > /dev/null 2>&1; then
               state=signed
             else
               # sign-amo.mjs gives up after 30 minutes, and fails on an upload AMO refused as
@@ -384,18 +446,21 @@ jobs:
           fi
           echo "Signing state for $VERSION: $state"
           echo "state=$state" >> "$GITHUB_OUTPUT"
+          if [ "$LATEST" = true ]; then
+            echo "latest_state=$state" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Attach the xpi and updates.json to the release
         if: steps.sign.outputs.state == 'signed'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.release.outputs.tag }}
-          ASSETS: ${{ steps.release.outputs.assets }}
+          TAG: ${{ matrix.release.tag }}
         run: |
           set -euo pipefail
           node tools/gen-update-manifest.mjs "$GITHUB_REPOSITORY" "$TAG"
           files=(web-ext-artifacts/*.xpi web-ext-artifacts/updates.json)
-          if [[ "$ASSETS" != *firefox-github-*.zip* ]]; then
+          assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | join(" ")')
+          if [[ "$assets" != *firefox-github-*.zip* ]]; then
             files+=(built/firefox-github-*.zip)
           fi
           gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
@@ -406,21 +471,35 @@ jobs:
           done
 
       - name: Tell the owner when waiting will not do
+        # An older release still pending keeps the daily run on, so it says so at once.
         if: >
-          steps.release.outputs.complete == 'false' &&
-          steps.sign.outputs.state != 'signed' &&
-          (steps.sign.outputs.state == 'rejected' || steps.release.outputs.age_hours >= 24)
+          steps.sign.outputs.state == 'rejected' ||
+          (!matrix.release.latest && steps.sign.outputs.state == 'pending') ||
+          (matrix.release.latest && steps.sign.outputs.state != 'signed' && needs.look.outputs.age_hours >= 24)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.release.outputs.tag }}
+          TAG: ${{ matrix.release.tag }}
+          LATEST: ${{ matrix.release.latest }}
           STATE: ${{ steps.sign.outputs.state }}
-          AGE: ${{ steps.release.outputs.age_hours }}
+          AGE: ${{ needs.look.outputs.age_hours }}
         run: |
           set -euo pipefail
-          title="$SIGNING_PREFIX$TAG"
-          # shellcheck source=/dev/null
-          source "$RUNNER_TEMP/already-reported.sh"
-          if already_reported "$title"; then
+          # A rejected version is never signed: its release says so, and leaves the queue.
+          if [ "$STATE" = rejected ]; then
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$RUNNER_TEMP/notes.md"
+            if ! grep -qF -- "$REJECTED_MARK" "$RUNNER_TEMP/notes.md"; then
+              printf '\n\n%s\n**Not installable:** Mozilla did not sign this version (AMO rejected it), and Firefox installs only signed add-ons. Install a newer release.\n' \
+                "$REJECTED_MARK" >> "$RUNNER_TEMP/notes.md"
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/notes.md"
+            fi
+          fi
+          # One issue a release, however it was closed: once this workflow closed it the
+          # release has its files for good, and one the owner closed stays closed.
+          export TITLE="$SIGNING_PREFIX$TAG"
+          # Read into a variable: a failed lookup stops the step rather than opening a second issue.
+          reported=$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 500 --json title \
+            --jq 'any(.[]; .title == env.TITLE)')
+          if [ "$reported" = true ]; then
             echo "Already reported $TAG."
             exit 0
           fi
@@ -428,25 +507,63 @@ jobs:
           # The backticks are Markdown for the issue body, not command substitution.
           # shellcheck disable=SC2016
           {
-            printf '%s has no signed xpi and updates.json yet, %s hours after it was published. AMO says: **%s**.\n\n' "$TAG" "$AGE" "$STATE"
-            printf 'Until it does, Firefox finds no update: its update check reads the latest release'"'"'s updates.json.\n\n'
-            printf -- '- `pending`: still in AMO review. This workflow keeps checking (after each release, and once a day) and closes this issue once it is attached.\n'
-            printf -- '- `rejected`: AMO disabled or rejected the version. Look it up on the AMO developer hub; waiting will not help.\n'
+            if [ "$LATEST" = true ]; then
+              printf '%s has no signed xpi and updates.json yet, %s hours after it was published. AMO says: **%s**.\n\n' "$TAG" "$AGE" "$STATE"
+              printf 'Until it does, Firefox finds no update: its update check reads the latest release'"'"'s updates.json.\n\n'
+            else
+              printf '%s has no signed xpi and updates.json, so Firefox cannot install it from its release. AMO says: **%s**.\n\n' "$TAG" "$STATE"
+            fi
+            printf -- '- `pending`: still in AMO review. This workflow keeps checking (after each release, and once a day) and closes this issue once it is attached. To stop asking for it, add the line `%s` to the release'"'"'s text.\n' "$REJECTED_MARK"
+            printf -- '- `rejected`: AMO disabled or rejected the version. Look it up on the AMO developer hub; waiting will not help. The release text says it cannot be installed, and this workflow does not ask for it again.\n'
             printf -- '- `error`: see the run: %s\n' "$run_url"
           } > "$RUNNER_TEMP/body.md"
-          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
 
-      # Last: the run did its job only if Firefox can update to the latest release. Read again,
-      # as the steps above may have attached the files; a release.yml run still finishing for a
-      # newer tag does not count here (its next failsafe run looks at it).
+      - name: Fail when AMO could not be asked or the upload failed
+        if: steps.sign.outputs.state == 'error'
+        env:
+          TAG: ${{ matrix.release.tag }}
+        run: |
+          echo "::error::Signing $TAG failed: the step \"Fetch the signed xpi from AMO, or sign it\" says why. The next run tries again."
+          exit 1
+
+  finish:
+    name: Make sure the latest release reaches Firefox
+    needs: [look, sign]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      actions: write   # turn the daily run on and off
+    timeout-minutes: 10
+    env:
+      FAILED_TITLE: 'Release failsafe failed'
+
+    steps:
+      # The run did its job only if Firefox can update to the latest release, and every
+      # release's signing ran. Read again, as the jobs above may have attached the files; a
+      # release.yml run still finishing for a newer tag does not count here (its next
+      # failsafe run looks at it).
       - name: Fail unless the latest release reaches Firefox
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.release.outputs.tag }}
-          SIGN_STATE: ${{ steps.sign.outputs.state }}
-          PATH_STATE: ${{ steps.path.outputs.state }}
+          LOOK_RESULT: ${{ needs.look.result }}
+          SIGN_RESULT: ${{ needs.sign.result }}
+          TAG: ${{ needs.look.outputs.tag }}
+          SIGN_STATE: ${{ needs.sign.outputs.latest_state }}
+          PATH_STATE: ${{ needs.look.outputs.path_state }}
         run: |
           set -euo pipefail
+          if [ "$LOOK_RESULT" != success ] || [ -z "$TAG" ]; then
+            echo "::error::Looking at the releases failed; its job names the failed command."
+            exit 1
+          fi
+          failed=0
+          if [ "$SIGN_RESULT" = failure ]; then
+            echo "::error::Signing a release failed; its Sign job says why. The next run tries again."
+            failed=1
+          fi
           assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | join(" ")')
           missing=()
           [[ "$assets" == *.xpi* ]] || missing+=('the signed xpi')
@@ -461,19 +578,20 @@ jobs:
             exit 1
           fi
           echo "$TAG has its signed xpi and updates.json; update path: ${PATH_STATE:-checked by the next run}."
+          exit "$failed"
 
       # A failed run is emailed only to whoever started it: for the runs release.yml starts,
       # this repository's token, so no one; for the schedule, whoever last changed the cron
-      # line. One issue while it is open, as the other
-      # workflows do; a failure while it is open adds a comment to it.
+      # line. One issue while it is open, as the other workflows do; a failure while it is
+      # open adds a comment to it, and the next green run closes it.
       - name: Report this workflow's own failure
         if: failure()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TITLE: 'Release failsafe failed'
-          TAG: ${{ steps.release.outputs.tag }}
-          SIGN_STATE: ${{ steps.sign.outputs.state }}
+          TITLE: ${{ env.FAILED_TITLE }}
+          TAG: ${{ needs.look.outputs.tag }}
+          SIGN_STATE: ${{ needs.sign.outputs.latest_state }}
         run: |
           set -euo pipefail
           # The issue is public: a version Mozilla has not signed yet is said to be that, not a
@@ -493,24 +611,41 @@ jobs:
           fi
           printf 'amo-signing-failsafe.yml (Release failsafe) failed: %s\n\n' "$RUN_URL" > "$RUNNER_TEMP/body.md"
           if [ -n "$why" ]; then printf '%s\n\n' "$why" >> "$RUNNER_TEMP/body.md"; fi
-          printf 'The run log names the failed command. Until it runs cleanly, a release that did not publish or sign, or a broken update path, may go unnoticed. Close this issue once it is fixed; a later failure opens a new one.\n' \
+          printf 'The run log names the failed command. Until a run passes, a release that did not publish or sign, or a broken update path, may go unnoticed. The next run that passes closes this issue.\n' \
             >> "$RUNNER_TEMP/body.md"
           gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
 
+      - name: Close the failure issue after a run that passed
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: ${{ env.FAILED_TITLE }}
+          TAG: ${{ needs.look.outputs.tag }}
+        run: |
+          set -euo pipefail
+          for number in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number,title \
+              --jq '.[] | select(.title == env.TITLE) | .number'); do
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" \
+              --comment "This run passed: $RUN_URL ($TAG reaches Firefox, and every release it signed went through). Closing."
+          done
+
       # Off only after a green run that followed the update path of a complete release (a run
-      # that has just attached the files leaves that to the next one), with no tag waiting for
-      # its release and no other run of this workflow, release.yml or auto-release.yml still to
-      # come: that one decides. Anything else turns it on, in case a run beside this one turned
-      # it off. Each of those runs turns it on, so the runs are read again after switching off:
-      # one that started while this run looked may have turned it on just before.
+      # that has just attached the files leaves that to the next one), with no release waiting
+      # for its files, no tag waiting for its release and no other run of this workflow,
+      # release.yml or auto-release.yml still to come: that one decides. Anything else turns it
+      # on, in case a run beside this one turned it off. Each of those runs turns it on, so the
+      # runs are read again after switching off: one that started while this run looked may have
+      # turned it on just before.
       - name: Keep the daily run only while a release waits
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           JOB_STATUS: ${{ job.status }}
-          PATH_STATE: ${{ steps.path.outputs.state }}
-          ORPHAN: ${{ steps.release.outputs.orphan }}
-          TAG: ${{ steps.release.outputs.tag }}
+          PATH_STATE: ${{ needs.look.outputs.path_state }}
+          ORPHAN: ${{ needs.look.outputs.orphan }}
+          QUEUE: ${{ needs.look.outputs.queue }}
+          TAG: ${{ needs.look.outputs.tag }}
         run: |
           set -uo pipefail
           busy() { # whether one of those runs has not ended, or the runs cannot be read
@@ -527,9 +662,9 @@ jobs:
             echo "::warning::Could not $1 this workflow; the next run tries again."
             return 1
           }
-          if [ "$JOB_STATUS" != success ] || [ "$PATH_STATE" != holds ] || [ -n "$ORPHAN" ]; then
+          if [ "$JOB_STATUS" != success ] || [ "$PATH_STATE" != holds ] || [ -n "$ORPHAN" ] || [ "$QUEUE" != '[]' ]; then
             switch enable || true
-            echo "The daily run stays on until a run finds the latest release reaching Firefox."
+            echo "The daily run stays on until a run finds the latest release reaching Firefox and no release waiting for its files."
           elif busy; then
             switch enable || true
             echo "Another run of this workflow, release.yml or auto-release.yml has not ended (or the runs could not be read): that one decides."
@@ -538,6 +673,6 @@ jobs:
               switch enable || true
               echo "A run started while this one switched off: the daily run stays on."
             else
-              echo "$TAG reaches Firefox: the daily run is off until the next release turns it on."
+              echo "$TAG reaches Firefox and every release has its files: the daily run is off until the next release turns it on."
             fi
           fi

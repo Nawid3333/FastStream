@@ -153,7 +153,7 @@ after every release run, and a schedule once a day as well (every 3 hours until 
 when AMO held four versions for a day and each run waited 40 minutes). The schedule runs only
 while a release waits (the owner, the same day: no runs for nothing): the failsafe's last step
 turns its workflow off after a green run that followed a complete release's update path, with
-no tag waiting for its release and no other failsafe, `release.yml` or `auto-release.yml` run
+no release waiting for its files, no tag waiting for its release and no other failsafe, `release.yml` or `auto-release.yml` run
 still to come, and on in every other case. It reads those runs again after switching off and
 turns it back on when one has started meanwhile: each of them turns it on, and that may have
 come just before the switch (a review of the first version caught the window). `release.yml`
@@ -164,16 +164,16 @@ still found. A run that has just attached
 the files leaves the path check to the next day's run, so each release ends with one short
 run that checks and turns it off (`tests/workflows/failsafe-switch.test.sh`). The price:
 between releases nothing follows the update path, so a deleted asset or a changed redirect
-shows only at the next release. It checks the latest
-release and, if incomplete, builds that tag and asks AMO for the version
-(`tools/fetch-amo-signed.mjs --wait 40`, the daily run `--wait 0`; no upload; the tools are
-main's, the build the tag's): signed -> download (byte-identical to web-ext's file, checked
+shows only at the next release. It signs each release in the queue (below): builds its tag
+and asks AMO for the version (`tools/fetch-amo-signed.mjs --wait 40` for the latest release
+in a run `release.yml` started, otherwise `--wait 0`; no upload; the tools are main's, the
+build the tag's): signed -> download (byte-identical to web-ext's file, checked
 on 1.3.82.27; the regenerated `updates.json` matched the published one exactly) and attach
 both; pending -> next run; missing (a new release, or an upload that failed) -> upload it with
 `sign-amo.mjs`, and when that ends unsigned ask AMO again with the same wait (pending -> next
 run, still missing -> error), so a release gets up to 70 minutes, as when `release.yml` waited
-30 and the failsafe 40 (a review of the first version of this change caught it giving 30); rejected, or still incomplete after 24 h -> one issue, closed when the
-release is complete. Re-running `web-ext sign` would not do: AMO refuses a second upload
+30 and the failsafe 40 (a review of the first version of this change caught it giving 30); rejected, or the latest release still incomplete after 24 h -> one
+issue, closed when the release is complete. Re-running `web-ext sign` would not do: AMO refuses a second upload
 of a version. v1.3.79.0 and v1.3.82.2, the two releases without an xpi then, are both `public`
 on AMO - the failsafe would have collected them. A run `release.yml` starts after it published
 (`-f newer_release=true`) cancels one still waiting for an older release (Firefox skips that
@@ -193,6 +193,30 @@ review notes (`/versions/<id>/reviewnotes/`) answer the signing key 401: that AP
 internal (session) authentication (its docs, checked the same day). Mozilla's own words: signing can
 take up to 24 hours, "or longer if your submission is selected for manual review"; a request for
 information reaches the owner by e-mail and on the developer hub.
+
+**Every release gets its signed xpi** (2026-12-07, the owner: "so every release is
+installable"). Until then the failsafe looked at the latest release only, and ten releases
+had no signed xpi: 1.3.82.254-258 (AMO refused the uploads until the new agreement was
+accepted), 267-270 (AMO held them while newer ones came) and 1.3.82.2. Now its first job
+queues every release from v1.3.80.0 on (the first with an `update_url`; 1.3.79.0 before it
+has its xpi) that has no `updates.json`, newest first, at most 10 a run, leaving out drafts,
+tags not on `main` (an error line) and releases whose text holds the mark the run writes
+when AMO rejects a version (`<!-- release failsafe: AMO rejected this version -->`, with a
+visible "Not installable" line): a rejected version is never signed, and AMO refuses a
+second upload of a version number. A release that got its files is never asked for again:
+the list of releases is the queue, read once a run (three pages of 100). The latest release
+keeps its 40-minute wait in a run `release.yml` started; the others ask once and upload when
+AMO lacks the version (`sign-amo.mjs`'s 30 minutes). An unlisted add-on may take a version
+lower than one already signed: addons-server compares a new version number only with the
+latest signed *listed* version (`validate_version_number_is_gt_latest_signed_listed_version`)
+and refuses only a number it already has. AMO takes 3 submissions a minute, 10 an hour and
+24 a day from an account (`api/throttling.py`), so two jobs sign at a time; a catch-up of
+ten missing versions can use up the hour, and a release right after it then fails its upload
+once and is signed by the next run. An older release still pending keeps the daily run on, so
+it opens its "AMO signing incomplete" issue at once (the review of this change: otherwise the
+run stayed green every day with no one told); one whose signing fails makes the run red, and
+the next run tries again. The upload runs main's `tools/sign-amo.mjs` itself, not the tag's
+`sign:amo` script: an old tag's script would run with the AMO keys in its environment.
 
 **Every release is checked to reach Firefox** (2026-09-28, the failsafe). A version tag
 without a release - `release.yml` failed before publishing, or was never started, which no

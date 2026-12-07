@@ -131,9 +131,15 @@
   from `build.mjs`.
 - **`amo-signing-failsafe.yml`** ("Release failsafe"; after every release run, and once a
   day while a release waits: off in between, see build-and-release.md): signs each release (since 2026-12-06; before, it completed one whose signing in
-  `release.yml` did not finish), re-runs one that did not
-  publish, checks the update path; see "AMO signing no longer depends on a timer" and
-  "Every release is checked to reach Firefox" above. Since 2026-11-13: a newest tag not on
+  `release.yml` did not finish), and since 2026-12-07 every older one still without
+  `updates.json` as well (a queue, one job a release), re-runs one that did not
+  publish, checks the update path; see "AMO signing no longer depends on a timer", "Every
+  release gets its signed xpi" and "Every release is checked to reach Firefox" in
+  build-and-release.md. Three jobs: `look` (the queue, the restart, the path; no AMO keys),
+  `sign` (a matrix over the queue, two at a time; the only job with the `release` environment)
+  and `finish` (red or green, the issue, the daily switch). Since 2026-12-07 the next green
+  run closes "Release failsafe failed" (#916 stayed open after the run that signed 271: it
+  was only ever opened and commented on). Since 2026-11-13: a newest tag not on
   `main` is not started again (a warning), and a latest release whose tag is not on `main`
   is neither built nor signed (the run fails, which opens "Release failsafe failed"); the
   repository token is given to each step that calls `gh`, not to the job, so the tag's
