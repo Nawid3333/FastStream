@@ -966,19 +966,17 @@ x86_64-v3 Windows build, the one the maintainer runs (release, asset and
 SHA-256 pinned in `.github/mpv-build.json`, logging through
 `portable_config`), registered by `native-host/install.ps1`, the step failing
 if the registry key or its manifest is missing rather than letting the specs
-skip. `mpv-updates.yml` offers each new pin: each day it pushes shinchiro's
-newest build as `mpv/<release>`, dispatches CI on it, reruns failed jobs once,
-and on a pass moves branch `mpv-update` to that commit, with ONE pull request from
-it that keeps up (retitled per build; the owner merges it; the
-pin ships nothing, so his merge releases nothing). Closing that pull request
-unmerged rejects its build: the closed pull request is the record, so that
-build is never offered again, only a newer one, and `mpv-update-closed.yml`
-deletes the branch (2026-11-19). When GitHub refuses that delete, the step asks where the
-branch points (`git ls-remote`) instead of reading the refusal's words: gone means nothing to
-do, another commit means a newer build is kept. GitHub words a branch deleted while the push
-ran as "cannot lock ref ... unable to resolve reference" (#933, 2026-12-07), which the earlier
-match on git's own "stale info" missed, and the run failed. Until 2026-10-02 the pin
-commit went onto main directly. A failed build,
+skip. `mpv-updates.yml` follows the pin of the owner's mpv config
+(Nawid3333/mpv-config's `mpv-build.json`: the build he runs, which that repository
+offers only when mpv's own CI passed on its commit and its suite passed, and he merged):
+each day, when that pin differs from this one, it pushes main with the pin moved as
+`mpv/<release>`, dispatches CI on it, reruns failed jobs once, and on a pass puts that
+very commit onto main as a fast-forward (main moved on meanwhile: nothing is pushed, and
+the next day tries again). No pull request: the owner chose the build in mpv-config
+already, and the pin ships nothing (2026-12-08). Until then this workflow tracked
+shinchiro's daily builds on its own, offered on one rolling pull request
+(`mpv-update`, with `mpv-update-closed.yml` for a closed one), and offered 20261208,
+whose mpv commit mpv's own CI had failed and mpv-config had skipped (#940). A failed build,
 or a pinned release gone upstream (shinchiro keeps about 30), opens or updates
 one issue, "mpv update failed: ...", which a later pass closes. A
 failed build keeps its branch, so it is not tried again; delete the branch to

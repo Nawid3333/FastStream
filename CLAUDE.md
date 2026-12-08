@@ -88,7 +88,9 @@ mpv host's installed copy, WSL): `docs/notes/local-pc.md`.
 ## How a change reaches users
 
 - **Every pull request waits for the owner.** Nothing merges itself (2026-10-02); the bots
-  only say whether a PR is ready.
+  only say whether a PR is ready. The one change that lands without one is CI's mpv pin
+  (`.github/mpv-build.json`, which ships nothing): `mpv-updates.yml` follows the build the
+  owner chose in mpv-config and puts it onto main itself once CI passes with it (2026-12-08).
 - **A green push to `main` releases by itself** when it changes anything that ships
   (`auto-release.yml` compares CI's build with the last release). A push that touches only
   tools, tests, workflows or docs releases nothing.

@@ -84,7 +84,7 @@
   attempt, or when GitHub refuses the re-run, the issue "CI on main needs a re-run" goes to
   the owner. Since 2026-10-21 no later run cancels a run on `main`: `ci.yml` cancels only a
   pull request's older run, and any other run has a concurrency group of its own (a
-  cancelled run shows on its commit as a red X, which the owner read as a failure). (2) A push by `GITHUB_TOKEN` starts no CI (until 2026-10-02 `mpv-updates.yml`'s
+  cancelled run shows on its commit as a red X, which the owner read as a failure). (2) A push by `GITHUB_TOKEN` starts no CI (`mpv-updates.yml`'s pin is such a push again since 2026-12-08; until 2026-10-02 `mpv-updates.yml`'s
   pin and `update-prs.yml`'s merges were such pushes), so one landing while CI ran on a commit left that commit's
   run seeing `main` moved on, to a commit whose run never comes. "Is this commit still
   main's newest?" now waits a minute for a later commit's CI run on `main` and, with none,
@@ -244,8 +244,8 @@
   branch at a time, by a concurrency group on the job (since 2026-11-13; before, on the
   workflow, where the runs whose job is skipped queued too and could cancel a pending
   decision, as `auto-release.yml` found). `gh pr list --head`
-  lists a fork's pull request from a branch of the same name too: it and `mpv-updates.yml`
-  drop those (`isCrossRepository`, #169; `tests/unit/workflowGh.test.mjs`
+  lists a fork's pull request from a branch of the same name too: it
+  drops those (`isCrossRepository`, #169; `tests/unit/workflowGh.test.mjs`
   fails for a `--head` list that does not ask). CI red: CI is started once more
   on the same commit, and that run decides (a new run, not a re-run: a re-run by this
   workflow's token would reach no workflow when it ends); not when CI already failed on

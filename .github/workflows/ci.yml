@@ -336,9 +336,9 @@ jobs:
       # mpv and the FastStream native host, so the MPV-mode specs (ext-specs/mpv,
       # classic-specs/mpv-*, toolbar-cycle-mpv) run on Windows instead of skipping: they
       # check the request mpv itself makes for the stream, headers included, through the
-      # real host. The mpv is shinchiro's daily x86_64-v3 Windows build, the one the
-      # maintainer runs, pinned by .github/mpv-build.json (release, asset, SHA-256).
-      # mpv-updates.yml tries each new build through CI and moves the pin once it passes.
+      # real host. The mpv is the shinchiro x86_64-v3 Windows build the maintainer runs (the
+      # one his mpv config pins), pinned by .github/mpv-build.json (release, asset, SHA-256).
+      # mpv-updates.yml follows mpv-config's pin through CI and moves this one once it passes.
       # install.ps1 is the installer users run. Seconds, so in every Windows job.
       - name: Install mpv and the native host
         if: matrix.os == 'Windows'

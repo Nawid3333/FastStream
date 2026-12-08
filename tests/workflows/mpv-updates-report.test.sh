@@ -8,7 +8,7 @@ source "$(dirname "$0")/lib.sh"
 
 here=$(mktemp -d)
 trap 'rm -rf "$here"' EXIT
-step_script mpv-updates.yml "Offer the latest build on a pull request, if CI passes with it" > "$here/step.sh" || exit 1
+step_script mpv-updates.yml "Pin mpv-config's build once CI passes with it" > "$here/step.sh" || exit 1
 
 # The lookup: from "issue=$(gh issue list" to the line that ends it; report(): from its
 # first line to the closing brace at its own indent.
