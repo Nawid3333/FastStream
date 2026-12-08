@@ -1,55 +1,47 @@
 name: mpv updates
 
-# CI's Windows job installs shinchiro's daily Windows build of mpv
-# (github.com/shinchiro/mpv-winbuild-cmake), the x86_64-v3 one the maintainer runs, so
-# the MPV-mode e2e specs run against the mpv in use. .github/mpv-build.json pins it by
-# release, asset and SHA-256. A data file, not the workflow: this workflow's token cannot
-# push a change to .github/workflows/*. The pin cannot stand still for long either:
-# shinchiro keeps only about the 30 newest releases, and CI downloads the pinned one.
+# CI's Windows job installs one of shinchiro's Windows builds of mpv
+# (github.com/shinchiro/mpv-winbuild-cmake), so the MPV-mode e2e specs run against the mpv
+# in use: the build the owner's mpv config pins (Nawid3333/mpv-config, its mpv-build.json).
+# That repository decides which build is used: it skips a build whose mpv commit mpv's own CI
+# failed, runs its suite with it, and waits for the owner's merge. .github/mpv-build.json pins
+# the same build here by release, asset and SHA-256. A data file, not the workflow: this
+# workflow's token cannot push a change to .github/workflows/*.
 #
-# Every day this reads shinchiro's latest release and its one x86_64-v3 build. When it
-# is newer than the pin:
+# Every day this reads mpv-config main's pin. When it differs from the one here:
 #
 #   - Branch mpv/<release> is main with the pin moved, and CI is started on it: a push by
 #     this workflow's token starts no workflow, a dispatch does. When it fails, its failed
 #     jobs run once more, so one flaky test does not count.
-#   - Passed: the commit CI passed goes to branch mpv-update, and ONE pull request from it
-#     offers the build. Nothing merges itself (the owner's choice,
-#     2026-10-02): he merges it when he likes. It keeps up: a newer build that passes moves
-#     the same branch and retitles the same pull request, so a build a day is not an email
-#     a day. Closing it unmerged rejects that build for good: the closed pull request is
-#     the record (mpv-update-closed.yml deletes its branch), and only a newer build that
-#     passes opens a new pull request. Merged (GitHub deletes the branch), or main pinned to it or past it by hand
-#     (then it is closed here), it is done. The pin ships nothing, so his merge releases
-#     nothing either (auto-release.yml). Every mpv/* branch is deleted, and the failure
-#     issue, if open, is closed. Until 2026-10-02 the pin commit went onto main directly.
+#   - Passed: that very commit goes onto main by itself, as a fast-forward, with no pull
+#     request: the owner chose the build in mpv-config already, and only CI uses the pin here
+#     (his choice, 2026-12-08: one pull request per build is enough). The push starts no CI
+#     and ships nothing (auto-release.yml knows such pushes). When main moved on while CI
+#     ran, nothing is pushed: the branch goes, and the next run tries again on the new main.
+#     Every mpv/* branch is deleted, and the failure issue, if open, is closed.
 #   - Failed (an attempt still running after 65 minutes is cancelled, and counts as
 #     failed): the branch stays, to look at and as the record that this build was tried:
 #     it is not tried again. Delete the branch to try it again. The failure goes on ONE
-#     issue, "mpv update failed: <what>":
-#     opened, or retitled and commented while it is open. CI keeps the
-#     pinned build meanwhile.
+#     issue, "mpv update failed: <what>": the mpv the owner runs fails MPV mode's specs.
+#     CI keeps the pinned build meanwhile.
 #
 # Every run also checks that the pinned release still exists upstream. Once it is gone,
-# every CI run fails at the mpv install, so that goes on the same issue too (with the pull
-# request to merge, when one offers a newer build). Each thing
-# is reported once: a report carries a key, and one already on the open issue is not
-# made again. The issue also closes once main pins the latest build, however it got
-# there.
+# every CI run fails at the mpv install, so that goes on the same issue too. Each thing is
+# reported once: a report carries a key, and one already on the open issue is not made
+# again. The issue also closes once main pins mpv-config's build, however it got there.
 #
-# This workflow's own failure (shinchiro renaming the builds, the API down) is not a
-# build's: it opens its own issue, "mpv updates workflow failed" (GitHub emails a failed
-# scheduled run only to whoever last changed the cron line). If CI could not be started
-# on the branch, the branch is deleted first, so the next run tries the build again.
+# This workflow's own failure (mpv-config's pin unreadable or of another shape, the API
+# down) is not a build's: it opens its own issue, "mpv updates workflow failed" (GitHub
+# emails a failed scheduled run only to whoever last changed the cron line). If CI could not
+# be started on the branch, the branch is deleted first, so the next run tries the build again.
 #
-# A pull request that changes this file runs it as a dry run: everything is read and
-# what a real run would do is printed, but nothing is pushed, started or reported.
-# (The offering pull request is opened by this token, so no workflow runs on it: its
-# checks are the CI run the branch already passed, on the same commit.)
+# A pull request that changes this file runs it as a dry run: everything is read and what
+# a real run would do is printed, but nothing is pushed, started or reported.
 
 on:
   schedule:
-    # Daily, 03:45 UTC. shinchiro's builds come out at about 00:30 UTC.
+    # Daily, 03:45 UTC: after mpv-config's own daily run (02:15 UTC); a pin the owner
+    # merged there during the day is followed the next morning.
     - cron: '45 3 * * *'
   workflow_dispatch:
   pull_request:
@@ -57,8 +49,7 @@ on:
       - .github/workflows/mpv-updates.yml
 
 permissions:
-  contents: write       # push mpv/<release> and mpv-update
-  pull-requests: write  # the pull request that offers a build
+  contents: write       # push mpv/<release>, and the passed pin onto main
   issues: write         # the failure issue
   actions: write        # start CI on the branch, and rerun its failed jobs
 
@@ -71,7 +62,7 @@ concurrency:
 
 jobs:
   update:
-    name: Try shinchiro's latest mpv build
+    name: Follow mpv-config's mpv build
     runs-on: ubuntu-latest
     # Its own work takes a minute. The rest is CI on the branch: about 32 minutes a run,
     # twice with the rerun, plus the wait for runners. Each attempt is given 65 minutes.
@@ -83,15 +74,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Offer the latest build on a pull request, if CI passes with it
+      - name: Pin mpv-config's build once CI passes with it
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
           UPSTREAM: shinchiro/mpv-winbuild-cmake
+          # The owner's mpv config: its main pins the build he runs.
+          FOLLOW: Nawid3333/mpv-config
           PREFIX: 'mpv update failed: '
-          # The branch of the one pull request that offers a build.
-          PR_BRANCH: mpv-update
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -104,33 +95,28 @@ jobs:
             exit 1
           fi
 
-          # --- The pin, and shinchiro's latest x86_64-v3 build. Not exactly one such asset,
-          # or no digest for it, means shinchiro changed how builds are named or published:
-          # nothing to guess around, the run fails.
-          pinned=$(jq -r .release .github/mpv-build.json)
-          gh api "repos/$UPSTREAM/releases/latest" > "$RUNNER_TEMP/latest.json"
-          latest=$(jq -r .tag_name "$RUNNER_TEMP/latest.json")
-          jq '[.assets[] | select(.name | test("^mpv-x86_64-v3-[0-9]{8}-git-[0-9a-f]+[.]7z$"))]' \
-            "$RUNNER_TEMP/latest.json" > "$RUNNER_TEMP/asset.json"
-          if [ "$(jq length "$RUNNER_TEMP/asset.json")" != 1 ]; then
-            echo "Release $latest has no single mpv-x86_64-v3-<date>-git-<hash>.7z. Its assets:" >&2
-            jq -r '.assets[].name' "$RUNNER_TEMP/latest.json" >&2
-            exit 1
-          fi
-          asset=$(jq -r '.[0].name' "$RUNNER_TEMP/asset.json")
-          digest=$(jq -r '.[0].digest // ""' "$RUNNER_TEMP/asset.json")
-          if ! [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "$asset has no SHA-256 digest (digest: '$digest')." >&2
-            exit 1
-          fi
-          # Releases are tagged by date, so the pin can be compared: a newer pin (shinchiro
-          # took their latest release down) is not moved back.
-          if ! [[ $latest =~ ^[0-9]{8}$ && $pinned =~ ^[0-9]{8}$ ]]; then
-            echo "Expected dates as the release tags: pinned '$pinned', latest '$latest'." >&2
-            exit 1
-          fi
-          branch="mpv/$latest"
-          echo "Pinned: $pinned. Latest: $latest, $asset."
+          # --- mpv-config main's pin, as "<release> <asset> <sha256>". Of another shape (its
+          # fields renamed, another kind of build), nothing to guess around: the run fails.
+          follow_pin() {
+            local json release asset sha
+            # || return: set -e does not reach into the $( ) this runs in
+            json=$(gh api -H 'Accept: application/vnd.github.raw' "repos/$FOLLOW/contents/mpv-build.json?ref=main") || return 1
+            release=$(jq -r '.tag // ""' <<< "$json")
+            asset=$(jq -r '.asset // ""' <<< "$json")
+            sha=$(jq -r '.sha256 // ""' <<< "$json")
+            if ! [[ $release =~ ^[0-9]{8}$ && $asset =~ ^mpv-x86_64-v3-${release}-git-[0-9a-f]+[.]7z$ && $sha =~ ^[0-9a-f]{64}$ ]]; then
+              echo "$FOLLOW's mpv-build.json is not a release, an mpv-x86_64-v3 asset of it and a SHA-256: tag '$release', asset '$asset', sha256 '$sha'." >&2
+              return 1
+            fi
+            echo "$release $asset $sha"
+          }
+          # Two assignments: a failure inside the $( ) of a read would go unnoticed.
+          wanted=$(follow_pin)
+          read -r release asset sha256 <<< "$wanted"
+          pinned=$(jq -r '"\(.release) \(.asset) \(.sha256)"' .github/mpv-build.json)
+          pinned_release=${pinned%% *}
+          branch="mpv/$release"
+          echo "Pinned here: $pinned_release. mpv-config pins $release ($asset)."
 
           # --- Tried before: only a build that failed leaves its mpv/<release> branch.
           status=0
@@ -143,47 +129,11 @@ jobs:
 
           # --- The pinned release still upstream. Any failure but a 404 is not an answer.
           gone=0
-          if ! err=$(gh api "repos/$UPSTREAM/releases/tags/$pinned" 2>&1 > /dev/null); then
+          if ! err=$(gh api "repos/$UPSTREAM/releases/tags/$pinned_release" 2>&1 > /dev/null); then
             case $err in
               *'(HTTP 404)'*) gone=1 ;;
-              *) echo "Reading release $pinned failed: $err" >&2; exit 1 ;;
+              *) echo "Reading release $pinned_release failed: $err" >&2; exit 1 ;;
             esac
-          fi
-
-          # --- The pull request that offers a build: its branch's pin (empty: no branch), and
-          # the open pull request from it (empty: none, or the owner closed it).
-          offered=''
-          status=0
-          authgit ls-remote --exit-code --heads origin "refs/heads/$PR_BRANCH" > /dev/null || status=$?
-          case $status in
-            0) offered=$(gh api -H 'Accept: application/vnd.github.raw' \
-                 "repos/$GH_REPO/contents/.github/mpv-build.json?ref=$PR_BRANCH" | jq -r .release) ;;
-            2) ;;
-            *) echo "git ls-remote failed with $status." >&2; exit 1 ;;
-          esac
-          # This repository's branch (head=<owner>:<branch> leaves forks out on GitHub's side,
-          # and GitHub keeps one open pull request per head and base), and this workflow's own
-          # only, the one its rejection record and cleanup know.
-          pr=$(gh api "repos/$GH_REPO/pulls?state=open&base=main&head=${GH_REPO%%/*}:$PR_BRANCH" \
-            --jq '[.[] | select(.user.login == "github-actions[bot]")][0].number // ""')
-          # Waiting there already, on an open pull request: the latest build, or a newer one.
-          # The branch without one (its pull request closed, or never opened) offers nothing.
-          waiting=0
-          if [ -n "$pr" ] && [[ $offered =~ ^[0-9]{8}$ ]] && [ "$offered" -ge "$latest" ]; then waiting=1; fi
-          # Closed by the owner without merging: that build is rejected, and so is any build not
-          # newer than it (shinchiro taking releases down can make an older one the latest).
-          # The closed pull request is the record; mpv-update-closed.yml deletes its branch.
-          # This workflow's own only, from this repository's branch: head=<owner>:<branch> leaves
-          # forks out on GitHub's side, and every page is read, so no number of closed pull
-          # requests hides one. "<release> <number>" of the newest rejected release, or empty.
-          # shellcheck disable=SC2016 # $release is jq's
-          rejected=$(gh api --paginate "repos/$GH_REPO/pulls?state=closed&base=main&head=${GH_REPO%%/*}:$PR_BRANCH&per_page=100" \
-            --jq '.[] | select(.merged_at == null and .user.login == "github-actions[bot]")
-              | (.title | capture("mpv (?<release>[0-9]{8}) [(]shinchiro[)]$").release) as $release
-              | "\($release) \(.number)"' | sort -r | sed -n 1p)
-          declined=''
-          if [ -n "$rejected" ] && [ "$latest" -le "${rejected%% *}" ]; then
-            declined=${rejected##* }
           fi
 
           # --- The open failure issue. The whole list, filtered exactly: the search index can
@@ -194,19 +144,14 @@ jobs:
 
           if [ "$EVENT" = pull_request ]; then
             echo 'Dry run: nothing is pushed, started or reported.'
-            if [ "$latest" -le "$pinned" ]; then
-              echo "Would do nothing: the pin is on the latest build, or newer."
-              if [ -n "$pr" ]; then echo "Would close #$pr: main pins its build already."; fi
-            elif [ "$waiting" = 1 ]; then
-              echo "Would do nothing: $PR_BRANCH offers $offered already${pr:+ (#$pr)}, for the owner to merge."
-            elif [ -n "$declined" ]; then
-              echo "Would do nothing: #$declined offered ${rejected%% *} and was closed unmerged, and $latest is not newer."
+            if [ "$wanted" = "$pinned" ]; then
+              echo "Would do nothing: main pins mpv-config's build already."
             elif [ "$tried" = 1 ]; then
-              echo "Would do nothing: branch $branch exists, so $latest failed before."
+              echo "Would do nothing: branch $branch exists, so $release failed before."
             else
-              echo "Would push $branch with the pin on $latest, run CI on it, and offer it on a pull request if it passes."
+              echo "Would push $branch with the pin on $release, run CI on it, and put that commit onto main if it passes."
             fi
-            if [ "$gone" = 1 ]; then echo "Would report: the pinned $pinned is gone upstream."; fi
+            if [ "$gone" = 1 ]; then echo "Would report: the pinned $pinned_release is gone upstream."; fi
             if [ -n "$issue" ]; then echo "Open failure issue: #$issue."; fi
             exit 0
           fi
@@ -253,32 +198,35 @@ jobs:
             echo timed_out
           }
 
-          if [ "$latest" -le "$pinned" ]; then
-            echo "The pin is on the latest build already, or newer: $pinned."
+          # land <commit>: the commit CI passed onto main, as a fast-forward. Prints "landed",
+          # or "moved" when main is no longer the commit's parent (nothing pushed then: CI did
+          # not test the pin with main's newer changes). Fails on any other refused push.
+          land() {
+            authgit fetch -q origin main
+            if [ "$(git rev-parse origin/main)" != "$(git rev-parse "$1^")" ]; then echo moved; return; fi
+            if authgit push -q origin "$1:refs/heads/main"; then echo landed; return; fi
+            # main moved in the second between the read and the push, or the push failed
+            authgit fetch -q origin main
+            if [ "$(git rev-parse origin/main)" != "$(git rev-parse "$1^")" ]; then echo moved; return; fi
+            echo "Pushing $1 onto main failed." >&2
+            return 1
+          }
+
+          if [ "$wanted" = "$pinned" ]; then
+            echo "main pins mpv-config's build already: $pinned_release."
             if [ -n "$issue" ] && [ "$gone" = 0 ]; then
-              gh issue close "$issue" --comment "main pins $pinned, and shinchiro has no newer build. Closing."
+              gh issue close "$issue" --comment "main pins $pinned_release, the build mpv-config pins. Closing."
             fi
-            # Pinned there by hand meanwhile: the offer has nothing left to merge. Retitled first,
-            # so this close is not taken for the owner rejecting its build.
-            if [ -n "$pr" ]; then
-              gh pr edit "$pr" --title "ci: mpv offer closed, main pins $pinned" > /dev/null
-              gh pr close "$pr" --delete-branch --comment "main pins $pinned already, this build or a newer one: nothing left to merge here."
-              pr=''
-            fi
-          elif [ "$waiting" = 1 ]; then
-            echo "$PR_BRANCH offers $offered already${pr:+ (#$pr)}: it waits for the owner's merge."
-          elif [ -n "$declined" ]; then
-            echo "#$declined offered ${rejected%% *} and was closed unmerged: $latest is not newer, so it is skipped."
           elif [ "$tried" = 1 ]; then
-            echo "Branch $branch exists: $latest failed before, so it is not tried again."
+            echo "Branch $branch exists: $release failed before, so it is not tried again."
           else
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
             authgit fetch -q origin main
             git checkout -q -B "$branch" origin/main
-            jq -n --arg release "$latest" --arg asset "$asset" --arg sha256 "${digest#sha256:}" \
+            jq -n --arg release "$release" --arg asset "$asset" --arg sha256 "$sha256" \
               '{release: $release, asset: $asset, sha256: $sha256}' > .github/mpv-build.json
-            git commit -q -m "ci: mpv $latest (shinchiro)" -- .github/mpv-build.json
+            git commit -q -m "ci: mpv $release (shinchiro), as mpv-config pins" -- .github/mpv-build.json
             commit=$(git rev-parse HEAD)
             authgit push -q origin "$branch"
 
@@ -317,42 +265,23 @@ jobs:
             fi
 
             if [ "$conclusion" = success ]; then
-              # Offered on the one pull request: its branch is the commit CI just passed.
-              authgit push -q -f origin "$commit:refs/heads/$PR_BRANCH"
-              title="ci: mpv $latest (shinchiro)"
-              # shellcheck disable=SC2016 # backticks are Markdown
-              {
-                printf 'shinchiro'"'"'s mpv %s passed CI (%s), whose Windows job runs the MPV-mode e2e specs with it. **Ready for you to merge.**\n\n' "$latest" "$run_url"
-                printf -- '- Release: https://github.com/%s/releases/tag/%s\n' "$UPSTREAM" "$latest"
-                printf -- '- The change: `.github/mpv-build.json` pins %s instead of %s, and nothing else.\n' "$latest" "$pinned"
-                printf -- '- Merging it releases nothing: only CI installs this mpv.\n\n'
-                printf 'This pull request keeps up: a newer build that passes CI moves here, and the title says which. Closing it unmerged rejects this build: it is not offered again, and only a newer one that passes opens a new pull request.\n'
-              } > "$RUNNER_TEMP/pr.md"
-              # Closed while CI ran: retitled, that closed pull request would record this build
-              # as rejected instead of the one the owner rejected. A new one offers this build.
-              # Read last thing before the edit; a close in the second between still loses no
-              # rejection, as any build not newer than a rejected one is skipped.
-              if [ -n "$pr" ]; then
-                state=$(gh pr view "$pr" --json state --jq .state)
-                if [ "$state" != OPEN ]; then pr=''; fi
-              fi
-              if [ -n "$pr" ]; then
-                gh pr edit "$pr" --title "$title" --body-file "$RUNNER_TEMP/pr.md" > /dev/null
-                echo "#$pr offers $latest now."
-              else
-                url=$(gh pr create --base main --head "$PR_BRANCH" --title "$title" --body-file "$RUNNER_TEMP/pr.md")
-                pr=${url##*/}
-                echo "Opened #$pr for $latest."
-              fi
-              # This build's branch, and the failed builds' ones, kept until a build passed.
+              landed=$(land "$commit")
+              # This build's branch, and the failed builds' ones: done with either way. Moved
+              # on, the next run tries this build again on main's newer commit.
               refs=$(authgit ls-remote --heads origin 'refs/heads/mpv/*' | cut -f2)
               if [ -n "$refs" ]; then
                 # shellcheck disable=SC2086 # one ref per word
                 authgit push -q origin --delete ${refs//refs\/heads\//}
               fi
-              # With the pinned build gone upstream, the issue stays: it says to merge #$pr.
-              if [ -n "$issue" ] && [ "$gone" = 0 ]; then
-                gh issue close "$issue" --comment "shinchiro's $latest passed CI ($run_url): #$pr offers it, for you to merge. Closing."
+              if [ "$landed" = moved ]; then
+                echo "CI passed with $release, but main moved on meanwhile: nothing pushed, the next run tries again."
+              else
+                echo "main pins $release now ($commit)."
+                pinned_release=$release
+                gone=0
+                if [ -n "$issue" ]; then
+                  gh issue close "$issue" --comment "mpv $release passed CI ($run_url), and main pins it now. Closing."
+                fi
               fi
             else
               main_ci=$(gh run list --workflow ci.yml --branch main --event push --limit 1 --json conclusion,url \
@@ -360,34 +289,30 @@ jobs:
               # shellcheck disable=SC2016 # backticks are Markdown
               {
                 if [ "$conclusion" = timed_out ]; then
-                  printf 'CI with mpv %s from shinchiro was still running after 65 minutes, so it was cancelled.\n\n' "$latest"
+                  printf 'CI with mpv %s, the build mpv-config pins, was still running after 65 minutes, so it was cancelled.\n\n' "$release"
                 elif [ "$rerun" = 1 ]; then
-                  printf 'mpv %s from shinchiro failed CI. Its failed jobs were run once more, in case a test was flaky, and that ended in %s.\n\n' "$latest" "$conclusion"
+                  printf 'mpv %s, the build mpv-config pins (the mpv the owner runs), failed CI. Its failed jobs were run once more, in case a test was flaky, and that ended in %s.\n\n' "$release" "$conclusion"
                 else
-                  printf 'mpv %s from shinchiro failed CI (%s), and its failed jobs could not be run again.\n\n' "$latest" "$conclusion"
+                  printf 'mpv %s, the build mpv-config pins (the mpv the owner runs), failed CI (%s), and its failed jobs could not be run again.\n\n' "$release" "$conclusion"
                 fi
                 printf -- '- CI run: %s\n' "$run_url"
                 printf -- '- Branch: `%s`, which is main with the pin moved and nothing else\n' "$branch"
-                printf -- '- Release: https://github.com/%s/releases/tag/%s\n' "$UPSTREAM" "$latest"
+                printf -- '- Release: https://github.com/%s/releases/tag/%s\n' "$UPSTREAM" "$release"
                 printf -- '- The latest CI run on main: %s. If that failed too, the cause may not be mpv.\n\n' "$main_ci"
-                printf 'CI keeps installing the pinned %s meanwhile. Each newer build is tried the day it comes out: one that passes is offered on a pull request and closes this issue. shinchiro keeps only about the 30 newest releases, so a pin left behind for weeks disappears; this issue will say so if it does.\n\n' "$pinned"
-                printf 'To try %s again: delete the branch, then run the workflow (Actions, mpv updates, Run workflow).\n' "$latest"
+                printf 'CI keeps installing the pinned %s meanwhile. When mpv-config pins another build, it is tried the next day, and one that passes closes this issue.\n\n' "$pinned_release"
+                printf 'To try %s again: delete the branch, then run the workflow (Actions, mpv updates, Run workflow).\n' "$release"
               } > "$RUNNER_TEMP/body.md"
-              report "failed $latest" "$latest" "$RUNNER_TEMP/body.md"
+              report "failed $release" "$release" "$RUNNER_TEMP/body.md"
             fi
           fi
 
           if [ "$gone" = 1 ]; then
             # shellcheck disable=SC2016 # backticks are Markdown
             {
-              printf 'The pinned mpv build, %s from shinchiro, is gone upstream: shinchiro keeps only about the 30 newest releases. CI downloads it from there, so every CI run now fails at "Install mpv and the native host", and nothing is released.\n\n' "$pinned"
-              if [ -n "$pr" ]; then
-                printf 'Merge #%s, which offers a newer build that passed CI, to fix it.\n' "$pr"
-              else
-                printf 'A newer build is offered on a pull request once one passes CI; merging it fixes this. To move the pin by hand: put a release, its `mpv-x86_64-v3-...7z` asset and the SHA-256 of that asset into `.github/mpv-build.json`.\n'
-              fi
+              printf 'The pinned mpv build, %s from shinchiro, is gone upstream: shinchiro keeps only about the 30 newest releases. CI downloads it from there, so every CI run now fails at "Install mpv and the native host", and nothing is released.\n\n' "$pinned_release"
+              printf 'This pin follows the one in %s: once that pins a newer build (its mpv-update pull request, merged), it is tried here the next day. To move the pin by hand: put a release, its `mpv-x86_64-v3-...7z` asset and the SHA-256 of that asset into `.github/mpv-build.json`.\n' "$FOLLOW"
             } > "$RUNNER_TEMP/body.md"
-            report "gone $pinned${pr:+ #$pr}" "the pinned $pinned is gone upstream" "$RUNNER_TEMP/body.md"
+            report "gone $pinned_release" "the pinned $pinned_release is gone upstream" "$RUNNER_TEMP/body.md"
           fi
 
       # A failed run of this workflow is emailed only to whoever started it (for the schedule,
