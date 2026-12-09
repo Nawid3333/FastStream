@@ -54,7 +54,7 @@
   "homepage": "https://github.com/Nawid3333/FastStream#readme",
   "devDependencies": {
     "@stylistic/eslint-plugin": "^6.0.1",
-    "@types/chrome": "^0.3.9",
+    "@types/chrome": "^0.3.10",
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "@wdio/cli": "^10.2.0",
