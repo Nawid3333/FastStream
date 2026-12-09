@@ -73,7 +73,7 @@
     "geckodriver": "^8.0.0",
     "gif.js": "0.2.0",
     "globals": "^17.15.0",
-    "hls.js": "1.7.4",
+    "hls.js": "1.7.5",
     "js-yaml": "^5.5.0",
     "mediabunny": "1.66.5",
     "mp4box": "2.6.0",

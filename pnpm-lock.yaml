@@ -26,7 +26,7 @@ patchedDependencies:
   Coloris@0.26.0: 3e23c83685a9bb75e2543e541a25c6b953b745ef1e317797be8fb8c27eebb51e
   dashjs@5.3.0: 9196221c14d86812d6c44b40d5db5d090141bc3c62a897008775f370f23e719b
   gif.js@0.2.0: 7f90135cc94c36690ec1e9725f81b9ec0386d2b62e08e8e6defbd864d58cc1ae
-  hls.js@1.7.4: 3a9f687704aa3d840b960ac8afa2664fc9feb0c11ed2f990f8a320d3e6d61af3
+  hls.js@1.7.5: df8ed20b0b3d468b6e4468f6ecce46e261681840e63e89d0199ceec45d066852
   mp4box@2.6.0: 27da12d709f53e438ca735b4241a0531194b904481ba0bca69cc601b5be8a5b8
 
 importers:
@@ -98,8 +98,8 @@ importers:
         specifier: ^17.15.0
         version: 17.15.0
       hls.js:
-        specifier: 1.7.4
-        version: 1.7.4(patch_hash=3a9f687704aa3d840b960ac8afa2664fc9feb0c11ed2f990f8a320d3e6d61af3)
+        specifier: 1.7.5
+        version: 1.7.5(patch_hash=df8ed20b0b3d468b6e4468f6ecce46e261681840e63e89d0199ceec45d066852)
       js-yaml:
         specifier: ^5.5.0
         version: 5.5.0
@@ -1951,8 +1951,8 @@ packages:
     resolution: {integrity: sha512-iZyKG96/JwPz1N55vj2Ie2vXbhu440zfUfJvSwEqEbeLluk7NnapfGqa7LH0mOsnDxTF85Mx8/dyR6HfqcbmbQ==}
     engines: {node: '>=20'}
 
-  hls.js@1.7.4:
-    resolution: {integrity: sha512-3GlxGdPvT2YHvQYOt+yOzT/DEior/qJVNIylHA77kgeoBTdQQqi70GwefNEUmHQeNGyjC8U62+bruqW/Tpm+tg==}
+  hls.js@1.7.5:
+    resolution: {integrity: sha512-QeE7+eC4fQ5LoeUbfg86tf6M5Nr9LMPMtRCRN42SsKM7AAKGjNULFFlWfKlNZDtBbFBmwQ8VM/pKIcx7TvNE5g==}
 
   hookified@1.15.1:
     resolution: {integrity: sha512-MvG/clsADq1GPM2KGo2nyfaWVyn9naPiXrqIe4jYjXNZQt238kWyOGrsyc/DmRAQ+Re6yeo6yX/yoNCG5KAEVg==}
@@ -5052,7 +5052,7 @@ snapshots:
     dependencies:
       hookified: 1.15.1
 
-  hls.js@1.7.4(patch_hash=3a9f687704aa3d840b960ac8afa2664fc9feb0c11ed2f990f8a320d3e6d61af3): {}
+  hls.js@1.7.5(patch_hash=df8ed20b0b3d468b6e4468f6ecce46e261681840e63e89d0199ceec45d066852): {}
 
   hookified@1.15.1: {}
 
