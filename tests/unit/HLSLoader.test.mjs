@@ -93,27 +93,35 @@ describe('HLSLoader, a download that failed', () => {
   });
 
   /**
-   * Loads one segment again and again with a new loader each time, as hls.js does, and
-   * fails or completes each load as told.
+   * Loads one segment with a new loader each time hls.js would (after an error), and fails or completes each of the
+   * downloads the loaders start, as told.
    * @param {Object} player - From makePlayer.
-   * @param {Function} downloadCallbacks - The download's callbacks of the n-th load.
-   * @param {string[]} outcomes - 'fail' or 'success' per load.
-   * @return {string[]} What hls.js heard for each load: 'abort', 'error' or 'success'.
+   * @param {Function} downloads - The download callbacks of the n-th download.
+   * @param {string[]} outcomes - 'fail' or 'success' per download.
+   * @return {string[]} What hls.js heard after each download: 'abort', 'error <code>', 'success', or '-' for nothing
+   *     yet (the loader asked again itself).
    */
-  function loadRepeatedly(player, downloadCallbacks, outcomes) {
+  function loadRepeatedly(player, downloads, outcomes) {
     const Loader = hlsLoaderFactory(player);
+    let callbacks = null;
     return outcomes.map((outcome, n) => {
-      const callbacks = fragmentCallbacks();
-      new Loader().load({url: 'http://127.0.0.1/seg5.ts', frag: {sn: 5, trackID: 0, level: 0}}, {}, callbacks);
+      if (!callbacks) {
+        callbacks = fragmentCallbacks();
+        new Loader().load({url: 'http://127.0.0.1/seg5.ts', frag: {sn: 5, trackID: 0, level: 0}}, {}, callbacks);
+      }
       if (outcome === 'fail') {
-        downloadCallbacks(n).onFail({stats: {error: {code: 403, text: 'Forbidden'}}});
+        // A failed download's stats say aborted too.
+        downloads(n).onFail({stats: {aborted: true, error: {code: 403, text: 'Forbidden'}}});
       } else {
-        downloadCallbacks(n).onSuccess({stats: {}, getDataFromBlob: async () => new ArrayBuffer(1)}, {}, {}, null);
+        downloads(n).onSuccess({stats: {}, getDataFromBlob: async () => new ArrayBuffer(1)}, {}, {}, null);
       }
       vi.advanceTimersByTime(1000);
-      if (callbacks.onAbort.mock.calls.length) return 'abort';
-      if (callbacks.onError.mock.calls.length) return 'error ' + callbacks.onError.mock.calls[0][0].code;
-      return 'success';
+      let heard = '-';
+      if (callbacks.onAbort.mock.calls.length) heard = 'abort';
+      else if (callbacks.onError.mock.calls.length) heard = 'error ' + callbacks.onError.mock.calls[0][0].code;
+      else if (callbacks.onSuccess.mock.calls.length) heard = 'success';
+      if (heard !== '-') callbacks = null;
+      return heard;
     });
   }
 
@@ -138,24 +146,75 @@ describe('HLSLoader, a download that failed', () => {
     expect(playlist.getFile.mock.calls[0][0].config).toMatchObject({timeout: 10000, maxRetry: 0});
   });
 
-  it('reports a failing segment as an abort twice, for hls.js to ask again, then as an error', () => {
-    // Asked for again forever, a dead segment (an expired token's 403) kept the player
-    // spinning with no error. Not in FastStream's store: the direct download path.
+  it('asks for a failing segment again itself twice, then reports an error, never an abort', () => {
+    // Asked for again forever, a dead segment (an expired token's 403) kept the player spinning with no error. An
+    // abort left hls.js waiting for ever when the stream's first segment failed: it asks again after an abort it did
+    // not start only once a segment has loaded. Not in FastStream's store: the direct download path.
     const {player, getFile} = makePlayer(null);
     expect(loadRepeatedly(player, (n) => getFile.mock.calls[n][1], ['fail', 'fail', 'fail', 'fail']))
-        .toEqual(['abort', 'abort', 'error 403', 'error 403']);
+        .toEqual(['-', '-', 'error 403', 'error 403']);
+    expect(getFile).toHaveBeenCalledTimes(4);
   });
 
   it('counts a stored segment\'s failures the same way', () => {
     const {player, requestFragment} = makePlayer({getFrag: () => ({})});
     expect(loadRepeatedly(player, (n) => requestFragment.mock.calls[n][1], ['fail', 'fail', 'fail']))
-        .toEqual(['abort', 'abort', 'error 403']);
+        .toEqual(['-', '-', 'error 403']);
   });
 
   it('starts counting again once the segment has loaded', () => {
     const {player, requestFragment} = makePlayer({getFrag: () => ({})});
-    expect(loadRepeatedly(player, (n) => requestFragment.mock.calls[n][1], ['fail', 'fail', 'success', 'fail', 'fail']))
-        .toEqual(['abort', 'abort', 'success', 'abort', 'abort']);
+    expect(loadRepeatedly(player, (n) => requestFragment.mock.calls[n][1], ['fail', 'fail', 'success', 'fail', 'fail', 'fail']))
+        .toEqual(['-', '-', 'success', '-', '-', 'error 403']);
+  });
+
+  it('counts a stored copy that cannot be read as a failure, and gives up after three', async () => {
+    // Its count was forgotten before the read failed: with a store that kept failing, it was asked for again forever.
+    const {player, getFile} = makePlayer(null);
+    getFile.mockImplementation((details, callbacks) => {
+      if (getFile.mock.calls.length <= 10) {
+        queueMicrotask(() => callbacks.onSuccess({stats: {}, getDataFromBlob: async () => {
+          throw new Error('lost');
+        }}));
+      }
+      return {abort() {}};
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const callbacks = fragmentCallbacks();
+    new (hlsLoaderFactory(player))().load({url: 'http://127.0.0.1/seg5.ts', frag: {sn: 5, trackID: 0, level: 0}}, {}, callbacks);
+    await vi.runAllTimersAsync();
+    expect(getFile).toHaveBeenCalledTimes(3);
+    expect(callbacks.onError).toHaveBeenCalledTimes(1);
+    expect(callbacks.onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('gives hls.js a success after a retry with its stats no longer aborted', () => {
+    const {player, getFile} = makePlayer(null);
+    const callbacks = fragmentCallbacks();
+    new (hlsLoaderFactory(player))().load({url: 'http://127.0.0.1/seg5.ts', frag: {sn: 5, trackID: 0, level: 0}}, {}, callbacks);
+    getFile.mock.calls[0][1].onFail({stats: {aborted: true, error: {code: 503, text: 'Busy'}}});
+    vi.advanceTimersByTime(1000);
+    expect(getFile).toHaveBeenCalledTimes(2);
+    let aborted = null;
+    callbacks.onSuccess.mockImplementation((response, stats) => {
+      aborted = stats.aborted;
+    });
+    getFile.mock.calls[1][1].onSuccess({stats: {loaded: 1}, getDataFromBlob: async () => new ArrayBuffer(1)}, null);
+    return vi.waitFor(() => expect(aborted).toBe(false));
+  });
+
+  it('does not ask again for a segment hls.js aborted or dropped meanwhile', () => {
+    for (const end of ['abort', 'destroy']) {
+      const {player, getFile} = makePlayer(null);
+      const callbacks = fragmentCallbacks();
+      const loader = new (hlsLoaderFactory(player))();
+      loader.load({url: 'http://127.0.0.1/seg5.ts', frag: {sn: 5, trackID: 0, level: 0}}, {}, callbacks);
+      getFile.mock.calls[0][1].onFail({stats: {error: {code: 403, text: 'Forbidden'}}});
+      loader[end]();
+      vi.advanceTimersByTime(1000);
+      expect(getFile).toHaveBeenCalledTimes(1);
+      expect(callbacks.onError).not.toHaveBeenCalled();
+    }
   });
 
   it('marks its stats aborted when hls.js aborts it, as hls.js\'s own loaders do', () => {

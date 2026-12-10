@@ -1,6 +1,6 @@
 // @ts-check
 import {DefaultPlayerEvents} from '../../enums/DefaultPlayerEvents.mjs';
-import {wrappedMediaStart} from '../../utils/ContainerSniff.mjs';
+import {unwrapSegment} from '../../utils/SegmentUnwrap.mjs';
 import {isDecryptable} from '../../utils/Decryptable.mjs';
 import {sourceHeadersFor} from '../../VideoSource.mjs';
 import {fragmentDownloadCallbacks, markRequested} from '../FragmentStatus.mjs';
@@ -15,8 +15,8 @@ import {HLSDecrypter} from './HLSDecrypter.mjs';
 /** @typedef {(entry: DownloadEntry, response: LoaderResponse) => Promise<LoaderResponse>} PostProcessor */
 
 /**
- * A segment's postProcessor: decrypted when taken over, then cut to where its media starts, so the player, a save
- * and the seek preview all get the media without a picture a server put before it (ContainerSniff.wrappedMediaStart).
+ * A segment's postProcessor: decrypted when taken over, then its media taken out of what a server disguised it as,
+ * so the player, a save and the seek preview all get the media alone (SegmentUnwrap.unwrapSegment).
  * @param {?PostProcessor} decrypt
  * @return {PostProcessor}
  */
@@ -26,8 +26,8 @@ export function segmentProcessor(decrypt) {
     const data = response.data;
     if (!data || typeof data === 'string') return response;
     const bytes = ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data);
-    const start = wrappedMediaStart(bytes);
-    if (start > 0) response.data = bytes.slice(start).buffer;
+    const media = await unwrapSegment(bytes);
+    if (media) response.data = media.slice().buffer;
     return response;
   };
 }

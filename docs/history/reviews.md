@@ -1908,3 +1908,28 @@ are checked, a short tail is let be), and asked whether hls.js demuxes the bytes
 ones (no: `progressive: false`, and `hidden-streams.e2e.mjs` plays the wrapped stream) and whether any other download
 of a segment skips the cut (none: the store, the save, the audio save and the seek preview all go through
 `HLSFragmentRequester` or read its stored copy). Each fix has a unit test that fails on the first version.
+
+## Reviews of segments unpacked from pictures, and of a refused first segment (2026-12-10)
+
+The Claude API and DeepSeek V4.1 Flash read `SegmentUnwrap.mjs` (`docs/notes/player.md`, "Streams that hide what
+they are"). Both found:
+- **The limits were per part, not per segment.** A PNG of many chunks, each with gzip streams that unpack to
+  60 MB and filler after them, unpacked gigabytes (every stream at 11 lengths, in every part). **Fixed**: one budget
+  per segment (64 MB unpacked in all, 24 gzip tries, 64 checks of media with its length before it); the test
+  segment took over 5 s, now 0.5 s.
+
+The Claude API review also found a transport stream with its length before it missed when its first packet is not
+the PAT, as ffmpeg writes the SDT first (**fixed**: the PAT among its first 8 packets). DeepSeek also found a crafted
+4000x4000 picture made 64 MB buffers (**fixed**: 32 MB per stream unpacked, still 10 s of 4K) and bit depths other
+than 8 and 16 read wrongly (**fixed**: refused). Rejected: reading the gzip's own length field instead of trying
+lengths after filler (the field is the unpacked length, not where the stream ends). Each fix has a unit test that
+fails on the first version.
+
+The Claude API also read the change to `HLSLoader` (a failed segment asked for again by the loader itself, not an
+abort to hls.js; `docs/notes/player.md`, "Player core"). It found the failure count of a segment HLSLoader downloads
+itself forgotten before its stored copy was read: a store that kept failing had it downloaded again forever, with no
+pause (**fixed**: forgotten only after a read), and the failed download's `aborted` left in the stats a success after
+a retry hands hls.js (**fixed**: cleared before a retry); each has a unit test that fails before. Rejected: "the
+failed download's watchers fire on the retry" (`DownloadEntry.cleanup` drops them; `getFile` makes a new entry for a
+failed one). Accepted as is: a live segment refused for an expired token is now tried twice more (2 s) before hls.js
+picks it again; without a new playlist it picks the same address.

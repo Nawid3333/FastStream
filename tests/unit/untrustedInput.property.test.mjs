@@ -10,6 +10,7 @@ import {relabelEsdsAacLayout, windowsAacLayout} from '../../chrome/player/player
 import {lengthFromAnswer, MAX_FILE_LENGTH} from '../../chrome/player/players/mp4/RangeAnswers.mjs';
 import {startsLikeMp4} from '../../chrome/player/utils/ContainerSniff.mjs';
 import {guessMediaInfo} from '../../chrome/player/utils/MediaTitle.mjs';
+import {unwrapSegment} from '../../chrome/player/utils/SegmentUnwrap.mjs';
 
 // What a server or a page decides, as the small parsers get it: a file's first bytes, an
 // answer's headers, an address, a page's title. None of them may throw (the background's
@@ -32,6 +33,16 @@ describe('Parsers of what a server or page sends', () => {
   it('ContainerSniff: any bytes are an MP4\'s start or not', () => {
     fc.assert(fc.property(bytes(64), (data) => {
       expect(typeof startsLikeMp4(data)).toBe('boolean');
+    }), {numRuns: 2000});
+  });
+
+  it('SegmentUnwrap: any bytes, also ones that start as a PNG, WebP or gzip, give media from within them or nothing', async () => {
+    const start = fc.constantFrom([], [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], [0x52, 0x49, 0x46, 0x46],
+        [0x1F, 0x8B, 0x08], [0x47]);
+    await fc.assert(fc.asyncProperty(start, bytes(600), async (head, data) => {
+      const segment = Uint8Array.of(...head, ...data);
+      const media = await unwrapSegment(segment);
+      if (media !== null) expect(media).toBeInstanceOf(Uint8Array);
     }), {numRuns: 2000});
   });
 

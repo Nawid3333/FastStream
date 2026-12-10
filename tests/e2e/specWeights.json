@@ -27,7 +27,7 @@
   "ext-specs/framed-player.e2e.mjs": 19,
   "ext-specs/fresh-link.e2e.mjs": 41,
   "ext-specs/header-rules.e2e.mjs": 7,
-  "ext-specs/hidden-streams.e2e.mjs": 21,
+  "ext-specs/hidden-streams.e2e.mjs": 62,
   "ext-specs/iframe-redirect.e2e.mjs": 7,
   "ext-specs/keep-buffer-long.e2e.mjs": 37,
   "ext-specs/keep-buffer-ways-back.e2e.mjs": 136,
