@@ -185,6 +185,33 @@ describe('StreamLengths', () => {
     expect(lengths.hlsQualities('https://edge.example/a/index-v1-a1.m3u8?sig=1')).toEqual(master);
   });
 
+  it('ranks the master\'s audio or subtitles playlist as a piece, whatever length it says it has', async () => {
+    // A hoster's subtitles: one WebVTT segment said to last 99999 s. It outranked the hour of video, and the
+    // player played it: "fragParsingError".
+    const {fetch} = server({
+      'https://cdn.example/m/main.m3u8': {
+        body: '#EXTM3U\n' +
+          '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",URI="/m/subs-en.m3u8"\n' +
+          '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="English",URI="/m/audio-en.m3u8"\n' +
+          '#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID="cam",NAME="Side",URI="/m/side.m3u8"\n' +
+          '#EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=1920x800,SUBTITLES="subs",AUDIO="aud",VIDEO="cam"\n/m/video.m3u8\n',
+      },
+      'https://cdn.example/m/video.m3u8': {body: '#EXTM3U\n#EXTINF:3600,\na.ts\n#EXT-X-ENDLIST\n'},
+      'https://cdn.example/m/subs-en.m3u8': {body: '#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:99999.0,\n/c/1\n#EXT-X-ENDLIST\n'},
+      'https://cdn.example/m/audio-en.m3u8': {body: '#EXTM3U\n#EXTINF:3600,\na.aac\n#EXT-X-ENDLIST\n'},
+      'https://cdn.example/m/side.m3u8': {body: '#EXTM3U\n#EXTINF:3600,\nb.ts\n#EXT-X-ENDLIST\n'},
+    });
+    const lengths = new StreamLengths({fetch});
+    const sources = ['main', 'video', 'subs-en', 'audio-en', 'side'].map((name) => ({url: `https://cdn.example/m/${name}.m3u8`, mode: HLS}));
+    for (const source of sources) await lengths.probe(source);
+    // Another camera's playlist is a video.
+    expect(lengths.lengthsOf(sources)).toEqual([3600, 3600, PIECE_LENGTH, PIECE_LENGTH, 3600]);
+    // Read alone, before any master named it, it has the length it says.
+    const alone = new StreamLengths({fetch});
+    await alone.probe(sources[2]);
+    expect(alone.lengthsOf([sources[2]])).toEqual([99999]);
+  });
+
   it('forgets the oldest master past its limit, its audio\'s playlist with it', async () => {
     const {fetch} = server(Object.fromEntries(Array.from({length: 301}, (_, i) => [`https://cdn.example/${i}/master.m3u8`, {
       body: '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aac",NAME="Deutsch",URI="de.m3u8"\n' +

@@ -1,5 +1,6 @@
 // @ts-check
 import {DefaultPlayerEvents} from '../../enums/DefaultPlayerEvents.mjs';
+import {wrappedMediaStart} from '../../utils/ContainerSniff.mjs';
 import {isDecryptable} from '../../utils/Decryptable.mjs';
 import {sourceHeadersFor} from '../../VideoSource.mjs';
 import {fragmentDownloadCallbacks, markRequested} from '../FragmentStatus.mjs';
@@ -10,6 +11,26 @@ import {HLSDecrypter} from './HLSDecrypter.mjs';
 /** @typedef {import('../../network/FetchLoader.mjs').LoaderStats} LoaderStats */
 /** @typedef {import('../../network/FetchLoader.mjs').LoaderResponse} LoaderResponse */
 /** @typedef {ReturnType<import('./HLSFragment.mjs').HLSFragment['getContext']>} SegmentContext */
+
+/** @typedef {(entry: DownloadEntry, response: LoaderResponse) => Promise<LoaderResponse>} PostProcessor */
+
+/**
+ * A segment's postProcessor: decrypted when taken over, then cut to where its media starts, so the player, a save
+ * and the seek preview all get the media without a picture a server put before it (ContainerSniff.wrappedMediaStart).
+ * @param {?PostProcessor} decrypt
+ * @return {PostProcessor}
+ */
+export function segmentProcessor(decrypt) {
+  return async (entry, response) => {
+    if (decrypt) response = await decrypt(entry, response);
+    const data = response.data;
+    if (!data || typeof data === 'string') return response;
+    const bytes = ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data);
+    const start = wrappedMediaStart(bytes);
+    if (start > 0) response.data = bytes.slice(start).buffer;
+    return response;
+  };
+}
 
 /**
  * @typedef {{onProgress?: (stats: LoaderStats, context: SegmentContext, data: ArrayBuffer, xhr: null) => void,
@@ -142,7 +163,7 @@ export class HLSFragmentRequester {
       ...context,
       config,
       headers,
-      postProcessor: decrypt || (async (entry, response) => response),
+      postProcessor: segmentProcessor(decrypt),
     }, {
       ...fragmentDownloadCallbacks(this.player, fragment, callbacks, (entry, data) => {
         /** @type {(response: {url: string, data: ArrayBuffer|undefined}, stats: LoaderStats, context: SegmentContext, xhr: null) => void} */ (callbacks.onSuccess)({

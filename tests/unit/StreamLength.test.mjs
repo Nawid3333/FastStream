@@ -311,6 +311,7 @@ describe('StreamLength.fromHls', () => {
       variants: [{uri: '720p/index.m3u8?token=a', bandwidth: 1280000, height: 720}, {uri: '360p/index.m3u8', bandwidth: 640000, height: 0}],
       renditions: false,
       media: [],
+      audioAndSubtitles: [],
     });
     // Audio and subtitles with playlists of their own, which it lists; audio without a URI is
     // in the variants.
@@ -319,6 +320,13 @@ describe('StreamLength.fromHls', () => {
       '#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1x2,AUDIO="aud"\nv.m3u8\n')).toMatchObject({
       renditions: true,
       media: ['audio/en.m3u8', 'subs/de.m3u8?t=1'],
+      audioAndSubtitles: ['audio/en.m3u8', 'subs/de.m3u8?t=1'],
+    });
+    // Another camera is a video of its own.
+    expect(StreamLength.hlsVariants('#EXTM3U\n#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID="cam",NAME="side",URI="cam.m3u8"\n' +
+      '#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1x2,VIDEO="cam"\nv.m3u8\n')).toMatchObject({
+      media: ['cam.m3u8'],
+      audioAndSubtitles: [],
     });
     expect(StreamLength.hlsVariants('#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="en",DEFAULT=YES\n' +
       '#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1x2,AUDIO="aud"\nv.m3u8\n').renditions).toBe(false);

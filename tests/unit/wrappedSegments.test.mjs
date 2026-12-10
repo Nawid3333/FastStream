@@ -1,0 +1,230 @@
+import {afterEach, describe, expect, it, vi} from 'vitest';
+
+import {segmentProcessor} from '../../chrome/player/players/hls/HLSFragmentRequester.mjs';
+import {HLSFragmentRequester} from '../../chrome/player/players/hls/HLSFragmentRequester.mjs';
+import {HLSLoaderFactory as hlsLoaderFactory} from '../../chrome/player/players/hls/HLSLoader.mjs';
+import {DownloadStatus} from '../../chrome/player/enums/DownloadStatus.mjs';
+import {wrappedMediaStart} from '../../chrome/player/utils/ContainerSniff.mjs';
+import {fragment, initSegment, videoTrack} from './helpers/fmp4.mjs';
+import {StreamTypes, TS_CLOCK, adtsFrame, h264AccessUnit, muxSegment, videoUnits} from './helpers/mpegts.mjs';
+
+// A streaming hoster served every HLS segment as a JPEG: a whole picture (139 KB, FFD8 to FFD9), then the transport
+// stream to the file's end, named .jpg and sent as image/jpeg. The site's player cut the picture off; hls.js looks for
+// the stream's first packet in the first 940 bytes only, and FastStream's player failed with "fragParsingError".
+
+/** Bytes that look like nothing: a picture's compressed data. */
+function noise(length, seed = 7) {
+  const out = new Uint8Array(length);
+  let x = seed;
+  for (let i = 0; i < length; i++) {
+    x = (x * 1103515245 + 12345) >>> 0;
+    out[i] = x >>> 24;
+  }
+  return out;
+}
+
+const join = (...parts) => {
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+};
+const ascii = (text) => Uint8Array.from([...text].map((c) => c.charCodeAt(0)));
+const u32 = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+
+/** A JPEG as the hoster's: SOI, Exif segments of up to 64 KB, the image data, EOI. */
+function jpeg(length = 139162) {
+  const parts = [Uint8Array.of(0xFF, 0xD8)];
+  let left = length - 4;
+  while (left > 0) {
+    const size = Math.min(left - 4, 65533);
+    if (size <= 0) {
+      parts.push(new Uint8Array(left));
+      break;
+    }
+    parts.push(Uint8Array.of(0xFF, 0xE1, (size + 2) >> 8, (size + 2) & 255), noise(size, left));
+    left -= size + 4;
+  }
+  parts.push(Uint8Array.of(0xFF, 0xD9));
+  return join(...parts);
+}
+
+const png = () => join(Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A),
+    Uint8Array.of(...u32(13)), ascii('IHDR'), noise(17), Uint8Array.of(...u32(40000)), ascii('IDAT'), noise(40004),
+    Uint8Array.of(...u32(0)), ascii('IEND'), Uint8Array.of(0xAE, 0x42, 0x60, 0x82));
+const gif = () => join(ascii('GIF89a'), noise(30000), Uint8Array.of(0x3B));
+
+/** A transport stream segment: 2 s of H.264. */
+const ts = () => muxSegment({video: {type: StreamTypes.H264,
+  units: videoUnits({start: TS_CLOCK, count: 50, frame: TS_CLOCK / 25, picture: h264AccessUnit})}});
+
+const track = videoTrack({timescale: 90000});
+const fmp4Init = () => new Uint8Array(initSegment(track));
+const fmp4Media = async () => new Uint8Array(await fragment(track, 1, 0,
+    Array.from({length: 25}, (_, i) => ({duration: 3600, cts: 0, key: i === 0}))).arrayBuffer());
+
+describe('wrappedMediaStart', () => {
+  it.each([
+    ['a JPEG', jpeg],
+    ['a small JPEG', () => jpeg(2000)],
+    ['a PNG', png],
+    ['a GIF', gif],
+    ['text', () => ascii('<html><body>not an image either</body></html>\n'.repeat(40))],
+  ])('finds a transport stream after %s', (name, picture) => {
+    const head = picture();
+    const media = ts();
+    const segment = join(head, media);
+    const start = wrappedMediaStart(segment);
+    expect(start).toBe(head.length);
+    expect(segment.subarray(start)).toEqual(media);
+  });
+
+  it('finds a fragmented MP4 init segment and a media segment after a picture', async () => {
+    for (const media of [fmp4Init(), await fmp4Media()]) {
+      const head = jpeg(20000);
+      expect(wrappedMediaStart(join(head, media))).toBe(head.length);
+    }
+  });
+
+  it('finds the stream whose last packet is cut short', () => {
+    const media = ts();
+    const head = jpeg(5000);
+    expect(wrappedMediaStart(join(head, media.subarray(0, media.length - 100)))).toBe(head.length);
+  });
+
+  it('passes over sync bytes in the picture that do not run to the end', () => {
+    // Three packets' sync bytes 188 apart inside the picture, then other bytes.
+    const head = jpeg(10000);
+    for (const at of [3000, 3188, 3376]) head[at] = 0x47;
+    head[3564] = 0x00;
+    const media = ts();
+    expect(wrappedMediaStart(join(head, media))).toBe(head.length);
+  });
+
+  it('starts at the stream\'s PAT when the picture ends with a sync byte one packet before it', () => {
+    // 1 picture in 256 has 0x47 there by chance: the run of sync bytes then starts 188 bytes early.
+    const head = jpeg(10000);
+    head[head.length - 188] = 0x47;
+    const media = ts();
+    expect(wrappedMediaStart(join(head, media))).toBe(head.length);
+  });
+
+  it('finds a stream followed by fewer than 188 other bytes', () => {
+    const head = jpeg(5000);
+    expect(wrappedMediaStart(join(head, ts(), noise(100)))).toBe(head.length);
+  });
+
+  it('reads a segment made to be slow once: long runs of sync bytes, a chain of tiny boxes', () => {
+    // Every sync byte walked its run to where it broke, every box head its chain: hours for a few MB.
+    const syncs = join(new Uint8Array(1000), new Uint8Array(2500000).fill(0x47), new Uint8Array(188),
+        new Uint8Array(500000).fill(0x47));
+    const tiny = new Uint8Array(8 * 60000);
+    for (let at = 0; at < tiny.length; at += 8) tiny.set([0, 0, 0, 8, 0x6D, 0x6F, 0x6F, 0x66], at);
+    const boxes = join(jpeg(2000), tiny, Uint8Array.of(0, 0, 0, 3));
+    const started = performance.now();
+    wrappedMediaStart(syncs);
+    expect(wrappedMediaStart(boxes)).toBe(0);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it('reads a view of a larger buffer from where the view starts', () => {
+    const head = jpeg(3000);
+    const segment = join(Uint8Array.of(0x47, 0x47, 0x47), head, ts());
+    expect(wrappedMediaStart(segment.subarray(3))).toBe(head.length);
+  });
+
+  it.each([
+    ['a transport stream', () => ts()],
+    ['a transport stream with a few bytes before its first packet, which hls.js finds', () => join(noise(500), ts())],
+    ['a fragmented MP4 init segment', fmp4Init],
+    ['a fragmented MP4 media segment', fmp4Media],
+    ['ADTS audio with an ID3 tag', () => join(ascii('ID3'), Uint8Array.of(4, 0, 0, 0, 0, 0, 10), noise(10),
+        ...Array.from({length: 40}, () => adtsFrame(48000)))],
+    ['ADTS audio', () => join(...Array.from({length: 40}, () => adtsFrame(48000)))],
+    ['WebVTT with a byte order mark', () => join(Uint8Array.of(0xEF, 0xBB, 0xBF), ascii('WEBVTT\n\n00:00.000 --> 00:01.000\nHi\n'))],
+  ])('leaves %s as it is', async (name, make) => {
+    expect(wrappedMediaStart(await make())).toBe(0);
+  });
+
+  it('leaves a transport stream broken in its middle whole, rather than cutting off its start', () => {
+    const media = ts();
+    const broken = join(media.subarray(0, 188 * 20), noise(50), media.subarray(188 * 20));
+    expect(wrappedMediaStart(broken)).toBe(0);
+  });
+
+  it('finds nothing in a picture alone, or in nothing', () => {
+    expect(wrappedMediaStart(jpeg())).toBe(0);
+    expect(wrappedMediaStart(new Uint8Array(0))).toBe(0);
+    expect(wrappedMediaStart(Uint8Array.of(0xFF, 0xD8))).toBe(0);
+  });
+});
+
+describe('a segment\'s postProcessor', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('gives the stream without the picture', async () => {
+    const media = ts();
+    const response = await segmentProcessor(null)({}, {data: join(jpeg(), media).buffer});
+    expect(new Uint8Array(response.data)).toEqual(media);
+  });
+
+  it('cuts after decrypting: the picture was encrypted with the stream', async () => {
+    const media = ts();
+    const flip = (bytes) => bytes.map((b) => b ^ 0x5A);
+    const encrypted = flip(join(jpeg(), media));
+    const decrypt = vi.fn(async (entry, response) => ({...response, data: flip(new Uint8Array(response.data)).buffer}));
+    const response = await segmentProcessor(decrypt)({}, {data: encrypted.buffer});
+    expect(new Uint8Array(response.data)).toEqual(media);
+  });
+
+  it('gives a segment that starts as one the same buffer, uncopied', async () => {
+    const data = ts().buffer;
+    expect((await segmentProcessor(null)({}, {data})).data).toBe(data);
+    expect((await segmentProcessor(null)({}, {data: 'WEBVTT'})).data).toBe('WEBVTT');
+  });
+
+  it('is what the player\'s segment downloads go through', async () => {
+    const getFile = vi.fn(() => ({abort() {}}));
+    const requester = new HLSFragmentRequester({emit: vi.fn(), source: {headers: {}},
+      getClient: () => ({downloadManager: {getFile}})});
+    requester.requestFragment({
+      status: DownloadStatus.WAITING,
+      getFrag: () => ({}),
+      getContext: () => ({url: 'http://127.0.0.1/a.jpg', responseType: 'arraybuffer'}),
+    }, {onSuccess: vi.fn(), onFail: vi.fn(), onAbort: vi.fn()}, null, 1);
+    const media = ts();
+    const response = await getFile.mock.calls[0][0].postProcessor({}, {data: join(jpeg(), media).buffer});
+    expect(new Uint8Array(response.data)).toEqual(media);
+  });
+
+  it('is what a segment HLSLoader downloads itself goes through, and not a playlist', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const getFile = vi.fn(() => ({abort() {}}));
+    const player = {
+      source: {headers: {}},
+      activeRequests: [],
+      loadedManifests: new Set(),
+      withPlayableAudio: (text) => text,
+      checkSegmentAudio: () => {},
+      getIdentifier: (trackID, level) => `${trackID}:${level}`,
+      client: {getFragment: () => null, getFragments: () => undefined},
+      getClient: () => ({downloadManager: {getFile, getIdentifier: (details) => details.url, forgetCompletedFile: vi.fn()}}),
+      fragmentRequester: {decryptionFor: () => null},
+    };
+    const Loader = hlsLoaderFactory(player);
+    const callbacks = {onSuccess: vi.fn(), onError: vi.fn(), onTimeout: vi.fn(), onAbort: vi.fn()};
+    // Not in the store: HLSLoader downloads it itself.
+    new Loader().load({url: 'http://127.0.0.1/a.jpg', frag: {sn: 5, trackID: 0, level: 0}, responseType: 'arraybuffer'}, {}, callbacks);
+    const media = ts();
+    const response = await getFile.mock.calls[0][0].postProcessor({}, {data: join(png(), media).buffer});
+    expect(new Uint8Array(response.data)).toEqual(media);
+
+    new Loader().load({url: 'http://127.0.0.1/a.m3u8', type: 'manifest', responseType: 'text'}, {}, callbacks);
+    expect(getFile.mock.calls[1][0].postProcessor).toBeUndefined();
+  });
+});

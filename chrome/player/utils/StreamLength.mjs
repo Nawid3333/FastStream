@@ -81,8 +81,9 @@ export class StreamLength {
   /**
    * @param {string} text - The playlist.
    * @return {?{variants: Array<{uri: string, bandwidth: number, height: number}>,
-   *   renditions: boolean, media: Array<string>}} height 0 when it names none; renditions:
-   *   EXT-X-MEDIA with a URI, which a variant played alone goes without. Null for no master playlist.
+   *   renditions: boolean, media: Array<string>, audioAndSubtitles: Array<string>}} height 0 when it names none;
+   *   renditions: EXT-X-MEDIA with a URI, which a variant played alone goes without; audioAndSubtitles: those of
+   *   TYPE=AUDIO or SUBTITLES, never a video alone. Null for no master playlist.
    */
   static hlsVariants(text) {
     const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).map((line) => line.trim());
@@ -94,6 +95,8 @@ export class StreamLength {
     const variants = [];
     /** @type {Array<string>} */
     const media = [];
+    /** @type {Array<string>} */
+    const audioAndSubtitles = [];
     let renditions = false;
     // Tags before the same URI share one search for it: a crafted playlist must not be quadratic.
     let uriLine = -1;
@@ -104,6 +107,7 @@ export class StreamLength {
         renditions = true;
         const uri = /(?:^|,)\s*URI\s*=\s*"([^"]+)"/i.exec(mediaAttributes)?.[1];
         if (uri) media.push(uri);
+        if (uri && /(?:^|,)\s*TYPE\s*=\s*(AUDIO|SUBTITLES)\s*(?:,|$)/i.test(mediaAttributes)) audioAndSubtitles.push(uri);
       } else if (line.startsWith('#EXT-X-STREAM-INF:')) {
         if (uriLine <= i) {
           uriLine = i + 1;
@@ -119,7 +123,7 @@ export class StreamLength {
         variants.push({uri, bandwidth, height});
       }
     }
-    return variants.length > 0 ? {variants, renditions, media} : null;
+    return variants.length > 0 ? {variants, renditions, media, audioAndSubtitles} : null;
   }
 
   /**
