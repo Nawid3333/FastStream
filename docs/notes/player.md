@@ -1955,13 +1955,20 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
 - **Tests.** `tests/unit/VpnProxyMirror.test.mjs`; `tests/e2e/ext-specs/firefox-vpn.e2e.mjs`
   (a helper add-on plays the VPN: page requests only, through a local proxy, to a host no DNS
   answers). With `proxyFor` disabled, its two playback tests fail.
-- **What CI can and cannot see.** The VPN needs a Mozilla account, so no workflow runs the
-  real one: the Beta and Stable e2e runs (`firefox-beta.yml`, `firefox-stable.yml`) only
-  catch a change to the WebExtension parts the mirror uses (`proxy.onRequest`, webRequest's
-  `proxyInfo`), through the stand-in. A change to which requests the VPN carries reaches the
-  owner through `firefox-api-watch.yml`, which reads the fixed bugs of Bugzilla's
+- **What CI can and cannot see.** CI runs the stand-in above on every change: it catches a change
+  to the WebExtension parts the mirror uses (`proxy.onRequest`, webRequest's `proxyInfo`), on the
+  Beta and Stable runs too. `firefox-vpn-live.yml` runs the real VPN twice a week, signed in to a
+  Mozilla account kept for it (`tests/e2e/vpn-specs`, docs/notes/workflows.md "Firefox VPN live
+  check"): Mozilla's servers carry the page, its proxy is one the mirror can copy, and with the
+  permission FastStream's own requests go through them and play. Only it sees a change on
+  Mozilla's side, such as the servers moving to a proxy type FastStream cannot copy (Firefox 162
+  already knows MASQUE). A change to which requests the VPN carries also reaches the owner
+  through `firefox-api-watch.yml`, which reads the fixed bugs of Bugzilla's
   "Firefox: IP Protection" component about rules, modes, the proxy and add-ons (not its
   interface's) into the release's review issue.
+- **A page on a local address is never carried** (Firefox 162, `IPPProxyableRuleProvider`: a
+  loopback or local principal, and everything that page loads, goes direct; measured
+  2026-12-10). A test of the real VPN needs a public site.
 
 ## A copy-protected video stays in the page's player
 

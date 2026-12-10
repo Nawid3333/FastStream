@@ -1051,6 +1051,46 @@ broken copy of the one it gave) is answered 401, which "Stay signed in" waits fo
 - **In Node** apiRequest's User-Agent command is skipped (only the extension's background sets
   it), so the requests go with Node's own User-Agent; OpenSubtitles took that on 2026-12-04.
 
+## Firefox VPN live check
+
+`firefox-vpn-live.yml` (Mondays and Thursdays 05:40 UTC, and by hand) runs `pnpm run test:vpn`
+(`tests/e2e/vpn-specs`, `wdio.vpn.conf.mjs`) on Firefox Stable and Beta, signed in to a Mozilla
+account kept for it: the real Firefox VPN, which CI's stand-in (`ext-specs/firefox-vpn.e2e.mjs`)
+cannot show (docs/notes/player.md, "Firefox VPN").
+
+- **What it checks:** Mozilla's servers carry a page's requests (an echo service sees another
+  address than without the VPN), on a proxy VpnProxyMirror can copy (`copyable`: a move to a
+  type it cannot copy fails here first); FastStream's own requests go direct without the
+  "proxy" permission and through Mozilla's servers with it (the echo service's answer, and each
+  of its requests for the video read in Firefox with its proxy: `https` on 2026-12-10), and the
+  player plays. The direct address is read from Node, which never goes through the VPN, at each
+  check. With `proxyFor` disabled the second test fails (measured 2026-12-10). No address is
+  printed.
+- **The site is example.com, rewritten:** Firefox VPN leaves a page on a local address, and all
+  it loads, alone, so no local server can be the site. FastStream opened no player for a video
+  added to example.com's own page, but does for the page rewritten with `document.write`, as on
+  a local page (measured 2026-12-10).
+- **Its data:** MDN's flower.mp4 (1.1 MB, from Mozilla, CORS and byte ranges; the page asks for
+  its first kilobyte only) and api.ipify.org: a few MB a run of the account's monthly data.
+- **The sign-in:** the account's `signedInUser.json`, base64, is the `FIREFOX_VPN_ACCOUNT`
+  secret of the `firefox-vpn` environment (main only, `deployment: false`), so never on pull
+  requests. Only the test step reads it, into a folder it removes; every value in it is masked,
+  and no logs are uploaded. The VPN needs no more of a profile than that file and
+  `browser.ipProtection.enabled` (measured: a copy of that file alone signs in and connects);
+  `wdio.vpn.conf.mjs` copies it into a temporary profile folder, which it removes, and gives
+  Firefox the folder's path: a zip in the capabilities would be printed with a failed session
+  request. `identity.fxaccounts.account.device.name` makes the account list it as "FastStream CI".
+- **Enrolling:** a profile new to the account's VPN reports `unauthenticated` until
+  `IPPFxaActivateAuthProvider.enroll()`, which the spec calls (the VPN panel's button does the
+  same), then `IPPProxyManager.start(true)`. These are Firefox internals
+  (`moz-src:///toolkit/components/ipprotection/`): a renamed one fails the setup.
+- **No automatic sign-in:** Mozilla's sign-in page answers a WebDriver-driven Firefox with a
+  captcha ("Client Challenge"), so the sign-in is renewed by hand (docs/maintenance.md,
+  "Secrets in environments").
+- **A failure** opens "Firefox VPN live check failed" (commented on when it fails again); the
+  next clean run closes it, a cancelled one does neither (`tests/workflows/firefox-vpn-live.test.sh`).
+  Signed out (the sign-in ended, the account's password changed) shows as a failed setup.
+
 ## Issues anyone can open
 
 The repository is public: anyone can open an issue, and comment. `mpv-updates.yml` took any

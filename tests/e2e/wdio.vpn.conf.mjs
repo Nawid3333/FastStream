@@ -1,0 +1,43 @@
+// The real Firefox VPN (firefox-vpn-live.yml): the classic suite's add-on and harness, in a
+// profile signed in to the test account. FIREFOX_VPN_SIGNIN names that account's
+// signedInUser.json. The profile is a folder given by path, not a zip in the capabilities: a
+// failed session request is printed with its arguments.
+//
+// Run with: FIREFOX_VPN_SIGNIN=<file> pnpm run test:vpn (docs/notes/workflows.md, "Firefox VPN live check")
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {recordRetriedSpecs} from './retriedSpecs.mjs';
+import {config as classic} from './wdio.classic.conf.mjs';
+
+const signIn = process.env.FIREFOX_VPN_SIGNIN;
+if (!signIn || !fs.existsSync(signIn)) {
+  throw new Error('FIREFOX_VPN_SIGNIN must name the signedInUser.json of a profile signed in to the test account');
+}
+
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'faststream-vpn-'));
+fs.copyFileSync(signIn, path.join(profile, 'signedInUser.json'));
+const removeProfile = () => fs.rmSync(profile, {recursive: true, force: true});
+process.on('exit', removeProfile);
+
+const specsDir = path.join(import.meta.dirname, 'vpn-specs');
+const caps = structuredClone(classic.capabilities);
+const firefox = caps[0]['moz:firefoxOptions'];
+firefox.args = [...firefox.args, '-profile', profile];
+firefox.prefs['browser.ipProtection.enabled'] = true;
+// The name the account lists this sign-in under, rather than the runner's.
+firefox.prefs['identity.fxaccounts.account.device.name'] = 'FastStream CI';
+
+export const config = {
+  ...classic,
+  capabilities: caps,
+  specs: fs.readdirSync(specsDir).filter((name) => name.endsWith('.e2e.mjs')).map((name) => path.join(specsDir, name)),
+  onWorkerEnd: recordRetriedSpecs(classic.outputDir, 'vpn'),
+  onComplete: async function(...args) {
+    try {
+      await classic.onComplete?.(...args);
+    } finally {
+      removeProfile();
+    }
+  },
+};

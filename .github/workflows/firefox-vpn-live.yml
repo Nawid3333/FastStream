@@ -1,0 +1,121 @@
+name: Firefox VPN live check
+
+# Firefox VPN for real, signed in to a Mozilla account kept for this (tests/e2e/vpn-specs):
+# Mozilla's servers carry a page's requests on a proxy FastStream can copy, and with the "proxy"
+# permission FastStream's own requests and playback too. CI's stand-in
+# (ext-specs/firefox-vpn.e2e.mjs) cannot see a change on Mozilla's side, such as a proxy type
+# FastStream cannot copy; this can.
+#
+# The account's sign-in (its signedInUser.json, base64) is the FIREFOX_VPN_ACCOUNT secret of the
+# firefox-vpn environment, which only main may use, so never on pull requests. Stable and Beta,
+# Mondays and Thursdays, and by hand. A failed run opens "Firefox VPN live check failed"; the next
+# clean run closes it. docs/notes/workflows.md, "Firefox VPN live check".
+
+on:
+  schedule:
+    - cron: '40 5 * * 1,4'
+  workflow_dispatch:
+
+concurrency:
+  group: firefox-vpn-live
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  check:
+    name: Firefox VPN live (${{ matrix.firefox }})
+    strategy:
+      fail-fast: false
+      matrix:
+        firefox: [latest, latest-beta]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: firefox-vpn
+      deployment: false
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The token is not kept in .git/config: no later step needs it there.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: e2e setup
+        uses: ./.github/actions/e2e-setup
+        with:
+          firefox-version: ${{ matrix.firefox }}
+
+      - name: Build
+        run: pnpm run build:keep
+
+      # The sign-in only in this step, in a folder removed after it, and every value in it
+      # masked, should a failure print one. No logs are uploaded.
+      - name: Real Firefox VPN
+        env:
+          ACCOUNT: ${{ secrets.FIREFOX_VPN_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ACCOUNT" ]; then
+            echo '::error::The firefox-vpn environment has no FIREFOX_VPN_ACCOUNT secret.'
+            exit 1
+          fi
+          dir=$(mktemp -d "$RUNNER_TEMP/vpn-signin.XXXXXX")
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s' "$ACCOUNT" | base64 -d > "$dir/signedInUser.json"
+          unset ACCOUNT
+          node -e '
+            const mask = (v) => typeof v === "string" ? v.length >= 6 && console.log("::add-mask::" + v) :
+              v && typeof v === "object" && Object.values(v).forEach(mask);
+            mask(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")));
+          ' "$dir/signedInUser.json"
+          FIREFOX_VPN_SIGNIN="$dir/signedInUser.json" pnpm run test:vpn
+
+  report:
+    needs: check
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TITLE: 'Firefox VPN live check failed'
+      RESULT: ${{ needs.check.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      # By the exact title in the list of open issues, as everywhere here: the search index lags.
+      # One issue, commented on when it fails again.
+      - name: Open or close the failure issue
+        run: |
+          set -euo pipefail
+          # When the issues cannot be read, a second issue is better than none.
+          existing=$(gh issue list --state open --limit 200 --json number,title \
+            --jq '[.[] | select(.title == env.TITLE)][0].number // empty') || existing=''
+          if [ "$RESULT" = success ]; then
+            if [ -n "$existing" ]; then
+              gh issue close "$existing" --comment "The Firefox VPN live check ran cleanly again: $RUN_URL"
+            fi
+          elif [ "$RESULT" = cancelled ]; then
+            echo 'Cancelled: no issue.'
+          elif [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --title "$TITLE" --body "The Firefox VPN live check failed on Stable or Beta; the run says which and where. Signed out (the test account's sign-in ended) shows as a failed setup: sign the profile kept for this in again and replace the FIREFOX_VPN_ACCOUNT secret (docs/maintenance.md). Run: $RUN_URL"
+          fi
