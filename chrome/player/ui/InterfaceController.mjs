@@ -17,7 +17,7 @@ import {ClickSequence} from './ClickSequence.mjs';
 import {PointerMoves} from './PointerMoves.mjs';
 import {PressTracker} from './PressTracker.mjs';
 import {DOMElements} from './DOMElements.mjs';
-import {downloadStatusText} from './DownloadStatusText.mjs';
+import {downloadStatusText, withDownloaded} from './DownloadStatusText.mjs';
 import {FineTimeControls} from './FineTimeControls.mjs';
 import {AudioQualityChanger} from './menus/AudioQualityChanger.mjs';
 import {LanguageChanger} from './menus/LanguageChanger.mjs';
@@ -395,13 +395,14 @@ export class InterfaceController {
       this.lastSpeed = newSpeed;
     }
 
+    const downloaded = this.client.downloadManager.downloaded();
     if (total === 0 || loaded < total) {
       this.shownDownloadComplete = false;
       // "3C": the connections downloading now, as upstream showed.
-      this.setStatusMessage('download', downloadStatusText(this.client.downloadManager.runningCount(), this.lastSpeed, percentDone), 'success');
+      this.setStatusMessage('download', downloadStatusText(this.client.downloadManager.runningCount(), this.lastSpeed, percentDone, downloaded), 'success');
     } else if (!this.shownDownloadComplete) {
       this.shownDownloadComplete = true;
-      this.setStatusMessage('download', Localize.getMessage('player_fragment_allbuffered'), 'success', 2000);
+      this.setStatusMessage('download', withDownloaded(Localize.getMessage('player_fragment_allbuffered'), downloaded), 'success', 2000);
     }
 
     if (failed > 0) {

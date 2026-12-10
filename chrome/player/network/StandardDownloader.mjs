@@ -129,6 +129,7 @@ export class StandardDownloader {
   retire() {
     if (this.delivering) return;
     if (!this.entry) return;
+    this.countReceived();
     this.loader?.abort();
     this.loader = null;
     const entry = this.entry;
@@ -140,6 +141,7 @@ export class StandardDownloader {
   cleanup() {
     this.delivering = false;
     if (this.entry) {
+      this.countReceived();
       this.loader.destroy();
       this.entry.downloader = null;
       this.loader = null;
@@ -147,6 +149,11 @@ export class StandardDownloader {
       this.entry = null;
       this.manager.onDownloaderFinished(this, entry);
     }
+  }
+
+  /** The loader it lets go of keeps what it brought in the video's downloaded amount. */
+  countReceived() {
+    this.manager.countDownloaded(this.loader?.stats?.loaded || 0);
   }
 
   destroy() {
