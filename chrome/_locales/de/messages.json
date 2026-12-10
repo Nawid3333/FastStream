@@ -1505,6 +1505,12 @@
     "player_vpn_allow_tooltip": {
         "message": "Diese Seite lädt ihr Video über Firefox VPN, aber die Anfragen von FastStream laufen nicht darüber, und die Seite könnte sie ablehnen. Klicke, um FastStream zu erlauben, Firefox VPN ebenfalls zu nutzen: Du erlaubst es einmalig auf der Berechtigungsseite von FastStream, die sich dann öffnet."
     },
+    "player_vpn_stopped": {
+        "message": "Firefox VPN gestoppt: Seite neu laden"
+    },
+    "player_vpn_stopped_tooltip": {
+        "message": "Firefox VPN leitet die Anfragen von FastStream nicht mehr weiter, zum Beispiel weil das monatliche Datenvolumen aufgebraucht ist, und der Link dieses Videos funktioniert nur darüber. Klicke, um die Seite neu zu laden: Die neue Seite bekommt einen neuen Link."
+    },
     "perms_page_breakdown_perm9h": {
         "message": "Proxy (optional)"
     },

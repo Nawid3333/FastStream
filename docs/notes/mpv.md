@@ -362,7 +362,7 @@ Four things here are counter-intuitive enough that each shipped broken once:
   the foreground thread's input queue, then re-reads `GetForegroundWindow` to
   confirm rather than trusting the call's return value.
 - **Request headers must be read before the first `await`.** In
-  `onSourceRecieved`, `deleteHeaderCache` is a second `onHeadersReceived`
+  `onSourceRecieved`, `requestAnswered` is a second `onHeadersReceived`
   listener and runs the moment the function yields, so a header read placed
   after an `await` always returns `undefined`. This silently breaks the
   ordinary in-page player too, not just mpv.

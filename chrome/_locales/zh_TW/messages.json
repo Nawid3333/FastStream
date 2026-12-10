@@ -1505,6 +1505,12 @@
     "player_vpn_allow_tooltip": {
         "message": "此頁面的影片是透過 Firefox VPN 取得的，但 FastStream 自己的請求並未經過它，網站可能會拒絕這些請求。點擊讓 FastStream 也改用 Firefox VPN：只需允許一次，會自動開啟 FastStream 的權限頁面。"
     },
+    "player_vpn_stopped": {
+        "message": "Firefox VPN 已停止：重新載入頁面"
+    },
+    "player_vpn_stopped_tooltip": {
+        "message": "Firefox VPN 不再傳送 FastStream 的請求（例如每月流量已用完），而此影片的連結只能透過它使用。點擊即可重新載入頁面：新頁面會取得新連結。"
+    },
     "perms_page_breakdown_perm9h": {
         "message": "代理（選用）"
     },
