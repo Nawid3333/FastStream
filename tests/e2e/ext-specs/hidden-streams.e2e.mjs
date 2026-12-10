@@ -5,6 +5,7 @@
 // - An HLS master at an address that names no type, as text/plain; its playlists and segments only
 //   with the master address's key (403 without); segments named page-N.html, as text/html.
 // - HLS segments that are pictures: a whole JPEG, then the transport stream, named .jpg, as image/jpeg.
+// - HLS segments that are PNGs whose pixels hold a marker, the gzip's length and the gzipped transport stream.
 // - A DASH manifest as application/xml at an address that names no type.
 // - A <video> in an about:blank frame the page wrote, and in a srcdoc frame.
 //
@@ -13,6 +14,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import zlib from 'node:zlib';
 
 import {browser, expect} from '@wdio/globals';
 
@@ -34,11 +36,53 @@ function mediaPlaylist() {
       .replace(/^seg-\d+\.ts$/gm, () => `/content/page-${n++}.html`);
 }
 
-/** The HLS media playlist, its segments named as pictures. */
-function picturePlaylist() {
+/**
+ * The HLS media playlist, its segments named as pictures.
+ * @param {string} kind - 'jpg' or 'png'.
+ */
+function picturePlaylist(kind) {
   let n = 0;
   return fs.readFileSync(path.join(FIXTURES, 'hls-ts/index.m3u8'), 'utf8')
-      .replace(/^seg-\d+\.ts$/gm, () => `/img/9/seg-${n++}.jpg`);
+      .replace(/^seg-\d+\.ts$/gm, () => `/img/${kind}/seg-${n++}.${kind}`);
+}
+
+/**
+ * A PNG whose RGB pixels are a marker, the gzip's length (32 bits, big-endian), the gzipped segment, then black; its
+ * rows filtered Sub and Up by turns, as an encoder does.
+ * @param {Buffer} segment
+ * @return {Buffer}
+ */
+function pixelPicture(segment) {
+  const gz = zlib.gzipSync(segment);
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(gz.length);
+  const payload = Buffer.concat([Buffer.from('PIXMARK0'), length, gz]);
+  const width = 512;
+  const stride = width * 3;
+  const height = Math.ceil(payload.length / stride) + 2;
+  const pixels = Buffer.alloc(stride * height);
+  payload.copy(pixels);
+  const rows = Buffer.alloc((stride + 1) * height);
+  for (let row = 0; row < height; row++) {
+    const filter = row % 2 ? 2 : 1;
+    rows[row * (stride + 1)] = filter;
+    for (let x = 0; x < stride; x++) {
+      const at = row * stride + x;
+      const predicted = filter === 1 ? (x >= 3 ? pixels[at - 3] : 0) : (row ? pixels[at - stride] : 0);
+      rows[row * (stride + 1) + 1 + x] = (pixels[at] - predicted) & 255;
+    }
+  }
+  const chunk = (type, data) => {
+    const size = Buffer.alloc(4);
+    size.writeUInt32BE(data.length);
+    return Buffer.concat([size, Buffer.from(type), data, Buffer.alloc(4)]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), chunk('IHDR', header),
+    chunk('IDAT', zlib.deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
 }
 
 /**
@@ -101,7 +145,8 @@ function pageWritingFrame(name, delay) {
 const PAGES = {
   '/hoster': pageFetching(`/pl/7?token=${KEY}`),
   '/hoster-html': pageFetching(`/pl/8?token=${KEY}`),
-  '/hoster-pictures': pageFetching('/img/master?id=9'),
+  '/hoster-pictures': pageFetching('/img/master?id=jpg'),
+  '/hoster-pixels': pageFetching('/img/master?id=png'),
   '/dash': pageFetching('/api/manifest?id=7'),
   '/blank': pageWritingFrame('blank', 0),
   '/blank-late': pageWritingFrame('blank-late', 1500),
@@ -165,20 +210,23 @@ describe('Streams a page hides', function() {
       if (url.pathname.startsWith('/img/')) {
         record(200);
         if (url.pathname === '/img/master') {
-          send(res, 200, 'text/plain; charset=utf-8', '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=320x180\n/img/9/a\n');
+          send(res, 200, 'text/plain; charset=utf-8',
+              `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=320x180\n/img/${url.searchParams.get('id')}/a\n`);
           return;
         }
-        if (url.pathname === '/img/9/a') {
-          send(res, 200, 'text/plain; charset=utf-8', picturePlaylist());
+        const list = /^\/img\/(jpg|png)\/a$/.exec(url.pathname);
+        if (list) {
+          send(res, 200, 'text/plain; charset=utf-8', picturePlaylist(list[1]));
           return;
         }
-        const n = Number(/seg-(\d+)\.jpg$/.exec(url.pathname)?.[1]);
+        const [, kind, n] = /\/img\/(jpg|png)\/seg-(\d+)\.\1$/.exec(url.pathname) ?? [];
         const file = path.join(FIXTURES, 'hls-ts', `seg-${String(n).padStart(3, '0')}.ts`);
-        if (!fs.existsSync(file)) {
+        if (!kind || !fs.existsSync(file)) {
           send(res, 404, 'text/plain', 'not found');
           return;
         }
-        send(res, 200, 'image/jpeg', Buffer.concat([picture(), fs.readFileSync(file)]));
+        if (kind === 'png') send(res, 200, 'image/png', pixelPicture(fs.readFileSync(file)));
+        else send(res, 200, 'image/jpeg', Buffer.concat([picture(), fs.readFileSync(file)]));
         return;
       }
       if (url.pathname.startsWith('/api/')) {
@@ -291,8 +339,17 @@ describe('Streams a page hides', function() {
     await browser.url(`${SITE}/hoster-pictures`);
     const state = await playerShowing('the stream in pictures');
     expect(state.mode).toBe('accelerated_hls');
-    expect(state.url).toBe(`${SITE}/img/master?id=9`);
+    expect(state.url).toBe(`${SITE}/img/master?id=jpg`);
     expect(seen.filter((s) => s.path.endsWith('.jpg')).length).toBeGreaterThan(0);
+  });
+
+  it('plays HLS segments gzipped into the pixels of PNGs', async function() {
+    seen.length = 0;
+    await browser.url(`${SITE}/hoster-pixels`);
+    const state = await playerShowing('the stream in pixels');
+    expect(state.mode).toBe('accelerated_hls');
+    expect(state.url).toBe(`${SITE}/img/master?id=png`);
+    expect(seen.filter((s) => s.path.endsWith('.png')).length).toBeGreaterThan(0);
   });
 
   it('plays a DASH manifest its server calls application/xml, at an address that names no type', async function() {

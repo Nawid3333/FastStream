@@ -25,7 +25,7 @@ const TS_PROBE_WINDOW = TS_PACKET * 5;
 // How many packets of a found transport stream are searched for its PAT, where a segment starts.
 const PAT_SEARCH_PACKETS = 8;
 // The boxes a fragmented MP4 init or media segment starts with, and their first letters.
-const SEGMENT_FIRST_BOXES = new Set(['ftyp', 'styp', 'sidx', 'moof', 'emsg', 'prft', 'moov']);
+export const SEGMENT_FIRST_BOXES = new Set(['ftyp', 'styp', 'sidx', 'moof', 'emsg', 'prft', 'moov']);
 const BOX_FIRST_LETTERS = new Set([...SEGMENT_FIRST_BOXES].map((type) => type.charCodeAt(0)));
 // The boxes any MP4 may start with: a segment that does is left as it is.
 const MP4_FIRST_BOXES = new Set([...SEGMENT_FIRST_BOXES, 'mdat', 'free', 'skip', 'wide', 'pdin', 'uuid']);
@@ -53,26 +53,38 @@ function tsPacketsAt(bytes, at, packets) {
 }
 
 /**
- * Whether three whole transport stream packets or more run from `at` to the end; fewer than 188 bytes after the
- * last are let be. `failed` keeps, per place in a packet, where a run broke: any start before it at that place
- * breaks there too, so a segment is read once, however many sync bytes it holds.
+ * Where three whole transport stream packets or more, run from `at`, end: at the segment's end (fewer than 188
+ * bytes after the last are let be), or where filler starts. `failed` keeps, per place in a packet, where a run
+ * broke: any start before it at that place breaks there too, so a segment is read once, however many sync bytes it
+ * holds.
  * @param {Uint8Array} bytes
  * @param {number} at
  * @param {Int32Array} failed - TS_PACKET entries, -1 for none yet.
- * @return {boolean}
+ * @param {number} filler - Where the bytes' last value starts repeating to the end (fillerStart).
+ * @return {number} The end of the run's last packet, or -1.
  */
-function tsRunsToEnd(bytes, at, failed) {
+function tsRunEnd(bytes, at, failed, filler) {
   const place = at % TS_PACKET;
-  if (failed[place] > at) return false;
-  let packets = 0;
-  for (let p = at; p + TS_PACKET <= bytes.length; p += TS_PACKET) {
-    if (bytes[p] !== 0x47) {
-      failed[place] = p;
-      return false;
-    }
-    packets++;
+  if (failed[place] > at) return -1;
+  let p = at;
+  for (; p + TS_PACKET <= bytes.length; p += TS_PACKET) {
+    if (bytes[p] !== 0x47) break;
   }
-  return packets >= 3;
+  const packets = (p - at) / TS_PACKET;
+  if (packets >= 3 && (p + TS_PACKET > bytes.length || p >= filler)) return p;
+  failed[place] = p;
+  return -1;
+}
+
+/**
+ * Where the bytes end in one value repeated: an image's pixels after what was packed into them.
+ * @param {Uint8Array} bytes
+ * @return {number} Where the repeats start; the length when the last two bytes differ.
+ */
+function fillerStart(bytes) {
+  let i = bytes.length - 1;
+  while (i > 0 && bytes[i - 1] === bytes[bytes.length - 1]) i--;
+  return i > 0 && i < bytes.length - 1 ? i : bytes.length;
 }
 
 /**
@@ -124,7 +136,7 @@ function boxesRunToEnd(bytes, at, budget) {
  * @param {Uint8Array} bytes
  * @return {boolean}
  */
-function startsLikeSegment(bytes) {
+export function startsLikeSegment(bytes) {
   for (let i = 0; i < Math.min(TS_PROBE_WINDOW, bytes.length); i++) {
     if (bytes[i] === 0x47 && tsPacketsAt(bytes, i, 3)) return true;
   }
@@ -137,24 +149,26 @@ function startsLikeSegment(bytes) {
 }
 
 /**
- * Where a segment's media starts when its server put something else before it. Some streaming hosters serve each
- * HLS segment as a picture: a whole JPEG or PNG, then the transport stream. The site's player cuts the picture
- * off; hls.js looks for the stream's first packet only near the start, and fails ("fragParsingError").
- * The media is a transport stream or fragmented MP4 that runs from its start to the segment's end, which nothing
- * else does by chance; a transport stream starts at its PAT. One pass over the segment.
- * @param {Uint8Array} bytes - The whole segment.
- * @return {number} Where its media starts: 0 when it starts as a segment does, or no media follows.
+ * Where media runs in bytes that hold something else too. Some streaming hosters serve each HLS segment as a
+ * picture: a whole JPEG or PNG, then the transport stream; hls.js looks for the stream's first packet only near the
+ * start, and fails ("fragParsingError"). The media is a transport stream or fragmented MP4 that runs to the
+ * bytes' end, or a transport stream that runs to filler (the rest of an image it was packed into); nothing else
+ * does by chance. A transport stream starts at its PAT. One pass over the bytes.
+ * @param {Uint8Array} bytes
+ * @param {number} from - Where to start looking.
+ * @return {{start: number, end: number}|null}
  */
-export function wrappedMediaStart(bytes) {
-  if (startsLikeSegment(bytes)) return 0;
+export function mediaRun(bytes, from) {
   const failed = new Int32Array(TS_PACKET).fill(-1);
   const budget = {left: BOX_WALK_BUDGET};
-  for (let i = 1; i + 16 <= bytes.length; i++) {
+  const filler = fillerStart(bytes);
+  for (let i = from; i + 16 <= bytes.length; i++) {
     if (bytes[i] === 0x47) {
-      if (tsRunsToEnd(bytes, i, failed)) return patAtOrAfter(bytes, i);
+      const end = tsRunEnd(bytes, i, failed, filler);
+      if (end >= 0) return {start: patAtOrAfter(bytes, i), end};
     } else if (boxesRunToEnd(bytes, i, budget)) {
-      return i;
+      return {start: i, end: bytes.length};
     }
   }
-  return 0;
+  return null;
 }

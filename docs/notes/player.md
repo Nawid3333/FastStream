@@ -1846,7 +1846,7 @@ hoster hides it three ways, all common among streaming hosters:
   first 940 bytes (`TSDemuxer.syncOffset`), and FastStream's player failed with
   `fragParsingError`. A segment's postProcessor (`HLSFragmentRequester.segmentProcessor`, also
   for a segment HLSLoader downloads itself) now cuts it, after decrypting, to where its media
-  starts (`ContainerSniff.wrappedMediaStart`): only when its first bytes are none of what hls.js
+  starts (`SegmentUnwrap.unwrapSegment`, `ContainerSniff.mediaRun`): only when its first bytes are none of what hls.js
   reads (a TS packet within those 940 bytes, an MP4 box, ID3, ADTS or MPEG audio, AC-3,
   WebVTT), and only at a transport stream (whole packets; a tail under 188 bytes let be) or chain
   of fMP4 boxes that runs to the segment's end, so whatever came before it, a picture of any kind
@@ -1858,6 +1858,28 @@ hoster hides it three ways, all common among streaming hosters:
   real segment: the stream found at byte 139,162 in 2.6 ms; 8 MB holding no media is scanned
   in 44 ms. `wrappedSegments.test.mjs`; `hidden-streams.e2e.mjs` serves JPEG-wrapped segments.
   mpv reads such segments itself through ffmpeg; whether it plays them was not measured.
+- **The segments are pictures with the stream inside them** (live-TV relays, 2026-12-10, read
+  from the open-source proxies that unpack them for other players). Seen: a PNG whose pixels
+  (unfiltered, all channels) hold an 8-byte marker, the gzip's length (32 bits, big-endian), then
+  the gzipped transport stream, the rest of the picture black; the same with the raw stream after
+  the marker; the stream gzipped behind a marker in a plain file; the stream in a WebP's `EXIF`
+  chunk or a PNG chunk of its own. The markers differ between relays and change, so
+  `SegmentUnwrap.unwrapSegment` names none: after the picture-then-stream case above it looks in
+  each PNG chunk that is not the picture's (text chunks' text, `zTXt` inflated, `Exif\0\0` cut
+  off), each RIFF chunk, the PNG's pixels (8 or 16 bits a sample, not interlaced), then the
+  whole file. In each it takes media that runs to the end or to filler (one byte repeated to
+  the end: the picture after it); a gzip stream (`1f 8b 08`, at most 8 per part) with its length
+  before it, or alone to the end or to filler; or media with its length before it and other
+  bytes after. A PNG or RIFF file is never left as a segment, whatever its first bytes look
+  like (a small one has a sync byte in its last 188 bytes by chance). Firefox's
+  `DecompressionStream` gives nothing at all when bytes follow a gzip's end ("Unexpected input
+  after the end of stream", measured on 162 with 5,000 zeros after it): a stream with no
+  length before it is tried to the filler's start plus 0-8 bytes, as its own last 8 (CRC and
+  length) may equal the filler. Zstandard, which a proxy also unpacks, is left out: Firefox's
+  `DecompressionStream` has no `zstd`. Measured (Node): a 1 MB stream gzipped into a 1024-pixel
+  wide PNG in 16-28 ms; the real JPEG-wrapped segment in 1.6 ms; 8 MB holding no media in 45 ms.
+  `wrappedSegments.test.mjs` builds each shape (the PNGs' rows filtered with all five filters);
+  `hidden-streams.e2e.mjs` plays gzip-in-pixels PNG segments in Firefox, and fails on 1.3.82.277.
 
 **Frames with no address of their own.** A player script often builds its frame itself: an
 `<iframe>` without `src` that it writes into (`about:blank`), or one with `srcdoc`. Firefox

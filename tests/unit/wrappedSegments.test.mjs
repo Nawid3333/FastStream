@@ -1,10 +1,13 @@
+import {deflateSync, gzipSync} from 'node:zlib';
+
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {segmentProcessor} from '../../chrome/player/players/hls/HLSFragmentRequester.mjs';
 import {HLSFragmentRequester} from '../../chrome/player/players/hls/HLSFragmentRequester.mjs';
 import {HLSLoaderFactory as hlsLoaderFactory} from '../../chrome/player/players/hls/HLSLoader.mjs';
 import {DownloadStatus} from '../../chrome/player/enums/DownloadStatus.mjs';
-import {wrappedMediaStart} from '../../chrome/player/utils/ContainerSniff.mjs';
+import {mediaRun, startsLikeSegment} from '../../chrome/player/utils/ContainerSniff.mjs';
+import {unwrapSegment} from '../../chrome/player/utils/SegmentUnwrap.mjs';
 import {fragment, initSegment, videoTrack} from './helpers/fmp4.mjs';
 import {StreamTypes, TS_CLOCK, adtsFrame, h264AccessUnit, muxSegment, videoUnits} from './helpers/mpegts.mjs';
 
@@ -66,7 +69,10 @@ const fmp4Init = () => new Uint8Array(initSegment(track));
 const fmp4Media = async () => new Uint8Array(await fragment(track, 1, 0,
     Array.from({length: 25}, (_, i) => ({duration: 3600, cts: 0, key: i === 0}))).arrayBuffer());
 
-describe('wrappedMediaStart', () => {
+/** Where media after something else starts, 0 when the bytes start as a segment or hold none. */
+const wrappedMediaStart = (bytes) => startsLikeSegment(bytes) ? 0 : mediaRun(bytes, 1)?.start ?? 0;
+
+describe('mediaRun', () => {
   it.each([
     ['a JPEG', jpeg],
     ['a small JPEG', () => jpeg(2000)],
@@ -162,6 +168,140 @@ describe('wrappedMediaStart', () => {
   });
 });
 
+/** A PNG chunk: length, type, data, and a CRC nothing here checks. */
+const chunk = (type, data) => join(Uint8Array.of(...u32(data.length)), ascii(type), data, new Uint8Array(4));
+
+/**
+ * A PNG whose pixels' bytes are `payload`, then zeros to fill the picture; each row filtered with the next of the five
+ * filters, as an encoder picks them.
+ */
+function pixelPng(payload, {channels = 3, width = 256, before = []} = {}) {
+  const stride = width * channels;
+  const height = Math.ceil(payload.length / stride) + 1;
+  const pixels = new Uint8Array(stride * height);
+  pixels.set(payload);
+  const rows = new Uint8Array((stride + 1) * height);
+  for (let row = 0; row < height; row++) {
+    const filter = row % 5;
+    rows[row * (stride + 1)] = filter;
+    for (let x = 0; x < stride; x++) {
+      const at = row * stride + x;
+      const left = x >= channels ? pixels[at - channels] : 0;
+      const up = row ? pixels[at - stride] : 0;
+      const upLeft = row && x >= channels ? pixels[at - stride - channels] : 0;
+      const p = left + up - upLeft;
+      const paeth = Math.abs(p - left) <= Math.abs(p - up) && Math.abs(p - left) <= Math.abs(p - upLeft) ? left :
+        Math.abs(p - up) <= Math.abs(p - upLeft) ? up : upLeft;
+      const predicted = [0, left, up, (left + up) >> 1, paeth][filter];
+      rows[row * (stride + 1) + 1 + x] = (pixels[at] - predicted) & 255;
+    }
+  }
+  const header = Uint8Array.of(...u32(width), ...u32(height), 8, {1: 0, 2: 4, 3: 2, 4: 6}[channels], 0, 0, 0);
+  return join(Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A), chunk('IHDR', header), ...before,
+      chunk('IDAT', deflateSync(rows)), chunk('IEND', new Uint8Array(0)));
+}
+
+/** A WebP: a picture chunk, the given chunks, a last one. */
+const webp = (...chunks) => {
+  const body = join(ascii('WEBP'), riffChunk('VP8 ', noise(3001)), ...chunks, riffChunk('XMP ', noise(200)));
+  return join(ascii('RIFF'), Uint8Array.of(...u32(body.length).reverse()), body);
+};
+const riffChunk = (type, data) => join(ascii(type), Uint8Array.of(...u32(data.length).reverse()), data,
+    new Uint8Array(data.length & 1));
+
+describe('unwrapSegment', () => {
+  it.each([
+    ['RGB', 3], ['RGBA', 4], ['grey', 1],
+  ])('takes a gzipped stream, its length before it, out of a PNG\'s %s pixels', async (name, channels) => {
+    const media = ts();
+    const gz = gzipSync(media);
+    const segment = pixelPng(join(ascii('MADEUPPX'), Uint8Array.of(...u32(gz.length)), gz), {channels});
+    expect(await unwrapSegment(segment)).toEqual(media);
+  });
+
+  it('takes a gzipped stream with no length out of pixels, whatever it ends in', async () => {
+    const media = ts();
+    // A gzip ends with the stream's length: zeros there run into the picture's zeros after it.
+    for (const tail of [Uint8Array.of(0), Uint8Array.of(0, 0, 0), noise(1)]) {
+      const segment = pixelPng(join(ascii('OTHER'), gzipSync(join(media, tail))));
+      expect(await unwrapSegment(segment)).toEqual(join(media, tail).subarray(0, media.length));
+    }
+  });
+
+  it('takes a stream packed into pixels as it is, after a marker, out of the zeros after it', async () => {
+    const media = ts();
+    expect(await unwrapSegment(pixelPng(join(ascii('RAWMARK'), media)))).toEqual(media);
+  });
+
+  it('takes a stream with its length before it out of pixels followed by other bytes', async () => {
+    const media = ts();
+    expect(await unwrapSegment(pixelPng(join(Uint8Array.of(...u32(media.length)), media, noise(5000)))))
+        .toEqual(media);
+  });
+
+  it('takes a fragmented MP4 with its length before it out of pixels', async () => {
+    const media = await fmp4Media();
+    expect(await unwrapSegment(pixelPng(join(Uint8Array.of(...u32(media.length)), media, noise(700)))))
+        .toEqual(media);
+  });
+
+  it('takes a stream out of a PNG chunk of its own, before the picture', async () => {
+    const media = ts();
+    const segment = pixelPng(noise(20000),
+        {before: [chunk('tEXt', join(ascii('Comment\0'), noise(3000))), chunk('tsDa', media), chunk('tIME', noise(7))]});
+    expect(await unwrapSegment(segment)).toEqual(media);
+  });
+
+  it('takes a stream out of a PNG\'s compressed text', async () => {
+    const media = ts();
+    const segment = pixelPng(noise(20000),
+        {before: [chunk('zTXt', join(ascii('Comment\0\0'), deflateSync(media)))]});
+    expect(await unwrapSegment(segment)).toEqual(media);
+  });
+
+  it('takes a stream out of a WebP\'s Exif chunk that other chunks follow', async () => {
+    const media = ts();
+    expect(await unwrapSegment(webp(riffChunk('EXIF', join(ascii('Exif\0\0'), media))))).toEqual(media);
+    const odd = media.subarray(0, media.length - 1);
+    expect(await unwrapSegment(webp(riffChunk('EXIF', odd)))).toEqual(odd.subarray(0, media.length - 188));
+  });
+
+  it('takes a gzipped stream, its length before it, out of other bytes', async () => {
+    const media = ts();
+    const gz = gzipSync(media);
+    const segment = join(ascii('MARKER'), Uint8Array.of(...u32(gz.length)), gz, noise(3000));
+    expect(await unwrapSegment(segment)).toEqual(media);
+  });
+
+  it('takes a stream after a picture, cut where filler after it starts', async () => {
+    const media = ts();
+    expect(await unwrapSegment(join(jpeg(3000), media, new Uint8Array(1000)))).toEqual(media);
+  });
+
+  it.each([
+    ['a JPEG', () => jpeg()],
+    ['a PNG with a picture only', () => pixelPng(noise(100000))],
+    ['a WebP with a picture only', () => webp()],
+    ['a gzip of something else', () => join(ascii('MARKER'), gzipSync(noise(30000)))],
+    ['nothing', () => new Uint8Array(0)],
+  ])('finds nothing in %s', async (name, make) => {
+    expect(await unwrapSegment(make())).toBeNull();
+  });
+
+  it('leaves a segment that starts as one alone', async () => {
+    expect(await unwrapSegment(ts())).toBeNull();
+    expect(await unwrapSegment(await fmp4Media())).toBeNull();
+  });
+
+  it('reads 8 MB that hold no media in well under a second', async () => {
+    const bytes = noise(8 * 1024 * 1024);
+    for (let at = 1000; at < bytes.length; at += 100000) bytes.set([0x1F, 0x8B, 0x08], at);
+    const started = performance.now();
+    expect(await unwrapSegment(bytes)).toBeNull();
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
 describe('a segment\'s postProcessor', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -180,6 +320,13 @@ describe('a segment\'s postProcessor', () => {
     const decrypt = vi.fn(async (entry, response) => ({...response, data: flip(new Uint8Array(response.data)).buffer}));
     const response = await segmentProcessor(decrypt)({}, {data: encrypted.buffer});
     expect(new Uint8Array(response.data)).toEqual(media);
+  });
+
+  it('gives the stream gzipped in a picture\'s pixels', async () => {
+    const media = ts();
+    const gz = gzipSync(media);
+    const data = pixelPng(join(ascii('MADEUPPX'), Uint8Array.of(...u32(gz.length)), gz)).buffer;
+    expect(new Uint8Array((await segmentProcessor(null)({}, {data})).data)).toEqual(media);
   });
 
   it('gives a segment that starts as one the same buffer, uncopied', async () => {
