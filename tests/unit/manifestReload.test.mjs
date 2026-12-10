@@ -159,8 +159,7 @@ describe('reloading a live stream\'s playlist or manifest', () => {
   });
 });
 
-// A stored copy that can no longer be read is a failure the library retries; the next request
-// downloads it.
+// A stored copy that can no longer be read is a failure: retried by the library (DASH), or by HLSLoader itself.
 describe('a stored copy that can no longer be read', () => {
   /**
    * Makes the stored copy of a URL unreadable, as a file deleted under its File.
@@ -184,14 +183,14 @@ describe('a stored copy that can no longer be read', () => {
     vi.restoreAllMocks();
   });
 
-  it('fails the HLS key request, and the next one downloads it again', async () => {
+  it('downloads the HLS key again within the same request: HLSLoader asks again itself after a failure', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const player = makePlayer();
     const context = {url: 'http://127.0.0.1/key.bin', frag: {sn: 3}, keyInfo: {}};
     expect(await loadHls(player, context)).toBe('answer 1');
     loseStoredCopy(player, context.url);
-    await expect(loadHls(player, context)).rejects.toThrow('onAbort');
     expect(await loadHls(player, context)).toBe('answer 2');
+    expect(requests).toHaveLength(2);
     vi.restoreAllMocks();
   });
 });

@@ -172,14 +172,21 @@ What each review and audit found, fixed and rejected is in
 
 - **hls.js's playlist loader has no `onAbort`** (`hls.mjs`, `PlaylistLoader.load` passes
   `onSuccess`/`onError`/`onTimeout`). `HLSLoader` reports a failed playlist with `onError`
-  and `FetchLoader`'s `stats.error` (`{code, text}`). A fragment or key that fails gets
-  `onAbort` after 1 s, and hls.js picks it again: upstream's design. (`FetchLoader` itself
+  and `FetchLoader`'s `stats.error` (`{code, text}`). A fragment or key that fails is asked
+  for again by `HLSLoader` itself after 1 s, while hls.js waits for that load. It got
+  `onAbort` until 2026-12-10 (upstream's design), but hls.js asks again after an abort it
+  did not start only once its stream controller has a transmuxer, that is once a segment has
+  loaded (`handleFragLoadAborted`): a stream whose first segment failed said "Loading..."
+  with no error for good (a hoster refusing every segment with 403, measured 4 min). A failed
+  download's stats say `aborted` too, so an abort by hls.js is kept apart (`abortedByHls`):
+  only then is the segment not asked for again. (`FetchLoader` itself
   does not retry a segment hls.js asks for: hls.js's `maxRetry` for it is 0. The six retries
   are those of a download ahead, and of DASH and MP4; corrected 2026-11-14.) From the third
   failure in a row of the same one it gets
   `onError` (`SEGMENT_FAILURES_BEFORE_ERROR`), so hls.js retries it by its own policy and
-  fails the player once it gives up; for good, a dead segment (an expired token's 403) spun
-  forever. `DashLoader` counts the same way and then gives dash.js `onFail` and the player an
+  fails the player once it gives up: measured, the error shows 43 s after a refused first
+  segment (hls.js's 6 retries, 1 s growing to 8 s; `hidden-streams.e2e.mjs`). Before the
+  count, a dead segment (an expired token's 403) spun forever. `DashLoader` counts the same way and then gives dash.js `onFail` and the player an
   error (2026-09-30). `MP4Player` asks a failed range again after 2, 4 and 8 s, then shows
   the error once playback reaches it (`retryFailedRange`).
 - **`<video>` fires no `error` for a manifest that never loaded.** `HLSPlayer` passes a
@@ -1867,16 +1874,19 @@ hoster hides it three ways, all common among streaming hosters:
   `SegmentUnwrap.unwrapSegment` names none: after the picture-then-stream case above it looks in
   each PNG chunk that is not the picture's (text chunks' text, `zTXt` inflated, `Exif\0\0` cut
   off), each RIFF chunk, the PNG's pixels (8 or 16 bits a sample, not interlaced), then the
-  whole file. In each it takes media that runs to the end or to filler (one byte repeated to
+  whole file. One budget per segment bounds a crafted one: 32 MB unpacked per stream, 64 MB in
+  all, 24 gzip tries, 64 checks of media with its length before it (a PNG of ten chunks of gzip
+  streams of 60 MB of zeros took over 5 s, now 0.5 s). In each it takes media that runs to the end or to filler (one byte repeated to
   the end: the picture after it); a gzip stream (`1f 8b 08`, at most 8 per part) with its length
   before it, or alone to the end or to filler; or media with its length before it and other
-  bytes after. A PNG or RIFF file is never left as a segment, whatever its first bytes look
+  bytes after (a transport stream's PAT among its first 8 packets: ffmpeg writes the SDT
+  first). A PNG or RIFF file is never left as a segment, whatever its first bytes look
   like (a small one has a sync byte in its last 188 bytes by chance). Firefox's
   `DecompressionStream` gives nothing at all when bytes follow a gzip's end ("Unexpected input
   after the end of stream", measured on 162 with 5,000 zeros after it): a stream with no
   length before it is tried to the filler's start plus 0-8 bytes, as its own last 8 (CRC and
   length) may equal the filler. Zstandard, which a proxy also unpacks, is left out: Firefox's
-  `DecompressionStream` has no `zstd`. Measured (Node): a 1 MB stream gzipped into a 1024-pixel
+  `DecompressionStream` has no `zstd` (TypeError on 162; gzip, deflate and brotli it has). Measured (Node): a 1 MB stream gzipped into a 1024-pixel
   wide PNG in 16-28 ms; the real JPEG-wrapped segment in 1.6 ms; 8 MB holding no media in 45 ms.
   `wrappedSegments.test.mjs` builds each shape (the PNGs' rows filtered with all five filters);
   `hidden-streams.e2e.mjs` plays gzip-in-pixels PNG segments in Firefox, and fails on 1.3.82.277.

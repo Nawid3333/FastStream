@@ -239,6 +239,26 @@ describe('unwrapSegment', () => {
         .toEqual(media);
   });
 
+  it('takes a stream with its length before it that starts with another table than the PAT, as ffmpeg\'s', async () => {
+    const media = ts();
+    const sdt = new Uint8Array(188).fill(0xFF);
+    sdt.set([0x47, 0x40, 0x11, 0x10, 0x00, 0x42]);
+    const framed = join(sdt, media);
+    expect(await unwrapSegment(pixelPng(join(Uint8Array.of(...u32(framed.length)), framed, noise(900)))))
+        .toEqual(media);
+  });
+
+  it('spends a bounded amount on a segment full of gzip streams that unpack to much', async () => {
+    // Each part holds gzip streams of 60 MB of zeros, each followed by filler: every one was tried at 11 lengths,
+    // in every part.
+    const bomb = gzipSync(new Uint8Array(60 * 1024 * 1024));
+    const part = join(...Array.from({length: 8}, () => join(bomb, new Uint8Array(40).fill(7))));
+    const segment = pixelPng(noise(3000), {before: Array.from({length: 10}, () => chunk('abCd', part))});
+    const started = performance.now();
+    expect(await unwrapSegment(segment)).toBeNull();
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+
   it('takes a fragmented MP4 with its length before it out of pixels', async () => {
     const media = await fmp4Media();
     expect(await unwrapSegment(pixelPng(join(Uint8Array.of(...u32(media.length)), media, noise(700)))))

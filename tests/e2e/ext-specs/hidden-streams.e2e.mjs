@@ -6,10 +6,11 @@
 //   with the master address's key (403 without); segments named page-N.html, as text/html.
 // - HLS segments that are pictures: a whole JPEG, then the transport stream, named .jpg, as image/jpeg.
 // - HLS segments that are PNGs whose pixels hold a marker, the gzip's length and the gzipped transport stream.
+// - HLS segments all refused (403): the player shows the load error.
 // - A DASH manifest as application/xml at an address that names no type.
 // - A <video> in an about:blank frame the page wrote, and in a srcdoc frame.
 //
-// The site is on the auto-enable list. Each: FastStream's player takes over and plays.
+// The site is on the auto-enable list. Each: FastStream's player takes over and plays, or says why not.
 
 import fs from 'node:fs';
 import http from 'node:http';
@@ -147,6 +148,7 @@ const PAGES = {
   '/hoster-html': pageFetching(`/pl/8?token=${KEY}`),
   '/hoster-pictures': pageFetching('/img/master?id=jpg'),
   '/hoster-pixels': pageFetching('/img/master?id=png'),
+  '/hoster-refused': pageFetching('/img/master?id=refused'),
   '/dash': pageFetching('/api/manifest?id=7'),
   '/blank': pageWritingFrame('blank', 0),
   '/blank-late': pageWritingFrame('blank-late', 1500),
@@ -214,9 +216,13 @@ describe('Streams a page hides', function() {
               `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=320x180\n/img/${url.searchParams.get('id')}/a\n`);
           return;
         }
-        const list = /^\/img\/(jpg|png)\/a$/.exec(url.pathname);
+        const list = /^\/img\/(jpg|png|refused)\/a$/.exec(url.pathname);
         if (list) {
           send(res, 200, 'text/plain; charset=utf-8', picturePlaylist(list[1]));
+          return;
+        }
+        if (url.pathname.startsWith('/img/refused/')) {
+          send(res, 403, 'text/html; charset=utf-8', '<!doctype html><title>Access denied</title>');
           return;
         }
         const [, kind, n] = /\/img\/(jpg|png)\/seg-(\d+)\.\1$/.exec(url.pathname) ?? [];
@@ -350,6 +356,27 @@ describe('Streams a page hides', function() {
     expect(state.mode).toBe('accelerated_hls');
     expect(state.url).toBe(`${SITE}/img/master?id=png`);
     expect(seen.filter((s) => s.path.endsWith('.png')).length).toBeGreaterThan(0);
+  });
+
+  it('shows the load error when a stream\'s first segment is refused, instead of loading for ever', async function() {
+    // FastStream told hls.js of a failed segment with an abort; before a stream's first segment has loaded, hls.js does
+    // not ask again after an abort it did not start, and the player said "Loading..." with no error for good. hls.js
+    // now gets the error after FastStream's own two tries, retries by its own policy (about 40 s), then gives up.
+    seen.length = 0;
+    await browser.url(`${SITE}/hoster-refused`);
+    const selector = 'iframe[src*="player/index.html"]';
+    await browser.waitUntil(() => browser.$(selector).isExisting(),
+        {timeout: 30000, timeoutMsg: 'FastStream\'s player never took over the refused stream'});
+    await browser.switchFrame(await browser.$(selector));
+    let status = [];
+    await browser.waitUntil(async () => {
+      status = await browser.execute(() => Array.from(document.querySelectorAll('.mainplayer .status_message'))
+          .map((element) => element.textContent.trim()));
+      return status.some((text) => text.includes('fragLoadError'));
+    }, {timeout: 90000, interval: 1000, timeoutMsg: `No load error shown: ${JSON.stringify(status)}`});
+    await browser.switchFrame(null);
+    expect(status.find((text) => text.includes('fragLoadError'))).toContain('403');
+    expect(seen.filter((s) => s.path === '/img/refused/seg-0.refused').length).toBeGreaterThan(3);
   });
 
   it('plays a DASH manifest its server calls application/xml, at an address that names no type', async function() {

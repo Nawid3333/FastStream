@@ -4,7 +4,7 @@ import {sourceHeadersFor} from '../../VideoSource.mjs';
 import {segmentProcessor} from './HLSFragmentRequester.mjs';
 import {storeIndex} from './HLSFragmentStore.mjs';
 
-// Failures in a row of one segment before hls.js hears an error; until then it hears an abort and asks again.
+// Failures in a row of one segment before hls.js hears an error; until then HLSLoader asks for it again itself.
 const SEGMENT_FAILURES_BEFORE_ERROR = 3;
 
 /** @typedef {import('../../modules/hls.mjs').Fragment} HlsFragment */
@@ -84,19 +84,25 @@ export function HLSLoaderFactory(player) {
         parsing: {start: 0, end: 0},
         buffering: {start: 0, first: 0, end: 0},
       };
+      // Whether hls.js aborted this load: it is then not asked for again.
+      this.abortedByHls = false;
     }
 
     /**
-     * An abort the first times the same one fails (hls.js asks again), an error from then on.
+     * Asked for again here the first times the same one fails, an error to hls.js from then on. Not an abort: hls.js
+     * asks again after an abort it did not start only once a segment has loaded (its stream controller goes back to
+     * IDLE only with a transmuxer), and waited for ever on a stream whose first segment failed.
      * @param {string} key
      */
     reportFailure(key) {
       const failures = (segmentFailures.get(key) || 0) + 1;
       segmentFailures.set(key, failures);
-      if (!this.callbacks) return;
+      if (!this.callbacks || this.abortedByHls) return;
       if (failures < SEGMENT_FAILURES_BEFORE_ERROR) {
-        this.stats.aborted = true;
-        this.callbacks.onAbort?.(this.stats, /** @type {HlsLoadContext} */ (this.context), null, null);
+        // The failed download's stats said aborted: hls.js reads it on the success that may follow.
+        this.stats.aborted = false;
+        this.load(/** @type {HlsLoadContext} */ (this.context),
+            /** @type {import('../../modules/hls.mjs').LoaderConfiguration} */ (this.config), this.callbacks);
         return;
       }
       const error = this.stats.error || {code: 0, text: 'Download failed'};
@@ -267,11 +273,11 @@ export function HLSLoaderFactory(player) {
          * @param {null} [xhr]
          */
         onSuccess: async (entry, xhr) => {
-          segmentFailures.delete(failureKey);
           this.copyStats(entry.stats);
           let data;
           try {
             data = await entry.getDataFromBlob();
+            segmentFailures.delete(failureKey);
           } catch (e) {
             // Stored and no longer readable (onDataLost drops it): a failure, as the download's own.
             console.warn('Could not read a stored download', e);
@@ -331,8 +337,10 @@ export function HLSLoaderFactory(player) {
     }
 
     abort() {
-      // As hls.js's own loaders do: it reads this to tell an aborted load from a failed one.
+      // As hls.js's own loaders do: it reads this to tell an aborted load from a failed one. A failed download's
+      // stats say aborted too, so whether hls.js aborted this is kept apart.
       this.stats.aborted = true;
+      this.abortedByHls = true;
       if (this.loader) {
         // Out of the player's loading list: the download tells only its last watcher of an abort.
         const index = player.activeRequests.indexOf(this.loader);
