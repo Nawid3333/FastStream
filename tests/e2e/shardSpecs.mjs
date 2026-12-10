@@ -3,7 +3,9 @@
 // e2e matrix); without E2E_SHARD a config runs all its spec files, as before.
 //
 // Not WebdriverIO's --shard (same file count per slice): groups by each file's CI running time
-// (specWeights.json, `node tools/e2e-spec-weights.mjs <run id>`), the longest first.
+// on the runner's system (specWeights.json for Windows, specWeights.linux.json for Linux;
+// `node tools/e2e-spec-weights.mjs <run id> [--os linux]`), the longest first. Linux was split
+// by the Windows times until 2026-12-11, and one of its groups ran a minute longer than the others.
 //
 // The same files always give the same groups, so a job's spec files do not change from
 // one run to the next unless the files or their weights do.
@@ -11,7 +13,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const here = import.meta.dirname;
-export const WEIGHTS = JSON.parse(fs.readFileSync(path.join(here, 'specWeights.json'), 'utf8'));
+
+/**
+ * @param {string} platform - process.platform.
+ * @return {string} The weights file for a runner of that system.
+ */
+export function weightsFileFor(platform) {
+  return path.join(here, platform === 'linux' ? 'specWeights.linux.json' : 'specWeights.json');
+}
+
+export const WEIGHTS = JSON.parse(fs.readFileSync(weightsFileFor(process.platform), 'utf8'));
 
 /**
  * @param {string|undefined} value - E2E_SHARD.

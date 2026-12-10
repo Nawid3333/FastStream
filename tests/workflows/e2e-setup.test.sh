@@ -77,6 +77,8 @@ cat > "$here/stubs/apt-get" <<'EOF'
 #!/bin/bash
 echo "apt-get $*" >> "$FIX/calls"
 [ -e "$FIX/apt-fails" ] && exit 100
+[ -e "$FIX/apt-update-fails" ] && [ "$1" = update ] && exit 100
+[ -e "$FIX/apt-files-refused" ] && [ "$1" = install ] && [[ "$*" == *.deb* ]] && exit 100
 if [ "$1" = install ]; then
   cp "$STUBS/pulseaudio" "$STUBS/pactl" "$FIX/bin/"
   # With -o Dir::Cache::Archives=<folder>, a downloaded package is left there, as apt does.
@@ -224,6 +226,11 @@ ffmpeg_scenario() {
     printf 'exe' > "$FIX/home/ffmpeg-e2e/ffprobe.exe"
     cp "$here/stubs/ffmpeg" "$FIX/home/ffmpeg-e2e/ffmpeg"
   fi
+  # Linux: this week's packages restored from the cache.
+  if [ -e "$FIX/debs" ]; then
+    mkdir -p "$FIX/home/apt-e2e"
+    : > "$FIX/home/apt-e2e/ffmpeg_7.0_amd64.deb"
+  fi
   # A cache entry from before ffprobe was in it: ffmpeg.exe alone.
   if [ -e "$FIX/cache-ffmpeg-only" ]; then
     mkdir -p "$FIX/home/ffmpeg-e2e"
@@ -275,6 +282,21 @@ ffmpeg_scenario 'Linux, a cache hit: apt installs from the restored packages, no
 check 'succeeds' test "$status" -eq 0
 check 'installs from the cached folder' contains "$FIX/calls" "-o Dir::Cache::Archives=$FIX/home/apt-e2e"
 check 'saves nothing' test ! -s "$FIX/output"
+
+ffmpeg_scenario 'Linux, a cache hit with its packages: installed from the files, no package lists' Linux true debs apt-update-fails
+check 'succeeds' test "$status" -eq 0
+check 'installs the cached files' contains "$FIX/calls" \
+  "apt-get install -y --no-install-recommends $FIX/home/apt-e2e/ffmpeg_7.0_amd64.deb"
+check '... under a hard limit' contains "$FIX/calls" "sudo timeout -k 10 300 apt-get install -y --no-install-recommends $FIX/home/apt-e2e/"
+check 'reads no package lists' lacks "$FIX/calls" 'apt-get update'
+check 'saves nothing' test ! -s "$FIX/output"
+
+ffmpeg_scenario 'Linux, cached packages apt refuses (an image newer than them): the package lists as before' Linux true debs apt-files-refused
+check 'succeeds' test "$status" -eq 0
+check 'tried the files first' contains "$FIX/calls" "apt-get install -y --no-install-recommends $FIX/home/apt-e2e/ffmpeg_7.0_amd64.deb"
+check 'then updated the lists' test "$(grep -c '^apt-get update' "$FIX/calls")" -eq 1
+check '... and installed by name' contains "$FIX/calls" \
+  'apt-get install -y --no-install-recommends ffmpeg pulseaudio pulseaudio-utils'
 
 ffmpeg_scenario 'Linux, apt that keeps failing: nothing saved' Linux '' apt-fails
 check 'tried three times' test "$(grep -c '^apt-get update' "$FIX/calls")" -eq 3

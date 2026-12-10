@@ -5,14 +5,38 @@
 # Each test has TestSeconds: a hung one fails here, named, with the log kept. The job's
 # own time limit cancels the run instead, and auto-release takes a cancelled run on main
 # for one cancelled by hand: nothing was released and no one was told.
+#
+# Side by side, as many at a time as the machine has cores: each test works in a folder of
+# its own (mktemp), and one after another they took about 2 minutes on CI, which decided how
+# soon main's run after a merge tested in its pull request ended. Each test's output is
+# printed whole, in name order, once all have ended.
 set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 TestSeconds=120
+slots=$(nproc 2> /dev/null || echo 4)
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+tests=(*.test.sh)
+
+running=0
+for test in "${tests[@]}"; do
+  {
+    timeout "$TestSeconds" bash "$test" < /dev/null > "$out/$test.log" 2>&1
+    echo $? > "$out/$test.status"
+  } &
+  running=$((running + 1))
+  if [ "$running" -ge "$slots" ]; then
+    wait -n
+    running=$((running - 1))
+  fi
+done
+wait
+
 failed=()
-for test in *.test.sh; do
+for test in "${tests[@]}"; do
   echo "== $test"
-  timeout "$TestSeconds" bash "$test" < /dev/null
-  status=$?
+  cat "$out/$test.log"
+  status=$(cat "$out/$test.status" 2> /dev/null || echo 1)
   [ "$status" -eq 124 ] && echo "$test did not end within $TestSeconds s"
   [ "$status" -eq 0 ] || failed+=("$test")
 done

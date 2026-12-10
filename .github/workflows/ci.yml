@@ -62,8 +62,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
-          # A run older than this tested Firefox, Node and the runner image as they were then.
-          MAX_AGE_HOURS: '6'
+          # A run older than this tested Firefox, Node and the runner image as they were then. A
+          # day: update pull requests are merged hours after their run (9 to 20 h in 2026-12),
+          # and a new Firefox or runner image gets full runs of its own (firefox-stable.yml,
+          # runner-images.yml); at 6 h, 3 of 23 pushes ran every e2e job again for that alone.
+          MAX_AGE_HOURS: '24'
         run: |
           set -uo pipefail
           # skip=yes only when every look below succeeded and proved it; any other end: no.
@@ -146,7 +149,9 @@ jobs:
       - name: Workflow script tests
         # tests/workflows: the run: scripts that decide something (merge, comment, open an
         # issue), each run as GitHub runs it against a stubbed gh. Needs bash, jq, git,
-        # node and python3, which the runner has; about 20 seconds.
+        # node and python3, which the runner has. Side by side (run.sh): about a minute, most
+        # of it update-prs-decide.test.sh; one after another they took 2 minutes, which set
+        # how soon main's run after a merge tested in its pull request ended.
         run: bash tests/workflows/run.sh
 
   # Everything but the e2e suites, which run in the `e2e` jobs beside it. About 4 minutes.
@@ -273,7 +278,8 @@ jobs:
   # group a job of its own, all side by side. One after another, a platform's suites took
   # 30 minutes on Linux and 45 on Windows (CI run 37347420774); a job a suite, 17 (run
   # 37382065299: each Windows suite about 15 minutes, the setup about 2). The groups are
-  # of about the same running time (E2E_SHARD, tests/e2e/shardSpecs.mjs): three a suite,
+  # of about the same running time on the job's system (E2E_SHARD, tests/e2e/shardSpecs.mjs,
+  # specWeights.json for Windows, specWeights.linux.json for Linux): three a suite,
   # four for the extension suite on Windows (the longest there, with mpv's specs), so that
   # each job runs about 5 to 7 minutes of tests. A run is 17 jobs at once, of the account's
   # 20: more groups would mostly queue. Each job builds the extension itself, in seconds,

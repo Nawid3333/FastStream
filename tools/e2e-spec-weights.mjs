@@ -1,6 +1,7 @@
 // @ts-check
-// Writes tests/e2e/specWeights.json from a CI run: each spec file's time on the Windows runner (shardSpecs.mjs).
-// Usage: node tools/e2e-spec-weights.mjs <CI run id>
+// Writes tests/e2e/specWeights.json from a CI run: each spec file's time on the Windows runner (shardSpecs.mjs);
+// with --os linux, tests/e2e/specWeights.linux.json from the Linux jobs.
+// Usage: node tools/e2e-spec-weights.mjs <CI run id> [--os linux]
 // A spec file's time runs from the line before its "PASSED in firefox"; a weight moves halfway to the run's time.
 
 import {execFileSync} from 'node:child_process';
@@ -9,7 +10,11 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const WEIGHTS_FILE = path.join(root, 'tests/e2e/specWeights.json');
+/** The weights file and the jobs it is timed from, per runner system. */
+const SYSTEMS = {
+  windows: {file: path.join(root, 'tests/e2e/specWeights.json'), jobs: /^e2e \(Windows, (playback|extension)\b/},
+  linux: {file: path.join(root, 'tests/e2e/specWeights.linux.json'), jobs: /^e2e \(Linux, (playback|extension)\b/},
+};
 const SUITES = ['specs', 'ext-specs', 'classic-specs'];
 
 /**
@@ -57,18 +62,23 @@ export function mergeWeights(old, fresh, existing) {
       .sort(([a], [b]) => a.localeCompare(b)));
 }
 
-/** @param {string} runId */
-function main(runId) {
-  if (!/^\d+$/.test(runId ?? '')) {
-    console.error('usage: node tools/e2e-spec-weights.mjs <CI run id>');
+/**
+ * @param {string} runId
+ * @param {string} [system] - 'windows' or 'linux'.
+ */
+function main(runId, system = 'windows') {
+  const target = SYSTEMS[/** @type {keyof typeof SYSTEMS} */ (system)];
+  if (!/^\d+$/.test(runId ?? '') || !target) {
+    console.error('usage: node tools/e2e-spec-weights.mjs <CI run id> [--os linux]');
     return 1;
   }
+  const WEIGHTS_FILE = target.file;
   /** @type {(...args: string[]) => string} */
   const gh = (...args) => execFileSync('gh', args, {encoding: 'utf8', maxBuffer: 256 * 1024 * 1024});
   const jobs = /** @type {{name: string, databaseId: number}[]} */ (JSON.parse(gh('run', 'view', runId, '--json', 'jobs')).jobs)
-      .filter((job) => /^e2e \(Windows, (playback|extension)\b/.test(job.name));
+      .filter((job) => target.jobs.test(job.name));
   if (jobs.length === 0) {
-    console.error(`Run ${runId} has no Windows playback or extension e2e job.`);
+    console.error(`Run ${runId} has no ${system} playback or extension e2e job.`);
     return 1;
   }
   const fresh = Object.assign({}, ...jobs.map((job) => timesFromLog(gh('run', 'view', '--job', String(job.databaseId), '--log'))));
@@ -76,12 +86,13 @@ function main(runId) {
     fs.readdirSync(path.join(root, 'tests/e2e', suite), {recursive: true})
         .map((file) => `${suite}/${String(file).replaceAll('\\', '/')}`)
         .filter((file) => file.endsWith('.e2e.mjs'))));
-  const old = JSON.parse(fs.readFileSync(WEIGHTS_FILE, 'utf8'));
+  const old = fs.existsSync(WEIGHTS_FILE) ? JSON.parse(fs.readFileSync(WEIGHTS_FILE, 'utf8')) : {};
   fs.writeFileSync(WEIGHTS_FILE, JSON.stringify(mergeWeights(old, fresh, existing), null, 2) + '\n');
   console.log(`${Object.keys(fresh).length} spec file(s) timed in run ${runId}, from ${jobs.length} job(s); ${path.relative(root, WEIGHTS_FILE)} written.`);
   return 0;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exitCode = main(process.argv[2]);
+  const os = process.argv.indexOf('--os');
+  process.exitCode = main(process.argv[2], os > 0 ? process.argv[os + 1] : undefined);
 }
