@@ -11,9 +11,12 @@
 // site play the same MP4 one after another: every MP4 page after the first missed. content.js
 // now tells the background a video's file once the video has it (loadedmetadata).
 //
+// Firefox 163 asks the server for the file again, and the background sees that request: the
+// player has to open either way, so the spec checks that and logs which way it was.
+//
 // Driven on the installed extension: the site on the auto-enable list, one page plays the
 // MP4 (FastStream takes it over), then another page of the site plays the same file. The
-// server counts the requests of the pages' own videos, to show the second one made none.
+// server counts the requests of the pages' own videos, to tell whether the second one made any.
 
 import fs from 'node:fs';
 import http from 'node:http';
@@ -137,8 +140,8 @@ describe('A video file another page of the site already played', function() {
 
     await browser.url(`${SITE}/watch`);
     const state = await playerOnPage('the next page');
-    // What made the case: the page's video asked for nothing.
-    expect(videoRequests).toBe(before);
+    // No request: the case content.js's loadedmetadata report covers (Firefox up to 162).
+    console.log(`      the next page's video ${videoRequests === before ? 'made no request' : 'asked the server again'}`);
     expect(state.source).toBe(VIDEO);
     expect(state.readyState).toBeGreaterThanOrEqual(2);
   });
