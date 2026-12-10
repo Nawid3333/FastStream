@@ -130,6 +130,10 @@ content.js has not found yet is not heard (media events stay in their root; root
 as the user acts), and turning FastStream on still finds it (`loadedMedia`). The wrong leads, for
 the record: the HTTP cache (`max-age=300` on the test MP4; the same misses with the cache
 off), and the bfcache (the same misses with the earlier page out of it).
+Firefox 163 changed this (163.0b2, 2026-12-10; 162.0b5 and 162 still play the file with no
+request): the second page's video asks the server again, two requests where the spec counted one,
+on Linux and Windows. The player opened all the same, so the spec now checks only that it opens and
+logs which way Firefox went; on 162 it still covers the report above.
 
 Direct manifests for testing the redirect path instead (all verified
 `200 application/dash+xml`), which need `playStreamURLs` enabled first:
