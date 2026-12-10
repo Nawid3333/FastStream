@@ -78,7 +78,7 @@ describe('InterfaceController.reset', () => {
 
 describe('InterfaceController.updateDownloadStatus', () => {
   it('says all is buffered again after a pause, not "paused" for good', () => {
-    const manager = {paused: false, getSpeed: () => 0, runningCount: () => 0};
+    const manager = {paused: false, getSpeed: () => 0, runningCount: () => 0, downloaded: () => 0};
     const status = vi.fn();
     const self = withMethods(InterfaceController, ['updateDownloadStatus'], {
       client: {downloadManager: manager},
@@ -91,6 +91,22 @@ describe('InterfaceController.updateDownloadStatus', () => {
     manager.paused = false;
     self.updateDownloadStatus();
     expect(status.mock.calls.at(-1)[1]).toBe('player_fragment_allbuffered');
+  });
+
+  it('shows what the video\'s downloads brought, while it downloads and once all is buffered', () => {
+    const manager = {paused: false, getSpeed: () => 1.2e6, runningCount: () => 3, downloaded: () => 1.24e9};
+    const counts = {loaded: 5, total: 10, failed: 0};
+    const status = vi.fn();
+    const self = withMethods(InterfaceController, ['updateDownloadStatus'], {
+      client: {downloadManager: manager},
+      progressBar: {getFragmentCounts: () => counts},
+      setStatusMessage: status, shownDownloadComplete: false, lastSpeed: 0,
+    });
+    self.updateDownloadStatus();
+    expect(status.mock.calls.at(-1)[1]).toMatch(/^3C ↓9\.6 Mbit\/s 50% · 1[.,]2\s?GB$/);
+    counts.loaded = 10;
+    self.updateDownloadStatus();
+    expect(status.mock.calls.at(-1)[1]).toMatch(/^player_fragment_allbuffered · 1[.,]2\s?GB$/);
   });
 
   it('names the key that resumes a pause: the playback requests wait too, and the video stops', () => {

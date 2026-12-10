@@ -14,7 +14,7 @@ describe('StandardDownloader', () => {
     vi.stubGlobal('fetch', fetchMock);
     try {
       for (const priority of [1000, 0]) {
-        const downloader = new StandardDownloader({onDownloaderFinished: vi.fn()});
+        const downloader = new StandardDownloader({onDownloaderFinished: vi.fn(), countDownloaded: vi.fn()});
         downloader.run({
           priority,
           config: {},
@@ -27,7 +27,7 @@ describe('StandardDownloader', () => {
       expect(fetchMock.mock.calls.map(([, init]) => init.priority)).toEqual(['high', 'auto']);
 
       // While its player leaves the network to a watched one, the rest goes 'low'.
-      const yielding = new StandardDownloader({onDownloaderFinished: vi.fn(), yielding: true});
+      const yielding = new StandardDownloader({onDownloaderFinished: vi.fn(), countDownloaded: vi.fn(), yielding: true});
       yielding.run({
         priority: 0,
         config: {},
@@ -47,7 +47,7 @@ describe('StandardDownloader', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
     try {
       const configs = [{}, {timeout: 20000}, {timeout: 10000, firstByteTimeout: 10000}].map((config) => {
-        const downloader = new StandardDownloader({onDownloaderFinished: vi.fn()});
+        const downloader = new StandardDownloader({onDownloaderFinished: vi.fn(), countDownloaded: vi.fn()});
         let loaded;
         downloader.run({priority: 0, config, onAbort: vi.fn(), getRequest: () => ({then: (go) => {
           go({url: 'https://example.com/a.ts', responseType: 'arraybuffer', headers: {}});
@@ -64,7 +64,7 @@ describe('StandardDownloader', () => {
   });
 
   it('is free again after a download whose entry failed to take the response', async () => {
-    const manager = {onDownloaderFinished: vi.fn()};
+    const manager = {onDownloaderFinished: vi.fn(), countDownloaded: vi.fn()};
     const downloader = new StandardDownloader(manager);
     // Mid-download, as run() leaves it.
     downloader.loader = {destroy: () => {}};
@@ -97,7 +97,7 @@ describe('StandardDownloader', () => {
     }
 
     it('leaves the download the downloader has moved on to alone', async () => {
-      const downloader = new StandardDownloader({onDownloaderFinished: vi.fn()});
+      const downloader = new StandardDownloader({onDownloaderFinished: vi.fn(), countDownloaded: vi.fn()});
       const aborted = pendingEntry();
       downloader.run(aborted);
       downloader.abort();
@@ -113,7 +113,7 @@ describe('StandardDownloader', () => {
 
     it('is not an error when the downloader has nothing else', async () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const downloader = new StandardDownloader({onDownloaderFinished: vi.fn()});
+      const downloader = new StandardDownloader({onDownloaderFinished: vi.fn(), countDownloaded: vi.fn()});
       const aborted = pendingEntry();
       downloader.run(aborted);
       downloader.abort();
@@ -134,7 +134,7 @@ describe('StandardDownloader', () => {
   // too, which then stayed "downloading" for good.
   describe('an abort while the entry delivers', () => {
     it('leaves the download the downloader has moved on to alone', async () => {
-      const manager = {onDownloaderFinished: vi.fn()};
+      const manager = {onDownloaderFinished: vi.fn(), countDownloaded: vi.fn()};
       const downloader = new StandardDownloader(manager);
       let finishDelivery;
       const delivering = {

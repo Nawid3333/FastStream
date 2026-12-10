@@ -59,6 +59,8 @@ export class DownloadManager {
     this.waitHold = false;
     this.waiting = false;
     this.receivedDone = 0;
+    // This video's downloads let go of, however they ended (downloaded()).
+    this.downloadedDone = 0;
     // Players on one host share Firefox's connections to it (PlayerTurns.leavesRoom).
     this.lastHost = '';
     /** @type {number[]} */
@@ -593,6 +595,27 @@ export class DownloadManager {
   }
 
   /**
+   * What this video's downloads brought over the network, those that failed or were cut off too: the download
+   * line's amount. A retry that starts its download over (FetchLoader) loses the first try's bytes.
+   * @return {number}
+   */
+  downloaded() {
+    let bytes = this.downloadedDone;
+    for (const downloader of [...(this.downloaders || []), ...this.retiring]) {
+      if (downloader.entry) bytes += downloader.loader?.stats?.loaded || 0;
+    }
+    return bytes;
+  }
+
+  /**
+   * A downloader let go of its download (done, failed, stopped or handed back): what it brought stays counted.
+   * @param {number} bytes
+   */
+  countDownloaded(bytes) {
+    this.downloadedDone += bytes;
+  }
+
+  /**
    * Not one playback waits for, nor one being delivered. A running one goes however far it is in.
    * @param {DownloadRequest} details
    * @return {boolean}
@@ -950,6 +973,8 @@ export class DownloadManager {
     this.keepStorageNext = false;
     this.lastHost = '';
     if (!keep) {
+      // A new video: its amount starts from nothing (the downloads stopped above counted themselves in).
+      this.downloadedDone = 0;
       await this.clearStorage();
     }
     if (this.resetting !== resetting) return;

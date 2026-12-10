@@ -1470,6 +1470,17 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
   (`DownloadManager.runningCount`), not the downloaders there (upstream's): those are what the
   speed comes from - two while `PlayheadFirst` holds them, none while the player yields or has
   everything.
+- **The download line shows what the video downloaded (2026-12-10, #945):** "3C ↓9.6 Mbit/s 50% · 1.2 GB",
+  and "100% Buffered · 1.4 GB" at the end (`withDownloaded`), from 1 MB on, in the settings' units
+  (`StringUtils.formatSize`). `DownloadManager.downloaded()` counts every download a downloader lets go of,
+  however it ended (`StandardDownloader.countReceived`, in `cleanup` and `retire`), plus the running ones and
+  those a slow-down cut while they deliver (`retiring`). `received()` (PlayerPeers' speed, completed downloads
+  only) is unchanged. A new video starts from 0; a reset that keeps the downloads (`recoverPlayer`'s
+  `keepStorageOnce`, the save's `resetOverride`) keeps the amount. Measured with a headless e2e run (Firefox 162,
+  an HLS stream of 30 segments): the line said 14 MB, the server sent 14.27 MB, no segment twice. Not counted: the
+  first try of a download a retry starts over (FetchLoader sets `loaded` back to 0), requests outside the
+  downloaders (subtitles; Firefox's own player in direct mode, where the line shows nothing), headers and TLS or
+  VPN overhead. It is FastStream's share only, not the page's nor Firefox VPN's total.
 - **`recoverPlayer`.** An error after the source had shown something (a fatal hls.js error, the
   `<video>` element's `MediaError`, `MP4Player`'s stall watchdog) ended it for good, and only a
   tab reload - which downloaded everything again - played it again. Seeks were the usual

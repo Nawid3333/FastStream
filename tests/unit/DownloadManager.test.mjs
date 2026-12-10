@@ -866,7 +866,7 @@ describe('DownloadManager', () => {
     });
 
     it('does not read the last download\'s error as the next one\'s', () => {
-      const downloader = new StandardDownloader({onDownloaderFinished: vi.fn()});
+      const downloader = new StandardDownloader({onDownloaderFinished: vi.fn(), countDownloaded: vi.fn()});
       downloader.stats = {error: {code: 429, text: ''}};
       downloader.run({getRequest: () => new Promise(() => {})});
       expect(downloader.stats).toBe(null);
