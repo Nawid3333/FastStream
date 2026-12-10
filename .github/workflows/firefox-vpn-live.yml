@@ -75,7 +75,9 @@ jobs:
             echo '::error::The firefox-vpn environment has no FIREFOX_VPN_ACCOUNT secret.'
             exit 1
           fi
-          dir=$(mktemp -d "$RUNNER_TEMP/vpn-signin.XXXXXX")
+          # Where wdio.vpn.conf.mjs reads it; a folder already there fails the step.
+          dir=$(node --input-type=module -e 'import {SIGNIN_DIR} from "./tests/e2e/vpnSignIn.mjs"; console.log(SIGNIN_DIR)')
+          mkdir -m 700 "$dir"
           trap 'rm -rf "$dir"' EXIT
           printf '%s' "$ACCOUNT" | base64 -d > "$dir/signedInUser.json"
           unset ACCOUNT
@@ -84,7 +86,7 @@ jobs:
               v && typeof v === "object" && Object.values(v).forEach(mask);
             mask(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")));
           ' "$dir/signedInUser.json"
-          FIREFOX_VPN_SIGNIN="$dir/signedInUser.json" pnpm run test:vpn
+          pnpm run test:vpn
 
   report:
     needs: check

@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# firefox-vpn-live.yml: the test step gets the account's sign-in as a file, masks every value in
-# it, and removes it afterwards, also when the test fails; with no secret it runs nothing. The
+# firefox-vpn-live.yml: the test step puts the account's sign-in where wdio.vpn.conf.mjs reads
+# it (vpnSignIn.mjs, in the temp folder), masks every value in it, and removes it afterwards,
+# also when the test fails; with no secret, or a folder already there, it runs nothing. The
 # report step closes, comments on or opens the one failure issue. A stub pnpm stands in for the
 # e2e run, a stub gh for GitHub.
 source "$(dirname "$0")/lib.sh"
+root=$(cd "$(dirname "$0")/../.." && pwd)
 
 here=$(mktemp -d)
 trap 'rm -rf "$here"' EXIT
@@ -13,11 +15,11 @@ step_script firefox-vpn-live.yml 'Real Firefox VPN' > "$vpn_step" || exit 1
 step_script firefox-vpn-live.yml 'Open or close the failure issue' > "$report_step" || exit 1
 
 mkdir -p "$here/bin" "$here/tmp"
-# pnpm: records its arguments and a copy of the sign-in file it was given; exits $PNPM_EXIT.
+# pnpm: records its arguments and a copy of the sign-in it finds; exits $PNPM_EXIT.
 cat > "$here/bin/pnpm" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >> "$LOG"
-[ -f "$FIREFOX_VPN_SIGNIN" ] && cp "$FIREFOX_VPN_SIGNIN" "$SEEN"
+[ -f "$SIGNIN_FILE" ] && cp "$SIGNIN_FILE" "$SEEN"
 exit "${PNPM_EXIT:-0}"
 EOF
 # gh: the open issues from $FIX through the real jq; close, comment and create logged to $LOG.
@@ -36,7 +38,14 @@ case "$1 $2" in
 esac
 EOF
 chmod +x "$here/bin/pnpm" "$here/bin/gh"
-export PATH="$here/bin:$PATH" LOG="$here/log" SEEN="$here/seen.json" RUNNER_TEMP="$here/tmp"
+export PATH="$here/bin:$PATH" LOG="$here/log" SEEN="$here/seen.json" TMPDIR="$here/tmp"
+SIGNIN_FILE=$(cd "$root" && node --input-type=module -e 'import {SIGNIN_FILE} from "./tests/e2e/vpnSignIn.mjs"; console.log(SIGNIN_FILE)')
+export SIGNIN_FILE
+# As GitHub runs a step: in the checkout.
+run_step() {
+  (cd "$root" && bash -e "$1")
+}
+check 'the sign-in goes into the temp folder' [ "$SIGNIN_FILE" = "$TMPDIR/faststream-vpn-account/signedInUser.json" ]
 
 signin='{"version":1,"accountData":{"email":"someone@example.test","sessionToken":"0123456789abcdef","uid":"u0123456789","verified":true,"oauthTokens":{"vpn":{"token":"tok-0123456789"}}}}'
 account=$(printf '%s' "$signin" | base64 -w0)
@@ -52,13 +61,22 @@ check 'hands the test the sign-in as it was' [ "$(cat "$SEEN")" = "$signin" ]
 check 'masks the session token' contains "$here/out" '::add-mask::0123456789abcdef'
 check 'masks the e-mail address' contains "$here/out" '::add-mask::someone@example.test'
 check 'masks a nested token' contains "$here/out" '::add-mask::tok-0123456789'
-check 'leaves no sign-in behind' [ -z "$(ls -A "$RUNNER_TEMP")" ]
+check 'leaves no sign-in behind' [ -z "$(ls -A "$TMPDIR")" ]
 
 : > "$LOG"
 ACCOUNT=$account PNPM_EXIT=1 run_step "$vpn_step" > "$here/out" 2>&1
 status=$?
 check 'fails when the test fails' [ "$status" -ne 0 ]
-check 'leaves no sign-in behind after a failure' [ -z "$(ls -A "$RUNNER_TEMP")" ]
+check 'leaves no sign-in behind after a failure' [ -z "$(ls -A "$TMPDIR")" ]
+
+: > "$LOG"
+mkdir "$TMPDIR/faststream-vpn-account"
+ACCOUNT=$account run_step "$vpn_step" > "$here/out" 2>&1
+status=$?
+check 'fails when the sign-in folder is already there' [ "$status" -ne 0 ]
+check '... runs no test then' [ ! -s "$LOG" ]
+check '... and leaves that folder alone' [ -d "$TMPDIR/faststream-vpn-account" ]
+rmdir "$TMPDIR/faststream-vpn-account"
 
 : > "$LOG"
 ACCOUNT='' run_step "$vpn_step" > "$here/out" 2>&1

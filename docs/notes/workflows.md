@@ -1074,8 +1074,10 @@ cannot show (docs/notes/player.md, "Firefox VPN").
   its first kilobyte only) and api.ipify.org: a few MB a run of the account's monthly data.
 - **The sign-in:** the account's `signedInUser.json`, base64, is the `FIREFOX_VPN_ACCOUNT`
   secret of the `firefox-vpn` environment (main only, `deployment: false`), so never on pull
-  requests. Only the test step reads it, into a folder it removes; every value in it is masked,
-  and no logs are uploaded. The VPN needs no more of a profile than that file and
+  requests. Only the test step reads it, into a folder it makes and removes, at a fixed place
+  in the temp folder (`tests/e2e/vpnSignIn.mjs`; a path from a variable is CodeQL's
+  js/path-injection, 2026-12-10); a folder already there fails the step. Every value in it is
+  masked, and no logs are uploaded. The VPN needs no more of a profile than that file and
   `browser.ipProtection.enabled` (measured: a copy of that file alone signs in and connects);
   `wdio.vpn.conf.mjs` copies it into a temporary profile folder, which it removes, and gives
   Firefox the folder's path: a zip in the capabilities would be printed with a failed session
