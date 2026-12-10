@@ -19,7 +19,7 @@ const MAX_KNOWN = 300;
 
 /**
  * @typedef {{variants: Array<{url: string, bandwidth: number, height: number}>, renditions: boolean,
- *   media: Array<string>}} MasterInfo
+ *   media: Array<string>, audioAndSubtitles: Set<string>}} MasterInfo
  */
 
 /** Each detected stream's length, read from its manifest or its file's start, with the page's request headers. */
@@ -102,7 +102,15 @@ export class StreamLengths {
         // No URL: left out.
       }
     }
-    this.masters.set(master, {variants, renditions: parsed.renditions, media});
+    const audioAndSubtitles = new Set();
+    for (const uri of parsed.audioAndSubtitles) {
+      try {
+        audioAndSubtitles.add(new URL(uri, base).href);
+      } catch (e) {
+        // No URL: left out.
+      }
+    }
+    this.masters.set(master, {variants, renditions: parsed.renditions, media, audioAndSubtitles});
     for (const url of [...variants.map((variant) => variant.url), ...media]) {
       this.masterOf.set(url, master);
     }
@@ -187,7 +195,7 @@ export class StreamLengths {
    */
   isRendition(url) {
     const master = this.masterOf.get(url);
-    return !!master && !!this.masters.get(master)?.media.includes(url);
+    return !!master && !!this.masters.get(master)?.audioAndSubtitles.has(url);
   }
 
   /**

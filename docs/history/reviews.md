@@ -1888,3 +1888,23 @@ Details and measurements: `docs/notes/storage.md`, "Players in many tabs".
   tick: **fixed**, the early check does nothing without a disk (a unit test fails without it). Rejected: "the
   queued downloads wait for a later queueNext" (`getFile` starts the queue itself), and a diff of main's newer
   commits read as reverts (the review was given a diff against a main that had moved on).
+
+## Reviews of picture-wrapped segments and the subtitles playlist taken for the video (2026-12-10)
+
+DeepSeek V4.1 Flash and the Claude API read the first version of the change (`docs/notes/player.md`, "Streams
+that hide what they are", and `StreamLengths.lengthsOf`). Both found the same three:
+- **The scan for the stream was quadratic.** Every sync byte walked its run to where it broke: a few MB of 0x47
+  bytes, or a chain of 8-byte boxes, held the player for minutes. **Fixed**: a run's break is kept per place in a
+  packet, so the segment is read once, and the box walk reads at most 2^20 box heads. A test of both shapes runs in
+  well under 2 s.
+- **A sync byte in the picture one packet before the stream (1 time in 256) started the cut 188 bytes early.**
+  **Fixed**: a transport stream starts at its PAT among its first 8 packets. Rejected as stated: "hls.js then fails"
+  (a packet of an unknown PID is skipped); the cut was still wrong.
+- **`TYPE=VIDEO` renditions were ranked as pieces** (another camera, a real video). **Fixed**: only `TYPE=AUDIO`
+  and `TYPE=SUBTITLES` are (`audioAndSubtitles`).
+
+The Claude API review also found a stream followed by fewer than 188 other bytes missed (**fixed**: whole packets
+are checked, a short tail is let be), and asked whether hls.js demuxes the bytes of `onProgress` rather than the cut
+ones (no: `progressive: false`, and `hidden-streams.e2e.mjs` plays the wrapped stream) and whether any other download
+of a segment skips the cut (none: the store, the save, the audio save and the seek preview all go through
+`HLSFragmentRequester` or read its stored copy). Each fix has a unit test that fails on the first version.

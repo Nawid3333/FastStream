@@ -104,6 +104,32 @@ describe('wrappedMediaStart', () => {
     expect(wrappedMediaStart(join(head, media))).toBe(head.length);
   });
 
+  it('starts at the stream\'s PAT when the picture ends with a sync byte one packet before it', () => {
+    // 1 picture in 256 has 0x47 there by chance: the run of sync bytes then starts 188 bytes early.
+    const head = jpeg(10000);
+    head[head.length - 188] = 0x47;
+    const media = ts();
+    expect(wrappedMediaStart(join(head, media))).toBe(head.length);
+  });
+
+  it('finds a stream followed by fewer than 188 other bytes', () => {
+    const head = jpeg(5000);
+    expect(wrappedMediaStart(join(head, ts(), noise(100)))).toBe(head.length);
+  });
+
+  it('reads a segment made to be slow once: long runs of sync bytes, a chain of tiny boxes', () => {
+    // Every sync byte walked its run to where it broke, every box head its chain: hours for a few MB.
+    const syncs = join(new Uint8Array(1000), new Uint8Array(2500000).fill(0x47), new Uint8Array(188),
+        new Uint8Array(500000).fill(0x47));
+    const tiny = new Uint8Array(8 * 60000);
+    for (let at = 0; at < tiny.length; at += 8) tiny.set([0, 0, 0, 8, 0x6D, 0x6F, 0x6F, 0x66], at);
+    const boxes = join(jpeg(2000), tiny, Uint8Array.of(0, 0, 0, 3));
+    const started = performance.now();
+    wrappedMediaStart(syncs);
+    expect(wrappedMediaStart(boxes)).toBe(0);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
   it('reads a view of a larger buffer from where the view starts', () => {
     const head = jpeg(3000);
     const segment = join(Uint8Array.of(0x47, 0x47, 0x47), head, ts());

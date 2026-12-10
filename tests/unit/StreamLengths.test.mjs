@@ -193,16 +193,19 @@ describe('StreamLengths', () => {
         body: '#EXTM3U\n' +
           '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",URI="/m/subs-en.m3u8"\n' +
           '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="English",URI="/m/audio-en.m3u8"\n' +
-          '#EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=1920x800,SUBTITLES="subs",AUDIO="aud"\n/m/video.m3u8\n',
+          '#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID="cam",NAME="Side",URI="/m/side.m3u8"\n' +
+          '#EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=1920x800,SUBTITLES="subs",AUDIO="aud",VIDEO="cam"\n/m/video.m3u8\n',
       },
       'https://cdn.example/m/video.m3u8': {body: '#EXTM3U\n#EXTINF:3600,\na.ts\n#EXT-X-ENDLIST\n'},
       'https://cdn.example/m/subs-en.m3u8': {body: '#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:99999.0,\n/c/1\n#EXT-X-ENDLIST\n'},
       'https://cdn.example/m/audio-en.m3u8': {body: '#EXTM3U\n#EXTINF:3600,\na.aac\n#EXT-X-ENDLIST\n'},
+      'https://cdn.example/m/side.m3u8': {body: '#EXTM3U\n#EXTINF:3600,\nb.ts\n#EXT-X-ENDLIST\n'},
     });
     const lengths = new StreamLengths({fetch});
-    const sources = ['main', 'video', 'subs-en', 'audio-en'].map((name) => ({url: `https://cdn.example/m/${name}.m3u8`, mode: HLS}));
+    const sources = ['main', 'video', 'subs-en', 'audio-en', 'side'].map((name) => ({url: `https://cdn.example/m/${name}.m3u8`, mode: HLS}));
     for (const source of sources) await lengths.probe(source);
-    expect(lengths.lengthsOf(sources)).toEqual([3600, 3600, PIECE_LENGTH, PIECE_LENGTH]);
+    // Another camera's playlist is a video.
+    expect(lengths.lengthsOf(sources)).toEqual([3600, 3600, PIECE_LENGTH, PIECE_LENGTH, 3600]);
     // Read alone, before any master named it, it has the length it says.
     const alone = new StreamLengths({fetch});
     await alone.probe(sources[2]);

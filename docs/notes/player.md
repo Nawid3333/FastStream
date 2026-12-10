@@ -1847,9 +1847,13 @@ hoster hides it three ways, all common among streaming hosters:
   `fragParsingError`. A segment's postProcessor (`HLSFragmentRequester.segmentProcessor`, also
   for a segment HLSLoader downloads itself) now cuts it, after decrypting, to where its media
   starts (`ContainerSniff.wrappedMediaStart`): only when its first bytes are none of what hls.js
-  reads (a TS packet within those 940 bytes, an fMP4 box, ID3, ADTS or MPEG audio, AC-3,
-  WebVTT), and only at a transport stream or chain of fMP4 boxes that runs to the segment's end,
-  so whatever came before it, a picture of any kind or other bytes. The stored copy is the cut
+  reads (a TS packet within those 940 bytes, an MP4 box, ID3, ADTS or MPEG audio, AC-3,
+  WebVTT), and only at a transport stream (whole packets; a tail under 188 bytes let be) or chain
+  of fMP4 boxes that runs to the segment's end, so whatever came before it, a picture of any kind
+  or other bytes. A transport stream starts at its PAT among its first 8 packets: a picture's
+  last bytes hold a sync byte one packet early 1 time in 256. One pass over the segment, however
+  many sync bytes it holds (a run's break is kept per place in a packet), and at most 2^20 box
+  heads read: crafted segments of a few MB took minutes before (the reviews). The stored copy is the cut
   one: the player, a save and the seek preview get the same media. Measured on that hoster's
   real segment: the stream found at byte 139,162 in 2.6 ms; 8 MB holding no media is scanned
   in 44 ms. `wrappedSegments.test.mjs`; `hidden-streams.e2e.mjs` serves JPEG-wrapped segments.
@@ -2105,8 +2109,8 @@ readyState 0 behind "This video is copy-protected (DRM)…", where Vimeo's own p
   of `#EXTINF:99999.0` (28 h). The page's player asked for it after the master and the variant,
   it outranked the hour of video as the longest stream, and FastStream's player played it:
   `fragParsingError` on the WebVTT bytes. A playlist a master read before names in an
-  `EXT-X-MEDIA` URI now ranks as `PIECE_LENGTH` (in the player's pick and mpv's alike); its own
-  read length is kept. Alone, before any master named it, it keeps the length it says.
+  `EXT-X-MEDIA` of `TYPE=AUDIO` or `SUBTITLES` now ranks as `PIECE_LENGTH` (in the player's pick
+  and mpv's alike); its own read length is kept. `TYPE=VIDEO` (another camera) stays a video. Alone, before any master named it, it keeps the length it says.
   `StreamLengths.test.mjs`.
 - **`TabHolder.requestHeaders`** - Kept per tab and not cleared by `reset()`: a request (a
   preload, 103 Early Hints) can be sent before its page named itself or before the reset on a
