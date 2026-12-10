@@ -1505,6 +1505,12 @@
     "player_vpn_allow_tooltip": {
         "message": "Bu sayfa, videosunu Firefox VPN üzerinden alıyor ama FastStream'in kendi istekleri bunun üzerinden geçmiyor ve site bunları reddedebilir. FastStream'in de Firefox VPN'i kullanmasına izin vermek için tıklayın; izni bir kez, açılacak olan FastStream izinler sayfasında verirsiniz."
     },
+    "player_vpn_stopped": {
+        "message": "Firefox VPN durdu: sayfayı yenileyin"
+    },
+    "player_vpn_stopped_tooltip": {
+        "message": "Firefox VPN artık FastStream'in isteklerini taşımıyor (örneğin aylık veri hakkı bittiği için) ve bu videonun bağlantısı yalnızca onun üzerinden çalışıyor. Sayfayı yeniden yüklemek için tıklayın: yeni sayfa yeni bir bağlantı alır."
+    },
     "perms_page_breakdown_perm9h": {
         "message": "Proxy (isteğe bağlı)"
     },

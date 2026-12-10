@@ -1505,6 +1505,12 @@
     "player_vpn_allow_tooltip": {
         "message": "Halaman ini mendapatkan videonya melalui Firefox VPN, tetapi permintaan FastStream sendiri tidak melewatinya, dan situs mungkin menolaknya. Klik untuk mengizinkan FastStream menggunakan Firefox VPN juga: Anda cukup mengizinkannya sekali, di halaman izin FastStream yang akan terbuka."
     },
+    "player_vpn_stopped": {
+        "message": "Firefox VPN berhenti: muat ulang halaman"
+    },
+    "player_vpn_stopped_tooltip": {
+        "message": "Firefox VPN tidak lagi meneruskan permintaan FastStream, misalnya karena kuota data bulanannya habis, dan tautan video ini hanya berfungsi melaluinya. Klik untuk memuat ulang halaman: halaman baru mendapatkan tautan baru."
+    },
     "perms_page_breakdown_perm9h": {
         "message": "Proxy (opsional)"
     },

@@ -306,6 +306,7 @@ export class InterfaceController {
    */
   failedToLoad(reason, onClick = null) {
     this.failed = true;
+    this.client.vpnPrompt?.checkStopped();
     // The picture does not play either.
     this.setStatusMessage(StatusTypes.AUDIO_UNPLAYABLE, null, 'warning');
     this.setStatusMessage('error', reason, 'error', 0, onClick);
@@ -406,6 +407,7 @@ export class InterfaceController {
     }
 
     if (failed > 0) {
+      this.client.vpnPrompt?.checkStopped();
       DOMElements.resetFailed.style.display = '';
       DOMElements.resetFailed.textContent = Localize.getMessage(failed === 1 ? 'player_fragment_failed_singular' : 'player_fragment_failed_plural', [failed]);
     } else {

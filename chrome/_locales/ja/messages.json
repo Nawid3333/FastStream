@@ -1505,6 +1505,12 @@
     "player_vpn_allow_tooltip": {
         "message": "このページは Firefox VPN 経由で動画を取得していますが、FastStream 自身のリクエストは VPN を通らないため、サイトに拒否されることがあります。クリックすると、FastStream が Firefox VPN も使用できるようになります（許可は 1 回のみで、この後で開く FastStream の権限ページで行います）。"
     },
+    "player_vpn_stopped": {
+        "message": "Firefox VPN が停止: ページを再読み込み"
+    },
+    "player_vpn_stopped_tooltip": {
+        "message": "Firefox VPN が FastStream のリクエストを中継しなくなりました（月間データ量を使い切った場合など）。この動画のリンクは VPN 経由でのみ機能します。クリックするとページを再読み込みし、新しいページが新しいリンクを取得します。"
+    },
     "perms_page_breakdown_perm9h": {
         "message": "プロキシ（任意）"
     },

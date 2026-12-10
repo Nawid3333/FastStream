@@ -1505,6 +1505,12 @@
     "player_vpn_allow_tooltip": {
         "message": "此页面通过 Firefox VPN 获取视频，但 FastStream 自己的请求不经过它，网站可能会拒绝这些请求。点击可让 FastStream 也使用 Firefox VPN：只需在打开的 FastStream 权限页面上允许一次即可。"
     },
+    "player_vpn_stopped": {
+        "message": "Firefox VPN 已停止：重新加载页面"
+    },
+    "player_vpn_stopped_tooltip": {
+        "message": "Firefox VPN 不再传输 FastStream 的请求（例如每月流量已用完），而此视频的链接只能通过它使用。点击可重新加载页面：新页面会获得新链接。"
+    },
     "perms_page_breakdown_perm9h": {
         "message": "代理（可选）"
     },

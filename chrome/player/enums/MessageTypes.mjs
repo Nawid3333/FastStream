@@ -67,6 +67,7 @@ export const MessageTypes = {
   HOLD_PAGE_MEDIA: 'HOLD_PAGE_MEDIA',
   VPN_STATUS: 'VPN_STATUS',
   VPN_OPEN_PERMISSION: 'VPN_OPEN_PERMISSION',
+  VPN_RELOAD_PAGE: 'VPN_RELOAD_PAGE',
   // A framed player has no chrome.tabs (EnvUtils.openExternalURL).
   OPEN_EXTERNAL_URL: 'OPEN_EXTERNAL_URL',
   // A framed page has no runtime.openOptionsPage either (EnvUtils.openOptionsPage).

@@ -1505,6 +1505,12 @@
     "player_vpn_allow_tooltip": {
         "message": "Ta strona otrzymuje swoje wideo przez Firefox VPN, ale żądania FastStream nie przechodzą przez niego, a witryna może je odrzucić. Kliknij, aby FastStream też mógł korzystać z Firefox VPN: zezwalaasz na to jednorazowo, na stronie uprawnień FastStream, która się otworzy."
     },
+    "player_vpn_stopped": {
+        "message": "Firefox VPN zatrzymany: odśwież stronę"
+    },
+    "player_vpn_stopped_tooltip": {
+        "message": "Firefox VPN nie przekazuje już żądań FastStream, na przykład dlatego, że wyczerpano miesięczny limit danych, a link tego wideo działa tylko przez niego. Kliknij, aby ponownie wczytać stronę: nowa strona otrzyma nowy link."
+    },
     "perms_page_breakdown_perm9h": {
         "message": "Proxy (opcjonalnie)"
     },

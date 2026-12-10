@@ -22,6 +22,12 @@ const PageLoadTypes = ['main_frame', 'sub_frame', 'script', 'stylesheet', 'image
  */
 const FrameLoadTypes = ['script', 'stylesheet', 'image', 'font', 'media'];
 
+/**
+ * A proxy's own refusal of a CONNECT (401, 403, 407: HttpProxyResponseToErrorCode, Firefox's nsHttp.cpp), the
+ * answers Firefox VPN takes for a token it must renew. Not 502/504: the proxy works, the site did not answer it.
+ */
+const RefusalErrors = ['NS_ERROR_PROXY_UNAUTHORIZED', 'NS_ERROR_PROXY_FORBIDDEN', 'NS_ERROR_PROXY_AUTHENTICATION_FAILED'];
+
 /** Per tab: a page with more frames or streams than this is not one a person watches. */
 const MaxSourceFrames = 32;
 
@@ -77,6 +83,14 @@ export class VpnProxyMirror {
     this.sources = new Map();
     /** @type {Map<string, SeenProxy>} */
     this.proxies = new Map();
+    /**
+     * Tabs whose Firefox VPN refused FastStream's requests (noteAnswer), until the VPN or a new page comes: the
+     * hosts it carried there.
+     * @type {Map<number, Set<string>>}
+     */
+    this.refusedTabs = new Map();
+    /** Of those, the ones whose site then refused FastStream directly too: only a new page plays there. */
+    this.stoppedTabs = new Set();
     this.permitted = false;
     /** @type {Array<(details: Parameters<VpnProxyMirror['proxyFor']>[0]) => ReturnType<VpnProxyMirror['proxyFor']>>} */
     this.listeners = [];
@@ -158,6 +172,8 @@ export class VpnProxyMirror {
     }
     const hostKey = VpnProxyMirror.hostKey(details.incognito, host);
     const key = this.rememberProxy(details.proxyInfo);
+    // Firefox VPN carries the tab again: a paused VPN holds the page's requests, never sends the old token.
+    if (key && details.proxyInfo?.proxyAuthorizationHeader && details.tabId >= 0) this.clearRefused(details.tabId);
     if (details.tabId >= 0) this.noteFrameLoad(details, key);
     if (!key) {
       // The top frame's: a frame of a site left out of the VPN loads its parts directly.
@@ -172,8 +188,11 @@ export class VpnProxyMirror {
     }
     // Only Firefox VPN's (a token): a network-settings or PAC proxy applies to FastStream's requests by itself, per host.
     if (details.tabId >= 0 && (details.frameId ?? 0) === 0) {
-      if (details.proxyInfo?.proxyAuthorizationHeader) this.tabs.set(details.tabId, key);
-      else this.tabs.delete(details.tabId);
+      if (details.proxyInfo?.proxyAuthorizationHeader) {
+        this.tabs.set(details.tabId, key);
+      } else {
+        this.tabs.delete(details.tabId);
+      }
     }
     const entry = this.hosts.get(hostKey);
     if (entry) {
@@ -200,6 +219,7 @@ export class VpnProxyMirror {
   noteFrameLoad(details, key) {
     if (details.type === 'main_frame') {
       this.sources.delete(details.tabId);
+      this.clearRefused(details.tabId);
       return;
     }
     const ways = this.sources.get(details.tabId)?.ways;
@@ -317,6 +337,7 @@ export class VpnProxyMirror {
   forgetTab(tabId) {
     this.tabs.delete(tabId);
     this.sources.delete(tabId);
+    this.clearRefused(tabId);
     let changed = false;
     for (const [hostKey, entry] of this.hosts) {
       if (entry.tabId === tabId) {
@@ -340,11 +361,77 @@ export class VpnProxyMirror {
     return key ? this.proxies.get(key) || null : null;
   }
 
+  /** @param {number} tabId */
+  clearRefused(tabId) {
+    this.refusedTabs.delete(tabId);
+    this.stoppedTabs.delete(tabId);
+  }
+
+  /**
+   * A proxy that refuses FastStream's own request is gone (Firefox VPN paused at its data limit, or its token
+   * ended): FastStream's requests follow the page again, which Firefox then sends direct. A site that then refuses
+   * them too ties its stream to the VPN's address, which works again only from a new page: its tab is marked.
+   * @param {{url?: string, tabId?: number, statusCode?: number, error?: string, originUrl?: string,
+   *   documentUrl?: string, proxyInfo?: ?ProxyInfo}} details - A response's, or a failed request's.
+   */
+  noteAnswer(details) {
+    if (!this.isOwnRequest(details)) return;
+    const tabId = details.tabId ?? -1;
+    const token = details.proxyInfo?.proxyAuthorizationHeader;
+    // Not through Firefox VPN: a refusal by a host it carried before.
+    if (!token) {
+      const status = details.statusCode ?? 0;
+      if (status >= 400 && status < 500 && this.refusedTabs.get(tabId)?.has(hostOf(details.url || ''))) {
+        this.stoppedTabs.add(tabId);
+      }
+      return;
+    }
+    if (details.statusCode !== 407 && !RefusalErrors.includes(details.error || '')) return;
+    const info = /** @type {ProxyInfo} */ (details.proxyInfo);
+    const key = VpnProxyMirror.keyOf({type: String(info.type), host: String(info.host), port: Number(info.port)});
+    // A request that left before the page's newer token arrived says nothing about the new one.
+    if (this.proxies.get(key)?.proxyAuthorizationHeader !== token) return;
+    this.proxies.delete(key);
+    /** @type {Map<number, Set<string>>} */
+    const refused = new Map();
+    const add = (/** @type {number} */ tab, /** @type {string} */ host = '') => {
+      if (tab < 0) return;
+      let hosts = refused.get(tab);
+      if (!hosts) refused.set(tab, hosts = new Set());
+      if (host) hosts.add(host);
+    };
+    // A page's tab only: a player in a tab of its own gets no new link by loading again.
+    if (this.tabs.has(tabId) || this.sources.has(tabId)) add(tabId, hostOf(details.url || ''));
+    for (const [tab, tabKey] of this.tabs) {
+      if (tabKey !== key) continue;
+      this.tabs.delete(tab);
+      add(tab);
+    }
+    for (const [tab, frames] of this.sources) {
+      for (const [frameId, way] of frames.ways) {
+        if (way !== key) continue;
+        frames.ways.set(frameId, '');
+        add(tab);
+        for (const [host, frame] of frames.hosts) if (frame === frameId) add(tab, host);
+      }
+    }
+    for (const [hostKey, entry] of this.hosts) {
+      if (entry.key !== key) continue;
+      this.hosts.delete(hostKey);
+      add(entry.tabId, hostKey.slice(2));
+    }
+    for (const [tab, hosts] of refused) {
+      const known = this.refusedTabs.get(tab);
+      this.refusedTabs.set(tab, known ? new Set([...known, ...hosts]) : hosts);
+    }
+    this.updateListener();
+  }
+
   /**
    * @param {string} url
    * @param {boolean} [incognito]
    * @param {number} [tabId]
-   * @return {{proxied: boolean, copyable: boolean, permitted: boolean}}
+   * @return {{proxied: boolean, copyable: boolean, permitted: boolean, stopped: boolean}}
    */
   status(url, incognito, tabId) {
     const host = hostOf(url);
@@ -357,6 +444,7 @@ export class VpnProxyMirror {
       proxied: !!seen,
       copyable: !!seen && CopyableTypes.includes(seen.type),
       permitted: this.permitted,
+      stopped: tabId !== undefined && this.stoppedTabs.has(tabId),
     };
   }
 

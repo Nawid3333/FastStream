@@ -654,6 +654,7 @@ export const MessageSenders = {
   [MessageTypes.PING]: 'own',
   [MessageTypes.VPN_STATUS]: 'own',
   [MessageTypes.VPN_OPEN_PERMISSION]: 'own',
+  [MessageTypes.VPN_RELOAD_PAGE]: 'own',
   [MessageTypes.OPEN_OPTIONS_PAGE]: 'own',
   [MessageTypes.OPEN_EXTERNAL_URL]: 'own',
   [MessageTypes.LOAD_OPTIONS]: 'own',
@@ -718,6 +719,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       create.index = sender.tab.index + 1;
     }
     chrome.tabs.create(create).catch((e) => console.error('Opening the permissions page failed', e));
+    sendResponse(true);
+    return;
+  } else if (msg.type === MessageTypes.VPN_RELOAD_PAGE) {
+    // A stream tied to the stopped VPN's address works again only from a new page (VpnProxyMirror.noteAnswer).
+    if (sender.tab?.id !== undefined) {
+      chrome.tabs.reload(sender.tab.id, () => BackgroundUtils.checkMessageError('reload', true)); // closed meanwhile: no unhandled error
+    }
     sendResponse(true);
     return;
   } else if (msg.type === MessageTypes.OPEN_OPTIONS_PAGE) {
@@ -2775,7 +2783,7 @@ async function sendSourcesToMainFramePlayers(frame) {
  * @param {string} mode
  */
 async function onSourceRecieved(details, frame, mode) {
-  // Before any await: deleteHeaderCache, a second onHeadersReceived listener, runs at the first one.
+  // Before any await: requestAnswered, a second onHeadersReceived listener, runs at the first one.
   const customHeaders = details.customHeaders || frame.tab.requestHeaders.get(details.requestId);
 
   const url = details.url;
@@ -3423,7 +3431,7 @@ chrome.webRequest.onHeadersReceived.addListener(
 );
 
 // A manifest whose address and Content-Type name no type (text/plain at /pl/7?token=...): told by its first bytes.
-// Registered before deleteHeaderCache, which forgets the request's headers.
+// Registered before requestAnswered, which forgets the request's headers.
 const filterResponseData = /** @type {*} */ (chrome.webRequest).filterResponseData;
 if (typeof filterResponseData === 'function') {
   chrome.webRequest.onHeadersReceived.addListener(
@@ -3449,12 +3457,12 @@ if (typeof filterResponseData === 'function') {
   );
 }
 
-chrome.webRequest.onHeadersReceived.addListener(deleteHeaderCache, {
+chrome.webRequest.onHeadersReceived.addListener(requestAnswered, {
   urls: ['<all_urls>'],
 });
 
 
-chrome.webRequest.onErrorOccurred.addListener(deleteHeaderCache, {
+chrome.webRequest.onErrorOccurred.addListener(requestAnswered, {
   urls: ['<all_urls>'],
 });
 
@@ -3462,8 +3470,9 @@ chrome.webRequest.onErrorOccurred.addListener(deleteHeaderCache, {
  * @param {{tabId: number, frameId: number, requestId: string}} details
  * @return {undefined}
  */
-function deleteHeaderCache(details) {
+function requestAnswered(details) {
   Tabs.forgetRequestHeaders(details.tabId, details.requestId);
+  VpnMirror.noteAnswer(details);
 }
 
 ensureOptions();

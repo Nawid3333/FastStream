@@ -1815,7 +1815,7 @@ hoster hides it three ways, all common among streaming hosters:
   soon as the bytes tell (`ManifestSniffer.mjs`; at most 1 KB, 10 s for a trickle). HLS needs
   `#EXTM3U` and an `#EXT-X-` tag: an IPTV channel list or a Winamp `.m3u` starts with `#EXTM3U`
   too, and has none. DASH needs an `<MPD` root. The listener is registered before
-  `deleteHeaderCache`, so the request's headers are still there for the player. Firefox 160
+  `requestAnswered`, so the request's headers are still there for the player. Firefox 160
   shows no permission prompt for `webRequestBlocking` or `webRequestFilterResponse` (checked
   with `ExtensionData.formatPermissionStrings`; `nativeMessaging` as the control shows its
   line), so the update installs without asking.
@@ -1940,6 +1940,38 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   (undefined there, measured), so its "Play through Firefox VPN" button opens
   `perms.html#proxy`; once granted, the page closes itself and the background sends
   `VPN_ALLOWED` to the tabs, and the player loads the source again.
+- **When the VPN pauses** (#950, 2026-12-10; read and run in Firefox 162). At its monthly
+  limit `IPPProxyManager` gets no new token (`QUOTA_EXCEEDED`), goes `paused` and asks in a
+  dialog: "Continue without VPN" (pages go direct) or "Close all tabs". While paused, its
+  channel filter holds the pages' new requests (`IPPChannelFilter.suspend`): none leaves with
+  the old token. FastStream's requests keep the proxy and token they copied; whether Mozilla's
+  servers refuse that token at once is not measured (no account at its limit), it ends at the
+  latest when it expires. Refused, they were asked again about once a second while the video
+  played on from its buffer only. Now `noteAnswer` (onHeadersReceived and onErrorOccurred, on
+  FastStream's own request through a proxy with a token, the one it holds) drops that proxy,
+  its hosts and ways on the proxy's own refusal: a 407 answer, or a tunnel's 401, 403 or 407
+  (`NS_ERROR_PROXY_UNAUTHORIZED`, `_FORBIDDEN`, `_AUTHENTICATION_FAILED`: Firefox's
+  `HttpProxyResponseToErrorCode`; Mozilla's proxies answer a refused token with 401,
+  `IPPProxyManager`). Not 502 or 504: the VPN works, the site did not answer it (the
+  subagent's review; the first version took every `NS_ERROR_PROXY_*`). A tunnel's 407 reaches
+  webRequest as the answer's status (Firefox reads it for a proxy sign-in). The next requests
+  go direct: a stream not tied to the VPN's address plays on. One that is answers a direct
+  request from a host the VPN carried for that page with a 4xx, which marks the tab `stopped`
+  (another host's 404, a subtitle's, does not; a player in a tab of its own is never marked:
+  loading it again gets no new link). On a failed load or failed fragments
+  (`VpnPrompt.checkStopped`, at most every 5 s, one asked sooner runs when the wait is over)
+  the player's VPN button then reads "Firefox VPN stopped: reload page" and reloads the tab
+  (`VPN_RELOAD_PAGE`): only a new page gets a link for the new address. Refusals while the
+  dialog is open alone showed that button on a stream that played on, hence the direct
+  refusal. The mark goes with the VPN's next token on any of the tab's requests, its next
+  page, or the tab. Without the permission nothing changes: FastStream's requests never went
+  through the VPN. `classic-specs/firefox-vpn-paused.e2e.mjs` runs Firefox's own VPN code with
+  a test sign-in (`IPProtectionActivator.setAuthProvider`) and a server list naming a local
+  server (`browser.ipProtection.override.serverlist`, read at startup); its site's names reach
+  127.0.0.1 through `network.dns.localDomains` and are carried (the loopback rule reads the
+  host name). One test has an https video host behind a refused tunnel (401), the other an
+  http one (407). Without `noteAnswer` both fail; without `NS_ERROR_PROXY_UNAUTHORIZED` the
+  https one does.
 - **Limits.** The mirror lives in the background's memory. An open player keeps the event
   page running (measured 2026-09-28), but a background that is terminated or crashes while a
   video plays starts with nothing, and the player's requests go direct until the page asks
