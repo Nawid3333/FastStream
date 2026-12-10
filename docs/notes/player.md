@@ -1839,6 +1839,21 @@ hoster hides it three ways, all common among streaming hosters:
   downloaded twice (230 extra 0.9 MB fetches in under two minutes). `refuses()` now reads the
   first bytes through a clone: a page starts with `<` after blanks and a byte order mark, and a
   refusal in words or JSON has only text bytes in its first 16; media has control bytes there.
+- **The segments are pictures with the stream after them** (the same hoster chain, 2026-12-10).
+  Each segment is named `.jpg`, sent as `image/jpeg`, and is a whole JPEG (139,162 bytes, `FFD8`
+  to `FFD9`, Exif) followed by the transport stream, whose packets run from there to the file's
+  end. The site's player cut the picture off; hls.js looks for the first packet only in the
+  first 940 bytes (`TSDemuxer.syncOffset`), and FastStream's player failed with
+  `fragParsingError`. A segment's postProcessor (`HLSFragmentRequester.segmentProcessor`, also
+  for a segment HLSLoader downloads itself) now cuts it, after decrypting, to where its media
+  starts (`ContainerSniff.wrappedMediaStart`): only when its first bytes are none of what hls.js
+  reads (a TS packet within those 940 bytes, an fMP4 box, ID3, ADTS or MPEG audio, AC-3,
+  WebVTT), and only at a transport stream or chain of fMP4 boxes that runs to the segment's end,
+  so whatever came before it, a picture of any kind or other bytes. The stored copy is the cut
+  one: the player, a save and the seek preview get the same media. Measured on that hoster's
+  real segment: the stream found at byte 139,162 in 2.6 ms; 8 MB holding no media is scanned
+  in 44 ms. `wrappedSegments.test.mjs`; `hidden-streams.e2e.mjs` serves JPEG-wrapped segments.
+  mpv reads such segments itself through ffmpeg; whether it plays them was not measured.
 
 **Frames with no address of their own.** A player script often builds its frame itself: an
 `<iframe>` without `src` that it writes into (`about:blank`), or one with `srcdoc`. Firefox
@@ -2085,6 +2100,14 @@ readyState 0 behind "This video is copy-protected (DRM)…", where Vimeo's own p
   evening, and each went to every player tab. A list keeps at most `SameShapeLimit` files of
   one shape (the first stays, so the shape is still known as a stream's pieces) and
   `TrackedLimit` in all, files going before manifests.
+- **`StreamLengths.lengthsOf`: a master's audio or subtitles playlist is a piece** (2026-12-10).
+  A hoster's master listed an English subtitles rendition whose playlist is one WebVTT segment
+  of `#EXTINF:99999.0` (28 h). The page's player asked for it after the master and the variant,
+  it outranked the hour of video as the longest stream, and FastStream's player played it:
+  `fragParsingError` on the WebVTT bytes. A playlist a master read before names in an
+  `EXT-X-MEDIA` URI now ranks as `PIECE_LENGTH` (in the player's pick and mpv's alike); its own
+  read length is kept. Alone, before any master named it, it keeps the length it says.
+  `StreamLengths.test.mjs`.
 - **`TabHolder.requestHeaders`** - Kept per tab and not cleared by `reset()`: a request (a
   preload, 103 Early Hints) can be sent before its page named itself or before the reset on a
   new site, and answered after; a stream found without the Referer its CDN checks got a 403 in

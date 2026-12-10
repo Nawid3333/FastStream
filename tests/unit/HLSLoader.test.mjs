@@ -276,9 +276,10 @@ describe('HLSLoader, before a download has reported', () => {
 // A segment FastStream decrypts itself that the store has no place for is decrypted before hls.js
 // gets it.
 describe('HLSLoader, an encrypted segment the store has no place for', () => {
-  it('is downloaded with the decryption requestFragment gives a stored one', () => {
+  it('is downloaded with the decryption requestFragment gives a stored one', async () => {
     const {player, getFile, requestFragment} = makePlayer();
-    const decrypt = async (entry, response) => response;
+    const decrypted = new Uint8Array([0x47, 1, 2, 3]).buffer;
+    const decrypt = vi.fn(async (entry, response) => ({...response, data: decrypted}));
     player.fragmentRequester.decryptionFor = vi.fn((frag) => (frag?.fs_oldcryptdata ? decrypt : null));
     const frag = {sn: 0, trackID: 0, level: 0, url: 'http://127.0.0.1/live/seg0.ts',
       fs_oldcryptdata: {uri: 'http://127.0.0.1/key', iv: new Uint8Array(16)}};
@@ -287,7 +288,9 @@ describe('HLSLoader, an encrypted segment the store has no place for', () => {
     onError.mockRestore();
     expect(requestFragment).not.toHaveBeenCalled();
     expect(getFile).toHaveBeenCalledTimes(1);
-    expect(getFile.mock.calls[0][0].postProcessor).toBe(decrypt);
+    const response = await getFile.mock.calls[0][0].postProcessor({}, {data: new ArrayBuffer(4)});
+    expect(decrypt).toHaveBeenCalledTimes(1);
+    expect(response.data).toBe(decrypted);
   });
 });
 

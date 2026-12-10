@@ -181,7 +181,19 @@ export class StreamLengths {
   }
 
   /**
+   * Whether a master read before lists the playlist as its audio or subtitles.
+   * @param {string} url
+   * @return {boolean}
+   */
+  isRendition(url) {
+    const master = this.masterOf.get(url);
+    return !!master && !!this.masters.get(master)?.media.includes(url);
+  }
+
+  /**
    * An unread or unreadable file counts as a piece when one of its shape was read as one; a manifest never does.
+   * A master's audio or subtitles playlist is a piece of it: alone it shows no picture, and its length can be
+   * anything (a hoster's subtitles: one WebVTT segment of 99999 s, which outranked the video).
    * @param {Array<{url: string, mode: string}>} sources
    * @return {Array<number|null|undefined>}
    */
@@ -189,6 +201,7 @@ export class StreamLengths {
     const pieces = new Set(sources.filter((source) => this.lengthOf(source.url) === PIECE_LENGTH)
         .map((source) => StreamLengths.shape(source.url)));
     return sources.map((source) => {
+      if (this.isRendition(source.url)) return PIECE_LENGTH;
       const length = this.lengthOf(source.url);
       const file = source.mode === PlayerModes.ACCELERATED_MP4 || source.mode === PlayerModes.DIRECT;
       if (file && (length === undefined || length === null) && pieces.has(StreamLengths.shape(source.url))) {

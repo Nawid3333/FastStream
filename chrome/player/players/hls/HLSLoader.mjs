@@ -1,6 +1,7 @@
 // @ts-check
 import {STALL_TIMEOUT_MS} from '../../network/FetchLoader.mjs';
 import {sourceHeadersFor} from '../../VideoSource.mjs';
+import {segmentProcessor} from './HLSFragmentRequester.mjs';
 import {storeIndex} from './HLSFragmentStore.mjs';
 
 // Failures in a row of one segment before hls.js hears an error; until then it hears an abort and asks again.
@@ -246,9 +247,11 @@ export function HLSLoaderFactory(player) {
           ...sourceHeadersFor(/** @type {import('../../VideoSource.mjs').VideoSource} */ (player.source), /** @type {HlsLoadContext} */ (this.context).url),
         },
       };
-      // A taken-over segment the store has no place for is decrypted here: hls.js decrypts none.
+      // A segment the store has no place for: decrypted here when taken over (hls.js decrypts none), and cut to its media.
       const decrypt = isPlaylist ? null : player.fragmentRequester?.decryptionFor(/** @type {import('../../modules/hls.mjs').KeyLoaderContext|FragmentLoaderContext} */ (this.context).frag, details.headers);
-      if (decrypt) {
+      if (!isPlaylist && !details.keyInfo) {
+        details.postProcessor = segmentProcessor(decrypt ?? null);
+      } else if (decrypt) {
         details.postProcessor = decrypt;
       }
       if (isPlaylist) {

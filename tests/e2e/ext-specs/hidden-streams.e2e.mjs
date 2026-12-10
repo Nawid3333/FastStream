@@ -4,6 +4,7 @@
 //
 // - An HLS master at an address that names no type, as text/plain; its playlists and segments only
 //   with the master address's key (403 without); segments named page-N.html, as text/html.
+// - HLS segments that are pictures: a whole JPEG, then the transport stream, named .jpg, as image/jpeg.
 // - A DASH manifest as application/xml at an address that names no type.
 // - A <video> in an about:blank frame the page wrote, and in a srcdoc frame.
 //
@@ -31,6 +32,33 @@ function mediaPlaylist() {
   let n = 0;
   return fs.readFileSync(path.join(FIXTURES, 'hls-ts/index.m3u8'), 'utf8')
       .replace(/^seg-\d+\.ts$/gm, () => `/content/page-${n++}.html`);
+}
+
+/** The HLS media playlist, its segments named as pictures. */
+function picturePlaylist() {
+  let n = 0;
+  return fs.readFileSync(path.join(FIXTURES, 'hls-ts/index.m3u8'), 'utf8')
+      .replace(/^seg-\d+\.ts$/gm, () => `/img/9/seg-${n++}.jpg`);
+}
+
+/**
+ * A JPEG of about 60 KB, far past where hls.js looks for a transport stream's first packet: its start, Exif
+ * segments of made-up bytes, its end.
+ * @return {Buffer}
+ */
+function picture() {
+  const parts = [Buffer.from([0xFF, 0xD8])];
+  let x = 7;
+  for (let segment = 0; segment < 3; segment++) {
+    const body = Buffer.alloc(20000);
+    for (let i = 0; i < body.length; i++) {
+      x = (x * 1103515245 + 12345) >>> 0;
+      body[i] = x >>> 24;
+    }
+    parts.push(Buffer.from([0xFF, 0xE1, (body.length + 2) >> 8, (body.length + 2) & 255]), body);
+  }
+  parts.push(Buffer.from([0xFF, 0xD9]));
+  return Buffer.concat(parts);
 }
 
 /**
@@ -73,6 +101,7 @@ function pageWritingFrame(name, delay) {
 const PAGES = {
   '/hoster': pageFetching(`/pl/7?token=${KEY}`),
   '/hoster-html': pageFetching(`/pl/8?token=${KEY}`),
+  '/hoster-pictures': pageFetching('/img/master?id=9'),
   '/dash': pageFetching('/api/manifest?id=7'),
   '/blank': pageWritingFrame('blank', 0),
   '/blank-late': pageWritingFrame('blank-late', 1500),
@@ -131,6 +160,25 @@ describe('Streams a page hides', function() {
           record(200);
           send(res, 200, 'text/html; charset=UTF-8', fs.readFileSync(file));
         }
+        return;
+      }
+      if (url.pathname.startsWith('/img/')) {
+        record(200);
+        if (url.pathname === '/img/master') {
+          send(res, 200, 'text/plain; charset=utf-8', '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=320x180\n/img/9/a\n');
+          return;
+        }
+        if (url.pathname === '/img/9/a') {
+          send(res, 200, 'text/plain; charset=utf-8', picturePlaylist());
+          return;
+        }
+        const n = Number(/seg-(\d+)\.jpg$/.exec(url.pathname)?.[1]);
+        const file = path.join(FIXTURES, 'hls-ts', `seg-${String(n).padStart(3, '0')}.ts`);
+        if (!fs.existsSync(file)) {
+          send(res, 404, 'text/plain', 'not found');
+          return;
+        }
+        send(res, 200, 'image/jpeg', Buffer.concat([picture(), fs.readFileSync(file)]));
         return;
       }
       if (url.pathname.startsWith('/api/')) {
@@ -237,6 +285,15 @@ describe('Streams a page hides', function() {
       expect(state.linked).toBe(true);
     });
   }
+
+  it('plays HLS segments that are pictures with the stream after them', async function() {
+    seen.length = 0;
+    await browser.url(`${SITE}/hoster-pictures`);
+    const state = await playerShowing('the stream in pictures');
+    expect(state.mode).toBe('accelerated_hls');
+    expect(state.url).toBe(`${SITE}/img/master?id=9`);
+    expect(seen.filter((s) => s.path.endsWith('.jpg')).length).toBeGreaterThan(0);
+  });
 
   it('plays a DASH manifest its server calls application/xml, at an address that names no type', async function() {
     await browser.url(`${SITE}/dash`);
