@@ -668,7 +668,10 @@ mpv-shortcut and shortcut-page-cancels on 159.0b2 (issue #489). The owner's deci
 `toggle_player` ships with no `suggested_key`, and a user who wants a key sets one on
 about:addons (which refuses a key Firefox uses). Firefox applies that to installs that
 kept the default; a key the user set stays. Ctrl+Shift letters still free on 159: L and U
-(Y is Downloads on Linux). The e2e specs give the command Ctrl+Shift+L with
+(Y is Downloads on Linux). Firefox 163 takes Ctrl+Shift+L on Windows and macOS
+(`key_lockWindows`, "window-lock-shortcut": disabled, so a bound extension key still fires,
+but `isSystem` counts it and about:addons refuses it; 163.0b2, 2026-12-10, #947); Firefox's
+main keyset has no Alt+Shift key at all. The e2e specs give the command Alt+Shift+L with
 `commands.update`, as about:addons does, after mpv-shortcut's first test has checked
 that key free with `ShortcutUtils.isSystem`; shortcut-page-cancels's last test resets it
 and checks that a cancelled Ctrl+Shift+F runs nothing (with the old manifest, the reset

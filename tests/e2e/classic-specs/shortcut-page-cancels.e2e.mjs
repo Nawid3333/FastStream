@@ -79,14 +79,14 @@ const PAGES = {
 };
 
 // The key these tests give the in-page player's command, which has none of its own.
-const PLAYER_KEY = 'Ctrl+Shift+L';
+const PLAYER_KEY = 'Alt+Shift+L';
 
 const KEYS = {
   // The MPV key's default.
   altF: {alt: true, key: 'F'},
   ctrlShiftU: {ctrl: true, shift: true, key: 'U'},
   // PLAYER_KEY.
-  player: {ctrl: true, shift: true, key: 'L'},
+  player: {alt: true, shift: true, key: 'L'},
   // the player's old default key
   ctrlShiftF: {ctrl: true, shift: true, key: 'F'},
   altShiftU: {alt: true, shift: true, key: 'U'},
@@ -413,7 +413,7 @@ describe('FastStream shortcuts on a page that cancels them', function() {
     await expectMode('off', 'on opening the page');
 
     // One at a time, so each key's own effect would show: Alt+F and the player key.
-    for (const combo of [{key: 'f', altKey: true}, {key: 'L', ctrlKey: true, shiftKey: true}]) {
+    for (const combo of [{key: 'f', altKey: true}, {key: 'L', altKey: true, shiftKey: true}]) {
       await browser.switchToWindow(siteHandle);
       await browser.execute((combo) => {
         window.__keys = [];

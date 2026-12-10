@@ -51,7 +51,7 @@ let mpvChecked = 0;
 // by its modifiers as well.
 const SHORTCUTS = {
   mpv: {label: 'Alt+F', letter: 'F', modifiers: 'alt', hold: ['Alt']},
-  player: {label: 'Ctrl+Shift+L', letter: 'L', modifiers: 'accel,shift', hold: ['Control', 'Shift']},
+  player: {label: 'Alt+Shift+L', letter: 'L', modifiers: 'alt,shift', hold: ['Alt', 'Shift']},
 };
 
 // Whether the player's command has SHORTCUTS.player now.
