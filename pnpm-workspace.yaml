@@ -77,6 +77,11 @@ overrides:
   # devDependency only: WebdriverIO's webdriver asks for ^8.21.0 and talks only to the local
   # geckodriver and Firefox of the e2e runs.
   ws@8: ^8.23.0
+  # Dependabot #89-#91 (medium, css-what < 8.1.0: call-stack exhaustion on deeply nested
+  # selectors, raw delimiters re-emitted). cheerio 1.2.0 (newest) -> cheerio-select 2.1.0 and
+  # css-select 5.1.0 ask for ^6.1.0. 8.x is ESM only; their require() loads it on Node >= 20.19.
+  # devDependencies only: addons-linter and webdriverio.
+  css-what@6: ^8.1.0
 allowBuilds:
   geckodriver: true
   esbuild: true
