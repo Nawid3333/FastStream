@@ -1067,13 +1067,23 @@ extension is known only then).
   them, and the memory sweep frees them like any other. TS and packed audio go through HLS2MP4 with
   `audioOnly`, fMP4 through DASH2MP4. Sound inside the level's segments (no renditions, or one without a URI):
   TS through HLS2MP4 with the picture dropped, fMP4 through the remuxer.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:fca7be70ea61f2d970ed7b1ff8ceab0f3426c50e4d2e85c57a16a29d511675a4 -->
+
 - **DASH** (`dash/DashAudioSave.mjs`): dash.js makes representations only for the adaptation sets that play.
   Another language's is made from the manifest (`DashAdapter.getVoRepresentations`) and listed by the audio
   StreamProcessor's segment controller and DashHandler (template, timeline, list), or, for a single file with
   an index (SegmentBase), by `updateSegmentData`, which reads its sidx through the loader (its init range
   through `updateInitData`); the requests are made from the sidx entries here, as dash.js's own
-  `getTimeBasedSegment` is not exported. A stream without audio of its own: its sound is copied out of the
+  `getTimeBasedSegment` is not exported. Preparation uses a copy of the representation so cancellation
+  detaches only the save's download watchers. The loader lets dash.js parse the last prefix and stops probing
+  at EOF, without byte progress, or when the next prefix would exceed 64 MiB of cumulative requested prefixes.
+  Initialization and index discovery share a 30-second deadline.
+  A stream without audio of its own: its sound is copied out of the
   video's fragments by the remuxer.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **MP4Player** (`mp4/MP4AudioSave.mjs`): Mediabunny reads the file through a `CustomSource` over the
   player's stored 1 MB ranges (`StoredFileReader`), each fetched when first needed, and copies the track's
   packets. Mediabunny reads across a gap under 128 KiB between two reads (its `ReadOrchestrator`'s

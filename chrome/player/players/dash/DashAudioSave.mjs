@@ -1,8 +1,8 @@
 // @ts-check
 // One audio track of a DASH stream saved as a file of its own (DashPlayer.saveAudioTrack).
-import {DownloadStatus} from '../../enums/DownloadStatus.mjs';
-import {SaveFragmentFetcher, savedEntry} from '../SaveFragmentFetcher.mjs';
+import {SaveFragmentFetcher} from '../SaveFragmentFetcher.mjs';
 import {allDownloaded, copyAudioOfFragments, hasMedia, mediaFragments, pinForSave, unpin} from '../AudioTrackSave.mjs';
+import {limitAudioPreparation} from './DashLoader.mjs';
 import {DashFragment} from './DashFragment.mjs';
 import {DashTrackUtils} from './DashTrackUtils.mjs';
 
@@ -90,13 +90,18 @@ function representationOf(player, mediaInfo, representationId) {
  * read first.
  * @param {DashPlayer} player
  * @param {DashAudioSource & {separate: true}} source
+ * @param {AbortSignal} signal
  */
-export async function storeRepresentation(player, source) {
+export async function storeRepresentation(player, source, signal) {
+  signal.throwIfAborted();
   const processor = player.dash.getStreamController().getActiveStream()?.getStreamProcessors()
       ?.find((candidate) => candidate.getType() === 'audio');
   if (!processor) throw new Error('No audio plays: no way to list another audio track\'s segments');
-  const rep = representationOf(player, source.mediaInfo, source.representationId);
-  if (!rep) throw new Error('The audio track is not in the manifest');
+  const original = representationOf(player, source.mediaInfo, source.representationId);
+  if (!original) throw new Error('The audio track is not in the manifest');
+  // Discovery mutates the representation; neither that state nor cancellation belongs to playback.
+  const rep = /** @type {Representation} */ (Object.assign(Object.create(Object.getPrototypeOf(original)), original));
+  limitAudioPreparation(rep, signal);
   const segmentsController = processor.getSegmentsController();
   const dashHandler = processor.getDashHandler();
   const level = source.identifier;
@@ -105,7 +110,20 @@ export async function storeRepresentation(player, source) {
   if (!rep.hasInitialization()) {
     // An index-only file: its init segment's range is found in its first bytes.
     await segmentsController.updateInitData(rep, false);
+    signal.throwIfAborted();
+    if (!rep.hasInitialization()) throw new Error('Could not find the audio initialization segment');
   }
+
+  /** @type {Array<FragmentRequest>} */
+  let requests;
+  if (rep.hasSegments() || /** @type {{segments?: unknown}} */ (rep).segments) {
+    requests = /** @type {Array<FragmentRequest>} */ ((segmentsController.getAllSegments(rep) || [])
+        .map((segment) => dashHandler._getRequestForSegment(source.mediaInfo, segment)).filter(Boolean));
+  } else {
+    requests = await indexedRequests(segmentsController, dashHandler, source.mediaInfo, rep);
+    signal.throwIfAborted();
+  }
+  if (!requests.length) throw new Error('The audio track lists no segments');
   if (rep.hasInitialization() && !client.getFragment(level, -1)) {
     const init = dashHandler.getInitRequest(source.mediaInfo, rep);
     if (init) {
@@ -115,16 +133,6 @@ export async function storeRepresentation(player, source) {
       client.makeFragment(level, -1, new DashFragment(init));
     }
   }
-
-  /** @type {Array<FragmentRequest>} */
-  let requests;
-  if (rep.hasSegments() || /** @type {{segments?: unknown}} */ (rep).segments) {
-    requests = /** @type {Array<FragmentRequest>} */ ((segmentsController.getAllSegments(rep) || [])
-        .map((segment) => dashHandler._getRequestForSegment(source.mediaInfo, segment)).filter(Boolean));
-  } else {
-    requests = await indexedRequests(segmentsController, rep);
-  }
-  if (!requests.length) throw new Error('The audio track lists no segments');
   requests.forEach((request) => {
     request.level = level;
     const fragment = new DashFragment(request);
@@ -137,22 +145,30 @@ export async function storeRepresentation(player, source) {
 /**
  * The segments a single file's index (sidx) lists, as requests DashFragment takes.
  * @param {import('../../modules/dash.mjs').SegmentsController} segmentsController
+ * @param {import('../../modules/dash.mjs').DashHandler} dashHandler
+ * @param {MediaInfo} mediaInfo
  * @param {Representation} rep
  * @return {Promise<Array<FragmentRequest>>}
  */
-async function indexedRequests(segmentsController, rep) {
-  /** @type {?{segments?: Array<{media: string, mediaRange: string, startTime: number, duration: number, timescale: number}>}} */
+async function indexedRequests(segmentsController, dashHandler, mediaInfo, rep) {
+  /** @type {?{segments?: Array<{media: string|null, mediaRange: string, startTime: number, duration: number, timescale: number}>}} */
   const loaded = await segmentsController.updateSegmentData(rep, false);
   // Media time to the period's time, as dash.js's own segments are (calcPresentationTimeFromMediaTime).
   const offset = (rep.adaptation?.period?.start || 0) - (rep.presentationTimeOffset || 0);
-  return (loaded?.segments || []).map((segment, index) => /** @type {FragmentRequest} */ (/** @type {unknown} */ ({
-    url: segment.media,
-    range: segment.mediaRange,
-    startTime: segment.startTime / segment.timescale + offset,
-    duration: segment.duration / segment.timescale,
-    index,
-    mediaType: 'audio',
-  })));
+  return (loaded?.segments || []).flatMap((segment, index) => {
+    const mediaStartTime = segment.startTime / segment.timescale;
+    // MP4 index entries omit the URL; DashHandler resolves the representation's BaseURL.
+    const request = dashHandler._getRequestForSegment(mediaInfo, /** @type {import('../../modules/dash.mjs').Segment} */ ({
+      representation: rep,
+      media: segment.media,
+      mediaRange: segment.mediaRange,
+      duration: segment.duration / segment.timescale,
+      mediaStartTime,
+      presentationStartTime: mediaStartTime + offset,
+      index,
+    }));
+    return request ? [request] : [];
+  });
 }
 
 /**
@@ -168,7 +184,22 @@ export async function saveDashAudio(player, levelId, options) {
   if (!source) throw new Error('The stream has no such audio track');
   const client = player.client;
   if (source.separate && !hasMedia(client.getFragments(source.identifier))) {
-    await storeRepresentation(player, source);
+    const preparation = new AbortController();
+    options.registerCancel(() => preparation.abort(new Error('Cancelled')));
+    const {signal} = preparation;
+    signal.throwIfAborted();
+    const timeout = setTimeout(() => preparation.abort(new Error('Timed out preparing the audio track')), 30000);
+    try {
+      // A loader may have already handed off its response when cancellation arrives.
+      await Promise.race([
+        new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), {once: true})),
+        storeRepresentation(player, source, signal),
+      ]);
+      signal.throwIfAborted();
+    } finally {
+      clearTimeout(timeout);
+      preparation.abort();
+    }
   }
   const stored = /** @type {Array<DashFragment>} */ (client.getFragments(source.identifier) || []);
   const fragments = mediaFragments(stored);
@@ -183,9 +214,9 @@ export async function saveDashAudio(player, levelId, options) {
   /** @type {?Uint8Array} */
   let initData = null;
   if (init) {
-    if (init.status !== DownloadStatus.DOWNLOAD_COMPLETE) await player.downloadFragment(init, -1);
-    // Downloaded again when the store lost it (savedEntry).
-    const entry = await savedEntry(() => client.downloadManager.getEntry(init.getContext()), () => player.downloadFragment(init, -1));
+    const initFetcher = new SaveFragmentFetcher(player.fragmentRequester, [init], 1);
+    options.registerCancel(() => initFetcher.cancel());
+    const entry = await initFetcher.entry(0, () => client.downloadManager.getEntry(init.getContext()));
     initData = new Uint8Array(await entry.getDataFromBlob());
   }
 
