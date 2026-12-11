@@ -12,9 +12,9 @@ This is a Firefox-only fork of [Andrews54757/FastStream](https://github.com/Andr
 1. Watch videos without interruptions by pre-buffering the video in the background. Automatic fragmentation and up to 6 parallel requests make downloads faster.
 2. Advanced subtitling features include: subtitle files in WebVTT, SubRip (SRT, with ASS-style tags) and TTML/DFXP (text, timing and basic styling; see [docs/notes/player.md](docs/notes/player.md) for what TTML features are not drawn), customizable subtitle appearance, built-in OpenSubtitles support to find subtitles on the internet (sign in with your OpenSubtitles account for more downloads a day), and an intuitive subtitle syncing tool to adjust subtitle timings on the fly.
 3. A volume booster past 100 %, and the picture zoomed, flipped or rotated.
-4. Nearly 60 remappable keyboard shortcuts (mpv-style seeks, frame steps and speed presets among them) and accessible tool buttons for easy control of the player. The welcome page lists the defaults.
+4. Over 60 remappable keyboard shortcuts (mpv-style seeks, frame steps and speed presets among them) and accessible tool buttons for easy control of the player. The welcome page lists the defaults.
 5. Save the video as a file (MP4, HLS and DASH: the streams are copied as they are, not re-encoded), and screenshots of the picture.
-6. Several audio tracks: pick the one you want (MP4, HLS and DASH).
+6. Several audio tracks: pick the one you want, or save one as a file of its own (MP4, HLS and DASH). Firefox plays no Dolby or DTS sound: an MP4 video's Dolby Digital sound is converted so it plays; elsewhere the picture plays and the player names the sound Firefox cannot play.
 7. Available in 16 languages.
 8. Optional: send a stream to [mpv](https://mpv.io/) on your computer instead of playing it in the browser. It needs a small helper installed once. On Windows, one line in PowerShell installs mpv, the helper and this add-on: `irm https://raw.githubusercontent.com/Nawid3333/mpv-config/main/installer/setup.ps1 | iex` (from [mpv-config](https://github.com/Nawid3333/mpv-config#install); it needs no admin rights, no Git and no Node.js). Then restart Firefox, turn on MPV mode in FastStream's settings, and add the sites whose videos should open in mpv to its MPV Allowlist (on any other site, the MPV shortcut, Alt+F, sends the video you start). The manual way, for developers and other setups, is in [README-MPV.md](README-MPV.md).
 
@@ -26,7 +26,7 @@ The player currently supports:
 
 To use the player, simply:
 1. Go to any website you want with a video and toggle the extension on. Any video it detects will be automatically replaced with the FastStream player.
-2. Alternatively, turn on "Use player to play HLS/DASH streams when opening playlist URLs" in the options, then click on or navigate to a stream manifest file (m3u8/mpd) to play it (off by default; the option below it does the same for .mp4 links).
+2. Alternatively, turn on "Open stream links (.m3u8, .mpd) in FastStream" in the options, then click on or navigate to a stream manifest file (m3u8/mpd) to play it (off by default; "Open .mp4 links in FastStream" does the same for .mp4 links).
 3. Navigate to a new tab and press the extension icon to go to the player. Play sources detected on other tabs through the Sources Browser. You can also drag and drop video files from your computer.
 
 Notes:
@@ -46,17 +46,21 @@ FastStream downloads the video ahead and keeps it until it is played. **Where to
 | **RAM only** | Nothing of the buffer is written to the disk. What does not fit in the RAM is let go of and downloaded again when you need it. | Sparing an SSD's writes |
 | **Disk only** | The video goes to the disk as it arrives; only the part playing now stays in RAM. | Computers with little memory |
 
-**RAM for video (all tabs)** is the RAM all FastStream tabs together keep, with **RAM, then disk** and **RAM only**: 512 MB, 1 GB (default, recommended), 2 or 4 GB. With RAM, then disk, more RAM only saves SSD writes (measured below); 2 GB or more is meant for computers with 16 GB of memory or more. There is no "no limit": a long video could fill the memory and freeze the computer. Under the modes, **Stored now** shows how much downloaded video FastStream holds at the moment, on the disk and in RAM, and for how many open videos.
+**RAM for video (all tabs)** is the RAM all FastStream tabs together keep, with **RAM, then disk** and **RAM only**: 512 MB, 1 GB (default, recommended), 2 or 4 GB, or **Custom...** from 256 MB to 4 GB. With RAM, then disk, more RAM only saves SSD writes (measured below); 2 GB or more is meant for computers with 16 GB of memory or more. There is no "no limit": a long video could fill the memory and freeze the computer. Under the modes, **Stored now** shows how much downloaded video FastStream holds at the moment, on the disk and in RAM, and for how many open videos.
 
 Measured with a 1080p video at 16 Mbit/s on an SSD, on Windows and Linux, the disk modes played as smoothly as RAM, with no more dropped frames, and a seek took at most about 15 ms longer; the disk took the video faster than any internet line delivers it. More RAM saves SSD writes and nothing else. RAM only has a cost: what does not fit is downloaded again, so seeking back waits for the network.
 
 Private windows never write the buffer to the disk: they keep it in RAM (with Disk only, 64 MB). Your watch progress and the videos you save are not the buffer: these settings do not touch them.
 
-Reloading or closing the page doesn't throw the buffer away at once. FastStream keeps what it had downloaded for the time set under **Keep video after a reload or closed tab** (Off, 20 seconds by default, 1, 5, 15 or 30 minutes, or 1 hour; past 20 seconds on the disk, and never past the moment Firefox closes: what a closed Firefox leaves behind is deleted a minute after it starts again). The player of the page opened again plays on with it, also when the site gives the video a new signed link at every load. Whatever no player takes back in that time is let go of, and its files are deleted. To start from scratch instead, click the "Reusing ... already downloaded" notice the player shows, or **Download the video again** in the player's menu.
+Reloading or closing the page doesn't throw the buffer away at once. FastStream keeps what it had downloaded for the time set under **Keep video after a reload or closed tab** (Off, 20 seconds by default, 1, 5, 15 or 30 minutes, or 1 hour; past 20 seconds on the disk, and never past the moment Firefox closes: what a closed Firefox leaves behind is deleted a minute after it starts again). The player of the page opened again plays on with it, also when the site gives the video a new signed link at every load. Whatever no player takes back in that time is let go of, and its files are deleted. To start from scratch instead, click **Download again** beside the "Reused ..." notice the player shows, or **Download the video again** in the player's menu.
 
 ## Your settings on several computers
 
 The options page exports all settings to a file and imports them again (Options > Import/Export Settings). Below those buttons, **Export to cloud** and **Import from cloud** do the same through Firefox Sync: the copy reaches your other computers only when Firefox is signed in to a Mozilla account with "Add-ons" checked in Firefox's Sync settings (Firefox syncs about every 10 minutes; "Sync Now" is faster). Firefox gives add-ons 100 KB there; very long URL lists need the file instead. This is for Firefox on the desktop only: Firefox for Android keeps add-on storage on the phone, so the cloud buttons are not shown there. Firefox Sync carries the copy, as it does your bookmarks; FastStream itself still contacts no server of its own.
+
+## Firefox VPN
+
+Firefox's built-in VPN carries what web pages load, never an add-on's own downloads. So FastStream downloads a video over your normal connection, and that does not count against your VPN data. A site that refuses anything but the VPN's address gets asked again through the page itself, which the VPN carries: such a video plays, and counts, as it would in the site's own player. Only if even that fails does the player offer **Play through Firefox VPN**. It asks for the optional permission Firefox calls "Control browser proxy settings", with which FastStream's downloads go through the VPN wherever the page's did (and count). You can take it back in `about:addons` > FastStream > Permissions. mpv cannot use Firefox VPN.
 
 ## Browser compatibility
 

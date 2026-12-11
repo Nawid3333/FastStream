@@ -1960,3 +1960,31 @@ clicked" is `ext-specs/firefox-vpn.e2e.mjs`'s second test.
 CodeQL then flagged the new test's site server (`js/reflected-xss`, alert #259): it wrote the request's `t` value
 into the page it served. Only the test ever asks that local server, but nothing of a request goes into a page
 now (**fixed**: the page adds its own query to the stream's address).
+
+## DeepSeek review of the code untouched for weeks (2026-12-11)
+
+DeepSeek V4.1 Flash read the 105 extension files (14,495 lines) no change had touched for three weeks, in six
+batches, each claim then checked against the code. Two were real and are **fixed**, each with a unit test that fails
+without it: a page asked for a fresh link that answered with a video or another non-text type was left downloading
+until its answer was collected as garbage (`FreshLink.mjs` now cancels it), and a SubRip `<br>` beside a line end, or
+first in a cue, made a blank line, which ends a WebVTT cue: the lines after it were lost (`srt2webvtt`).
+
+Rejected, settled by the code: the Instagram script's same-origin message (its inject script runs in the page,
+which can show any video anyway); a header rule given up after three failed removals (as written; session rules end
+with the browser); `chrome.contextMenus` (Firefox's alias of `menus`); the IndexedDB upgrade (version 3 since the
+first version); numeric audio level ids (strings); a temporary database opened after its timeout (pruned); a
+container preference with parameters or capitals (track types carry neither); the live HLS store's forget loop (it
+counts the segments since the player joined: about 18,000 after ten hours of 2 s segments); an audio output saved
+over a newer one (the saves go out in call order); a GIF recording without a player, or with the player gone (the
+loop menu's reset runs in the same task as the player's removal); the quality list closing before a click (it sits
+inside the focused button); a query added to a URL with one (its only caller passes none); one-digit SubRip hours
+(`vtt.mjs` reads any number of digits); stream addresses in a saved archive (kept on purpose; credential headers are
+stripped).
+
+Accepted as is, real but too rare to change: the fine timeline's picture after a switch to a video at the same frame
+and time, an audio canvas kept just past the edge after a seek back and drawn without its silence marks on a resize
+there, the "Dimensions:" tooltip line of a quality known only by its label, a UTF-16 subtitle without a BOM, a title
+that is only a service's name, the site scripts' sets of reported manifests (a few KB per video), an edit list's
+start lost in `sampledDuration` when a fragmented track starts at 0 (tens of ms), a second finger ending a touch
+drag, a refused `play()` at a GIF's start, and a cleared subtitle track held by the syncer or `lastActiveTracks`
+until the next use.

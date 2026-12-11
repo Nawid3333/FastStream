@@ -67,7 +67,10 @@ export function findFreshLink(text, refused) {
  */
 async function readPage(response) {
   const type = response.headers.get('Content-Type') || '';
-  if (type && !/text|html|json|javascript|xml/i.test(type)) return '';
+  if (type && !/text|html|json|javascript|xml/i.test(type)) {
+    response.body?.cancel().catch(() => {});
+    return '';
+  }
   if (!response.body) return (await response.text()).slice(0, MAX_PAGE_LENGTH);
   const reader = response.body.getReader();
   const decoder = new TextDecoder();

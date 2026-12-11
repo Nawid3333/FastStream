@@ -75,6 +75,12 @@ describe('fetchFreshLink', () => {
   it('reads no stream opened as a page, and only the start of a huge page', async () => {
     const video = vi.fn(async () => new Response(page(NEW), {headers: {'Content-Type': 'video/mp4'}}));
     expect(await fetchFreshLink(['https://a.test/'], OLD, video)).toBeNull();
+    // A stream's download is stopped, not left open until the answer is collected as garbage.
+    const cancel = vi.fn();
+    const endless = new ReadableStream({pull: (controller) => controller.enqueue(new Uint8Array(1024)), cancel});
+    const stream = vi.fn(async () => new Response(endless, {headers: {'Content-Type': 'video/mp4'}}));
+    expect(await fetchFreshLink(['https://a.test/'], OLD, stream)).toBeNull();
+    expect(cancel).toHaveBeenCalled();
     // The link past the first 4 MB is not read: the page is not held whole.
     const huge = vi.fn(async () => new Response('x'.repeat(5 * 1024 * 1024) + page(NEW), {headers: {'Content-Type': 'text/html'}}));
     expect(await fetchFreshLink(['https://a.test/'], OLD, huge)).toBeNull();

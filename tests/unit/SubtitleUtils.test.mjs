@@ -93,6 +93,14 @@ describe('convertSrtCue', () => {
     expect(out).toContain('Line one\nLine two');
   });
 
+  it('keeps every line of a cue whose <br> tags stand beside line ends or first', () => {
+    // A blank line in a WebVTT cue ends it: the text after it was lost.
+    const vtt = SubtitleUtils.srt2webvtt('1\n00:00:01,000 --> 00:00:02,000\nHello<br />\nWorld\n\n' +
+      '2\n00:00:03,000 --> 00:00:04,000\n<br>Next<br>\n<br>line\n\n3\n00:00:05,000 --> 00:00:06,000\nLast');
+    expect(vtt).toBe('WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000\nHello\nWorld\n\n' +
+      '2\n00:00:03.000 --> 00:00:04.000\nNext\nline\n\n3\n00:00:05.000 --> 00:00:06.000\nLast\n\n');
+  });
+
   it('returns an empty string for a cue with no timestamp line', () => {
     const out = SubtitleUtils.convertSrtCue('just some text\nmore text');
     expect(out).toBe('');
