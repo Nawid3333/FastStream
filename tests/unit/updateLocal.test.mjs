@@ -280,7 +280,10 @@ describe('update-local.ps1', () => {
         'if "%~2"=="node" (echo %STUB_NODE_NEWEST%& exit /b 0)',
         'if "%~2"=="npm" (echo %STUB_NPM_NEWEST%& exit /b 0)',
       ]),
-      'npm.cmd': stub(['if "%~1"=="--version" (echo %STUB_NPM%& exit /b 0)']),
+      'npm.cmd': stub([
+        'if "%~1"=="--version" (echo %STUB_NPM%& exit /b 0)',
+        'if "%~1"=="install" (echo npm got %*& exit /b 0)',
+      ]),
       'pnpm.cmd': stub(['if "%~1"=="--version" (echo %STUB_PNPM%& exit /b 0)']),
       'git.cmd': stub([
         'if "%~1"=="remote" (echo origin& exit /b 0)',
@@ -291,13 +294,14 @@ describe('update-local.ps1', () => {
     };
 
     /**
-     * Runs the check against a fake repository.
+     * Runs the updater against a fake repository.
      * @param {Object} change - The environment that differs from upToDate.
      * @param {boolean} helper - Whether an mpv helper unlike the repository's is installed.
      * @param {number} timeout - How long the run may take, in ms.
+     * @param {Object} [options] - Manifest pin and whether to apply updates.
      * @return {Object} spawnSync's result.
      */
-    function runCheck(change, helper, timeout) {
+    function runCheck(change, helper, timeout, {packageManager = 'pnpm@11.28.0', apply = false} = {}) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-update-check-'));
       const bin = path.join(dir, 'bin');
       const repo = path.join(dir, 'repo');
@@ -310,7 +314,7 @@ describe('update-local.ps1', () => {
           fs.writeFileSync(path.join(bin, name), text);
         }
         fs.writeFileSync(path.join(repo, '.nvmrc'), '22\n');
-        fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({packageManager: 'pnpm@11.28.0'}));
+        fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({packageManager}));
         // Installed after the lockfile's last change: no install is due.
         const lock = path.join(repo, 'pnpm-lock.yaml');
         const marker = path.join(repo, 'node_modules', '.modules.yaml');
@@ -355,6 +359,7 @@ describe('update-local.ps1', () => {
           script,
           '-Repo',
           repo,
+          ...(apply ? ['-Apply'] : []),
         ], {
           encoding: 'utf8',
           windowsHide: true,
@@ -391,6 +396,25 @@ describe('update-local.ps1', () => {
       expect(r.stdout).toMatch(/WSL: not on this PC/);
       expect(r.stdout.includes('Run tools\\update-local.ps1 -Apply')).toBe(code === 2);
       expect(r.status).toBe(code);
+    }, 120000);
+
+    it.each([
+      ['stable pin', 'pnpm@12.29.0', 0],
+      ['Corepack hash', 'pnpm@12.29.0+sha512.' + 'a'.repeat(128), 0],
+      ['malformed hash', 'pnpm@12.29.0+sha512.abc', 1],
+      ['version range', 'pnpm@12.29.x', 1],
+      ['trailing newline', 'pnpm@12.29.0\n', 1],
+      ['non-string field', ['pnpm@12.29.0'], 1],
+    ])('applies the pnpm step with a %s', (_name, packageManager, status) => {
+      const r = runCheck({STUB_BRANCH: 'test/pnpm-pin'}, false, 100000, {packageManager, apply: true});
+      expect(r.error).toBeUndefined();
+      expect(r.status).toBe(status);
+      if (status === 0) {
+        expect(r.stdout.replaceAll('"', '')).toMatch(/^npm got install --global --allow-scripts=pnpm@12\.29\.0 pnpm@12\.29\.0\r?$/m);
+      } else {
+        expect(r.stdout).toContain('packageManager must be pnpm@<major.minor.patch>');
+        expect(r.stdout).not.toContain('npm got');
+      }
     }, 120000);
   });
 
