@@ -59,7 +59,7 @@ const manifest = (overrides = {}) => JSON.stringify({
   ...overrides,
 });
 
-const signed = (manifestJson = manifest()) => zip({
+const withSignatureEntries = (manifestJson = manifest()) => zip({
   'manifest.json': manifestJson,
   'META-INF/mozilla.rsa': 'pkcs7',
   'META-INF/cose.sig': 'cose',
@@ -93,14 +93,14 @@ describe('readZip', () => {
 
 describe('checkUpdatesJson', () => {
   it('passes the updates.json release.yml writes', () => {
-    const xpi = signed();
+    const xpi = withSignatureEntries();
     const {problems, entry: found} = checkUpdatesJson({addons: {[ID]: {updates: [entry(xpi)]}}}, release);
     expect(problems).toEqual([]);
     expect(found.version).toBe('1.3.82.38');
   });
 
   it('reports an updates.json that offers another version or another add-on', () => {
-    const xpi = signed();
+    const xpi = withSignatureEntries();
     expect(checkUpdatesJson({addons: {[ID]: {updates: [entry(xpi, {version: '1.3.82.37'})]}}}, release).problems)
         .toEqual(['updates.json offers 1.3.82.37, not 1.3.82.38']);
     expect(checkUpdatesJson({addons: {'other@id': {updates: [entry(xpi)]}}}, release).problems[0])
@@ -108,7 +108,7 @@ describe('checkUpdatesJson', () => {
   });
 
   it('reports a link to another release and a hash that is not one', () => {
-    const xpi = signed();
+    const xpi = withSignatureEntries();
     const bad = entry(xpi, {
       update_link: `https://github.com/${REPO}/releases/download/v1.3.82.37/abc.xpi`,
       update_hash: 'md5:1234',
@@ -123,42 +123,51 @@ describe('checkUpdatesJson', () => {
 describe('checkXpi', () => {
   const expected = (xpi) => ({id: ID, version: '1.3.82.38', hash: hashOf(xpi), minVersion: '142.0'});
 
-  it('passes a signed xpi of the release, with the add-on id and the hash updates.json names', () => {
-    const xpi = signed();
-    expect(checkXpi(xpi, expected(xpi))).toEqual([]);
+  it('requires the verifier to authenticate the exact release bytes and add-on id', async () => {
+    const xpi = withSignatureEntries();
+    await expect(checkXpi(xpi, expected(xpi), async (bytes, id) => {
+      expect(bytes).toBe(xpi);
+      expect(id).toBe(ID);
+      return true;
+    })).resolves.toEqual([]);
+    await expect(checkXpi(xpi, expected(xpi), async () => false))
+        .resolves.toEqual([expect.stringMatching(/could not authenticate both Mozilla signatures/)]);
+    await expect(checkXpi(xpi, expected(xpi), async () => {
+      throw new Error('verifier unavailable');
+    })).rejects.toThrow('verifier unavailable');
   });
 
-  it('reports a hash of another file, which Firefox refuses to install', () => {
-    const xpi = signed();
-    const problems = checkXpi(xpi, {...expected(xpi), hash: 'sha256:' + '0'.repeat(64)});
+  it('reports a hash of another file, which Firefox refuses to install', async () => {
+    const xpi = withSignatureEntries();
+    const problems = await checkXpi(xpi, {...expected(xpi), hash: 'sha256:' + '0'.repeat(64)});
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatch(/Firefox refuses it/);
   });
 
-  it('reports an xpi Mozilla did not sign', () => {
+  it('reports missing signature entries', async () => {
     const xpi = zip({'manifest.json': manifest()});
-    const problems = checkXpi(xpi, expected(xpi));
+    const problems = await checkXpi(xpi, expected(xpi));
     expect(problems).toEqual([
       expect.stringMatching(/no META-INF\/mozilla\.rsa/),
       expect.stringMatching(/no META-INF\/cose\.sig/),
     ]);
   });
 
-  it('reports another version, another add-on id, and a different minimum Firefox', () => {
-    const xpi = signed(manifest({
+  it('reports another version, another add-on id, and a different minimum Firefox', async () => {
+    const xpi = withSignatureEntries(manifest({
       version: '1.3.82.37',
       browser_specific_settings: {gecko: {id: 'other@id', strict_min_version: '150.0'}},
     }));
-    const problems = checkXpi(xpi, expected(xpi));
+    const problems = await checkXpi(xpi, expected(xpi));
     expect(problems).toHaveLength(3);
     expect(problems[0]).toMatch(/version 1\.3\.82\.37, not 1\.3\.82\.38/);
     expect(problems[1]).toMatch(/add-on id is other@id/);
     expect(problems[2]).toMatch(/Firefox 142\.0 or newer, the xpi 150\.0/);
   });
 
-  it('reports a download that is not an xpi at all', () => {
+  it('reports a download that is not an xpi at all', async () => {
     const page = Buffer.from('<html>Not Found</html>');
-    expect(checkXpi(page, expected(page))).toEqual([expect.stringMatching(/not a readable zip/)]);
+    await expect(checkXpi(page, expected(page))).resolves.toEqual([expect.stringMatching(/not a readable zip/)]);
   });
 });
 

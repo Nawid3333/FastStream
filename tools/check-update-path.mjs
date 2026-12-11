@@ -1,15 +1,19 @@
 // @ts-check
 // Checks a release's self-update path the way Firefox walks it.
 // Follows update_url, the entry, update_hash, the signatures and the id as Firefox does: it fails silently.
-// Usage: node tools/check-update-path.mjs <owner/repo> <tag>
+// Usage: node tools/check-update-path.mjs <owner/repo> <tag> (requires Firefox and geckodriver)
 // Exits with:
 //   0  every link holds
 //   1  a link is broken - printed, one line each
 //   2  the check could not be made (the network, or 5xx/429 three times): nothing known wrong
 
+import {spawn} from 'node:child_process';
 import crypto from 'node:crypto';
+import {on, once} from 'node:events';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import {createInterface} from 'node:readline';
 import {fileURLToPath} from 'node:url';
 import zlib from 'node:zlib';
 
@@ -99,7 +103,7 @@ export function checkUpdatesJson(json, {id, version, repo, tag}) {
  * @param {string} [expected.minVersion]
  * @return {string[]}
  */
-export function checkXpi(xpi, {id, version, hash, minVersion}) {
+function checkXpiMetadata(xpi, {id, version, hash, minVersion}) {
   const problems = [];
   const actual = 'sha256:' + crypto.createHash('sha256').update(xpi).digest('hex');
   if (actual !== hash) {
@@ -111,7 +115,7 @@ export function checkXpi(xpi, {id, version, hash, minVersion}) {
   } catch (e) {
     return [...problems, `the xpi is not a readable zip: ${/** @type {Error} */ (e).message}`];
   }
-  // AMO signs with both: the PKCS#7 signature and the COSE one newer Firefox checks.
+  // Cheap format checks before asking Firefox to authenticate both signatures.
   for (const signature of ['META-INF/mozilla.rsa', 'META-INF/cose.sig']) {
     if (!files.has(signature)) {
       problems.push(`the xpi has no ${signature}: it is not signed by Mozilla, and Firefox will not install it`);
@@ -132,6 +136,113 @@ export function checkXpi(xpi, {id, version, hash, minVersion}) {
   }
   if (minVersion && gecko.strict_min_version && gecko.strict_min_version !== minVersion) {
     problems.push(`updates.json says Firefox ${minVersion} or newer, the xpi ${gecko.strict_min_version}`);
+  }
+  return problems;
+}
+
+// This runs in Firefox's chrome context. Gecko validates the signatures, their chain
+// to the production add-on root, and the digests of the archive entries.
+const verifyWithGecko = `
+  const [path, expectedCN, done] = arguments;
+  const file = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile);
+  file.initWithPath(path);
+  const certDB = Cc['@mozilla.org/security/x509certdb;1'].getService(Ci.nsIX509CertDB);
+  certDB.openSignedAppFileAsync(Ci.nsIX509CertDB.AddonsPublicRoot, file, (rv, zip, signatures) => {
+    zip?.close();
+    if (rv !== Cr.NS_OK) {
+      done(false);
+      return;
+    }
+    const {COSE_WITH_SHA256, PKCS7_WITH_SHA1, PKCS7_WITH_SHA256} = Ci.nsIAppSignatureInfo;
+    const algorithms = signatures.map(signature => signature.signatureAlgorithm);
+    done(algorithms.includes(COSE_WITH_SHA256) &&
+      (algorithms.includes(PKCS7_WITH_SHA256) || algorithms.includes(PKCS7_WITH_SHA1)) &&
+      signatures.every(signature => signature.signerCert.commonName === expectedCN));
+  });
+`;
+
+/**
+ * @param {Buffer} xpi
+ * @param {string} id
+ * @return {Promise<boolean>}
+ */
+async function verifyMozillaSignature(xpi, id) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-update-path-'));
+  const driver = spawn(process.env.GECKODRIVER || 'geckodriver',
+      ['--host', '127.0.0.1', '--port', '0', '--allow-system-access'],
+      {stdio: ['ignore', 'pipe', 'ignore']});
+  const lines = createInterface({input: driver.stdout});
+  const timeout = AbortSignal.timeout(60_000);
+  let session;
+  let endpoint = '';
+  try {
+    const readPort = async () => {
+      for await (const [line] of on(lines, 'line', {signal: timeout, close: ['close']})) {
+        const port = /Listening on 127\.0\.0\.1:(\d+)$/.exec(line)?.[1];
+        if (port) return port;
+      }
+      throw new Error('geckodriver did not report its local port');
+    };
+    const port = await Promise.race([
+      readPort(),
+      once(driver, 'exit').then(() => {
+        throw new Error('geckodriver exited early');
+      }),
+    ]).catch((error) => {
+      throw new Error('could not start geckodriver', {cause: error});
+    });
+    endpoint = `http://127.0.0.1:${port}`;
+    const filename = path.join(dir, 'release.xpi');
+    fs.writeFileSync(filename, xpi);
+    /**
+     * @param {string} route
+     * @param {object} body
+     */
+    async function post(route, body) {
+      const response = await fetch(endpoint + route, {
+        method: 'POST',
+        headers: {'content-type': 'application/json'},
+        body: JSON.stringify(body),
+        redirect: 'error',
+        signal: timeout,
+      });
+      if (!response.ok) throw new Error(`WebDriver returned HTTP ${response.status} for ${route}`);
+      return (await response.json()).value;
+    }
+    const {sessionId} = await post('/session', {capabilities: {alwaysMatch: {
+      'browserName': 'firefox',
+      'moz:firefoxOptions': {
+        ...(process.env.FIREFOX_BINARY ? {binary: process.env.FIREFOX_BINARY} : {}),
+        args: ['-headless'],
+        // Require COSE and verify PKCS#7 when present. Check both results above.
+        prefs: {'security.signed_app_signatures.policy': 4},
+      },
+    }}});
+    session = '/session/' + sessionId;
+    await post(session + '/moz/context', {context: 'chrome'});
+    // Gecko hashes IDs longer than 64 characters for the certificate common name.
+    const cn = id.length > 64 ? crypto.createHash('sha256').update(id).digest('hex') : id;
+    return await post(session + '/execute/async', {script: verifyWithGecko, args: [filename, cn]}) === true;
+  } finally {
+    if (session) {
+      await fetch(endpoint + session, {method: 'DELETE', signal: AbortSignal.timeout(5000)}).catch(() => {});
+    }
+    lines.close();
+    driver.kill();
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
+}
+
+/**
+ * @param {Buffer} xpi
+ * @param {Parameters<typeof checkXpiMetadata>[1]} expected
+ * @param {typeof verifyMozillaSignature} [verify]
+ * @return {Promise<string[]>}
+ */
+export async function checkXpi(xpi, expected, verify = verifyMozillaSignature) {
+  const problems = checkXpiMetadata(xpi, expected);
+  if (problems.length === 0 && await verify(xpi, expected.id) !== true) {
+    problems.push('Firefox could not authenticate both Mozilla signatures for the expected add-on id');
   }
   return problems;
 }
@@ -216,7 +327,7 @@ async function main() {
     } catch (e) {
       problems.push(`updates.json is not JSON: ${/** @type {Error} */ (e).message}`);
     }
-    if (json) {
+    if (problems.length === 0) {
       const checked = checkUpdatesJson(json, {id, version, repo, tag});
       problems.push(...checked.problems);
       if (checked.entry && checked.problems.length === 0) {
@@ -224,7 +335,7 @@ async function main() {
         if (xpi.status !== 200) {
           problems.push(`${checked.entry.update_link}: HTTP ${xpi.status}`);
         } else {
-          problems.push(...checkXpi(xpi.body, {
+          problems.push(...await checkXpi(xpi.body, {
             id,
             version,
             hash: checked.entry.update_hash,

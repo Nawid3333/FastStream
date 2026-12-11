@@ -303,16 +303,29 @@ jobs:
           node-version-file: .nvmrc
           check-latest: true
 
-      - name: Check the update path Firefox follows
-        id: path
+      # Use Firefox and geckodriver from the runner image. Keep the token out of
+      # the step that opens the release XPI with Firefox.
+      - name: Verify the release update and Mozilla signatures
+        id: verify_path
         if: steps.release.outputs.complete == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.release.outputs.tag }}
         run: |
           set -euo pipefail
           code=0
           node tools/check-update-path.mjs "$GITHUB_REPOSITORY" "$TAG" > "$RUNNER_TEMP/path.txt" 2>&1 || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Report on the update path Firefox follows
+        id: path
+        if: steps.release.outputs.complete == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+          PATH_CHECK_CODE: ${{ steps.verify_path.outputs.code }}
+        run: |
+          set -euo pipefail
+          code=$PATH_CHECK_CODE
           cat "$RUNNER_TEMP/path.txt"
           if [ "$code" = 2 ]; then
             echo "::notice::The network stopped the update path check; the next run makes it again."

@@ -32,6 +32,8 @@ trap 'rm -rf "$here"' EXIT
 step_script amo-signing-failsafe.yml 'Define already_reported' > "$here/define.sh" || exit 1
 step_script amo-signing-failsafe.yml 'Start release.yml again for a tag it did not publish' > "$here/restart.sh" || exit 1
 step_script amo-signing-failsafe.yml 'Look at the newest tag and the latest release' > "$here/look.sh" || exit 1
+step_script amo-signing-failsafe.yml 'Verify the release update and Mozilla signatures' > "$here/verify-path.sh" || exit 1
+step_script amo-signing-failsafe.yml 'Report on the update path Firefox follows' > "$here/report-path.sh" || exit 1
 step_script amo-signing-failsafe.yml "Report this workflow's own failure" > "$here/report.sh" || exit 1
 step_script amo-signing-failsafe.yml 'Fail unless the latest release reaches Firefox' > "$here/reaches.sh" || exit 1
 step_script amo-signing-failsafe.yml 'Fetch the signed xpi from AMO, or sign it' > "$here/sign.sh" || exit 1
@@ -106,6 +108,10 @@ printf '#!/usr/bin/env bash\n' > "$here/bin/sleep"
 cat > "$here/bin/node" <<'STUB'
 #!/usr/bin/env bash
 printf 'node %s\n' "$*" >> "$LOG"
+if [ "$1" = tools/check-update-path.mjs ]; then
+  echo 'update path checker result'
+  exit "$(cat "$FIX/path-code")"
+fi
 if [ "$1" = tools/sign-amo.mjs ]; then
   code=$(cat "$FIX/upload")
   if [ "$code" = 0 ]; then mkdir -p web-ext-artifacts && : > web-ext-artifacts/faststream-1.3.82.272.xpi; fi
@@ -294,6 +300,35 @@ fresh; latest ''; printf 'v1.3.82.57\n' > "$FIX/tags"
 check 'the step fails' not look
 check 'says why' contains "$FIX/out" 'no tag or no publication date'
 check 'with no tag handed on' lacks "$FIX/output" 'tag='
+
+# Pass the verifier's actual step output to the reporting step, as Actions does.
+report_path() {
+  local code
+  export TAG=v1.3.82.57
+  echo "$1" > "$FIX/path-code"
+  PATH="$here/bin:$PATH" run_step "$here/define.sh" &&
+    PATH="$here/bin:$PATH" GITHUB_OUTPUT="$FIX/verified" run_step "$here/verify-path.sh" || return
+  code=$(sed -n 's/^code=//p' "$FIX/verified")
+  PATH="$here/bin:$PATH" PATH_CHECK_CODE="$code" GITHUB_OUTPUT="$FIX/path-state" run_step "$here/report-path.sh"
+}
+
+echo 'the update verifier authenticates the release'
+fresh; echo '[{"number":7,"state":"OPEN","title":"Update path broken: v1.3.82.57"}]' > "$FIX/issues.json"
+check 'reports the result' report_path 0
+check 'the update path holds' contains "$FIX/path-state" 'state=holds'
+check 'closes the open issue' contains "$LOG" 'issue close 7'
+
+echo 'the update verifier rejects the XPI or fails to run'
+fresh; echo '[]' > "$FIX/issues.json"
+check 'reports the result' report_path 1
+check 'the update path is broken' contains "$FIX/path-state" 'state=broken'
+check 'opens an issue' contains "$LOG" 'issue create'
+
+echo 'the update verifier could not download the XPI'
+fresh
+check 'reports the result' report_path 2
+check 'the update path was not checked' contains "$FIX/path-state" 'state=unchecked'
+check 'does not change any issues' lacks "$LOG" 'issue '
 
 # reaches <assets, as names> [AMO's answer] [update path]: runs "Fail unless the latest release reaches
 # Firefox" on v1.3.82.57 with those assets; its status is the test's.

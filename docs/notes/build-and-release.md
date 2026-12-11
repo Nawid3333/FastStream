@@ -218,20 +218,27 @@ run stayed green every day with no one told); one whose signing fails makes the 
 the next run tries again. The upload runs main's `tools/sign-amo.mjs` itself, not the tag's
 `sign:amo` script: an old tag's script would run with the AMO keys in its environment.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:7bbe135c2897ece603e7fdafdc20b430915c0e3df7d00c1eb5b7fd5a56a91807 -->
+
 **Every release is checked to reach Firefox** (2026-09-28, the failsafe). A version tag
 without a release - `release.yml` failed before publishing, or was never started, which no
 one heard of before, since the bot starts it - gets `release.yml` started again, at most
 twice, then the issue "Release <tag> failed". A complete latest release gets its update
 path followed the way Firefox does (`tools/check-update-path.mjs`: the `update_url`
-redirect, `updates.json`, the xpi's sha256, `META-INF/mozilla.rsa` and `cose.sig`, the
-version and the add-on id `build.mjs` sets); broken -> the issue "Update path broken:
-<tag>". Both close on their own. Until 2026-12-04 the run stayed green with the issue open,
+redirect, `updates.json`, the XPI hash, version and add-on ID). The runner image supplies
+Firefox and geckodriver. Firefox checks both signatures against the production Mozilla
+add-on root, verifies the archived files, and checks each signer against the expected
+add-on ID without installing the XPI. A broken path opens "Update path broken: <tag>". Both close on their own. Until 2026-12-04 the run stayed green with the issue open,
 so as not to repeat it by mail; since then it is red until the latest release reaches Firefox
 (the owner: a run that did not do what it is for has failed). Six releases, 1.3.82.254 to
 259, went out without a signed xpi while every run was green: AMO answered each upload with
 403, "accept our Firefox Add-on Distribution Agreement" (a new one, from 2026-12-01), and as
 each release was newer than 24 hours, "AMO signing incomplete" never opened either. The decision steps were dry-run with a stub `gh` (17 scenarios) before
 the change went in.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## AMO lint (firefox-amo, current: 0 errors / 0 warnings, needs `--self-hosted`)
 
