@@ -3,6 +3,7 @@
 
 export const PAGE_PORT_NAME = 'faststream-page-fetch';
 export const RELAY_PORT_PREFIX = 'faststream-page-fetch-relay:';
+const PIECE_BYTES = 64 * 1024; // Also enforced by page-fetch.js.
 const HEAD_TIMEOUT_MS = 30000;
 
 export class PageFetchChannel {
@@ -12,7 +13,7 @@ export class PageFetchChannel {
     /** @type {?chrome.runtime.Port} */
     this.port = null;
     this.nextId = 1;
-    /** @type {Map<number, {head: (response: Response) => void, fail: (e: Error) => void, controller: ?ReadableStreamDefaultController<Uint8Array>, url: string}>} */
+    /** @type {Map<number, {head: (response: Response) => void, fail: (e: Error) => void, controller: ?ReadableStreamDefaultController<Uint8Array>, pulled: ?(() => void), dispose: () => void, url: string}>} */
     this.pending = new Map();
   }
 
@@ -41,16 +42,25 @@ export class PageFetchChannel {
       this.pending.delete(msg.id);
       request.fail(msg.error === 'AbortError' ? new DOMException('Aborted', 'AbortError') : new TypeError(msg.error));
     } else if (typeof msg.status === 'number') {
+      if (request.controller) return;
       const body = new ReadableStream({
         start: (controller) => {
           request.controller = controller;
         },
+        pull: () => new Promise((resolve) => {
+          request.pulled = () => resolve(undefined);
+          try {
+            this.port?.postMessage({pull: msg.id});
+          } catch (e) {
+            request.fail(new TypeError('The page is gone'));
+          }
+        }),
         cancel: () => {
           this.pending.delete(msg.id);
           request.dispose();
           this.port?.postMessage({abort: msg.id});
         },
-      });
+      }, {highWaterMark: 0});
       // A Response's status is 200 to 599, and 204, 205 and 304 have no body.
       const status = Math.min(Math.max(msg.status, 200), 599);
       const response = new Response([204, 205, 304].includes(status) ? null : body, {
@@ -61,11 +71,17 @@ export class PageFetchChannel {
       Object.defineProperty(response, 'url', {value: typeof msg.url === 'string' && msg.url ? msg.url : request.url});
       request.head(response);
     } else if (ArrayBuffer.isView(msg.chunk)) {
+      if (!request.pulled || !msg.chunk.byteLength || msg.chunk.byteLength > PIECE_BYTES) {
+        request.fail(new TypeError('Unexpected page response chunk'));
+        return;
+      }
       // Not instanceof: a port's message is another realm's. Copied into one of this realm.
       const piece = new Uint8Array(msg.chunk.byteLength);
       piece.set(/** @type {Uint8Array} */ (msg.chunk));
       try {
         request.controller?.enqueue(piece);
+        request.pulled();
+        request.pulled = null;
       } catch (e) {
         // Its reader cancelled meanwhile.
       }
@@ -113,7 +129,13 @@ export class PageFetchChannel {
           settled = true;
           resolve(response);
         },
-        dispose: () => signal?.removeEventListener('abort', onAbort),
+        /** @type {?(() => void)} */
+        pulled: null,
+        dispose: () => {
+          signal?.removeEventListener('abort', onAbort);
+          request.pulled?.();
+          request.pulled = null;
+        },
         fail: (/** @type {Error} */ e) => {
           clearTimeout(timer);
           request.dispose();

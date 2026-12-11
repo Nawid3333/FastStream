@@ -46,10 +46,18 @@ describe('PageFetchChannel', () => {
     expect(response.url).toBe('https://cdn.example/final.mp4');
     expect(response.headers.get('content-range')).toBe('bytes 0-5/10');
 
-    port.answer({id: 1, chunk: new Uint8Array([1, 2, 3])});
-    port.answer({id: 1, chunk: new Uint8Array([4, 5, 6])});
+    expect(port.posted).not.toContainEqual({pull: 1});
+    const reader = response.body.getReader();
+    for (const [index, bytes] of [[1, 2, 3], [4, 5, 6]].entries()) {
+      const read = reader.read();
+      await settle();
+      expect(port.posted.filter((msg) => msg.pull === 1)).toHaveLength(index + 1);
+      port.answer({id: 1, chunk: new Uint8Array(bytes)});
+      expect(Array.from((await read).value)).toEqual(bytes);
+    }
+    const eof = reader.read();
     port.answer({id: 1, done: true});
-    expect(Array.from(new Uint8Array(await response.arrayBuffer()))).toEqual([1, 2, 3, 4, 5, 6]);
+    expect((await eof).done).toBe(true);
   });
 
   it('takes the pieces of another realm (a port\'s message is one: instanceof Uint8Array is false)', async () => {
@@ -60,9 +68,24 @@ describe('PageFetchChannel', () => {
     const response = await pending;
     const foreign = vm.runInNewContext('new Uint8Array([9, 8, 7, 6]).subarray(1)');
     expect(foreign instanceof Uint8Array).toBe(false);
+    const body = response.arrayBuffer();
+    await settle();
     port.answer({id: 1, chunk: foreign});
+    await settle();
     port.answer({id: 1, done: true});
-    expect(Array.from(new Uint8Array(await response.arrayBuffer()))).toEqual([8, 7, 6]);
+    expect(Array.from(new Uint8Array(await body))).toEqual([8, 7, 6]);
+  });
+
+  it('stops the page if a piece exceeds the relay limit', async () => {
+    const port = fakePort();
+    const channel = new PageFetchChannel(() => port);
+    const pending = channel.fetch('https://cdn.example/v.mp4');
+    port.answer({id: 1, status: 200, headers: {}});
+    const body = (await pending).arrayBuffer();
+    await settle();
+    port.answer({id: 1, chunk: new Uint8Array(64 * 1024 + 1)});
+    await expect(body).rejects.toThrow('Unexpected page response chunk');
+    expect(port.posted).toContainEqual({abort: 1});
   });
 
   it('rejects when the page cannot load it, as fetch() does for a network error', async () => {
@@ -79,7 +102,6 @@ describe('PageFetchChannel', () => {
     const pending = channel.fetch('https://cdn.example/v.mp4');
     port.answer({id: 1, status: 200, headers: {}});
     const response = await pending;
-    port.answer({id: 1, chunk: new Uint8Array([1])});
     port.answer({id: 1, error: 'connection reset'});
     await expect(response.arrayBuffer()).rejects.toThrow('connection reset');
   });

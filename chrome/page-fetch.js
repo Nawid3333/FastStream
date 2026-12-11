@@ -1,6 +1,7 @@
 // @ts-check
 // Fetches for the player as the page itself would (page transport, docs/notes/player.md).
 (() => {
+  const PIECE_BYTES = 64 * 1024; // Also checked by PageFetchChannel.
   const PORT_NAME = 'faststream-page-fetch';
   // The headers a request may name; the rest are the page's own (cookies, Referer, Origin).
   const ALLOWED_HEADERS = new Set(['range', 'accept', 'if-range']);
@@ -55,12 +56,12 @@
       port.disconnect();
       return;
     }
-    /** @type {Map<number, AbortController>} */
+    /** @type {Map<number, {controller: AbortController, pull?: () => void}>} */
     const running = new Map();
     let open = true;
     port.onDisconnect.addListener(() => {
       open = false;
-      running.forEach((controller) => controller.abort());
+      running.forEach(({controller}) => controller.abort());
       running.clear();
     });
     /** @param {*} message */
@@ -78,8 +79,12 @@
     port.onMessage.addListener((/** @type {*} */ msg) => {
       if (!msg || typeof msg !== 'object') return;
       if (typeof msg.abort === 'number') {
-        running.get(msg.abort)?.abort();
+        running.get(msg.abort)?.controller.abort();
         running.delete(msg.abort);
+        return;
+      }
+      if (typeof msg.pull === 'number') {
+        running.get(msg.pull)?.pull?.();
         return;
       }
       const {id, url} = msg;
@@ -100,10 +105,9 @@
       for (const [name, value] of Object.entries(msg.headers || {})) {
         if (ALLOWED_HEADERS.has(name.toLowerCase()) && typeof value === 'string') headers[name] = value;
       }
-      const controller = new AbortController();
-      running.set(id, controller);
-      // load() answers every failure on the port itself: nothing is left to catch.
-      load(id, target.href, headers, msg.priority, controller.signal).catch(() => {}).finally(() => running.delete(id));
+      const request = {controller: new AbortController()};
+      running.set(id, request);
+      load(id, target.href, headers, msg.priority, request).catch(() => {});
     });
 
     /**
@@ -111,9 +115,17 @@
      * @param {string} url
      * @param {Object<string, string>} headers
      * @param {*} priority - 'high', 'low' or 'auto' (FetchLoader's).
-     * @param {AbortSignal} signal
+     * @param {{controller: AbortController, pull?: () => void}} request
      */
-    async function load(id, url, headers, priority, signal) {
+    async function load(id, url, headers, priority, request) {
+      const {controller} = request;
+      const {signal} = controller;
+      /** @param {unknown} e */
+      function fail(e) {
+        running.delete(id);
+        const error = /** @type {Error} */ (e);
+        send({id, error: error?.name === 'AbortError' ? 'AbortError' : String(error?.message || e)});
+      }
       try {
         const response = await pageFetch(url, {
           headers,
@@ -122,32 +134,61 @@
           priority: priority === 'high' || priority === 'low' ? priority : 'auto',
           signal,
         });
+        if (signal.aborted) {
+          response.body?.cancel().catch(() => {});
+          return;
+        }
         /** @type {Object<string, string>} */
         const head = {};
         response.headers.forEach((value, name) => {
           head[name] = value;
         });
+        const reader = response.body?.getReader();
+        if (reader) {
+          signal.addEventListener('abort', () => reader.cancel().catch(() => {}), {once: true});
+          /** @type {Uint8Array|undefined} */
+          let piece;
+          let offset = 0;
+          let reading = false;
+          request.pull = async () => {
+            if (reading || signal.aborted) return;
+            reading = true;
+            try {
+              while (!piece || offset === piece.byteLength) {
+                const {done, value} = await reader.read();
+                if (signal.aborted) return;
+                if (done) {
+                  running.delete(id);
+                  send({id, done: true});
+                  return;
+                }
+                piece = value;
+                offset = 0;
+              }
+              const end = Math.min(offset + PIECE_BYTES, piece.byteLength);
+              // Copy just the next piece; the backing buffer may be larger.
+              const chunk = new Uint8Array(piece.subarray(offset, end));
+              offset = end;
+              if (!send({id, chunk})) {
+                running.delete(id);
+                controller.abort();
+              }
+            } catch (e) {
+              if (!signal.aborted) fail(e);
+            } finally {
+              reading = false;
+            }
+          };
+        }
         if (!send({id, status: response.status, statusText: response.statusText, url: answeredAt(response, url), headers: head})) {
-          return;
-        }
-        if (!response.body) {
+          running.delete(id);
+          controller.abort();
+        } else if (!reader) {
+          running.delete(id);
           send({id, done: true});
-          return;
         }
-        const reader = response.body.getReader();
-        for (;;) {
-          const {done, value} = await reader.read();
-          if (done) break;
-          // A copy of the piece this script owns: one from the page's world could not be sent.
-          if (!send({id, chunk: new Uint8Array(value)})) {
-            reader.cancel().catch(() => {});
-            return;
-          }
-        }
-        send({id, done: true});
       } catch (e) {
-        const error = /** @type {Error} */ (e);
-        send({id, error: error?.name === 'AbortError' ? 'AbortError' : String(error?.message || e)});
+        if (!signal.aborted) fail(e);
       }
     }
   });

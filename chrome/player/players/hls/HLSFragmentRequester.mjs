@@ -97,6 +97,7 @@ export class HLSFragmentRequester {
         rangeEnd: 0,
         responseType: 'arraybuffer',
         storeRaw: true,
+        config: {maxResponseBytes: decryptdata.method === 'AES-256' ? 32 : 16},
         headers,
       }, {
         /** @param {DownloadEntry} entry */

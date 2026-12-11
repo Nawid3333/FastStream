@@ -58,7 +58,10 @@ function loadPageFetch(page = {}) {
 /** Waits until the port has a message that ends request `id`. */
 async function finished(port, id) {
   await vi.waitFor(() => {
-    if (!port.received.some((m) => m.id === id && (m.done || m.error))) throw new Error('not yet');
+    const messages = port.received.filter((m) => m.id === id);
+    if (messages.some((m) => m.done || m.error)) return;
+    if (messages.some((m) => m.status)) port.send({pull: id});
+    throw new Error('not yet');
   });
   return port.received.filter((m) => m.id === id);
 }
@@ -69,6 +72,8 @@ describe('page-fetch.js', () => {
         {status: 206, headers: {'content-range': 'bytes 0-2/9', 'content-type': 'video/mp4'}})});
     const port = page.connect();
     port.send({id: 1, url: 'https://cdn.example/v.mp4', headers: {Range: 'bytes=0-2'}, priority: 'high'});
+    await vi.waitFor(() => expect(port.received).toHaveLength(1));
+    expect(port.received[0].status).toBe(206);
     const messages = await finished(port, 1);
     expect(messages[0]).toMatchObject({id: 1, status: 206, headers: {'content-range': 'bytes 0-2/9', 'content-type': 'video/mp4'}});
     expect(messages.filter((m) => m.chunk).flatMap((m) => Array.from(m.chunk))).toEqual([1, 2, 3]);
@@ -76,6 +81,23 @@ describe('page-fetch.js', () => {
     const [url, init] = page.fetch.mock.calls[0];
     expect(url).toBe('https://cdn.example/v.mp4');
     expect(init).toMatchObject({credentials: 'include', cache: 'no-store', priority: 'high', headers: {Range: 'bytes=0-2'}});
+  });
+
+  it('sends at most one bounded piece per pull, and stops while idle', async () => {
+    const page = loadPageFetch({fetch: async () => new Response(new Uint8Array(64 * 1024 + 1))});
+    const port = page.connect();
+    port.send({id: 1, url: 'https://cdn.example/v.mp4'});
+    await vi.waitFor(() => expect(port.received[0]).toMatchObject({status: 200}));
+    expect(port.received).toHaveLength(1);
+    port.send({pull: 1});
+    await vi.waitFor(() => expect(port.received[1]?.chunk?.byteLength).toBe(64 * 1024));
+    expect(port.received).toHaveLength(2);
+    port.send({pull: 1});
+    await vi.waitFor(() => expect(port.received[2]?.chunk?.byteLength).toBe(1));
+    port.send({abort: 1});
+    port.send({pull: 1});
+    await Promise.resolve();
+    expect(port.received).toHaveLength(3);
   });
 
   it('lets a request name only Range, Accept and If-Range: the rest are the page\'s own', async () => {
@@ -127,7 +149,8 @@ describe('page-fetch.js', () => {
     port.send({abort: 1});
     expect(signals[0].aborted).toBe(true);
     expect(signals[1].aborted).toBe(false);
-    expect(await finished(port, 1)).toEqual([{id: 1, error: 'AbortError'}]);
+    await Promise.resolve();
+    expect(port.received).toEqual([]);
     port.close();
     expect(signals[1].aborted).toBe(true);
   });

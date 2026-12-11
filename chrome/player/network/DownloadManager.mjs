@@ -700,7 +700,8 @@ export class DownloadManager {
 
   /** @return {number} */
   ramBytes() {
-    return this.blobStore?.ramBytes() || 0;
+    const receiving = (this.downloaders || []).reduce((bytes, downloader) => bytes + (downloader.loader?.ramBytes || 0), 0);
+    return (this.blobStore?.ramBytes() || 0) + receiving;
   }
 
   /**

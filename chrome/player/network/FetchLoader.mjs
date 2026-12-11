@@ -2,6 +2,7 @@
 import {MessageTypes} from '../enums/MessageTypes.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {RequestUtils} from '../utils/RequestUtils.mjs';
+import {DEFAULT_BUDGET_BYTES, DISK_ONLY_ROOM_BYTES} from './MemoryBudget.mjs';
 import {PageFetch} from './PageFetch.mjs';
 import {StreamQuery} from './StreamQuery.mjs';
 
@@ -9,7 +10,7 @@ import {StreamQuery} from './StreamQuery.mjs';
 
 /** @typedef {{aborted: boolean, timedout: boolean, loaded: number, total: number, retry: number, chunkCount: number, bwEstimate: number, loading: {start: number, first: number, end: number}, parsing: {start: number, end: number}, buffering: {start: number, first: number, end: number}, error?: {code: number, text: string, retryAfter?: number, page?: string, viaPage?: boolean}}} LoaderStats */
 /** @typedef {{url: string, method?: string, headers?: Object<string, string>, body?: *, responseType?: string, rangeStart: number, rangeEnd: number, tailFrom?: number}} LoaderRequest */
-/** @typedef {{retryDelay: number, timeout: number, firstByteTimeout?: number, maxRetry: number, maxRetryDelay: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
+/** @typedef {{retryDelay: number, timeout: number, firstByteTimeout?: number, maxRetry: number, maxRetryDelay: number, maxResponseBytes?: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
 /** @typedef {{url: string, status: number, headers: Object<string, string>, data: string|ArrayBuffer}} LoaderResponse */
 /** @typedef {{onError: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onProgress?: (stats: LoaderStats, request: LoaderRequest, data: string|ArrayBuffer, networkDetails: null) => void, onSuccess: (response: LoaderResponse, stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onTimeout: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onSlowDown?: (retryAfter: number|null) => void, onRefused?: (status: number, url: string) => void, onChunk?: (chunk: Uint8Array, offset: number, answer: PartialAnswer) => void}} LoaderCallbacks */
 /** @typedef {{status: number, contentRange: string, headers: Object<string, string>}} PartialAnswer */
@@ -44,6 +45,14 @@ export function isRefusal(response, isArrayBuffer) {
 
 const PAGE_PEEK_BYTES = 1024;
 const HEAD_BYTES = 16;
+// Keep room for the merged copy, parsers and the completed blob store.
+const MAX_ACTIVE_BYTES = DEFAULT_BUDGET_BYTES / 4;
+const MAX_TEXT_BYTES = DISK_ONLY_ROOM_BYTES / 8;
+// Charge for each retained view as well, so tiny chunks cannot evade the shared limit.
+const CHUNK_OVERHEAD_BYTES = 256;
+let activeBytes = 0;
+
+class ResponseTooLarge extends Error {}
 
 /**
  * @param {number} byte
@@ -150,7 +159,9 @@ export function resumableAnswer(response, request) {
   if (response.status === 206) {
     const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range') || '');
     if (!range || Number(range[1]) !== start) return null;
-    return {chunks: [], length: 0, start, end: Number(range[2]) + 1, total: Number(range[3]), answer: null, ...validators};
+    const end = Number(range[2]) + 1;
+    if (!Number.isSafeInteger(end) || end <= start || (request.rangeEnd && end > request.rangeEnd)) return null;
+    return {chunks: [], length: 0, start, end, total: Number(range[3]), answer: null, ...validators};
   }
   if (response.status === 200 && !request.rangeEnd && !start && /\bbytes\b/i.test(response.headers.get('accept-ranges') || '')) {
     const length = Number(response.headers.get('content-length'));
@@ -265,6 +276,7 @@ export class FetchLoader {
     this.received = null;
     /** @type {?Tail} */
     this.tail = null;
+    this.ramBytes = 0;
   }
 
   /** @param {LoaderCallbacks} callbacks */
@@ -321,6 +333,7 @@ export class FetchLoader {
     this.received = null;
     this.receiving = null;
     this.tail = null;
+    this.setRamBytes(0);
     this.teardownAttempt();
   }
 
@@ -339,7 +352,19 @@ export class FetchLoader {
     return this.config.firstByteTimeout ?? this.config.timeout;
   }
 
+  /** @param {number} bytes */
+  setRamBytes(bytes) {
+    activeBytes += bytes - this.ramBytes;
+    this.ramBytes = bytes;
+  }
+
+  accountRetained() {
+    this.setRamBytes((this.received?.length || 0) +
+      (this.received?.chunks.length || 0) * CHUNK_OVERHEAD_BYTES + (this.tail?.data?.byteLength || 0));
+  }
+
   async loadInternal() {
+    this.accountRetained();
     const resume = this.received;
     const tail = this.tail;
     // A tail's head goes on with its load: its time and first byte are the tail's.
@@ -537,9 +562,24 @@ export class FetchLoader {
 
     let data;
     try {
-      data = await this.readBody(response, isArrayBuffer, isStale, cut, this.receiving);
+      const configuredLimit = config.maxResponseBytes;
+      const maxBytes = Math.min(isArrayBuffer ? DISK_ONLY_ROOM_BYTES : MAX_TEXT_BYTES,
+          typeof configuredLimit === 'number' && Number.isFinite(configuredLimit) && configuredLimit >= 0 ?
+            configuredLimit : Infinity);
+      // The actual request supplies the cap, even when the answer claims a larger range.
+      const partStart = tail && !head ? tail.from : request.rangeStart || 0;
+      const partEnd = head ? tail.from : request.rangeEnd;
+      const partBytes = partEnd ? partEnd - partStart : Infinity;
+      const retainedTail = tail?.data?.byteLength || 0;
+      data = await this.readBody(response, isArrayBuffer, isStale, cut, this.receiving,
+          Math.min(maxBytes - retainedTail, partBytes, resume ? resume.end - resume.start : Infinity));
     } catch (e) {
       if (isStale()) {
+        return;
+      }
+      if (e instanceof ResponseTooLarge) {
+        this.teardownAttempt();
+        this.handleLoadFailure(413, e.message);
         return;
       }
       this.keepReceived();
@@ -572,6 +612,8 @@ export class FetchLoader {
       data = whole.buffer;
       this.tail = null;
     }
+
+    this.setRamBytes(0);
 
     if (wholeFile && !(isArrayBuffer ? /** @type {ArrayBuffer} */ (data).byteLength : /** @type {string} */ (data).length)) {
       // The file ends before the range starts.
@@ -655,9 +697,10 @@ export class FetchLoader {
    * @param {() => boolean} [isStale] - True once this attempt is torn down.
    * @param {?{rangeStart: number, rangeEnd: number}} [range] - Only the range of a longer body is returned.
    * @param {?Received} [sink] - Takes the bytes as they come, after those a cut attempt received.
+   * @param {number} [maxBytes] - Limit on retained decoded bytes, including a resumed prefix.
    * @return {Promise<ArrayBuffer|string>}
    */
-  async readBody(response, isArrayBuffer, isStale = () => false, range = null, sink = null) {
+  async readBody(response, isArrayBuffer, isStale = () => false, range = null, sink = null, maxBytes = DISK_ONLY_ROOM_BYTES) {
     const stats = this.stats;
     const contentLength = response.headers.get('content-length');
     if (contentLength) {
@@ -703,8 +746,18 @@ export class FetchLoader {
 
       const chunkStart = receivedLength;
       receivedLength += value.byteLength;
-      if (receivedLength > from) {
-        const kept = value.subarray(Math.max(0, from - chunkStart), Math.max(0, limit - chunkStart));
+      if (receivedLength > from && value.byteLength) {
+        const start = Math.max(0, from - chunkStart);
+        const end = Math.min(value.byteLength, limit - chunkStart);
+        const bytes = end - start;
+        if (store.length + bytes > maxBytes || activeBytes + bytes + CHUNK_OVERHEAD_BYTES > MAX_ACTIVE_BYTES) {
+          reader.cancel().catch(() => {});
+          throw new ResponseTooLarge('Decoded response exceeds the download byte limit');
+        }
+        // A slice at an edge must not pin a larger backing buffer.
+        const kept = start === 0 && end === value.buffer.byteLength && value.byteOffset === 0 ?
+          value : value.slice(start, end);
+        this.setRamBytes(this.ramBytes + bytes + CHUNK_OVERHEAD_BYTES);
         store.chunks.push(kept);
         store.length += kept.byteLength;
         if (partial && kept.byteLength) {
@@ -770,6 +823,8 @@ export class FetchLoader {
       console.error(`${status} while loading ${request.url}`);
       this.received = null;
       this.receiving = null;
+      this.tail = null;
+      this.setRamBytes(0);
 
       /** @type {NonNullable<LoaderStats['error']>} */
       const error = {code: status, text: statusText};
@@ -826,6 +881,7 @@ export class FetchLoader {
   /** A cut attempt's bytes are kept for the next when its answer can be resumed. */
   keepReceived() {
     this.received = this.receiving?.length ? this.receiving : null;
+    this.accountRetained();
   }
 
   loadtimeout() {

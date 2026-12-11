@@ -94,6 +94,33 @@ describe('FetchLoader', () => {
     },
   });
 
+  it.each([
+    [200, {}, {}, {maxResponseBytes: 4}],
+    [206, {'content-range': 'bytes 0-99/100'}, {rangeStart: 0, rangeEnd: 4}, {}],
+  ])('cancels an oversized %i before retaining the excess, with no retry', async (status, headers, request, config) => {
+    const cancel = vi.fn();
+    const fetchMock = fetchResolving(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(3));
+        controller.enqueue(new Uint8Array(2));
+      },
+      cancel,
+    }), {status, headers});
+    vi.stubGlobal('fetch', fetchMock);
+    const loader = new FetchLoader();
+    const recorder = makeCallbackRecorder();
+    recorder.onChunk = vi.fn();
+    loader.addCallbacks(recorder);
+    loader.load(makeRequest(request), makeConfig(config));
+    await vi.runAllTimersAsync();
+    expect(recorder.calls.map(({type}) => type)).toEqual(['onError']);
+    expect(loader.stats.error.code).toBe(413);
+    expect(recorder.onChunk).toHaveBeenCalledTimes(status === 206 ? 1 : 0);
+    expect(loader.ramBytes).toBe(0);
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   // MP4Player feeds a range to mp4box as it downloads (progressive): the first frame needs the
   // moov and its own bytes, not the whole megabyte.
   it('gives a range\'s pieces as they come, with their place, before its whole answer', async () => {
@@ -950,6 +977,18 @@ describe('FetchLoader, a download cut on the way', () => {
     expect(loader.received).toBeNull();
   });
 
+  it('counts the bytes kept for a resume against the decoded response limit', async () => {
+    const {fetch, ranges} = server(() => new Response(cutAfter(FILE.slice(10, 25)),
+        {status: 206, headers: {'content-range': 'bytes 10-49/100'}}));
+    vi.stubGlobal('fetch', fetch);
+    const {loader, recorder, data} = await load({rangeStart: 10, rangeEnd: 50}, {maxResponseBytes: 30});
+    expect(ranges).toEqual(['bytes=10-49', 'bytes=25-49']);
+    expect(data).toBeNull();
+    expect(loader.stats.error.code).toBe(413);
+    expect(loader.ramBytes).toBe(0);
+    expect(recorder.calls.filter(({type}) => type === 'onChunk')).toHaveLength(1);
+  });
+
   it('goes on with the pieces where the cut left them, as parts of the first answer', async () => {
     const {fetch} = server(() => new Response(cutAfter(FILE.slice(0, 15)),
         {status: 206, headers: {'content-range': 'bytes 0-39/100'}}));
@@ -1398,8 +1437,16 @@ describe('FetchLoader through the page', () => {
     const seen = [];
     const connect = vi.fn(() => {
       const listeners = [];
+      const bodies = new Map();
       return {
         postMessage: (msg) => {
+          if (typeof msg.pull === 'number') {
+            const body = bodies.get(msg.pull);
+            bodies.delete(msg.pull);
+            Promise.resolve().then(() => listeners.forEach((fn) => fn(body?.length ?
+              {id: msg.pull, chunk: new Uint8Array(body)} : {id: msg.pull, done: true})));
+            return;
+          }
           if (typeof msg.id !== 'number') return;
           seen.push(msg);
           const [status, headers, body] = answers[Math.min(seen.length - 1, answers.length - 1)];
@@ -1410,8 +1457,7 @@ describe('FetchLoader through the page', () => {
               return;
             }
             listeners.forEach((fn) => fn({id: msg.id, status, headers, url: msg.url}));
-            listeners.forEach((fn) => fn({id: msg.id, chunk: new Uint8Array(body)}));
-            listeners.forEach((fn) => fn({id: msg.id, done: true}));
+            bodies.set(msg.id, body);
           });
         },
         disconnect: () => {},
