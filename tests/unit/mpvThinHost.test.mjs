@@ -564,10 +564,9 @@ describe('playMpv', () => {
   it('needs no mpv path to reuse a window, and says what to do without one', async () => {
     expect((await playMpv(null, play(), {ipcToken: token}, stand({running: [basePipe]}))).reused).toBe(true);
     const io = stand();
-    // The legacy open's words: play takes the options page's path too.
     expect(await playMpv(null, play(), {ipcToken: token}, io)).toEqual({ok: false, window: '', error: mpvNotFoundError(undefined)});
-    expect(await playMpv(null, {...play(), mpvPath: 'D:/Tools/mpv.exe'}, {ipcToken: token}, stand()))
-        .toEqual({ok: false, window: '', error: mpvNotFoundError('D:/Tools/mpv.exe')});
+    expect(await playMpv(null, play(), {ipcToken: token, mpvPath: 'D:/Tools/mpv.exe'}, stand()))
+        .toEqual({ok: false, window: '', error: mpvNotFoundError('D:/Tools/mpv.exe', 'win32')});
     expect(io.record.started).toEqual([]);
   });
 

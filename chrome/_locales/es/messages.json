@@ -1362,7 +1362,7 @@
         "message": "mpv encontrado: $1 (no se encontró la ruta indicada arriba, así que el programa de conexión usa esta)"
     },
     "options_mpv_test_nompv": {
-        "message": "El programa de conexión funciona, pero no encontró mpv: instala mpv o escribe su ruta en «Ruta de mpv» arriba."
+        "message": "El asistente de mpv responde, pero no ha encontrado mpv. Consulta los enlaces de instalación de arriba para configurarlo."
     },
     "options_mpv_test_fail": {
         "message": "El programa de conexión de mpv no responde: ¿está instalado? Consulta los enlaces de instalación al principio de esta sección."

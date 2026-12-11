@@ -1362,7 +1362,7 @@
         "message": "mpv trovato: $1 (il percorso indicato sopra non è stato trovato, quindi il programma di supporto mpv usa questo)"
     },
     "options_mpv_test_nompv": {
-        "message": "Il programma di supporto mpv funziona, ma non ha trovato mpv: installa mpv oppure inserisci il suo percorso in \"Percorso di mpv\" qui sopra."
+        "message": "Il programma di supporto risponde, ma non ha trovato mpv. Usa i link di installazione qui sopra per configurarlo."
     },
     "options_mpv_test_fail": {
         "message": "Il programma di supporto mpv non ha risposto: è installato? Vedi i link di installazione all'inizio di questa sezione."

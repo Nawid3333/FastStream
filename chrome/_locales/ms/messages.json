@@ -1362,7 +1362,7 @@
         "message": "mpv ditemui: $1 (laluan yang ditetapkan di atas tidak ditemui, jadi pembantu mpv menggunakan yang ini)"
     },
     "options_mpv_test_nompv": {
-        "message": "Pembantu mpv berfungsi, tetapi ia tidak menemui mpv: pasang mpv, atau masukkan laluannya dalam \"Laluan mpv\" di atas."
+        "message": "Pembantu mpv memberi respons tetapi tidak menemui mpv. Rujuk pautan persediaan di atas untuk mengkonfigurasi mpv."
     },
     "options_mpv_test_fail": {
         "message": "Pembantu mpv tidak menjawab – adakah ia dipasang? Lihat pautan persediaan di bahagian atas seksyen ini."

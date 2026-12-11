@@ -40,7 +40,6 @@ const ModifierKeys = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta']);
 const autoEnableURLSInput = /** @type {HTMLTextAreaElement} */ (document.getElementById('autoEnableURLs'));
 const mpvModeToggle = /** @type {HTMLInputElement} */ (document.getElementById('mpvModeSectionToggle'));
 const mpvAllowlistInput = /** @type {HTMLTextAreaElement} */ (document.getElementById('mpvAllowlist'));
-const mpvPathInput = /** @type {HTMLInputElement} */ (document.getElementById('mpvpath'));
 const mpvFullscreenToggle = /** @type {HTMLInputElement} */ (document.getElementById('mpvfullscreen'));
 const mpvPausePageToggle = /** @type {HTMLInputElement} */ (document.getElementById('mpvpausepage'));
 const mpvSingleInstanceToggle = /** @type {HTMLInputElement} */ (document.getElementById('mpvsingleinstance'));
@@ -201,7 +200,6 @@ if (!EnvUtils.isExtension()) {
   customSourcePatterns.disabled = true;
   mpvModeToggle.disabled = true;
   mpvAllowlistInput.disabled = true;
-  mpvPathInput.disabled = true;
   mpvFullscreenToggle.disabled = true;
   mpvPausePageToggle.disabled = true;
   mpvSingleInstanceToggle.disabled = true;
@@ -222,7 +220,6 @@ async function loadOptions(newOptions) {
   mpvModeToggle.checked = !!Options.mpvMode;
   mpvAllowlistInput.value = (Options.mpvAllowlist || []).join('\n');
   showIgnoredLines(mpvAllowlistInput, ignoredUrlLines);
-  mpvPathInput.value = Options.mpvPath || '';
   mpvFullscreenToggle.checked = !!Options.mpvFullscreen;
   mpvPausePageToggle.checked = !!Options.mpvPausePage;
   mpvSingleInstanceToggle.checked = !!Options.mpvSingleInstance;
@@ -622,12 +619,6 @@ mpvAllowlistInput.addEventListener('change', (e) => {
   optionChanged();
 });
 
-mpvPathInput.addEventListener('change', () => {
-  Options.mpvPath = mpvPathInput.value.trim();
-  mpvPathInput.value = Options.mpvPath;
-  optionChanged();
-});
-
 mpvFullscreenToggle.addEventListener('change', () => {
   Options.mpvFullscreen = mpvFullscreenToggle.checked;
   optionChanged();
@@ -648,18 +639,6 @@ cloudAutoToggle.addEventListener('change', () => {
   optionChanged();
 });
 
-/**
- * The same file, or the folder it is in (the host accepts both), whatever the case and slashes.
- * @param {string} typed
- * @param {string} found - The mpv the host found.
- * @return {boolean}
- */
-function samePath(typed, found) {
-  const norm = /** @param {string} p */ (p) => p.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
-  return norm(typed) === norm(found) || norm(typed) + '\\mpv.exe' === norm(found) ||
-    norm(typed) + '\\mpv' === norm(found);
-}
-
 mpvTestButton.addEventListener('click', () => {
   mpvTestResult.textContent = '...';
   const sendTest = () => {
@@ -669,11 +648,7 @@ mpvTestButton.addEventListener('click', () => {
         return;
       }
       if (response.ok && response.mpv && typeof response.path === 'string') {
-        // A path set here that does not exist falls back to other places: say which mpv.
-        const typed = mpvPathInput.value.trim();
-        mpvTestResult.textContent = !typed || samePath(typed, response.path) ?
-          /** @type {any} */ (window).getI18nMessage('options_mpv_test_ok_at', [response.path]) :
-          /** @type {any} */ (window).getI18nMessage('options_mpv_test_otherpath', [response.path]);
+        mpvTestResult.textContent = /** @type {any} */ (window).getI18nMessage('options_mpv_test_ok_at', [response.path]);
       } else if (response.ok && response.mpv) {
         mpvTestResult.textContent = /** @type {any} */ (window).getI18nMessage('options_mpv_test_ok');
       } else if (response.ok) {
@@ -1060,7 +1035,7 @@ function saveWhileTyping(input) {
   });
 }
 
-[seekStepSize, replaceDelay, miniSize, maxdownloaders, mpvPathInput, autoplayCountdown, ramCustomValue].forEach(saveWhileTyping);
+[seekStepSize, replaceDelay, miniSize, maxdownloaders, autoplayCountdown, ramCustomValue].forEach(saveWhileTyping);
 
 /**
  * Not while typing: half a line would be an entry of its own ("https://" matches every site).

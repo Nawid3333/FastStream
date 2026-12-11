@@ -1362,7 +1362,7 @@
         "message": "mpv gevonden: $1 (het pad hierboven is niet gevonden, dus het mpv-hulpje gebruikt dit)"
     },
     "options_mpv_test_nompv": {
-        "message": "Het mpv-hulpje werkt, maar vond mpv niet: installeer mpv, of vul het pad in bij ‘mpv-pad’ hierboven."
+        "message": "De mpv-helper reageert, maar heeft mpv niet gevonden. Gebruik de installatiekoppelingen hierboven om mpv in te stellen."
     },
     "options_mpv_test_fail": {
         "message": "Het mpv-hulpje reageerde niet – is het geïnstalleerd? Zie de installatielinks bovenaan deze sectie."

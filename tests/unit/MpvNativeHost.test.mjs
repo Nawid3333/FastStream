@@ -249,16 +249,16 @@ describe('mpvIpcRequest', () => {
 // 'mpv executable not found' left a user who had typed a path in the options wondering what
 // was wrong with it, and one who had none what to do.
 describe('mpvNotFoundError', () => {
-  it('names the path the options gave', () => {
+  it('names the path from local configuration', () => {
     expect(mpvNotFoundError('D:\\Tools\\mpv-x.exe', 'win32')).toBe('mpv was not found at "D:\\Tools\\mpv-x.exe" ' +
-      '(the mpv path in FastStream\'s options): give the full path of mpv.exe, or of the folder it is in');
+      '(the mpv path in the native host\'s config.json): give the full path of mpv.exe, or of the folder it is in');
     expect(mpvNotFoundError('/opt/mpv', 'linux')).toContain('give the full path of mpv, or of the folder');
   });
 
   it('says what to do without one', () => {
     for (const path of [undefined, '', '  ', 'mpv']) {
       expect(mpvNotFoundError(path, 'win32')).toBe(
-          'mpv was not found: install mpv, or give its path in FastStream\'s options (MPV section)');
+          'mpv was not found: install mpv, or set mpvPath in the native host\'s config.json');
     }
   });
 });

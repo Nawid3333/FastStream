@@ -23,8 +23,8 @@ Everything else in FastStream works without any of this.
   brings mpv, the helper and a private copy of Node.js for it.
 - **Setting it up by hand** (developers, other systems):
   - **mpv** — https://mpv.io/installation/
-    The helper looks in `C:\Program Files\mpv\`, then `C:\Program Files (x86)\mpv\`,
-    then on `PATH`. Anywhere else works too; you just tell it where in step 3.
+    The Windows installer defaults to `C:\Program Files\mpv\mpv.exe`. For a custom
+    installation, pass its path to the local setup in step 2.
   - **Node.js 22 or newer** for the helper, as for building this repo. CI tests the helper
     with the version in `.nvmrc`.
 
@@ -88,7 +88,7 @@ FastStream settings → **MPV Mode**:
 1. Tick **Open detected streams in mpv (external player)**.
 2. Click **Test mpv connection**. You want **"mpv found"**.
    - *"The mpv helper works, but it did not find mpv"* → mpv is installed
-     somewhere unusual; put its full path in **mpv path** and test again.
+     somewhere unusual; configure its full path in the native helper (step 2) and test again.
    - *"The mpv helper did not answer - is it installed?"* → the helper is not
      registered, or you have not restarted the browser since installing it.
 3. Fill in the **MPV Allowlist** — one site per line. mpv is only used on
@@ -165,7 +165,6 @@ the player's Next button would, and its stream replaces the old one in the same 
 |---|---|---|
 | Open detected streams in mpv | off | The master switch. |
 | MPV Allowlist | empty | Sites that use mpv. Nothing happens until this has entries. |
-| mpv path | empty | Only needed when mpv is not found automatically. |
 | Open mpv in fullscreen | **off** | Starts fullscreen. |
 | Pause the video in the browser | **on** | Stops the page playing once mpv has the stream, so it is not streaming twice. |
 | Reuse one mpv window | **on** | A second video replaces the first in the same window instead of opening another. Only ever reuses a window FastStream started — an mpv you opened yourself is never touched. Two videos sent within the same second, before any FastStream mpv is open, can still open two windows. |

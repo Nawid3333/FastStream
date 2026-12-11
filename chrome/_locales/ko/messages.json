@@ -1362,7 +1362,7 @@
         "message": "mpv 찾음: $1 (위에 설정한 경로를 찾을 수 없어 mpv 도우미가 이 경로를 사용합니다)"
     },
     "options_mpv_test_nompv": {
-        "message": "mpv 도우미는 작동하지만 mpv를 찾지 못했습니다: mpv를 설치하거나 위의 'mpv 경로'에 경로를 입력하세요."
+        "message": "mpv 도우미가 응답했지만 mpv를 찾지 못했습니다. 위의 설치 링크를 참고하여 mpv를 설정하세요."
     },
     "options_mpv_test_fail": {
         "message": "mpv 도우미가 응답하지 않습니다 - 설치되어 있나요? 이 섹션 맨 위의 설정 링크를 참고하세요."

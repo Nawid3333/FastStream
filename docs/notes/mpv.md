@@ -42,6 +42,13 @@ extension changes with it, so such a push releases, Firefox updates the extensio
 the next hand-off on the owner's PC shows the "!" until `update-local.cmd` (or
 `install.ps1`) has run.
 
+**Host 34 (executable authorization; RequiredHostVersion 34).** Native `play` and `ping`
+ignore the old `mpvPath` field. A matching filename only checks its shape, and the IPC check comes
+after launch, so neither authorizes an executable supplied by an allowed extension. The native
+helper uses its local `config.json` or its platform defaults. Windows only uses PATH if the local
+configuration explicitly opts in with `mpv`. Keep the player and host outside browser download
+locations. Users with a custom path saved only in the extension must configure it locally.
+
 **Host 33 (2026-11-25, mpv-config's queue; RequiredHostVersion 33).** A `play` may carry `queue: true` for a window
 that is open (with `window`, never `newWindow` or `fullscreen`): the helper hands the stream and its per-file options
 to mpv-config's `queue` script (`script-message-to queue add-stream <target> <options JSON>`) instead of a `loadfile`,

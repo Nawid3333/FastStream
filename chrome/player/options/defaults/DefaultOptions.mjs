@@ -15,7 +15,7 @@ export const DefaultOptions = {
   playStreamURLs: false,
   mpvMode: false,
   mpvAllowlist: /** @type {string[]} */ ([]),
-  mpvPath: '',
+  mpvPath: '', // Legacy settings files only; the native host chooses the executable.
   mpvFullscreen: false,
   mpvPausePage: true,
   mpvSingleInstance: true,

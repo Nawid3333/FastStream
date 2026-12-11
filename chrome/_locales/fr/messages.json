@@ -1362,7 +1362,7 @@
         "message": "mpv trouvé : $1 (le chemin indiqué ci-dessus est introuvable, l'assistant mpv utilise donc celui-ci)"
     },
     "options_mpv_test_nompv": {
-        "message": "L'assistant mpv fonctionne, mais il n'a pas trouvé mpv : installez mpv ou entrez son chemin dans « Chemin de mpv » ci-dessus."
+        "message": "Le module d’assistance mpv répond, mais il ne trouve pas mpv. Consultez les liens d’installation ci-dessus pour le configurer."
     },
     "options_mpv_test_fail": {
         "message": "L'assistant mpv n'a pas répondu - est-il installé ? Voir les liens d'installation en haut de cette section."

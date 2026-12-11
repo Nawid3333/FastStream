@@ -1362,7 +1362,7 @@
         "message": "mpv ditemukan: $1 (jalur di atas tidak ditemukan, jadi program penghubung mpv memakai jalur ini)"
     },
     "options_mpv_test_nompv": {
-        "message": "Program penghubung mpv berfungsi, tetapi tidak menemukan mpv: instal mpv, atau masukkan jalurnya di \"Jalur mpv\" di atas."
+        "message": "Pembantu mpv merespons, tetapi tidak menemukan mpv. Lihat tautan penyiapan di atas untuk mengonfigurasi mpv."
     },
     "options_mpv_test_fail": {
         "message": "Program penghubung mpv tidak merespons – apakah sudah terpasang? Lihat tautan penyiapan di awal bagian ini."
