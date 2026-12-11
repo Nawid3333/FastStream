@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import {createRequire} from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import * as url from 'node:url';
@@ -59,6 +60,15 @@ describe('the mpv host\'s version', () => {
     // older helper working, and its code paths with it.
     expect(RequiredHostVersion).toBe(HostVersion);
     expect(Number.isInteger(HostVersion) && HostVersion >= 1).toBe(true);
+  });
+
+  it('takes list-style with its next version', () => {
+    // eslint.config.js leaves @stylistic/list-style off for the host while its text has to stay
+    // version 33's. With a new version: remove that block, and run eslint --fix on the host.
+    const config = createRequire(import.meta.url)('../../eslint.config.js');
+    const exempt = config.some((block) => block.files?.includes('native-host/faststream-mpv-host.mjs') &&
+      block.rules?.['@stylistic/list-style'] === 0);
+    expect(exempt ? HostVersion : 33).toBe(33);
   });
 
   it('goes out with every answer', () => {

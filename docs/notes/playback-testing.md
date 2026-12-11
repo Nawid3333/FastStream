@@ -18,12 +18,12 @@ overlay players, which makes "FastStream failed to replace the player"
 indistinguishable from "an ad iframe got in the way". `.dev-profile/` is
 gitignored.
 
-**How FastStream picks up a stream URL.** `background.mjs:913`
-`setupRedirectRule` installs a declarativeNetRequest rule matching
+**How FastStream picks up a stream URL.** `setupRedirectRule` in
+`background.mjs` installs a declarativeNetRequest rule matching
 `^.+\.(m3u8|mpd)([?#].*)?$` on `main_frame` and redirects to the player with
 the URL in the hash. So pasting a manifest URL into the address bar opens it
 in FastStream — **but only when the matching option is on, and both default
-to `false`** (`DefaultOptions.mjs:13-14`):
+to `false`** (`DefaultOptions.mjs`):
 
 - `playMP4URLs` → rule 1, `.mp4`
 - `playStreamURLs` → rule 2, `.m3u8` and `.mpd`

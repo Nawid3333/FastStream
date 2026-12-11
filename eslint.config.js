@@ -70,13 +70,6 @@ module.exports = [
 
       // Style
       '@stylistic/array-bracket-newline': 0,
-      // array-bracket-spacing and object-curly-spacing are deprecated since @stylistic 6 (a
-      // warning on each run) for list-style. That rule also checks where a list spanning lines
-      // breaks, and cannot be told not to (its multiLine.minItems only turns which way): 2030
-      // places in this repository (2026-11-17); 2605 in 307 files with list-style limited to
-      // [] and {} (6.1.0, 2026-12-11). Kept until a version removes them; lint then fails on
-      // that update's PR.
-      '@stylistic/array-bracket-spacing': [2, 'never'],
       '@stylistic/array-element-newline': 0,
       '@stylistic/block-spacing': [2, 'never'],
       '@stylistic/brace-style': 2,
@@ -101,6 +94,11 @@ module.exports = [
       '@stylistic/key-spacing': 2,
       '@stylistic/keyword-spacing': 2,
       '@stylistic/linebreak-style': 2,
+      // [] and {} lists: on one line, or one item per line after a line break at the opening
+      // bracket (replaced array-bracket-spacing and object-curly-spacing, deprecated in
+      // @stylistic 6). Parameters and arguments, `()`, keep their own wrapping. The rule takes
+      // either form; a list goes one item per line where one line would pass 120 characters.
+      '@stylistic/list-style': [2, {singleLine: {spacing: 'never'}, overrides: {'()': 'off', '<>': 'off'}}],
       'new-cap': 2,
       'no-array-constructor': 2,
       '@stylistic/no-mixed-spaces-and-tabs': 2,
@@ -108,7 +106,6 @@ module.exports = [
       'no-object-constructor': 2,
       '@stylistic/no-tabs': 2,
       '@stylistic/no-trailing-spaces': 2,
-      '@stylistic/object-curly-spacing': 2,
       'one-var': [2, {var: 'never', let: 'never', const: 'never'}],
       '@stylistic/operator-linebreak': [2, 'after'],
       '@stylistic/padded-blocks': [2, 'never'],
@@ -164,5 +161,11 @@ module.exports = [
         message: 'Return nothing from window.open() in a driver script: (u) => void window.open(u, \'_blank\'). Serialising the new tab fails in Firefox 162 (#847).',
       }],
     },
+  },
+  {
+    // The mpv helper's text is its version (mpvHostVersion.test.mjs): restyled alone, it would
+    // make every mpv user reinstall it. list-style comes with its next version.
+    files: ['native-host/faststream-mpv-host.mjs'],
+    rules: {'@stylistic/list-style': 0},
   },
 ];

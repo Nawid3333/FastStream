@@ -1993,3 +1993,33 @@ The fixes' diff then went to the Claude API and to DeepSeek; neither found a def
 return before a `<br>`'s line end (`srt2webvtt` removes every `\r` before it splits the cues), and a line of spaces
 lost to the collapse (the test "keeps a line of spaces or tabs inside a cue" fails if it is). Accepted as is: a page
 refused with 403 or 404 is not cancelled either (an error page is small, and the 15 s timeout ends it).
+
+## @stylistic/list-style replaces the deprecated spacing rules (2026-12-11)
+
+`array-bracket-spacing` and `object-curly-spacing` are deprecated since @stylistic 6; a later major version removes
+them. `list-style`, limited to `[]` and `{}`, takes their place: a list sits on one line, or has each item on its own
+line after a line break at its opening bracket. Its `--fix` alone joins every list whose first item shares the
+bracket's line, which made 459 more lines over 160 characters, so a one-time script ran a local rule beside it: a list
+whose joined line would pass 120 characters, or that holds a comment between two items, got a line break after its
+bracket, and list-style put its items one per line. 305 files changed (117,240 lines to 123,421); lines over 120
+characters went from 2,084 to 1,875, over 160 from 100 to 93. Six lines over 120 are new, each one item longer than
+that. Word and number lists went one item per line too (no exceptions). The commit is in `.git-blame-ignore-revs`.
+
+Formatting only, checked three ways on every file against the commit before: the same espree AST (comments
+included), the same Babel AST (comment attachment and parentheses included; Babel shares no code with espree), and
+`tools/same-code.mjs`. A planted one-word change was caught by both parsers, and a second run of the script changed
+nothing. Lint, typecheck, the full unit suite and the build passed.
+
+A second Claude agent swept everything that reads the code's text rather than its program: tests matching source
+text, the build's SPLICER directives, workflows and hooks, function text, hashes, stack lines, next-line directives,
+line numbers in the docs. Nothing was silently weakened. One check broke loudly: the mpv helper's text is its version
+(`mpvHostVersion.test.mjs`), so restyling it would make every mpv user reinstall it. It keeps its text and
+`eslint.config.js` leaves list-style off for it; a test fails at its next version until that block is gone. Two line
+numbers in `docs/notes/playback-testing.md` became names (one was already wrong). The e2e fixtures' recipes are
+their builders' text (`buildFixtures.mjs`): changed, they are built again once.
+
+DeepSeek V4.1 Flash read the script. Real, and fixed though no file here had them: a parenthesised item read as a
+comment between items, list-style's line-break test taken from the token after the bracket instead of the first
+item, and a trailing comma comma-dangle was about to remove counted in a line's length; run again from the original
+files, the output was the same byte for byte. Rejected: a comment right after the bracket (none here; it would have
+been reported), and a sibling list on the same line misjudged (the long-line pass catches what that misses).

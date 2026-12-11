@@ -1,0 +1,5 @@
+# Commits that change formatting only: git blame passes over them (GitHub reads this file itself;
+# locally: git config blame.ignoreRevsFile .git-blame-ignore-revs).
+
+# [] and {} lists as @stylistic/list-style has them (2026-12-11)
+935c7306d1d8215c2bba135a9082f786f893e564
