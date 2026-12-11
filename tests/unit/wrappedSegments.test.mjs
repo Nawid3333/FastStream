@@ -212,6 +212,8 @@ const riffChunk = (type, data) => join(ascii(type), Uint8Array.of(...u32(data.le
     new Uint8Array(data.length & 1));
 
 describe('unwrapSegment', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it.each([
     ['RGB', 3],
     ['RGBA', 4],
@@ -281,6 +283,43 @@ describe('unwrapSegment', () => {
     const segment = pixelPng(noise(20000),
         {before: [chunk('zTXt', join(ascii('Comment\0\0'), deflateSync(media)))]});
     expect(await unwrapSegment(segment)).toEqual(media);
+  });
+
+  it('does not start another decompressor after using the entire byte budget', async () => {
+    const opened = vi.fn();
+    const output = new Uint8Array(32 * 1024 * 1024);
+    vi.stubGlobal('DecompressionStream', class extends TransformStream {
+      constructor(format) {
+        super({flush: (controller) => controller.enqueue(output)});
+        opened(format);
+      }
+    });
+    const text = chunk('zTXt', ascii('Comment\0\0x'));
+    expect(await unwrapSegment(pixelPng(noise(3000), {before: [text, text, text]}))).toBeNull();
+    expect(opened.mock.calls).toEqual([['deflate'], ['deflate']]);
+  });
+
+  it('counts empty gzip and failed deflate streams against one limit and still reads raw chunks', async () => {
+    const opened = vi.fn();
+    vi.stubGlobal('DecompressionStream', class extends TransformStream {
+      constructor(format) {
+        super({flush: (controller) => {
+          if (format === 'deflate') controller.error(new Error('invalid compressed text'));
+        }});
+        opened(format);
+      }
+    });
+    const media = ts();
+    const paddedMedia = join(media, new Uint8Array(188).fill(7));
+    const segment = pixelPng(noise(3000), {before: [
+      chunk('tEXt', join(ascii('Comment\0'), gzipSync(''))),
+      ...Array(24).fill(chunk('iTXt', ascii('Comment\0\x01\0\0\0x'))),
+      chunk('tsDa', paddedMedia),
+    ]});
+    expect(await unwrapSegment(segment)).toEqual(media);
+    expect(opened).toHaveBeenCalledTimes(24);
+    expect(opened).toHaveBeenCalledWith('gzip');
+    expect(opened).toHaveBeenCalledWith('deflate');
   });
 
   it('takes a stream out of a WebP\'s Exif chunk that other chunks follow', async () => {
