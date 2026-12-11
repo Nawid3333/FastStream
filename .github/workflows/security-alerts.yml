@@ -863,11 +863,15 @@ jobs:
         run: |
           set -euo pipefail
           # update-prs.yml opens "Migration: <what> <version>" when CI fails twice on an update
-          # pull request, with the pull request's number in a marker, and closes it once CI
+          # pull request, with the pull request's number in the final footer, and closes it once CI
           # passes there. One whose pull request was merged or closed meanwhile is closed here.
-          # shellcheck disable=SC2016 # $m is jq's
-          gh issue list --state open --limit 200 --json number,title,body,author \
-            --jq '.[] | select(.author.login == "app/github-actions" and (.title | startswith("Migration: "))) | ((.body // "") | capture("<!-- migration-pr: (?<pr>[0-9]+) -->")) as $m | "\(.number) \($m.pr)"' \
+          # Only the final footer is workflow metadata. Keep in sync with update-prs.yml.
+          migration_footer='(?:^|\n)<!-- migration-pr: (?<pr>[1-9][0-9]*) -->(?:\r?\n)?\z'
+          # shellcheck disable=SC2016 # $footer and $m are jq's
+          gh issue list --state open --limit 200 --json number,title,body,author |
+            jq -r --arg footer "$migration_footer" '
+              .[] | select(.author.login == "app/github-actions" and (.title | startswith("Migration: ")))
+              | ((.body // "") | capture($footer)) as $m | "\(.number) \($m.pr)"' \
             > "$RUNNER_TEMP/migrations.txt"
           # One that cannot be read or closed now (or was closed meanwhile) stops neither the
           # others nor the steps below: the next day's run tries again.
