@@ -33,13 +33,14 @@ import os from 'os';
 import path from 'path';
 import {execFile, spawn} from 'child_process';
 import net from 'net';
+import {Duplex, Transform} from 'stream';
 import * as url from 'url';
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
 // The extension sends nothing but a ping to a helper below its RequiredHostVersion (chrome/background/MpvBackend.mjs).
 // Raise it with every change to this file or install.ps1, with tests/unit/mpvHostVersion.test.mjs.
-export const HostVersion = 33;
+export const HostVersion = 34;
 
 // The messages the extension may send, named in every answer: an extension from before host 32 sends play, ipc and
 // relay only to a helper that names them.
@@ -370,8 +371,8 @@ export function readMessage(input = process.stdin) {
 /**
  * Where mpv's JSON IPC server listens: a named pipe on Windows, a Unix socket elsewhere. Only mpv
  * instances this host starts have it, so an mpv the user started is never loaded into or closed.
- * Windows has one pipe namespace per machine: another account that made the pipe first would get
- * every URL and header and could fake success, so the name carries config.json's random ipcToken.
+ * Windows production connections use a fresh endpoint and authenticate it (playerEndpoint).
+ * The Windows name here is retained for callers that supply their own test transport.
  * Elsewhere the socket goes in $XDG_RUNTIME_DIR, else the temp folder.
  * A window of the helper's other than the first (newWindow) has the same name and its id after it.
  * @param {{ipcToken?: string}} config - The parsed config.json.
@@ -431,6 +432,162 @@ const PowerShellTimeoutMs = (WindowWaitSeconds + 15) * 1000;
 // only delays the answer the extension pauses the page on.
 export const ReusedWindowWaitSeconds = 5;
 
+/** @typedef {{name: string, pid: number, created: string}} WindowsPipe */
+/** @typedef {string | WindowsPipe | null} MpvEndpoint */
+
+const WindowsPipeName = /^faststream-mpv-[0-9a-f]{32}$/;
+
+/** @param {string} window */
+function windowsPlayerFile(window) {
+  if (window && !WindowId.test(window)) throw new Error('not a window id');
+  return path.join(__dirname, `faststream-mpv-player-${window || 'default'}.json`);
+}
+
+/**
+ * Windows helpers are short lived, so reuse reads the identity recorded at launch in the
+ * installed host's private profile directory. Legacy pipes have no trusted launch record.
+ * @param {Object} config
+ * @param {string} [platform]
+ * @param {string} [window]
+ * @return {MpvEndpoint}
+ */
+function playerEndpoint(config, platform = process.platform, window = '') {
+  if (platform !== 'win32') return ipcPipeFor(config, platform, undefined, window);
+  try {
+    const player = JSON.parse(fs.readFileSync(windowsPlayerFile(window), 'utf8'));
+    if (typeof player.name === 'string' && WindowsPipeName.test(player.name) &&
+        Number.isSafeInteger(player.pid) && player.pid > 0 && player.pid <= 0xffffffff &&
+        typeof player.created === 'string' && /^[0-9]{1,19}$/.test(player.created)) return player;
+  } catch (e) {
+    // No recorded player.
+  }
+  return null;
+}
+
+// PowerShell is already needed for WMI launch. Use its .NET client rather than opening a
+// second connection to a name that has been checked: the exact handle is checked and used.
+const WindowsPipeScript = String.raw`
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+using System.IO;
+using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using System.Threading.Tasks;
+using Microsoft.Win32.SafeHandles;
+
+public static class FSPipe {
+    [DllImport("kernel32.dll")]
+    private static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint pid);
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll")]
+    private static extern bool GetProcessTimes(IntPtr process, out long created, out long exited,
+        out long kernel, out long user);
+    [DllImport("advapi32.dll")]
+    private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+    [DllImport("kernel32.dll")]
+    private static extern bool CloseHandle(IntPtr handle);
+
+    public static void Relay(string name, uint expectedPid, long expectedCreation, int connectMs) {
+        // Keep a handle to the checked process, so its PID cannot be recycled during the check.
+        IntPtr process = OpenProcess(0x1000, false, expectedPid); // PROCESS_QUERY_LIMITED_INFORMATION
+        if (process == IntPtr.Zero) throw new IOException("Cannot inspect pipe server");
+        try {
+            long created, exited, kernel, user;
+            if (!GetProcessTimes(process, out created, out exited, out kernel, out user) ||
+                created != expectedCreation) throw new IOException("Unexpected pipe server lifetime");
+            IntPtr token;
+            if (!OpenProcessToken(process, 0x0008, out token)) // TOKEN_QUERY
+                throw new IOException("Cannot identify pipe server account");
+            try {
+                using (var peer = new WindowsIdentity(token))
+                using (var self = WindowsIdentity.GetCurrent()) {
+                    if (!self.User.Equals(peer.User)) throw new IOException("Unexpected pipe server account");
+                }
+            } finally { CloseHandle(token); }
+
+            // Even a rejected server must not be allowed to impersonate this client.
+            using (var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut,
+                PipeOptions.Asynchronous, TokenImpersonationLevel.Anonymous)) {
+                var output = Console.OpenStandardOutput();
+                try { pipe.Connect(connectMs); }
+                catch (TimeoutException) {
+                    output.WriteByte(0);
+                    output.Flush();
+                    return;
+                }
+                uint pid;
+                if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out pid) || pid != expectedPid)
+                    throw new IOException("Unexpected pipe server");
+
+                output.WriteByte(1); // Private readiness marker, before any bytes from the server.
+                output.Flush();
+                var upload = Console.OpenStandardInput().CopyToAsync(pipe);
+                var download = pipe.CopyToAsync(output);
+                Task.WhenAny(upload, download).GetAwaiter().GetResult().GetAwaiter().GetResult();
+            }
+        } finally { CloseHandle(process); }
+    }
+}
+'@
+[FSPipe]::Relay($env:FS_PIPE_NAME, [uint32]$env:FS_PIPE_PID, [long]$env:FS_PIPE_CREATED, [int]$env:FS_PIPE_TIMEOUT)
+`;
+
+/**
+ * @param {MpvEndpoint} endpoint
+ * @param {number} timeoutMs
+ * @return {import('stream').Duplex}
+ */
+function connectMpv(endpoint, timeoutMs) {
+  if (typeof endpoint === 'string') return net.connect(endpoint);
+  if (!endpoint) {
+    const socket = new Duplex();
+    queueMicrotask(() => socket.destroy());
+    return socket;
+  }
+  const encoded = Buffer.from(WindowsPipeScript, 'utf16le').toString('base64');
+  const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'ignore'],
+    env: {
+      ...process.env,
+      FS_PIPE_NAME: endpoint.name,
+      FS_PIPE_PID: String(endpoint.pid),
+      FS_PIPE_CREATED: endpoint.created,
+      FS_PIPE_TIMEOUT: String(timeoutMs),
+    },
+  });
+  let authenticated = false;
+  const output = new Transform({
+    transform(chunk, encoding, callback) {
+      if (authenticated) return callback(null, chunk);
+      if (chunk[0] !== 1) return callback(new Error(chunk[0] === 0 ? StalledError : 'invalid mpv pipe handshake'));
+      authenticated = true;
+      clearTimeout(timer);
+      socket.emit('connect');
+      callback(null, chunk.subarray(1));
+    },
+  });
+  // Node accepts a pair of Node streams, in addition to the Web stream pair in its typings.
+  const streams = {readable: child.stdout.pipe(output), writable: child.stdin};
+  const socket = Duplex.from(/** @type {Parameters<typeof Duplex.from>[0]} */ (/** @type {unknown} */ (streams)));
+  // Include headroom for Windows PowerShell startup and Add-Type compilation.
+  const timer = setTimeout(() => socket.destroy(), timeoutMs + 8000);
+  child.on('error', (error) => socket.destroy(error));
+  child.stdout.on('error', (error) => socket.destroy(error));
+  output.on('error', (error) => socket.destroy(error));
+  child.once('close', () => {
+    if (!authenticated) socket.destroy();
+  });
+  socket.once('close', () => {
+    clearTimeout(timer);
+    child.kill();
+  });
+  return socket;
+}
+
 // The connect did not finish in time: on Windows a pipe whose mpv takes no connection (its one instance in use)
 // keeps a connect waiting. The helper's own window then gets a fresh mpv; another window is busy, not closed.
 const StalledError = 'mpv ipc timeout';
@@ -441,18 +598,18 @@ const StalledError = 'mpv ipc timeout';
  * @param {number} [timeoutMs] - How long to wait for the pipe.
  * @param {number} [replyTimeoutMs] - How long a connected mpv gets to answer: opening a slow
  *   stream holds it up for seconds.
- * @param {string} [pipe] - The pipe; ours by default (tests use their own).
+ * @param {MpvEndpoint} [pipe] - The endpoint; ours by default (tests use their own).
  * @return {Promise<{ok: boolean, replies?: Array<Object>, error?: string, busy?: boolean}>}
  *   ok:false without busy: no instance of ours runs; busy: one runs and did not answer in time
  *   (a second one on the same pipe would get no IPC).
  */
-export function mpvIpcRequest(commands, timeoutMs = 1500, replyTimeoutMs = 6000, pipe = ipcPipeFor(readConfig())) {
+export function mpvIpcRequest(commands, timeoutMs = 1500, replyTimeoutMs = 6000, pipe = playerEndpoint(readConfig())) {
   return new Promise((resolve) => {
     let settled = false;
     const replies = /** @type {Object[]} */ ([]);
     let buffer = '';
 
-    const socket = net.connect(pipe);
+    const socket = connectMpv(pipe, timeoutMs);
     // Decoded as a stream: a character mpv sends in two chunks stays one character.
     socket.setEncoding('utf8');
 
@@ -480,10 +637,10 @@ export function mpvIpcRequest(commands, timeoutMs = 1500, replyTimeoutMs = 6000,
         finish({ok: false, error: StalledError});
       }
     };
-    let timer = setTimeout(giveUp, timeoutMs);
+    let timer = setTimeout(giveUp, typeof pipe === 'object' && pipe ? timeoutMs + 8000 : timeoutMs);
 
     // Any connect error, a stale pipe's too: no mpv of ours runs.
-    socket.on('error', () => finish({ok: false, error: 'no mpv ipc'}));
+    socket.on('error', (error) => finish({ok: false, error: error.message === StalledError ? StalledError : 'no mpv ipc'}));
     // An mpv that quits as the commands arrive closes the pipe: gone, not busy, even after a
     // first answer.
     socket.on('close', () => finish({ok: false, error: 'mpv closed the ipc'}));
@@ -1346,6 +1503,7 @@ export function wmiLaunchLines(raise = true) {
       '-Arguments @{CommandLine=$env:' + CommandLineEnv + '}',
     'Write-Output ("RC=" + $r.ReturnValue + " PID=" + $r.ProcessId)',
     'if ($r.ReturnValue -eq 0) {',
+    '  try { Write-Output ("CREATED=" + (Get-Process -Id $r.ProcessId -ErrorAction Stop).StartTime.ToFileTimeUtc()) } catch {}',
     ...focusWindowLines('$r.ProcessId', WindowWaitSeconds, raise),
     '}',
   ];
@@ -1441,7 +1599,7 @@ const WmiCreateErrors = new Map([
  * What the WMI launch script's output means. FOCUS=gone or quit: mpv ended before it had a
  * window, a failed launch.
  * @param {string} text - The script's output.
- * @return {{ok: boolean, pid?: number, error?: string, focus?: string, foreground?: string,
+ * @return {{ok: boolean, pid?: number, created?: string, error?: string, focus?: string, foreground?: string,
  *   tries?: number}} focus and foreground as focusOutcome reads them.
  */
 export function wmiLaunchResult(text) {
@@ -1459,9 +1617,11 @@ export function wmiLaunchResult(text) {
     return {ok: false, error: 'mpv quit right after it started: check the mpv path, and mpv.conf for an option mpv refuses'};
   }
   const tries = /TRIES=(\d+)/.exec(text);
+  const created = /^CREATED=([0-9]{1,19})\r?$/m.exec(text);
   return {
     ok: true,
     pid: match[2] ? Number(match[2]) : undefined,
+    ...(created ? {created: created[1]} : {}),
     ...outcome,
     tries: tries ? Number(tries[1]) : undefined,
   };
@@ -1474,7 +1634,7 @@ export function wmiLaunchResult(text) {
  * @param {string} mpvPath - Path to the mpv executable.
  * @param {Array<string>} args - Arguments to pass to mpv.
  * @param {boolean} [raise] - false: its window is not brought to the front (wmiLaunchLines).
- * @return {Promise<{ok: boolean, pid?: number, error?: string, focus?: string, foreground?: string,
+ * @return {Promise<{ok: boolean, pid?: number, created?: string, error?: string, focus?: string, foreground?: string,
  *   tries?: number}>} wmiLaunchResult's reading of the script's output.
  */
 function launchViaWmi(mpvPath, args, raise = true) {
@@ -1550,16 +1710,42 @@ export function launchDirect(mpvPath, args) {
 // The properties a command may read. Never options/*, working-directory, input-bindings,
 // property-list, mpv-configuration and the like: they tell local paths and configuration.
 export const ReadableProperties = new Set([
-  'path', 'eof-reached', 'pause', 'time-remaining', 'time-pos', 'playback-time', 'percent-pos',
-  'duration', 'media-title', 'fullscreen', 'idle-active', 'core-idle', 'paused-for-cache',
-  'demuxer-cache-duration', 'hwdec-current', 'hwdec', 'video-format', 'width', 'height', 'pid',
-  'volume', 'mute', 'speed', 'keep-open',
+  'path',
+  'eof-reached',
+  'pause',
+  'time-remaining',
+  'time-pos',
+  'playback-time',
+  'percent-pos',
+  'duration',
+  'media-title',
+  'fullscreen',
+  'idle-active',
+  'core-idle',
+  'paused-for-cache',
+  'demuxer-cache-duration',
+  'hwdec-current',
+  'hwdec',
+  'video-format',
+  'width',
+  'height',
+  'pid',
+  'volume',
+  'mute',
+  'speed',
+  'keep-open',
 ]);
 
 // The properties set_property may change, besides FastStream's user-data. keep-open for the
 // playing file only: mpv puts the user's value back when it goes.
-export const SettableProperties = new Set(['fullscreen', 'pause', 'volume', 'mute', 'speed',
-  'file-local-options/keep-open']);
+export const SettableProperties = new Set([
+  'fullscreen',
+  'pause',
+  'volume',
+  'mute',
+  'speed',
+  'file-local-options/keep-open',
+]);
 
 // FastStream's part of mpv's user-data (connected, autoplay, heartbeat): readable and settable.
 const FastStreamUserData = /^user-data\/faststream(\/[a-z0-9_-]+)+$/;
@@ -1858,8 +2044,20 @@ export function checkPlayMessage(message) {
 
   return {
     ok: true,
-    play: {target, title, start, headerFields: [...headers], subtitles: subtitlesOf({subtitles}), fullscreen, newWindow,
-      paused, window: window.window, queue, mpvPath, hls},
+    play: {
+      target,
+      title,
+      start,
+      headerFields: [...headers],
+      subtitles: subtitlesOf({subtitles}),
+      fullscreen,
+      newWindow,
+      paused,
+      window: window.window,
+      queue,
+      mpvPath,
+      hls,
+    },
   };
 }
 
@@ -2148,13 +2346,15 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
   const platform = io.platform || process.platform;
   const ipcRequest = io.ipcRequest || mpvIpcRequest;
   const focus = io.focus || focusPid;
-  const basePipe = ipcPipeFor(config, platform);
+  const windowsAuth = platform === 'win32' && !io.ipcRequest;
+  const endpoint = (/** @type {string} */ id) => windowsAuth ? playerEndpoint(config, platform, id) :
+    ipcPipeFor(config, platform, undefined, id);
   const options = perFileOptions(play.headerFields, play.title, {start: play.start, subFiles});
   if (entry !== play.target) {
     Object.assign(options, hlsPlayOptions(entry));
   }
   /**
-   * @param {string} pipe
+   * @param {MpvEndpoint} pipe
    * @param {boolean} fullscreen
    * @param {boolean} [queue] - Behind what plays (only an mpv that was open: a fresh one's scripts may not be up yet).
    * @return {ReturnType<typeof loadInto>}
@@ -2162,9 +2362,9 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
   const load = (pipe, fullscreen, queue = false) => loadInto(entry, options, fullscreen,
       (commands) => ipcRequest(commands, undefined, undefined, pipe), queue);
 
+  const initial = play.newWindow ? null : endpoint(window);
   if (!play.newWindow) {
-    const loaded = await load(window ? ipcPipeFor(config, platform, undefined, window) : basePipe, play.fullscreen,
-        play.queue);
+    const loaded = await load(initial, play.fullscreen, play.queue);
     if (loaded.ok && play.queue) markQueuedFolders(play, entry, subFiles, loaded.pid);
     const answer = await answerOfOpenMpv(loaded, focus, config, platform);
     if (answer) return loaded.busy ? {...answer, busy: true} : answer;
@@ -2190,7 +2390,7 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
     while (launchLockHeld(lockFile, io.lock) && now() < until) {
       await sleep(PipeWaitPollMs);
     }
-    const loaded = await load(basePipe, play.fullscreen);
+    const loaded = await load(endpoint(''), play.fullscreen);
     if (loaded.ok) {
       let focused;
       if (loaded.pid && platform === 'win32') {
@@ -2214,6 +2414,16 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
     }
   }
   try {
+    if (windowsAuth && lockFile) {
+      // A helper can publish its player and release the lock just before we acquire it.
+      const current = endpoint('');
+      if (current && typeof current === 'object' &&
+          (!initial || typeof initial !== 'object' || current.name !== initial.name)) {
+        const loaded = await load(current, play.fullscreen);
+        const answer = await answerOfOpenMpv(loaded, focus, config, platform);
+        if (answer) return loaded.busy ? {...answer, busy: true} : answer;
+      }
+    }
     return await startAndLoad();
   } finally {
     lock?.release();
@@ -2227,11 +2437,12 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
     if (!mpvPath) {
       return {ok: false, error: mpvNotFoundError(play.mpvPath)};
     }
-    const pipe = ipcPipeFor(config, platform, undefined, window);
+    const name = 'faststream-mpv-' + crypto.randomBytes(16).toString('hex');
+    const pipe = windowsAuth ? '\\\\.\\pipe\\' + name : ipcPipeFor(config, platform, undefined, window);
     const args = freshMpvArgs(pipe, play.fullscreen, play.paused);
     debugLog(config, 'spawn', {mpvPath, args});
     // Windows: outside the host's job object (launchViaWmi), no direct spawn as a fallback.
-    /** @type {{ok: boolean, error?: string, pid?: number, focus?: string, foreground?: string}} */
+    /** @type {{ok: boolean, error?: string, pid?: number, created?: string, focus?: string, foreground?: string}} */
     const started = await (io.start || (platform === 'win32' ? launchViaWmi : launchDirect))(mpvPath, args,
         !play.paused);
     if (!started.ok) {
@@ -2240,7 +2451,7 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
     }
     debugLog(config, 'started', {pid: started.pid, focus: started.focus, foreground: started.foreground});
 
-    const answered = await waitForPipe((commands) => ipcRequest(commands, 1000, 3000, pipe), PipeWaitMs, io.sleep, io.now);
+
     // --idle=once keeps an mpv that never loaded a file open for good: one that stays silent or
     // refuses the stream is ended (only this one, by its pid; a late answer may still have it).
     // Awaited: the helper exits once it has answered.
@@ -2249,13 +2460,38 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
         await (io.stop || stopMpv)(started.pid);
       }
     };
+    /** @type {MpvEndpoint} */
+    let player = pipe;
+    if (windowsAuth) {
+      if (!started.pid || !started.created) {
+        await end();
+        return {ok: false, error: 'could not identify the new mpv process'};
+      }
+      player = {name, pid: started.pid, created: started.created};
+    }
+    const answered = await waitForPipe((commands) => ipcRequest(commands, 1000, 3000, player),
+        PipeWaitMs, io.sleep, io.now);
     if (!answered) {
       debugLog(config, 'pipe-silent', {pipe});
       await end();
       return {ok: false, error: `mpv started, but did not answer on its pipe within ${PipeWaitMs / 1000} s`};
     }
     // --fullscreen is on the command line already.
-    const loaded = await load(pipe, false);
+    const loaded = await load(player, false);
+    if (windowsAuth && (loaded.ok || loaded.busy)) {
+      const file = windowsPlayerFile(window);
+      const temp = file + '.' + name + '.tmp';
+      try {
+        fs.writeFileSync(temp, JSON.stringify(player), {flag: 'wx', mode: 0o600});
+        fs.renameSync(temp, file);
+      } catch (e) {
+        try {
+          fs.rmSync(temp, {force: true});
+        } catch (cleanupError) {/* Best effort. */}
+        await end();
+        return {ok: false, error: 'could not save the new mpv window identity'};
+      }
+    }
     if (!loaded.ok) {
       debugLog(config, 'load-failed', loaded);
       if (loaded.refused) {
@@ -2273,7 +2509,7 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
  * Runs an ipc message's commands on the mpv on the helper's pipe: all allowlisted
  * (ipcCommandRefusal), or none is sent. The helper numbers the requests itself.
  * @param {*} commands - The message's commands: array-form mpv commands, at most MaxIpcCommands.
- * @param {{ipcRequest?: typeof mpvIpcRequest, pipe?: string}} [io] - Stand-ins for tests.
+ * @param {{ipcRequest?: typeof mpvIpcRequest, pipe?: MpvEndpoint}} [io] - Stand-ins for tests.
  * @return {Promise<{ok: boolean, replies?: Array<{error: *, data: *}>, error?: string,
  *   busy?: boolean, index?: number, reason?: string}>} replies in the commands' order;
  *   error 'refused' with the index of the first refused command and why; or mpvIpcRequest's
@@ -2293,7 +2529,7 @@ export async function runIpc(commands, io = {}) {
     return {ok: true, replies: []};
   }
   const result = await (io.ipcRequest || mpvIpcRequest)(commands.map((command) => ({command})),
-      undefined, undefined, io.pipe || ipcPipeFor(readConfig()));
+      undefined, undefined, io.pipe === undefined ? playerEndpoint(readConfig()) : io.pipe);
   if (!result.ok) {
     return {ok: false, error: result.error || 'no mpv ipc', ...(result.busy ? {busy: true} : {})};
   }
@@ -2326,7 +2562,7 @@ export async function runIpc(commands, io = {}) {
 export async function raiseMpv(window, config, io = {}) {
   const platform = io.platform || process.platform;
   const result = await (io.ipcRequest || mpvIpcRequest)([{command: ['get_property', 'pid']}], undefined, undefined,
-      ipcPipeFor(config, platform, undefined, window));
+      io.ipcRequest ? ipcPipeFor(config, platform, undefined, window) : playerEndpoint(config, platform, window));
   if (!result.ok) {
     return result.busy || result.error === StalledError ?
       {ok: false, busy: true, error: 'mpv is busy and did not answer: try again in a moment'} :
@@ -2397,14 +2633,15 @@ const RequestIdWindow = 256;
  * @param {(message: Object) => *} send - Sends a message to the extension.
  * @param {{heartbeat?: ?{property: string, everyMs: number}, onStop?: Array<Array<*>>}} [options] -
  *   checkRelayMessage's.
- * @param {{pipe?: string, connect?: (pipe: string) => import('net').Socket}} [io] - Tests.
+ * @param {{pipe?: MpvEndpoint, connect?: (pipe: string) => import('net').Socket}} [io] - Tests.
  * @return {{receive: (message: *) => void, stop: () => void, done: Promise<string>}} done
  *   resolves with why it ended, once onStop is written.
  */
 export function relayMpv(send, options = {}, io = {}) {
   const heartbeatOption = options.heartbeat || null;
   const onStop = options.onStop || [];
-  const socket = (io.connect || net.connect)(io.pipe || ipcPipeFor(readConfig()));
+  const endpoint = io.pipe === undefined ? playerEndpoint(readConfig()) : io.pipe;
+  const socket = io.connect ? io.connect(typeof endpoint === 'string' ? endpoint : '') : connectMpv(endpoint, 1500);
   // Decoded as a stream: a character mpv sends in two chunks stays one character.
   socket.setEncoding('utf8');
   const newline = String.fromCharCode(10);
@@ -2518,7 +2755,14 @@ export function relayMpv(send, options = {}, io = {}) {
       // The extension let go, mpv plays on: onStop tells it so. end() sends the lines before it
       // closes (destroy() could drop them); done waits for that, briefly.
       timer = setTimeout(end, 2000);
-      socket.end(onStop.map((command) => requestLine(command, null)).join(''), end);
+      const lines = onStop.map((command) => requestLine(command, null)).join('');
+      if (endpoint && typeof endpoint === 'object') {
+        // Let the bridge drain stdin to the verified pipe before it exits.
+        socket.once('end', end);
+        socket.end(lines);
+      } else {
+        socket.end(lines, end);
+      }
     } else {
       end();
     }
@@ -2633,7 +2877,7 @@ async function handleMessage() {
     const window = checkWindow((/** @type {{window?: *}} */ (message)).window);
     const result = window.ok ?
       await runIpc((/** @type {{commands?: *}} */ (message)).commands,
-          {pipe: ipcPipeFor(config, undefined, undefined, window.window)}) :
+          {pipe: playerEndpoint(config, undefined, window.window)}) :
       {ok: false, error: 'refused', reason: window.error};
     debugLog(config, 'ipc', {ok: result.ok, error: result.error, index: result.index, reason: result.reason});
     await sendMessage(result);
@@ -2663,7 +2907,7 @@ async function handleMessage() {
       // mpv's own lines (time-pos many times a second) stay out of the log.
       if ((/** @type {{type: string}} */ (event)).type !== 'mpv' && (/** @type {{type: string}} */ (event)).type !== 'mpv-reply') debugLog(config, 'relay', event);
       last = sendMessage(event);
-    }, checked, {pipe: ipcPipeFor(config, undefined, undefined, checked.window)});
+    }, checked, {pipe: playerEndpoint(config, undefined, checked.window)});
     // The browser went while mpv plays on: as when the extension lets go.
     process.stdout.on('error', () => relay.stop());
     readMessages(process.stdin, (next) => relay.receive(next), () => relay.stop());

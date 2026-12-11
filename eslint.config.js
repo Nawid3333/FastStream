@@ -174,10 +174,4 @@ module.exports = [
       ],
     },
   },
-  {
-    // The mpv helper's text is its version (mpvHostVersion.test.mjs): restyled alone, it would
-    // make every mpv user reinstall it. The list rules come with its next version.
-    files: ['native-host/faststream-mpv-host.mjs'],
-    rules: {'@stylistic/list-style': 0, 'lists/list-wrap': 0, 'lists/list-bracket-spacing': 0},
-  },
 ];

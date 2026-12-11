@@ -76,9 +76,8 @@ if ($MpvPath -match '[\\/]' -and -not [System.IO.Path]::IsPathRooted($MpvPath)) 
     $MpvPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($MpvPath)
 }
 $config['mpvPath'] = $MpvPath
-# The host's pipe to the mpv it starts carries this in its name (ipcPipeFor in the host):
-# pipe names are machine-wide, and another account must not be able to take ours. Random,
-# made once, kept by every reinstall.
+# Preserve the legacy configuration value across reinstalls. Host 34 authenticates Windows
+# pipes against per-player state in the install directory.
 if (-not ($config['ipcToken'] -is [string] -and $config['ipcToken'] -cmatch '^[0-9a-f]{32}$')) {
     $bytes = New-Object byte[] 16
     [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)

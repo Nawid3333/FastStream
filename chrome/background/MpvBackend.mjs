@@ -11,7 +11,7 @@ const NativeHostName = 'com.faststream.mpv';
 
 // The helper this extension speaks to, at least: an older one gets no stream, only the update message (checkHost).
 // HostVersion in native-host/faststream-mpv-host.mjs; mpvHostVersion.test.mjs keeps it no higher.
-export const RequiredHostVersion = 33;
+export const RequiredHostVersion = 34;
 
 // The host's MaxMessageBytes, of the UTF-8 JSON: a bigger message is answered with an error.
 export const HostMaxMessageBytes = 16 * 1024 * 1024;

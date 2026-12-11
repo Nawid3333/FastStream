@@ -20,12 +20,14 @@ import {
   launchLockFile,
   launchLockHeld,
   loadInto,
+  mpvIpcRequest,
   mpvNotFoundError,
   playMpv,
   processImageName,
   raiseMpv,
   relayMpv,
   runIpc,
+  runPowerShell,
   stopMpv,
   takeLaunchLock,
   waitForPipe,
@@ -688,7 +690,12 @@ describe('playMpv', () => {
 
     it('starts mpv on the helper\'s pipe and loads the stream into it, then into the same window again', async () => {
       const record = {};
-      const io = {platform: process.platform, start: launch(record), focus: async () => 'FOCUS=True FGOK=True'};
+      const io = {
+        platform: process.platform,
+        ipcRequest: mpvIpcRequest,
+        start: launch(record),
+        focus: async () => 'FOCUS=True FGOK=True',
+      };
       const config = {ipcToken: realToken};
       const first = await playMpv('mpv', play(), config, io);
       expect(first.ok).toBe(true);
@@ -714,7 +721,7 @@ describe('playMpv', () => {
       const record = {};
       const config = {ipcToken: realToken};
       const result = await playMpv('mpv', play({newWindow: true}), config,
-          {platform: process.platform, start: launch(record), focus: async () => 'FOCUS=True'});
+          {platform: process.platform, ipcRequest: mpvIpcRequest, start: launch(record), focus: async () => 'FOCUS=True'});
       expect(result.ok).toBe(true);
       expect(result.window).toMatch(/^[0-9a-f]{16}$/);
       // The pipe the answer names (on Windows its suffix, elsewhere before .sock).
@@ -1221,9 +1228,17 @@ describe('the host process with windows (host 30)', () => {
 
   it('takes ipc, relay and raise to the window named, never to the helper\'s own pipe', async () => {
     const config = {ipcToken: token};
-    const base = await fakeMpv(ipcPipeFor(config), mpvAnswers);
-    const window = await fakeMpv(ipcPipeFor(config, process.platform, process.env, id),
-        () => ({error: 'success', data: nobody}));
+    const makePipe = async (window = '') => {
+      if (process.platform !== 'win32') return ipcPipeFor(config, process.platform, process.env, window);
+      const name = 'faststream-mpv-' + crypto.randomBytes(16).toString('hex');
+      const out = await runPowerShell([`(Get-Process -Id ${process.pid}).StartTime.ToFileTimeUtc()`], 10000);
+      expect(out.trim()).toMatch(/^[0-9]+$/);
+      fs.writeFileSync(path.join(path.dirname(hostCopy), `faststream-mpv-player-${window || 'default'}.json`),
+          JSON.stringify({name, pid: process.pid, created: out.trim()}));
+      return '\\\\.\\pipe\\' + name;
+    };
+    const base = await fakeMpv(await makePipe(), mpvAnswers);
+    const window = await fakeMpv(await makePipe(id), () => ({error: 'success', data: nobody}));
 
     const [ipc] = await runHost({type: 'ipc', window: id, commands: [['get_property', 'pid']]});
     expect(ipc).toMatchObject({ok: true, replies: [{error: 'success', data: nobody}]});
@@ -1243,6 +1258,23 @@ describe('the host process with windows (host 30)', () => {
     const [own] = await runHost({type: 'ipc', commands: [['get_property', 'pid']]});
     expect(own).toMatchObject({ok: true, replies: [{error: 'success', data: 4242}]});
   }, 90000);
+  it.runIf(process.platform === 'win32')('rejects a recorded Windows pipe with a mismatched process identity', async () => {
+    const name = 'faststream-mpv-' + crypto.randomBytes(16).toString('hex');
+    const server = await fakeMpv('\\\\.\\pipe\\' + name, mpvAnswers);
+    const file = path.join(path.dirname(hostCopy), 'faststream-mpv-player-default.json');
+    // Supply a valid identity for a different process owned by this account.
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {stdio: 'ignore'});
+    try {
+      const started = await runPowerShell([`(Get-Process -Id ${child.pid}).StartTime.ToFileTimeUtc()`], 10000);
+      expect(started.trim()).toMatch(/^[0-9]+$/);
+      fs.writeFileSync(file, JSON.stringify({name, pid: child.pid, created: started.trim()}));
+      const [answer] = await runHost({type: 'ipc', commands: [['get_property', 'pid']]});
+      expect(answer.ok).toBe(false);
+      expect(server.requests).toEqual([]);
+    } finally {
+      child.kill();
+    }
+  }, 30000);
 });
 
 describe('the launch lock', () => {

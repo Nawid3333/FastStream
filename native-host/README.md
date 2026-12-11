@@ -163,10 +163,14 @@ Nothing here needs admin rights — everything stays in your user profile
 (`HKCU` registry, `%LOCALAPPDATA%`). You can verify every step below, or
 perform the same steps by hand instead of running the script.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:c55f7da92681623893653b09f983d7363dc8c5b17570354a7b34cf05e8a6ee23 -->
+
 | # | Action | Manual equivalent |
 |---|---|---|
 | 1 | Creates `%LOCALAPPDATA%\FastStreamMpvHost\` and copies `faststream-mpv-host.mjs` into it | `New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\FastStreamMpvHost"` then copy the file |
-| 2 | Writes `mpvPath` into `config.json` there — the mpv location the host should launch — and, once, `ipcToken`: a random value the host puts in the name of its pipe to mpv, since pipe names are shared by every account on the PC; anything else the file holds (`"debug": true`) stays | create the same file by hand |
+| 2 | Writes the mpv location into `config.json`, preserving the existing configuration, including `"debug": true` | create the same file by hand |
 | 3 | Writes `com.faststream.mpv.bat` — a short wrapper that runs `node faststream-mpv-host.mjs`. Needed because Windows won't start a `.mjs` as a program. Firefox passes the manifest's path and the add-on's id as arguments; the wrapper hands them on, and the host ignores them | create the same file by hand |
 | 4 | Writes `com.faststream.mpv.json` — the native-messaging manifest: host name, path to the `.bat`, `type: "stdio"`, and which extension may talk to it (`allowed_extensions` = `thanatus@Nawid`) | create the same file by hand |
 | 5 | Creates registry key `HKCU\Software\Mozilla\NativeMessagingHosts\com.faststream.mpv` (default value = path to the manifest JSON) so **Firefox** can find the host | `New-Item` + `Set-ItemProperty`, see the key paths in the script |
@@ -176,6 +180,8 @@ software, start any background process, make network connections, or touch
 anything outside `%LOCALAPPDATA%\FastStreamMpvHost` and the one
 `NativeMessagingHosts` registry key listed above. Read it — it is about 130
 lines, commented, one action per block.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### Option B — manual setup (any OS, no script)
 
@@ -214,11 +220,15 @@ them.
 4. Tell Firefox where the manifest is: registry key
    `HKCU\Software\Mozilla\NativeMessagingHosts\com.faststream.mpv`, default
    value = full path to the JSON file.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:9616526d7b278ccabfd34f854d82392afba4418bd2925eaadb0e42294324657d -->
+
 5. Put your mpv path into `config.json` next to the host script
    (`{"mpvPath": "C:\\Program Files\\mpv\\mpv.exe"}`), or rely on the
-   lookups in [Configuration](#configuration). On a PC with other accounts,
-   add `"ipcToken"` with 32 random hex digits (see step 2 above); without it
-   the pipe has a fixed name.
+   lookups in [Configuration](#configuration). Keep the host directory in your Windows user profile, where other accounts cannot modify it. The host records each player’s identity there and verifies it on the connected pipe before sending commands. After upgrading from host 33 or earlier, send the stream to a new mpv window; the upgraded host cannot reuse the old window’s pipe.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 On **Linux and macOS**:
 
