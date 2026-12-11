@@ -10,9 +10,11 @@ name: Firefox Beta
 # A scheduled failure opens one issue naming the Beta version; the
 # first green scheduled run closes it. A run that failed only because
 # GitHub or a download host did not answer (tools/ci-outage.sh) opens none. It also runs on a pull
-# request that changes this workflow or the e2e configs, so a change to it is tested
-# before it lands, and by hand. Nothing here releases or blocks a release: it is not
-# part of CI.
+# request that changes this workflow or the e2e setup action (which installs the Beta), so a
+# change to them is tested before it lands, and by hand. Not for the wdio configs any more
+# (2026-12-11): CI's own e2e jobs test those on every pull request, and this run's ten jobs
+# beside CI's sixteen, of the account's 20, made both queue; none of its 15 pull request runs
+# in four weeks failed. Nothing here releases or blocks a release: it is not part of CI.
 
 on:
   schedule:
@@ -22,7 +24,6 @@ on:
     paths:
       - .github/workflows/firefox-beta.yml
       - .github/actions/e2e-setup/**
-      - tests/e2e/wdio*.conf.mjs
   workflow_dispatch:
 
 concurrency:

@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import * as url from 'node:url';
 import {afterEach, describe, expect, it} from 'vitest';
-import {parseShard, shardSpecs, splitByWeight, WEIGHTS} from '../e2e/shardSpecs.mjs';
+import {parseShard, shardSpecs, splitByWeight, WEIGHTS, weightsFileFor} from '../e2e/shardSpecs.mjs';
 
 // E2E_SHARD: CI runs each e2e suite in groups of about the same running time, one job a
 // group (ci.yml). A spec file in no group would never run; one in two would run twice.
@@ -108,13 +108,24 @@ describe('shardSpecs', () => {
   });
 });
 
-describe('specWeights.json', () => {
-  it('names only spec files that exist', () => {
-    const existing = new Set(SUITES.flatMap((suite) => specFiles(suite).map((file) => `${suite}/${file}`)));
-    expect(Object.keys(WEIGHTS).filter((key) => !existing.has(key))).toEqual([]);
+describe('the weights, per runner system', () => {
+  it('Linux has its own; Windows, and anything else, the Windows runner\'s', () => {
+    // Linux split by the Windows times ran one of its groups a minute longer than the others.
+    expect(path.basename(weightsFileFor('linux'))).toBe('specWeights.linux.json');
+    expect(path.basename(weightsFileFor('win32'))).toBe('specWeights.json');
+    expect(path.basename(weightsFileFor('darwin'))).toBe('specWeights.json');
   });
 
-  it('holds seconds', () => {
-    expect(Object.values(WEIGHTS).every((s) => Number.isInteger(s) && s > 0)).toBe(true);
-  });
+  for (const platform of ['win32', 'linux']) {
+    const weights = JSON.parse(fs.readFileSync(weightsFileFor(platform), 'utf8'));
+
+    it(`${path.basename(weightsFileFor(platform))} names only spec files that exist`, () => {
+      const existing = new Set(SUITES.flatMap((suite) => specFiles(suite).map((file) => `${suite}/${file}`)));
+      expect(Object.keys(weights).filter((key) => !existing.has(key))).toEqual([]);
+    });
+
+    it(`${path.basename(weightsFileFor(platform))} holds seconds`, () => {
+      expect(Object.values(weights).every((s) => Number.isInteger(s) && s > 0)).toBe(true);
+    });
+  }
 });

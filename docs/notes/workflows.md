@@ -62,7 +62,10 @@
   - its tree is the tree of that pull request's last commit;
   - main's commit before it is an ancestor of that last commit (`compare ... behind_by` 0),
     so the merge the pull request's run tested is that last commit itself;
-  - that commit has a green `ci.yml` run on `pull_request` from the last 6 hours.
+  - that commit has a green `ci.yml` run on `pull_request` from the last 24 hours (6 until
+    2026-12-11: update pull requests are merged 9 to 20 h after their run, and 3 of 23 pushes in
+    four days ran every e2e job again for that alone; a new Firefox or runner image has full
+    runs of its own, `firefox-stable.yml` and `runner-images.yml`).
   Then the e2e jobs and the Windows unit tests are skipped. The workflow lint and `verify` still
   run, and verify's `faststream-bundles` is what auto-release compares and releases from, so
   `auto-release.yml` is unchanged: it still releases from a green push run on main. Any failed
@@ -364,7 +367,8 @@
   `.github/dependabot.yml`; 21 mutations, each caught), and `tests/unit/checkToolchain.test.mjs`
   keeps the cooldown, zizmor's setting, update-prs.yml's cutoff and `MIN_AGE_DAYS` at one
   number (a cooldown of 5 in one entry fails it).
-- **`firefox-beta.yml`** (Monday and Thursday, and on PRs touching it or the e2e configs): `test:e2e` and
+- **`firefox-beta.yml`** (Monday and Thursday, and on PRs touching it or the e2e setup action; the
+  wdio configs no longer, 2026-12-11: its ten jobs beside CI's made both queue): `test:e2e` and
   `test:ext` against Firefox Beta (`browser-actions/setup-firefox`, `latest-beta`) through
   the `FIREFOX_BINARY` env var the wdio configs honour. A scheduled failure opens one issue
   naming the Beta version - about two weeks before that Firefox reaches users (two-week
@@ -450,12 +454,35 @@
   10.6 minutes: Linux jobs 6.1-8.8, Windows playback 6.9-8.6, Windows extension 9.3-10.5, now
   the longest by far. So the extension suite on Windows runs in four groups (about 350 s each
   by the weights, from 470): 13 e2e jobs, 17 at once.
+  **Groups by each system's own times** (2026-12-11): Linux was split by the Windows times, and
+  its extension group 1 ended last in 15 of 39 full runs (Dec 6-10), about a minute after the
+  others. `tests/e2e/specWeights.linux.json` holds the Linux jobs' times (`node
+  tools/e2e-spec-weights.mjs <run id> --os linux`), and `shardSpecs.mjs` reads it on Linux. From
+  runs 48670108292, 48651980092 and 48601924958, in each system's own seconds: Linux extension's
+  longest group 481 -> 439 s (groups 439/434/435), playback 382 -> 363; Windows, its table
+  refreshed from the same runs, extension 426 -> 377, playback 413 -> 392.
+  **What sets a run's time** (the same 60 runs, Dec 6-10): unqueued, a full run took 9.2 minutes
+  (the shards' tests 6-7 each, their setup 10 % on Linux and 18 % on Windows); queued, up to
+  52. Queueing set the p90: 18 of 39 full runs waited for a free job of the account's 20 (16 a
+  run, Android, CodeQL, and the Beta run's ten on a pull request that touched the wdio configs,
+  which is why those no longer start it). So more groups mostly queue; fewer make every run
+  longer. Not done: e2e after `verify` (1.6 more minutes on every green run), Windows playback
+  off pull requests (the system users run). `Unit tests (Windows)` takes 231 s, 199 of them
+  `updateLocal.test.mjs`'s seven runs of the check script (about 19 s each there, 1.3 s on a
+  desktop); not on the critical path (it ends at about 5 minutes), cause not found yet: an
+  analysis cache path tried for it was not written by Windows PowerShell 5.1.
   `fail-fast: false`, so one failing group does not cancel the others and their lists of
   retried specs. Per-job artifacts: `e2e-retried-<os>-<suite>-<group>`,
   `e2e-logs-<os>-<suite>-<group>`; `e2e-moz-logs-windows-<suite>-<group>` only from the Windows
   jobs (the ones that set `E2E_MOZ_LOG`). firefox-beta.yml and firefox-stable.yml
   split their suites by the same weights (playback, extension; three groups on Windows, two on
   Linux: they run on a schedule, where fewer jobs matter more than minutes).
+- **ffmpeg from the cached packages first** (2026-12-11): an e2e job on Linux failed when the
+  runner's apt sources named only packages.microsoft.com ("Unable to locate package ffmpeg"),
+  and a re-run of one job waits for the whole run: 19 minutes instead of 9. With this week's
+  packages in the cache, they are installed as files (`apt-get install <files>`), which needs no
+  package lists; apt refuses to downgrade, so an image newer than the cache falls back to the
+  lists as before (`tests/workflows/e2e-setup.test.sh`).
 - **e2e setup, faster** (2026-10-06, `.github/actions/e2e-setup`): Linux installs ffmpeg and
   PulseAudio in one apt run without recommended packages (the separate runs took 29 s and
   ~5 s, 105 MB for ffmpeg); Windows takes ffmpeg.exe and ffprobe.exe from the Actions

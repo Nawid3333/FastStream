@@ -88,7 +88,17 @@ runs:
             archives="$HOME/apt-e2e"
             mkdir -p "$archives/partial"
           fi
+          # This week's packages from the cache, installed as files: no package lists needed, so
+          # an apt source that is down or missing (a runner image whose lists named only
+          # packages.microsoft.com, 2026-12) costs nothing. apt refuses to downgrade what the
+          # image has, so an image newer than the cache falls through to the lists below.
+          installed=false
+          if [ "$RUNNER_OS" != Windows ] && [ "$CACHE_HIT" = true ] && compgen -G "$archives/*.deb" > /dev/null &&
+            sudo timeout -k 10 300 apt-get install -y --no-install-recommends "$archives"/*.deb; then
+            installed=true
+          fi
           for attempt in 1 2 3; do
+            [ "$installed" = true ] && break
             if [ "$RUNNER_OS" = Windows ]; then
               choco install ffmpeg -y --no-progress && break
             else
