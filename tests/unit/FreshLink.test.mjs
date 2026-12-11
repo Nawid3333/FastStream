@@ -16,6 +16,16 @@ describe('findFreshLink', () => {
     expect(findFreshLink(page(NEW), OLD)).toBe(NEW);
   });
 
+  it('skips an HTTP replacement for HTTPS without hiding a valid HTTPS link', () => {
+    const old = 'https://cdn.test/v.m3u8?id=1&sig=old';
+    const insecure = 'http://cdn.test/v.m3u8?id=1&sig=new';
+    const secure = 'https://cdn.test/v.m3u8?sig=new';
+    expect(findFreshLink(page(insecure), old)).toBeNull();
+    expect(findFreshLink(page(insecure) + page(secure), old)).toBe(secure);
+    expect(findFreshLink(page(insecure), 'http://cdn.test/v.m3u8?id=1&sig=old')).toBe(insecure);
+    expect(findFreshLink(page(secure), 'http://cdn.test/v.m3u8?id=1&sig=old')).toBe(secure);
+  });
+
   it('reads a link in a script\'s escaped string, and in the page\'s HTML', () => {
     // As a script writes it: https:\/\/…&s=… (a JSON string of the link).
     const escaped = NEW.split('/').join('\\/').split('&').join('\\u0026');
