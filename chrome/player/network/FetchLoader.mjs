@@ -1,4 +1,5 @@
 // @ts-check
+import {isLocalAddress} from '../utils/LocalAddress.mjs';
 import {MessageTypes} from '../enums/MessageTypes.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {RequestUtils} from '../utils/RequestUtils.mjs';
@@ -9,7 +10,7 @@ import {StreamQuery} from './StreamQuery.mjs';
 
 /** @typedef {{aborted: boolean, timedout: boolean, loaded: number, total: number, retry: number, chunkCount: number, bwEstimate: number, loading: {start: number, first: number, end: number}, parsing: {start: number, end: number}, buffering: {start: number, first: number, end: number}, error?: {code: number, text: string, retryAfter?: number, page?: string, viaPage?: boolean}}} LoaderStats */
 /** @typedef {{url: string, method?: string, headers?: Object<string, string>, body?: *, responseType?: string, rangeStart: number, rangeEnd: number, tailFrom?: number}} LoaderRequest */
-/** @typedef {{retryDelay: number, timeout: number, firstByteTimeout?: number, maxRetry: number, maxRetryDelay: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
+/** @typedef {{retryDelay: number, timeout: number, firstByteTimeout?: number, inlineDashManifest?: string, maxRetry: number, maxRetryDelay: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
 /** @typedef {{url: string, status: number, headers: Object<string, string>, data: string|ArrayBuffer}} LoaderResponse */
 /** @typedef {{onError: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onProgress?: (stats: LoaderStats, request: LoaderRequest, data: string|ArrayBuffer, networkDetails: null) => void, onSuccess: (response: LoaderResponse, stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onTimeout: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onSlowDown?: (retryAfter: number|null) => void, onRefused?: (status: number, url: string) => void, onChunk?: (chunk: Uint8Array, offset: number, answer: PartialAnswer) => void}} LoaderCallbacks */
 /** @typedef {{status: number, contentRange: string, headers: Object<string, string>}} PartialAnswer */
@@ -357,6 +358,21 @@ export class FetchLoader {
     this.pageFailure = null;
     this.viaPage = false;
 
+    const inlineDashManifest = config.inlineDashManifest;
+    if (inlineDashManifest && request.url !== inlineDashManifest) {
+      let target;
+      try {
+        target = new URL(request.url);
+      } catch (e) {
+        // Invalid destinations are also denied.
+      }
+      if (!target || !/^https?:$/.test(target.protocol) || target.username || target.password || isLocalAddress(target.href)) {
+        stats.error = {code: 0, text: 'Destination blocked for inline DASH manifest'};
+        this.callbacks?.forEach((callbacks) => callbacks.onError(stats, request, null));
+        return;
+      }
+    }
+
     /** @type {Object<string, string>} */
     const fetchHeaders = {};
     try {
@@ -411,7 +427,7 @@ export class FetchLoader {
     this.rearmTimeout(this.firstByteTimeout());
 
     const isArrayBuffer = request.responseType === 'arraybuffer';
-    const viaPage = PageFetch.routes(request.url);
+    const viaPage = !inlineDashManifest && PageFetch.routes(request.url);
     this.viaPage = viaPage;
     /** @type {Object<string, string>} */
     const pageHeaders = fetchHeaders['Range'] ? {Range: fetchHeaders['Range']} : {};
@@ -422,7 +438,9 @@ export class FetchLoader {
         method: request.method || 'GET',
         headers: fetchHeaders,
         body: request.body,
-        credentials: 'same-origin',
+        credentials: inlineDashManifest ? 'omit' : 'same-origin',
+        // Fetch does not expose a manual redirect's Location, so none can be safely followed.
+        redirect: inlineDashManifest ? 'error' : 'follow',
         // 'no-store': no cache entry at all, which on a busy disk waits behind the cache's writes.
         cache: 'no-store',
         priority: fetchPriorityOf(config),
@@ -472,7 +490,7 @@ export class FetchLoader {
 
     // Tried once through the page, taken only when its answer is the file; only media routes the host.
     // Not while Firefox VPN carries the page and FastStream may not use it (PageFetch.allows).
-    if (!viaPage && PageFetch.available() && await refuses(response, isArrayBuffer) && await PageFetch.allows(request.url)) {
+    if (!inlineDashManifest && !viaPage && PageFetch.available() && await refuses(response, isArrayBuffer) && await PageFetch.allows(request.url)) {
       if (isStale()) return;
       try {
         const fromPage = await PageFetch.fetch(request.url, {headers: pageHeaders, signal: controller.signal, priority: fetchPriorityOf(config)});

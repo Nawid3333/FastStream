@@ -1,5 +1,6 @@
 // @ts-check
 import {sourceHeadersFor} from '../../VideoSource.mjs';
+import {inlineDashManifestUrl} from './DashLoader.mjs';
 import {fragmentDownloadCallbacks, markRequested} from '../FragmentStatus.mjs';
 
 /** @typedef {import('../../network/DownloadEntry.mjs').DownloadEntry} DownloadEntry */
@@ -34,7 +35,7 @@ export class DashFragmentRequester {
 
     return this.player.getClient().downloadManager.getFile({
       ...context,
-      config,
+      config: {...config, inlineDashManifest: inlineDashManifestUrl(this.player.source?.url)},
       headers: {
         ...config.headers,
         // Login headers only to the source's own site (VideoSource.headersFor).

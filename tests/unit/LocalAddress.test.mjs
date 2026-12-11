@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {isLocalAddress} from '../../chrome/background/LocalAddress.mjs';
+import {isLocalAddress} from '../../chrome/player/utils/LocalAddress.mjs';
 
 describe('isLocalAddress', () => {
   it('is true for the local network and this computer', () => {

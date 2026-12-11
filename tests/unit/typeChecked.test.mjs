@@ -16,7 +16,7 @@ const CHECKED = [
   'chrome/background/ContextMenu.mjs',
   'chrome/background/CustomSourcePatterns.mjs',
   'chrome/background/DownloadFilename.mjs',
-  'chrome/background/LocalAddress.mjs',
+  'chrome/player/utils/LocalAddress.mjs',
   'chrome/background/FreshLink.mjs',
   'chrome/background/GoneSessions.mjs',
   'chrome/background/KeptBufferDisk.mjs',

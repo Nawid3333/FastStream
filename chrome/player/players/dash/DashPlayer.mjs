@@ -9,7 +9,7 @@ import {VideoUtils} from '../../utils/VideoUtils.mjs';
 import {DashFragment} from './DashFragment.mjs';
 import {DashFragmentRequester} from './DashFragmentRequester.mjs';
 import {stuckAfterStart} from './DashErrors.mjs';
-import {DASHLoaderFactory} from './DashLoader.mjs';
+import {DASHLoaderFactory, inlineDashManifestUrl} from './DashLoader.mjs';
 import {DashTrackUtils} from './DashTrackUtils.mjs';
 import {audioProbeFor, describeDashRepresentation, probeDecoding, videoProbeFor} from '../DecodingCapabilities.mjs';
 import {SaveFragmentFetcher, savedEntry} from '../SaveFragmentFetcher.mjs';
@@ -244,7 +244,26 @@ export default class DashPlayer extends EventEmitter {
     });
 
     // eslint-disable-next-line new-cap
-    this.dash.extend('XHRLoader', DASHLoaderFactory(this), false);
+    const dashLoader = DASHLoaderFactory(this);
+    this.dash.extend('XHRLoader', dashLoader, false);
+
+    // dash.js selects its own FetchLoader for low latency media segments.
+    const player = this;
+    /** @this {{parent: Pick<ReturnType<typeof dashLoader>, 'load'> & {abort: () => void}}} */
+    function guardLowLatency() {
+      const parent = this.parent;
+      const load = parent.load;
+      const abort = parent.abort;
+      const guarded = dashLoader();
+      /** @type {Pick<ReturnType<typeof dashLoader>, 'load' | 'abort'>} */
+      const loader = {
+        load: (request, response) => inlineDashManifestUrl(player.source?.url) ?
+          guarded.load(request, response) : load.call(parent, request, response),
+        abort: (request) => request?._loader ? guarded.abort(request) : abort.call(request),
+      };
+      return loader;
+    }
+    this.dash.extend('FetchLoader', guardLowLatency, true);
   }
 
   extractAllFragments() {

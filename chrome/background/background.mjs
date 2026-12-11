@@ -17,7 +17,7 @@ import {BufferKeepAlarm, keptBufferDisk} from './KeptBufferDisk.mjs';
 import {fsblobRoot, GoneSessions} from './GoneSessions.mjs';
 import {bufferKeepMs} from '../player/options/BufferKeep.mjs';
 import {pruneSessions, STALE_MS} from '../player/network/SessionPrune.mjs';
-import {isLocalAddress} from './LocalAddress.mjs';
+import {isLocalAddress} from '../player/utils/LocalAddress.mjs';
 import {createMenus, linkTarget, MenuIds, updateMenus} from './ContextMenu.mjs';
 import {parseCustomSourcePatterns} from './CustomSourcePatterns.mjs';
 import {sanitizeDownloadFilename} from './DownloadFilename.mjs';

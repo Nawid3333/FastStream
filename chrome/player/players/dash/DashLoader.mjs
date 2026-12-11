@@ -13,7 +13,7 @@ const SEGMENT_FAILURES_BEFORE_ERROR = 3;
 /** @typedef {import('../../network/FetchLoader.mjs').FetchLoader['stats']} LoadStats */
 
 /**
- * @typedef {{url: string, method: string, headers: Object<string, string>,
+ * @typedef {{url: string, method: string, responseType?: string, headers: Object<string, string>,
  *   customData: {request: FragmentRequest, onloadend?: () => void, onabort?: () => void,
  *     abort?: () => void},
  *   _loader?: ?ReturnType<import('../../network/DownloadManager.mjs').DownloadManager['getFile']>}} DashLoaderRequest
@@ -62,6 +62,14 @@ function isSameRequest(a, b) {
 }
 
 
+/** The site scripts encode page supplied MPDs as data URLs. Keep the restriction even on a reload or copy.
+ * @param {string|undefined} url
+ * @return {string|undefined}
+ */
+export function inlineDashManifestUrl(url) {
+  return /^data:/i.test(url ?? '') ? url : undefined;
+}
+
 /** @param {import('./DashPlayer.mjs').default} player */
 export function DASHLoaderFactory(player) {
   // Failures in a row, per segment, for this player; a success forgets them.
@@ -79,8 +87,8 @@ export function DASHLoaderFactory(player) {
     function load(httpRequest, httpResponse) {
       const end = endsOf(httpRequest, httpResponse);
       const requestObj = httpRequest.customData.request;
-      if (requestObj.type === 'InitializationSegment' ||
-                requestObj.type === 'MediaSegment') {
+      if (requestObj?.type === 'InitializationSegment' ||
+                requestObj?.type === 'MediaSegment') {
         loadFragmentInternal(httpRequest, end);
         return;
       }
@@ -172,7 +180,7 @@ export function DASHLoaderFactory(player) {
       /** @type {number|undefined} */
       let rangeEnd = undefined;
 
-      if (request.range) {
+      if (request?.range) {
         const [start, end] = StringUtils.parseHTTPRange(request.range);
         if (start === undefined) {
           console.warn('Failed to parse range', request.range);
@@ -186,11 +194,12 @@ export function DASHLoaderFactory(player) {
         // As dash.js has it, as the store names a segment: decoded, a signed link's %25 became %.
         url: httpRequest.url,
         method: httpRequest.method || 'GET',
-        responseType: request.responseType,
+        responseType: request?.responseType ?? httpRequest.responseType,
         rangeStart: rangeStart,
         rangeEnd: rangeEnd,
         // A segment gets the download manager's retries (dash.js retries nothing); a manifest fails at once.
         config: {
+          inlineDashManifest: inlineDashManifestUrl(player.source?.url),
           maxRetry: isSegment ? 6 : 0,
           timeout: 10000,
           firstByteTimeout: 10000,
@@ -206,7 +215,7 @@ export function DASHLoaderFactory(player) {
 
       const downloadManager = player.getClient().downloadManager;
       // dash.js's types know only segment types; the manifest's (a TextRequest) is 'MPD'.
-      if (/** @type {?string} */ (request.type) === 'MPD') {
+      if (/** @type {?string} */ (request?.type) === 'MPD') {
         // A first load may come from the store (archives, the seek preview); a live refresh must not.
         const key = downloadManager.getIdentifier(context);
         if (player.loadedManifests.has(key)) downloadManager.forgetCompletedFile(context);

@@ -68,6 +68,60 @@ describe('FetchLoader', () => {
     delete globalThis.chrome;
   });
 
+  describe('inline DASH requests', () => {
+    const inlineDashManifest = 'data:application/dash+xml;base64,PE1QRC8+';
+
+    it.each([
+      'http://127.0.0.1/resource',
+      'http://[::1]/resource',
+      'http://192.168.0.1/resource',
+      'http://media.local/resource',
+      'file:///resource',
+      'data:text/plain,other-resource',
+    ])('rejects %s before any fetch', async (url) => {
+      const fetch = vi.fn();
+      vi.stubGlobal('fetch', fetch);
+      const loader = new FetchLoader();
+      const recorder = makeCallbackRecorder();
+      loader.addCallbacks(recorder);
+      loader.load(makeRequest({url}), makeConfig({inlineDashManifest}));
+      await vi.runAllTimersAsync();
+
+      expect(fetch).not.toHaveBeenCalled();
+      expect(recorder.calls.map(({type}) => type)).toEqual(['onError']);
+    });
+
+    it.each([
+      inlineDashManifest,
+      'https://cdn.example.com/video.m4s',
+    ])('loads %s without following redirects or retrying through the page', async (url) => {
+      const fetch = fetchResolving(null, {status: 403});
+      vi.stubGlobal('fetch', fetch);
+      vi.spyOn(PageFetch, 'routes').mockReturnValue(true);
+      vi.spyOn(PageFetch, 'available').mockReturnValue(true);
+      const pageFetch = vi.spyOn(PageFetch, 'fetch').mockRejectedValue(new Error('Unexpected page fetch'));
+      try {
+        const loader = new FetchLoader();
+        loader.load(makeRequest({url}), makeConfig({inlineDashManifest, maxRetry: 0}));
+        await vi.runAllTimersAsync();
+        expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({redirect: 'error'}));
+        expect(pageFetch).not.toHaveBeenCalled();
+      } finally {
+        vi.restoreAllMocks();
+      }
+    });
+
+    it('retains fetch redirects and local destinations for ordinary sources', async () => {
+      const url = 'http://127.0.0.1/media.m4s';
+      const fetch = fetchResolving(new Uint8Array([1]), {status: 200});
+      vi.stubGlobal('fetch', fetch);
+      const loader = new FetchLoader();
+      loader.load(makeRequest({url}), makeConfig());
+      await vi.runAllTimersAsync();
+      expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({redirect: 'follow'}));
+    });
+  });
+
   it('resolves arraybuffer responses and reports stats.loaded/total', async () => {
     const bytes = new Uint8Array([1, 2, 3, 4, 5]);
     vi.stubGlobal('fetch', fetchResolving(bytes.buffer, {status: 200, headers: {'content-length': '5'}}));

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {DASHLoaderFactory as dashLoaderFactory} from '../../chrome/player/players/dash/DashLoader.mjs';
 import {DashFragment} from '../../chrome/player/players/dash/DashFragment.mjs';
+import {DashFragmentRequester} from '../../chrome/player/players/dash/DashFragmentRequester.mjs';
 import {DownloadEntry} from '../../chrome/player/network/DownloadEntry.mjs';
 import {DownloadStatus} from '../../chrome/player/enums/DownloadStatus.mjs';
 import {PLAYBACK_PRIORITY} from '../../chrome/player/network/StandardDownloader.mjs';
@@ -33,14 +34,16 @@ function heardOf(request, response) {
 let manifestPriority;
 
 /**
- * Loads one manifest request through DashLoader.
+ * Loads one text request through DashLoader.
  * @param {string} url - The URL dash.js asks for.
+ * @param {string} [sourceUrl] - The source originally given to the player.
+ * @param {string} [type] - The dash.js request type.
  * @return {Object} What the download manager was asked for.
  */
-function loadManifest(url) {
+function loadManifest(url, sourceUrl, type = 'MPD') {
   const getFile = vi.fn(() => ({abort() {}}));
   const player = {
-    source: {headers: {}},
+    source: {url: sourceUrl, headers: {}},
     loadedManifests: new Set(),
     getClient: () => ({downloadManager: {getFile, getIdentifier: (details) => details.url, forgetCompletedFile: vi.fn()}}),
   };
@@ -49,7 +52,7 @@ function loadManifest(url) {
     method: 'GET',
     headers: {},
     customData: {
-      request: {type: 'MPD', responseType: 'text'},
+      request: {type, responseType: 'text'},
       ...ends(),
     },
   }, {status: 0});
@@ -64,6 +67,27 @@ afterEach(() => {
 });
 
 describe('DashLoader URLs', () => {
+  it('keeps the inline DASH restriction on requests to a different origin', () => {
+    const source = 'data:application/dash+xml;base64,PE1QRC8+';
+    const url = 'https://media.example.com/manifest.mpd';
+    expect(loadManifest(source, source).config.inlineDashManifest).toBe(source);
+    expect(loadManifest(url, source, 'XLinkExpansion').config.inlineDashManifest).toBe(source);
+    expect(loadManifest(url, 'https://example.com/start.mpd').config.inlineDashManifest).toBeUndefined();
+  });
+
+  it('keeps the restriction on fragments requested directly for saving', () => {
+    const source = 'data:application/dash+xml;base64,PE1QRC8+';
+    const getFile = vi.fn(() => ({abort() {}}));
+    const requester = new DashFragmentRequester({
+      source: {url: source, headers: {}},
+      getClient: () => ({downloadManager: {getFile}}),
+      emit: vi.fn(),
+    });
+    const fragment = new DashFragment({url: 'https://cdn.example.com/seg.m4s', level: 'video-v1', index: 0});
+    requester.requestFragment(fragment, {onSuccess: vi.fn(), onFail: vi.fn()}, null, -1);
+    expect(getFile.mock.calls[0][0].config.inlineDashManifest).toBe(source);
+  });
+
   it('requests a URL with a lone % as it is', () => {
     expect(loadManifest('http://127.0.0.1/show/100%.mpd').url).toBe('http://127.0.0.1/show/100%.mpd');
     expect(loadManifest('http://127.0.0.1/a.mpd?p=5%zz').url).toBe('http://127.0.0.1/a.mpd?p=5%zz');
