@@ -504,6 +504,7 @@ describe('xml2vtt', () => {
       parseFromString(data) {
         const cues = [...data.matchAll(/<text([^>]*)>([^<]*)<\/text>/g)].map(([, attrs, text]) => ({
           getAttribute: (name) => (attrs.match(new RegExp(`${name}="([^"]*)"`)) || [])[1] ?? null,
+          getElementsByTagName: () => ({item: () => null}),
           textContent: text,
         }));
         return {getElementsByTagName: () => cues};
@@ -525,6 +526,7 @@ describe('xml2vtt', () => {
     // The rest of the list was copied for every cue: quadratic, about 5 s for 150,000 cues.
     const cues = Array.from({length: 150000}, (_, i) => ({
       getAttribute: (name) => (name === 'start' ? String(i) : name === 'dur' ? '1' : null),
+      getElementsByTagName: () => ({item: () => null}),
       textContent: 'line',
     }));
     globalThis.DOMParser = class {

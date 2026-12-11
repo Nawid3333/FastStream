@@ -179,7 +179,13 @@ export class SubtitleUtils {
     const cues = xml.getElementsByTagName('text');
     const result = ['WEBVTT'];
     // No start: left out; no duration: until the next one starts (2 s for the last).
-    const starts = Array.from(cues, (cue) => parseFloat(/** @type {string} */ (cue.getAttribute('start'))));
+    const starts = Array.from(cues, (cue) => {
+      // Reject overlapping cue subtrees before textContent can copy the same text into many cues.
+      if (cue.getElementsByTagName('text').item(0)) {
+        throw new Error('Nested text cues are not supported in timed-text XML');
+      }
+      return parseFloat(/** @type {string} */ (cue.getAttribute('start')));
+    });
     for (let i = 0; i < cues.length; i++) {
       const start = starts[i];
       if (!Number.isFinite(start)) continue;
