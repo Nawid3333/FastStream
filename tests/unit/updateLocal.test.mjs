@@ -484,6 +484,41 @@ describe('update-local.ps1', () => {
       expect(fs.readFileSync(elevated, 'utf8')).not.toMatch(/-Verb RunAs/);
     });
 
+    it.runIf(process.platform === 'win32')('restricts module discovery before loading the shared library', () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-elevated-modules-'));
+      try {
+        const entry = path.join(dir, path.basename(elevated));
+        const extra = fs.mkdtempSync(path.join(dir, 'modules-'));
+        fs.copyFileSync(elevated, entry);
+        // Check the module path and the imported ACL command at the library boundary.
+        // The missing MSI stops the helper before it needs administrator rights.
+        fs.writeFileSync(path.join(dir, path.basename(helper)), [
+          '$systemModules = [IO.Path]::Combine($PSHOME, "Modules")',
+          'if ($env:PSModulePath -ne $systemModules) { throw "unexpected module search path" }',
+          '$acl = Get-Command Get-Acl -CommandType Cmdlet -ListImported',
+          'if ($acl.Module.ModuleBase -ne [IO.Path]::Combine($systemModules, "Microsoft.PowerShell.Security")) { throw "unexpected ACL module" }',
+        ].join('\n'));
+        const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^PSModulePath$/i.test(name)));
+        env.PSModulePath = [extra, process.env.PSModulePath].filter(Boolean).join(';');
+        const r = spawnSync('powershell.exe', [
+          '-NoProfile',
+          '-NonInteractive',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-File',
+          entry,
+          '-Msi',
+          path.join(dir, 'missing.msi'),
+          '-Sha256',
+          '0'.repeat(64),
+        ], {encoding: 'utf8', windowsHide: true, timeout: 30000, env});
+        expect(r.stderr).toBe('');
+        expect(r.status).toBe(50);
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    }, 30000);
+
     // First a SHA-256 that cannot match (exit 51), then the matching one with a refused signature
     // (exit 52), on the copy msiexec gets.
     it.runIf(process.platform === 'win32')('refuses its copy on the SHA-256, then on the OpenJS signature', (ctx) => {
