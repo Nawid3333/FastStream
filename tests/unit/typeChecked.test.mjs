@@ -35,6 +35,8 @@ const CHECKED = [
   'chrome/background/NetRequestRuleManager.mjs',
   'chrome/background/PageFetchRelay.mjs',
   'chrome/background/PageMenuQuality.mjs',
+  'chrome/background/SourcePatternRunner.mjs',
+  'chrome/background/SourcePatternWorker.mjs',
   'chrome/background/StreamDetection.mjs',
   'chrome/background/StreamLengths.mjs',
   'chrome/background/TabTracker.mjs',

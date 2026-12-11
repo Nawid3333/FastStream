@@ -3,7 +3,7 @@ import {PlayerModes} from '../player/enums/PlayerModes.mjs';
 import {URLUtils} from '../player/utils/URLUtils.mjs';
 import {contentTypeOf, modeFromContentType, modeFromMediaType} from './ManifestTypes.mjs';
 
-/** @typedef {import('./MultiRegexMatcher.mjs').MultiRegexMatcher} MultiRegexMatcher */
+/** @typedef {Pick<import('./MultiRegexMatcher.mjs').MultiRegexMatcher, 'match'>} SourceMatcher */
 /** @typedef {{kind: 'ignore'}|{kind: 'subtitles'}|{kind: 'source', mode: string}} ResponseKind */
 
 export const SUBTITLE_EXTENSIONS = ['vtt', 'srt', 'ttml', 'dfxp'];
@@ -24,7 +24,7 @@ const IGNORE = Object.freeze({kind: 'ignore'});
  * @param {{url: string, requestId: string|number, statusCode: number, method?: string, type?: string,
  *   responseHeaders?: Array<{name: string, value?: string}>}} details
  * @param {?string} first
- * @param {MultiRegexMatcher} matcher
+ * @param {SourceMatcher} matcher
  * @return {ResponseKind}
  */
 export function classifyResponse(details, first, matcher) {
@@ -123,7 +123,7 @@ export function modeFromBody(text, complete) {
 
 /**
  * @param {string} url
- * @param {MultiRegexMatcher} matcher
+ * @param {SourceMatcher} matcher
  * @return {string}
  */
 export function urlType(url, matcher) {
@@ -141,7 +141,7 @@ export function urlType(url, matcher) {
 /**
  * The mode a proxy URL names in its query: proxy?url=https://cdn/.../index.m3u8.
  * @param {string} url
- * @param {MultiRegexMatcher} matcher
+ * @param {SourceMatcher} matcher
  * @return {?string}
  */
 export function modeFromQuery(url, matcher) {
@@ -184,7 +184,7 @@ export function isRedirect(details) {
  * @param {?string} first
  * @param {{requestId: string|number, type?: string, responseHeaders?: Array<{name: string, value?: string}>}} details
  * @param {string} ext
- * @param {MultiRegexMatcher} matcher
+ * @param {SourceMatcher} matcher
  * @return {string}
  */
 export function redirectedType(first, details, ext, matcher) {
@@ -199,7 +199,7 @@ export function redirectedType(first, details, ext, matcher) {
 /**
  * @param {?string} first
  * @param {{requestId: string|number, responseHeaders?: Array<{name: string, value?: string}>}} details
- * @param {MultiRegexMatcher} matcher
+ * @param {SourceMatcher} matcher
  * @return {?string}
  */
 export function modeFromRedirectQuery(first, details, matcher) {

@@ -1,4 +1,5 @@
 // @ts-check
+// Only the dedicated worker may load custom patterns into this matcher.
 export class MultiRegexMatcher {
   constructor() {
     /** @type {{regex: RegExp, output: *}[]} */

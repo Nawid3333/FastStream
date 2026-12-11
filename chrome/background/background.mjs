@@ -3,7 +3,6 @@ import {PlayerModes} from '../player/enums/PlayerModes.mjs';
 import {PIECE_LENGTH, STILLS_LENGTH, StreamLength} from '../player/utils/StreamLength.mjs';
 import {StreamPick} from '../player/utils/StreamPick.mjs';
 import {guessMediaInfo} from '../player/utils/MediaTitle.mjs';
-import {URLUtils} from '../player/utils/URLUtils.mjs';
 import {watchConsent as watchOpenSubtitlesConsent} from '../player/utils/OpenSubtitlesAccount.mjs';
 import {Utils} from '../player/utils/Utils.mjs';
 import {getAddressKey} from '../player/utils/AddressKey.mjs';
@@ -27,12 +26,12 @@ import {MessageTypes} from '../player/enums/MessageTypes.mjs';
 import {MpvBackend} from './MpvBackend.mjs';
 import {MpvSubtitles} from './MpvSubtitles.mjs';
 import {pageFetchIo} from './MpvHlsPackage.mjs';
-import {MultiRegexMatcher} from './MultiRegexMatcher.mjs';
+import {SourcePatternRunner} from './SourcePatternRunner.mjs';
 import {RuleManager} from './NetRequestRuleManager.mjs';
 import {StreamLengths} from './StreamLengths.mjs';
 import {sniffManifest} from './ManifestSniffer.mjs';
 import {modeFromContentType} from './ManifestTypes.mjs';
-import {classifyResponse, modeFromQuery, urlType, worthSniffing} from './StreamDetection.mjs';
+import {worthSniffing} from './StreamDetection.mjs';
 import {relayPageFetch} from './PageFetchRelay.mjs';
 import {TabTracker} from './TabTracker.mjs';
 import {UrlMatchList} from './UrlMatchList.mjs';
@@ -162,7 +161,7 @@ export const HlsQualitiesWaitMs = 1500;
 const LiveMediaReportWaitMs = 1000;
 
 
-let CustomSourcePatternsMatcher = new MultiRegexMatcher();
+let CustomSourcePatterns = new SourcePatternRunner([]);
 
 BackgroundUtils.openWelcomePageOnInstall();
 BackgroundUtils.forgetRemovedSettingsOnUpdate();
@@ -1552,15 +1551,15 @@ async function checkIsFullscreenAllowed(frame) {
 /** @param {FrameHolder} frame */
 function checkURLMatch(frame) {
   const url = frame.url;
-  const ext = CustomSourcePatternsMatcher.match(url);
-  if (ext) {
-    const mode = URLUtils.getModeFromExtension(ext);
-    if (!mode) return;
-    onSourceRecieved({
-      url: url,
-      requestId: -1,
-    }, frame, mode);
-  }
+  const documentKey = frame.documentKey;
+  const result = CustomSourcePatterns.run({kind: 'frame', url});
+  /** @param {import('./StreamDetection.mjs').ResponseKind} found */
+  const apply = (found) => {
+    if (found.kind !== 'source' || !frame.isTracked() || frame.documentKey !== documentKey || frame.url !== url) return;
+    onSourceRecieved({url, requestId: -1}, frame, found.mode);
+  };
+  if (result instanceof Promise) void result.then(apply);
+  else apply(result);
 }
 
 
@@ -1907,37 +1906,17 @@ async function updateRedirectRule(ruleID, made, update) {
   });
 }
 
-async function loadCustomPatterns() {
-  const customSourcePatterns = Options.customSourcePatterns;
-  if (OptionsCache.customSourcePatterns !== customSourcePatterns) {
-    OptionsCache.customSourcePatterns = customSourcePatterns;
+function loadCustomPatterns() {
+  const fileStr = Options.customSourcePatterns;
+  if (OptionsCache.customSourcePatterns === fileStr) return;
+  OptionsCache.customSourcePatterns = fileStr;
 
-    const matcher = new MultiRegexMatcher();
-    await loadCustomPatternsFile(matcher, Options.customSourcePatterns);
-
-    if (OptionsCache.customSourcePatterns !== customSourcePatterns) return;
-
-    matcher.compile();
-    CustomSourcePatternsMatcher = matcher;
-  }
-}
-
-/**
- * @param {MultiRegexMatcher} matcher
- * @param {string} fileStr
- */
-async function loadCustomPatternsFile(matcher, fileStr) {
   const {patterns, errors} = parseCustomSourcePatterns(fileStr);
   for (const {line, text, reason} of errors) {
     console.warn(`Custom source pattern on line ${line} left out (${reason}): ${text}`);
   }
-  for (const {ext, regex, flags} of patterns) {
-    try {
-      matcher.addRegex(regex, flags, ext);
-    } catch (e) {
-      console.warn(e);
-    }
-  }
+  CustomSourcePatterns.close();
+  CustomSourcePatterns = new SourcePatternRunner(patterns);
 }
 
 /**
@@ -2179,7 +2158,7 @@ function recoverSources(tab) {
  * @param {FrameHolder & FrameExtras} frame
  * @param {MediaReport} msg
  */
-function recoverFrameSources(frame, msg) {
+async function recoverFrameSources(frame, msg) {
   // The answer of a page since navigated away from: the frame's streams are the next one's.
   if (frame.documentKey && msg.document !== frame.documentKey) {
     return;
@@ -2198,6 +2177,7 @@ function recoverFrameSources(frame, msg) {
   // The report is the page's to write: a page on the internet must not have a local-network address it names read.
   const pageUrl = typeof msg.url === 'string' ? msg.url : frame.url;
   const pageIsLocal = typeof pageUrl === 'string' && isLocalAddress(pageUrl);
+  const documentKey = frame.documentKey;
   for (const resource of msg.resources) {
     const url = resource && typeof resource.url === 'string' ? resource.url : '';
     if (!/^https?:\/\//i.test(url)) continue;
@@ -2205,14 +2185,14 @@ function recoverFrameSources(frame, msg) {
     const media = !!resource.media;
     // A media element sends no Origin, unless it loads CORS (crossorigin), as content.js says.
     const headers = pageHeaders(typeof msg.url === 'string' ? msg.url : frame.url, url, media && !resource.cors);
-    const ext = urlType(url, CustomSourcePatternsMatcher);
-    if (BackgroundUtils.isSubtitles(ext)) {
+    const result = CustomSourcePatterns.run({kind: 'resource', url, media});
+    const found = result instanceof Promise ? await result : result;
+    if (!frame.isTracked() || frame.documentKey !== documentKey || frame.hasPlayer()) return;
+    if (found.kind === 'subtitles') {
       handleSubtitles(url, frame, headers);
       continue;
     }
-
-    const mode = URLUtils.getModeFromExtension(ext) || (media ? PlayerModes.ACCELERATED_MP4 : modeFromQuery(url, CustomSourcePatternsMatcher));
-    if (!mode) continue;
+    if (found.kind !== 'source') continue;
     if (getSourceFromURL(frame, url)) {
       // Known already, and the page's video has it now: an open that was missed may not be.
       if (msg.live) reopenMissed(frame);
@@ -2223,7 +2203,7 @@ function recoverFrameSources(frame, msg) {
       requestId: -1,
       customHeaders: headers,
       time: typeof resource.time === 'number' ? resource.time : undefined,
-    }, frame, mode);
+    }, frame, found.mode);
   }
 }
 
@@ -2786,13 +2766,13 @@ async function sendSourcesToMainFramePlayers(frame) {
 }
 
 /**
- * @param {{url: string, requestId: string|number, customHeaders?: *, time?: number,
+ * @param {{url: string, requestId: string|number, customHeaders?: *, time?: number, first?: ?string,
  *   responseHeaders?: Array<{name: string, value?: string}>}} details
  * @param {FrameHolder & FrameExtras} frame
  * @param {string} mode
  */
 async function onSourceRecieved(details, frame, mode) {
-  // Before any await: requestAnswered, a second onHeadersReceived listener, runs at the first one.
+  // The response listener supplies its snapshot when custom detection crosses a worker boundary.
   const customHeaders = details.customHeaders || frame.tab.requestHeaders.get(details.requestId);
 
   const url = details.url;
@@ -2808,7 +2788,7 @@ async function onSourceRecieved(details, frame, mode) {
   // Served as the type it is: mpv opens it by its address (MpvHlsPackage).
   const typed = !!details.responseHeaders && modeFromContentType(details.responseHeaders) === mode;
   addSource(frame, url, mode, customHeaders, details.time,
-      details.requestId !== undefined ? frame.tab.redirectOrigin(details.requestId) : null, typed);
+      details.first === undefined ? frame.tab.redirectOrigin(details.requestId) : details.first, typed);
 
   await ensureOptions();
   // Not for a known piece: a page's own player fetches thousands in an evening, each a read and a header rule.
@@ -3418,52 +3398,81 @@ chrome.webRequest.onBeforeRedirect.addListener((details) => {
 });
 
 
-chrome.webRequest.onHeadersReceived.addListener(
-    (details) => {
-      if (isTablessRequest(details)) {
-        return;
-      }
-      const tab = Tabs.getTabOrCreate(details.tabId);
-      const frame = tab.getFrameOrCreate(details.frameId);
-      if (frame.hasPlayer()) return;
-      const found = classifyResponse(details, tab.redirectOrigin(details.requestId), CustomSourcePatternsMatcher);
-      if (found.kind === 'subtitles') {
-        VpnMirror.noteSource(details, {stream: false});
-        handleSubtitles(details.url, frame, tab.requestHeaders.get(details.requestId));
-      } else if (found.kind === 'source') {
-        VpnMirror.noteSource(details);
-        onSourceRecieved(details, frame, found.mode);
-      }
-    }, {
-      urls: ['<all_urls>'],
-    }, webRequestPerms2,
-);
-
-// A manifest whose address and Content-Type name no type (text/plain at /pl/7?token=...): told by its first bytes.
-// Registered before requestAnswered, which forgets the request's headers.
 const filterResponseData = /** @type {*} */ (chrome.webRequest).filterResponseData;
+
+/**
+ * @param {chrome.webRequest.OnHeadersReceivedDetails} details
+ * @param {boolean} sniff
+ */
+function detectResponse(details, sniff) {
+  if (isTablessRequest(details)) return;
+  const tab = Tabs.getTabOrCreate(details.tabId);
+  const frame = tab.getFrameOrCreate(details.frameId);
+  if (frame.hasPlayer()) return;
+
+  // requestAnswered forgets these headers even while the custom matcher is running.
+  const customHeaders = tab.requestHeaders.get(details.requestId);
+  const first = tab.redirectOrigin(details.requestId);
+  const documentKey = frame.documentKey;
+  /** @param {import('./StreamDetection.mjs').ResponseKind} found */
+  const apply = (found) => {
+    if (!frame.isTracked() || frame.documentKey !== documentKey || frame.hasPlayer()) return;
+    if (found.kind === 'subtitles') {
+      VpnMirror.noteSource(details, {stream: false});
+      handleSubtitles(details.url, frame, customHeaders);
+    } else if (found.kind === 'source') {
+      VpnMirror.noteSource(details);
+      onSourceRecieved({...details, customHeaders, first}, frame, found.mode);
+    } else if (sniff) {
+      // Install the filter before releasing the blocking listener, without waiting for body bytes.
+      sniffManifest((requestId) => filterResponseData(requestId), details.requestId).then((mode) => {
+        if (!mode || !frame.isTracked() || frame.documentKey !== documentKey || frame.hasPlayer()) return;
+        VpnMirror.noteSource(details);
+        return onSourceRecieved({url: details.url, requestId: details.requestId, customHeaders, first}, frame, mode);
+      }).catch((e) => {
+        console.error('A manifest told by its first bytes was not taken', e);
+      });
+    }
+  };
+  const {url, requestId, statusCode, type, method} = details;
+  // Classification only needs the media type and whether a redirect has a Location.
+  const responseHeaders = details.responseHeaders?.filter(({name}) => /^(content-type|location)$/i.test(name));
+  const result = CustomSourcePatterns.run({
+    kind: 'response',
+    details: {url, requestId, statusCode, type, method, responseHeaders},
+    first,
+  });
+  if (result instanceof Promise) {
+    return result.then((found) => {
+      apply(found);
+      return {};
+    });
+  }
+  apply(result);
+  return undefined;
+}
+
+chrome.webRequest.onHeadersReceived.addListener((details) => {
+  // The blocking listener handles sniff candidates once, including their normal detection.
+  if (typeof filterResponseData === 'function' && worthSniffing(details)) return;
+  void detectResponse(details, false);
+}, {urls: ['<all_urls>']}, webRequestPerms2);
+
+/** @param {chrome.webRequest.OnHeadersReceivedDetails} details */
+function sniffResponse(details) {
+  return worthSniffing(details) ? detectResponse(details, true) : undefined;
+}
+
+// Registered before requestAnswered. Firefox waits for the promise before releasing the response.
 if (typeof filterResponseData === 'function') {
-  chrome.webRequest.onHeadersReceived.addListener(
-      (details) => {
-        if (isTablessRequest(details) || !worthSniffing(details)) return;
-        const tab = Tabs.getTabOrCreate(details.tabId);
-        const frame = tab.getFrameOrCreate(details.frameId);
-        if (frame.hasPlayer()) return;
-        if (classifyResponse(details, tab.redirectOrigin(details.requestId), CustomSourcePatternsMatcher).kind !== 'ignore') return;
-        const customHeaders = tab.requestHeaders.get(details.requestId);
-        const documentKey = frame.documentKey;
-        sniffManifest((requestId) => filterResponseData(requestId), details.requestId).then((mode) => {
-          if (!mode || !frame.isTracked() || frame.documentKey !== documentKey || frame.hasPlayer()) return;
-          VpnMirror.noteSource(details);
-          return onSourceRecieved({url: details.url, requestId: details.requestId, customHeaders}, frame, mode);
-        }).catch((e) => {
-          console.error('A manifest told by its first bytes was not taken', e);
-        });
-      }, {
-        urls: ['<all_urls>'],
-        types: ['xmlhttprequest', 'other'],
-      }, ['blocking', 'responseHeaders'],
-  );
+  // @types/chrome omits Firefox's promise support for blocking webRequest listeners.
+  const event = /** @type {{addListener: (listener: typeof sniffResponse,
+    filter: chrome.webRequest.RequestFilter, options: string[]) => void}} */ (
+    /** @type {unknown} */ (chrome.webRequest.onHeadersReceived));
+  event.addListener(sniffResponse, {
+    urls: ['<all_urls>'],
+    types: ['xmlhttprequest', 'other'],
+  }, ['blocking', 'responseHeaders']);
 }
 
 chrome.webRequest.onHeadersReceived.addListener(requestAnswered, {

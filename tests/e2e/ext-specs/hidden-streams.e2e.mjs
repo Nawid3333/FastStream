@@ -153,6 +153,7 @@ const PAGES = {
   '/hoster-pictures': pageFetching('/img/master?id=jpg'),
   '/hoster-pixels': pageFetching('/img/master?id=png'),
   '/hoster-refused': pageFetching('/img/master?id=refused'),
+  '/custom': pageFetching('/custom-media?hint=' + encodeURIComponent(SITE + '/custom-marker') + '&extra=1'),
   '/dash': pageFetching('/api/manifest?id=7'),
   '/blank': pageWritingFrame('blank', 0),
   '/blank-late': pageWritingFrame('blank-late', 1500),
@@ -249,6 +250,10 @@ describe('Streams a page hides', function() {
         send(res, 200, name.endsWith('.mpd') ? 'application/xml' : 'video/iso.segment', fs.readFileSync(file));
         return;
       }
+      if (url.pathname === '/custom-media') {
+        send(res, 200, 'application/octet-stream', fs.readFileSync(path.join(FIXTURES, 'sample.mp4')));
+        return;
+      }
       if (url.pathname === '/media/sample.mp4') {
         send(res, 200, 'video/mp4', fs.readFileSync(path.join(FIXTURES, 'sample.mp4')));
         return;
@@ -258,7 +263,7 @@ describe('Streams a page hides', function() {
     await new Promise((resolve) => siteServer.listen(SITE_PORT, '127.0.0.1', resolve));
 
     await inExtensionPage((site, done) => {
-      chrome.storage.local.set({options: JSON.stringify({autoEnableURLs: [site + '/']})}, () => {
+      chrome.storage.local.set({options: JSON.stringify({autoEnableURLs: [site + '/'], customSourcePatterns: 'mp4 /custom-marker$/'})}, () => {
         chrome.runtime.sendMessage({type: 'LOAD_OPTIONS'}, () => {
           void chrome.runtime.lastError;
           setTimeout(() => done(true), 500);
@@ -386,6 +391,13 @@ describe('Streams a page hides', function() {
     await browser.switchFrame(null);
     expect(status.find((text) => text.includes('fragLoadError'))).toContain('403');
     expect(seen.filter((s) => s.path === '/img/refused/seg-0.refused').length).toBeGreaterThan(3);
+  });
+
+  it('uses a custom pattern on a URL-valued query parameter', async function() {
+    await browser.url(`${SITE}/custom`);
+    const state = await playerShowing('the custom-matched MP4');
+    expect(state.mode).toBe('accelerated_mp4');
+    expect(new URL(state.url).pathname).toBe('/custom-media');
   });
 
   it('plays a DASH manifest its server calls application/xml, at an address that names no type', async function() {
