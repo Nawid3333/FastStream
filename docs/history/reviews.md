@@ -2023,3 +2023,17 @@ comment between items, list-style's line-break test taken from the token after t
 item, and a trailing comma comma-dangle was about to remove counted in a line's length; run again from the original
 files, the output was the same byte for byte. Rejected: a comment right after the bracket (none here; it would have
 been reported), and a sibling list on the same line misjudged (the long-line pass catches what that misses).
+
+A second Claude agent then reviewed the finished branch with its own check (acorn, parentheses kept; token streams
+equal but for trailing commas; every comment on the same line as its neighbours): formatting only. It found what
+list-style does not do. It checked no spacing at the brackets of a list spanning lines (`[ {` ... `} ]`, 352 such
+lists, none spaced) nor in an empty one (`[ ]`), which the old rules did; and its fix, which the editor runs on save,
+joins any list whose first item shares its bracket's line, at any length (218 characters in its test), so the 120
+character shape would wear away. **Fixed:** `empty: 'never'`, and `tools/eslint-list-rules.mjs` with two rules:
+`list-wrap` breaks after the opening bracket of a list that would pass 120 characters on one line, holds a comment
+between two items, or has an item before the last spanning lines; `list-bracket-spacing` takes the old rules' place
+at the brackets of a list spanning lines. `tests/unit/eslintListRules.test.mjs` has their cases and the repository's
+own config fixing as the editor does (both fail with the rules off). The third condition restyled twelve test files
+whose lists list-style had joined around a method's body (`}, preventDefault() {`), a second formatting-only commit
+(the same program by both parsers), also in `.git-blame-ignore-revs`. Accepted as its cost: argument lists of
+command lines (ffmpeg's) have a flag and its value on separate lines, and word lists lost their grouping.

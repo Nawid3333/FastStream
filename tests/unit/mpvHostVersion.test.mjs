@@ -63,8 +63,8 @@ describe('the mpv host\'s version', () => {
   });
 
   it('takes list-style with its next version', async () => {
-    // eslint.config.js leaves @stylistic/list-style off for the host while its text has to stay
-    // version 33's. With a new version: remove that block, and run eslint --fix on the host.
+    // eslint.config.js leaves the list rules off for the host while its text has to stay version
+    // 33's. With a new version: remove that block and this test, and run eslint --fix on the host.
     const config = await new ESLint({cwd: root}).calculateConfigForFile(hostFile);
     const rule = config.rules['@stylistic/list-style'];
     const exempt = [0, 'off'].includes(Array.isArray(rule) ? rule[0] : rule);

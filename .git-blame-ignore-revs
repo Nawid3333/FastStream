@@ -3,3 +3,5 @@
 
 # [] and {} lists as @stylistic/list-style has them (2026-12-11)
 935c7306d1d8215c2bba135a9082f786f893e564
+# Lists whose items before the last span lines, one item per line (2026-12-11)
+daa68b32853453cdefafa764962e1aa038063235

@@ -2,6 +2,7 @@ const stylistic = require('@stylistic/eslint-plugin');
 const globals = require('globals');
 const noUnsanitized = require('eslint-plugin-no-unsanitized');
 const promise = require('eslint-plugin-promise');
+const lists = require('./tools/eslint-list-rules.mjs');
 
 module.exports = [
   {
@@ -30,7 +31,7 @@ module.exports = [
     // rules for removal, and the google config could only be loaded through FlatCompat with its
     // removed JSDoc rules taken out. Same rules and options, as this repo had them in effect
     // (max-len and camelcase off); no-new-object and no-new-symbol under their current names.
-    plugins: {'@stylistic': stylistic},
+    plugins: {'@stylistic': stylistic, 'lists': lists.plugin},
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
@@ -95,10 +96,17 @@ module.exports = [
       '@stylistic/keyword-spacing': 2,
       '@stylistic/linebreak-style': 2,
       // [] and {} lists: on one line, or one item per line after a line break at the opening
-      // bracket (replaced array-bracket-spacing and object-curly-spacing, deprecated in
-      // @stylistic 6). Parameters and arguments, `()`, keep their own wrapping. The rule takes
-      // either form; a list goes one item per line where one line would pass 120 characters.
-      '@stylistic/list-style': [2, {singleLine: {spacing: 'never'}, overrides: {'()': 'off', '<>': 'off'}}],
+      // bracket. With tools/eslint-list-rules.mjs it checks what array-bracket-spacing and
+      // object-curly-spacing did (deprecated in @stylistic 6), and keeps a list that would pass
+      // 120 characters on one line from being joined. Parameters and arguments, `()`, keep their
+      // own wrapping.
+      '@stylistic/list-style': [2, {
+        empty: 'never',
+        singleLine: {spacing: 'never'},
+        overrides: {'()': 'off', '<>': 'off'},
+      }],
+      'lists/list-wrap': 2,
+      'lists/list-bracket-spacing': 2,
       'new-cap': 2,
       'no-array-constructor': 2,
       '@stylistic/no-mixed-spaces-and-tabs': 2,
@@ -153,19 +161,23 @@ module.exports = [
     // (#847).
     files: ['tests/**/*.mjs'],
     rules: {
-      'no-restricted-syntax': ['error', {
-        selector: 'ExpressionStatement > CallExpression[callee.object.name="fc"][callee.property.name="assert"][arguments.0.callee.property.name="asyncProperty"]',
-        message: 'await (or return) fc.assert of an fc.asyncProperty, or its failures name no test.',
-      }, {
-        selector: 'CallExpression[callee.property.name=/^execute/] > ArrowFunctionExpression > CallExpression.body[callee.object.name="window"][callee.property.name="open"]',
-        message: 'Return nothing from window.open() in a driver script: (u) => void window.open(u, \'_blank\'). Serialising the new tab fails in Firefox 162 (#847).',
-      }],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'ExpressionStatement > CallExpression[callee.object.name="fc"][callee.property.name="assert"][arguments.0.callee.property.name="asyncProperty"]',
+          message: 'await (or return) fc.assert of an fc.asyncProperty, or its failures name no test.',
+        },
+        {
+          selector: 'CallExpression[callee.property.name=/^execute/] > ArrowFunctionExpression > CallExpression.body[callee.object.name="window"][callee.property.name="open"]',
+          message: 'Return nothing from window.open() in a driver script: (u) => void window.open(u, \'_blank\'). Serialising the new tab fails in Firefox 162 (#847).',
+        },
+      ],
     },
   },
   {
     // The mpv helper's text is its version (mpvHostVersion.test.mjs): restyled alone, it would
-    // make every mpv user reinstall it. list-style comes with its next version.
+    // make every mpv user reinstall it. The list rules come with its next version.
     files: ['native-host/faststream-mpv-host.mjs'],
-    rules: {'@stylistic/list-style': 0},
+    rules: {'@stylistic/list-style': 0, 'lists/list-wrap': 0, 'lists/list-bracket-spacing': 0},
   },
 ];
