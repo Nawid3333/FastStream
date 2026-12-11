@@ -1494,7 +1494,7 @@ describe('FetchLoader through the page', () => {
     expect(recorder.calls.map((c) => c.type)).toEqual(['onError']);
     expect(recorder.calls[0].args[0].error.code).toBe(403);
     expect(page.seen).toEqual([]);
-    expect(gate).toHaveBeenCalledWith('https://example.com/fragment.ts');
+    expect(gate).toHaveBeenCalledWith('https://example.com/fragment.ts', 0);
 
     // Open: the same file comes through the page.
     gate.mockResolvedValue(true);

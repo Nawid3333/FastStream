@@ -34,25 +34,33 @@ const settle = async () => {
 };
 
 describe('VpnPrompt', () => {
-  it('keeps a refused file off a page Firefox VPN carries unless FastStream may use the VPN', async () => {
+  it('allows page fallback only with permission or an observed non-VPN route for the relay frame', async () => {
     const {PageFetch} = await import('../../chrome/player/network/PageFetch.mjs');
-    const prompt = new VpnPrompt(/** @type {*} */ ({}));
-    expect(PageFetch.gate).not.toBeNull();
-    // The switch off and Firefox VPN's page: closed. The switch on, a proxy of the network settings
-    // (no token), or no answer: open.
-    for (const [status, open] of [
-      [{...THROUGH_VPN, vpn: true}, false],
-      [{...THROUGH_VPN, vpn: true, permitted: true}, true],
-      [{...THROUGH_VPN, vpn: false}, true],
-      [null, true],
-    ]) {
-      answers = [];
-      const answer = prompt.mayLoadThroughPage('https://cdn.example/seg-1.ts');
-      expect(chrome.runtime.sendMessage).toHaveBeenLastCalledWith({type: 'VPN_STATUS', url: 'https://cdn.example/seg-1.ts'});
-      answers[0](status);
-      expect(await answer).toBe(open);
+    new VpnPrompt(/** @type {*} */ ({}));
+    const url = 'https://cdn.example/seg-1.ts';
+    try {
+      for (const [status, open] of [
+        [{...THROUGH_VPN, vpn: true, pageRoute: 'vpn'}, false],
+        [{...THROUGH_VPN, vpn: true, pageRoute: 'vpn', permitted: true}, true],
+        [{vpn: false, permitted: false, pageRoute: 'non-vpn'}, true],
+        [{vpn: false, permitted: false, pageRoute: 'unknown'}, false],
+        [{vpn: false, permitted: true, pageRoute: 'unknown'}, true],
+        [null, false],
+      ]) {
+        PageFetch.configure({tabId: 1, frameId: 7});
+        answers = [];
+        const answer = PageFetch.allows(url);
+        expect(chrome.runtime.sendMessage).toHaveBeenLastCalledWith({type: 'VPN_STATUS', url, pageFrameId: 7});
+        answers[0](status);
+        expect(await answer).toBe(open);
+      }
+      PageFetch.configure({tabId: 1, frameId: 7});
+      chrome.runtime.sendMessage.mockRejectedValueOnce(new Error('No background response'));
+      expect(await PageFetch.allows(url)).toBe(false);
+    } finally {
+      PageFetch.configure(null);
+      PageFetch.setGate(null);
     }
-    PageFetch.setGate(null);
   });
 
   it('asks about a new source at once, which registers its host, and shows nothing for it', async () => {

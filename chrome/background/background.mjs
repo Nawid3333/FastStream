@@ -71,7 +71,7 @@ async function refreshProxyPermission() {
   VpnMirror.setPermitted(permitted);
   return permitted;
 }
-refreshProxyPermission();
+const initialProxyPermission = refreshProxyPermission();
 chrome.permissions.onAdded.addListener(async (added) => {
   if (!added.permissions?.includes(/** @type {any} */ ('proxy'))) return;
   const permitted = await refreshProxyPermission();
@@ -711,8 +711,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return;
   } else if (msg.type === MessageTypes.VPN_STATUS) {
     // Own pages only: the answer adds the URL's host to those that follow the VPN.
-    sendResponse(VpnMirror.status(String(msg.url || ''), !!sender.tab?.incognito, sender.tab?.id));
-    return;
+    const pageFrameId = Number.isInteger(msg.pageFrameId) ? msg.pageFrameId : undefined;
+    // The first status after a wake must reflect the user's permission, even with no observations.
+    initialProxyPermission.then(() => {
+      sendResponse(VpnMirror.status(String(msg.url || ''), !!sender.tab?.incognito, sender.tab?.id, pageFrameId));
+    }).catch((e) => {
+      console.warn('Could not read the VPN route', e);
+      sendResponse(null);
+    });
+    return true;
   } else if (msg.type === MessageTypes.VPN_OPEN_PERMISSION) {
     // A player in a page has no permissions API: the permissions page asks, in a tab of its own.
     /** @type {chrome.tabs.CreateProperties} */

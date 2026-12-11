@@ -20,7 +20,7 @@ const isFirefoxVpn = (seen) => /^Bearer\s/i.test(seen?.proxyAuthorizationHeader 
  * @property {number} tabId
  */
 
-/** Not xmlhttprequest: a content script's fetch looks like the page's and always goes direct. */
+/** A direct XHR can come from a content script and does not establish the frame's route. */
 const PageLoadTypes = ['main_frame', 'sub_frame', 'script', 'stylesheet', 'image', 'font', 'media'];
 
 /**
@@ -88,6 +88,8 @@ export class VpnProxyMirror {
     this.tabs = new Map();
     /** @type {Map<number, SourceFrames>} */
     this.sources = new Map();
+    /** @type {Map<number, Map<number, 'vpn'|'non-vpn'>>} Observations for the actual page fetch frame. */
+    this.pageRoutes = new Map();
     /** @type {Map<string, SeenProxy>} */
     this.proxies = new Map();
     /**
@@ -181,7 +183,10 @@ export class VpnProxyMirror {
     const key = this.rememberProxy(details.proxyInfo);
     // Firefox VPN carries the tab again: a paused VPN holds the page's requests, never sends the old token.
     if (key && details.proxyInfo?.proxyAuthorizationHeader && details.tabId >= 0) this.clearRefused(details.tabId);
-    if (details.tabId >= 0) this.noteFrameLoad(details, key);
+    if (details.tabId >= 0) {
+      this.notePageRoute(details);
+      this.noteFrameLoad(details, key);
+    }
     if (!key) {
       // The top frame's: a frame of a site left out of the VPN loads its parts directly.
       if (details.frameId === 0 && PageLoadTypes.includes(details.type || '')) this.tabs.delete(details.tabId);
@@ -219,6 +224,27 @@ export class VpnProxyMirror {
   }
 
   /**
+   * Record evidence from the target document, never from a different frame or a recovered media URL.
+   * @param {{tabId: number, frameId?: number, type?: string, proxyInfo?: ?ProxyInfo}} details
+   */
+  notePageRoute({tabId, frameId, type, proxyInfo}) {
+    if (type === 'main_frame') this.pageRoutes.delete(tabId);
+    if (frameId === undefined) return;
+    let routes = this.pageRoutes.get(tabId);
+    // The subframe document request goes the embedder's way, not the new frame's.
+    if (type === 'sub_frame') {
+      routes?.delete(frameId);
+      return;
+    }
+    const vpn = isFirefoxVpn(proxyInfo);
+    if (!vpn && type !== 'main_frame' && !FrameLoadTypes.includes(type || '')) return;
+    if (!routes) this.pageRoutes.set(tabId, routes = new Map());
+    routes.delete(frameId);
+    routes.set(frameId, vpn ? 'vpn' : 'non-vpn');
+    if (routes.size > MaxSourceFrames) routes.delete(/** @type {number} */ (routes.keys().next().value));
+  }
+
+  /**
    * A new page starts over; later, a stream's frame's own loads tell its way (the VPN turned off or on for its site).
    * @param {{tabId: number, frameId?: number, type?: string, proxyInfo?: ?ProxyInfo}} details
    * @param {?string} key
@@ -232,7 +258,7 @@ export class VpnProxyMirror {
     const ways = this.sources.get(details.tabId)?.ways;
     const frameId = details.frameId ?? 0;
     if (!ways?.has(frameId) || details.type === 'sub_frame') return;
-    // Firefox VPN's never carries a content script's fetch, and a content script's may go direct or through a PAC file's.
+    // A direct fetch or one routed by a PAC file is not enough to update the frame's route.
     if (key && details.proxyInfo?.proxyAuthorizationHeader) ways.set(frameId, key);
     else if (FrameLoadTypes.includes(details.type || '')) ways.set(frameId, '');
   }
@@ -344,6 +370,7 @@ export class VpnProxyMirror {
   forgetTab(tabId) {
     this.tabs.delete(tabId);
     this.sources.delete(tabId);
+    this.pageRoutes.delete(tabId);
     this.clearRefused(tabId);
     let changed = false;
     for (const [hostKey, entry] of this.hosts) {
@@ -438,11 +465,13 @@ export class VpnProxyMirror {
    * @param {string} url
    * @param {boolean} [incognito]
    * @param {number} [tabId]
-   * @return {{proxied: boolean, vpn: boolean, copyable: boolean, permitted: boolean, stopped: boolean}} vpn: Firefox
+   * @param {number} [pageFrameId] - The frame used by the page fetch relay.
+   * @return {{proxied: boolean, vpn: boolean, copyable: boolean, permitted: boolean, stopped: boolean,
+   *   pageRoute: 'unknown'|'vpn'|'non-vpn'}} vpn: Firefox
    *     VPN carries the host's page, not only a proxy of the network settings (which FastStream's requests take by
    *     themselves). By the tab's own way too: a host is one entry for all tabs, and another tab's may be a PAC file's.
    */
-  status(url, incognito, tabId) {
+  status(url, incognito, tabId, pageFrameId) {
     const host = hostOf(url);
     const tabKey = this.guessFor(tabId, {host});
     if (host && tabKey && !this.hosts.has(VpnProxyMirror.hostKey(incognito, host))) {
@@ -454,6 +483,8 @@ export class VpnProxyMirror {
       vpn: isFirefoxVpn(seen) || isFirefoxVpn(tabKey ? this.proxies.get(tabKey) : null),
       copyable: !!seen && CopyableTypes.includes(seen.type),
       permitted: this.permitted,
+      pageRoute: tabId !== undefined && pageFrameId !== undefined ?
+        this.pageRoutes.get(tabId)?.get(pageFrameId) ?? 'unknown' : 'unknown',
       stopped: tabId !== undefined && this.stoppedTabs.has(tabId),
     };
   }

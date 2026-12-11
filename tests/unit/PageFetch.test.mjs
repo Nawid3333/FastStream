@@ -220,7 +220,7 @@ describe('PageFetch (the player\'s routes)', () => {
     expect(PageFetch.routes('https://cdn.example/a.mp4')).toBe(false);
   });
 
-  it('asks its gate once per origin and source, and lets everything through without one or when it throws', async () => {
+  it('asks its gate once per origin and source, allows without a gate and denies when it throws', async () => {
     expect(await PageFetch.allows('https://cdn.example/a.ts')).toBe(true);
     const gate = vi.fn(async (url) => !url.includes('vpn.example'));
     PageFetch.setGate(gate);
@@ -235,7 +235,7 @@ describe('PageFetch (the player\'s routes)', () => {
     PageFetch.setGate(async () => {
       throw new Error('no answer');
     });
-    expect(await PageFetch.allows('https://vpn.example/d.ts')).toBe(true);
+    expect(await PageFetch.allows('https://vpn.example/d.ts')).toBe(false);
     PageFetch.setGate(null);
   });
 

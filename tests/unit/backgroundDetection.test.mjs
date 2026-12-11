@@ -78,6 +78,37 @@ describe('the streams a player tab lists from other tabs', () => {
     expect(listed(2)).toEqual(['https://cdn.test/v/two.m3u8']);
   });
 
+  it('recovers a media URL without treating its page route as known', async () => {
+    const url = 'https://cdn.test/v/recovered.m3u8';
+    const permission = Promise.withResolvers();
+    bg = await loadBackground({
+      tabs: [{id: 1, url: PAGE}, {id: 2, url: PLAYER}],
+      beforeImport(chrome) {
+        const contains = chrome.permissions.contains;
+        chrome.permissions.contains = (query, callback) => query.permissions?.includes('proxy') ?
+          permission.promise : contains(query, callback);
+      },
+    });
+    await openPlayerTab(2);
+    await bg.message({type: 'LOADED_MEDIA', url: PAGE, resources: [{url, time: Date.now()}]},
+        {tabId: 1, frameId: 0, url: PAGE});
+    await bg.wait(10);
+    expect(listed(2)).toContain(url);
+    let replied = false;
+    const status = bg.message({type: 'VPN_STATUS', url, pageFrameId: 0}, {
+      tabId: 1,
+      frameId: 5,
+      url: PLAYER,
+      onAnswer: () => {
+        replied = true;
+      },
+    });
+    await bg.wait(0);
+    expect(replied).toBe(false);
+    permission.resolve(false);
+    expect(await status).toMatchObject({permitted: false, pageRoute: 'unknown'});
+  });
+
   it('leave out a local-network address a public page reports, but not one a local page does', async () => {
     // Streams from a page's own report (recoverFrameSources) are not read when they name a local
     // address (a public page).

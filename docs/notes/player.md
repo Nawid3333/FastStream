@@ -1996,6 +1996,10 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   those hosts only. A host goes off the list once its tab's page, loaded again, reaches it
   directly (the VPN off, or off for the site); a fetch, which may be a content script's, does
   not count, nor does another tab.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:3babc1cfc5c8dba9b60c8ce60fcaebd9a14ccbad2e2bb6ec861ae80636e429cc -->
+
 - **The permission is the user's switch** (decided 2026-12-11). On, FastStream follows the page
   through the VPN (the mirror above). Off, FastStream does not use the VPN at all. Its player and
   background reach the video host directly, and a site that ties its stream to the VPN's address
@@ -2006,10 +2010,11 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   script's fetch always went direct, which was wrong.) From #962 until this change that route did
   carry such a stream without the permission, counted against the VPN's data, so switching the
   permission off changed almost nothing. `FetchLoader` asks `PageFetch.allows` first: a gate
-  that `VpnPrompt.mayLoadThroughPage` sets, closed when the background's status says `vpn` (the
-  page's way carries Firefox VPN's bearer token) and not `permitted`. A proxy of the network
-  settings or a PAC file has no token, so the page route stays open there, as it does where the
-  page goes direct (the VPN paused, or off for the site). The gate is asked once per origin and
+  that `VpnPrompt.mayLoadThroughPage` sets. With the permission off, it opens only if the
+  background has observed the relay's target frame loading outside Firefox VPN, directly or
+  through another proxy. A recovered URL supplies no routing evidence. After an idle background
+  restart, the page route stays closed until a new source attempt can use fresh observations;
+  reloading the page lets the background observe its loads again. The gate is asked once per origin and
   source, so turning the permission off mid-video leaves an origin already answered for that
   video. A stream not tied to the address plays directly and counts against nothing. Not
   gated: the subtitle files a page names in its `<track>` elements, which `content.js` reads
@@ -2017,6 +2022,8 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   `classic-specs/firefox-vpn-own-code.e2e.mjs` ran with Firefox 162's own VPN code: the stream
   tied to the VPN's address stops and the button shows. With the gate removed, the page plays it
   and the test fails.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **The button.** "Play through Firefox VPN" shows only when the video failed
   (`VpnPrompt.checkFailure`, on a failed load or failed fragments) and its source came through
   the VPN. With the switch off, every stream tied to the VPN's address fails that way. A Firefox

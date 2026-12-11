@@ -28,7 +28,7 @@ export class VpnPrompt {
    */
   constructor(client) {
     this.client = client;
-    PageFetch.setGate((url) => this.mayLoadThroughPage(url));
+    PageFetch.setGate((url, frameId) => this.mayLoadThroughPage(url, frameId));
     this.source = null;
     // Counts setSource calls: the same source set again (onAllowed) drops a check still waiting.
     this.generation = 0;
@@ -106,26 +106,31 @@ export class VpnPrompt {
 
   /**
    * @param {Object} source
-   * @return {Promise<?{proxied: boolean, vpn: boolean, copyable: boolean, permitted: boolean, stopped: boolean}>}
+   * @param {number} [pageFrameId]
+   * @return {Promise<?ReturnType<import('../../background/VpnProxyMirror.mjs').VpnProxyMirror['status']>>}
    */
-  async status(source) {
+  async status(source, pageFrameId) {
     if (!EnvUtils.isExtension() || !/** @type {{url: string}} */ (source)?.url) return null;
     try {
-      return await chrome.runtime.sendMessage({type: MessageTypes.VPN_STATUS, url: /** @type {{url: string}} */ (source).url});
+      return await chrome.runtime.sendMessage({
+        type: MessageTypes.VPN_STATUS,
+        url: /** @type {{url: string}} */ (source).url,
+        ...(pageFrameId === undefined ? {} : {pageFrameId}),
+      });
     } catch (e) {
       return null;
     }
   }
 
   /**
-   * Whether a refused file may be asked through the page: not while Firefox VPN carries the page
-   * (not a proxy of the network settings) and FastStream may not use the VPN.
+   * Without the permission, only use a page frame observed outside Firefox VPN.
    * @param {string} url
+   * @param {number} [pageFrameId]
    * @return {Promise<boolean>}
    */
-  async mayLoadThroughPage(url) {
-    const status = await this.status({url});
-    return !(status?.vpn && !status.permitted);
+  async mayLoadThroughPage(url, pageFrameId) {
+    const status = await this.status({url}, pageFrameId);
+    return status?.permitted === true || status?.pageRoute === 'non-vpn';
   }
 
   reloadPage() {
