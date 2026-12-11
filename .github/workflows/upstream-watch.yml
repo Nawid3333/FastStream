@@ -119,7 +119,8 @@ jobs:
           # fake marker, an @ would notify a stranger, #123 means upstream's 123, not ours, and
           # a [text](address) would show as a link that text chose.
           escape() {
-            sed -e 's/</\&lt;/g' -e "s~#\([0-9][0-9]*\)~${UPSTREAM_REPO}#\1~g" -e 's/@/@\&#8203;/g' \
+            # Escape source backslashes first so they cannot cancel a bracket escape.
+            sed -e 's/\\/\\\\/g' -e 's/</\&lt;/g' -e "s~#\([0-9][0-9]*\)~${UPSTREAM_REPO}#\1~g" -e 's/@/@\&#8203;/g' \
               -e 's/\[/\\[/g' -e 's/]/\\]/g'
           }
           : > "$T/have.md"
