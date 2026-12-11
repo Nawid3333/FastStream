@@ -1,5 +1,5 @@
 diff --git a/dist/modern/esm/dash.all.debug.js b/dist/modern/esm/dash.all.debug.js
-index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1774b480a 100644
+index 579275f575362d1bcec9d328830d25e78ece4c87..af3be30af962161dd2c227aa02532e26086d1f30 100644
 --- a/dist/modern/esm/dash.all.debug.js
 +++ b/dist/modern/esm/dash.all.debug.js
 @@ -1,3 +1,5 @@
@@ -18,7 +18,249 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    };
    setup();
    return instance;
-@@ -28366,10 +28369,10 @@ function RepresentationController(config) {
+@@ -26939,123 +26942,103 @@ function SegmentBaseLoader() {
+     });
+     logger.debug('Perform init search: ' + info.url);
+   }
+-  function loadSegments(representation, mediaType, range) {
+-    return new Promise(resolve => {
+-      _loadSegmentsRecursively(representation, mediaType, range, resolve);
+-    });
+-  }
+-  function _loadSegmentsRecursively(representation, mediaType, range, resolve, callback, loadingInfo) {
+-    if (range && (range.start === undefined || range.end === undefined)) {
+-      const parts = range ? range.toString().split('-') : null;
+-      range = parts ? {
+-        start: parseFloat(parts[0]),
+-        end: parseFloat(parts[1])
+-      } : null;
++  async function loadSegments(representation, mediaType, range) {
++    // Per discovery, including root searches and every level of child indexes.
++    const maxBytes = 32 * 1024 * 1024;
++    const budget = {requests: 4096, requestedBytes: maxBytes, parsedBytes: maxBytes, references: 100000};
++    const childRanges = new Set();
++    const segments = [];
++    let info;
++    try {
++      if (range && (range.start === undefined || range.end === undefined)) {
++        const parts = range.toString().split('-');
++        range = {start: Number(parts[0]), end: Number(parts[1])};
++      }
++      const baseUrl = representation ? baseURLController.resolve(representation.path) : null;
++      info = {init: false, url: baseUrl ? baseUrl.url : undefined, mediaType, representation};
++      await readIndex(range || {start: 0, end: 1500}, 0);
++      if (childRanges.size) {
++        segments.sort((a, b) => a.startTime / a.timescale - b.startTime / b.timescale);
++      }
++    } catch {
++      return onLoaded(null, representation);
+     }
+-    callback = !callback ? onLoaded : callback;
+-    let isoFile = null;
+-    let sidx = null;
+-    const hasRange = !!range;
+-    const baseUrl = representation ? baseURLController.resolve(representation.path) : null;
+-    const info = {
+-      init: false,
+-      url: baseUrl ? baseUrl.url : undefined,
+-      range: hasRange ? range : {
+-        start: 0,
+-        end: 1500
+-      },
+-      searching: !hasRange,
+-      bytesLoaded: loadingInfo ? loadingInfo.bytesLoaded : 0,
+-      bytesToLoad: 1500,
+-      mediaType: mediaType,
+-      representation
+-    };
+-    const request = getFragmentRequest(info);
+-    const onload = function (response) {
+-      const extraBytes = info.bytesToLoad;
+-      const loadedLength = response.byteLength;
+-      info.bytesLoaded = info.range.end - info.range.start;
+-      isoFile = boxParser.parse(response);
+-      sidx = isoFile.getBox('sidx');
+-      if (!sidx || !sidx.isComplete) {
+-        if (sidx) {
+-          info.range.start = sidx.offset || info.range.start;
+-          info.range.end = info.range.start + (sidx.size || extraBytes);
+-        } else if (loadedLength < info.bytesLoaded) {
+-          // if we have reached a search limit or if we have reached the end of the file we have to stop trying to find sidx
+-          callback(null, representation, resolve);
++    return onLoaded(segments, representation);
++
++    function invalidIndex() {
++      return new Error('Invalid or oversized SIDX');
++    }
++    async function readIndex(range, depth) {
++      if (depth > 16) throw invalidIndex();
++      for (;;) {
++        const {start, end} = range;
++        const length = end - start + 1;
++        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 ||
++            end < start || --budget.requests < 0 || (budget.requestedBytes -= length) < 0) {
++          throw invalidIndex();
++        }
++        const request = getFragmentRequest({...info, range});
++        if (!request) throw invalidIndex();
++        const response = await new Promise((resolve, reject) => {
++          urlLoader.load({request, success: resolve, error: reject});
++        });
++        if (!response?.byteLength || (budget.parsedBytes -= response.byteLength) < 0) throw invalidIndex();
++        const isoFile = boxParser.parse(response);
++        const sidx = isoFile.getBox('sidx');
++        if (sidx?.isComplete) {
++          // Child indexes must fit in their advertised range.
++          if (depth && sidx.offset + sidx.size > length) throw invalidIndex();
++          await expandIndex(sidx, start, depth);
+           return;
+-        } else {
+-          const lastBox = isoFile.getLastBox();
+-          if (lastBox && lastBox.size) {
+-            info.range.start = lastBox.offset + lastBox.size;
+-            info.range.end = info.range.start + extraBytes;
+-          } else {
+-            info.range.end += extraBytes;
+-          }
+         }
+-        _loadSegmentsRecursively(representation, mediaType, info.range, resolve, null, info);
+-      } else {
+-        const ref = sidx.references;
+-        let loadMultiSidx, segments;
+-        if (ref !== null && ref !== undefined && ref.length > 0) {
+-          loadMultiSidx = ref[0].reference_type === 1;
++        // Only the root may search outside its range. Bound those probes with the same budget.
++        if (depth || (!sidx && response.byteLength < length)) throw invalidIndex();
++        const lastBox = sidx || isoFile.getLastBox();
++        const nextStart = lastBox ? start + lastBox.offset + (sidx ? 0 : lastBox.size) : start;
++        const nextEnd = sidx ? nextStart + (sidx.size || 1500) : Math.max(end, nextStart) + 1500;
++        if (nextStart === start && nextEnd === end) throw invalidIndex();
++        range = {start: nextStart, end: nextEnd};
++      }
++    }
++    async function expandIndex(sidx, rangeStart, depth) {
++      const refs = sidx.references;
++      // Each entry can add at most one media segment, including those from other branches.
++      if (!refs || (budget.references -= refs.length) < 0) throw invalidIndex();
++      let start = rangeStart + sidx.offset + sidx.size + sidx.first_offset;
++      let time = sidx.earliest_presentation_time;
++      for (const ref of refs) {
++        const size = ref.referenced_size;
++        const next = start + size;
++        if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(size) || size <= 0 ||
++            !Number.isSafeInteger(next)) {
++          throw invalidIndex();
+         }
+-        if (loadMultiSidx) {
+-          logger.debug('Initiate multiple SIDX load.');
+-          info.range.end = info.range.start + sidx.size;
+-          let j, len, ss, se, r;
+-          let segs = [];
+-          let count = 0;
+-          let offset = (sidx.offset || info.range.start) + sidx.size;
+-          const tmpCallback = function (result) {
+-            if (result) {
+-              segs = segs.concat(result);
+-              count++;
+-              if (count >= len) {
+-                // http requests can be processed in a wrong order, so, we have to reorder segments with an ascending start Time order
+-                segs.sort(function (a, b) {
+-                  return a.startTime - b.startTime < 0 ? -1 : 0;
+-                });
+-                callback(segs, representation, resolve);
+-              }
+-            } else {
+-              callback(null, representation, resolve);
+-            }
+-          };
+-          for (j = 0, len = ref.length; j < len; j++) {
+-            ss = offset;
+-            se = offset + ref[j].referenced_size - 1;
+-            offset = offset + ref[j].referenced_size;
+-            r = {
+-              start: ss,
+-              end: se
+-            };
+-            _loadSegmentsRecursively(representation, mediaType, r, resolve, tmpCallback, info);
+-          }
++        const end = next - 1;
++        if (ref.reference_type === 1) {
++          const key = start + '-' + end;
++          if (childRanges.has(key)) throw invalidIndex();
++          childRanges.add(key);
++          // One request at a time; a failed branch leaves no other expansion running.
++          await readIndex({start, end}, depth + 1);
+         } else {
+-          logger.debug('Parsing segments from SIDX. representation ' + mediaType + ' - id: ' + representation.id + ' for range : ' + info.range.start + ' - ' + info.range.end);
+-          segments = getSegmentsForSidx(sidx, info);
+-          callback(segments, representation, resolve);
++          const segment = new _vo_FullSegment_js__WEBPACK_IMPORTED_MODULE_4__["default"]();
++          segment.duration = ref.subsegment_duration;
++          segment.startTime = time;
++          segment.timescale = sidx.timescale;
++          segment.mediaRange = start + '-' + end;
++          segments.push(segment);
+         }
++        time += ref.subsegment_duration;
++        start = next;
+       }
+-    };
+-    const onerror = function () {
+-      callback(null, representation, resolve);
+-    };
+-    urlLoader.load({
+-      request: request,
+-      success: onload,
+-      error: onerror
+-    });
+-    logger.debug(`Perform SIDX load for type ${mediaType} : ${info.url} with range ${info.range.start} - ${info.range.end}`);
++    }
+   }
+-  function onLoaded(segments, representation, resolve) {
+-    resolve({
++  function onLoaded(segments, representation) {
++    return {
+       segments: segments,
+       representation: representation,
+       error: segments ? undefined : new _streaming_vo_DashJSError_js__WEBPACK_IMPORTED_MODULE_0__["default"](errors.SEGMENT_BASE_LOADER_ERROR_CODE, errors.SEGMENT_BASE_LOADER_ERROR_MESSAGE)
+-    });
++    };
+   }
+   function reset() {
+     if (urlLoader) {
+@@ -27063,31 +27046,6 @@ function SegmentBaseLoader() {
+       urlLoader = null;
+     }
+   }
+-  function getSegmentsForSidx(sidx, info) {
+-    const refs = sidx.references;
+-    const len = refs.length;
+-    const timescale = sidx.timescale;
+-    let time = sidx.earliest_presentation_time;
+-    let start = info.range.start + sidx.offset + sidx.first_offset + sidx.size;
+-    const segments = [];
+-    let segment, end, duration, size;
+-    for (let i = 0; i < len; i++) {
+-      duration = refs[i].subsegment_duration;
+-      size = refs[i].referenced_size;
+-      segment = new _vo_FullSegment_js__WEBPACK_IMPORTED_MODULE_4__["default"]();
+-      // note that we don't explicitly set segment.media as this will be
+-      // computed when all BaseURLs are resolved later
+-      segment.duration = duration;
+-      segment.startTime = time;
+-      segment.timescale = timescale;
+-      end = start + size - 1;
+-      segment.mediaRange = start + '-' + end;
+-      segments.push(segment);
+-      time += duration;
+-      start += size;
+-    }
+-    return segments;
+-  }
+   function getFragmentRequest(info) {
+     if (!info.url) {
+       return;
+@@ -28366,10 +28324,10 @@ function RepresentationController(config) {
      resetInitialSettings();
    }
    function updateData(availableRepresentations, isFragmented, selectedRepresentationId) {
@@ -31,7 +273,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
  
        // Non-fragmented text (e.g. a single WebVTT file) has no segment data to load
        hasSegmentData = type === _streaming_constants_Constants_js__WEBPACK_IMPORTED_MODULE_0__["default"].VIDEO || type === _streaming_constants_Constants_js__WEBPACK_IMPORTED_MODULE_0__["default"].ENHANCEMENT || type === _streaming_constants_Constants_js__WEBPACK_IMPORTED_MODULE_0__["default"].AUDIO || type === _streaming_constants_Constants_js__WEBPACK_IMPORTED_MODULE_0__["default"].TEXT && isFragmented;
-@@ -28379,28 +28382,21 @@ function RepresentationController(config) {
+@@ -28379,28 +28337,21 @@ function RepresentationController(config) {
          return;
        }
  
@@ -66,7 +308,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      abrController.setPlaybackQuality(type, streamInfo, currentVoRepresentation);
      const dvrInfo = dashMetrics.getCurrentDVRInfo(type);
      if (dvrInfo) {
-@@ -28432,6 +28428,13 @@ function RepresentationController(config) {
+@@ -28432,6 +28383,13 @@ function RepresentationController(config) {
          currentRep.fragmentDuration = currentRep.segmentDuration ? currentRep.segmentDuration : currentRep.segments && currentRep.segments.length > 0 ? currentRep.segments[0].duration : NaN;
          _setMediaFinishedInformation(currentRep);
          _onRepresentationUpdated(currentRep);
@@ -80,7 +322,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
          resolve();
        }).catch(e => {
          reject(e);
-@@ -28539,11 +28542,10 @@ function RepresentationController(config) {
+@@ -28539,11 +28497,10 @@ function RepresentationController(config) {
     * In any case use the id to find the right Representation instance in our array of Representations.
     * @param newRep
     */
@@ -94,7 +336,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
        loadSegmentList(rep);
        loadSegmentList(rep.dependentRepresentation);
      }
-@@ -28566,7 +28568,7 @@ function RepresentationController(config) {
+@@ -28566,7 +28523,7 @@ function RepresentationController(config) {
        return null;
      }
      if (!segmentListLoads.has(rep)) {
@@ -103,7 +345,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      }
      return segmentListLoads.get(rep);
    }
-@@ -28600,7 +28602,21 @@ function RepresentationController(config) {
+@@ -28600,7 +28557,21 @@ function RepresentationController(config) {
      const rep = newRep ? getRepresentationById(newRep.id) : null;
      return hasSegmentData && !!rep && !rep.hasSegments() && !rep.segments;
    }
@@ -126,7 +368,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      if (!currentVoRepresentation || currentVoRepresentation.id !== value.id) {
        _addRepresentationSwitch(value);
      }
-@@ -28844,6 +28860,10 @@ function SegmentsController(config) {
+@@ -28844,6 +28815,10 @@ function SegmentsController(config) {
    function getSegmentsGetter(representation) {
      return representation ? representation.segments ? getters[dashConstants.SEGMENT_BASE] : getters[representation.segmentInfoType] : null;
    }
@@ -137,7 +379,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getSegmentByIndex(representation, indexWithoutStartNumber, subNumberOfPartialSegmentToRequest, lastSegment) {
      const getter = getSegmentsGetter(representation);
      if (!getter) {
-@@ -28877,6 +28897,7 @@ function SegmentsController(config) {
+@@ -28877,6 +28852,7 @@ function SegmentsController(config) {
      updateSegmentData,
      getSegmentByIndex,
      getSegmentByTime,
@@ -145,7 +387,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getMediaFinishedInformation
    };
    setup();
-@@ -31902,6 +31923,24 @@ function ListSegmentsGetter(config, isDynamic) {
+@@ -31902,6 +31878,24 @@ function ListSegmentsGetter(config, isDynamic) {
      }
      return segment;
    }
@@ -170,7 +412,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getSegmentByTime(representation, requestedTime) {
      checkConfig();
      if (!representation) {
-@@ -31916,6 +31955,7 @@ function ListSegmentsGetter(config, isDynamic) {
+@@ -31916,6 +31910,7 @@ function ListSegmentsGetter(config, isDynamic) {
      return getSegmentByIndex(representation, index);
    }
    instance = {
@@ -178,7 +420,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getSegmentByIndex,
      getSegmentByTime,
      getMediaFinishedInformation
-@@ -32109,6 +32149,20 @@ function SegmentBaseGetter(config) {
+@@ -32109,6 +32104,20 @@ function SegmentBaseGetter(config) {
      }
      return null;
    }
@@ -199,7 +441,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getSegmentByTime(representation, requestedTime) {
      checkConfig();
      const index = getIndexByTime(representation, requestedTime);
-@@ -32137,6 +32191,7 @@ function SegmentBaseGetter(config) {
+@@ -32137,6 +32146,7 @@ function SegmentBaseGetter(config) {
      return idx;
    }
    instance = {
@@ -207,7 +449,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getSegmentByIndex,
      getSegmentByTime,
      getMediaFinishedInformation
-@@ -32494,6 +32549,25 @@ function TemplateSegmentsGetter(config, isDynamic) {
+@@ -32494,6 +32504,25 @@ function TemplateSegmentsGetter(config, isDynamic) {
      }
      return seg;
    }
@@ -233,7 +475,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getSegmentByTime(representation, requestedTime) {
      if (!representation) {
        return null;
-@@ -32537,6 +32611,7 @@ function TemplateSegmentsGetter(config, isDynamic) {
+@@ -32537,6 +32566,7 @@ function TemplateSegmentsGetter(config, isDynamic) {
      return subNumberOfPartialSegmentToRequest;
    }
    instance = {
@@ -241,7 +483,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getMediaFinishedInformation,
      getSegmentByIndex,
      getSegmentByTime
-@@ -33083,6 +33158,39 @@ function TimelineSegmentsGetter(config, isDynamic) {
+@@ -33083,6 +33113,39 @@ function TimelineSegmentsGetter(config, isDynamic) {
        });
      }
    }
@@ -281,7 +523,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getMediaFinishedInformation(representation) {
      if (!representation) {
        return 0;
-@@ -33254,6 +33362,7 @@ function TimelineSegmentsGetter(config, isDynamic) {
+@@ -33254,6 +33317,7 @@ function TimelineSegmentsGetter(config, isDynamic) {
      return NaN;
    }
    instance = {
@@ -289,7 +531,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getMediaFinishedInformation,
      getSegmentByIndex,
      getSegmentByTime
-@@ -34693,6 +34802,7 @@ class Representation {
+@@ -34693,6 +34757,7 @@ class Representation {
      this.startNumber = 1;
      this.timescale = 1;
      this.width = NaN;
@@ -297,7 +539,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    }
    usesPartialSegments() {
      return this.k > 1;
-@@ -34703,6 +34813,42 @@ class Representation {
+@@ -34703,6 +34768,42 @@ class Representation {
    hasInitialization() {
      return this.initialization !== null || this.range !== null;
    }
@@ -340,7 +582,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    hasSegments() {
      return this.segmentInfoType !== _constants_DashConstants_js__WEBPACK_IMPORTED_MODULE_0__["default"].BASE_URL && this.segmentInfoType !== _constants_DashConstants_js__WEBPACK_IMPORTED_MODULE_0__["default"].SEGMENT_BASE && !this.indexRange;
    }
-@@ -36342,7 +36488,14 @@ function MediaPlayer() {
+@@ -36342,7 +36443,14 @@ function MediaPlayer() {
    }
    instance = {
      extend,
@@ -356,7 +598,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    };
    _composeApis();
    setup();
-@@ -37966,6 +38119,9 @@ function Stream(config) {
+@@ -37966,6 +38074,9 @@ function Stream(config) {
          }
        });
        Promise.all(promises).then(() => {
@@ -366,7 +608,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
          return _createBufferSinks(previousSourceBufferSinks, representationsFromPreviousPeriod);
        }).then(bufferSinks => {
          if (streamProcessors.length === 0) {
-@@ -38434,10 +38590,10 @@ function Stream(config) {
+@@ -38434,10 +38545,10 @@ function Stream(config) {
        });
      }
    }
@@ -379,7 +621,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      }
    }
    function _addInlineEvents() {
-@@ -39458,6 +39614,7 @@ function StreamProcessor(config) {
+@@ -39458,6 +39569,7 @@ function StreamProcessor(config) {
  
        // Update Representation Controller with the new data. Note we do not filter any Representations here as the filter values might change over time.
        const voRepresentations = abrController.getPossibleVoRepresentations(currentMediaInfo, false);
@@ -387,7 +629,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
        return representationController.updateData(voRepresentations, currentMediaInfo.isFragmented, selectedValues.selectedRepresentation.id).then(() => {
          _onDataUpdateCompleted();
          resolve();
-@@ -39523,7 +39680,7 @@ function StreamProcessor(config) {
+@@ -39523,7 +39635,7 @@ function StreamProcessor(config) {
     * If we want to aggressively replace existing parts in the buffer we need to make sure that the new quality is higher than the already buffered one.
     * @param {object} e
     */
@@ -396,7 +638,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      if (!e.newRepresentation) {
        return;
      }
-@@ -39539,10 +39696,10 @@ function StreamProcessor(config) {
+@@ -39539,10 +39651,10 @@ function StreamProcessor(config) {
        _prepareAdaptationSwitchQualityChange(e);
      } else {
        logger.debug(`Preparing quality within the same AdaptationSet for type ${type} from representation id ${e.oldRepresentation.id} to ${e.newRepresentation.id}`);
@@ -409,7 +651,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      const newRepresentation = e.newRepresentation;
      qualityChangeInProgress = true;
  
-@@ -39550,7 +39707,7 @@ function StreamProcessor(config) {
+@@ -39550,7 +39662,7 @@ function StreamProcessor(config) {
      clearScheduleTimer();
  
      // Update selected Representation in RepresentationController
@@ -418,7 +660,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      _handleDifferentSwitchTypes(e);
    }
    function _prepareAdaptationSwitchQualityChange(e) {
-@@ -40243,6 +40400,12 @@ function StreamProcessor(config) {
+@@ -40243,6 +40355,12 @@ function StreamProcessor(config) {
    function finalisePlayList(time, reason) {
      dashMetrics.pushPlayListTraceMetrics(time, reason);
    }
@@ -431,7 +673,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getBufferingTime() {
      return bufferingTime;
    }
-@@ -40284,7 +40447,9 @@ function StreamProcessor(config) {
+@@ -40284,7 +40402,9 @@ function StreamProcessor(config) {
      setMediaInfoArray,
      setMediaSource,
      setTrackSwitchInProgress,
@@ -442,7 +684,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    };
    setup();
    return instance;
-@@ -42096,10 +42261,14 @@ function AbrController() {
+@@ -42096,10 +42216,14 @@ function AbrController() {
      }
    }
    function getOptimalRepresentationForBitrate(mediaInfo, bitrateInKbit, includeCompatibleMediaInfos = true) {
@@ -458,7 +700,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
  
      // If bitrate should be as small as possible return the Representation with the lowest bitrate
      const smallestRepresentation = possibleVoRepresentations.reduce((a, b) => {
-@@ -47050,6 +47219,18 @@ function MediaController() {
+@@ -47050,6 +47174,18 @@ function MediaController() {
      if (!possibleTracks || possibleTracks.length === 0) {
        return;
      }
@@ -477,7 +719,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      if (!settings.get().streaming.includePreselectionsForInitialTrackSelection) {
        // Removing all preselections
        filteredTracks = possibleTracks.filter(track => !track.isPreselection);
-@@ -48689,6 +48870,7 @@ function PlaybackController() {
+@@ -48689,6 +48825,7 @@ function PlaybackController() {
    function _onPlaybackSeeking() {
      // Check if internal seeking to be ignored
      if (internalSeek) {
@@ -485,7 +727,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
        return;
      }
      let seekTime = getTime();
-@@ -51026,7 +51208,18 @@ function StreamController() {
+@@ -51026,7 +51163,18 @@ function StreamController() {
     */
    function _handleMediaErrorDecode() {
      logger.error('A MEDIA_ERR_DECODE occured: Resetting the MediaSource');
@@ -505,7 +747,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      // Deactivate the current stream.
      activeStream.deactivate(false);
  
-@@ -59358,7 +59551,7 @@ function createCallbackRegistry(callbacks = []) {
+@@ -59358,7 +59506,7 @@ function createCallbackRegistry(callbacks = []) {
    };
  }
  function CustomParametersModel() {
@@ -514,7 +756,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    const context = this.context;
    const settings = (0,_core_Settings_js__WEBPACK_IMPORTED_MODULE_2__["default"])(context).getInstance();
    function setup() {
-@@ -59406,6 +59599,14 @@ function CustomParametersModel() {
+@@ -59406,6 +59554,14 @@ function CustomParametersModel() {
      customInitialTrackSelectionFunction = null;
    }
  
@@ -529,7 +771,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    /**
     * Returns the initial track selection function
     * @return {function}
-@@ -59414,6 +59615,14 @@ function CustomParametersModel() {
+@@ -59414,6 +59570,14 @@ function CustomParametersModel() {
      return customInitialTrackSelectionFunction;
    }
  
@@ -544,7 +786,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    /**
     * Returns all certificate request filters
     * @return {array}
-@@ -59783,6 +59992,7 @@ function CustomParametersModel() {
+@@ -59783,6 +59947,7 @@ function CustomParametersModel() {
      getCertificateResponseFilters,
      getCustomCapabilitiesFilters,
      getCustomInitialTrackSelectionFunction,
@@ -552,7 +794,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getExternalSubtitles,
      getLicenseRequestFilters,
      getLicenseResponseFilters,
-@@ -59808,6 +60018,7 @@ function CustomParametersModel() {
+@@ -59808,6 +59973,7 @@ function CustomParametersModel() {
      restoreDefaultUTCTimingSources,
      setConfig,
      setCustomInitialTrackSelectionFunction,
@@ -560,7 +802,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      setXHRWithCredentialsForType,
      unregisterCertificateRequestFilter,
      unregisterCertificateResponseFilter,
-@@ -84533,7 +84744,7 @@ class SchedulingInfo {
+@@ -84533,7 +84699,7 @@ class SchedulingInfo {
  /******/ __webpack_require__.g = (function() {
  /******/ 	if (typeof globalThis === 'object') return globalThis;
  /******/ 	try {
@@ -569,10 +811,11 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
  /******/ 	} catch (e) {
  /******/ 		if (typeof window === 'object') return window;
  /******/ 	}
-@@ -84636,5 +84847,3 @@ var __webpack_exports__Protection = __webpack_exports__.Protection;
+@@ -84636,5 +84802,3 @@ var __webpack_exports__Protection = __webpack_exports__.Protection;
  var __webpack_exports__default = __webpack_exports__["default"];
  var __webpack_exports__supportsMediaSource = __webpack_exports__.supportsMediaSource;
  export { __webpack_exports__Constants as Constants, __webpack_exports__Debug as Debug, __webpack_exports__ExternalSubtitle as ExternalSubtitle, __webpack_exports__MediaPlayer as MediaPlayer, __webpack_exports__MediaPlayerFactory as MediaPlayerFactory, __webpack_exports__MetricsReporting as MetricsReporting, __webpack_exports__Protection as Protection, __webpack_exports__default as default, __webpack_exports__supportsMediaSource as supportsMediaSource };
 \ No newline at end of file
 -
 -//# sourceMappingURL=dash.all.debug.js.map
+\ No newline at end of file

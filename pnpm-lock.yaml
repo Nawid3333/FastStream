@@ -25,7 +25,7 @@ overrides:
 
 patchedDependencies:
   Coloris@0.26.0: 3e23c83685a9bb75e2543e541a25c6b953b745ef1e317797be8fb8c27eebb51e
-  dashjs@5.3.0: 9196221c14d86812d6c44b40d5db5d090141bc3c62a897008775f370f23e719b
+  dashjs@5.3.0: d8df4af3cae139d31ba0a783245a2566c2123867ba8f0b2fc04247ea07d7b318
   gif.js@0.2.0: 7f90135cc94c36690ec1e9725f81b9ec0386d2b62e08e8e6defbd864d58cc1ae
   hls.js@1.7.5: df8ed20b0b3d468b6e4468f6ecce46e261681840e63e89d0199ceec45d066852
   mp4box@2.6.0: 27da12d709f53e438ca735b4241a0531194b904481ba0bca69cc601b5be8a5b8
@@ -73,7 +73,7 @@ importers:
         version: 8.19.0
       dashjs:
         specifier: 5.3.0
-        version: 5.3.0(patch_hash=9196221c14d86812d6c44b40d5db5d090141bc3c62a897008775f370f23e719b)(@svta/cml-cta@1.0.9(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1))(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1)
+        version: 5.3.0(patch_hash=d8df4af3cae139d31ba0a783245a2566c2123867ba8f0b2fc04247ea07d7b318)(@svta/cml-cta@1.0.9(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1))(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1)
       eslint:
         specifier: ^10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@8.1.1)
@@ -4573,7 +4573,7 @@ snapshots:
 
   css-what@8.1.0: {}
 
-  dashjs@5.3.0(patch_hash=9196221c14d86812d6c44b40d5db5d090141bc3c62a897008775f370f23e719b)(@svta/cml-cta@1.0.9(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1))(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1):
+  dashjs@5.3.0(patch_hash=d8df4af3cae139d31ba0a783245a2566c2123867ba8f0b2fc04247ea07d7b318)(@svta/cml-cta@1.0.9(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1))(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1):
     dependencies:
       '@svta/cml-608': 1.1.0
       '@svta/cml-cmcd': 2.8.2(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1)
