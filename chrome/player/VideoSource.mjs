@@ -47,6 +47,29 @@ export function withoutCredentials(headers) {
 }
 
 
+/**
+ * Retain login headers for a quality change only within the origin that received them.
+ * Pass the current media URL before replacing it, never its pre-redirect alias.
+ * @template {Object<string, string>|Array<{name: string, value?: string}>|null|undefined} T
+ * @param {T} headers
+ * @param {string} from
+ * @param {string} to
+ * @return {T}
+ */
+export function qualityHeadersFor(headers, from, to) {
+  if (!headers) return headers;
+  try {
+    const original = new URL(from);
+    const selected = new URL(to);
+    if (/^https?:$/.test(original.protocol) && selected.protocol === original.protocol &&
+        selected.origin === original.origin) return headers;
+  } catch (e) {
+    // An invalid URL cannot establish an origin match.
+  }
+  return /** @type {T} */ (Array.isArray(headers) ?
+    headers.filter(({name}) => !credentialHeaders.includes(name.toLowerCase())) : withoutCredentials(headers));
+}
+
 // Public second levels under a country code (co.uk); Firefox's public suffix list is not open to extensions.
 const PublicSecondLevel = /^(ac|co|com|edu|gov|go|ne|net|or|org)$/;
 

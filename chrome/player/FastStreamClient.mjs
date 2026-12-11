@@ -56,6 +56,7 @@ import {closerTo, menuQualities, playableSwitch, sizeClass} from './utils/PageQu
 import {desiredHeight, pickQuality} from './utils/PageQualityPick.mjs';
 import {showUnplayableAudio, unplayableAudioFailure} from './ui/UnplayableAudio.mjs';
 import {UnplayableAudioError} from './players/AudioCodecSupport.mjs';
+import {qualityHeadersFor} from './VideoSource.mjs';
 
 
 const SET_VOLUME_USING_NODE = EnvUtils.isWebAudioSupported();
@@ -2540,6 +2541,7 @@ export class FastStreamClient extends EventEmitter {
     }
     const wasPlaying = !!this.state.playing || !this.paused;
     const next = source.copy();
+    next.headers = qualityHeadersFor(next.headers, source.url, entry.url);
     next.url = entry.url;
     const time = Math.floor(this.currentTime);
     if (time >= 1 && !this.isLive()) {

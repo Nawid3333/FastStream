@@ -7,6 +7,7 @@ import {MessageTypes} from '../player/enums/MessageTypes.mjs';
 import {PlayerModes} from '../player/enums/PlayerModes.mjs';
 import {closerTo, menuQualities, playableSwitch, sizeClass} from '../player/utils/PageQualityMenu.mjs';
 import {pickQuality} from '../player/utils/PageQualityPick.mjs';
+import {qualityHeadersFor} from '../player/VideoSource.mjs';
 import {BackgroundUtils} from './BackgroundUtils.mjs';
 
 /** @typedef {import('./TabTracker.mjs').TabHolder} TabHolder */
@@ -316,7 +317,7 @@ export async function awaitMenuChoice(choice) {
  * The file the page switched to is no source of its own beside the file it was switched from; alone (the list cleared
  * since), it is the page's file.
  * @param {TabHolder} tab
- * @param {Array<{url: string, requestedUrl?: string, mode: string, frameId: number, qualities?: ?Array<Object>}>} sources
+ * @param {Array<{url: string, requestedUrl?: string, mode: string, frameId: number, headers?: TrackedSource['headers'], qualities?: ?Array<Object>}>} sources
  * @param {?{src?: string}} [played] - The page's video (GET_PLAYED_VIDEO): moved to the file its source was switched
  *   to, so the player still knows it for the one the page played (StreamPick.played).
  * @return {Promise<typeof sources>}
@@ -344,6 +345,7 @@ export async function withMenuQualities(tab, sources, played = null) {
       if (played && (played.src === source.url || (!!source.requestedUrl && played.src === source.requestedUrl))) {
         played.src = result.url;
       }
+      source.headers = qualityHeadersFor(source.headers, source.url, result.url);
       source.url = result.url;
       delete source.requestedUrl;
       switched.add(result.url);
