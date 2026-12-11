@@ -133,10 +133,11 @@ export const PageSubtitles = new MpvSubtitles({
 });
 /**
  * @param {?Array<{name: string, value: string}>} [headers] - The stream's request headers.
+ * @param {boolean} [allowLocal] - The stream was detected in a local top-level page and is itself local.
  * @return {import('./MpvHlsPackage.mjs').PackageIo}
  */
-export function hlsPackageIo(headers) {
-  return pageFetchIo({headers, setHeaders: (url, commands) => ruleManager.addHeaderRule(url, chrome.tabs.TAB_ID_NONE, commands)});
+export function hlsPackageIo(headers, allowLocal) {
+  return pageFetchIo({headers, allowLocal, setHeaders: (url, commands) => ruleManager.addHeaderRule(url, chrome.tabs.TAB_ID_NONE, commands)});
 }
 // Content scripts share the page's event loop: a busy page would hold mpv back.
 export const CaptionScrapeWaitMs = 1000;
@@ -1979,16 +1980,23 @@ function getSourceFromURL(frame, url) {
  * @param {*} headers
  * @param {number} [time]
  * @param {?string} [requestedUrl]
+ * @param {boolean} [typed]
+ * @return {import('./TabTracker.mjs').TrackedSource}
  */
 function addSource(frame, url, mode, headers, time = Date.now(), requestedUrl = null, typed = false) {
-  frame.addSource({
+  const allowLocalHls = mode === PlayerModes.ACCELERATED_HLS && frame.frameId === 0 &&
+    frame.url === frame.tab.url && isLocalAddress(frame.tab.url) && isLocalAddress(url);
+  const source = {
     url,
     mode,
     headers,
     time,
     ...(requestedUrl && requestedUrl !== url ? {requestedUrl} : {}),
     ...(typed ? {typed: true} : {}),
-  });
+    ...(allowLocalHls ? {allowLocalHls} : {}),
+  };
+  frame.addSource(source);
+  return source;
 }
 
 /**
@@ -2807,13 +2815,13 @@ async function onSourceRecieved(details, frame, mode) {
   // A recovered stream keeps when the page asked for it; a redirected one, its first address.
   // Served as the type it is: mpv opens it by its address (MpvHlsPackage).
   const typed = !!details.responseHeaders && modeFromContentType(details.responseHeaders) === mode;
-  addSource(frame, url, mode, customHeaders, details.time,
+  const source = addSource(frame, url, mode, customHeaders, details.time,
       details.requestId !== undefined ? frame.tab.redirectOrigin(details.requestId) : null, typed);
 
   await ensureOptions();
   // Not for a known piece: a page's own player fetches thousands in an evening, each a read and a header rule.
   if (frame.tab.isOn && !isKnownPiece(frame, url)) {
-    Lengths.probe({url, mode, headers: customHeaders});
+    Lengths.probe(source);
   }
 
   // Not with MPV mode switched off (leaveMpvWhenOff).

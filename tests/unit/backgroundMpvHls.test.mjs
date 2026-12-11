@@ -37,22 +37,23 @@ function hoster(url) {
 
 /**
  * MPV on the site, and the stream found by its first bytes.
- * @param {{fetch?: (url: string, init?: Object) => Promise<Object>, meanwhile?: () => Promise<void>}} [how] -
+ * @param {{fetch?: (url: string, init?: Object) => Promise<Object>, meanwhile?: () => Promise<void>, page?: string, stream?: string}} [how] -
  *   fetch: the hoster's answers; meanwhile: what happens while the hand-off runs.
  * @return {Promise<Object>} The watch's port.
  */
 async function handOff(how = {}) {
   const helper = {hostVersion: RequiredHostVersion};
   const filtered = new Map();
+  const {page = EP1, stream = STREAM} = how;
   bg = await loadBackground({
     options: {
       mpvMode: true,
-      mpvAllowlist: ['https://site.test/'],
+      mpvAllowlist: [new URL(page).origin + '/'],
       mpvSingleInstance: true,
       mpvAutoplayNext: true,
       autoplayCountdown: 5,
     },
-    tabs: [{id: 1, url: EP1, title: 'Show - Episode 1'}],
+    tabs: [{id: 1, url: page, title: 'Show - Episode 1'}],
     fetch: how.fetch || (async (url) => hoster(url)),
     // mpv answers when the test says so.
     onPortMessage: () => undefined,
@@ -65,9 +66,9 @@ async function handOff(how = {}) {
     onTabMessage: ({frameId, message}) => (message.type === 'GET_VIDEO_SIZE' ? (frameId === 0 ? 640 * 360 : 0) :
       message.type === 'PLAYLIST_NAVIGATION' ? 'clicked' : undefined),
   });
-  await bg.navigated(1, EP1);
-  await bg.frameAdded(1, 0, EP1, 'ep1');
-  const sent = await bg.request({tabId: 1, url: STREAM, type: 'xmlhttprequest'},
+  await bg.navigated(1, page);
+  await bg.frameAdded(1, 0, page, 'ep1');
+  const sent = await bg.request({tabId: 1, url: stream, type: 'xmlhttprequest'},
       {responseHeaders: [{name: 'Content-Type', value: 'text/plain; charset=utf-8'}]});
   filtered.get(sent.requestId).ondata({data: new TextEncoder().encode(MEDIA).buffer});
   await how.meanwhile?.();
@@ -86,6 +87,17 @@ describe('MPV mode on a stream mpv cannot open from its address', () => {
     expect(play.hls.files.map((f) => f.name)).toEqual(['0.m3u8']);
     expect(play.hls.files[0].text).toContain('https://cdn.test/content/a/page-0.html?token=k');
     expect(checkHlsPackage(play.hls).ok).toBe(true);
+  });
+
+  it('packages a local stream detected in a local top-level page', async () => {
+    const origin = 'http://localhost:8080';
+    await handOff({
+      page: origin + '/watch/1',
+      stream: origin + new URL(STREAM).pathname + '?token=k',
+      fetch: async (url) => hoster(url.replace(origin, 'https://cdn.test')),
+    });
+    expect(plays()).toHaveLength(1);
+    expect(plays()[0].hls.files[0].text).toContain(origin + '/content/a/page-0.html?token=k');
   });
 
   it('stops reading the playlists when the tab closes meanwhile', async () => {

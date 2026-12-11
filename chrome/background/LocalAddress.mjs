@@ -48,3 +48,18 @@ function isLocalIPv4([a, b]) {
     // 100.64/10: carrier-grade NAT and Tailscale.
     (a === 100 && b >= 64 && b <= 127);
 }
+
+/**
+ * @param {string} url
+ * @param {boolean} allowLocal
+ * @return {boolean}
+ */
+export function isAllowedHlsAddress(url, allowLocal) {
+  try {
+    const destination = new URL(url);
+    return ['http:', 'https:'].includes(destination.protocol) && !destination.username && !destination.password &&
+      (allowLocal || !isLocalAddress(destination.href));
+  } catch (e) {
+    return false;
+  }
+}

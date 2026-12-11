@@ -100,6 +100,26 @@ afterEach(() => {
 });
 
 describe('StreamLengths', () => {
+  it('checks the variant address before a duration read and requires Fetch to stop at redirects', async () => {
+    const master = 'https://site.test/master.m3u8';
+    const {fetch, calls} = server({
+      [master]: {body: '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\nhttp://localhost/variant.m3u8\n'},
+    });
+    const lengths = new StreamLengths({fetch});
+    await expect(lengths.probe({url: master, mode: HLS})).resolves.toBeNull();
+    expect(calls.map(({url, init}) => [url, init.redirect])).toEqual([[master, 'error']]);
+  });
+
+  it('leaves unauthorized local sources out of the list of pending duration reads', async () => {
+    const local = {url: 'http://localhost/stream', mode: HLS};
+    const fetch = vi.fn(async () => new Response('#EXTM3U\n#EXTINF:6,\nsegment.ts\n#EXT-X-ENDLIST\n'));
+    const lengths = new StreamLengths({fetch});
+    expect(lengths.unreadOf([local])).toEqual([]);
+    await expect(lengths.probe(local)).resolves.toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    await expect(lengths.probe({...local, allowLocalHls: true})).resolves.toBe(6);
+  });
+
   it('reads an HLS stream\'s length from its first variant, relative to where the master came from', async () => {
     const {fetch, calls} = server({
       'https://cdn.example/v/master.m3u8': {

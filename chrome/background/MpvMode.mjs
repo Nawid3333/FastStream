@@ -5,6 +5,7 @@ import {PlayerModes} from '../player/enums/PlayerModes.mjs';
 import {desiredHeight} from '../player/utils/PageQualityPick.mjs';
 import {SHORT_S} from '../player/utils/StreamPick.mjs';
 import {BackgroundUtils} from './BackgroundUtils.mjs';
+import {isLocalAddress} from './LocalAddress.mjs';
 import {MpvBackend} from './MpvBackend.mjs';
 import {hlsPackage} from './MpvHlsPackage.mjs';
 import {
@@ -1413,9 +1414,12 @@ export async function openInMpv(tabId, url, ...rest) {
     menuChoiceFor(Tabs.getTab(tabId), url, desiredHeight(Options.defaultQuality)) : null;
   if (menu && typeof rest[5]?.onPageSwitch === 'function') onPageMenuFile(menu, rest[5].onPageSwitch);
   let incognito;
+  let tabUrl;
   if (tabId !== undefined && tabId >= 0) {
     try {
-      incognito = !!(await chrome.tabs.get(tabId))?.incognito;
+      const browserTab = await chrome.tabs.get(tabId);
+      incognito = !!browserTab?.incognito;
+      tabUrl = browserTab?.url;
     } catch (e) {
       // The tab went: both kinds of window count.
     }
@@ -1459,8 +1463,12 @@ export async function openInMpv(tabId, url, ...rest) {
     }
   }
   // Copy-protected: mpv has no key system, and its window stayed black.
-  const tracked = tabId !== undefined && tabId >= 0 && Tabs.getTab(tabId) ?
-    tabSources(Tabs.getTab(tabId)).find((source) => source.url === detected) : null;
+  const trackedTab = tabId !== undefined && tabId >= 0 ? Tabs.getTab(tabId) : null;
+  const tracked = trackedTab && tabSources(trackedTab).find((source) => source.url === detected);
+  const mainFrame = trackedTab?.getFrame(0);
+  // A local URL from a playlist, a public frame, or an unknown tab cannot authorize local reads.
+  const allowLocal = !!(tabUrl && isLocalAddress(tabUrl) && isLocalAddress(detected) && isLocalAddress(url) && tracked &&
+    mainFrame?.url === tabUrl && mainFrame.getSources().includes(tracked));
   // An HLS stream mpv cannot open from its address alone: its playlists go with every address whole
   // (MpvHlsPackage.mjs), read meanwhile and stopped when the stream does not go or its page or MPV went.
   const stopPacking = new AbortController();
@@ -1470,7 +1478,7 @@ export async function openInMpv(tabId, url, ...rest) {
       const watching = stillWanted ? setInterval(() => {
         if (!stillWanted()) stopPacking.abort();
       }, PackingWantedCheckMs) : undefined;
-      return hlsPackage({url, keyFrom: detected, typed: tracked.typed === true, io: hlsPackageIo(rest[1]), signal: stopPacking.signal})
+      return hlsPackage({url, keyFrom: detected, typed: tracked.typed === true, io: hlsPackageIo(rest[1], allowLocal), signal: stopPacking.signal})
           .finally(() => clearInterval(watching));
     }).catch((e) => {
       console.error('Reading the playlists of an HLS stream for mpv failed', e);

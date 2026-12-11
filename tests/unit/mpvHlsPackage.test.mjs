@@ -1,6 +1,6 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
-import {hlsPackage} from '../../chrome/background/MpvHlsPackage.mjs';
+import {hlsPackage, pageFetchIo} from '../../chrome/background/MpvHlsPackage.mjs';
 import {checkHlsPackage} from '../../native-host/faststream-mpv-host.mjs';
 
 // The playlists FastStream sends mpv for an HLS stream mpv cannot open from its address alone: a server that
@@ -11,6 +11,35 @@ const MEDIA = '#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n/content/a/page-0.h
 const MASTER = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=700000,RESOLUTION=640x272\n/pl/7/lo\n' +
   '#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x816\n/pl/7/hi\n' +
   '#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=1,URI="/pl/7/iframes"\n';
+
+describe('HLS packaging request policy', () => {
+  it.each(['http://localhost/media', 'http://192.168.0.1/media', 'file:///media', 'https://user@cdn.test/media'])(
+      'rejects %s before installing headers or fetching', async (url) => {
+        const fetch = vi.fn();
+        const setHeaders = vi.fn();
+        const io = pageFetchIo({headers: [{name: 'Referer', value: ORIGIN}], fetch, setHeaders});
+        const {signal} = new AbortController();
+        await expect(io.fetchText(url, {left: 100}, signal)).resolves.toBeNull();
+        await expect(io.status(url, signal)).rejects.toThrow('destination refused');
+        expect(setHeaders).not.toHaveBeenCalled();
+        expect(fetch).not.toHaveBeenCalled();
+      });
+
+  it('prevents automatic redirects on reads and probes, including authorized local reads', async () => {
+    const fetch = vi.fn(async () => new Response('media'));
+    const setHeaders = vi.fn();
+    const io = pageFetchIo({allowLocal: true, fetch, setHeaders});
+    const url = 'http://localhost/media';
+    const {signal} = new AbortController();
+    await expect(io.fetchText(url, {left: 100}, signal)).resolves.toMatchObject({text: 'media'});
+    await expect(io.status(url, signal)).resolves.toBe(200);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    for (const [destination, init] of fetch.mock.calls) {
+      expect(destination).toBe(url);
+      expect(init).toMatchObject({redirect: 'error', credentials: 'omit', cache: 'no-store'});
+    }
+  });
+});
 
 /**
  * A server: files by path; keyed ones refuse (403, or refuse) without ?token=k, signed ones always; a moved

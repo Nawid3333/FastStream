@@ -186,7 +186,7 @@ now carries what the player knows (`MpvHlsPackage.mjs`, started by `openInMpv` b
   it: measured on a CDN answering in 800 ms, 6.6 s from the click to the helper instead of 2.6 s, up to the
   10 s cap on a slow hoster (the owner's "mpv opens 5-10 s late"); no site that needs it is known, so a
   `.m3u8` whose files want its key fails in mpv, as it did before helper 27. Not for a live stream (no `#EXT-X-ENDLIST`): a file of its playlist goes stale. All playlists are read
-  (4 at a time, relative addresses against the address after redirects) before any is rewritten: a key
+  (4 at a time, relative addresses against the playlist's address) before any is rewritten: a key
   first needed by a later variant reaches every file. At most 10 s (header rules included) and 12 MB in
   all, one budget the reads at once share, counted as bytes arrive. The 12 MB hold for what is written
   too, and are counted while it is written (2026-11-19, Codex's review): every short name becomes its whole
@@ -200,6 +200,10 @@ now carries what the player knows (`MpvHlsPackage.mjs`, started by `openInMpv` b
 - *What:* the playlist mpv would get (the variant the quality setting picked, or the master with its
   variants and renditions; every other tag with an address left out: I-frame playlists, session keys
   and data, which the helper would refuse), every address absolute and, on the key's server only, keyed. Fetched with the page's Origin/Referer, never truncated (12 MB).
+- *Where:* background HLS duration reads, packaging reads and probes accept HTTP(S) without URL credentials. Local addresses
+  require a local stream detected in the local top-level page. This uses the same URL check as source
+  recovery, without DNS resolution. Fetch refuses redirects before making another request; a redirected
+  playlist falls back to the ordinary URL hand-off. This check applies to packaging, not to mpv's own requests.
 - *Helper:* checks it (`checkHlsPackage`: a port of ffmpeg's attribute parser, `ff_parse_key_value`, so
   an unquoted `URI=file:...`, one after a space or right after a quote is seen as ffmpeg sees it; no
   backslash, no line with leading spaces; media playlists complete, addresses http(s) without

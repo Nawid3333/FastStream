@@ -3,6 +3,7 @@ import {PlayerModes} from '../player/enums/PlayerModes.mjs';
 import {RequestUtils} from '../player/utils/RequestUtils.mjs';
 import {PIECE_LENGTH, StreamLength} from '../player/utils/StreamLength.mjs';
 import {VideoSource, sourceHeadersFor} from '../player/VideoSource.mjs';
+import {isAllowedHlsAddress} from './LocalAddress.mjs';
 
 // A three-hour film in two-second segments lists some 5,400 of them, well under a megabyte.
 const MAX_TEXT_BYTES = 4 * 1024 * 1024;
@@ -16,6 +17,14 @@ const TIMEOUT_MS = 8000;
 // Streams read at once; a page of previews detects dozens.
 const MAX_ACTIVE = 4;
 const MAX_KNOWN = 300;
+
+/**
+ * @param {{url: string, mode: string, allowLocalHls?: boolean}} source
+ * @return {boolean}
+ */
+function canProbe(source) {
+  return source.mode !== PlayerModes.ACCELERATED_HLS || isAllowedHlsAddress(source.url, source.allowLocalHls === true);
+}
 
 /**
  * @typedef {{variants: Array<{url: string, bandwidth: number, height: number}>, renditions: boolean,
@@ -229,10 +238,13 @@ export class StreamLengths {
   }
 
   /**
-   * @param {{url: string, mode: string, headers: *}} source
+   * @param {{url: string, mode: string, headers: *, allowLocalHls?: boolean}} source
    * @return {Promise<number|null>}
    */
   probe(source) {
+    if (!canProbe(source)) {
+      return Promise.resolve(null);
+    }
     const known = this.known.get(source.url);
     if (known) {
       return known.promise;
@@ -262,7 +274,7 @@ export class StreamLengths {
 
   /**
    * An unread segment would rank as a stream of unknown length, above a short stream; of each piece shape only the newest is waited for.
-   * @param {() => Array<{url: string, mode: string, headers: *}>} getSources
+   * @param {() => Array<{url: string, mode: string, headers: *, allowLocalHls?: boolean}>} getSources
    * @param {number} waitMs
    * @return {Promise<void>}
    */
@@ -287,7 +299,7 @@ export class StreamLengths {
   }
 
   /**
-   * @template {{url: string, mode: string}} T
+   * @template {{url: string, mode: string, allowLocalHls?: boolean}} T
    * @param {Array<T>} sources
    * @return {Array<T>}
    */
@@ -302,7 +314,7 @@ export class StreamLengths {
     for (const source of sources) {
       if (like(source)) newest.set(StreamLengths.shape(source.url), source);
     }
-    return sources.filter((source) => this.lengthOf(source.url) === undefined &&
+    return sources.filter((source) => canProbe(source) && this.lengthOf(source.url) === undefined &&
       (!like(source) || newest.get(StreamLengths.shape(source.url)) === source));
   }
 
@@ -330,7 +342,7 @@ export class StreamLengths {
   }
 
   /**
-   * @param {{url: string, mode: string, headers: *}} source
+   * @param {{url: string, mode: string, headers: *, allowLocalHls?: boolean}} source
    * @param {() => void} [answered]
    * @return {Promise<number|null>}
    */
@@ -351,7 +363,8 @@ export class StreamLengths {
     if (source.mode === PlayerModes.ACCELERATED_HLS) {
       let url = source.url;
       for (let read = 0; read < MAX_PLAYLIST_READS; read++) {
-        const response = await this.get(url, RequestUtils.splitSpecialHeaders(sourceHeadersFor({url: source.url, headers}, url)), null);
+        if (!isAllowedHlsAddress(url, source.allowLocalHls === true)) return null;
+        const response = await this.get(url, RequestUtils.splitSpecialHeaders(sourceHeadersFor({url: source.url, headers}, url)), null, 'error');
         if (!response) {
           return null;
         }
@@ -417,9 +430,10 @@ export class StreamLengths {
    * @param {string} url
    * @param {ReturnType<typeof RequestUtils.splitSpecialHeaders>} request
    * @param {Array<number>|null} range
+   * @param {RequestRedirect} [redirect]
    * @return {Promise<{bytes: Uint8Array, text: () => string, url: string, partial: boolean, contentType: string}|null>}
    */
-  async get(url, request, range) {
+  async get(url, request, range, redirect = 'follow') {
     if (request.customHeaderCommands.length > 0) {
       try {
         await this.setHeaders(url, request.customHeaderCommands);
@@ -434,6 +448,7 @@ export class StreamLengths {
       const response = await this.fetch(url, {
         headers: range ? {...request.regularHeaders, 'Range': `bytes=${range[0]}-${range[1] - 1}`} : request.regularHeaders,
         credentials: 'omit',
+        redirect,
         // Not kept in the cache: the page may be in a private window, and this request is not.
         cache: 'no-store',
         signal: controller.signal,
