@@ -86,7 +86,13 @@ function main(runId, system = 'windows') {
     fs.readdirSync(path.join(root, 'tests/e2e', suite), {recursive: true})
         .map((file) => `${suite}/${String(file).replaceAll('\\', '/')}`)
         .filter((file) => file.endsWith('.e2e.mjs'))));
-  const old = fs.existsSync(WEIGHTS_FILE) ? JSON.parse(fs.readFileSync(WEIGHTS_FILE, 'utf8')) : {};
+  // A system's first table starts empty.
+  let old = {};
+  try {
+    old = JSON.parse(fs.readFileSync(WEIGHTS_FILE, 'utf8'));
+  } catch (error) {
+    if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT') throw error;
+  }
   fs.writeFileSync(WEIGHTS_FILE, JSON.stringify(mergeWeights(old, fresh, existing), null, 2) + '\n');
   console.log(`${Object.keys(fresh).length} spec file(s) timed in run ${runId}, from ${jobs.length} job(s); ${path.relative(root, WEIGHTS_FILE)} written.`);
   return 0;
