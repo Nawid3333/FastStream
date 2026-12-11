@@ -2114,3 +2114,12 @@ Rejected: a quality row in a menu already open (CodeRabbit): the probe runs whil
 the rows of a menu it opened are `qualityRows`', not openers. A player that loads again after the page answered
 (CodeRabbit): it starts paused, as any player that loads again did before; the takeover's start is once per player
 on purpose, so a reload after a pause does not start the video again.
+
+CodeRabbit's second review (after the fixes above; 1 finding, 1 architecture note). **Fixed: a play button the page
+takes out on the press** (as it loads the file) lost its place in the player, so a takeover before the page's
+`play()` opened paused. content.js keeps the press with the elements above it then (`composedPath()`).
+`contentUserStartedTakeover.test.mjs` "took out", and `user-started-takeover.e2e.mjs` "in the page's place" (its
+button now goes on the press, its `play()` 2 s after the file loaded, as on a slow hoster): both fail on the commit
+before (paused, no keyboard). Not changed: a player frame the page loads again while the background still collects
+the sources gets them with `userStarted`. That is the one send with the user's start; the first player never got its
+sources, and the one that does is the player showing the video the user started.

@@ -35,14 +35,16 @@ function page() {
 }
 
 /**
- * A press where the user makes it.
+ * A press where the user makes it, with the path Firefox gives it then: the element and the ones above it.
  * @param {Object} p - The page.
  * @param {Object} target - The element.
  * @param {string} [key] - A key pressed there, else a click.
  */
 function press(p, target, key) {
-  if (key) p.dispatchWindow('keydown', {key, composedPath: () => [target]});
-  else p.dispatchWindow('pointerdown', {composedPath: () => [target]});
+  const path = [];
+  for (let node = target; node; node = node.parentNode) path.push(node);
+  if (key) p.dispatchWindow('keydown', {key, composedPath: () => path});
+  else p.dispatchWindow('pointerdown', {composedPath: () => path});
 }
 
 /**
@@ -75,6 +77,14 @@ describe('a takeover of a video the user started', () => {
     expect(await takeOver(p)).toBe(true);
     // The same player loaded again neither starts by itself nor takes the keyboard again.
     expect(await p.send({type: 'USER_STARTED_PLAYER', frameId: 7})).toBe(false);
+  });
+
+  it('counts a click on a play button the page took out as it loaded the file', async () => {
+    const {p, play} = page();
+    press(p, play);
+    play.remove();
+    p.advance(800);
+    expect(await takeOver(p)).toBe(true);
   });
 
   it('counts a video the user started and still plays, unmuted, whatever the press was on', async () => {

@@ -2825,8 +2825,9 @@
 
   // The videos the user started: MPV by its shortcut takes only those, not an autoplay.
   const userStartedVideos = new WeakSet();
-  // Where the press that started each of them went (null: Firefox's activation from a press in another frame).
-  /** @type {WeakMap<HTMLVideoElement, ?Element>} */
+  // The press that started each of them, as onUserGesture keeps it (none: Firefox's activation from a press in
+  // another frame).
+  /** @type {WeakMap<HTMLVideoElement, Element[]>} */
   const userStartPresses = new WeakMap();
 
   // How long Firefox counts a press as the user's (dom.user_activation.transient.timeout).
@@ -2835,9 +2836,10 @@
   let lastUserGestureAt = -Infinity;
   // When this frame last saw a key press that could be an extension's shortcut (onUserGesture).
   let lastShortcutKeyAt = -Infinity;
-  // Where that press went: the innermost element, in a shadow root too.
-  /** @type {?Element} */
-  let lastPressTarget = null;
+  // Where that press went: the innermost element, in a shadow root too, then the ones above it then (the page may
+  // take a play button out as it starts the video).
+  /** @type {Element[]} */
+  let lastPress = [];
 
   /**
    * Whether a play now follows the user's own press, not a shortcut's key (docs/notes/mpv.md).
@@ -2861,14 +2863,15 @@
   function userStartedTakeover(found) {
     const video = found.video;
     if (video.ended) return false;
-    /** @param {?Element} press @return {boolean} A key typed in a field: it starts nothing. */
-    const typedIn = (press) => !!press && (/** @type {HTMLElement} */ (press).isContentEditable === true ||
-      /^(INPUT|TEXTAREA|SELECT)$/.test(press.tagName));
-    /** @param {?Element} press @return {boolean} */
-    const inPlayer = (press) => !!press && !typedIn(press) && flatTreeParents(press).includes(found.highest);
-    const pressedIn = performance.now() - lastUserGestureAt <= UserActivationMs && inPlayer(lastPressTarget);
+    /** @param {Element[]} press @return {boolean} A key typed in a field: it starts nothing. */
+    const typedIn = (press) => !!press[0] && (/** @type {HTMLElement} */ (press[0]).isContentEditable === true ||
+      /^(INPUT|TEXTAREA|SELECT)$/.test(press[0].tagName));
+    /** @param {Element[]} press @return {boolean} In the player when pressed, or now. */
+    const inPlayer = (press) => press.length > 0 && !typedIn(press) &&
+      (press.includes(found.highest) || flatTreeParents(press[0]).includes(found.highest));
+    const pressedIn = performance.now() - lastUserGestureAt <= UserActivationMs && inPlayer(lastPress);
     if (userStartedVideos.has(video) && !video.paused) {
-      const start = userStartPresses.get(video) ?? null;
+      const start = userStartPresses.get(video) ?? [];
       // Not one a key typed in a field let start; a muted one only from a press in its player, then or now (a
       // muted preview a cookie banner's button let start is no video the user started).
       if (!typedIn(start) && (!video.muted || inPlayer(start) || pressedIn)) return true;
@@ -2911,7 +2914,7 @@
     if (!video || video.tagName !== 'VIDEO') return;
     if (playFollowsUserPress()) {
       userStartedVideos.add(video);
-      userStartPresses.set(video, performance.now() - lastUserGestureAt <= UserActivationMs ? lastPressTarget : null);
+      userStartPresses.set(video, performance.now() - lastUserGestureAt <= UserActivationMs ? lastPress : []);
       reportUserPlay(video);
     } else if (window !== window.top) {
       // A player frame the click above created has no press and no activation of its own (docs/notes/mpv.md).
@@ -2995,8 +2998,9 @@
       (ModifierKeys.includes(e.key) || e.key === 'Escape' || couldBeExtensionShortcut(e));
     if (!noPress) {
       lastUserGestureAt = performance.now();
-      const target = /** @type {?Node} */ (e.composedPath()[0] || null);
-      lastPressTarget = target?.nodeType === Node.ELEMENT_NODE ? /** @type {Element} */ (target) : null;
+      const path = /** @type {Node[]} */ (e.composedPath());
+      lastPress = path[0]?.nodeType === Node.ELEMENT_NODE ?
+        /** @type {Element[]} */ (path.filter((node) => node.nodeType === Node.ELEMENT_NODE)) : [];
     } else if (!ModifierKeys.includes(e.key) && e.key !== 'Escape' && !/^Media/.test(e.key)) {
       // A media key is a play control, not a shortcut: its play stays the user's.
       lastShortcutKeyAt = performance.now();

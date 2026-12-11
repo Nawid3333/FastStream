@@ -2380,10 +2380,13 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   typed in a field) within Firefox's 5 s activation and it has not played and stopped since. Where the press that
   started a video went is kept (`userStartPresses`): a video a key typed in a field let start never counts, and a
   muted one (a preview a cookie banner's button let start) only when that press, or one now, was in its player
-  (CodeRabbit). Measured on vinovo: press at 18 ms, FastStream's frame in at 643 ms, the page's `play()` only at 823
-  ms (Video.js plays once the file loaded), so "it plays" alone missed it. The background asks the player's page
-  (`USER_STARTED_PLAYER`, once per player, while it collects the sources, only with sources to send) and sends
-  `userStarted`; the player plays and, when it set that source, asks for the keyboard as a continuation does
+  (CodeRabbit). A press is kept with the elements above it at the press (`lastPress`, from `composedPath()`): a play
+  button the page takes out on the press was still pressed in its player (CodeRabbit). Measured on vinovo: press at
+  18 ms, FastStream's frame in at 643 ms, the page's `play()` only at 823 ms (Video.js plays once the file loaded), so
+  "it plays" alone missed it. The background asks the player's page (`USER_STARTED_PLAYER`, once per player, while it
+  collects the sources, only with sources to send) and sends `userStarted` with the first sources that frame gets: if
+  the page loaded the frame again before they came, the player that gets them is the one showing that video, and it
+  plays on. The player plays and, when it set that source, asks for the keyboard as a continuation does
   (`REQUEST_KEYBOARD`: not while the user types in the page or the tab is hidden). A muted preview nobody pressed
   still opens paused. Not covered: a frame that may not go fullscreen, where the player takes the frame's place
   (`redirect`), still opens paused (DeepSeek review): no flag survives the navigation that a page could not forge, and

@@ -25,11 +25,13 @@ const VTT = 'WEBVTT\n\n00:00.000 --> 00:05.000\nHello\n';
  */
 function pages(file) {
   // As Video.js does: the file is set on the press, and play() only once it has loaded, after FastStream took it.
-  const loadOnPress = (button) => `<script>
-  document.getElementById('${button}').addEventListener('click', () => {
+  // Some players take their play button out on the press; on a slow hoster play() comes after FastStream's player asked.
+  const loadOnPress = (button, takenOut = false) => `<script>
+  document.getElementById('${button}').addEventListener('click', (e) => {
     const video = document.getElementById('v');
-    if (video.src) return;
-    video.addEventListener('loadedmetadata', () => video.play().catch(() => {}), {once: true});
+    if (video.src) return;${takenOut ? '\n    e.currentTarget.remove();' : ''}
+    video.addEventListener('loadedmetadata', () => setTimeout(() => video.play().catch(() => {}), ${takenOut ? 2000 : 0}),
+        {once: true});
     video.src = '${file}';
   });
 </script>`;
@@ -40,7 +42,8 @@ function pages(file) {
 <video id="v" style="display: block; width: 100vw; height: 100vh"></video>
 <button id="play" style="position: fixed; left: 40%; top: 40%; width: 160px; height: 80px">Play</button>
 ${loadOnPress('play')}`,
-    // A player in a page with more around it (FastStream's player takes its place).
+    // A player in a page with more around it (FastStream's player takes its place), its play button gone on the press
+    // and its play() late.
     '/embedded': `<!doctype html><title>a video page</title>
 <h1>A video</h1>
 <div id="box" style="position: relative; width: 640px; height: 360px">
@@ -48,7 +51,7 @@ ${loadOnPress('play')}`,
   <button id="play" style="position: absolute; left: 260px; top: 150px; width: 120px; height: 60px">Play</button>
 </div>
 <p>Text below the player.</p>
-${loadOnPress('play')}`,
+${loadOnPress('play', true)}`,
     // A site that shows the hoster's embed in its page.
     '/host': `<!doctype html><title>a site</title>
 <h1>A film</h1>
