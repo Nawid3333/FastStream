@@ -27,20 +27,31 @@ describe('the downloads of a subtitle', () => {
 });
 
 describe('downloading a subtitle', () => {
-  it('asks for a new link after the kept one expired', async () => {
-    // OpenSubtitles' download links expire: the dead one was kept and tried again on every
-    // click.
+  it('gets the link from the download API, reuses it, and renews it after expiry', async () => {
     const item = {
       attributes: {files: [{file_id: 7}], url: 'https://www.opensubtitles.com/en/subtitles/x'},
-      cached_download_link: 'https://www.opensubtitles.com/download/expired/sub.vtt',
+      cached_download_link: 'https://www.opensubtitles.com/download/from-search/sub.vtt',
     };
-    RequestUtils.request.mockResolvedValueOnce({status: 410, response: null, getResponseHeader: () => null});
+    const api = 'https://api.opensubtitles.com/api/v1/download';
+    const link = 'https://www.opensubtitles.com/download/from-download/sub.vtt';
+    RequestUtils.request.mockClear();
+    RequestUtils.request
+        .mockResolvedValueOnce({response: {link}})
+        .mockResolvedValueOnce({
+          status: 200,
+          response: new TextEncoder().encode('WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n').buffer,
+          getResponseHeader: () => null,
+        })
+        .mockResolvedValueOnce({status: 410})
+        .mockResolvedValueOnce({response: {remaining: 0}});
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
-    await OpenSubtitlesSearch.prototype.download.call({downloadGeneration: 0, version: '1', emit: vi.fn()}, item);
+    const player = {downloadGeneration: 0, version: '1', emit: vi.fn()};
+    for (let click = 0; click < 3; click++) {
+      await OpenSubtitlesSearch.prototype.download.call(player, item);
+    }
 
-    expect(item.cached_download_link).toBeFalsy();
-    expect(item.downloading).toBe(false);
+    expect(RequestUtils.request.mock.calls.map(([options]) => options.url)).toEqual([api, link, link, api]);
   });
 });
 
