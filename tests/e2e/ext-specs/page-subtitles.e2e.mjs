@@ -26,7 +26,6 @@ const SITE_PORT = 41986;
 const SITE = `http://127.0.0.1:${SITE_PORT}`;
 
 const VTT = {
-  '/en.vtt': 'WEBVTT\n\n00:00:00.500 --> 00:00:04.000\nHello from the page\n',
   '/de.vtt': 'WEBVTT\n\n00:00:00.500 --> 00:00:04.000\nHallo von der Seite\n',
   '/chapters.vtt': 'WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nChapter one\n',
 };
@@ -71,6 +70,12 @@ describe('subtitles from the page\'s <track> elements', function() {
         trickles.add(timer);
         return;
       }
+      if (pathname === '/en.xml') {
+        res.writeHead(200, {'Content-Type': 'text/xml; charset=utf-8'});
+        res.end('<?xml version="1.0"?><transcript><text start="0.5">Hello from the page</text>' +
+          '<text start="4" dur="1">Next caption</text></transcript>');
+        return;
+      }
       if (VTT[pathname]) {
         res.writeHead(200, {'Content-Type': 'text/vtt; charset=utf-8'});
         res.end(VTT[pathname]);
@@ -81,7 +86,7 @@ describe('subtitles from the page\'s <track> elements', function() {
         <video id="v" muted controls preload="auto" crossorigin="anonymous"
                style="width: 640px; height: 360px"
                src="${globalThis.__EXT_FIXTURE_MP4__}?t=${Date.now()}">
-          <track src="/en.vtt" srclang="en" label="English page track">
+          <track src="/en.xml" srclang="en" label="English page track">
           <track kind="captions" src="/de.vtt" srclang="de" label="Deutsch page track">
           <track kind="chapters" src="/chapters.vtt" srclang="en" label="Chapters">
           <track kind="subtitles" src="/never.vtt" srclang="fr" label="Never answers">
@@ -130,6 +135,7 @@ describe('subtitles from the page\'s <track> elements', function() {
             label: track.label,
             language: track.language,
             text: track.cues.map((cue) => cue.text),
+            times: track.cues.map((cue) => [cue.startTime, cue.endTime]),
           }));
         });
         return tracks.length >= 3;
@@ -145,7 +151,8 @@ describe('subtitles from the page\'s <track> elements', function() {
     expect(byLabel['Slow page track'].language).toBe('es');
     expect(byLabel['Slow page track'].text).toEqual(['Slow but steady']);
     expect(byLabel['English page track'].language).toBe('en');
-    expect(byLabel['English page track'].text).toEqual(['Hello from the page']);
+    expect(byLabel['English page track'].text).toEqual(['Hello from the page', 'Next caption']);
+    expect(byLabel['English page track'].times).toEqual([[0.5, 4], [4, 5]]);
     expect(byLabel['Deutsch page track'].language).toBe('de');
     expect(byLabel['Deutsch page track'].text).toEqual(['Hallo von der Seite']);
   });

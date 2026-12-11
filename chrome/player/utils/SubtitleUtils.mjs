@@ -176,23 +176,31 @@ export class SubtitleUtils {
   static xml2vtt(data) {
     const parser = new DOMParser();
     const xml = parser.parseFromString(data, 'text/xml');
-    const cues = xml.getElementsByTagName('text');
+    const cues = Array.from(xml.getElementsByTagName('text'));
     const result = ['WEBVTT'];
-    // No start: left out; no duration: until the next one starts (2 s for the last).
-    const starts = Array.from(cues, (cue) => parseFloat(/** @type {string} */ (cue.getAttribute('start'))));
+    const starts = cues.map((cue) => parseFloat(/** @type {string} */ (cue.getAttribute('start'))));
+    /** @type {Array<number|undefined>} */
+    const nextStarts = [];
+    /** @type {number[]} */
+    const later = [];
+    // Scan backward: a nearer start hides any equal or smaller later start. Each finite
+    // start is pushed once and popped at most once, even when no later start is greater.
+    for (let i = starts.length - 1; i >= 0; i--) {
+      const start = starts[i];
+      if (!Number.isFinite(start)) continue;
+      while (later.length && later[later.length - 1] <= start) {
+        later.pop();
+      }
+      nextStarts[i] = later.at(-1);
+      later.push(start);
+    }
+
+    // No start: left out; no duration: until the first strictly later start in document order.
     for (let i = 0; i < cues.length; i++) {
       const start = starts[i];
       if (!Number.isFinite(start)) continue;
       const dur = parseFloat(/** @type {string} */ (cues[i].getAttribute('dur')));
-      let next;
-      if (!Number.isFinite(dur)) {
-        for (let j = i + 1; j < starts.length; j++) {
-          if (Number.isFinite(starts[j]) && starts[j] > start) {
-            next = starts[j];
-            break;
-          }
-        }
-      }
+      const next = nextStarts[i];
       const end = start + (Number.isFinite(dur) ? dur : (next !== undefined ? next - start : 2));
       const text = this.translateXMLEntities(cues[i].textContent);
       result.push(result.length + '\n' + this.vttTimeFormat(start) + ' --> ' + this.vttTimeFormat(end) + '\n' + text);

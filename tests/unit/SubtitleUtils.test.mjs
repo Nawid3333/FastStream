@@ -498,7 +498,7 @@ describe('withUnit', () => {
 // XML captions whose <text> cues lack a start or a duration (some sites write only the
 // start): the cue was written with NaN:NaN:NaN.NaN, and the whole track was refused.
 describe('xml2vtt', () => {
-  it('leaves out a cue without a start and ends one without a duration at the next', () => {
+  it('infers ends from the first strictly greater finite start in document order', () => {
     // DOMParser is a browser API: a stand-in that serves the <text> elements of the string
     globalThis.DOMParser = class {
       parseFromString(data) {
@@ -510,21 +510,28 @@ describe('xml2vtt', () => {
       }
     };
     try {
-      const vtt = SubtitleUtils.xml2vtt('<transcript><text start="1" dur="2">one</text>' +
-        '<text dur="1">no start</text><text start="4">two</text><text start="7" dur="1">three</text></transcript>');
-      expect(vtt).not.toContain('NaN');
-      expect(vtt).not.toContain('no start');
-      expect(vtt).toContain('00:00:04.000 --> 00:00:07.000\ntwo');
-      expect(vtt.split('\n\n').length).toBe(4);
+      const vtt = SubtitleUtils.xml2vtt('<?xml version="1.0"?><transcript>' +
+        '<text start="4">first</text><text start="4" dur="Infinity">equal</text>' +
+        '<text start="2" dur="0">lower</text><text dur="1">no start</text>' +
+        '<text start="Infinity">not finite</text><text start="7" dur="1">later</text>' +
+        '<text start="5">last</text></transcript>');
+      expect(vtt.split('\n\n')).toEqual([
+        'WEBVTT',
+        '1\n00:00:04.000 --> 00:00:07.000\nfirst',
+        '2\n00:00:04.000 --> 00:00:07.000\nequal',
+        '3\n00:00:02.000 --> 00:00:02.000\nlower',
+        '4\n00:00:07.000 --> 00:00:08.000\nlater',
+        '5\n00:00:05.000 --> 00:00:07.000\nlast',
+      ]);
     } finally {
       delete globalThis.DOMParser;
     }
   });
 
-  it('reads a file of very many cues in well under a second', () => {
-    // The rest of the list was copied for every cue: quadratic, about 5 s for 150,000 cues.
-    const cues = Array.from({length: 150000}, (_, i) => ({
-      getAttribute: (name) => (name === 'start' ? String(i) : name === 'dur' ? '1' : null),
+  it('infers ends for many equal starts in well under a second', () => {
+    // No cue has a greater start after it; inference should still scale with the cue count.
+    const cues = Array.from({length: 150000}, () => ({
+      getAttribute: (name) => (name === 'start' ? '1' : null),
       textContent: 'line',
     }));
     globalThis.DOMParser = class {
