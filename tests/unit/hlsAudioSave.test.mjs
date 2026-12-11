@@ -212,6 +212,16 @@ describe('HLS: an audio rendition that never played', () => {
     await expect(player.saveAudioTrack('1:1', options())).rejects.toThrow('could not be loaded');
   });
 
+  it('refuses a delta playlist before storing fragments or fetching segments', async () => {
+    const url = tracks[1].url;
+    const delta = playlist(['de/1.ts']).replace('#EXTINF:', '#EXT-X-SKIP:SKIPPED-SEGMENTS=1\n#EXTINF:');
+    const {player, store, asked} = hlsPlayer({audioTracks: tracks, files: new Map([[url, delta]])});
+
+    await expect(player.saveAudioTrack('1:1', options())).rejects.toThrow('Unexpected EXT-X-SKIP');
+    expect(store['1:1']).toBeUndefined();
+    expect(asked.map((request) => request.url)).toEqual([url]);
+  });
+
   it('refuses one of a live stream: its window moves on with the stream', () => {
     const {player} = hlsPlayer({audioTracks: tracks, files, levels: [{details: {totalduration: 6, live: true}}]});
     expect(player.canSaveAudio('1:1')).toEqual({canSave: false, isComplete: false, live: true});
