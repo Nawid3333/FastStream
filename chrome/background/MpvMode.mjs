@@ -1412,10 +1412,11 @@ export async function openInMpv(tabId, url, ...rest) {
   const menu = tabId !== undefined && tabId >= 0 && !(rest[5] && 'qualities' in rest[5]) ?
     menuChoiceFor(Tabs.getTab(tabId), url, desiredHeight(Options.defaultQuality)) : null;
   if (menu && typeof rest[5]?.onPageSwitch === 'function') onPageMenuFile(menu, rest[5].onPageSwitch);
-  let incognito;
-  if (tabId !== undefined && tabId >= 0) {
+  const manual = rest[5] && 'senderIncognito' in rest[5];
+  let incognito = rest[5]?.senderIncognito;
+  if (incognito === undefined && tabId !== undefined && tabId >= 0) {
     try {
-      incognito = !!(await chrome.tabs.get(tabId))?.incognito;
+      incognito = (await chrome.tabs.get(tabId))?.incognito;
     } catch (e) {
       // The tab went: both kinds of window count.
     }
@@ -1524,19 +1525,20 @@ export async function openInMpv(tabId, url, ...rest) {
       rest[5] = {...(rest[5] || {}), subtitles};
     }
   }
-  if (incognito) {
-    // A private window's: mpv keeps no resume position (fs-private).
+  if (incognito || (manual && incognito === undefined)) {
+    // A manual handoff without privacy information still gets private cleanup and no resume position.
     rest[5] = {...(rest[5] || {}), private: true};
   }
   const wanted = rest[5]?.wanted;
   const episode = rest[5]?.episode === true;
   const whileAsked = rest[5]?.whileAsked;
-  if (rest[5] && ('wanted' in rest[5] || 'episode' in rest[5] || 'whileAsked' in rest[5] || 'onPageSwitch' in rest[5])) {
+  if (rest[5] && (manual || 'wanted' in rest[5] || 'episode' in rest[5] || 'whileAsked' in rest[5] || 'onPageSwitch' in rest[5])) {
     rest[5] = {...rest[5]};
     delete rest[5].wanted;
     delete rest[5].episode;
     delete rest[5].whileAsked;
     delete rest[5].onPageSwitch;
+    delete rest[5].senderIncognito;
   }
   // The waits above take seconds on a slow CDN.
   if (wanted && !wanted()) {

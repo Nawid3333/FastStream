@@ -807,11 +807,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       headers.push({name: 'User-Agent', value: navigator.userAgent});
     }
 
+    const senderIncognito = sender.tab?.incognito;
     LastManualMpvAnswer = ensureOptions().then(() => openInMpv(sender.tab?.id, msg.url, null, headers,
         resolveMpvContentType(msg.contentType, sender.tab && sender.tab.url), sender.tab && sender.tab.url,
         sender.tab && sender.tab.title, {
           startTime: msg.startTime,
           subtitles: msg.subtitles,
+          senderIncognito,
           // Given either way, so openInMpv sends the one the player plays.
           qualities: Array.isArray(msg.qualities) ? msg.qualities : null,
           whileAsked: pausePlayerWhileAsked(sender),

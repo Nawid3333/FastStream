@@ -426,7 +426,7 @@ export async function loadBackground({
       TAB_ID_NONE: -1,
       ...tabEvents,
       query: (query, callback) => answer(callback, bg.tabs.map((t) => ({...t}))),
-      get: async (tabId) => ({windowId: 1, ...(bg.tabs.find((t) => t.id === tabId) || {id: tabId})}),
+      get: async (tabId) => ({windowId: 1, incognito: false, ...(bg.tabs.find((t) => t.id === tabId) || {id: tabId})}),
       sendMessage: (tabId, message, ...rest) => {
         const callback = typeof rest[rest.length - 1] === 'function' ? rest.pop() : undefined;
         const frameId = rest[0] && typeof rest[0].frameId === 'number' ? rest[0].frameId : undefined;
