@@ -95,7 +95,8 @@ describe('the streams a player tab lists from other tabs', () => {
     ];
     bg = await loadBackground({tabs: [{id: 1, url: PAGE}, {id: 2, url: PLAYER}]});
     await openPlayerTab(2);
-    await bg.message({type: 'LOADED_MEDIA', url: PAGE, resources: [
+    // A URL claimed in the report cannot replace the browser's sender URL.
+    await bg.message({type: 'LOADED_MEDIA', url: 'http://nas/watch', resources: [
       ...local.map((url) => ({url, time: Date.now()})),
       {url: 'https://cdn.test/v/ok.m3u8', time: Date.now()},
       {url: 'http://172.32.0.1/public.m3u8', time: Date.now()},

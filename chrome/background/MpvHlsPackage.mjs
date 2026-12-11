@@ -1,5 +1,6 @@
 // @ts-check
 import {withKeyOf} from '../player/network/StreamQuery.mjs';
+import {allowsHlsUrl} from './HlsFetch.mjs';
 
 // An HLS stream mpv cannot open from its address alone (docs/notes/mpv.md, "Streams mpv cannot open alone"):
 // ffmpeg reads a playlist as HLS only by a .m3u8/.m3u name or an HLS media type, and never adds the key a
@@ -283,10 +284,17 @@ function sized(files) {
  * Fetching as the player does for its stream: the page's Origin and Referer (header rules), no cookies, not
  * cached (the page may be in a private window).
  * @param {{headers?: ?Array<{name: string, value: string}>, fetch?: typeof globalThis.fetch,
+ *   allowLocal?: boolean, fetchPublicHls?: (url: string, init?: RequestInit) => Promise<Response>,
  *   setHeaders: (url: string, commands: FSHeaderCommand[]) => Promise<unknown>}} options
  * @return {PackageIo}
  */
-export function pageFetchIo({headers, fetch = (url, init) => globalThis.fetch(url, init), setHeaders}) {
+export function pageFetchIo({
+  headers,
+  fetch = (url, init) => globalThis.fetch(url, init),
+  allowLocal = false,
+  fetchPublicHls = (url, init) => fetch(url, {...init, redirect: 'error'}),
+  setHeaders,
+}) {
   const commands = (Array.isArray(headers) ? headers : []).filter((header) => ['origin', 'referer'].includes(String(header?.name).toLowerCase()) &&
     typeof header.value === 'string' && header.value)
       .map((header) => /** @type {FSHeaderCommand} */ ({operation: 'set', header: header.name.toLowerCase(), value: header.value}));
@@ -298,13 +306,14 @@ export function pageFetchIo({headers, fetch = (url, init) => globalThis.fetch(ur
    * @return {Promise<*>}
    */
   const get = async (url, signal, use) => {
+    if (!allowsHlsUrl(url, allowLocal)) throw new TypeError('HLS destination refused');
     if (commands.length > 0) {
       await setHeaders(url, commands).catch((e) => console.warn('Header rule refused', e));
     }
     signal.throwIfAborted();
     const done = new AbortController();
     try {
-      return await use(await fetch(url, {credentials: 'omit', cache: 'no-store', signal: AbortSignal.any([done.signal, signal])}));
+      return await use(await (allowLocal ? fetch : fetchPublicHls)(url, {credentials: 'omit', cache: 'no-store', signal: AbortSignal.any([done.signal, signal])}));
     } finally {
       done.abort();
     }

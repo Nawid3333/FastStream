@@ -18,6 +18,7 @@ import {fsblobRoot, GoneSessions} from './GoneSessions.mjs';
 import {bufferKeepMs} from '../player/options/BufferKeep.mjs';
 import {pruneSessions, STALE_MS} from '../player/network/SessionPrune.mjs';
 import {isLocalAddress} from './LocalAddress.mjs';
+import {createPublicHlsFetch} from './HlsFetch.mjs';
 import {createMenus, linkTarget, MenuIds, updateMenus} from './ContextMenu.mjs';
 import {parseCustomSourcePatterns} from './CustomSourcePatterns.mjs';
 import {sanitizeDownloadFilename} from './DownloadFilename.mjs';
@@ -123,20 +124,23 @@ chrome.management.getSelf().then((self) => {
 navigator.storage?.persist?.().catch(() => {});
 export const Tabs = new TabTracker();
 const ruleManager = new RuleManager();
+const fetchPublicHls = createPublicHlsFetch(chrome.webRequest);
 
 // The reads go out from this background, in no tab: the header rule matches on that.
 export const Lengths = new StreamLengths({
+  fetchPublicHls,
   setHeaders: (url, commands) => ruleManager.addHeaderRule(url, chrome.tabs.TAB_ID_NONE, commands),
 });
 export const PageSubtitles = new MpvSubtitles({
   setHeaders: (url, commands) => ruleManager.addHeaderRule(url, chrome.tabs.TAB_ID_NONE, commands),
 });
 /**
- * @param {?Array<{name: string, value: string}>} [headers] - The stream's request headers.
+ * @param {?Array<{name: string, value: string}>} headers - The stream's request headers.
+ * @param {boolean} allowLocal
  * @return {import('./MpvHlsPackage.mjs').PackageIo}
  */
-export function hlsPackageIo(headers) {
-  return pageFetchIo({headers, setHeaders: (url, commands) => ruleManager.addHeaderRule(url, chrome.tabs.TAB_ID_NONE, commands)});
+export function hlsPackageIo(headers, allowLocal) {
+  return pageFetchIo({headers, allowLocal, fetchPublicHls, setHeaders: (url, commands) => ruleManager.addHeaderRule(url, chrome.tabs.TAB_ID_NONE, commands)});
 }
 // Content scripts share the page's event loop: a busy page would hold mpv back.
 export const CaptionScrapeWaitMs = 1000;
@@ -1065,11 +1069,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       const unnamed = !frame.documentKey;
       setTimeout(() => {
         if (frame.isTracked() && (frame.documentKey === msg.document || (unnamed && !frame.documentKey))) {
-          recoverFrameSources(frame, msg);
+          recoverFrameSources(frame, msg, sender.url);
         }
       }, LiveMediaReportWaitMs);
     } else {
-      recoverFrameSources(frame, msg);
+      recoverFrameSources(frame, msg, sender.url);
     }
   } else if (msg.type === MessageTypes.CLEAR_SOURCES) {
     // The player's list only mirrors this background's stores, which push it again: clear them all, and what was handed (handedTo).
@@ -1979,8 +1983,10 @@ function getSourceFromURL(frame, url) {
  * @param {*} headers
  * @param {number} [time]
  * @param {?string} [requestedUrl]
+ * @param {boolean} [typed]
+ * @param {boolean} [allowLocalHls]
  */
-function addSource(frame, url, mode, headers, time = Date.now(), requestedUrl = null, typed = false) {
+function addSource(frame, url, mode, headers, time = Date.now(), requestedUrl = null, typed = false, allowLocalHls = false) {
   frame.addSource({
     url,
     mode,
@@ -1988,6 +1994,7 @@ function addSource(frame, url, mode, headers, time = Date.now(), requestedUrl = 
     time,
     ...(requestedUrl && requestedUrl !== url ? {requestedUrl} : {}),
     ...(typed ? {typed: true} : {}),
+    ...(allowLocalHls ? {allowLocalHls: true} : {}),
   });
 }
 
@@ -2178,8 +2185,9 @@ function recoverSources(tab) {
  * Each URL goes through a request's rules by URL alone; the page's default Referer and Origin stand in for the lost headers.
  * @param {FrameHolder & FrameExtras} frame
  * @param {MediaReport} msg
+ * @param {string|undefined} senderUrl
  */
-function recoverFrameSources(frame, msg) {
+function recoverFrameSources(frame, msg, senderUrl) {
   // The answer of a page since navigated away from: the frame's streams are the next one's.
   if (frame.documentKey && msg.document !== frame.documentKey) {
     return;
@@ -2196,8 +2204,7 @@ function recoverFrameSources(frame, msg) {
   }
 
   // The report is the page's to write: a page on the internet must not have a local-network address it names read.
-  const pageUrl = typeof msg.url === 'string' ? msg.url : frame.url;
-  const pageIsLocal = typeof pageUrl === 'string' && isLocalAddress(pageUrl);
+  const pageIsLocal = isLocalAddress(senderUrl || '');
   for (const resource of msg.resources) {
     const url = resource && typeof resource.url === 'string' ? resource.url : '';
     if (!/^https?:\/\//i.test(url)) continue;
@@ -2221,6 +2228,7 @@ function recoverFrameSources(frame, msg) {
     onSourceRecieved({
       url,
       requestId: -1,
+      allowLocalHls: pageIsLocal,
       customHeaders: headers,
       time: typeof resource.time === 'number' ? resource.time : undefined,
     }, frame, mode);
@@ -2787,7 +2795,7 @@ async function sendSourcesToMainFramePlayers(frame) {
 
 /**
  * @param {{url: string, requestId: string|number, customHeaders?: *, time?: number,
- *   responseHeaders?: Array<{name: string, value?: string}>}} details
+ *   documentUrl?: string, allowLocalHls?: boolean, responseHeaders?: Array<{name: string, value?: string}>}} details
  * @param {FrameHolder & FrameExtras} frame
  * @param {string} mode
  */
@@ -2807,13 +2815,15 @@ async function onSourceRecieved(details, frame, mode) {
   // A recovered stream keeps when the page asked for it; a redirected one, its first address.
   // Served as the type it is: mpv opens it by its address (MpvHlsPackage).
   const typed = !!details.responseHeaders && modeFromContentType(details.responseHeaders) === mode;
+  const allowLocalHls = mode === PlayerModes.ACCELERATED_HLS &&
+    (details.allowLocalHls ?? isLocalAddress(details.documentUrl || ''));
   addSource(frame, url, mode, customHeaders, details.time,
-      details.requestId !== undefined ? frame.tab.redirectOrigin(details.requestId) : null, typed);
+      details.requestId !== undefined ? frame.tab.redirectOrigin(details.requestId) : null, typed, allowLocalHls);
 
   await ensureOptions();
   // Not for a known piece: a page's own player fetches thousands in an evening, each a read and a header rule.
   if (frame.tab.isOn && !isKnownPiece(frame, url)) {
-    Lengths.probe({url, mode, headers: customHeaders});
+    Lengths.probe({url, mode, headers: customHeaders, allowLocalHls});
   }
 
   // Not with MPV mode switched off (leaveMpvWhenOff).
@@ -2821,7 +2831,7 @@ async function onSourceRecieved(details, frame, mode) {
     if (frame.tab.mpvOnPlay && !(frame.tab.mpvNextEpisodeUntil > Date.now())) {
       // The shortcut's MPV: only tracked for onUserPlay, unless a play is waiting for this stream.
       const tab = frame.tab;
-      const candidate = {frame, document: frame.documentKey, url, mode, headers: customHeaders};
+      const candidate = {frame, document: frame.documentKey, url, mode, headers: customHeaders, allowLocalHls};
       if (tab.mpvPlayChecking) {
         // Next in line should that one be another video's: dropped, the episode's own went unsent.
         tab.mpvPlayChecking.push(candidate);
@@ -3455,7 +3465,7 @@ if (typeof filterResponseData === 'function') {
         sniffManifest((requestId) => filterResponseData(requestId), details.requestId).then((mode) => {
           if (!mode || !frame.isTracked() || frame.documentKey !== documentKey || frame.hasPlayer()) return;
           VpnMirror.noteSource(details);
-          return onSourceRecieved({url: details.url, requestId: details.requestId, customHeaders}, frame, mode);
+          return onSourceRecieved({url: details.url, requestId: details.requestId, documentUrl: /** @type {{documentUrl?: string}} */ (details).documentUrl, customHeaders}, frame, mode);
         }).catch((e) => {
           console.error('A manifest told by its first bytes was not taken', e);
         });
