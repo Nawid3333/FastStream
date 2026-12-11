@@ -256,9 +256,11 @@ describe('FastStream\'s player and qualities only the page player\'s menu knows'
    * @param {Object} [options] - Over the defaults.
    * @param {Object} [page] - hosterPage's.
    * @param {function(): Promise<void>} [beforePlayer] - What the page does before the player asks.
+   * @param {function(): Promise<void>} [detect] - The media request that starts detection.
    * @return {Promise<{sources: Array<Object>, video: *, waited: number}>} What the player got, and how long after it asked.
    */
-  async function playerStarts(options = {}, page = {}, beforePlayer = async () => {}) {
+  async function playerStarts(options = {}, page = {}, beforePlayer = async () => {},
+      detect = () => bg.request({tabId: 1, url: file('360p'), type: 'media'}, MP4)) {
     let sourcesAt = 0;
     const answers = hosterPage(page);
     bg = await loadBackground({
@@ -271,7 +273,7 @@ describe('FastStream\'s player and qualities only the page player\'s menu knows'
     });
     await bg.navigated(1, HOSTER);
     await bg.frameAdded(1, 0, HOSTER, 'page-1');
-    await bg.request({tabId: 1, url: file('360p'), type: 'media'}, MP4);
+    await detect();
     await beforePlayer();
     await bg.message({type: 'PLAYER_LOADED', url: PLAYER_IN_PAGE, parentFrameId: 0}, {tabId: 1, frameId: 5});
     const asked = Date.now();
@@ -287,8 +289,20 @@ describe('FastStream\'s player and qualities only the page player\'s menu knows'
     expect(sources.map((s) => s.url)).toEqual([file('1080p')]);
     expect(sources[0].qualities).toEqual(entries([file('360p'), null, file('1080p')]));
     expect(sources[0].frameId).toBe(0);
+    expect(sources[0].headers).toEqual([{name: 'Referer', value: 'https://site.test/'}]);
     expect(bg.sent('PAGE_QUALITY_PROBE')).toEqual([{tabId: 1, frameId: 0, message: {type: 'PAGE_QUALITY_PROBE', url: file('360p')}}]);
     expect(bg.sent('PAGE_QUALITY_SELECT').length).toBe(1);
+  });
+
+  it('hands off a quality on the redirect origin without the final request headers', async () => {
+    const finalUrl = 'https://cdn.test/v/1_360p.mp4';
+    const {sources} = await playerStarts({}, {}, undefined, async () => {
+      const initial = bg.requestSent({tabId: 1, url: file('360p'), type: 'media', requestHeaders: []});
+      const final = bg.redirected({...initial, requestHeaders: [{name: 'X-Test-Header', value: 'fixture'}]}, finalUrl);
+      await bg.responded(final, MP4);
+    });
+    expect(sources.map((source) => source.url)).toEqual([file('1080p')]);
+    expect(sources[0]).not.toHaveProperty('headers');
   });
 
   it('takes the switched file the page loads before the player is there for no source of its own', async () => {
