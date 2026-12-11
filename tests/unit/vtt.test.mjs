@@ -193,6 +193,34 @@ describe('convertCueToDOMTree: the tag regex', () => {
   });
 });
 
+describe('Parser: line endings', () => {
+  it('emits a complete cue on CR delimiters before flush', () => {
+    const cues = [];
+    // eslint-disable-next-line new-cap
+    const parser = new WebVTT.Parser(window, WebVTT.StringDecoder());
+    parser.oncue = (cue) => cues.push(cue);
+    parser.parse('WEBVTT\r\r00:00.000 --> 00:01.000\rFirst line\rSecond line\r\r');
+    expect(cues.map((cue) => cue.text)).toEqual(['First line\nSecond line']);
+    parser.flush();
+    expect(cues).toHaveLength(1);
+  });
+
+  it('handles split CRLF, adjacent cues, and an unterminated line at flush', () => {
+    const cues = [];
+    // eslint-disable-next-line new-cap
+    const parser = new WebVTT.Parser(window, WebVTT.StringDecoder());
+    parser.oncue = (cue) => cues.push(cue);
+    const text = 'WEBVTT\r\n\r\n00:00.000 --> 00:01.000\r\nFirst\rline\n' +
+      '00:01.000 --> 00:02.000\r\nLast line';
+    for (const char of text) {
+      parser.parse(char);
+    }
+    expect(cues.map((cue) => cue.text)).toEqual(['First\nline']);
+    parser.flush();
+    expect(cues.map((cue) => cue.text)).toEqual(['First\nline', 'Last line']);
+  });
+});
+
 describe('Parser: cue text', () => {
   it('keeps the letters "u2029" in cue text and breaks the line at U+2029', () => {
     // The upstream code replaced /u2029/g, the five characters, not the separator.

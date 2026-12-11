@@ -27,7 +27,7 @@ const SITE = `http://127.0.0.1:${SITE_PORT}`;
 
 const VTT = {
   '/en.vtt': 'WEBVTT\n\n00:00:00.500 --> 00:00:04.000\nHello from the page\n',
-  '/de.vtt': 'WEBVTT\n\n00:00:00.500 --> 00:00:04.000\nHallo von der Seite\n',
+  '/de.vtt': 'WEBVTT\r\r00:00:00.500 --> 00:00:04.000\rHallo von der Seite\r',
   '/chapters.vtt': 'WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nChapter one\n',
 };
 

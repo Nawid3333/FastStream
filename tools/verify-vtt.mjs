@@ -116,6 +116,148 @@ const CHANGES = [
     from: '  this.regionList = [];',
     to: '  this.regionList = new Map();',
   },
+  {
+    what: 'keep track of a CR at the end of a chunk',
+    from: String.raw`  this.buffer = "";`,
+    to: String.raw`  this.buffer = "";
+  this.skipLF = false;`,
+  },
+  {
+    what: 'scan new text for CR, LF, and CRLF without rescanning a pending line',
+    from: String.raw`Parser.prototype.parse = function (data) {
+  var self = this;
+
+  // If there is no data then we won't decode it, but will just try to parse
+  // whatever is in buffer already. This may occur in circumstances, for
+  // example when flush() is called.
+  if (data) {
+    // Try to decode the data that we received.
+    self.buffer += self.decoder.decode(data, {stream: true});
+  }
+
+  function collectNextLine() {
+    var buffer = self.buffer;
+    var pos = 0;
+    while (pos < buffer.length && buffer[pos] !== '\r' && buffer[pos] !== '\n') {
+      ++pos;
+    }
+    var line = buffer.substr(0, pos);
+    // Advance the buffer early in case we fail below.
+    if (buffer[pos] === '\r') {
+      ++pos;
+    }
+    if (buffer[pos] === '\n') {
+      ++pos;
+    }
+    self.buffer = buffer.substr(pos);
+    return line;
+  }`,
+    to: String.raw`Parser.prototype.parse = function (data) {
+    if (data) {
+        parseLines(this, this.decoder.decode(data, { stream: true }));
+    }
+    return this;
+};
+
+function parseLines(self, chunk) {
+    // Scan only new text. The buffer holds the prefix of an unfinished line.
+    var pos = 0;
+    if (chunk.length && self.skipLF) {
+        if (chunk[0] === '\n') {
+            ++pos;
+        }
+        self.skipLF = false;
+    }
+
+    function collectNextLine() {
+        var start = pos;
+        while (pos < chunk.length && chunk[pos] !== '\r' && chunk[pos] !== '\n') {
+            ++pos;
+        }
+        if (pos === chunk.length) {
+            if (pos > start) {
+                self.buffer += chunk.slice(start);
+            }
+            return null;
+        }
+
+        var line = self.buffer + chunk.slice(start, pos);
+        self.buffer = "";
+        if (chunk[pos++] === '\r') {
+            if (chunk[pos] === '\n') {
+                ++pos;
+            } else if (pos === chunk.length) {
+                // A following chunk may start with the LF of this CRLF.
+                self.skipLF = true;
+            }
+        }
+        return line;
+    }`,
+  },
+  {
+    what: 'collect the signature with the same scanner as the body',
+    from: String.raw`      // We can't start parsing until we have the first line.
+      if (!/\r\n|\n/.test(self.buffer)) {
+        return this;
+      }
+
+      line = collectNextLine();`,
+    to: String.raw`      line = collectNextLine();
+      if (line === null) {
+          return;
+      }`,
+  },
+  {
+    what: 'reuse a cue timing line even at the end of a chunk',
+    from: String.raw`    while (self.buffer) {
+      // We can't parse a line until we have the full line.
+      if (!/\r\n|\n/.test(self.buffer)) {
+        return this;
+      }
+
+      if (!alreadyCollectedLine) {
+        line = collectNextLine();
+      } else {
+        alreadyCollectedLine = false;
+      }`,
+    to: String.raw`    while (true) {
+        if (alreadyCollectedLine) {
+            alreadyCollectedLine = false;
+        } else {
+            line = collectNextLine();
+            if (line === null) {
+                break;
+            }
+        }`,
+  },
+  {
+    what: 'keep the public return value on parse',
+    from: String.raw`  return this;
+};
+
+Parser.prototype.flush`,
+    to: String.raw`}
+
+Parser.prototype.flush`,
+  },
+  {
+    what: 'scan decoder output and synthetic cue terminators at flush',
+    from: String.raw`    // Finish decoding the stream.
+    self.buffer += self.decoder.decode();
+    // Synthesize the end of the current cue or region.
+    if (self.cue || self.state === "HEADER") {
+      self.buffer += "\n\n";
+      self.parse();
+    }`,
+    to: String.raw`    // Finish decoding the stream.
+    parseLines(self, self.decoder.decode());
+    // Synthesize the end of the current cue or region.
+    if (self.cue || self.state === "HEADER") {
+        // Synthetic newlines cannot be the LF of an input CRLF.
+        self.skipLF = false;
+        parseLines(self, "\n\n");
+    }`,
+  },
 ];
 
 // Appended so the bundle, which assigns to a global, can be imported.

@@ -213,6 +213,7 @@
                 this.vttjs = vttjs;
                 this.state = "INITIAL";
                 this.buffer = "";
+                this.skipLF = false;
                 this.decoder = decoder || new window.TextDecoder("utf8");
                 this.regionList = new Map();
             };
@@ -228,31 +229,44 @@
             };
 
             Parser.prototype.parse = function (data) {
-                var self = this;
-
-                // If there is no data then we won't decode it, but will just try to parse
-                // whatever is in buffer already. This may occur in circumstances, for
-                // example when flush() is called.
                 if (data) {
-                    // Try to decode the data that we received.
-                    self.buffer += self.decoder.decode(data, { stream: true });
+                    parseLines(this, this.decoder.decode(data, { stream: true }));
+                }
+                return this;
+            };
+
+            function parseLines(self, chunk) {
+                // Scan only new text. The buffer holds the prefix of an unfinished line.
+                var pos = 0;
+                if (chunk.length && self.skipLF) {
+                    if (chunk[0] === '\n') {
+                        ++pos;
+                    }
+                    self.skipLF = false;
                 }
 
                 function collectNextLine() {
-                    var buffer = self.buffer;
-                    var pos = 0;
-                    while (pos < buffer.length && buffer[pos] !== '\r' && buffer[pos] !== '\n') {
+                    var start = pos;
+                    while (pos < chunk.length && chunk[pos] !== '\r' && chunk[pos] !== '\n') {
                         ++pos;
                     }
-                    var line = buffer.substr(0, pos);
-                    // Advance the buffer early in case we fail below.
-                    if (buffer[pos] === '\r') {
-                        ++pos;
+                    if (pos === chunk.length) {
+                        if (pos > start) {
+                            self.buffer += chunk.slice(start);
+                        }
+                        return null;
                     }
-                    if (buffer[pos] === '\n') {
-                        ++pos;
+
+                    var line = self.buffer + chunk.slice(start, pos);
+                    self.buffer = "";
+                    if (chunk[pos++] === '\r') {
+                        if (chunk[pos] === '\n') {
+                            ++pos;
+                        } else if (pos === chunk.length) {
+                            // A following chunk may start with the LF of this CRLF.
+                            self.skipLF = true;
+                        }
                     }
-                    self.buffer = buffer.substr(pos);
                     return line;
                 }
 
@@ -364,12 +378,10 @@
                 try {
                     var line;
                     if (self.state === "INITIAL") {
-                        // We can't start parsing until we have the first line.
-                        if (!/\r\n|\n/.test(self.buffer)) {
-                            return this;
-                        }
-
                         line = collectNextLine();
+                        if (line === null) {
+                            return;
+                        }
 
                         var m = line.match(/^WEBVTT([ \t].*)?$/);
                         if (!m || !m[0]) {
@@ -380,16 +392,14 @@
                     }
 
                     var alreadyCollectedLine = false;
-                    while (self.buffer) {
-                        // We can't parse a line until we have the full line.
-                        if (!/\r\n|\n/.test(self.buffer)) {
-                            return this;
-                        }
-
-                        if (!alreadyCollectedLine) {
-                            line = collectNextLine();
-                        } else {
+                    while (true) {
+                        if (alreadyCollectedLine) {
                             alreadyCollectedLine = false;
+                        } else {
+                            line = collectNextLine();
+                            if (line === null) {
+                                break;
+                            }
                         }
 
                         switch (self.state) {
@@ -485,18 +495,18 @@
                     // another exception occurred so enter BADCUE state.
                     self.state = self.state === "INITIAL" ? "BADWEBVTT" : "BADCUE";
                 }
-                return this;
-            };
+            }
 
             Parser.prototype.flush = function () {
                 var self = this;
                 try {
                     // Finish decoding the stream.
-                    self.buffer += self.decoder.decode();
+                    parseLines(self, self.decoder.decode());
                     // Synthesize the end of the current cue or region.
                     if (self.cue || self.state === "HEADER") {
-                        self.buffer += "\n\n";
-                        self.parse();
+                        // Synthetic newlines cannot be the LF of an input CRLF.
+                        self.skipLF = false;
+                        parseLines(self, "\n\n");
                     }
                     // If we've flushed, parsed, and we're still on the INITIAL state then
                     // that means we don't have enough of the stream to parse the first
