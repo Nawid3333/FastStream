@@ -1404,13 +1404,16 @@ describe('after the user turned MPV off', () => {
   });
 
   it('a page on the auto-enable list too gets the in-page player there, not MPV', async () => {
-    bg = await loadBackground({options: {
-      mpvMode: true,
-      mpvAllowlist: ['https://site.test/watch'],
-      autoEnableURLs: ['https://site.test/watch'],
-    }, tabs: [
-      {id: 1, url: PAGE},
-    ]});
+    bg = await loadBackground({
+      options: {
+        mpvMode: true,
+        mpvAllowlist: ['https://site.test/watch'],
+        autoEnableURLs: ['https://site.test/watch'],
+      },
+      tabs: [
+        {id: 1, url: PAGE},
+      ],
+    });
     await bg.navigated(1, PAGE);
     await bg.request({tabId: 1, url: AD});
     expect(bg.toMpv()).toEqual([AD]);

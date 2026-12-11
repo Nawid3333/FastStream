@@ -132,14 +132,18 @@ const fakeVpn = (action) => inChrome((action, done) => {
       }
       const now = () => Math.floor(Date.now() / 1000);
       // Firefox reads a token's times, not its signature.
-      const token = () => ['e30', btoa(JSON.stringify({
-        sub: 't',
-        aud: 'https://vpn.example/',
-        iss: 't',
-        iat: now(),
-        nbf: now(),
-        exp: now() + 3600,
-      })), 'sig'].join('.');
+      const token = () => [
+        'e30',
+        btoa(JSON.stringify({
+          sub: 't',
+          aud: 'https://vpn.example/',
+          iss: 't',
+          iat: now(),
+          nbf: now(),
+          exp: now() + 3600,
+        })),
+        'sig',
+      ].join('.');
       const reset = Temporal.Now.instant().add({hours: 24}).toString();
       const usage = (left) => new ProxyUsage('53687091200', String(left), reset);
       class TestSignIn extends IPPAuthProvider {

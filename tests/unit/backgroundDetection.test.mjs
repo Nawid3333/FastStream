@@ -706,11 +706,17 @@ describe('a manifest only its first bytes tell', () => {
   function filters() {
     const opened = new Map();
     const open = (requestId) => {
-      const filter = {written: [], disconnected: false, write(d) {
-        this.written.push(d);
-      }, disconnect() {
-        this.disconnected = true;
-      }, close() {}};
+      const filter = {
+        written: [],
+        disconnected: false,
+        write(d) {
+          this.written.push(d);
+        },
+        disconnect() {
+          this.disconnected = true;
+        },
+        close() {},
+      };
       opened.set(requestId, filter);
       return filter;
     };

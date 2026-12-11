@@ -133,9 +133,14 @@ describe('a GIF of a video whose frames cannot be read back', () => {
     // with the video playing on at 4x.
     const {menu, client, frames, runFrames} = setup();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const gif = {abort: vi.fn(), addFrame: vi.fn(() => {
-      throw new DOMException('The operation is insecure.', 'SecurityError');
-    }), on: vi.fn(), render: vi.fn()};
+    const gif = {
+      abort: vi.fn(),
+      addFrame: vi.fn(() => {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      }),
+      on: vi.fn(),
+      render: vi.fn(),
+    };
     Object.assign(client, {
       player: {currentTime: 2.5, getVideo: () => ({loop: true, addEventListener() {}})},
       paused: false,

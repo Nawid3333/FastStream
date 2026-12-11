@@ -1630,10 +1630,13 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
         };
       });
       // In order of start, as a track's fragments are: those stored come before those running.
-      const known = [...stored.map((name) => {
-        const [track, start] = name.split(':');
-        return {...make(track, Number(start)), status: DownloadStatus.DOWNLOAD_COMPLETE};
-      }), ...downloading];
+      const known = [
+        ...stored.map((name) => {
+          const [track, start] = name.split(':');
+          return {...make(track, Number(start)), status: DownloadStatus.DOWNLOAD_COMPLETE};
+        }),
+        ...downloading,
+      ];
       Object.defineProperty(client, 'fragments', {value: known.filter((fragment) => fragment.track === 'video')});
       Object.defineProperty(client, 'audioFragments', {value: known.filter((fragment) => fragment.track === 'audio')});
       client.state.currentTime = 10.5;

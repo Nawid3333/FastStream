@@ -60,9 +60,12 @@ describe('the toolbar button in MPV mode', () => {
   it('names the Linux and macOS steps there', () => {
     vi.stubGlobal('navigator', {platform: 'Linux x86_64'});
     BackgroundUtils.updateTabIcon({tabId: 7, isOn: true, isMpv: true, mpvError: outdated, mpvHostOutdated: true});
-    expect(calls.title).toEqual({title: 'FastStream - MPV - the mpv helper on this computer is out of date: ' +
+    expect(calls.title).toEqual({
+      title: 'FastStream - MPV - the mpv helper on this computer is out of date: ' +
       'update the faststream-mpv-host.mjs that your native messaging manifest points to ' +
-      '(git pull in your FastStream checkout; see native-host/README.md)', tabId: 7});
+      '(git pull in your FastStream checkout; see native-host/README.md)',
+      tabId: 7,
+    });
   });
 
   // Firefox's word (EnvUtils.os) over navigator.platform, which says "Win32" on every system

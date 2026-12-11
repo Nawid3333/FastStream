@@ -199,8 +199,11 @@ describe('the toolbar button with mpv\'s decoder', () => {
 
   it('says what to add to mpv.conf when mpv decodes in software, and changes nothing else', () => {
     BackgroundUtils.updateTabIcon(tab({mpvDecoder: {hardware: false, api: 'no', format: 'h264', width: 1280, height: 720}}));
-    expect(calls.title).toEqual({title: 'FastStream - Playing in MPV - decoded by the processor (H.264 1280x720): ' +
-      'add hwdec=auto-safe to mpv.conf to decode on the graphics card', tabId: 3});
+    expect(calls.title).toEqual({
+      title: 'FastStream - Playing in MPV - decoded by the processor (H.264 1280x720): ' +
+      'add hwdec=auto-safe to mpv.conf to decode on the graphics card',
+      tabId: 3,
+    });
     expect(calls.badge).toEqual({text: '', tabId: 3});
   });
 

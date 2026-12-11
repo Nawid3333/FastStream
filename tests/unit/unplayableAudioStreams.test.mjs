@@ -9,9 +9,12 @@ const ERROR_DETAILS = {
   BUFFER_ADD_CODEC_ERROR: 'bufferAddCodecError',
   BUFFER_INCOMPATIBLE_CODECS_ERROR: 'bufferIncompatibleCodecsError',
 };
-vi.mock('../../chrome/player/modules/hls.mjs', () => ({Hls: class {
-  static ErrorDetails = ERROR_DETAILS;
-}, AbrController: class {}}));
+vi.mock('../../chrome/player/modules/hls.mjs', () => ({
+  Hls: class {
+    static ErrorDetails = ERROR_DETAILS;
+  },
+  AbrController: class {},
+}));
 vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({DOMElements: {}}));
 vi.mock('../../chrome/player/modules/Localize.mjs', () => ({
   Localize: {getMessage: (key, substitutions = []) => [key, ...substitutions].join('|')},
