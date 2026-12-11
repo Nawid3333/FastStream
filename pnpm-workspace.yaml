@@ -96,6 +96,7 @@ patchedDependencies:
   dashjs@5.3.0: patches/dashjs@5.3.0.patch
   gif.js@0.2.0: patches/gif.js@0.2.0.patch
   hls.js@1.7.5: patches/hls.js@1.7.5.patch
+  mediabunny@1.66.5: patches/mediabunny@1.66.5.patch
   mp4box@2.6.0: patches/mp4box@2.6.0.patch
 # pnpm 12 (2026-10-11): with its default (download) it switches to the pinned version by
 # itself and records itself in a first pnpm-lock.yaml document (packageManagerDependencies).

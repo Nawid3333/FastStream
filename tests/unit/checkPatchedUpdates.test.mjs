@@ -45,10 +45,17 @@ describe('patchedDependencies', () => {
     }
   });
 
-  it('is the list Dependabot is told to ignore', () => {
+  it('keeps patched libraries and their paired releases out of Dependabot', () => {
     const dependabot = fs.readFileSync(new URL('../../.github/dependabot.yml', import.meta.url), 'utf8');
     const ignored = [...dependabot.matchAll(/dependency-name: '([^']+)'/g)].map((match) => match[1]).sort();
-    expect(ignored).toEqual(patchedDependencies(yaml).map(({name}) => name).sort());
+    const names = patchedDependencies(yaml).map(({name}) => name);
+    if (names.includes('mediabunny')) {
+      // The decoder ships with the matching Mediabunny release and has to update with it.
+      names.push('@mediabunny/ac3');
+      const pkg = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+      expect(pkg.dependencies['@mediabunny/ac3']).toBe(pkg.devDependencies.mediabunny);
+    }
+    expect(ignored).toEqual(names.sort());
   });
 
   it('leaves the other libraries the build copies to Dependabot\'s shipped group', () => {

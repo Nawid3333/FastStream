@@ -1,0 +1,131 @@
+diff --git a/dist/bundles/mediabunny.mjs b/dist/bundles/mediabunny.mjs
+index 0843d97d2de3101e9176dc2b58274e24859928d4..08291607d4a916301d3bdfa98378f1940afb1b0f 100644
+--- a/dist/bundles/mediabunny.mjs
++++ b/dist/bundles/mediabunny.mjs
+@@ -13434,6 +13434,10 @@ var METADATA_ELEMENTS = [
+ ];
+ var MAX_RESYNC_LENGTH = 10 * 2 ** 20;
+ var MAX_ELEMENT_NESTING_DEPTH = 64;
++// Bound header stripping amplification without limiting ordinary packet data.
++var MAX_HEADER_STRIPPING_PREFIX = 64 * 2 ** 10;
++var MAX_HEADER_STRIPPING_CLUSTER_BYTES = 32 * 2 ** 20;
++var MAX_HEADER_STRIPPING_INPUT_BYTES = 64 * 2 ** 20;
+ var MatroskaDemuxer = class extends Demuxer {
+   constructor(input) {
+     super(input);
+@@ -13453,6 +13457,7 @@ var MatroskaDemuxer = class extends Demuxer {
+     this.isWebM = false;
+     this.claimedSeekTargets = /* @__PURE__ */ new Set();
+     this.elementNestingDepth = 0;
++    this.headerStrippingInputBytes = 0;
+     this.reader = input._reader;
+   }
+   async getTrackBackings() {
+@@ -13755,6 +13760,7 @@ var MatroskaDemuxer = class extends Demuxer {
+       elementEndPos: dataStartPos + size,
+       dataStartPos,
+       timestamp: -1,
++      headerStrippingClusterBytes: 0,
+       trackData: /* @__PURE__ */ new Map()
+     };
+     if (dataSlice) {
+@@ -14127,6 +14133,7 @@ var MatroskaDemuxer = class extends Demuxer {
+             // The default in Matroska
+             hasLanguageBcp47: false,
+             decodingInstructions: [],
++            headerStrippingPrefixBytes: 0,
+             info: null
+           };
+           this.readContiguousElements(slice.slice(dataStartPos, size));
+@@ -14144,6 +14151,13 @@ var MatroskaDemuxer = class extends Demuxer {
+             this.currentTrack = null;
+           }
+           if (this.currentTrack && this.currentTrack.id !== -1 && this.currentTrack.codecId && this.currentTrack.info) {
++            const prefixBytes = this.currentTrack.decodingInstructions.reduce(
++              (total, instruction) => total + (instruction.data.settings?.length ?? 0), 0
++            );
++            if (prefixBytes > MAX_HEADER_STRIPPING_PREFIX) {
++              throw new Error("Matroska header stripping prefix exceeds the size limit");
++            }
++            this.currentTrack.headerStrippingPrefixBytes = prefixBytes;
+             const slashIndex = this.currentTrack.codecId.indexOf("/");
+             const codecIdWithoutSuffix = slashIndex === -1 ? this.currentTrack.codecId : this.currentTrack.codecId.slice(0, slashIndex);
+             if (this.currentTrack.info.type === "video" && this.currentTrack.info.width !== -1 && this.currentTrack.info.height !== -1) {
+@@ -15050,42 +15064,34 @@ var MatroskaDemuxer = class extends Demuxer {
+     slice.filePos = dataStartPos + size;
+     return true;
+   }
+-  decodeBlockData(track, rawData) {
+-    assert(track.decodingInstructions.length > 0);
+-    let currentData = rawData;
++  decodeBlockData(track, rawData, cluster) {
++    const prefixBytes = track.headerStrippingPrefixBytes;
++    if (prefixBytes === 0) return rawData;
++
++    const expandedBytes = rawData.length + prefixBytes;
++    // Expanded blocks stay in the cluster. Charge their full allocation here, and
++    // charge just the added bytes across the input so ordinary large saves still work.
++    if (cluster.headerStrippingClusterBytes + expandedBytes > MAX_HEADER_STRIPPING_CLUSTER_BYTES) {
++      throw new Error("Matroska header stripping exceeds the cluster expansion limit");
++    }
++    if (this.headerStrippingInputBytes + prefixBytes > MAX_HEADER_STRIPPING_INPUT_BYTES) {
++      throw new Error("Matroska header stripping exceeds the input expansion limit");
++    }
++    cluster.headerStrippingClusterBytes += expandedBytes;
++    this.headerStrippingInputBytes += prefixBytes;
++
++    const data = new Uint8Array(expandedBytes);
++    let offset = prefixBytes;
++    // Track parsing allows only block header stripping. Placing prefixes backwards
++    // preserves the order of successive prepends without intermediate allocations.
+     for (const instruction of track.decodingInstructions) {
+-      assert(instruction.data);
+-      switch (instruction.data.type) {
+-        case "decompress":
+-          {
+-            switch (instruction.data.algorithm) {
+-              case 3 /* HeaderStripping */:
+-                {
+-                  if (instruction.data.settings && instruction.data.settings.length > 0) {
+-                    const prefix = instruction.data.settings;
+-                    const newData = new Uint8Array(prefix.length + currentData.length);
+-                    newData.set(prefix, 0);
+-                    newData.set(currentData, prefix.length);
+-                    currentData = newData;
+-                  }
+-                }
+-                ;
+-                break;
+-              default:
+-                {
+-                }
+-                ;
+-            }
+-          }
+-          ;
+-          break;
+-        default:
+-          {
+-          }
+-          ;
+-      }
++      const prefix = instruction.data.settings;
++      if (!prefix?.length) continue;
++      offset -= prefix.length;
++      data.set(prefix, offset);
+     }
+-    return currentData;
++    data.set(rawData, prefixBytes);
++    return data;
+   }
+   processTagValue(name, value) {
+     if (!this.currentSegment?.metadataTags) return;
+@@ -15416,7 +15422,7 @@ var MatroskaTrackBacking = class {
+     const block = trackData.blocks[blockIndex];
+     assert(block);
+     if (!block.decoded) {
+-      block.data = this.internalTrack.demuxer.decodeBlockData(this.internalTrack, block.data);
++      block.data = this.internalTrack.demuxer.decodeBlockData(this.internalTrack, block.data, cluster);
+       block.decoded = true;
+     }
+     if (!block.postProcessed) {

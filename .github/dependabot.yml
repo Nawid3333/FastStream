@@ -44,12 +44,10 @@ updates:
       - 'dependencies'
     groups:
       # Keep in step with tools/sync-vendor.mjs: the unpatched libraries it copies.
-      # The patched ones are ignored below. A new mediabunny must write files that read
-      # back sample for sample (tests/e2e/specs/modules.e2e.mjs), a new sortablejs still
-      # rearrange the player's control bar (tests/e2e/specs/toolbar-reorder.e2e.mjs).
-      # @mediabunny/ac3 comes out with mediabunny at the same version and must move with it.
+      # The patched ones are ignored below. A new sortablejs must still rearrange
+      # the player's control bar (tests/e2e/specs/toolbar-reorder.e2e.mjs).
       shipped-minor-and-patch:
-        patterns: ['fuse.js', 'mediabunny', '@mediabunny/ac3', 'sortablejs']
+        patterns: ['fuse.js', 'sortablejs']
         update-types: ['minor', 'patch']
       # WebdriverIO's packages come out together and only work at the same version: one pull
       # request for all of them, majors included (10.0.0 came as four, each red alone,
@@ -57,7 +55,7 @@ updates:
       wdio:
         patterns: ['@wdio/*', 'webdriverio']
       tooling-minor-and-patch:
-        exclude-patterns: ['fuse.js', 'mediabunny', '@mediabunny/ac3', 'sortablejs']
+        exclude-patterns: ['fuse.js', 'sortablejs']
         update-types: ['minor', 'patch']
     # These libraries ship with a pnpm patch (pnpm-workspace.yaml,
     # patchedDependencies), and each patch is keyed to its exact version. A bump
@@ -75,6 +73,9 @@ updates:
       - dependency-name: 'gif.js'
       - dependency-name: 'hls.js'
       - dependency-name: 'mp4box'
+      - dependency-name: 'mediabunny'
+      # Update the decoder alongside the patched Mediabunny release.
+      - dependency-name: '@mediabunny/ac3'
 
   # fsaunpack: the helper that unpacks a saved .fsa archive and serves it with
   # express (fsaunpack/, its own package.json and package-lock.json). It is not

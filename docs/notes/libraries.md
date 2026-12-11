@@ -37,10 +37,24 @@ changes is in `docs/vendored-libraries.md`.
 Not mystery blobs — every one has a known upstream, version and licence, so
 they belong in the Phase 7 npm migration rather than being removed:
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:2eec685cfe1acb555d65c9ee2f27d27052b1b3ffc8ad808ffdaf1b2c81b7c6b4 -->
+
 | File | What it is | npm |
 |---|---|---|
-| `remux/mediabunny.mjs` | **Mediabunny 1.60.0**, MPL-2.0 (file-level: shipped unmodified, its licence header kept) | `mediabunny@1.60.0` |
+| `remux/mediabunny.mjs` | **Mediabunny 1.66.5**, MPL-2.0 (license header kept; Matroska expansion guard applied by pnpm) | `mediabunny@1.66.5` |
 | `remux/mediabunny-ac3.mjs`, `remux/mediabunny-ac3.worker.js` | **@mediabunny/ac3**, MPL-2.0, shipped unmodified (the module's import of `mediabunny` pointed at the copy beside it); the worker holds FFmpeg's AC-3/E-AC-3 decoder in WebAssembly, LGPL-2.1+, its text in `remux/mediabunny-ac3.ffmpeg-LGPL-2.1.txt` and LICENSE.md | `@mediabunny/ac3@1.66.5` (since 2026-12-04, player.md "Dolby sound converted") |
+
+Mediabunny's Matroska reader restores a track prefix for each stripped packet. The pnpm
+patch limits the combined prefix to 64 KiB, allocations for stripped packets to 32 MiB
+per cluster, and bytes added by stripping to 64 MiB per input. The reader checks these
+limits before allocating packets, including packets read during track discovery. The
+bundle is shared by both remux saves. Keep the patch and the matching version of
+`@mediabunny/ac3` together when updating Mediabunny. The budget checks are covered by
+`tests/unit/matroskaHeaderStripping.test.mjs`.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Until 2026-10-10 the table also had ONNX Runtime Web (`vad/ort.wasm.mjs` and its wasm)
 and the Silero VAD model, the speech detector's: they went with it. (`ort.wasm.mjs` had

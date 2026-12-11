@@ -72,6 +72,8 @@ export class Remuxer extends EventEmitter {
    * @return {Input}
    */
   makeInput(source) {
+    // The vendored Matroska reader checks header stripping before allocating packets,
+    // including any first packet read while describing the track.
     const input = new Input({
       source,
       formats: ALL_FORMATS,

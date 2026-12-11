@@ -66,11 +66,12 @@ const VENDOR = [
     patched: chunk.startsWith('styp-'),
   })),
   {
-    // mp4-muxer's successor (its 5.2.2 crashed where 4.3.3 did not); the ES module bundle as published.
+    // mp4-muxer's successor (its 5.2.2 crashed where 4.3.3 did not); the ES module bundle with the Matroska expansion guard.
     // Its four blob: Workers serve camera capture and alpha-channel video, which the remuxer never reaches.
     name: 'mediabunny',
     from: 'node_modules/mediabunny/dist/bundles/mediabunny.mjs',
     to: 'chrome/player/modules/remux/mediabunny.mjs',
+    patched: true,
     transform: normaliseText,
   },
   {
