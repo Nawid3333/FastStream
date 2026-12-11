@@ -1,4 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {ISOFile} from '../../chrome/player/modules/mp4box/mp4box.all.mjs';
 import {fragment, initSegment, videoTrack} from './helpers/fmp4.mjs';
 import {find, readDuration, readMp4} from './helpers/mp4boxes.mjs';
 
@@ -114,6 +115,45 @@ describe('MP4Merger: what it writes', () => {
 
     expect(tracks.vide.elst.version).toBe(0);
     expect(tracks.vide.editEnd).toBeCloseTo(6000 / 90000, 6);
+  });
+});
+
+describe('MP4Merger: sample validation', () => {
+  const track = videoTrack({timescale: 90000});
+  const samples = [{duration: 3000, cts: 0, key: true}, {duration: 3000, cts: 0}];
+
+  it('rejects an incomplete media payload before expanding samples and releases the store', async () => {
+    const valid = fragment(track, 1, 0, samples);
+    // A complete mdat box whose payload is one byte shorter than the sum of sample sizes.
+    const data = (await valid.arrayBuffer()).slice(0, -1);
+    new DataView(data).setUint32(data.byteLength - 9, 9);
+    const expand = vi.spyOn(ISOFile.prototype, 'getSampleList');
+    const merger = new MP4Merger();
+
+    await expect(merger.convert(6000 / 90000, initSegment(track), 0, null, [{
+      track: 0,
+      getEntry: async () => ({getDataFromBlob: async () => data}),
+    }])).rejects.toThrow(/sample count exceeds/);
+    expect(expand).not.toHaveBeenCalled();
+    expect(stores.at(-1).removedFiles).toBe(true);
+  });
+
+  it('counts samples across fragments before materializing the next list', async () => {
+    const merger = new MP4Merger();
+    merger.setup(12000 / 90000, initSegment(track), 0, null);
+    // Start near the limit so this test can use tiny, ordinary fragments.
+    merger.sampleCount = 1_999_998;
+    const expand = vi.spyOn(ISOFile.prototype, 'getSampleList');
+    try {
+      const first = await fragment(track, 1, 0, samples).arrayBuffer();
+      const second = await fragment(track, 2, 6000, samples).arrayBuffer();
+      await merger.pushFragment(merger.videoTrack, null, first);
+      await expect(merger.pushFragment(merger.videoTrack, null, second)).rejects.toThrow(/save budget/);
+      expect(expand).toHaveBeenCalledTimes(1);
+    } finally {
+      await merger.file.abort();
+      merger.destroy(true);
+    }
   });
 });
 

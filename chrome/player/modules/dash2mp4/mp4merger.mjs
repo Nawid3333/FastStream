@@ -42,7 +42,13 @@ import {SaveFile} from '../SaveFile.mjs';
 const VideoCodecs = ['avc1', 'avc2', 'avc3', 'avc4', 'av01', 'dav1', 'hvc1', 'hev1', 'hvt1', 'lhe1', 'dvh1', 'dvhe', 'vvc1', 'vvi1', 'vvs1', 'vvcN', 'vp08', 'vp09', 'avs3', 'j2ki', 'mjp2', 'mjpg', 'uncv'];
 const AudioCodecs = ['mp4a', 'ac-3', 'ac-4', 'ec-3', 'Opus', 'mha1', 'mha2', 'mhm1', 'mhm2'];
 
+// Media goes to disk, but sample objects stay in memory until the MP4 header is written.
+const MAX_FRAGMENT_SAMPLES = 100_000;
+const MAX_SAVE_SAMPLES = 2_000_000;
+
 export class MP4Merger extends EventEmitter {
+  sampleCount = 0;
+
   /**
    * @param {(cancel: () => void) => void} [registerCancel]
    */
@@ -97,15 +103,7 @@ export class MP4Merger extends EventEmitter {
    * @return {Promise<void>}
    */
   async pushFragment(defaultTrack, fragData, data) {
-    data.fileStart = 0;
-    const mp4boxfile = createFile(false);
-    mp4boxfile.onError = function(module, message) {
-      console.log('mp4box error', module, message);
-    };
-
-    mp4boxfile.appendBuffer(data);
-    mp4boxfile.flush();
-
+    const mp4boxfile = parseBoxes(data);
 
     const mdats = mp4boxfile.mdats;
     if (mdats.length !== 1) throw new Error('Unsupported mdat count!');
@@ -115,6 +113,8 @@ export class MP4Merger extends EventEmitter {
     const mdat = mdats[0];
     // A muxed fragment has one traf and one sidx per track, keyed by track ID.
     const sidxs = /** @type {Array<import('../mp4box/mp4box.all.mjs').Box & {reference_ID: number, earliest_presentation_time: number}>} */ (mp4boxfile.boxes.filter((box) => box.type === 'sidx'));
+    const sampleCount = validateFragmentSamples(moof, mdat, defaultTrack.trexs,
+        data.byteLength, Math.min(MAX_FRAGMENT_SAMPLES, MAX_SAVE_SAMPLES - this.sampleCount));
     const sampleLists = mp4boxfile.getSampleList(moof, defaultTrack.trexs);
 
     sampleLists.forEach((samplesList) => {
@@ -165,6 +165,7 @@ export class MP4Merger extends EventEmitter {
       });
     });
 
+    this.sampleCount += sampleCount;
     /** @type {number} */ (this.datasOffset) += mdat.size;
     // The buffer is the save's own (readFragment): it goes to disk as it is, not copied.
     const start = /** @type {number} */ (mdat.start);
@@ -268,6 +269,7 @@ export class MP4Merger extends EventEmitter {
     }
 
     this.datasOffset = 0;
+    this.sampleCount = 0;
   }
 
   async finalize() {
@@ -474,15 +476,86 @@ function lastPresentedEnd(chunks) {
 }
 
 /**
+ * @param {MP4BoxBuffer} buffer
+ * @return {ISOFile}
+ */
+function parseBoxes(buffer) {
+  const file = createFile(false);
+  buffer.fileStart = 0;
+  // appendBuffer/flush would build sample lists automatically if the input included a moov.
+  if (file.checkBuffer(buffer)) file.parse();
+  return file;
+}
+
+/**
+ * Checks the contiguous sample ranges used by getSampleList and the output chunk table.
+ * @param {ISOFile['moofs'][number]} moof
+ * @param {ISOFile['mdats'][number]} mdat
+ * @param {MergerTrack['trexs']} trexs
+ * @param {number} bufferLength
+ * @param {number} sampleBudget
+ * @return {number}
+ */
+function validateFragmentSamples(moof, mdat, trexs, bufferLength, sampleBudget) {
+  const mediaStart = Number(mdat.start) + Number(mdat.hdr_size);
+  const mediaEnd = Number(mdat.start) + mdat.size;
+  if (!Number.isSafeInteger(mediaStart) || !Number.isSafeInteger(mediaEnd) ||
+      mediaStart < 0 || mediaStart > mediaEnd || mediaEnd > bufferLength) {
+    throw new Error('Invalid MP4 media payload');
+  }
+
+  let sampleCount = 0;
+  const ranges = [];
+  for (const {tfhd, truns} of moof.trafs) {
+    if (!tfhd) throw new Error('Missing MP4 track fragment header');
+    const defaultSize = tfhd.flags & 16 ? tfhd.default_sample_size :
+      trexs.find((trex) => trex.track_id === tfhd.track_id)?.default_sample_size ?? 0;
+    let start = NaN;
+    let bytes = 0;
+    for (const [index, run] of truns.entries()) {
+      const count = run.sample_count;
+      sampleCount += count;
+      if (sampleCount > sampleBudget || sampleCount > mediaEnd - mediaStart) {
+        throw new Error('MP4 sample count exceeds save budget or media payload');
+      }
+      if (!count) continue;
+
+      if (index === 0) {
+        const base = tfhd.flags & 1 ? tfhd.base_data_offset : Number(moof.start);
+        start = base + (run.flags & 1 ? run.data_offset : 0);
+      }
+      if (!Number.isSafeInteger(start) || start < mediaStart || start > mediaEnd) {
+        throw new Error('Invalid MP4 sample offset');
+      }
+      if (run.flags & 512) {
+        if (run.sample_size.length !== count || run.sample_size.some((size) => size === 0)) {
+          throw new Error('Invalid MP4 sample size');
+        }
+        bytes += run.sample_size.reduce((sum, size) => sum + size, 0);
+      } else {
+        if (!defaultSize) throw new Error('Invalid MP4 default sample size');
+        bytes += count * defaultSize;
+      }
+      if (bytes > mediaEnd - start) throw new Error('MP4 samples exceed media payload');
+    }
+    if (bytes) ranges.push({start, end: start + bytes});
+  }
+
+  // Muxed tracks can arrive in either order, but cannot claim the same bytes.
+  ranges.sort((a, b) => a.start - b.start);
+  for (let i = 1; i < ranges.length; i++) {
+    if (ranges[i].start < ranges[i - 1].end) throw new Error('Overlapping MP4 sample data');
+  }
+  return sampleCount;
+}
+
+/**
  * @param {?ArrayBuffer} buffer - A null one throws a TypeError, not a merger error (no remux fallback).
  * @param {string} what - 'Video' or 'Audio', for the error a caller may recover from.
  * @return {ISOFile}
  */
 function parseInitSegment(buffer, what) {
-  const file = createFile(false);
-  /** @type {MP4BoxBuffer} */ (buffer).fileStart = 0;
-  file.appendBuffer(/** @type {MP4BoxBuffer} */ (buffer));
-  file.flush();
+  const file = parseBoxes(/** @type {MP4BoxBuffer} */ (buffer));
 
   if (!file.moov) {
     throw new Error(`${what} is not an mp4!`);

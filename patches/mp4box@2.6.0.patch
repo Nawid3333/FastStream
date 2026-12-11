@@ -1,8 +1,22 @@
 diff --git a/dist/styp-BbiO7KT1.mjs b/dist/styp-BbiO7KT1.mjs
-index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..d6f1d00d0db4dc9fa3120b453294c835bd99a6a9 100644
+index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..5f47355db7dd408eb9e5315b36b5217f4f64369f 100644
 --- a/dist/styp-BbiO7KT1.mjs
 +++ b/dist/styp-BbiO7KT1.mjs
-@@ -6903,6 +6903,7 @@ var ISOFile = class ISOFile {
+@@ -5956,7 +5956,12 @@ var trunBox = class extends FullBox {
+ 		this.sample_size = [];
+ 		this.sample_flags = [];
+ 		this.sample_composition_time_offset = [];
+-		if (this.size - this.hdr_size > readBytes) for (let i = 0; i < this.sample_count; i++) {
++		// Default-only runs need no per-sample reads. Bound explicit records by this box.
++		const recordSize = 4 * [256, 512, 1024, 2048].filter((flag) => this.flags & flag).length;
++		if (this.sample_count * recordSize > this.size - this.hdr_size - readBytes) {
++			throw new Error("Invalid trun sample table");
++		}
++		if (recordSize) for (let i = 0; i < this.sample_count; i++) {
+ 			if (this.flags & 256) this.sample_duration[i] = stream.readUint32();
+ 			if (this.flags & 512) this.sample_size[i] = stream.readUint32();
+ 			if (this.flags & 1024) this.sample_flags[i] = stream.readUint32();
+@@ -6903,6 +6908,7 @@ var ISOFile = class ISOFile {
  		let offset_in_chunk;
  		let last_sample_in_chunk;
  		trak.samples = [];
@@ -10,7 +24,7 @@ index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..d6f1d00d0db4dc9fa3120b453294c835
  		trak.samples_duration = 0;
  		trak.samples_size = 0;
  		const stco = trak.mdia.minf.stbl.stco || trak.mdia.minf.stbl.co64;
-@@ -7127,6 +7128,7 @@ var ISOFile = class ISOFile {
+@@ -7127,6 +7133,7 @@ var ISOFile = class ISOFile {
  		if (!sample.data) {
  			sample.data = new Uint8Array(sample.size);
  			sample.alreadyRead = 0;
@@ -18,7 +32,7 @@ index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..d6f1d00d0db4dc9fa3120b453294c835
  			this.samplesDataSize += sample.size;
  			Log.debug("ISOFile", "Allocating sample #" + sampleNum + " on track #" + trak.tkhd.track_id + " of size " + sample.size + " (total: " + this.samplesDataSize + ")");
  		} else if (sample.alreadyRead === sample.size) return sample;
-@@ -7172,6 +7174,100 @@ var ISOFile = class ISOFile {
+@@ -7172,6 +7179,100 @@ var ISOFile = class ISOFile {
  		}
  	}
  	/**
@@ -119,7 +133,7 @@ index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..d6f1d00d0db4dc9fa3120b453294c835
  	* Release the memory used to store the data of the sample
  	*
  	* @bundle isofile-sample-processing.js
-@@ -7432,6 +7528,13 @@ var ISOFile = class ISOFile {
+@@ -7432,6 +7533,13 @@ var ISOFile = class ISOFile {
  				else this.nextParsePosition = this.stream.findEndContiguousBuf();
  				return false;
  			}
