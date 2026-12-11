@@ -149,9 +149,9 @@ jobs:
       - name: Workflow script tests
         # tests/workflows: the run: scripts that decide something (merge, comment, open an
         # issue), each run as GitHub runs it against a stubbed gh. Needs bash, jq, git,
-        # node and python3, which the runner has. Side by side (run.sh): about a minute, most
-        # of it update-prs-decide.test.sh; one after another they took 2 minutes, which set
-        # how soon main's run after a merge tested in its pull request ended.
+        # node and python3, which the runner has. Side by side, the largest first (run.sh):
+        # about a minute, most of it update-prs-decide.test.sh; one after another they took
+        # 2 minutes, which set how soon main's run after a merge tested in its pull request ended.
         run: bash tests/workflows/run.sh
 
   # Everything but the e2e suites, which run in the `e2e` jobs beside it. About 4 minutes.

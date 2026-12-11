@@ -17,9 +17,12 @@ slots=$(nproc 2> /dev/null || echo 4)
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 tests=(*.test.sh)
+# Started largest first (file size, about the number of cases): update-prs-decide.test.sh takes
+# most of the time, and started last by name it ran alone after all the others had ended.
+mapfile -t by_size < <(ls -S -- *.test.sh)
 
 running=0
-for test in "${tests[@]}"; do
+for test in "${by_size[@]}"; do
   {
     timeout "$TestSeconds" bash "$test" < /dev/null > "$out/$test.log" 2>&1
     echo $? > "$out/$test.status"
