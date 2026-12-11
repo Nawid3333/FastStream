@@ -2387,8 +2387,9 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   collects the sources, only with sources to send) and sends `userStarted` with the first sources that frame gets: if
   the page loaded the frame again before they came, the player that gets them is the one showing that video, and it
   plays on. The player plays and, when it set that source, asks for the keyboard as a continuation does
-  (`REQUEST_KEYBOARD`: not while the user types in the page or the tab is hidden). A muted preview nobody pressed
-  still opens paused. Not covered: a frame that may not go fullscreen, where the player takes the frame's place
+  (`REQUEST_KEYBOARD`: not while the user types in the page, or in a frame the player is in, or the tab is hidden;
+  the page sees a hoster's embed only as its frame, so each frame between the page and the player is asked too). A
+  muted preview nobody pressed still opens paused. Not covered: a frame that may not go fullscreen, where the player takes the frame's place
   (`redirect`), still opens paused (DeepSeek review): no flag survives the navigation that a page could not forge, and
   F cannot go fullscreen there anyway. `user-started-takeover.e2e.mjs`, `backgroundUserStarted.test.mjs`,
   `contentUserStartedTakeover.test.mjs`.

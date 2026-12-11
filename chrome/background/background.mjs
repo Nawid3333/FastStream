@@ -1183,11 +1183,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   } else if (msg.type === MessageTypes.REQUEST_WINDOWED_FULLSCREEN) {
     return handleWindowedFullscreenRequest(frame, msg, sendResponse);
   } else if (msg.type === MessageTypes.REQUEST_KEYBOARD) {
-    // Unless the user types in the page or looks elsewhere (content.js PAGE_TYPING).
-    chrome.tabs.sendMessage(frame.tab.tabId, {type: MessageTypes.PAGE_TYPING}, {frameId: 0}, (typing) => {
-      void chrome.runtime.lastError;
-      sendResponse(typing === false);
-    });
+    // Unless the user types in the page or in a frame the player is in (a hoster's embed, which the page sees only as
+    // the frame), or looks elsewhere (content.js PAGE_TYPING). The page must answer; a frame between without
+    // content.js cannot.
+    const frameIds = [0];
+    for (let at = frame.parent; at && at.frameId !== 0; at = at.parent) frameIds.push(at.frameId);
+    Promise.all(frameIds.map((frameId) => new Promise((resolve) => {
+      chrome.tabs.sendMessage(frame.tab.tabId, {type: MessageTypes.PAGE_TYPING}, {frameId}, (typing) => {
+        void chrome.runtime.lastError;
+        resolve(typing);
+      });
+    }))).then(([page, ...between]) => sendResponse(page === false && !between.includes(true)), () => sendResponse(false));
     return true;
   } else if (msg.type === MessageTypes.REQUEST_WINDOW_FULLSCREEN) {
     setCarriedFullscreen(frame, !!msg.force).then(sendResponse, (e) => {

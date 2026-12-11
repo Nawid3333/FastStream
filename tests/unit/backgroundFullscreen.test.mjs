@@ -363,6 +363,27 @@ describe('a fullscreen carried over to the next episode', () => {
     }
   });
 
+  it('leaves the keyboard alone while the user types in the embed the player is in, which the page sees as a frame', async () => {
+    const EMBED = 'https://hoster.test/e/1';
+    // The page answers for itself (its focus on the embed's frame, which holds a player); the embed for its own.
+    for (const [inEmbed, may] of [[false, true], [true, false], [undefined, true]]) {
+      bg = await loadBackground({
+        tabs: [{id: 1, url: EP1}],
+        onTabMessage: ({message, frameId}) => (message.type !== 'PAGE_TYPING' ? undefined : frameId === 0 ? false :
+          frameId === 3 ? inEmbed : true),
+      });
+      await bg.navigated(1, EP1);
+      await bg.frameAdded(1, 0, EP1, 'page-1');
+      bg.requestSent({tabId: 1, frameId: 3, parentFrameId: 0, type: 'sub_frame', url: EMBED});
+      await bg.frameAdded(1, 3, EMBED, 'embed-1');
+      await bg.message({type: 'PLAYER_LOADED', url: PLAYER_IN_PAGE.replace('page-1', 'embed-1'), parentFrameId: 3},
+          {tabId: 1, frameId: 5});
+      expect(await bg.message({type: 'REQUEST_KEYBOARD'}, {tabId: 1, frameId: 5})).toBe(may);
+      bg.unload();
+      bg = null;
+    }
+  });
+
   it('does not make the window fullscreen again in the next episode after the user left it (F11)', async () => {
     // F11 or "Exit Full Screen" ends the carried fullscreen for the next episode too.
     await playerInPage();

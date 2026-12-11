@@ -2123,3 +2123,9 @@ button now goes on the press, its `play()` 2 s after the file loaded, as on a sl
 before (paused, no keyboard). Not changed: a player frame the page loads again while the background still collects
 the sources gets them with `userStarted`. That is the one send with the user's start; the first player never got its
 sources, and the one that does is the player showing the video the user started.
+
+CodeRabbit's third review (architecture note). **Fixed: typing in a hoster's embed was not seen.** The keyboard check
+asked only the top page, which sees a focused embed as the frame that holds the player, not the field inside it: a
+player that took over in the embed took the keyboard from a field the user typed in there after the press. The
+background now asks each frame between the page and the player too (`REQUEST_KEYBOARD`); one between without
+content.js does not count. `backgroundFullscreen.test.mjs` "types in the embed": fails on the commit before.
