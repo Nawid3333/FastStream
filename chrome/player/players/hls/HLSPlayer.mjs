@@ -719,7 +719,6 @@ export default class HLSPlayer extends EventEmitter {
     const identifier = this.getIdentifier(0, frag.level);
     const fragments = /** @type {import('./HLSFragmentStore.mjs').FragmentStore|undefined} */ (this.client.getFragments(identifier));
     const time = this.currentTime;
-    // (A store has holes where segments were forgotten: HLSFragmentStore.)
     const atTime = fragments?.find((/** @type {HLSFragment|undefined} */ fragment) => fragment && time >= fragment.start && time < fragment.end);
     if (atTime) return atTime;
     // At the very end, or in a gap: the last one before the time, still not the old place.

@@ -2927,7 +2927,7 @@ export class FastStreamClient extends EventEmitter {
 
   /**
    * @param {string|number|null} level - null finds none.
-   * @return {Array<Fragment>|undefined} The level's Fragments by sn; none for a level with none yet.
+   * @return {(Array<Fragment> & {snBase?: number})|undefined} The level's fragments in sequence order.
    */
   getFragments(level) {
     return this.fragmentsStore[/** @type {string} */ (level)];

@@ -2,6 +2,7 @@ import {M3U8Parser} from 'hls.js';
 import {describe, expect, it, vi} from 'vitest';
 import {DownloadStatus} from '../../chrome/player/enums/DownloadStatus.mjs';
 import {ReferenceTypes} from '../../chrome/player/enums/ReferenceTypes.mjs';
+import {DownloadScheduler} from '../../chrome/player/network/DownloadScheduler.mjs';
 import {storeIndex, storeLevel} from '../../chrome/player/players/hls/HLSFragmentStore.mjs';
 import {HLSLoaderFactory as hlsLoaderFactory} from '../../chrome/player/players/hls/HLSLoader.mjs';
 
@@ -62,7 +63,7 @@ describe('HLSFragmentStore, a live stream numbered from five million', () => {
     expect(storeIndex(store, FIRST + 2)).toBe(2);
   });
 
-  it('keeps each segment at its place as the window moves on', () => {
+  it('keeps each segment\'s identity as the window moves on', () => {
     const client = makeClient();
     storeLevel(client, livePlaylist(FIRST, 5), identifierOf);
     const kept = client.getFragment('0:0', 4);
@@ -70,10 +71,11 @@ describe('HLSFragmentStore, a live stream numbered from five million', () => {
     storeLevel(client, livePlaylist(FIRST + 4, 5), identifierOf);
     const store = client.getFragments('0:0');
 
-    expect(store.length).toBe(9);
-    expect(store[4]).toBe(kept);
-    expect(storeIndex(store, FIRST + 8)).toBe(8);
-    expect(store[8].getContext().url).toBe(`http://127.0.0.1/live/seg${FIRST + 8}.ts`);
+    expect(store.length).toBe(5);
+    expect(store[0]).toBe(kept);
+    expect(kept.sn).toBe(4);
+    expect(storeIndex(store, FIRST + 8)).toBe(4);
+    expect(store[4].getContext().url).toBe(`http://127.0.0.1/live/seg${FIRST + 8}.ts`);
   });
 
   it('forgets what the window has left that holds nothing', () => {
@@ -82,9 +84,8 @@ describe('HLSFragmentStore, a live stream numbered from five million', () => {
     storeLevel(client, livePlaylist(FIRST + 2, 3), identifierOf);
     const store = client.getFragments('0:0');
 
-    expect(0 in store).toBe(false);
-    expect(1 in store).toBe(false);
-    expect([2, 3, 4].every((index) => store[index])).toBe(true);
+    expect(store.map((fragment) => fragment.sn)).toEqual([2, 3, 4]);
+    expect(storeIndex(store, FIRST + 1)).toBeNull();
   });
 
   it('keeps what is downloaded, pinned or downloading until it is released', () => {
@@ -107,7 +108,25 @@ describe('HLSFragmentStore, a live stream numbered from five million', () => {
     downloading.status = DownloadStatus.WAITING;
     storeLevel(client, livePlaylist(FIRST + 4, 3), identifierOf);
     store = client.getFragments('0:0');
-    expect([0, 1, 2, 3].some((index) => index in store)).toBe(false);
+    expect(store.map((fragment) => fragment.sn)).toEqual([4, 5, 6]);
+  });
+
+  it('packs a disjoint window while keeping pinned media and scheduling the next stored segment', () => {
+    const client = makeClient();
+    storeLevel(client, livePlaylist(FIRST, 3), identifierOf);
+    const pinned = client.getFragment('0:0', 0);
+    pinned.addReference(ReferenceTypes.SAVER);
+
+    const next = FIRST + 100;
+    storeLevel(client, livePlaylist(next, 2), identifierOf);
+    const store = client.getFragments('0:0');
+    expect(store).toHaveLength(3);
+    expect(store[0]).toBe(pinned);
+    expect(store.map((fragment) => fragment.sn)).toEqual([0, 100, 101]);
+    expect(storeIndex(store, FIRST + 2)).toBeNull();
+    expect(storeIndex(store, next)).toBe(1);
+    store[1].status = DownloadStatus.DOWNLOAD_COMPLETE;
+    expect(new DownloadScheduler(client).getNextToDownloadTrack(store[1])).toBe(store[2]);
   });
 
   it('takes a segment\'s renewed URL while it is not downloaded, and keeps a downloaded one', () => {

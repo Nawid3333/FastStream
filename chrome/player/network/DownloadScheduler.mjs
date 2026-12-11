@@ -423,7 +423,10 @@ export class DownloadScheduler {
       return null;
     }
 
-    const index = currentFragment.sn;
+    // HLS keeps sequence gaps for saving, but packs the array for playback.
+    const index = fragments.snBase === undefined || fragments[currentFragment.sn] === currentFragment ?
+      currentFragment.sn : fragments.indexOf(currentFragment);
+    if (index < 0) return null;
 
     const nextItem = this.getNextForward(fragments, index) || this.getNextBackward(fragments, index);
 
@@ -431,7 +434,7 @@ export class DownloadScheduler {
   }
 
   /**
-   * @param {Array<Fragment>} fragments - A level's, by sn.
+   * @param {Array<Fragment>} fragments - A level's, in sequence order.
    * @param {number} index
    * @return {Fragment|undefined}
    */
@@ -446,7 +449,7 @@ export class DownloadScheduler {
   }
 
   /**
-   * @param {Array<Fragment>} fragments - A level's, by sn.
+   * @param {Array<Fragment>} fragments - A level's, in sequence order.
    * @param {number} index
    * @return {Fragment|undefined}
    */
@@ -666,7 +669,7 @@ export class DownloadScheduler {
     if (client.audioFragments) this.freeFragments(client.audioFragments);
   }
 
-  /** @param {Array<Fragment>} fragments - A level's, by sn. */
+  /** @param {Array<Fragment>} fragments - A level's, in sequence order. */
   freeFragments(fragments) {
     /** @type {Map<number, Span>|null} */
     let untimed = null;

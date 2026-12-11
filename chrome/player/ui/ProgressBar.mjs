@@ -167,14 +167,13 @@ export class ProgressBar extends EventEmitter {
     while (i < fragments.length) {
       const frag = fragments[i];
       if (!frag) {
-        // A gap, which a live stream leaves when its window moves past fragments that were
-        // never listed: the fragment after it starts from its own start.
         currentTime = -1;
         i++;
         continue;
       }
       total++;
-      if (currentTime === -1) {
+      // A compact HLS store can still have a sequence gap. Resume at the fragment's own start.
+      if (currentTime === -1 || fragments[i - 1]?.sn !== frag.sn - 1) {
         currentTime = frag.start ? Math.max(frag.start, 0) : 0;
       }
 
@@ -208,8 +207,10 @@ export class ProgressBar extends EventEmitter {
 
       i++;
 
-      while (i < fragments.length && fragments[i] && /** @type {Fragment} */ (fragments[i]).status === frag.status) {
-        end = currentTime + /** @type {Fragment} */ (fragments[i]).duration;
+      while (i < fragments.length) {
+        const next = fragments[i];
+        if (!next || next.status !== frag.status || fragments[i - 1]?.sn !== next.sn - 1) break;
+        end = currentTime + next.duration;
         currentTime = end;
         i++;
 
