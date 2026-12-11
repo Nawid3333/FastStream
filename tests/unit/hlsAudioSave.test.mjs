@@ -212,6 +212,23 @@ describe('HLS: an audio rendition that never played', () => {
     await expect(player.saveAudioTrack('1:1', options())).rejects.toThrow('could not be loaded');
   });
 
+  it.each([false, true])('cancels a pending playlist even without an abort notification (already cancelled: %s)',
+      async (alreadyCancelled) => {
+        const {player, store} = hlsPlayer({audioTracks: tracks, files});
+        // Releasing a watcher does not notify it when another consumer still holds the download.
+        const abort = vi.fn();
+        vi.spyOn(player.client.downloadManager, 'getFile').mockReturnValue({abort});
+        const registerCancel = vi.fn((cancel) => {
+          if (alreadyCancelled) cancel();
+        });
+        const saving = player.saveAudioTrack('1:1', {...options(), registerCancel});
+        expect(registerCancel).toHaveBeenCalledTimes(1);
+        if (!alreadyCancelled) registerCancel.mock.calls[0][0]();
+        await expect(saving).rejects.toThrow('Cancelled');
+        expect(abort).toHaveBeenCalledTimes(1);
+        expect(store['1:1']).toBeUndefined();
+      });
+
   it('refuses one of a live stream: its window moves on with the stream', () => {
     const {player} = hlsPlayer({audioTracks: tracks, files, levels: [{details: {totalduration: 6, live: true}}]});
     expect(player.canSaveAudio('1:1')).toEqual({canSave: false, isComplete: false, live: true});
