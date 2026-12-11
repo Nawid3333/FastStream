@@ -8,6 +8,13 @@ const CopyableTypes = ['http', 'https'];
 const MaxHosts = 200;
 
 /**
+ * Firefox VPN's proxy carries a bearer token; a proxy of the network settings or a PAC file does not.
+ * @param {?{proxyAuthorizationHeader?: string}|undefined} seen
+ * @return {boolean}
+ */
+const isFirefoxVpn = (seen) => /^Bearer\s/i.test(seen?.proxyAuthorizationHeader || '');
+
+/**
  * @typedef {Object} HostEntry
  * @property {string} key
  * @property {number} tabId
@@ -431,7 +438,9 @@ export class VpnProxyMirror {
    * @param {string} url
    * @param {boolean} [incognito]
    * @param {number} [tabId]
-   * @return {{proxied: boolean, copyable: boolean, permitted: boolean, stopped: boolean}}
+   * @return {{proxied: boolean, vpn: boolean, copyable: boolean, permitted: boolean, stopped: boolean}} vpn: Firefox
+   *     VPN carries the host's page, not only a proxy of the network settings (which FastStream's requests take by
+   *     themselves). By the tab's own way too: a host is one entry for all tabs, and another tab's may be a PAC file's.
    */
   status(url, incognito, tabId) {
     const host = hostOf(url);
@@ -442,6 +451,7 @@ export class VpnProxyMirror {
     const seen = this.proxyForUrl(url, incognito, tabId);
     return {
       proxied: !!seen,
+      vpn: isFirefoxVpn(seen) || isFirefoxVpn(tabKey ? this.proxies.get(tabKey) : null),
       copyable: !!seen && CopyableTypes.includes(seen.type),
       permitted: this.permitted,
       stopped: tabId !== undefined && this.stoppedTabs.has(tabId),
@@ -459,8 +469,7 @@ export class VpnProxyMirror {
     if (!host) return false;
     return (incognito === undefined ? [false, true] : [incognito]).some((incognito) => {
       const entry = this.hosts.get(VpnProxyMirror.hostKey(incognito, host));
-      const header = entry ? this.proxies.get(entry.key)?.proxyAuthorizationHeader : '';
-      return /^Bearer\s/i.test(header || '');
+      return isFirefoxVpn(entry ? this.proxies.get(entry.key) : null);
     });
   }
 

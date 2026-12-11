@@ -1515,7 +1515,7 @@
         "message": "Proksi (opsyenal)"
     },
     "perms_page_breakdown_perm9d": {
-        "message": "Hanya digunakan dengan Firefox VPN. Firefox menyenaraikannya sebagai kawalan tetapan proksi pelayar, tetapi FastStream tidak mengubah sebarang tetapan: ia menghantar permintaannya sendiri untuk video dengan cara yang sama seperti permintaan halaman itu sendiri, melalui VPN. Tanpanya, FastStream memuatkan video yang diikat oleh tapak pada alamat VPN melalui halaman, yang permintaannya juga melalui VPN. Pemain memintanya hanya jika video masih gagal."
+        "message": "Hanya digunakan dengan Firefox VPN: kebenaran ini ialah suis anda untuk menentukan sama ada FastStream menggunakan VPN. Firefox menyenaraikan kebenaran ini sebagai kawalan tetapan proksi pelayar, tetapi FastStream tidak mengubah sebarang tetapan. Hidup: FastStream menghantar permintaannya sendiri untuk video dengan cara yang sama seperti permintaan halaman itu sendiri, melalui VPN. Mati: FastStream tidak sekali-kali menggunakan VPN; permintaannya melalui sambungan anda sendiri, dan video yang diberikan oleh tapak hanya kepada alamat VPN tidak dimainkan. Pemain kemudian menawarkan untuk memberikan kebenaran itu."
     },
     "player_mpv_no_host": {
         "message": "pembantu mpv tidak menjawab – adakah ia dipasang?"

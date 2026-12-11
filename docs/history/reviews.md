@@ -2042,3 +2042,24 @@ DeepSeek read the two rules. Real, **fixed** with a test each: a parenthesised i
 line's length, and an item spanning lines only inside its parentheses (`(` / `1` / `)`) did not count as spanning
 (its node is one line). Settled by the config: a comma that starts a line (`'x'` / `, 2`) is moved back by
 comma-style before list-wrap measures the list (a test runs the repository's config on it).
+
+## The "proxy" permission becomes the switch for Firefox VPN (2026-12-11)
+
+The owner's decision: on, FastStream follows the page through Firefox VPN; off, it does not use the VPN, and a refused
+file is not asked through a page the VPN carries (`PageFetch.allows`, notes/player.md "Firefox VPN"). The Claude API
+and DeepSeek V4.1 Flash each read the diff with the changed modules.
+
+**Fixed** with a test each (both fail without the fix):
+
+- **A Firefox VPN proxy the mirror cannot copy** (MASQUE) closed the page route but got no button, since the button
+  wanted a copyable proxy: the video failed with nothing offered. The button now also shows for Firefox VPN's proxy
+  (`status.vpn`), whose permission opens the page route. Found by both. `VpnPrompt.test.mjs`.
+- **A host is one entry for all tabs.** Another tab's page (its site left out of the VPN) reaching the same host
+  through a PAC file's proxy made `status` say `vpn: false` for a tab the VPN carries, which opened its page route.
+  `vpn` now also counts the tab's own way (`guessFor`); a wrong "closed" only shows the button. DeepSeek.
+  `VpnProxyMirror.test.mjs`.
+
+Rejected: the button showing for a proxy of a PAC file or the network settings (DeepSeek). It was so before: the
+permission copies any proxy the page took to a host, and the stand-in VPN of `ext-specs/firefox-vpn.e2e.mjs` is
+such a proxy. Checked, no finding: `FetchLoader` is the only caller of the page route, and `route()` runs only after
+the gate let a file through.

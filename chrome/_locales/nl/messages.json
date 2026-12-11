@@ -1515,7 +1515,7 @@
         "message": "Proxy (optioneel)"
     },
     "perms_page_breakdown_perm9d": {
-        "message": "Alleen gebruikt met Firefox VPN. Firefox vermeldt deze als beheer van de proxy-instellingen van de browser, maar FastStream wijzigt geen enkele instelling: het verstuurt zijn eigen verzoeken voor een video op dezelfde manier als de verzoeken van de pagina zelf, via de VPN. Zonder deze machtiging laadt FastStream een video die een site aan het adres van de VPN koppelt via de pagina, waarvan de verzoeken ook via de VPN gaan. De speler vraagt er alleen om als de video zelfs dan niet laadt."
+        "message": "Alleen gebruikt met Firefox VPN: deze machtiging is uw schakelaar om te bepalen of FastStream de VPN gebruikt. Firefox vermeldt deze machtiging als beheer van de proxy-instellingen van de browser, maar FastStream wijzigt geen enkele instelling. Aan: FastStream verstuurt zijn eigen verzoeken voor een video op dezelfde manier als de verzoeken van de pagina zelf, via de VPN. Uit: FastStream gebruikt de VPN nooit; zijn verzoeken gaan via uw eigen verbinding, en een video die een site alleen aan het adres van de VPN geeft, wordt niet afgespeeld. De speler biedt dan aan om deze machtiging te verlenen."
     },
     "player_mpv_no_host": {
         "message": "het FastStream-mpv-hulpje reageerde niet – is het geïnstalleerd?"
