@@ -1,8 +1,7 @@
 // A reload keeps what the player buffered (BufferStash): handed to the background, taken back from
 // RAM and OPFS within 20 s.
 //
-// The link is signed anew at every load (?sig=s<n>, as vidmoly does): the same file under a new
-// address is found (BufferHandOff.adopt).
+// The media URL stays the same. The page's load number tracks which player fetched each segment.
 
 import fs from 'node:fs';
 import http from 'node:http';
@@ -24,15 +23,16 @@ const CORS = {
 
 let server;
 let pages = 0;
+let activeLoad = 0;
 let slowLoads = 0;
 // When the server got the slow load (Date.now()).
 let slowAskedAt = 0;
-/** @type {Array<{sig: ?string, at: number}>} */
+/** @type {Array<{load: number, at: number}>} */
 let manifests = [];
 // Longer than the 3 s after which a player gone at a beforeunload with no navigation after
 // it loads again (main.mjs StayedMs).
 const SLOW_MS = 5000;
-/** @type {Array<{sig: ?string, place: ?string, at: number}>} */
+/** @type {Array<{load: number, place: ?string, at: number}>} */
 let segments = [];
 
 /**
@@ -161,20 +161,22 @@ async function tookBackAll() {
 }
 
 /**
- * Waits until the page's player plays the link signed sig.
- * @param {string} sig
+ * Waits until the new page's player plays the stream.
+ * @param {number} load
  * @param {string} what - For the failure.
  * @return {Promise<void>}
  */
-async function playsLink(sig, what) {
+async function playsLink(load, what) {
   let state = null;
   try {
     await browser.waitUntil(async () => {
+      await browser.switchFrame(null);
+      if ((await browser.execute(() => Number(document.body?.dataset.load))) !== load) return false;
       state = await playerState();
-      return state.player && state.readyState >= 2 && state.url.includes(`sig=${sig}&`);
+      return state.player && state.readyState >= 2;
     }, {timeout: 30000, interval: 500});
   } catch (e) {
-    throw new Error(`${what}: ${JSON.stringify(state)}; segments for ${sig}: ${placesFor(sig).size}, all: ${JSON.stringify(segments.slice(-5))}`);
+    throw new Error(`${what}: ${JSON.stringify(state)}; segments for load ${load}: ${placesFor(load).size}, all: ${JSON.stringify(segments.slice(-5))}`);
   }
 }
 
@@ -204,11 +206,11 @@ async function playerSession() {
 }
 
 /**
- * The segments the server sent for a signature.
- * @param {string} sig
+ * The segments the server sent during a page load.
+ * @param {number} load
  * @return {Set<string>} Their places.
  */
-const placesFor = (sig) => new Set(segments.filter((s) => s.sig === sig).map((s) => s.place));
+const placesFor = (load) => new Set(segments.filter((s) => s.load === load).map((s) => s.place));
 
 /**
  * The places the page's player has downloaded, as it says: what a reload hands over. The server's requests are not:
@@ -232,18 +234,15 @@ async function placesDownloaded() {
  * Loads the page, and waits until its player plays and has downloaded `ahead` segments.
  * @param {string} page
  * @param {number} ahead
- * @return {Promise<string>} The signature this load of the page issued.
+ * @return {Promise<number>} The page load number.
  */
 async function loadAndBuffer(page, ahead) {
   await browser.url(`${SITE}${page}`);
-  const sig = `s${pages}`;
-  await browser.waitUntil(async () => {
-    const state = await playerState();
-    return state.player && state.readyState >= 2 && state.url.includes(`sig=${sig}&`);
-  }, {timeout: 30000, timeoutMsg: `the player never played the page's link (${sig})`});
-  await browser.waitUntil(async () => placesFor(sig).size >= ahead,
+  const load = pages;
+  await playsLink(load, `the player never played the page's link`);
+  await browser.waitUntil(async () => placesFor(load).size >= ahead,
       {timeout: 30000, timeoutMsg: `fewer than ${ahead} segments were downloaded ahead`});
-  return sig;
+  return load;
 }
 
 describe('A reload of the page', function() {
@@ -255,14 +254,14 @@ describe('A reload of the page', function() {
         return res.end();
       }
       if (['/watch', '/watch-disk', '/watch-gone', '/watch-slow'].includes(url.pathname)) {
-        pages++;
-        const sig = `s${pages}`;
+        const load = ++pages;
         const answer = () => {
-          // Never from the cache: every load issues a new link.
+          activeLoad = load;
+          // The document is never served from the browser cache.
           res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
           res.end(`<!doctype html><title>watch</title>
-            <video muted style="width: 640px; height: 360px"></video>
-            <script>fetch("${SITE}/v/master.m3u8?sig=${sig}&e=43200");</script>`);
+            <body data-load="${load}"><video muted style="width: 640px; height: 360px"></video>
+            <script>fetch("${SITE}/v/master.m3u8?sig=stable&e=43200");</script>`);
         };
         // /watch-slow answers a load after its first only SLOW_MS later: the old page stays
         // meanwhile, its player gone at beforeunload.
@@ -279,14 +278,13 @@ describe('A reload of the page', function() {
         return res.end('<!doctype html><title>elsewhere</title><p>elsewhere');
       }
       if (url.pathname === '/v/master.m3u8') {
-        const sig = url.searchParams.get('sig');
-        manifests.push({sig, at: Date.now()});
-        res.writeHead(200, {...CORS, 'Content-Type': 'application/vnd.apple.mpegurl'});
-        return res.end(loopedPlaylist(180, '/v/seg/', {unique: true}).replace(/\.ts\?i=/g, `.ts?sig=${sig}&i=`));
+        manifests.push({load: activeLoad, at: Date.now()});
+        res.writeHead(200, {...CORS, 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-store'});
+        return res.end(loopedPlaylist(180, '/v/seg/', {unique: true}).replace(/\.ts\?i=/g, '.ts?sig=stable&i='));
       }
       if (url.pathname.startsWith('/v/seg/')) {
-        segments.push({sig: url.searchParams.get('sig'), place: url.searchParams.get('i'), at: Date.now()});
-        res.writeHead(200, {...CORS, 'Content-Type': 'video/mp2t'});
+        segments.push({load: activeLoad, place: url.searchParams.get('i'), at: Date.now()});
+        res.writeHead(200, {...CORS, 'Content-Type': 'video/mp2t', 'Cache-Control': 'no-store'});
         return res.end(fs.readFileSync(path.join(SEGMENTS, path.basename(url.pathname))));
       }
       res.writeHead(404);
@@ -312,12 +310,12 @@ describe('A reload of the page', function() {
     const first = await loadAndBuffer('/watch', 8);
     const buffered = await placesDownloaded();
     await reloadPage();
-    const second = `s${pages}`;
+    const second = pages;
     await playsLink(second, 'the reloaded page\'s player never played');
     const tookBack = await tookBackAll();
     const again = [...placesFor(second)].filter((place) => buffered.has(place));
     console.log(`      buffered ${buffered.size} before the reload (${placesFor(first).size} asked for); took back`,
-        `${JSON.stringify(tookBack)}; asked for again after it: ${again.length} (${placesFor(second).size} under the new link)`);
+        `${JSON.stringify(tookBack)}; asked for again after it: ${again.length} (${placesFor(second).size} on the new page)`);
     expect(tookBack.of).toBeGreaterThan(0);
     expect(buffered.size).toBeGreaterThan(0);
     expect(again).toEqual([]);
@@ -336,13 +334,13 @@ describe('A reload of the page', function() {
     // takes nothing back.
     await browser.pause(Math.max(0, slowAskedAt + 4000 - Date.now()));
     const old = await playerState();
-    const oldAsked = [...manifests, ...segments].filter((s) => s.sig === first && s.at >= slowAskedAt + 3000).length;
+    const oldAsked = [...manifests, ...segments].filter((s) => s.load === first && s.at >= slowAskedAt + 3000).length;
     expect(Date.now() - slowAskedAt).toBeLessThan(SLOW_MS);
-    const second = `s${pages}`;
+    const second = pages;
     await playsLink(second, 'the reloaded page\'s player never played');
     const tookBack = await tookBackAll();
     const again = [...placesFor(second)].filter((place) => buffered.has(place));
-    console.log(`      4 s into the reload, the old page's player: ${JSON.stringify(old)}; the old link asked for`,
+    console.log(`      4 s into the reload, the old page's player: ${JSON.stringify(old)}; the old page asked for`,
         `${oldAsked} after 3 s; buffered ${buffered.size} before the reload; took back ${JSON.stringify(tookBack)};`,
         `asked for again after it: ${again.length}`);
     expect(old.client).toBe(true);
@@ -366,7 +364,7 @@ describe('A reload of the page', function() {
         {timeout: 30000, timeoutMsg: 'the player wrote no files to the disk'});
     const buffered = await placesDownloaded();
     await reloadPage();
-    const second = `s${pages}`;
+    const second = pages;
     await playsLink(second, 'the reloaded page\'s player never played');
     const tookBack = await tookBackAll();
     const again = [...placesFor(second)].filter((place) => buffered.has(place));
@@ -401,7 +399,7 @@ describe('A reload of the page', function() {
     // Flushed: its files deleted, by nobody but the stash (the 60 s prune is far off).
     expect(await sessionsFromExtension()).not.toContain(handedOver);
     await browser.url(`${SITE}/watch-gone`);
-    const second = `s${pages}`;
+    const second = pages;
     await playsLink(second, 'the page\'s player never played');
     await browser.pause(3000);
     const again = [...placesFor(second)].filter((place) => buffered.has(place));

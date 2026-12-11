@@ -208,3 +208,12 @@ describe('URLUtils.mediaIdentifier', () => {
     }
   });
 });
+
+describe('bufferIdentifier', () => {
+  it('preserves the raw query and keeps resource fragments', () => {
+    const url = 'https://cdn.example/v.mp4?id=one&id=two&sig=a=';
+    expect(URLUtils.bufferIdentifier(url + '#t=10')).toBe(url);
+    expect(URLUtils.bufferIdentifier(url + '#mp4/video/720')).toBe(url + '#mp4/video/720');
+    expect(URLUtils.bufferIdentifier(url.replace('one', 'three'))).not.toBe(URLUtils.bufferIdentifier(url));
+  });
+});

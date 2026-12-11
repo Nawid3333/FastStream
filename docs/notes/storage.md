@@ -701,7 +701,7 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
   So a player hands over at most `BufferHandOff.HandOffRamBytes` (500 MB) of its RAM, init
   segments first, then the levels playing from the playhead on, nearest first, then behind it, then
   the levels left the same way (`HandOffOrder.mjs`; a file still under the link before a new one is
-  matched without the signature), and all of its disk files (they cost no RAM). What is left out is downloaded again. The player
+  matched by its hand-off alias), and all of its disk files (they cost no RAM). What is left out is downloaded again. The player
   that takes it back copies each RAM file into its own page once it knows the buffer is its video's
   (`BufferHandOff.ownAdopted` -> `FSBlob.ownBlob`, one at a time, the playhead's first; one on
   its way to the disk waits for that write, and is copied if the write failed). Measured the same way after the change: 500 MB taken
@@ -715,7 +715,7 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
 - **The key is the page as `BUFFER_TAKE` told the player.** By the hand-off the tab's frames are
   the next page's already: the page frame's address is empty, the player's frame a new object
   (measured). The background answers `BUFFER_TAKE` with the page, and the player names it in its
-  hand-off. Key: page + source identifier + private or not + container (`bufferKey`): two videos on
+  hand-off. Key: page + exact buffer URL + private or not + container (`bufferKey`): two videos on
   one address (`hls.php?v=1`, `?v=2`) never take each other's files.
 - **The stash** (`chrome/background/BufferStash.mjs`) keeps a hand-off `BufferKeepMs` (20 s), then
   lets its Blobs go and deletes its session directory (the background sees the iframe's OPFS:
@@ -782,13 +782,20 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
   (`BufferHandOff.adoptOne`). The player asks for where it starts or resumes before those files'
   turn, and they were downloaded again (`reload-keeps-buffer.e2e`, twice in the week to
   2026-11-02, #620); one that cannot be moved is dropped as lost data and downloaded then.
-- **A new signed link** (vidmoly: `?t=&s=` new at every load): `LinkSignature.linkChange` names
-  the query parameters whose values differ between the old and the new source link, and a request
-  under the new link finds the file with those left out (`looseLink`; `DownloadManager.stored`, an
-  alias: the entry's data stays under its old store id, `entry.blobId`). Parameters that did not
-  change still tell files apart. FreshLink uses the same (`DownloadManager.relink`, the query only):
-  a refused link's fresh one no longer downloads everything again. (FreshLink gives no link in a
-  private window or a container tab since 2026-11-13: "Storage in a private window".)
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:b6afeb66e819a66295b5527a0e4fcb98bdbed30c502698b41744a2ddf2b93ab9 -->
+
+- **A changed media query needs fresh downloads.** The exact stash key uses the source URL
+  with its query intact (`URLUtils.bufferIdentifier`) and leaves the progress identifier alone.
+  A hand-off whose source query changed is declined, including one lent by the tab's page.
+  Segment aliases preserve the raw query too. A single matching part can be shared by two
+  videos and does not establish that their queries select the same media. FreshLink still
+  resumes at the same time and keeps downloads whose request URLs stayed the same.
+  `DownloadManagerHandOff.test.mjs` checks both exact and lent adoption; the query cases in
+  `keep-buffer-ways-back.e2e.mjs` check that Firefox downloads the current media.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **Every way back, and links issued anew in other forms** (the owner, 2026-11-27: "it does not even
   keep it for those 5 minutes, the whole video buffers again", on most hosters; a reload on one HLS
   hoster did keep it). Measured with `ext-specs/keep-buffer-ways-back.e2e.mjs`, an episode page
@@ -816,8 +823,8 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
     depth), and `looseLink` leaves them out of the old parts' links and the new requests' alike;
     the stream's own link stands for itself, so a single file whose whole link changed keeps its
     ranges.
-  - Beyond the query, and for every lent one (its query alone changed too: on another hoster page
-    a query may name another video, `?id=`), nothing of it is used until one part downloaded anew
+  - For a host or path change with the same query, and for buffers lent with the same query,
+    no alias is used until one part downloaded anew
     is the same, byte for byte (`BufferHandOff.checkAdopted`): the parts asked for meanwhile
     download anew, and the first one done decides. Other bytes: another video's, none of it used,
     nothing of it goes on in this player's own hand-off. A check ended before its word (a new

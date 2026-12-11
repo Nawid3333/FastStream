@@ -2951,10 +2951,9 @@ describe('FastStreamClient, a link the server refuses', () => {
     expect(asked()).toEqual([[{type: MessageTypes.REQUEST_FRESH_LINK, url: OLD}]]);
     // Byte for byte: the time came and went without the query written anew.
     expect(client.source.url).toBe(NEW);
-    // The old link's downloads are kept, and found under the new link (DownloadManager.relink):
-    // kept by their URL alone, the new player asked for every one again.
+    // Keep exact downloads, and discard aliases from the previous buffer hand-off.
     expect(client.downloadManager.keepStorageOnce).toHaveBeenCalledTimes(1);
-    expect(client.downloadManager.relink).toHaveBeenCalledExactlyOnceWith(OLD, NEW);
+    expect(client.downloadManager.relink).toHaveBeenCalledExactlyOnceWith();
     made.video.readyState = 1;
     made.emit(DefaultPlayerEvents.LOADEDMETADATA);
     await settle();

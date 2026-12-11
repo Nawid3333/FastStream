@@ -10,7 +10,6 @@ vi.mock('../../chrome/player/utils/EnvUtils.mjs', () => ({EnvUtils: {isExtension
 const {BufferHandOff, handOffBuffer, takeBackBuffer} = await import('../../chrome/player/network/BufferHandOff.mjs');
 
 const OLD = 'https://cdn.test/hls/x/master.m3u8?t=AAA&s=1';
-const NEW = 'https://cdn.test/hls/x/master.m3u8?t=BBB&s=2';
 const seg = (n, sig = 't=AAA&s=1') => `https://cdn.test/hls/x/seg-${n}.ts?${sig}`;
 
 /**
@@ -34,31 +33,21 @@ afterEach(() => {
 });
 
 describe('BufferHandOff', () => {
-  it('takes RAM files back through its host, and a request under the new signature finds them under its own key',
-      async () => {
-        const store = {ownBlob: vi.fn(async () => true)};
-        const {host, downloads} = hostOf(store);
-        const buffer = new BufferHandOff(host);
-        const {taken, bytes, checked, check} = buffer.adopt({
-          url: OLD,
-          session: null,
-          entries: [{url: seg(1), responseType: 'arraybuffer', dataSize: 3, blob: new Blob(['one'])}],
-        }, NEW);
-        expect([taken, bytes, check]).toEqual([1, 3, null]);
-        expect(await checked).toBe(true);
-        expect(host.add).toHaveBeenCalledTimes(1);
-
-        const details = {url: seg(1, 't=BBB&s=2'), responseType: 'arraybuffer'};
-        const key = host.identify(details);
-        const found = buffer.find(details, key);
-        const oldKey = host.identify({url: seg(1), responseType: 'arraybuffer'});
-        expect(found).toMatchObject({url: details.url, blobId: oldKey, status: DownloadStatus.DOWNLOAD_COMPLETE});
-        expect(host.keepUnder).toHaveBeenCalledWith(found, key);
-        expect([...downloads.keys()]).toEqual([key]);
-        expect(buffer.find({url: seg(2, 't=BBB&s=2'), responseType: 'arraybuffer'}, 'other')).toBeUndefined();
-        // Copied into this page, as Firefox's main process holds a Blob handed over.
-        await vi.waitFor(() => expect(store.ownBlob).toHaveBeenCalledWith(oldKey));
-      });
+  it('takes RAM files back at the same URL through its host', async () => {
+    const store = {ownBlob: vi.fn(async () => true)};
+    const {host, downloads} = hostOf(store);
+    const buffer = new BufferHandOff(host);
+    const {taken, bytes, checked, check} = buffer.adopt({
+      url: OLD,
+      session: null,
+      entries: [{url: seg(1), responseType: 'arraybuffer', dataSize: 3, blob: new Blob(['one'])}],
+    }, OLD);
+    expect([taken, bytes, check]).toEqual([1, 3, null]);
+    expect(await checked).toBe(true);
+    const key = host.identify({url: seg(1), responseType: 'arraybuffer'});
+    expect(downloads.get(key)).toMatchObject({status: DownloadStatus.DOWNLOAD_COMPLETE});
+    await vi.waitFor(() => expect(store.ownBlob).toHaveBeenCalledWith(key));
+  });
 
   it('hands over its host\'s finished files: RAM ones in the order asked for up to the cap, then the disk\'s', () => {
     const ram = new Map([['a', new Blob(['aa'])], ['b', new Blob(['bb'])]]);
@@ -120,7 +109,7 @@ describe('handOffBuffer and takeBackBuffer', () => {
       confirmLent: vi.fn((check, taken) => taken),
     };
     return {
-      source: {identifier: OLD, url: OLD},
+      source: {identifier: OLD.split('?')[0], url: OLD},
       bufferPage: {page: 'https://site.test/watch', near: 'https://site.test/', identifier: OLD},
       options: {bufferKeep: 20},
       fragmentsStore: {},
@@ -165,6 +154,7 @@ describe('handOffBuffer and takeBackBuffer', () => {
     const client = clientOf();
     await takeBackBuffer(client, client.source);
 
+    expect(sendMessage).toHaveBeenCalledWith({type: MessageTypes.BUFFER_TAKE, identifier: OLD, url: OLD});
     expect(client.bufferPage).toEqual({page: 'https://site.test/watch', near: 'https://site.test/', identifier: OLD});
     expect(client.downloadManager.bufferHandOff.adopt).toHaveBeenCalledWith(handOff, OLD, {lent: true});
     await vi.waitFor(() => expect(client.bufferTakenBack).toEqual({taken: 3, of: 2, checked: true}));

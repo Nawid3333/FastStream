@@ -205,7 +205,7 @@ export class DownloadManager {
   }
 
   /**
-   * Under its address, or one handed over under the link's old signature, kept under this one from now on.
+   * Under its address, or one handed over under an earlier link, kept under this one from now on.
    * @param {DownloadRequest} details
    * @param {string} key
    * @return {*}
@@ -214,13 +214,9 @@ export class DownloadManager {
     return this.storage.get(key) || this.bufferHandOff.find(details, key);
   }
 
-  /**
-   * Keeps the downloads for a new link to the source (FreshLink): found without the signature.
-   * @param {string} oldUrl
-   * @param {string} newUrl
-   */
-  relink(oldUrl, newUrl) {
-    this.bufferHandOff.relink(oldUrl, newUrl);
+  /** Keeps the downloads at their exact URLs on FreshLink, without aliases from an earlier hand-off. */
+  relink() {
+    this.bufferHandOff.relink();
   }
 
   /**

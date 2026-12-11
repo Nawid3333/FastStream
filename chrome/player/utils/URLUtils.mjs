@@ -92,6 +92,17 @@ export class URLUtils {
   }
 
   /**
+   * Exact kept-buffer identity. Preserve the query byte for byte: it can select the media.
+   * @param {string} url
+   * @return {string}
+   */
+  static bufferIdentifier(url) {
+    const hashAt = url.indexOf('#');
+    if (hashAt === -1) return url;
+    return /^#[^/]+\/\S/.test(url.slice(hashAt)) ? url : url.slice(0, hashAt);
+  }
+
+  /**
   * @param {string} url
   */
   static strip_queryhash(url) {

@@ -2,9 +2,10 @@
 import {DownloadStatus} from '../enums/DownloadStatus.mjs';
 import {MessageTypes} from '../enums/MessageTypes.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
+import {URLUtils} from '../utils/URLUtils.mjs';
 import {DownloadEntry} from './DownloadEntry.mjs';
 import {handOffOrder} from './HandOffOrder.mjs';
-import {linkChange, looseLink} from './LinkSignature.mjs';
+import {linkChange, looseLink, rawQuery} from './LinkSignature.mjs';
 
 const AdoptAtOnce = 8;
 
@@ -79,7 +80,7 @@ export class BufferHandOff {
   }
 
   /**
-   * A handed-over download a request under the link's new signature finds, kept under this one from now on.
+   * A handed-over download a request under the new link finds, kept under this one from now on.
    * @param {DownloadRequest} details
    * @param {string} key - The request's identifier, under which none is kept.
    * @return {DownloadEntry|undefined}
@@ -118,28 +119,11 @@ export class BufferHandOff {
     return this.host.identify({...details, url: change ? looseLink(details.url, change, old) : details.url});
   }
 
-  /**
-   * Keeps the downloads for a new link to the source (FreshLink): found without the signature.
-   * @param {string} oldUrl
-   * @param {string} newUrl
-   */
-  relink(oldUrl, newUrl) {
-    const change = linkChange(oldUrl, newUrl);
-    if (!change?.samePlace || !change.params.size || !this.host.downloads()) {
-      return;
-    }
-    this.adoptedLink = change;
+  /** A fresh link can reuse completed downloads at their original URLs. Drop any pending aliases. */
+  relink() {
     this.#endAdoptCheck(false);
-    this.adopted = new Map();
-    const adopted = /** @type {Map<string, DownloadEntry>} */ (this.adopted);
-    this.host.downloads().forEach((entry) => {
-      const loose = this.looseIdentifier(entry, true);
-      // The first of twins (one file under two issues of the link) stands for both.
-      if (entry.status === DownloadStatus.DOWNLOAD_COMPLETE && !entry.storeRaw && entry.responseType === 'arraybuffer' &&
-          !adopted.has(loose)) {
-        adopted.set(loose, entry);
-      }
-    });
+    this.adopted = null;
+    this.adoptedLink = null;
   }
 
   /**
@@ -208,17 +192,20 @@ export class BufferHandOff {
    *   its link, and still the stash's until confirmLent: its disk files are moved only then.
    * @return {{taken: number, bytes: number, onDisk: Promise<number>, checked: Promise<boolean>, check: ?AdoptCheck}}
    *   Taken at once (RAM), the size of all taken (RAM and disk), how many of the disk's once moved, whether it is used:
-   *   at once for the same place (only the query changed), else once a part downloaded anew is the same
+   *   at once for the same buffer URL, else once a part downloaded anew is the same
    *   (checkAdopted); and its check, for confirmLent.
    */
   adopt(handOff, url, {lent = false} = {}) {
     const change = linkChange(handOff.url, url);
-    if (change === null || !this.host.store()) {
+    const store = this.host.store();
+    // A changed query can select a different video. One matching part cannot validate that video.
+    if (change === null || !store || rawQuery(handOff.url) !== rawQuery(url)) {
+      if (!lent && handOff.session) store?.dropSession(handOff.session);
       return {taken: 0, bytes: 0, onDisk: Promise.resolve(0), checked: Promise.resolve(false), check: null};
     }
     this.#endAdoptCheck(false);
-    this.adoptedLink = change;
-    const verify = lent || !change.samePlace;
+    const verify = lent || URLUtils.bufferIdentifier(handOff.url) !== URLUtils.bufferIdentifier(url);
+    this.adoptedLink = verify ? change : null;
     /** @type {(same: boolean) => void} */
     let settle = () => {};
     const checked = verify ? new Promise((resolve) => {
@@ -383,7 +370,7 @@ export class BufferHandOff {
   #keepAdopted(entry) {
     this.host.add(entry);
     const change = this.adoptedLink;
-    if (change && (!change.samePlace || change.params.size)) {
+    if (change) {
       /** @type {Map<string, DownloadEntry>} */ (this.adopted).set(this.looseIdentifier(entry, true), entry);
     }
   }
@@ -538,7 +525,8 @@ export function handOffBuffer(client) {
   const source = client.source;
   // For the page takeBackBuffer was told (bufferPage): no page, no hand-off. Kept for no time ("Off"): none
   // either, and the reset deletes the files at once.
-  if (!source || !client.bufferPage || source.identifier !== client.bufferPage.identifier || !client.downloadManager ||
+  if (!source || !client.bufferPage || URLUtils.bufferIdentifier(source.url) !== client.bufferPage.identifier ||
+      !client.downloadManager ||
       client.options.bufferKeep === 0) {
     return;
   }
@@ -556,7 +544,7 @@ export function handOffBuffer(client) {
     type: MessageTypes.BUFFER_STASH,
     page: client.bufferPage.page,
     near: client.bufferPage.near,
-    identifier: source.identifier,
+    identifier: client.bufferPage.identifier,
     url: source.url,
     session,
     entries,
@@ -589,12 +577,13 @@ export async function takeBackBuffer(client, source) {
   if (!EnvUtils.isExtension() || source.loadedFromArchive || !/^https?:/i.test(source.url)) {
     return;
   }
+  const identifier = URLUtils.bufferIdentifier(source.url);
   /** @type {*} */
   let answer = null;
   try {
     answer = await chrome.runtime.sendMessage({
       type: MessageTypes.BUFFER_TAKE,
-      identifier: source.identifier,
+      identifier,
       url: source.url,
     });
   } catch (e) {
@@ -606,7 +595,7 @@ export async function takeBackBuffer(client, source) {
   }
   // The page this player is on, which its own hand-off names (handOffBuffer).
   client.bufferPage = typeof answer?.page === 'string' ?
-    {page: answer.page, near: typeof answer.near === 'string' ? answer.near : '', identifier: source.identifier} : null;
+    {page: answer.page, near: typeof answer.near === 'string' ? answer.near : '', identifier} : null;
   if (!Array.isArray(answer?.handOff?.entries) || answer.handOff.entries.length === 0) {
     return;
   }

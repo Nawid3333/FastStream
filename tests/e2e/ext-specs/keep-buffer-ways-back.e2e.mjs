@@ -1,6 +1,5 @@
-// Every way back to a video keeps what its player buffered (BufferStash) within the keep time picked: a reload, Back,
-// the tab closed and opened again, Firefox unloading the tab. And a hoster that issues its links anew in other ways
-// than a query signature: a token in the path, another host, a frame address of its own.
+// Checks kept buffers across reload, Back, reopening and Firefox unloading a tab. A different query requires fresh
+// downloads; a changed host or path with the same query can still use the verified buffer.
 //
 // The pages are built as a series site's are: an episode page framing the hoster's page, whose script loads an HLS
 // stream (FastStream's player takes the place of its <video>).
@@ -32,7 +31,7 @@ let segments = [];
 
 /**
  * How each load of the hoster's page names its stream and itself.
- * query: a new ?sig= at each load (as before). path: a new token in the path. host: every other load from another host.
+ * query: a new ?sig= at each load. path: a new token in the path. host: every other load from another host.
  * frame: the hoster's page itself under a new ?t= at each load. other: as path, but every other load is another
  * video (each segment one TS null packet longer): the kept buffer must not play. switch: as path, the episode page's
  * frame switched to another video's hoster page (switch-b, another language) and back (switch-a).
@@ -44,13 +43,16 @@ function linksFor(name, load) {
   const mode = name.split('-')[0];
   if (mode === 'switch') return {embed: `${SITE}/embed/switch-a`, master: `${SITE}/v/t${load}/master.m3u8`};
   const embed = mode === 'frame' ? `${SITE}/embed/${name}?t=${load}` : `${SITE}/embed/${name}`;
-  if (mode === 'path' || mode === 'other') return {embed, master: `${SITE}/v/t${load}/master.m3u8`};
+  if (mode === 'path' || mode === 'other' || mode === 'frame') return {embed, master: `${SITE}/v/t${load}/master.m3u8`};
   const origin = mode === 'host' && load % 2 === 0 ? OTHER_HOST : SITE;
-  return {embed, master: `${origin}/v/master.m3u8?sig=l${load}&e=43200`};
+  const query = mode === 'host' ? 'host=1' : `sig=l${load}&e=43200`;
+  return {embed, master: `${origin}/v/master.m3u8?${query}`};
 }
 
 /** @type {Map<number, boolean>} The loads that are another video. */
 const otherVideo = new Map();
+/** @type {Map<string, number>} Current host-mode load by hostname. */
+const hostLoad = new Map();
 // A transport stream packet that carries nothing: the same video plays, other bytes.
 const NULL_PACKET = Buffer.concat([Buffer.from([0x47, 0x1f, 0xff, 0x10]), Buffer.alloc(184, 0xff)]);
 
@@ -101,6 +103,7 @@ async function playerState() {
  * @return {string}
  */
 function loadTag(url) {
+  if (url.searchParams.has('host')) return `l${hostLoad.get(url.host)}`;
   return url.searchParams.get('sig') || (url.pathname.match(/^\/v\/(t\d+)\//) || [])[1] || '';
 }
 
@@ -112,7 +115,7 @@ const placesFor = (tag) => new Set(segments.filter((s) => s.load === tag).map((s
  * @return {string}
  */
 function tagOf(mode, load) {
-  return mode === 'path' || mode === 'other' || mode === 'switch' ? `t${load}` : `l${load}`;
+  return mode === 'path' || mode === 'other' || mode === 'switch' || mode === 'frame' ? `t${load}` : `l${load}`;
 }
 
 /**
@@ -127,7 +130,7 @@ async function playing(name, ahead) {
   await browser.waitUntil(async () => {
     state = await playerState();
     const load = lastLoad.get(name);
-    return state.player && state.readyState >= 2 && !!load && state.url.includes(tagOf(mode, load));
+    return state.player && state.readyState >= 2 && !!load && loadTag(new URL(state.url)) === tagOf(mode, load);
   }, {timeout: 30000, interval: 300, timeoutMsg: `the player never played (${mode}): ${JSON.stringify(state)}`});
   const load = /** @type {number} */ (lastLoad.get(name));
   await browser.waitUntil(async () => placesFor(tagOf(mode, load)).size >= ahead,
@@ -250,7 +253,7 @@ async function wayBack(mode, way) {
 describe('Every way back to a video', function() {
   before(async function() {
     server = http.createServer((req, res) => {
-      const url = new URL(req.url, SITE);
+      const url = new URL(req.url, `http://${req.headers.host}`);
       if (req.method === 'OPTIONS') {
         res.writeHead(204, CORS);
         return res.end();
@@ -267,8 +270,9 @@ describe('Every way back to a video', function() {
       if (embed) {
         loads++;
         lastLoad.set(embed[1], loads);
-        otherVideo.set(loads, (embed[1].startsWith('other-') && loads % 2 === 0) || embed[1] === 'switch-b');
+        otherVideo.set(loads, (['other', 'query'].includes(embed[1].split('-')[0]) && loads % 2 === 0) || embed[1] === 'switch-b');
         const {master} = linksFor(embed[1], loads);
+        if (embed[1].startsWith('host-')) hostLoad.set(new URL(master).host, loads);
         res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
         return res.end(`<!doctype html><title>hoster</title>
           <video muted style="width: 640px; height: 360px"></video>
@@ -284,6 +288,7 @@ describe('Every way back to a video', function() {
         const sig = url.searchParams.get('sig');
         let playlist = loopedPlaylist(180, segmentPath, {unique: true});
         if (sig) playlist = playlist.replace(/\.ts\?i=/g, `.ts?sig=${sig}&i=`);
+        if (url.searchParams.has('host')) playlist = playlist.replace(/\.ts\?i=/g, '.ts?host=1&i=');
         res.writeHead(200, {...CORS, 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-store'});
         return res.end(playlist);
       }
@@ -317,18 +322,19 @@ describe('Every way back to a video', function() {
     'query-reload,query-back,query-reopen,query-unloaded,path-reload,host-reload,frame-reload,other-reload,switch-frame')
       .split(',').map((c) => c.split('-'));
   for (const [mode, way] of CASES.filter(([mode]) => mode !== 'other' && mode !== 'switch')) {
-    it(`${mode} links, ${way}: the new player takes back what was buffered`, async function() {
+    it(`${mode} links, ${way}: ${mode === 'query' ? 'downloads the new media' : 'uses the verified buffer'}`, async function() {
       segments = [];
       const result = await wayBack(mode, way);
       if (process.env.KEEP_MEASURE) return;
       expect(result.buffered).toBeGreaterThan(0);
-      expect(result.tookBack?.of).toBeGreaterThan(0);
-      expect(result.tookBack.checked).toBe(true);
-      // Its own link changed only in its query: used at once. Found by the tab's page (another path, host or frame
-      // address), the kept data is used once a part downloaded anew is the same: the parts asked for before that come
-      // again (1 to 23 measured on this fast local server, of 35 to 100), never all.
-      if (mode === 'query') expect(result.again).toBe(0);
-      else expect(result.again).toBeLessThan(result.buffered / 2);
+      if (mode === 'query') {
+        expect(result.tookBack).toMatchObject({taken: 0, checked: false});
+        expect(result.again).toBeGreaterThan(0);
+      } else {
+        expect(result.tookBack?.of).toBeGreaterThan(0);
+        expect(result.tookBack.checked).toBe(true);
+        expect(result.again).toBeLessThan(result.buffered / 2);
+      }
       expect(result.failed).toBe(false);
     });
   }
