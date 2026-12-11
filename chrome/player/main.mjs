@@ -210,9 +210,9 @@ async function recieveSources(request, sendResponse) {
     /** @type {FastStreamWindow} */ (window).fastStream.interfaceController.toggleWindowedFullscreen(true);
   }
 
-  // After an automatic continuation, or a takeover of what the user started, the keyboard comes to this player,
-  // not while the user types in the page or looks at another tab (PAGE_TYPING).
-  if (goesOn && EnvUtils.isExtension()) {
+  // After an automatic continuation, or a takeover of what the user started that set this source, the keyboard
+  // comes to this player, not while the user types in the page or looks at another tab (PAGE_TYPING).
+  if ((continuationOptions.autoPlay || (goesOn && !!autoSetSource)) && EnvUtils.isExtension()) {
     chrome.runtime.sendMessage({type: MessageTypes.REQUEST_KEYBOARD}, (mayTake) => {
       void chrome.runtime.lastError;
       if (mayTake === true) window.focus();

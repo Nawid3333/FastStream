@@ -519,12 +519,14 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   quality menu) switching FastStream on opened Video.js's caption settings dialog in the page: the probe found no
   list, then pressed the hidden "captions settings" item of the captions menu (its text over 40 characters, so it
   went by its class `vjs-texttrack-settings`, a settings key), and Escape does not close that dialog. An opener is
-  now never an item of a menu (in a `[role=menu]` or `[role=listbox]`, or a `menuitem`/`option` itself outside a
-  menubar: pressed unopened, an item acts on its own), and a control whose name or class, id or data-* name another
-  thing (captions, subs, cc, text track, audio, speed...) is skipped even when it also says "settings", unless it
-  names quality. The players' own settings and quality
+  now never an item of a menu (in a `[role=menu]` or `[role=listbox]`, across shadow roots, or a `menuitem`/`option`
+  itself outside a menubar; the control a label is in counts too: pressed unopened, an item acts on its own), and a
+  control whose name or class or id (underscores as spaces: `caption_settings`) name another thing (captions, subs,
+  cc, text track, audio, speed...) is skipped even when it also says "settings", unless it names quality. Not by
+  data-*: it holds states too (`data-state="pause"` on a Settings button; CodeRabbit). The players' own settings and quality
   buttons (Video.js quality selector, Plyr, JW, DPlayer, ArtPlayer, xgplayer, Shaka, Clappr, MediaElement) still
-  pass. `user-started-takeover.e2e.mjs` (Video.js 8 with a captions track: the dialog stays shut).
+  pass. `user-started-takeover.e2e.mjs` (Video.js 8 with a captions track: the dialog stays shut; a player of its
+  own: only its Settings is opened).
 - **Plays during a switch** (DeepSeek review, 2026-11-27): a play the page reports in the tab while
   a switch is still out waits for it (`pageMenuSwitching`, 10 s at most), any video of the tab: the
   file the page loads is unknown until the switch answers, so it cannot be told apart from another
@@ -2375,16 +2377,18 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   key went to the page, whose player was hidden. Only an automatic continuation played on and took the keyboard
   (#449). `content.js` `userStartedTakeover` decides at the takeover, before anything is paused: the video was started
   by the user's press and plays, or the user pressed in its player (anywhere, for one that fills the page; not a key
-  typed in a field) within Firefox's 5 s activation and it has not played and stopped since; a muted video a press
-  anywhere let start (a cookie banner's button) counts only with the press in its player. Measured on vinovo: press at
-  18 ms, FastStream's frame in at 643 ms, the page's `play()` only at 823 ms (Video.js plays once the file loaded), so
-  "it plays" alone missed it. The background asks the player's page (`USER_STARTED_PLAYER`, once per player, while it
-  collects the sources, only with sources to send) and sends `userStarted`; the player plays and asks for the keyboard
-  as a continuation does (`REQUEST_KEYBOARD`: not while the user types in the page or the tab is hidden). A muted
-  preview nobody pressed still opens paused. Not covered: a frame that may not go fullscreen, where the player takes
-  the frame's place (`redirect`), still opens paused (DeepSeek review): no flag survives the navigation that a page
-  could not forge, and F cannot go fullscreen there anyway. `user-started-takeover.e2e.mjs`,
-  `backgroundUserStarted.test.mjs`.
+  typed in a field) within Firefox's 5 s activation and it has not played and stopped since. Where the press that
+  started a video went is kept (`userStartPresses`): a video a key typed in a field let start never counts, and a
+  muted one (a preview a cookie banner's button let start) only when that press, or one now, was in its player
+  (CodeRabbit). Measured on vinovo: press at 18 ms, FastStream's frame in at 643 ms, the page's `play()` only at 823
+  ms (Video.js plays once the file loaded), so "it plays" alone missed it. The background asks the player's page
+  (`USER_STARTED_PLAYER`, once per player, while it collects the sources, only with sources to send) and sends
+  `userStarted`; the player plays and, when it set that source, asks for the keyboard as a continuation does
+  (`REQUEST_KEYBOARD`: not while the user types in the page or the tab is hidden). A muted preview nobody pressed
+  still opens paused. Not covered: a frame that may not go fullscreen, where the player takes the frame's place
+  (`redirect`), still opens paused (DeepSeek review): no flag survives the navigation that a page could not forge, and
+  F cannot go fullscreen there anyway. `user-started-takeover.e2e.mjs`, `backgroundUserStarted.test.mjs`,
+  `contentUserStartedTakeover.test.mjs`.
 - **`custom/bilibili_content.js` `loadDashTracks`** - Bilibili lists one quality in up to three
   codecs (H.264, HEVC, AV1) under one id (32 for 480p). Put in one AdaptationSet, the player saw
   one level per id, all of the set's first codec; where Firefox could not start that codec's

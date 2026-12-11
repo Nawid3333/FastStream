@@ -58,6 +58,27 @@ ${loadOnPress('play')}`,
     '/muted': `<!doctype html><title>a preview</title>
 <h1>A preview</h1>
 <video id="v" muted autoplay style="display: block; width: 640px; height: 360px" src="${file}"></video>`,
+    // A player of its own whose menu is made on a click: its Settings button names a state in a data-* value,
+    // beside controls that are something else's (a class with underscores, a span in a menu's item, a button in
+    // a shadow root inside a menu).
+    '/custom': `<!doctype html><title>a player of its own</title>
+<div id="player" style="position: relative; width: 800px; height: 450px">
+  <video id="v" preload="auto" style="display: block; width: 800px; height: 450px" src="${file}"></video>
+  <div class="bar">
+    <button id="settings" aria-label="Settings" data-state="pause"></button>
+    <button id="caption" class="caption_settings"></button>
+    <div id="item" role="menuitem"><span title="Settings"></span></div>
+    <div role="menu"><div id="host"></div></div>
+  </div>
+</div>
+<script>
+  window.pressed = [];
+  const note = (id) => () => window.pressed.push(id);
+  for (const id of ['settings', 'caption', 'item']) document.getElementById(id).addEventListener('click', note(id));
+  const root = document.getElementById('host').attachShadow({mode: 'open'});
+  root.innerHTML = '<button aria-label="Settings"></button>';
+  root.querySelector('button').addEventListener('click', note('shadow'));
+</script>`,
     // Video.js with a captions track and no quality menu: its captions menu holds a hidden "captions settings" item.
     '/videojs': `<!doctype html><title>a Video.js page</title>
 <link rel="stylesheet" href="/npm/video.js/dist/video-js.min.css">
@@ -156,8 +177,10 @@ describe('A video the user started in the page, taken over by FastStream', funct
         res.writeHead(page ? 200 : 404, {'Content-Type': 'text/html; charset=utf-8'});
         res.end(page || '');
       } catch (e) {
+        // Told in the spec's log, not to the page (CodeQL js/xss-through-exception, js/stack-trace-exposure).
+        console.error(e);
         res.writeHead(500);
-        res.end(String(e));
+        res.end();
       }
     });
     await new Promise((resolve) => server.listen(PORT, '127.0.0.1', resolve));
@@ -218,6 +241,19 @@ describe('A video the user started in the page, taken over by FastStream', funct
     await browser.pause(2000);
     state = await playerState();
     expect({paused: state?.paused, keyboard: state?.keyboard}).toEqual({paused: true, keyboard: false});
+  });
+
+  it('opens only the page player\'s own Settings while reading its menu, none of its other controls', async function() {
+    await browser.url('about:blank');
+    await browser.url(SITE + '/custom');
+    await oneTab();
+    await intoPlayer('the page\'s own player');
+    await browser.switchFrame(null);
+    // The menu is looked for as the file is detected: the Settings button first, then the next control 1.5 s on.
+    await browser.waitUntil(() => browser.execute(() => window.pressed.includes('settings')),
+        {timeout: 20000, timeoutMsg: 'the Settings button was never opened'});
+    await browser.pause(6000);
+    expect(await browser.execute(() => [...new Set(window.pressed)])).toEqual(['settings']);
   });
 
   it('leaves the page player\'s other controls alone while reading its menu: Video.js\'s captions dialog stays shut', async function() {

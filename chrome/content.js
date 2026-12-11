@@ -2825,6 +2825,9 @@
 
   // The videos the user started: MPV by its shortcut takes only those, not an autoplay.
   const userStartedVideos = new WeakSet();
+  // Where the press that started each of them went (null: Firefox's activation from a press in another frame).
+  /** @type {WeakMap<HTMLVideoElement, ?Element>} */
+  const userStartPresses = new WeakMap();
 
   // How long Firefox counts a press as the user's (dom.user_activation.transient.timeout).
   const UserActivationMs = 5000;
@@ -2858,13 +2861,18 @@
   function userStartedTakeover(found) {
     const video = found.video;
     if (video.ended) return false;
-    // Typing in a field of the player starts nothing.
-    const typed = !!lastPressTarget && (/** @type {HTMLElement} */ (lastPressTarget).isContentEditable === true ||
-      /^(INPUT|TEXTAREA|SELECT)$/.test(lastPressTarget.tagName));
-    const pressedIn = performance.now() - lastUserGestureAt <= UserActivationMs && !!lastPressTarget && !typed &&
-      flatTreeParents(lastPressTarget).includes(found.highest);
-    // A muted preview that a press anywhere let start (a cookie banner's button) is not one the user started.
-    if (userStartedVideos.has(video) && !video.paused && (!video.muted || pressedIn)) return true;
+    /** @param {?Element} press @return {boolean} A key typed in a field: it starts nothing. */
+    const typedIn = (press) => !!press && (/** @type {HTMLElement} */ (press).isContentEditable === true ||
+      /^(INPUT|TEXTAREA|SELECT)$/.test(press.tagName));
+    /** @param {?Element} press @return {boolean} */
+    const inPlayer = (press) => !!press && !typedIn(press) && flatTreeParents(press).includes(found.highest);
+    const pressedIn = performance.now() - lastUserGestureAt <= UserActivationMs && inPlayer(lastPressTarget);
+    if (userStartedVideos.has(video) && !video.paused) {
+      const start = userStartPresses.get(video) ?? null;
+      // Not one a key typed in a field let start; a muted one only from a press in its player, then or now (a
+      // muted preview a cookie banner's button let start is no video the user started).
+      if (!typedIn(start) && (!video.muted || inPlayer(start) || pressedIn)) return true;
+    }
     return pressedIn && (!video.paused || video.played.length === 0);
   }
 
@@ -2903,6 +2911,7 @@
     if (!video || video.tagName !== 'VIDEO') return;
     if (playFollowsUserPress()) {
       userStartedVideos.add(video);
+      userStartPresses.set(video, performance.now() - lastUserGestureAt <= UserActivationMs ? lastPressTarget : null);
       reportUserPlay(video);
     } else if (window !== window.top) {
       // A player frame the click above created has no press and no activation of its own (docs/notes/mpv.md).

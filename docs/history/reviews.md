@@ -2094,3 +2094,23 @@ player per frame at a time (`frame.playerOpening`), as `GET_PLAYED_VIDEO` alread
 control of a player that never played, moments before the takeover (DeepSeek): rare, and no player names its play
 button the same way. Skipping only a menu item's own role instead of everything in a menu (DeepSeek): a control bar
 marked `role=menu` would only cost the page's quality list, a pressed item opens a dialog.
+
+CodeRabbit's review of the same PR (its first on this repository; 8 findings, 3 architecture notes). Real, **fixed**:
+
+- **A muted video the user started in its player** stopped counting once the press was over 5 s old (the toolbar
+  button pressed later); and **an unmuted one a key typed in a field let start** still counted. content.js now keeps
+  where the press that started each video went (`userStartPresses`). `contentUserStartedTakeover.test.mjs`: both
+  fail without it.
+- The probe: **`caption_settings`** (an underscore is a word character for `\b`); **a label in a `menuitem`** passed
+  the menu check while its click target was the item; **a `role=menu` outside a shadow root** was not seen from
+  inside; **a state in data-*** (`data-state="pause"`, `data-audio="on"`) made a Settings button something else's,
+  so the menu was never opened. Words now from class and id only, underscores as spaces; the menu check walks across
+  shadow roots and checks the click target. `user-started-takeover.e2e.mjs` "a player of its own": the release
+  before never opened its Settings.
+- **The keyboard was asked for after a takeover whose source the player did not set** (it had one already, or the
+  pick was a playlist of stills): now only with the source set.
+
+Rejected: a quality row in a menu already open (CodeRabbit): the probe runs while the page's menus are closed, and
+the rows of a menu it opened are `qualityRows`', not openers. A player that loads again after the page answered
+(CodeRabbit): it starts paused, as any player that loads again did before; the takeover's start is once per player
+on purpose, so a reload after a pause does not start the video again.
