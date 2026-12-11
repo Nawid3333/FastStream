@@ -324,6 +324,40 @@ describe('AudioAnalyzer, a background player destroyed before its metadata came'
   });
 });
 
+describe('AudioAnalyzer volume history', () => {
+  it.each([NaN, Infinity, 2 ** 53 / 10])('ignores an unusable history timestamp (%s)', async (time) => {
+    const {AudioAnalyzer} = await import('../../chrome/player/modules/analyzer/AudioAnalyzer.mjs');
+    const analyzer = new AudioAnalyzer(makeClient(null));
+    const onVolume = vi.fn();
+    analyzer.on('volume', onVolume);
+
+    analyzer.onVolumeFrameProcessed(time, -20);
+
+    expect(Object.keys(analyzer.getVolumeData())).toEqual([]);
+    expect(onVolume).not.toHaveBeenCalled();
+  });
+
+  it('fills gaps up to the eight-frame window and still emits pre-roll samples', async () => {
+    const {AudioAnalyzer} = await import('../../chrome/player/modules/analyzer/AudioAnalyzer.mjs');
+    const analyzer = new AudioAnalyzer(makeClient(null));
+    const onVolume = vi.fn();
+    analyzer.on('volume', onVolume);
+
+    analyzer.onVolumeFrameProcessed(-0.02, -40);
+    expect(onVolume).toHaveBeenLastCalledWith(-0.02, -40, 0);
+    expect(Object.keys(analyzer.getVolumeData())).toEqual([]);
+
+    analyzer.onVolumeFrameProcessed(0, -32);
+    analyzer.onVolumeFrameProcessed(0.8, -16);
+    expect(analyzer.getVolumeData()).toEqual([-32, -30, -28, -26, -24, -22, -20, -18, -16]);
+    expect(onVolume).toHaveBeenLastCalledWith(0.8, -16, 7);
+
+    analyzer.onVolumeFrameProcessed(1.7, -20);
+    expect(analyzer.getVolumeData()[16]).toBeUndefined();
+    expect(onVolume).toHaveBeenLastCalledWith(1.7, -20, 0);
+  });
+});
+
 describe('AudioAnalyzer, an audio track switched after the analysis finished', () => {
   // a track switch after the end analyses the new track
   it('drops the old track\'s volumes and analyses the new one', async () => {

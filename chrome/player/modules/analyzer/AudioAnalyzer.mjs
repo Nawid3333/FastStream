@@ -47,6 +47,9 @@ export class AudioAnalyzer extends EventEmitter {
    */
   onVolumeFrameProcessed(time, volume) {
     const frame = Math.floor(time * this.outputRate);
+    // An extreme sound offset can make unit steps stop changing the frame index.
+    if (!Number.isSafeInteger(frame)) return;
+
     // The first ~20 ms of playback come stamped just before 0, and frame -1 became a
     // property of the array.
     if (frame < 0) {
@@ -57,7 +60,7 @@ export class AudioAnalyzer extends EventEmitter {
     const interpMax = 8;
     let interp = 0;
     if (frame >= 2 && !this.volumeBuffer[frame - 1]) {
-      // interpolate. Find last non-zero frame within 5 frames
+      // Safe integer steps keep the search and fill within this eight-frame window.
       let lastFrame = frame - 2;
       const min = Math.max(0, frame - interpMax);
       while (lastFrame > min && !this.volumeBuffer[lastFrame]) {
