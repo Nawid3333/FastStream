@@ -1988,3 +1988,8 @@ that is only a service's name, the site scripts' sets of reported manifests (a f
 start lost in `sampledDuration` when a fragmented track starts at 0 (tens of ms), a second finger ending a touch
 drag, a refused `play()` at a GIF's start, and a cleared subtitle track held by the syncer or `lastActiveTracks`
 until the next use.
+
+The fixes' diff then went to the Claude API and to DeepSeek; neither found a defect. Settled by the code: a carriage
+return before a `<br>`'s line end (`srt2webvtt` removes every `\r` before it splits the cues), and a line of spaces
+lost to the collapse (the test "keeps a line of spaces or tabs inside a cue" fails if it is). Accepted as is: a page
+refused with 403 or 404 is not cancelled either (an error page is small, and the 15 s timeout ends it).
