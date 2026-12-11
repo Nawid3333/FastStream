@@ -1533,6 +1533,22 @@ describe('a stream that came through Firefox VPN', () => {
     expect(bg.titles.get(1)).toContain('Firefox VPN');
   });
 
+  it('keeps a protected source in Firefox when only its frame route is cached', async () => {
+    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}]});
+    await bg.navigated(1, PAGE);
+    await bg.frameAdded(1, 5, PAGE, 'episode');
+    await bg.command('toggle_mpv', 1);
+    await bg.request({tabId: 1, frameId: 5, parentFrameId: 0, url: EPISODE, proxyInfo: VPN});
+
+    const {VpnMirror} = await import('../../chrome/background/background.mjs');
+    VpnMirror.hosts.clear();
+
+    await bg.message({type: 'MPV_USER_PLAY', src: EPISODE}, {tabId: 1, frameId: 5});
+    await bg.wait(2000);
+    expect(bg.toMpv()).toEqual([]);
+    expect(bg.titles.get(1)).toContain('Firefox VPN');
+  });
+
   it('is not sent when the toolbar button enters MPV mode', async () => {
     bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}]});
     await bg.navigated(1, PAGE);

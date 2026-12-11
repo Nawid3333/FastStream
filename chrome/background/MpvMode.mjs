@@ -1500,7 +1500,7 @@ export async function openInMpv(tabId, url, ...rest) {
         'This video loads only through its page, and mpv cannot open it: FastStream plays it here.',
     };
   }
-  if (VpnMirror.throughBrowserVpn(detected, incognito) || VpnMirror.throughBrowserVpn(url, incognito)) {
+  if (VpnMirror.throughBrowserVpn(detected, incognito, tabId) || VpnMirror.throughBrowserVpn(url, incognito, tabId)) {
     if (Logging) console.log('[MPV] not handed off, Firefox VPN carries it:', url);
     stopPacking.abort();
     return Promise.resolve({
