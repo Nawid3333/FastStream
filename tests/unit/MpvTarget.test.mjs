@@ -46,7 +46,12 @@ const STREAMS = [
 ];
 
 const PAGES = [
-  undefined, '', 42, 'about:blank', 'ftp://site.test/', 'moz-extension://x/player.html',
+  undefined,
+  '',
+  42,
+  'about:blank',
+  'ftp://site.test/',
+  'moz-extension://x/player.html',
   'https://site.test/ep-1',
   'HTTP://Site.test/Ep?x=1&y=2#frag',
   'https://site.test/' + CLAPPER + FLAG + '/' + E_ACUTE,
@@ -59,20 +64,34 @@ const CONTENT_TYPES = [undefined, 'anime', 'movie', 'native', 'Anime', 'document
 
 const quality = (height, extra = {}) => ({url: `https://h.test/${height}.mp4`, label: `${height}p`, height, ...extra});
 const QUALITY_LISTS = [
-  undefined, 'not a list', [], [quality(720)],
+  undefined,
+  'not a list',
+  [],
+  [quality(720)],
   [quality(1080), quality(720)],
   [quality(1080, {label: 'Full' + TAB + 'HD' + LF + DEL + ' ' + CLAPPER}), quality(720, {label: '  ' + 'x'.repeat(39) + FLAG + 'tail'})],
   [quality(1080, {height: 1080.5}), quality(720, {height: -1}), quality(480, {height: 20000}), quality(360, {height: '360'})],
-  [quality(1080, {url: 'file:///C:/x.mp4'}), quality(720, {url: 'https:' + BACKSLASH + BACKSLASH + 'host' + BACKSLASH + 'share'}),
-    quality(480), quality(360, {url: 'https://h.test/360.mp4#frag'})],
-  [quality(1080, {url: 'https://h.test/' + 'a'.repeat(2049 - 'https://h.test/'.length)}), quality(720),
-    quality(480, {url: 'https://h.test/' + 'b'.repeat(2048 - 'https://h.test/'.length)})],
+  [
+    quality(1080, {url: 'file:///C:/x.mp4'}),
+    quality(720, {url: 'https:' + BACKSLASH + BACKSLASH + 'host' + BACKSLASH + 'share'}),
+    quality(480),
+    quality(360, {url: 'https://h.test/360.mp4#frag'}),
+  ],
+  [
+    quality(1080, {url: 'https://h.test/' + 'a'.repeat(2049 - 'https://h.test/'.length)}),
+    quality(720),
+    quality(480, {url: 'https://h.test/' + 'b'.repeat(2048 - 'https://h.test/'.length)}),
+  ],
   [null, quality(1080, {label: 5}), quality(720, {label: undefined}), quality(480, {url: 'https://H.TEST/a b%2C.mp4'})],
   Array.from({length: 13}, (_, i) => quality(100 + i)),
 ];
 
 const TITLES = [
-  undefined, '', '   ', 42, null,
+  undefined,
+  '',
+  '   ',
+  42,
+  null,
   'Show - Episode 3',
   ' a' + LF + 'b' + TAB + 'c  d ' + DEL + 'e' + NEL + 'f' + NBSP + 'g ',
   'x'.repeat(250),
@@ -85,12 +104,21 @@ const TITLES = [
 ];
 
 const HEADER_LISTS = [
-  undefined, null, 'Referer: x', [],
-  [{name: 'Referer', value: 'https://site.test/?list=a,b,,c'}, {name: 'Origin', value: 'https://site.test'},
-    {name: 'User-Agent', value: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}],
+  undefined,
+  null,
+  'Referer: x',
+  [],
+  [
+    {name: 'Referer', value: 'https://site.test/?list=a,b,,c'},
+    {name: 'Origin', value: 'https://site.test'},
+    {name: 'User-Agent', value: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'},
+  ],
   [{name: 'referer', value: 'https://site.test/'}, {name: 'REFERER', value: 'https://other.test/'}],
-  [{name: 'Cookie', value: 'a=b'}, {name: 'Referer', value: 'https://site.test/' + E_ACUTE},
-    {name: 'Origin', value: 'https://site.test' + LF + 'X: 1'}],
+  [
+    {name: 'Cookie', value: 'a=b'},
+    {name: 'Referer', value: 'https://site.test/' + E_ACUTE},
+    {name: 'Origin', value: 'https://site.test' + LF + 'X: 1'},
+  ],
   [{name: 'Referer', value: 'https://site.test/' + BACKSLASH}, {name: 'User-Agent', value: 'UA'}],
   [{name: 'Referer', value: ''}, {name: 'Origin', value: 'o'.repeat(4097)}, {name: 'User-Agent', value: 'u'.repeat(4096)}],
   [null, {name: 5, value: 'x'}, {value: 'x'}, {name: 'Origin'}, {name: 'Origin', value: 7}],
@@ -261,8 +289,11 @@ describe('fs-quality (faststream-quality.lua reads it)', () => {
     // No file:, no UNC path; a file's own fragment is cut off (mpv's path match ends at '#').
     expect(lists[7].map((entry) => entry.url)).toEqual(['https://h.test/480.mp4', 'https://h.test/360.mp4']);
     expect(lists[8].map((entry) => entry.height)).toEqual([720, 480]);
-    expect(lists[9]).toEqual([{url: 'https://h.test/1080.mp4', label: '', height: 1080}, {url: 'https://h.test/720.mp4', label: '', height: 720},
-      {url: 'https://h.test/a%20b%2C.mp4', label: '480p', height: 480}]);
+    expect(lists[9]).toEqual([
+      {url: 'https://h.test/1080.mp4', label: '', height: 1080},
+      {url: 'https://h.test/720.mp4', label: '', height: 720},
+      {url: 'https://h.test/a%20b%2C.mp4', label: '480p', height: 480},
+    ]);
     expect(lists[10].map((entry) => entry.height)).toEqual(Array.from({length: 12}, (_, i) => 100 + i));
   });
 
@@ -306,8 +337,23 @@ describe('streamTitle', () => {
 
 describe('startOf', () => {
   it('takes a start of a second or more and under 10^7, to the millisecond, cut not rounded', () => {
-    expect(STARTS.map((start) => Target.startOf({start}))).toEqual([undefined, undefined, undefined, undefined, undefined,
-      1, 1, 2.3, 754.5, 1234567.891, 9999999.999, undefined, undefined, undefined, undefined]);
+    expect(STARTS.map((start) => Target.startOf({start}))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      1,
+      1,
+      2.3,
+      754.5,
+      1234567.891,
+      9999999.999,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 });
 
@@ -353,8 +399,11 @@ describe('for any input (fast-check)', () => {
   });
 
   it('lists at most 12 qualities, each an http(s) file without a fragment, a plain label and a whole height', () => {
-    const entry = fc.record({url: fc.oneof(text.map((t) => 'https://h.test/' + t), text), label: fc.oneof(text, fc.integer()),
-      height: fc.oneof(fc.integer({min: -10, max: 20000}), fc.double())});
+    const entry = fc.record({
+      url: fc.oneof(text.map((t) => 'https://h.test/' + t), text),
+      label: fc.oneof(text, fc.integer()),
+      height: fc.oneof(fc.integer({min: -10, max: 20000}), fc.double()),
+    });
     fc.assert(fc.property(fc.array(entry, {maxLength: 14}), (list) => {
       const fragment = Target.qualityFragmentFor(list);
       if (fragment === undefined) return;
@@ -408,20 +457,46 @@ describe('the play message for a stream', () => {
     CASES.push([url]);
   }
   for (let i = 0; i < PAGES.length; i++) {
-    CASES.push([STREAMS[i % STREAMS.length], undefined, HEADER_LISTS[i % HEADER_LISTS.length], CONTENT_TYPES[i % CONTENT_TYPES.length],
-      PAGES[i], TITLES[i % TITLES.length], {startTime: STARTS[i % STARTS.length], qualities: QUALITY_LISTS[i % QUALITY_LISTS.length]}]);
+    CASES.push([
+      STREAMS[i % STREAMS.length],
+      undefined,
+      HEADER_LISTS[i % HEADER_LISTS.length],
+      CONTENT_TYPES[i % CONTENT_TYPES.length],
+      PAGES[i],
+      TITLES[i % TITLES.length],
+      {startTime: STARTS[i % STARTS.length], qualities: QUALITY_LISTS[i % QUALITY_LISTS.length]},
+    ]);
   }
   for (let i = 0; i < TITLES.length; i++) {
-    CASES.push([STREAMS[(i * 3) % STREAMS.length], undefined, HEADER_LISTS[(i + 4) % HEADER_LISTS.length], 'anime',
-      'https://site.test/ep-' + i, TITLES[i], {startTime: STARTS[(i + 5) % STARTS.length],
+    CASES.push([
+      STREAMS[(i * 3) % STREAMS.length],
+      undefined,
+      HEADER_LISTS[(i + 4) % HEADER_LISTS.length],
+      'anime',
+      'https://site.test/ep-' + i,
+      TITLES[i],
+      {
+        startTime: STARTS[(i + 5) % STARTS.length],
         qualities: QUALITY_LISTS[(i + 3) % QUALITY_LISTS.length],
-        subtitles: [{label: 'English ' + FLAG, srt: SRT}, {label: 'y'.repeat(99) + CLAPPER + 'tail', srt: SRT}, {srt: '  '}]}]);
+        subtitles: [
+          {label: 'English ' + FLAG, srt: SRT},
+          {label: 'y'.repeat(99) + CLAPPER + 'tail', srt: SRT},
+          {srt: '  '},
+        ],
+      },
+    ]);
   }
 
   it('carries the target, title, start, header fields and subtitles', async () => {
-    const play = await sent(['https://cdn.test/a.m3u8?t=1', undefined,
+    const play = await sent([
+      'https://cdn.test/a.m3u8?t=1',
+      undefined,
       [{name: 'Referer', value: PAGE}, {name: 'Cookie', value: 'a=b'}, {name: 'Origin', value: 'https://site.test/' + BACKSLASH}],
-      'anime', PAGE, ' Show - Episode 3 ', {startTime: 754.5, qualities: QUALITY_LISTS[4], subtitles: [{label: 'English', srt: SRT}]}]);
+      'anime',
+      PAGE,
+      ' Show - Episode 3 ',
+      {startTime: 754.5, qualities: QUALITY_LISTS[4], subtitles: [{label: 'English', srt: SRT}]},
+    ]);
     expect(play).toEqual({
       type: 'play',
       target: `https://cdn.test/a.m3u8?t=1#fs-content=anime&fs-id=${PAGE_ID}&${PAGE_TAG}&fs-quality=` +
@@ -454,8 +529,15 @@ describe('the play message for a stream', () => {
 
 describe('a private window\'s stream', () => {
   it('carries fs-private=1 after its resume key, which it keeps, and nothing else changes', async () => {
-    const stream = {url: 'https://cdn.test/a.m3u8?t=1', contentType: 'anime', pageUrl: 'https://site.test/ep-1',
-      qualities: [{url: 'https://cdn.test/720.mp4', label: '720p', height: 720}, {url: 'https://cdn.test/1080.mp4', label: '1080p', height: 1080}]};
+    const stream = {
+      url: 'https://cdn.test/a.m3u8?t=1',
+      contentType: 'anime',
+      pageUrl: 'https://site.test/ep-1',
+      qualities: [
+        {url: 'https://cdn.test/720.mp4', label: '720p', height: 720},
+        {url: 'https://cdn.test/1080.mp4', label: '1080p', height: 1080},
+      ],
+    };
     const normal = await Target.mpvTargetUrl(stream);
     const hidden = await Target.mpvTargetUrl({...stream, private: true});
     expect(normal).not.toContain('fs-private');

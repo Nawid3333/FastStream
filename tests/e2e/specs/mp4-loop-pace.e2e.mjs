@@ -61,8 +61,15 @@ function videoState() {
   return browser.execute(() => {
     const video = /** @type {any} */ (window).fastStream?.player?.getVideo?.();
     if (!video) return null;
-    return {time: video.currentTime, paused: video.paused, ended: video.ended, seeking: video.seeking,
-      readyState: video.readyState, duration: video.duration, rate: video.playbackRate};
+    return {
+      time: video.currentTime,
+      paused: video.paused,
+      ended: video.ended,
+      seeking: video.seeking,
+      readyState: video.readyState,
+      duration: video.duration,
+      rate: video.playbackRate,
+    };
   });
 }
 

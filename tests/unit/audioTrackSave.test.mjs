@@ -62,7 +62,8 @@ function saveOptions() {
   const progress = [];
   const cancels = [];
   return {
-    progress, cancels,
+    progress,
+    cancels,
     options: {onProgress: (p) => progress.push(p), registerCancel: (cancel) => cancels.push(cancel)},
   };
 }
@@ -215,7 +216,8 @@ function mp4Player(file, {rangeSize = 4096, currentAudioTrack = 0, fileLength = 
   const entries = new Map();
   const downloaded = [];
   return {
-    fragments, downloaded,
+    fragments,
+    downloaded,
     metaData: {audioTracks: [{codec: 'mp4a.40.2'}, {codec: 'ac-3'}]},
     currentAudioTrack,
     fileLength,
@@ -323,8 +325,10 @@ describe('DirectVideoPlayer: the audio track saved', () => {
           asked.push({url, init});
           return new BufferSource(file);
         });
-    expect(asked).toEqual([{url: 'https://media.example/film.mp4',
-      init: expect.objectContaining({requestInit: {headers: {'X-Token': 'abc'}, credentials: 'same-origin'}})}]);
+    expect(asked).toEqual([{
+      url: 'https://media.example/film.mp4',
+      init: expect.objectContaining({requestInit: {headers: {'X-Token': 'abc'}, credentials: 'same-origin'}}),
+    }]);
     // Gives up on a server that keeps refusing, as Mediabunny's own default never does.
     expect(asked[0].init.getRetryDelay(1)).toBe(1);
     expect(asked[0].init.getRetryDelay(3)).toBe(null);

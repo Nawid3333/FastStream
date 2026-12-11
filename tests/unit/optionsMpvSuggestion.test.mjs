@@ -18,7 +18,9 @@ import {splice} from '../../tools/splicer.mjs';
 //   (the signed .xpi) keeps it.
 
 vi.mock('../../chrome/player/utils/SearchUtils.mjs', () => ({
-  initsearch: vi.fn(), resetSearch: vi.fn(), searchWithQuery: vi.fn(),
+  initsearch: vi.fn(),
+  resetSearch: vi.fn(),
+  searchWithQuery: vi.fn(),
 }));
 // The update banner's check, which runs in the extension too: none due, no newer version.
 vi.mock('../../chrome/player/utils/UpdateChecker.mjs', () => ({
@@ -111,7 +113,9 @@ async function openOptionsPage({options = {}, stored = {}, answer = {ok: true, m
 
   await import('../../chrome/player/options/options.mjs');
   const page = {
-    doc, sent, local,
+    doc,
+    sent,
+    local,
     byId: (id) => doc.getElementById(id),
     banner: () => doc.getElementById('mpvsuggestbox'),
     hostAsked: () => sent.filter((message) => message.type === 'MPV_TEST').length,

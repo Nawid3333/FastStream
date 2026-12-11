@@ -18,7 +18,11 @@ none.compile();
  */
 function response(url, {statusCode = 200, method = 'GET', type = 'xmlhttprequest', headers = {}} = {}) {
   return {
-    url, requestId: 1, statusCode, method, type,
+    url,
+    requestId: 1,
+    statusCode,
+    method,
+    type,
     responseHeaders: Object.entries(headers).map(([name, value]) => ({name, value})),
   };
 }

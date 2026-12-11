@@ -10,8 +10,20 @@ import {matroskaAudioCodecs} from './MatroskaAudio.mjs';
 import {primaryAudioTrack} from './AudioTrackSave.mjs';
 
 // Headers a rule on the element's requests must not set: they describe the request, not the site.
-const NOT_FOR_THE_ELEMENT = new Set(['range', 'if-range', 'accept-encoding', 'host', 'connection', 'content-length',
-  'transfer-encoding', 'te', 'upgrade', 'keep-alive', 'expect', 'trailer']);
+const NOT_FOR_THE_ELEMENT = new Set([
+  'range',
+  'if-range',
+  'accept-encoding',
+  'host',
+  'connection',
+  'content-length',
+  'transfer-encoding',
+  'te',
+  'upgrade',
+  'keep-alive',
+  'expect',
+  'trailer',
+]);
 
 /**
  * The background's header commands (SET_HEADERS) for the element's requests: false removes a header.

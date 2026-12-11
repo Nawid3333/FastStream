@@ -17,7 +17,11 @@ function loadPageFetch(page = {}) {
   const onConnect = [];
   const fetch = vi.fn(page.fetch || (async () => new Response('')));
   const context = vm.createContext({
-    URL, AbortController, AbortSignal, Response, fetch,
+    URL,
+    AbortController,
+    AbortSignal,
+    Response,
+    fetch,
     location: {href: 'https://player.example/embed/1', origin: 'https://player.example'},
     chrome: {runtime: {
       id: 'faststream-id',
@@ -32,7 +36,10 @@ function loadPageFetch(page = {}) {
     const messageListeners = [];
     const disconnectListeners = [];
     const port = {
-      name, sender, received: [], disconnected: false,
+      name,
+      sender,
+      received: [],
+      disconnected: false,
       postMessage: (msg) => port.received.push(msg),
       disconnect: () => {
         port.disconnected = true;
@@ -74,8 +81,15 @@ describe('page-fetch.js', () => {
   it('lets a request name only Range, Accept and If-Range: the rest are the page\'s own', async () => {
     const page = loadPageFetch();
     const port = page.connect();
-    port.send({id: 1, url: 'https://cdn.example/v.mp4', headers: {'Range': 'bytes=0-', 'Accept': '*/*', 'If-Range': 'x',
-      'Cookie': 'a=b', 'Referer': 'https://evil.example/', 'Origin': 'https://evil.example', 'X-Any': '1'}});
+    port.send({id: 1, url: 'https://cdn.example/v.mp4', headers: {
+      'Range': 'bytes=0-',
+      'Accept': '*/*',
+      'If-Range': 'x',
+      'Cookie': 'a=b',
+      'Referer': 'https://evil.example/',
+      'Origin': 'https://evil.example',
+      'X-Any': '1',
+    }});
     await finished(port, 1);
     expect(page.fetch.mock.calls[0][1].headers).toEqual({'Range': 'bytes=0-', 'Accept': '*/*', 'If-Range': 'x'});
     expect(page.fetch.mock.calls[0][1].priority).toBe('auto');

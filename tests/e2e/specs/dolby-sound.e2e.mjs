@@ -113,15 +113,57 @@ describe('Dolby sound, converted', function() {
   before(function() {
     // The sound of the long fixture as Dolby Digital, then as Dolby Digital Plus 5.1.
     ensureFile('ac3-only.mp4', ['-i', LONG_FIXTURE, '-map', '0:v', '-map', '0:a', '-c:v', 'copy', '-c:a', 'ac3']);
-    ensureFile('eac3-51-only.mp4', ['-i', LONG_FIXTURE, '-map', '0:v', '-map', '0:a', '-c:v', 'copy',
-      '-af', 'aformat=channel_layouts=5.1', '-c:a', 'eac3']);
+    ensureFile('eac3-51-only.mp4', [
+      '-i',
+      LONG_FIXTURE,
+      '-map',
+      '0:v',
+      '-map',
+      '0:a',
+      '-c:v',
+      'copy',
+      '-af',
+      'aformat=channel_layouts=5.1',
+      '-c:a',
+      'eac3',
+    ]);
     // Silence with a 50 ms tone at 10 s, for where the converted sound puts it.
-    ensureFile('ac3-beep.mp4', ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo:d=40', '-f', 'lavfi',
-      '-i', 'sine=frequency=1000:sample_rate=48000:duration=0.05', '-filter_complex',
+    ensureFile('ac3-beep.mp4', [
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc=r=48000:cl=stereo:d=40',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=1000:sample_rate=48000:duration=0.05',
+      '-filter_complex',
       '[1]aformat=channel_layouts=stereo,adelay=10000:all=1[b];[0][b]amix=inputs=2:duration=first:normalize=0[a]',
-      '-map', '[a]', '-c:a', 'ac3']);
-    ensureFile('ac3-first.mp4', ['-i', LONG_FIXTURE, '-map', '0:v', '-map', '0:a', '-map', '0:a', '-c:v', 'copy',
-      '-c:a:0', 'ac3', '-c:a:1', 'copy', '-metadata:s:a:0', 'language=eng', '-metadata:s:a:1', 'language=eng']);
+      '-map',
+      '[a]',
+      '-c:a',
+      'ac3',
+    ]);
+    ensureFile('ac3-first.mp4', [
+      '-i',
+      LONG_FIXTURE,
+      '-map',
+      '0:v',
+      '-map',
+      '0:a',
+      '-map',
+      '0:a',
+      '-c:v',
+      'copy',
+      '-c:a:0',
+      'ac3',
+      '-c:a:1',
+      'copy',
+      '-metadata:s:a:0',
+      'language=eng',
+      '-metadata:s:a:1',
+      'language=eng',
+    ]);
   });
 
   it('plays an MP4 whose only sound is AC-3 with its sound, and after a seek', async function() {
@@ -257,8 +299,16 @@ describe('Dolby sound, converted', function() {
       const source = new mediabunny.Input({formats: mediabunny.ALL_FORMATS, source: new mediabunny.BufferSource(bytes)});
       const trackId = (await source.getPrimaryAudioTrack()).id;
       const ended = Promise.withResolvers();
-      const converter = new SoundConverter({size: bytes.byteLength, read: async (start, end) => bytes.slice(start, end),
-        close: () => {}}, trackId, wrapper, {playhead: () => 9, ahead: () => 60, ended: () => ended.resolve(), failed: ended.reject});
+      const converter = new SoundConverter({
+        size: bytes.byteLength,
+        read: async (start, end) => bytes.slice(start, end),
+        close: () => {},
+      }, trackId, wrapper, {
+        playhead: () => 9,
+        ahead: () => 60,
+        ended: () => ended.resolve(),
+        failed: ended.reject,
+      });
       const started = performance.now();
       converter.start(9);
       // To the end (40 s): nothing to wait for that far ahead of the playhead.
@@ -272,11 +322,16 @@ describe('Dolby sound, converted', function() {
         at += part.byteLength;
       }
       const converted = new mediabunny.Input({formats: mediabunny.ALL_FORMATS, source: new mediabunny.BufferSource(all)});
-      return {offset, original: await onset(source, 0), converted: await onset(converted, offset),
-        codec: await (await converted.getPrimaryAudioTrack()).codec, done,
+      return {
+        offset,
+        original: await onset(source, 0),
+        converted: await onset(converted, offset),
+        codec: await (await converted.getPrimaryAudioTrack()).codec,
+        done,
         reached: offset + await (await converted.getPrimaryAudioTrack()).computeDuration(),
         // Times faster than it plays (31 s from 9 s on): 56 on the owner's PC, about 2% of a core while it plays.
-        speed: Math.round(31 / seconds)};
+        speed: Math.round(31 / seconds),
+      };
     }, `${globalThis.__E2E_FIXTURES_ORIGIN__}/fixtures/mp4-shapes/ac3-beep.mp4`);
     console.log('      tone:', JSON.stringify(result));
     expect(result.done).toBe(true);

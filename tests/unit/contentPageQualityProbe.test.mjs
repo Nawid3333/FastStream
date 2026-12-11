@@ -5,8 +5,10 @@ import {loadContentScript} from './contentDom.mjs';
 // content.js answers PAGE_QUALITY_PROBE with the page player's menu (page-quality-control.js) and the size its
 // video plays: the background finds the entry in use by it when the menu marks none (PageMenuQuality.mjs).
 
-const MENU = {id: 1, choices: [{label: '360p', height: 360, auto: false, selected: false},
-  {label: '1080p', height: 1080, auto: false, selected: false}]};
+const MENU = {id: 1, choices: [
+  {label: '360p', height: 360, auto: false, selected: false},
+  {label: '1080p', height: 1080, auto: false, selected: false},
+]};
 
 /**
  * A page whose video plays a 640x360 file; its menu as the stand-in answers it.

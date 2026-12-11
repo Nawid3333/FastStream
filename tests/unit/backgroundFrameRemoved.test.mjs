@@ -57,10 +57,14 @@ describe('a player the background lost while Firefox had unloaded it', () => {
     const first = await bg.message({type: 'PLAYER_LOADED', url: player('page-1'), parentFrameId: 0}, {tabId: 1, frameId: 7});
     expect(first?.isMainPlayer).toBe(true);
     bg.unload();
-    bg = await loadBackground({tabs: [{id: 1, url: PAGE}], session, sessionReady,
+    bg = await loadBackground({
+      tabs: [{id: 1, url: PAGE}],
+      session,
+      sessionReady,
       // The page says it opened a player (TabHolder.playerParentProof): this background never
       // heard it name itself.
-      onTabMessage: ({message}) => (message.type === 'IS_PLAYER_OPENER' ? true : undefined)});
+      onTabMessage: ({message}) => (message.type === 'IS_PLAYER_OPENER' ? true : undefined),
+    });
   }
 
   it('is counted: a second player in the tab is not its main player', async () => {

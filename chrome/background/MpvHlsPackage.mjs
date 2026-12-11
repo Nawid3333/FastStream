@@ -7,8 +7,13 @@ import {withKeyOf} from '../player/network/StreamQuery.mjs';
 // handles both (sniffing, StreamQuery); for mpv its playlists go to the helper with every address made whole,
 // and mpv plays them from files (the helper's checkHlsPackage).
 
-const HLS_TYPES = ['application/vnd.apple.mpegurl', 'application/x-mpegurl', 'application/mpegurl', 'audio/mpegurl',
-  'audio/x-mpegurl'];
+const HLS_TYPES = [
+  'application/vnd.apple.mpegurl',
+  'application/x-mpegurl',
+  'application/mpegurl',
+  'audio/mpegurl',
+  'audio/x-mpegurl',
+];
 // The helper's MaxHlsBytes and its 32 files.
 export const MAX_PACKAGE_BYTES = 12 * 1024 * 1024;
 const MAX_MEDIA_PLAYLISTS = 31;

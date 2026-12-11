@@ -34,8 +34,13 @@ describe('PageFetchChannel', () => {
     const pending = channel.fetch('https://cdn.example/v.mp4', {headers: {Range: 'bytes=0-5'}, priority: 'high'});
     expect(port.posted).toEqual([{id: 1, url: 'https://cdn.example/v.mp4', headers: {Range: 'bytes=0-5'}, priority: 'high'}]);
 
-    port.answer({id: 1, status: 206, statusText: 'Partial Content', url: 'https://cdn.example/final.mp4',
-      headers: {'content-range': 'bytes 0-5/10', 'content-type': 'video/mp4'}});
+    port.answer({
+      id: 1,
+      status: 206,
+      statusText: 'Partial Content',
+      url: 'https://cdn.example/final.mp4',
+      headers: {'content-range': 'bytes 0-5/10', 'content-type': 'video/mp4'},
+    });
     const response = await pending;
     expect(response.status).toBe(206);
     expect(response.url).toBe('https://cdn.example/final.mp4');

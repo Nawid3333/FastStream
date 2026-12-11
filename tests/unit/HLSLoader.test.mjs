@@ -340,8 +340,13 @@ describe('HLSLoader, an encrypted segment the store has no place for', () => {
     const decrypted = new Uint8Array([0x47, 1, 2, 3]).buffer;
     const decrypt = vi.fn(async (entry, response) => ({...response, data: decrypted}));
     player.fragmentRequester.decryptionFor = vi.fn((frag) => (frag?.fs_oldcryptdata ? decrypt : null));
-    const frag = {sn: 0, trackID: 0, level: 0, url: 'http://127.0.0.1/live/seg0.ts',
-      fs_oldcryptdata: {uri: 'http://127.0.0.1/key', iv: new Uint8Array(16)}};
+    const frag = {
+      sn: 0,
+      trackID: 0,
+      level: 0,
+      url: 'http://127.0.0.1/live/seg0.ts',
+      fs_oldcryptdata: {uri: 'http://127.0.0.1/key', iv: new Uint8Array(16)},
+    };
     const onError = vi.spyOn(console, 'error').mockImplementation(() => {});
     new (hlsLoaderFactory(player))().load({url: frag.url, frag}, {}, fragmentCallbacks());
     onError.mockRestore();

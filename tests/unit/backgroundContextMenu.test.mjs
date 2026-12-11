@@ -49,8 +49,11 @@ describe('updateMenus', () => {
     } finally {
       error.mockRestore();
     }
-    expect(titles).toEqual({[MenuIds.MPV]: 'menu_mpv_off', [MenuIds.LINK_PLAYER]: 'menu_link_in_faststream',
-      [MenuIds.LINK_MPV]: 'menu_link_in_mpv'});
+    expect(titles).toEqual({
+      [MenuIds.MPV]: 'menu_mpv_off',
+      [MenuIds.LINK_PLAYER]: 'menu_link_in_faststream',
+      [MenuIds.LINK_MPV]: 'menu_link_in_mpv',
+    });
     expect(refreshed).toBe(1);
   });
 });
@@ -87,8 +90,11 @@ describe('the right-click menu', () => {
   it('is made at the background\'s start, for web pages, the MPV items only with MPV mode', async () => {
     bg = await loadBackground({options: {mpvMode: false}});
     expect([...bg.menuItems.keys()]).toEqual([MenuIds.PLAYER, MenuIds.MPV, MenuIds.LINK_PLAYER, MenuIds.LINK_MPV]);
-    expect(bg.menuItems.get(MenuIds.PLAYER)).toMatchObject({contexts: ['page', 'frame', 'video', 'audio'], visible: true,
-      documentUrlPatterns: ['http://*/*', 'https://*/*', 'file:///*']});
+    expect(bg.menuItems.get(MenuIds.PLAYER)).toMatchObject({
+      contexts: ['page', 'frame', 'video', 'audio'],
+      visible: true,
+      documentUrlPatterns: ['http://*/*', 'https://*/*', 'file:///*'],
+    });
     expect(bg.menuItems.get(MenuIds.LINK_PLAYER)).toMatchObject({contexts: ['link'], targetUrlPatterns: ['http://*/*', 'https://*/*']});
     expect(bg.menuItems.get(MenuIds.MPV).visible).toBe(false);
     expect(bg.menuItems.get(MenuIds.LINK_MPV).visible).toBe(false);
@@ -155,8 +161,11 @@ describe('the right-click menu', () => {
   });
 
   it('opens a link in MPV: the video the user starts there goes to mpv, not one that starts by itself', async () => {
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE, index: 0, windowId: 1}],
-      fetch: playlists({[EPISODE]: 1400, [AD]: 30})});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE, index: 0, windowId: 1}],
+      fetch: playlists({[EPISODE]: 1400, [AD]: 30}),
+    });
     await bg.menuClick(MenuIds.LINK_MPV, 1, {linkUrl: NEXT});
     const id = bg.createdTabs[0].id;
     bg.tabs.push({id, url: NEXT});
@@ -188,8 +197,10 @@ describe('the right-click menu', () => {
 
   it('keeps the player for a link opened in it on a site the MPV Allowlist names', async () => {
     // The allowlist started MPV on the new tab's first address, over the choice of the player.
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
-      tabs: [{id: 1, url: 'https://other.test/', index: 0, windowId: 1}]});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: 'https://other.test/', index: 0, windowId: 1}],
+    });
     await bg.menuClick(MenuIds.LINK_PLAYER, 1, {linkUrl: NEXT});
     const id = bg.createdTabs[0].id;
     bg.tabs.push({id, url: NEXT});
@@ -202,8 +213,10 @@ describe('the right-click menu', () => {
 
   it('keeps that choice when the new tab shows about:blank first', async () => {
     // the step from about:blank is no new site: the reset keeps what holds the allowlist off
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
-      tabs: [{id: 1, url: 'https://other.test/', index: 0, windowId: 1}]});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: 'https://other.test/', index: 0, windowId: 1}],
+    });
     await bg.menuClick(MenuIds.LINK_PLAYER, 1, {linkUrl: NEXT});
     const id = bg.createdTabs[0].id;
     bg.tabs.push({id, url: 'about:blank'});

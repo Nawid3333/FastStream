@@ -34,8 +34,12 @@ const rowKey = (action) => browser.execute((selector) => {
 // user's own on a key that has since become a preset.
 const legacy = {
   keybinds: {
-    WindowedFullscreen: 'KeyW', NextChapter: 'KeyA', PreviousVideo: 'KeyB',
-    FlipVideo: 'KeyV', RotateVideo: 'KeyR', ToggleVisualFilters: 'KeyQ',
+    WindowedFullscreen: 'KeyW',
+    NextChapter: 'KeyA',
+    PreviousVideo: 'KeyB',
+    FlipVideo: 'KeyV',
+    RotateVideo: 'KeyR',
+    ToggleVisualFilters: 'KeyQ',
     ResetPlaybackRate: 'KeyY',
   },
 };

@@ -9,9 +9,12 @@ const ERROR_DETAILS = {
   BUFFER_ADD_CODEC_ERROR: 'bufferAddCodecError',
   BUFFER_INCOMPATIBLE_CODECS_ERROR: 'bufferIncompatibleCodecsError',
 };
-vi.mock('../../chrome/player/modules/hls.mjs', () => ({Hls: class {
-  static ErrorDetails = ERROR_DETAILS;
-}, AbrController: class {}}));
+vi.mock('../../chrome/player/modules/hls.mjs', () => ({
+  Hls: class {
+    static ErrorDetails = ERROR_DETAILS;
+  },
+  AbrController: class {},
+}));
 vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({DOMElements: {}}));
 vi.mock('../../chrome/player/modules/Localize.mjs', () => ({
   Localize: {getMessage: (key, substitutions = []) => [key, ...substitutions].join('|')},
@@ -191,8 +194,10 @@ describe('the sound of a TS segment, from its program map', () => {
 
   it('finds DVB AC-3, E-AC-3 and DTS by their descriptors', () => {
     // As ffmpeg writes them with mpegts_flags=system_b: the registration, then the DVB descriptor.
-    expect(tsAudioCodecs(segment(pat(), pmt([H264,
-      {type: 0x06, descriptors: [0x05, 4, ...ascii('EAC3'), 0x7a, 1, 0x00, 0x0a, 4, ...ascii('und'), 0]}]))))
+    expect(tsAudioCodecs(segment(pat(), pmt([
+      H264,
+      {type: 0x06, descriptors: [0x05, 4, ...ascii('EAC3'), 0x7a, 1, 0x00, 0x0a, 4, ...ascii('und'), 0]},
+    ]))))
         .toEqual({unplayable: ['ec-3'], playable: false, picture: true});
     expect(tsAudioCodecs(segment(pat(), pmt([H264, {type: 0x06, descriptors: [0x6a, 1, 0x00]}]))).unplayable).toEqual(['ac-3']);
     expect(tsAudioCodecs(segment(pat(), pmt([H264, {type: 0x06, descriptors: [0x7b, 0]}]))).unplayable).toEqual(['dtsc']);
@@ -283,8 +288,32 @@ function matroska(...codecIds) {
   const header = element([0x1a, 0x45, 0xdf, 0xa3], element([0x42, 0x82], ascii('matroska')));
   const tracks = codecIds.flatMap(track);
   // The segment's size unknown, as a live writer leaves it; the track list's two bytes long.
-  return new Uint8Array([...header, 0x18, 0x53, 0x80, 0x67, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-    0x16, 0x54, 0xae, 0x6b, 0x40 | (tracks.length >> 8), tracks.length & 0xff, ...tracks, 0x1f, 0x43, 0xb6, 0x75]);
+  return new Uint8Array([
+    ...header,
+    0x18,
+    0x53,
+    0x80,
+    0x67,
+    0x01,
+    0xff,
+    0xff,
+    0xff,
+    0xff,
+    0xff,
+    0xff,
+    0xff,
+    0x16,
+    0x54,
+    0xae,
+    0x6b,
+    0x40 | (tracks.length >> 8),
+    tracks.length & 0xff,
+    ...tracks,
+    0x1f,
+    0x43,
+    0xb6,
+    0x75,
+  ]);
 }
 
 /**
@@ -307,11 +336,34 @@ function asMuxersWrite(codecIds, padding, codecPrivate = []) {
   const header = element([0x1a, 0x45, 0xdf, 0xa3], element([0x42, 0x82], ascii('matroska')));
   const seek = element([0x4d, 0xbb], [...element([0x53, 0xab], [0x16, 0x54, 0xae, 0x6b]), ...element([0x53, 0xac], [0x13, 0xac])]);
   const seekHead = element([0x11, 0x4d, 0x9b, 0x74], seek);
-  const tracks = codecIds.flatMap((codecId, i) => sized([0xae], [...element([0xd7], [i + 1]),
-    ...(i === 0 ? sized([0x63, 0xa2], codecPrivate) : []), ...element([0x86], ascii(codecId))]));
-  return new Uint8Array([...header, 0x18, 0x53, 0x80, 0x67, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-    ...seekHead, ...sized([0xec], new Array(padding).fill(0)), ...element([0x15, 0x49, 0xa9, 0x66], element([0x2a, 0xd7, 0xb1], [0x0f, 0x42, 0x40])),
-    ...sized([0x16, 0x54, 0xae, 0x6b], tracks), 0x1f, 0x43, 0xb6, 0x75]);
+  const tracks = codecIds.flatMap((codecId, i) => sized([0xae], [
+    ...element([0xd7], [i + 1]),
+    ...(i === 0 ? sized([0x63, 0xa2], codecPrivate) : []),
+    ...element([0x86], ascii(codecId)),
+  ]));
+  return new Uint8Array([
+    ...header,
+    0x18,
+    0x53,
+    0x80,
+    0x67,
+    0x01,
+    0xff,
+    0xff,
+    0xff,
+    0xff,
+    0xff,
+    0xff,
+    0xff,
+    ...seekHead,
+    ...sized([0xec], new Array(padding).fill(0)),
+    ...element([0x15, 0x49, 0xa9, 0x66], element([0x2a, 0xd7, 0xb1], [0x0f, 0x42, 0x40])),
+    ...sized([0x16, 0x54, 0xae, 0x6b], tracks),
+    0x1f,
+    0x43,
+    0xb6,
+    0x75,
+  ]);
 }
 
 describe('the sound of a Matroska file, from its track list', () => {
@@ -351,8 +403,17 @@ describe('the sound of a Matroska file, from its track list', () => {
  */
 function hlsPlayer(hls = {audioTracks: [], levels: [], stopLoad: vi.fn()}) {
   const player = Object.create(HLSPlayer.prototype);
-  Object.assign(player, {hls, isPreview: false, isAudioOnly: false, unplayableAudio: null, audioFailure: null,
-    failedForAudio: false, saidUnplayableAudio: false, checkedSegmentAudio: false, emit: vi.fn()});
+  Object.assign(player, {
+    hls,
+    isPreview: false,
+    isAudioOnly: false,
+    unplayableAudio: null,
+    audioFailure: null,
+    failedForAudio: false,
+    saidUnplayableAudio: false,
+    checkedSegmentAudio: false,
+    emit: vi.fn(),
+  });
   return player;
 }
 
@@ -439,8 +500,14 @@ describe('Firefox\'s own player, which plays a Matroska file without its sound',
     vi.stubGlobal('fetch', fetch);
     vi.stubGlobal('document', {baseURI: 'http://127.0.0.1/player/index.html'});
     const player = Object.create(DirectVideoPlayer.prototype);
-    Object.assign(player, {video: {mozHasAudio}, source: {url: 'http://127.0.0.1/film.mkv', headers: {}},
-      isPreview: false, isAudioOnly: false, checkedAudioOf: null, emit: vi.fn()});
+    Object.assign(player, {
+      video: {mozHasAudio},
+      source: {url: 'http://127.0.0.1/film.mkv', headers: {}},
+      isPreview: false,
+      isAudioOnly: false,
+      checkedAudioOf: null,
+      emit: vi.fn(),
+    });
     return {player, fetch};
   }
 
@@ -501,8 +568,10 @@ describe('the load error for such sound', () => {
     vi.spyOn(EnvUtils, 'isExtension').mockReturnValue(true);
     vi.spyOn(EnvUtils, 'isAndroid').mockReturnValue(false);
     const openInMpv = vi.fn(() => Promise.resolve());
-    const {message, onClick} = unplayableAudioFailure({options: {mpvMode: true},
-      interfaceController: {saveManager: {openInMpv}}}, ['ec-3']);
+    const {message, onClick} = unplayableAudioFailure({
+      options: {mpvMode: true},
+      interfaceController: {saveManager: {openInMpv}},
+    }, ['ec-3']);
     expect(message).toBe('player_error_audio_unplayable_mpv|Dolby Digital Plus (E-AC-3)');
     onClick();
     expect(openInMpv).toHaveBeenCalledOnce();

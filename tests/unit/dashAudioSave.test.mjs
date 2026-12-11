@@ -62,7 +62,9 @@ afterEach(() => {
  */
 function representation(id, type, {segmentBase = false} = {}) {
   const rep = {
-    id, range: segmentBase ? null : 'listed', presentationTimeOffset: 0,
+    id,
+    range: segmentBase ? null : 'listed',
+    presentationTimeOffset: 0,
     adaptation: {type, period: {start: 0}},
     hasInitialization: () => rep.range !== null,
     hasSegments: () => !segmentBase,
@@ -77,8 +79,14 @@ function representation(id, type, {segmentBase = false} = {}) {
  * @return {Object} dash.js's MediaInfo of an adaptation set.
  */
 function mediaInfo(type, lang, reps) {
-  return {type, lang, mimeType: `${type}/mp4`, codec: `${type}/mp4; codecs="mp4a.40.2"`, streamInfo: {duration: 4},
-    bitrateList: reps.map((rep) => ({id: rep.id, bandwidth: 128000}))};
+  return {
+    type,
+    lang,
+    mimeType: `${type}/mp4`,
+    codec: `${type}/mp4; codecs="mp4a.40.2"`,
+    streamInfo: {duration: 4},
+    bitrateList: reps.map((rep) => ({id: rep.id, bandwidth: 128000})),
+  };
 }
 
 /**
@@ -110,7 +118,11 @@ function dashPlayer({audio, video, files, listings, live = false, periods = 1}) 
         return rep;
       },
       updateSegmentData: async (rep) => ({segments: listings[rep.id].index.map(([start, end], i) => ({
-        media: listings[rep.id].init, mediaRange: `${start}-${end - 1}`, startTime: i * 96000, duration: 96000, timescale: 48000,
+        media: listings[rep.id].init,
+        mediaRange: `${start}-${end - 1}`,
+        startTime: i * 96000,
+        duration: 96000,
+        timescale: 48000,
       }))}),
     }),
     getDashHandler: () => ({

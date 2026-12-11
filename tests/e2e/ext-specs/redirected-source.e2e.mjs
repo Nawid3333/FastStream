@@ -45,8 +45,13 @@ function sendVideo(req, res) {
   const size = fs.statSync(VIDEO).size;
   const range = byteRange(req.headers.range, size);
   if (range && range !== 'unsatisfiable') {
-    res.writeHead(206, {...CORS, 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes',
-      'Content-Range': `bytes ${range.start}-${range.end}/${size}`, 'Content-Length': range.end - range.start + 1});
+    res.writeHead(206, {
+      ...CORS,
+      'Content-Type': 'video/mp4',
+      'Accept-Ranges': 'bytes',
+      'Content-Range': `bytes ${range.start}-${range.end}/${size}`,
+      'Content-Length': range.end - range.start + 1,
+    });
     sendFile(res, VIDEO, range);
     return;
   }
@@ -117,8 +122,13 @@ describe('A stream the page asks for through a redirect', function() {
   before(async function() {
     server = http.createServer((req, res) => {
       const url = new URL(req.url, SITE);
-      const entry = {method: req.method, path: url.pathname, status: 200,
-        referer: req.headers.referer, token: req.headers['x-token']};
+      const entry = {
+        method: req.method,
+        path: url.pathname,
+        status: 200,
+        referer: req.headers.referer,
+        token: req.headers['x-token'],
+      };
       requests.push(entry);
       const answer = (status, headers) => {
         entry.status = status;

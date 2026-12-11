@@ -38,8 +38,10 @@ const refused = [
   42,
 ];
 
-for (const [name, check] of [['MpvBackend.isStreamUrl', (url) => MpvBackend.isStreamUrl(url)],
-  ['the native host\'s isStreamUrl', hostIsStreamUrl]]) {
+for (const [name, check] of [
+  ['MpvBackend.isStreamUrl', (url) => MpvBackend.isStreamUrl(url)],
+  ['the native host\'s isStreamUrl', hostIsStreamUrl],
+]) {
   describe(name, () => {
     it.each(allowed)('lets %s through', (url) => {
       expect(check(url)).toBe(true);

@@ -87,8 +87,12 @@ describe('frame rates', () => {
 describe('a DASH representation', () => {
   it('reads its type, codec, size, rate and frame rate', () => {
     const info = describeDashRepresentation({
-      mimeType: 'video/mp4', codecs: 'av01.0.08M.08', width: 1920, height: 1080,
-      bandwidth: 2500000, frameRate: '30000/1001',
+      mimeType: 'video/mp4',
+      codecs: 'av01.0.08M.08',
+      width: 1920,
+      height: 1080,
+      bandwidth: 2500000,
+      frameRate: '30000/1001',
     });
     expect(info).toMatchObject({type: 'video', codec: 'av01.0.08M.08', width: 1920, height: 1080, bitrate: 2500000, videoRange: 'SDR'});
     expect(info.frameRate).toBeCloseTo(29.97, 2);
@@ -96,12 +100,21 @@ describe('a DASH representation', () => {
 
   it('reads PQ and HLG from the transfer characteristics, as one descriptor or a list', () => {
     const scheme = 'urn:mpeg:mpegB:cicp:TransferCharacteristics';
-    expect(describeDashRepresentation({mimeType: 'video/mp4', codecs: 'hvc1.2.4.L153.B0',
-      EssentialProperty: {schemeIdUri: scheme, value: '16'}}).videoRange).toBe('PQ');
-    expect(describeDashRepresentation({mimeType: 'video/mp4', codecs: 'hvc1.2.4.L153.B0',
-      SupplementalProperty: [{schemeIdUri: 'urn:other', value: '1'}, {schemeIdUri: scheme, value: 18}]}).videoRange).toBe('HLG');
-    expect(describeDashRepresentation({mimeType: 'video/mp4', codecs: 'hvc1.1.6.L93.B0',
-      EssentialProperty: {schemeIdUri: scheme, value: '1'}}).videoRange).toBe('SDR');
+    expect(describeDashRepresentation({
+      mimeType: 'video/mp4',
+      codecs: 'hvc1.2.4.L153.B0',
+      EssentialProperty: {schemeIdUri: scheme, value: '16'},
+    }).videoRange).toBe('PQ');
+    expect(describeDashRepresentation({
+      mimeType: 'video/mp4',
+      codecs: 'hvc1.2.4.L153.B0',
+      SupplementalProperty: [{schemeIdUri: 'urn:other', value: '1'}, {schemeIdUri: scheme, value: 18}],
+    }).videoRange).toBe('HLG');
+    expect(describeDashRepresentation({
+      mimeType: 'video/mp4',
+      codecs: 'hvc1.1.6.L93.B0',
+      EssentialProperty: {schemeIdUri: scheme, value: '1'},
+    }).videoRange).toBe('SDR');
   });
 
   it('counts Dolby Vision as HDR', () => {
@@ -126,7 +139,12 @@ describe('what is asked', () => {
 
   it('fills what a manifest leaves out, and asks nothing without a codec', () => {
     expect(videoProbeFor({codec: 'avc1.640028'})).toEqual({
-      contentType: 'video/mp4; codecs="avc1.640028"', width: 1920, height: 1080, bitrate: 5000000, framerate: 30, videoRange: 'SDR',
+      contentType: 'video/mp4; codecs="avc1.640028"',
+      width: 1920,
+      height: 1080,
+      bitrate: 5000000,
+      framerate: 30,
+      videoRange: 'SDR',
     });
     expect(videoProbeFor({codec: null})).toBe(null);
     expect(audioProbeFor({codec: undefined})).toBe(null);
@@ -167,7 +185,11 @@ describe('asking Firefox', () => {
     expect(b).toEqual(HW);
     expect(decodingInfo).toHaveBeenCalledTimes(1);
     expect(decodingInfo.mock.calls[0][0]).toEqual({type: 'media-source', video: {
-      contentType: 'video/mp4; codecs="av01.0.08M.08"', width: 1920, height: 1080, bitrate: 2e6, framerate: 30,
+      contentType: 'video/mp4; codecs="av01.0.08M.08"',
+      width: 1920,
+      height: 1080,
+      bitrate: 2e6,
+      framerate: 30,
     }});
     expect(cachedAnswer(probe)).toEqual(HW);
   });
@@ -264,7 +286,9 @@ describe('DASH levels', () => {
     await probeDecoding(probe);
     const details = new Map([['video-r1', {probe, frameRate: 60, videoRange: 'PQ'}]]);
     const track = {
-      mimeType: 'video/mp4', lang: 'en', codec: 'video/mp4;codecs="av01.0.08M.10"',
+      mimeType: 'video/mp4',
+      lang: 'en',
+      codec: 'video/mp4;codecs="av01.0.08M.10"',
       bitrateList: [{id: 'r1', width: 3840, height: 2160, bandwidth: 1e7}, {id: 'r2', width: 1920, height: 1080, bandwidth: 4e6}],
     };
     const levels = DashTrackUtils.getVideoLevelList([track], details);

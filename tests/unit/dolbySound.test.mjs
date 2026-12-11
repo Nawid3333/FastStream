@@ -211,8 +211,13 @@ describe('the sound conversion', () => {
     await vi.waitFor(() => expect(wrapper.ops.filter(([op]) => op === 'offset')).toHaveLength(2));
     const second = wrapper.ops.findIndex(([op, value]) => op === 'offset' && value === 6);
     // After the second run's offset: its own init and fragments only (three, up to 2 s past 6).
-    await vi.waitFor(() => expect(wrapper.ops.slice(second)).toEqual([['offset', 6], ['init', [1, 2]],
-      ['media', [3, 4]], ['media', [3, 4]], ['media', [3, 4]]]));
+    await vi.waitFor(() => expect(wrapper.ops.slice(second)).toEqual([
+      ['offset', 6],
+      ['init', [1, 2]],
+      ['media', [3, 4]],
+      ['media', [3, 4]],
+      ['media', [3, 4]],
+    ]));
     converter.destroy();
   });
 
@@ -314,13 +319,28 @@ async function playerOf(audioTracks, {fileLength = 5000000, isFragmented = false
   const videoTracks = [VIDEO];
   const traks = [...videoTracks, ...audioTracks].map((track) => ({tkhd: {track_id: track.id, flags: 1}, samples: []}));
   Object.assign(player, {
-    isPreview: false, isAudioOnly: false, pendingSeek: null, previewSeek: null, fileLength, running: true,
-    currentVideoTrack: 0, currentAudioTrack: 0, videoTracks: [], audioTracks: [], converter: null,
-    conversionFailed: false, video: {currentTime: 0},
+    isPreview: false,
+    isAudioOnly: false,
+    pendingSeek: null,
+    previewSeek: null,
+    fileLength,
+    running: true,
+    currentVideoTrack: 0,
+    currentAudioTrack: 0,
+    videoTracks: [],
+    audioTracks: [],
+    converter: null,
+    conversionFailed: false,
+    video: {currentTime: 0},
     mp4box: {moov: {traks}},
     // The file's ranges are made already.
-    client: {getFragment: () => ({}), getLevelManager: () => ({getCurrentAudioLevelID: () => null,
-      filterAudioLevelsByLanguage: (levels) => prefer ? levels.filter((level) => level.language === prefer) : levels})},
+    client: {
+      getFragment: () => ({}),
+      getLevelManager: () => ({
+        getCurrentAudioLevelID: () => null,
+        filterAudioLevelsByLanguage: (levels) => prefer ? levels.filter((level) => level.language === prefer) : levels,
+      }),
+    },
     emit: vi.fn(),
   });
   for (const step of ['estimateTotalSizeFromMetadats', 'setFragmentTimes', 'updateDuration', 'setupHLS', 'load']) {
@@ -385,7 +405,8 @@ describe('MP4Player and converted sound', () => {
     Object.assign(player, {
       metaData: {...player.metaData, isFragmented: false},
       mediaSource: {readyState: 'open', endOfStream: vi.fn()},
-      videoSourceBuffer: idle, audioSourceBuffer: idle,
+      videoSourceBuffer: idle,
+      audioSourceBuffer: idle,
       mp4box: {...player.mp4box, fragmentedTracks: [{trak: {nextSample: 3, samples: [1, 2, 3]}}]},
       converter: {ended: false},
     });

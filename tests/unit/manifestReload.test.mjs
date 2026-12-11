@@ -117,7 +117,9 @@ function loadDash(player, url, type) {
     // dash.js's CommonMediaResponse: HTTPLoader reads the answer from it in onloadend.
     const response = {status: 0};
     dashLoaderFactory(player)().load({
-      url, method: 'GET', headers: {},
+      url,
+      method: 'GET',
+      headers: {},
       customData: {
         request: {type, responseType: 'text'},
         onloadend: () => response.status === 200 ? resolve(response.data) : reject(new Error('onFail')),
@@ -207,10 +209,17 @@ describe('a DASH segment the fragment store does not have', () => {
     const load = () => new Promise((resolve) => {
       const response = {status: 0};
       factory().load({
-        url: 'http://127.0.0.1/seg-5.m4s', method: 'GET', headers: {},
+        url: 'http://127.0.0.1/seg-5.m4s',
+        method: 'GET',
+        headers: {},
         customData: {
-          request: {type: 'MediaSegment', representation: {id: 'v1', adaptation: {type: 'video'}},
-            index: 5, startTime: 10, responseType: 'arraybuffer'},
+          request: {
+            type: 'MediaSegment',
+            representation: {id: 'v1', adaptation: {type: 'video'}},
+            index: 5,
+            startTime: 10,
+            responseType: 'arraybuffer',
+          },
           onloadend: () => resolve(response.status === 200 ? 'success' : 'fail'),
           onabort: () => resolve('abort'),
         },

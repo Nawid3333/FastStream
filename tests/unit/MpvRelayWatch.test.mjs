@@ -3,8 +3,16 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {MaxNoticeSeconds as HostMaxNoticeSeconds, MinHeartbeatMs, ReadableProperties, checkRelayMessage, ipcCommandRefusal}
   from '../../native-host/faststream-mpv-host.mjs';
 import {DecoderProperties, MpvBackend, RequiredHostVersion} from '../../chrome/background/MpvBackend.mjs';
-import {EofSlackSeconds, EofSlackShare, EpisodeMessages, HeartbeatMs, MaxNoticeSeconds, brokeOff, noticeSeconds,
-  relayWatch} from '../../chrome/background/MpvRelayWatch.mjs';
+import {
+  EofSlackSeconds,
+  EofSlackShare,
+  EpisodeMessages,
+  HeartbeatMs,
+  MaxNoticeSeconds,
+  brokeOff,
+  noticeSeconds,
+  relayWatch,
+} from '../../chrome/background/MpvRelayWatch.mjs';
 
 // MPV autoplay over the helper: the helper only relays mpv's lines and writes the allowlisted
 // commands sent to it; what counts as a file's end is the extension's (MpvRelayWatch.mjs), so a
@@ -68,7 +76,9 @@ function relaying() {
   const watch = relayWatch(port, (event) => events.push(event));
   port.emit({type: 'relaying', hostVersion: RequiredHostVersion});
   return {
-    port, events, watch,
+    port,
+    events,
+    watch,
     mpv: (data) => port.emit({type: 'mpv', data}),
     reply: (id, error, data) => port.emit({type: 'mpv-reply', id, error, data}),
   };
@@ -108,8 +118,12 @@ describe('the relay watch', () => {
 
   it('keeps within the helper\'s limits', () => {
     // mpv-config's keys and buttons send these script messages (input.conf: "n script-message faststream-next").
-    expect(EpisodeMessages).toEqual({'faststream-next': 'next', 'faststream-previous': 'previous',
-      'faststream-autoplay': 'autoplay', 'faststream-pause': 'pause'});
+    expect(EpisodeMessages).toEqual({
+      'faststream-next': 'next',
+      'faststream-previous': 'previous',
+      'faststream-autoplay': 'autoplay',
+      'faststream-pause': 'pause',
+    });
     expect(HeartbeatMs).toBeGreaterThanOrEqual(MinHeartbeatMs);
     expect(MaxNoticeSeconds).toBe(HostMaxNoticeSeconds);
     // Above 0, at most MaxNoticeSeconds, to a tenth; undefined otherwise (notify.lua's own 2 s).
@@ -300,8 +314,15 @@ describe('the relay watch', () => {
       expect(brokeOff(73, 1440)).toBe(true);
       expect(brokeOff(360, 7200)).toBe(false);
       expect(brokeOff(361, 7200)).toBe(true);
-      for (const [remaining, duration] of [[undefined, 180], [120, undefined], [null, 180], ['120', 180], [NaN, 180],
-        [120, Infinity], [Infinity, 180]]) {
+      for (const [remaining, duration] of [
+        [undefined, 180],
+        [120, undefined],
+        [null, 180],
+        ['120', 180],
+        [NaN, 180],
+        [120, Infinity],
+        [Infinity, 180],
+      ]) {
         expect(brokeOff(remaining, duration), JSON.stringify([remaining, duration])).toBe(false);
       }
     });
@@ -456,7 +477,9 @@ describe('the relay watch', () => {
     mpv('not an object');
     mpv(null);
     expect(events.filter((e) => e.type === 'request')).toEqual([
-      {type: 'request', action: 'next'}, {type: 'request', action: 'previous'}, {type: 'request', action: 'autoplay'},
+      {type: 'request', action: 'next'},
+      {type: 'request', action: 'previous'},
+      {type: 'request', action: 'autoplay'},
       {type: 'request', action: 'pause'},
     ]);
   });
@@ -473,15 +496,21 @@ describe('the relay watch', () => {
     mpv({event: 'client-message', args: ['faststream-choice', 5, 'here']});
     mpv({event: 'client-message', args: ['faststream-choice', 'a1-5']});
     expect(events.filter((e) => e.type !== 'watching')).toEqual([
-      {type: 'choice', id: 'a1-1', choice: 'here'}, {type: 'choice', id: 'a1-2', choice: 'window'},
-      {type: 'choice', id: 'a1-3', choice: 'none'}, {type: 'choice', id: 'a1-6', choice: 'queue'},
+      {type: 'choice', id: 'a1-1', choice: 'here'},
+      {type: 'choice', id: 'a1-2', choice: 'window'},
+      {type: 'choice', id: 'a1-3', choice: 'none'},
+      {type: 'choice', id: 'a1-6', choice: 'queue'},
     ]);
   });
 
   it('tells how many wait in mpv-config\'s queue, as mpv publishes it; none published is none', () => {
     const {events, mpv} = relaying();
-    const queued = (data) => mpv({event: 'property-change', id: 4, name: 'user-data/faststream/queue/count',
-      ...(data === undefined ? {} : {data})});
+    const queued = (data) => mpv({
+      event: 'property-change',
+      id: 4,
+      name: 'user-data/faststream/queue/count',
+      ...(data === undefined ? {} : {data}),
+    });
     queued();
     queued(2);
     queued(0);
@@ -496,19 +525,31 @@ describe('the relay watch', () => {
     try {
       const {port, watch, reply} = relaying();
       const before = commands(port).length;
-      const asked = watch.ask([['get_property', 'idle-active'], ['get_property', 'media-title'],
-        ['get_property', 'user-data/faststream/offer'], ['get_property', 'path']], 2000);
+      const asked = watch.ask([
+        ['get_property', 'idle-active'],
+        ['get_property', 'media-title'],
+        ['get_property', 'user-data/faststream/offer'],
+        ['get_property', 'path'],
+      ], 2000);
       const sent = commands(port).slice(before);
-      expect(sent.map((m) => m.command)).toEqual([['get_property', 'idle-active'], ['get_property', 'media-title'],
-        ['get_property', 'user-data/faststream/offer'], ['get_property', 'path']]);
+      expect(sent.map((m) => m.command)).toEqual([
+        ['get_property', 'idle-active'],
+        ['get_property', 'media-title'],
+        ['get_property', 'user-data/faststream/offer'],
+        ['get_property', 'path'],
+      ]);
       expect(new Set(sent.map((m) => m.id)).size).toBe(4);
       expect(sent.every((m) => ipcCommandRefusal(m.command) === null)).toBe(true);
       reply(sent[1].id, 'success', 'Show - Episode 1');
       reply(sent[0].id, 'success', false);
       port.emit({type: 'mpv-refused', id: sent[2].id, reason: 'get_property: property not allowed'});
       await vi.advanceTimersByTimeAsync(2000);
-      expect(await asked).toEqual([{error: 'success', data: false}, {error: 'success', data: 'Show - Episode 1'},
-        {error: 'get_property: property not allowed'}, {error: 'no reply in time'}]);
+      expect(await asked).toEqual([
+        {error: 'success', data: false},
+        {error: 'success', data: 'Show - Episode 1'},
+        {error: 'get_property: property not allowed'},
+        {error: 'no reply in time'},
+      ]);
       // A reply that came too late answers nothing.
       reply(sent[3].id, 'success', 'late');
 
@@ -672,8 +713,10 @@ describe('the relay watch', () => {
   });
 
   it('ends with the helper\'s reason for a refusal, "unknown message" of a helper put back meanwhile too', () => {
-    for (const refusal of [{ok: false, error: 'heartbeat refused', hostVersion: RequiredHostVersion},
-      {ok: false, error: 'unknown message', hostVersion: 14}]) {
+    for (const refusal of [
+      {ok: false, error: 'heartbeat refused', hostVersion: RequiredHostVersion},
+      {ok: false, error: 'unknown message', hostVersion: 14},
+    ]) {
       const port = fakePort();
       const events = [];
       relayWatch(port, (event) => events.push(event));
@@ -719,12 +762,18 @@ describe('the backend\'s watch', () => {
     ports[0].emit({type: 'mpv', data: eofEvent(true)});
     answerEnd(ports[0]);
     ports[0].emit({type: 'mpv', data: {event: 'client-message', args: ['faststream-next']}});
-    expect(events).toEqual([{type: 'watching'}, {type: 'path', path: 'https://cdn.test/a.m3u8'},
-      {type: 'ended', path: 'https://cdn.test/a.m3u8'}, {type: 'request', action: 'next'}]);
+    expect(events).toEqual([
+      {type: 'watching'},
+      {type: 'path', path: 'https://cdn.test/a.m3u8'},
+      {type: 'ended', path: 'https://cdn.test/a.m3u8'},
+      {type: 'request', action: 'next'},
+    ]);
     watch.state({autoplay: true});
     // Then the file's keep-open, for autoplay to keep it open at its end.
-    expect(ports[0].sent.slice(-2)).toEqual([{type: 'mpv', command: ['set_property', 'user-data/faststream/autoplay', true]},
-      {type: 'mpv', command: ['get_property', 'keep-open'], id: expect.any(Number)}]);
+    expect(ports[0].sent.slice(-2)).toEqual([
+      {type: 'mpv', command: ['set_property', 'user-data/faststream/autoplay', true]},
+      {type: 'mpv', command: ['get_property', 'keep-open'], id: expect.any(Number)},
+    ]);
     expect(backend.watchers.get('')).toBe(watch);
     ports[0].emit({type: 'closed', reason: 'mpv closed'});
     expect(events.at(-1)).toEqual({type: 'closed', reason: 'mpv closed'});

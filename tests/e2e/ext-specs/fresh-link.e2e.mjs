@@ -48,8 +48,13 @@ async function playerState() {
   return browser.execute(() => {
     const client = window.fastStream;
     const video = client?.player?.getVideo?.();
-    return {url: client?.source?.url || '', time: client?.currentTime || 0, paused: !!video?.paused,
-      readyState: video?.readyState || 0, failed: !!client?.interfaceController?.failed};
+    return {
+      url: client?.source?.url || '',
+      time: client?.currentTime || 0,
+      paused: !!video?.paused,
+      readyState: video?.readyState || 0,
+      failed: !!client?.interfaceController?.failed,
+    };
   });
 }
 

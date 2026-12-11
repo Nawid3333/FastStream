@@ -63,7 +63,10 @@ export class WaitNotice {
     const ramOnly = EnvUtils.isIncognito() || client.options.bufferToDisk === false ||
       client.downloadManager?.blobStore?.diskGone === true;
     const cause = waitCause(client.options, {
-      rate: client.videoRate(), speed: client.downloadManager?.getSpeed() ?? 0, ramOnly, live: client.isLive(),
+      rate: client.videoRate(),
+      speed: client.downloadManager?.getSpeed() ?? 0,
+      ramOnly,
+      live: client.isLive(),
     });
     if (!cause) return;
     this.toldFor = client.source;

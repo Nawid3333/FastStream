@@ -12,7 +12,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const TEXT = new Set([
-  '.mjs', '.js', '.json', '.html', '.css', '.md', '.svg', '.txt',
+  '.mjs',
+  '.js',
+  '.json',
+  '.html',
+  '.css',
+  '.md',
+  '.svg',
+  '.txt',
 ]);
 
 /**

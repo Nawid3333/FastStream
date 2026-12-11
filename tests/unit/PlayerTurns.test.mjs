@@ -44,8 +44,19 @@ function player(channel, clock, own, onChange) {
 }
 
 const RATE = 100000;
-const turn = (fields) => ({id: 'x', visible: false, playing: false, wants: true, speed: 0, rate: RATE, seen: 0, born: 0,
-  shared: true, host: 'a.example', ...fields});
+const turn = (fields) => ({
+  id: 'x',
+  visible: false,
+  playing: false,
+  wants: true,
+  speed: 0,
+  rate: RATE,
+  seen: 0,
+  born: 0,
+  shared: true,
+  host: 'a.example',
+  ...fields,
+});
 
 describe('PlayerTurns: the order', () => {
   it('seen before playing unseen before the rest; then the one seen last; then the oldest; then the id', () => {
@@ -340,10 +351,14 @@ describe('PlayerPeers: turns between tabs', () => {
     const clock = {now: 1000};
     const alone = player(network(), clock, {visible: false, wants: true});
     expect(alone.shouldWait()).toBe(false);
-    const none = new PlayerPeers({state: () => ({playing: false, ahead: 0, ramBytes: 0, wants: true}), visible: () => false,
+    const none = new PlayerPeers({
+      state: () => ({playing: false, ahead: 0, ramBytes: 0, wants: true}),
+      visible: () => false,
       channel: () => {
         throw new Error('no BroadcastChannel');
-      }, now: () => clock.now});
+      },
+      now: () => clock.now,
+    });
     none.start();
     expect(none.shouldWait()).toBe(false);
   });

@@ -49,8 +49,10 @@ export function storageModeOf({ramBudget, bufferToDisk}) {
  */
 export function optionsForStorageMode(mode, {ramBudget}) {
   if (mode === StorageModes.DISK_ONLY) return {ramBudget: 0, bufferToDisk: true};
-  return {ramBudget: heldRamAmount(ramBudget) === ramBudget ? ramBudget : RecommendedRamBudget,
-    bufferToDisk: mode !== StorageModes.RAM_ONLY};
+  return {
+    ramBudget: heldRamAmount(ramBudget) === ramBudget ? ramBudget : RecommendedRamBudget,
+    bufferToDisk: mode !== StorageModes.RAM_ONLY,
+  };
 }
 
 /**

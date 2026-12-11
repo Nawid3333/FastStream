@@ -225,7 +225,10 @@ export class ProgressBar extends EventEmitter {
       entry.width = end - start;
     }
     return {
-      results, total, loaded, failed,
+      results,
+      total,
+      loaded,
+      failed,
     };
   }
 

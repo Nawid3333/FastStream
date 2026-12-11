@@ -3,8 +3,17 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {DefaultKeybinds} from '../../chrome/player/options/defaults/DefaultKeybinds.mjs';
 import {DefaultOptions} from '../../chrome/player/options/defaults/DefaultOptions.mjs';
 import {
-  FIXED_SEEKS, KEYBINDS_VERSION, MOVED_IN_VERSION_2, MOVED_IN_VERSION_3, SKIP_BUTTON_SECONDS, SEEK_PERCENTS,
-  SPEED_PRESETS, actionsForKey, findKeybindConflicts, seekPercentAction, speedPresetAction,
+  FIXED_SEEKS,
+  KEYBINDS_VERSION,
+  MOVED_IN_VERSION_2,
+  MOVED_IN_VERSION_3,
+  SKIP_BUTTON_SECONDS,
+  SEEK_PERCENTS,
+  SPEED_PRESETS,
+  actionsForKey,
+  findKeybindConflicts,
+  seekPercentAction,
+  speedPresetAction,
 } from '../../chrome/player/options/KeybindUtils.mjs';
 import {Utils} from '../../chrome/player/utils/Utils.mjs';
 
@@ -174,8 +183,12 @@ describe('KeybindManager wiring', () => {
 describe('Utils.getOptionsFromStorage', () => {
   // What a browser held before the percent seeks and speed presets, with a few choices made.
   const legacyBinds = {
-    WindowedFullscreen: 'KeyW', NextChapter: 'KeyA', PreviousVideo: 'KeyB',
-    FlipVideo: 'KeyE', RotateVideo: 'KeyR', ToggleVisualFilters: 'KeyQ',
+    WindowedFullscreen: 'KeyW',
+    NextChapter: 'KeyA',
+    PreviousVideo: 'KeyB',
+    FlipVideo: 'KeyE',
+    RotateVideo: 'KeyR',
+    ToggleVisualFilters: 'KeyQ',
   };
   let saved;
   let info;
@@ -231,9 +244,13 @@ describe('Utils.getOptionsFromStorage', () => {
 
   it('migrates options saved at version 2 to the mpv seeks and a 5 s arrow step', async () => {
     const v2 = {
-      ...DefaultKeybinds, UndoSeek: 'KeyZ', Screenshot: 'KeyX',
-      SeekForwardFrame: 'Shift+ArrowRight', SeekBackwardFrame: 'Shift+ArrowLeft',
-      SeekForwardLarge: 'Period', SeekBackwardLarge: 'Comma',
+      ...DefaultKeybinds,
+      UndoSeek: 'KeyZ',
+      Screenshot: 'KeyX',
+      SeekForwardFrame: 'Shift+ArrowRight',
+      SeekBackwardFrame: 'Shift+ArrowLeft',
+      SeekForwardLarge: 'Period',
+      SeekBackwardLarge: 'Comma',
     };
     for (const action of Object.keys(FIXED_SEEKS)) delete v2[action];
     store({keybindsVersion: 2, seekStepSize: 2, keybinds: v2});
@@ -250,9 +267,13 @@ describe('Utils.getOptionsFromStorage', () => {
   // A few bindings saved at a version, as an imported or hand-edited file may hold them.
   it('migrates a few bindings saved at version 2 to the mpv seeks and a 5 s arrow step', async () => {
     store({keybindsVersion: 2, seekStepSize: 2, keybinds: {
-      UndoSeek: 'KeyZ', Screenshot: 'KeyX', PlayPause: 'KeyK',
-      SeekForwardFrame: 'Shift+ArrowRight', SeekBackwardFrame: 'Shift+ArrowLeft',
-      SeekForwardLarge: 'Period', SeekBackwardLarge: 'Comma',
+      UndoSeek: 'KeyZ',
+      Screenshot: 'KeyX',
+      PlayPause: 'KeyK',
+      SeekForwardFrame: 'Shift+ArrowRight',
+      SeekBackwardFrame: 'Shift+ArrowLeft',
+      SeekForwardLarge: 'Period',
+      SeekBackwardLarge: 'Comma',
     }});
     const options = await Utils.getOptionsFromStorage();
     expect(options.keybindsVersion).toBe(KEYBINDS_VERSION);
@@ -274,7 +295,10 @@ describe('Utils.getOptionsFromStorage', () => {
   it('migrates a few bindings saved at version 3: the speed steps to S and D, Save video to Shift+D', async () => {
     // As in mpv. An S the user took keeps theirs: the slow-down waits for a key.
     store({keybindsVersion: 3, keybinds: {
-      SaveVideo: 'KeyD', IncreasePlaybackRate: 'Shift+ArrowUp', DecreasePlaybackRate: 'Shift+ArrowDown', Mute: 'KeyS',
+      SaveVideo: 'KeyD',
+      IncreasePlaybackRate: 'Shift+ArrowUp',
+      DecreasePlaybackRate: 'Shift+ArrowDown',
+      Mute: 'KeyS',
     }});
     const options = await Utils.getOptionsFromStorage();
     expect(options.keybindsVersion).toBe(KEYBINDS_VERSION);

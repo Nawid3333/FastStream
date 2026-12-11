@@ -32,8 +32,11 @@ describe('OpenSubtitlesSearch.request', () => {
 // "S2" or "Season 2" is a season, and 0 (specials) stays one.
 describe('OpenSubtitlesSearch.readInputs', () => {
   const read = (season, episode, year = '') => OpenSubtitlesSearch.prototype.readInputs.call({subui: {
-    search: {value: ' Dune '}, languageInput: {value: 'en'}, yearInput: {value: year},
-    seasonInput: {value: season}, episodeInput: {value: episode},
+    search: {value: ' Dune '},
+    languageInput: {value: 'en'},
+    yearInput: {value: year},
+    seasonInput: {value: season},
+    episodeInput: {value: episode},
   }});
 
   it('takes the first number of a season or episode written with words', () => {
@@ -54,8 +57,11 @@ describe('OpenSubtitlesSearch.search, one of its two requests refused', () => {
     // A throttle on the subtitles request, and a title search that found nothing.
     const throttle = new Error('Throttle limit reached');
     const self = {
-      searchCount: 0, subui: {title: {replaceChildren() {}}, pages: {replaceChildren() {}}},
-      showMessage: vi.fn(), showFailure: vi.fn(), showTitle: vi.fn(),
+      searchCount: 0,
+      subui: {title: {replaceChildren() {}}, pages: {replaceChildren() {}}},
+      showMessage: vi.fn(),
+      showFailure: vi.fn(),
+      showTitle: vi.fn(),
       request: (path) => (path === 'subtitles' ? Promise.reject(throttle) : Promise.resolve({data: []})),
     };
     await OpenSubtitlesSearch.prototype.search.call(self, {query: 'dune', language: 'en', year: null, season: null, episode: null});

@@ -13,7 +13,9 @@ import {loadPage} from './helpers/fakeDom.mjs';
 // - The web build's "Welcome Page" link was a 404.
 
 vi.mock('../../chrome/player/utils/SearchUtils.mjs', () => ({
-  initsearch: vi.fn(), resetSearch: vi.fn(), searchWithQuery: vi.fn(),
+  initsearch: vi.fn(),
+  resetSearch: vi.fn(),
+  searchWithQuery: vi.fn(),
 }));
 vi.mock('../../chrome/player/utils/UpdateChecker.mjs', () => ({UpdateChecker: {}}));
 
@@ -22,7 +24,9 @@ const doc = loadPage('chrome/player/options/index.html');
 // own to its opener or parent, or else to itself: as a browser does, a post is delivered
 // as a later task, from the window that posted it.
 const win = {
-  opener: null, location: {origin: 'https://player.example'}, listeners: {},
+  opener: null,
+  location: {origin: 'https://player.example'},
+  listeners: {},
   addEventListener(type, fn) {
     (this.listeners[type] ||= []).push(fn);
   },
@@ -335,10 +339,25 @@ describe('importing a settings file', () => {
 
   it('puts the download and storage values on their steps, whatever version the file names', async () => {
     // Imports run the migration always: a hand-edited file could bring back "0 ahead", which stopped the video.
-    await importFile({storageVersion: 1, sizesVersion: 1, downloadAll: false, bufferAhead: 0, maxSpeed: 0, maxVideoSize: 3e9,
-      ramBudget: 20e9, bufferToDisk: true, bufferBehind: 7});
-    expect(optionWrites().at(-1).value).toMatchObject({bufferAhead: 30, maxSpeed: 250000, maxVideoSize: 2e9,
-      ramBudget: 4e9, bufferToDisk: true, bufferBehind: 20});
+    await importFile({
+      storageVersion: 1,
+      sizesVersion: 1,
+      downloadAll: false,
+      bufferAhead: 0,
+      maxSpeed: 0,
+      maxVideoSize: 3e9,
+      ramBudget: 20e9,
+      bufferToDisk: true,
+      bufferBehind: 7,
+    });
+    expect(optionWrites().at(-1).value).toMatchObject({
+      bufferAhead: 30,
+      maxSpeed: 250000,
+      maxVideoSize: 2e9,
+      ramBudget: 4e9,
+      bufferToDisk: true,
+      bufferBehind: 20,
+    });
     // An amount picked with "RAM, then disk" comes back as it was.
     await importFile({storageVersion: 1, ramBudget: 2e9, bufferToDisk: true});
     expect(optionWrites().at(-1).value).toMatchObject({ramBudget: 2e9, bufferToDisk: true});
@@ -349,8 +368,15 @@ describe('importing a settings file', () => {
     // A seek step of -5 seeked forward on the left arrow, a mini player of 50 was 50 times
     // the player, and a value no menu has showed as a blank menu.
     await importFile({
-      seekStepSize: -5, miniSize: 50, replaceDelay: 999999, maximumDownloaders: 2.5, autoplayCountdown: 99,
-      singleClickAction: 'nosuchaction', colorTheme: 'nosuchtheme', miniPos: 'middle', doubleClickAction: 'pip',
+      seekStepSize: -5,
+      miniSize: 50,
+      replaceDelay: 999999,
+      maximumDownloaders: 2.5,
+      autoplayCountdown: 99,
+      singleClickAction: 'nosuchaction',
+      colorTheme: 'nosuchtheme',
+      miniPos: 'middle',
+      doubleClickAction: 'pip',
     });
     const saved = optionWrites().at(-1).value;
     expect(saved.seekStepSize).toBe(0.1);
@@ -369,10 +395,18 @@ describe('importing a settings file', () => {
 
   it('keeps every number and choice that is within them as it is', async () => {
     const settings = {
-      seekStepSize: 0.15, miniSize: 0.333, replaceDelay: 0, maximumDownloaders: 6, autoplayCountdown: 0,
-      singleClickAction: 'nothing', colorTheme: 'oled', miniPos: 'topleft', visChangeAction: 'playpause',
+      seekStepSize: 0.15,
+      miniSize: 0.333,
+      replaceDelay: 0,
+      maximumDownloaders: 6,
+      autoplayCountdown: 0,
+      singleClickAction: 'nothing',
+      colorTheme: 'oled',
+      miniPos: 'topleft',
+      visChangeAction: 'playpause',
       // The player takes any ratio and any height, beyond the menus' (VideoTransformUtils, LevelManager).
-      videoAspectRatio: '2:1', defaultQuality: '360p',
+      videoAspectRatio: '2:1',
+      defaultQuality: '360p',
     };
     await importFile(settings);
     expect(optionWrites().at(-1).value).toMatchObject(settings);

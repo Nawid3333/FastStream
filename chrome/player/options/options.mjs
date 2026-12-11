@@ -753,14 +753,20 @@ const durationText = (seconds) => bufferKeepLabel(seconds, Localize.getLanguage(
 
 /** The download pickers as the options say; the largest size greyed unless the whole video is loaded. */
 function showDownload() {
-  fillPicker(loadAhead, [...AheadSteps.map((seconds) => /** @type {[string, string]} */ ([String(seconds), durationText(seconds)])),
-    [WholeVideo, Localize.getMessage('options_storage_whole')]], Options.downloadAll ? WholeVideo : String(Options.bufferAhead));
-  fillPicker(maxSize, MaxSizeSteps.map((bytes) => [String(bytes),
-    bytes < 0 ? Localize.getMessage('options_general_nolimit') : StringUtils.formatSize(bytes)]), String(Options.maxVideoSize));
+  fillPicker(loadAhead, [
+    ...AheadSteps.map((seconds) => /** @type {[string, string]} */ ([String(seconds), durationText(seconds)])),
+    [WholeVideo, Localize.getMessage('options_storage_whole')],
+  ], Options.downloadAll ? WholeVideo : String(Options.bufferAhead));
+  fillPicker(maxSize, MaxSizeSteps.map((bytes) => [
+    String(bytes),
+bytes < 0 ? Localize.getMessage('options_general_nolimit') : StringUtils.formatSize(bytes),
+  ]), String(Options.maxVideoSize));
   maxSize.disabled = !Options.downloadAll;
   maxSizeRow.classList.toggle('disabled', !Options.downloadAll);
-  fillPicker(bufferBehind, BehindSteps.map((seconds) => [String(seconds),
-    seconds < 0 ? Localize.getMessage('options_storage_all') : durationText(seconds)]), String(Options.bufferBehind));
+  fillPicker(bufferBehind, BehindSteps.map((seconds) => [
+    String(seconds),
+seconds < 0 ? Localize.getMessage('options_storage_all') : durationText(seconds),
+  ]), String(Options.bufferBehind));
   fillPicker(maxSpeed, SpeedSteps.map((bytes) => [String(bytes), bytes < 0 ? Localize.getMessage('options_general_nolimit') :
     `${(bytes / BYTES_PER_MBIT_PER_S).toLocaleString()} Mbit/s`]), String(Options.maxSpeed));
 }
@@ -799,9 +805,11 @@ function showStorage(fillField = true) {
   // An amount that is no step (typed, or a test's small budget) shows as "Custom…" with its field.
   const custom = picks && (ramCustomPicked || !RamSteps.includes(Options.ramBudget));
   if (picks) {
-    fillPicker(ramBudget, [...RamSteps.map((bytes) => /** @type {[string, string]} */ ([String(bytes), bytes === RecommendedRamBudget ?
+    fillPicker(ramBudget, [
+      ...RamSteps.map((bytes) => /** @type {[string, string]} */ ([String(bytes), bytes === RecommendedRamBudget ?
       Localize.getMessage('options_storage_ram_recommended', [StringUtils.formatSize(bytes)]) : StringUtils.formatSize(bytes)])),
-    [CustomRam, Localize.getMessage('options_storage_ram_custom')]], custom ? CustomRam : String(Options.ramBudget));
+      [CustomRam, Localize.getMessage('options_storage_ram_custom')],
+    ], custom ? CustomRam : String(Options.ramBudget));
     if (custom && fillField) showRamAmount(Options.ramBudget);
   } else {
     fillPicker(ramBudget, [['', Localize.getMessage('options_storage_ram_unused')]], '');
@@ -1123,8 +1131,11 @@ customSourcePatterns.addEventListener('change', (e) => {
 // Not the aspect ratio and quality: the player takes any ratio and any height.
 /** @type {Object<string, Object<string, string>>} */
 const MENU_CHOICES = {
-  singleClickAction: ClickActions, doubleClickAction: ClickActions,
-  visChangeAction: VisChangeActions, colorTheme: ColorThemes, miniPos: MiniplayerPositions,
+  singleClickAction: ClickActions,
+  doubleClickAction: ClickActions,
+  visChangeAction: VisChangeActions,
+  colorTheme: ColorThemes,
+  miniPos: MiniplayerPositions,
 };
 
 /**

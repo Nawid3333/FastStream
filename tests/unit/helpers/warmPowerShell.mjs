@@ -7,6 +7,13 @@ import {spawnSync} from 'node:child_process';
  */
 export default function warmPowerShell() {
   if (process.platform !== 'win32') return;
-  spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-    'Add-Type -TypeDefinition \'public static class FastStreamWarmUp { }\''], {windowsHide: true, timeout: 180000});
+  spawnSync('powershell.exe', [
+    '-NoProfile',
+    '-NonInteractive',
+    '-Command',
+    'Add-Type -TypeDefinition \'public static class FastStreamWarmUp { }\'',
+  ], {
+    windowsHide: true,
+    timeout: 180000,
+  });
 }

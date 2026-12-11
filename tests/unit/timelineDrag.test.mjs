@@ -247,7 +247,10 @@ describe('SubtitleSyncer: dragging a cue', () => {
   function grabbed(x) {
     const video = {duration: 100};
     fineTimeControls = {
-      isStateActive: () => true, prioritizeState: vi.fn(), pushState: vi.fn(), removeState: vi.fn(),
+      isStateActive: () => true,
+      prioritizeState: vi.fn(),
+      pushState: vi.fn(),
+      removeState: vi.fn(),
       renderTimeline: vi.fn(),
     };
     const client = {

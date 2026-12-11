@@ -46,8 +46,20 @@ describe('A Matroska file its server calls an MP4', function() {
     workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'faststream-mislabelled-'));
     const file = path.join(workDir, 'film.mkv');
     // long-av.mp4's 160 s, as Matroska.
-    const {status, stderr} = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', path.join(FIXTURES, 'long-av.mp4'),
-      '-c', 'copy', '-f', 'matroska', file], {encoding: 'utf8'});
+    const {status, stderr} = spawnSync('ffmpeg', [
+      '-y',
+      '-v',
+      'error',
+      '-i',
+      path.join(FIXTURES, 'long-av.mp4'),
+      '-c',
+      'copy',
+      '-f',
+      'matroska',
+      file,
+    ], {
+      encoding: 'utf8',
+    });
     if (status !== 0) {
       throw new Error(`could not remux the film fixture with ffmpeg: ${stderr}`);
     }

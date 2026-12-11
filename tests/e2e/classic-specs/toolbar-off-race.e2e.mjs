@@ -167,8 +167,11 @@ describe('Toolbar: Off right after On', function() {
     await openSite();
     await clickToolbar(1);
     // off between the iframe going in and the player announcing itself
-    await browser.waitUntil(hasOverlayPlayer, {timeout: 15000, interval: 20,
-      timeoutMsg: 'the player iframe never appeared'});
+    await browser.waitUntil(hasOverlayPlayer, {
+      timeout: 15000,
+      interval: 20,
+      timeoutMsg: 'the player iframe never appeared',
+    });
     // Logged, not asserted: whether this click beat the player's announcement is up to
     // the machine. When it did not, this is the baseline's case.
     console.log('      player announced before Off:', await playerAnnounced());

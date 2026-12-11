@@ -225,7 +225,9 @@ async function main() {
           problems.push(`${checked.entry.update_link}: HTTP ${xpi.status}`);
         } else {
           problems.push(...checkXpi(xpi.body, {
-            id, version, hash: checked.entry.update_hash,
+            id,
+            version,
+            hash: checked.entry.update_hash,
             minVersion: checked.entry.applications?.gecko?.strict_min_version,
           }));
         }

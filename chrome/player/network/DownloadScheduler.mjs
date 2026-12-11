@@ -5,10 +5,27 @@ import {Localize} from '../modules/Localize.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {StringUtils} from '../utils/StringUtils.mjs';
 import {Utils} from '../utils/Utils.mjs';
-import {chooseToRelease, DEFAULT_BUDGET_BYTES, DISK_ONLY_ROOM_BYTES, HIGH, isFull, KEEP_IN_RAM_ONLY_WINDOW, KEEP_ON_DISK_WINDOW,
-  LOW, shareOf, weightOf} from './MemoryBudget.mjs';
-import {AT_PLAYHEAD_S, besidePlayhead, downloadingOutside, KEEP_AHEAD_S, KEEP_BEHIND_S, shouldConcentrate,
-  storeHoldsPlayhead} from './PlayheadFirst.mjs';
+import {
+  chooseToRelease,
+  DEFAULT_BUDGET_BYTES,
+  DISK_ONLY_ROOM_BYTES,
+  HIGH,
+  isFull,
+  KEEP_IN_RAM_ONLY_WINDOW,
+  KEEP_ON_DISK_WINDOW,
+  LOW,
+  shareOf,
+  weightOf,
+} from './MemoryBudget.mjs';
+import {
+  AT_PLAYHEAD_S,
+  besidePlayhead,
+  downloadingOutside,
+  KEEP_AHEAD_S,
+  KEEP_BEHIND_S,
+  shouldConcentrate,
+  storeHoldsPlayhead,
+} from './PlayheadFirst.mjs';
 import {isTimed, untimedSpans} from './UntimedSpans.mjs';
 
 /** @typedef {import('../players/Fragment.mjs').Fragment} Fragment */
@@ -194,7 +211,11 @@ export class DownloadScheduler {
         if (client.audioFragments && !ramOnly) client.audioFragments.forEach(grandfather);
         // Once per video: a bitrate that moves (measured, another quality) crosses the line again and again.
         const warning = this.roomWarnedFor === client.source ? null : this.roomWarning({
-          capped, incognito, diskGone, ramShare, room,
+          capped,
+          incognito,
+          diskGone,
+          ramShare,
+          room,
           ahead: Math.min(client.state.bufferAhead, this.ramAheadSeconds(ramRoom, bitrate)),
           size: bitrate * client.duration / 8,
         });

@@ -110,8 +110,13 @@ describe('refusedJobs', () => {
   const leaf = {jobs: {report: {permissions: {contents: 'read', issues: 'write'}}}};
 
   it('checks a job two calls down against every call on the way', () => {
-    const workflows = {'middle.yml': {jobs: {call: {uses: './.github/workflows/leaf.yml',
-      permissions: {contents: 'read', issues: 'read'}}}}, 'leaf.yml': leaf};
+    const workflows = {
+      'middle.yml': {jobs: {call: {
+        uses: './.github/workflows/leaf.yml',
+        permissions: {contents: 'read', issues: 'read'},
+      }}},
+      'leaf.yml': leaf,
+    };
     expect(refusedJobs(workflows, 'middle.yml', {contents: 'read', issues: 'write'}, 'top.yml job'))
         .toEqual(['top.yml job -> middle.yml call -> leaf.yml report: issues: write (allowed read)']);
   });
@@ -124,8 +129,13 @@ describe('refusedJobs', () => {
   });
 
   it('names the calling job that asks for more itself', () => {
-    const workflows = {'middle.yml': {jobs: {call: {uses: './.github/workflows/leaf.yml',
-      permissions: {contents: 'read', issues: 'write'}}}}, 'leaf.yml': leaf};
+    const workflows = {
+      'middle.yml': {jobs: {call: {
+        uses: './.github/workflows/leaf.yml',
+        permissions: {contents: 'read', issues: 'write'},
+      }}},
+      'leaf.yml': leaf,
+    };
     expect(refusedJobs(workflows, 'middle.yml', {contents: 'read'}, 'top.yml job')).toEqual([
       'top.yml job -> middle.yml call: issues: write (allowed none)',
       'top.yml job -> middle.yml call -> leaf.yml report: issues: write (allowed none)',

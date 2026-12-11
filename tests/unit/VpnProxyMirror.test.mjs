@@ -11,9 +11,14 @@ const PAGE = 'https://video.example/watch/1';
 const CDN = 'https://cdn.example/hls/master.m3u8?t=abc&i=63.245';
 
 const vpn = (token = 'Bearer one', isolation = 'iso1') => ({
-  type: 'https', host: 'muc139.m1.fastly-masque.net', port: 2499,
-  proxyAuthorizationHeader: token, connectionIsolationKey: isolation,
-  failoverTimeout: 10, proxyDNS: false, username: '',
+  type: 'https',
+  host: 'muc139.m1.fastly-masque.net',
+  port: 2499,
+  proxyAuthorizationHeader: token,
+  connectionIsolationKey: isolation,
+  failoverTimeout: 10,
+  proxyDNS: false,
+  username: '',
 });
 
 function setup({permitted = true} = {}) {
@@ -36,11 +41,23 @@ function setup({permitted = true} = {}) {
 }
 
 const pageRequest = (url, proxyInfo, extra = {}) => ({
-  url, tabId: 3, frameId: 0, type: 'xmlhttprequest', incognito: false, originUrl: PAGE, documentUrl: PAGE,
-  proxyInfo, ...extra,
+  url,
+  tabId: 3,
+  frameId: 0,
+  type: 'xmlhttprequest',
+  incognito: false,
+  originUrl: PAGE,
+  documentUrl: PAGE,
+  proxyInfo,
+  ...extra,
 });
 const ownRequest = (url, extra = {}) => ({
-  url, tabId: 3, incognito: false, originUrl: PLAYER, documentUrl: PLAYER, ...extra,
+  url,
+  tabId: 3,
+  incognito: false,
+  originUrl: PLAYER,
+  documentUrl: PLAYER,
+  ...extra,
 });
 
 describe('VpnProxyMirror', () => {
@@ -53,8 +70,12 @@ describe('VpnProxyMirror', () => {
     const live = current();
     expect(live.urls).toEqual(['*://cdn.example/*']);
     expect(live.listener(ownRequest(CDN))).toEqual({
-      type: 'https', host: 'muc139.m1.fastly-masque.net', port: 2499,
-      proxyAuthorizationHeader: 'Bearer one', connectionIsolationKey: 'iso1', failoverTimeout: 10,
+      type: 'https',
+      host: 'muc139.m1.fastly-masque.net',
+      port: 2499,
+      proxyAuthorizationHeader: 'Bearer one',
+      connectionIsolationKey: 'iso1',
+      failoverTimeout: 10,
     });
     // The background's own length reads (no tab) go the same way.
     expect(live.listener(ownRequest(CDN, {tabId: -1, originUrl: ORIGIN + 'background.html'})).host)
@@ -88,7 +109,8 @@ describe('VpnProxyMirror', () => {
     mirror.noteSource(pageRequest(CDN, vpn('Bearer one', 'iso1')));
     mirror.noteRequest(pageRequest('https://fonts.example/a.woff2', vpn('Bearer two', 'iso2')));
     expect(current().listener(ownRequest(CDN))).toMatchObject({
-      proxyAuthorizationHeader: 'Bearer two', connectionIsolationKey: 'iso2',
+      proxyAuthorizationHeader: 'Bearer two',
+      connectionIsolationKey: 'iso2',
     });
   });
 
@@ -492,8 +514,13 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
     const parts = watching();
     const {mirror} = parts;
     // Errors the proxy reports for the site (502, 504) or no answer at all.
-    for (const error of ['NS_ERROR_PROXY_BAD_GATEWAY', 'NS_ERROR_PROXY_GATEWAY_TIMEOUT', 'NS_ERROR_PROXY_CONNECTION_REFUSED',
-      'NS_ERROR_UNKNOWN_HOST', 'NS_ERROR_NET_RESET']) {
+    for (const error of [
+      'NS_ERROR_PROXY_BAD_GATEWAY',
+      'NS_ERROR_PROXY_GATEWAY_TIMEOUT',
+      'NS_ERROR_PROXY_CONNECTION_REFUSED',
+      'NS_ERROR_UNKNOWN_HOST',
+      'NS_ERROR_NET_RESET',
+    ]) {
       mirror.noteAnswer(failed(error));
     }
     // The site's refusal through the proxy: the proxy carried it.

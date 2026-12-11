@@ -18,7 +18,10 @@ const SITE_SCRIPTS = import.meta.glob('../../chrome/custom/*.js', {query: '?raw'
 function fakeXmlDocument() {
   return {
     createElement: (name) => ({
-      name, attributes: [], children: [], textContent: '',
+      name,
+      attributes: [],
+      children: [],
+      textContent: '',
       setAttribute(key, value) {
         this.attributes.push(`${key}="${value}"`);
       },
@@ -185,8 +188,11 @@ describe('facebook_content.js', () => {
    * @param {?string} mpd - Its dash_manifest_xml_string.
    * @return {Object} A playback_video object of that shape.
    */
-  const reelVideo = (mpd) => ({id: '1', videoDeliveryLegacyFields: {dash_manifest_xml_string: mpd,
-    browser_native_hd_url: 'https://video.example/m366/hd.mp4', browser_native_sd_url: 'https://video.example/m412/sd.mp4'}});
+  const reelVideo = (mpd) => ({id: '1', videoDeliveryLegacyFields: {
+    dash_manifest_xml_string: mpd,
+    browser_native_hd_url: 'https://video.example/m366/hd.mp4',
+    browser_native_sd_url: 'https://video.example/m412/sd.mp4',
+  }});
 
   it('reports the manifest a reel has in its delivery fields', () => {
     const {sent} = runSiteScript('facebook_content.js', [jsonScript(reelVideo('<MPD reel/>'))]);
@@ -242,8 +248,14 @@ describe('bilibili_content.js', () => {
    */
   function playInfoScript(name) {
     const track = (kind) => ({
-      id: 1, baseUrl: `https://cdn.example.com/${name}-${kind}.m4s`, bandwidth: 1000, mimeType: `${kind}/mp4`,
-      codecs: 'avc1', width: 640, height: 360, startWithSap: 1,
+      id: 1,
+      baseUrl: `https://cdn.example.com/${name}-${kind}.m4s`,
+      bandwidth: 1000,
+      mimeType: `${kind}/mp4`,
+      codecs: 'avc1',
+      width: 640,
+      height: 360,
+      startWithSap: 1,
       SegmentBase: {indexRange: '0-99', Initialization: '0-9'},
     });
     const playInfo = {data: {dash: {duration: 10, minBufferTime: 1.5, video: [track('video')], audio: [track('audio')]}}};
@@ -294,11 +306,25 @@ describe('bilibili_content.js', () => {
   it('gives each codec its own set, and every version an id of its own', () => {
     // Bilibili sends each quality in H.264, HEVC and AV1 under one id: codec sets stay apart, not
     // one HEVC level twice.
-    const track = (id, codecs, height) => ({id, codecs, height, width: height * 16 / 9, bandwidth: 1000 + id,
-      baseUrl: `https://cdn.example.com/${id}-${codecs}.m4s`, mimeType: 'video/mp4', startWithSap: 1,
-      SegmentBase: {indexRange: '0-99', Initialization: '0-9'}});
-    const video = [track(32, 'avc1.64001F', 480), track(32, 'hvc1.1.6.L120.90', 480), track(32, 'av01.0.08M.08', 480),
-      track(16, 'hvc1.1.6.L120.90', 360), track(16, 'avc1.64001E', 360), track(16, 'av01.0.08M.08', 360)];
+    const track = (id, codecs, height) => ({
+      id,
+      codecs,
+      height,
+      width: height * 16 / 9,
+      bandwidth: 1000 + id,
+      baseUrl: `https://cdn.example.com/${id}-${codecs}.m4s`,
+      mimeType: 'video/mp4',
+      startWithSap: 1,
+      SegmentBase: {indexRange: '0-99', Initialization: '0-9'},
+    });
+    const video = [
+      track(32, 'avc1.64001F', 480),
+      track(32, 'hvc1.1.6.L120.90', 480),
+      track(32, 'av01.0.08M.08', 480),
+      track(16, 'hvc1.1.6.L120.90', 360),
+      track(16, 'avc1.64001E', 360),
+      track(16, 'av01.0.08M.08', 360),
+    ];
     const audio = [{...track(30280, 'mp4a.40.2', 0), mimeType: 'audio/mp4'}, {...track(30216, 'mp4a.40.2', 0), mimeType: 'audio/mp4'}];
     const playInfo = {data: {dash: {duration: 10, minBufferTime: 1.5, video, audio}}};
     const {sent} = runSiteScript('bilibili_content.js', [{textContent: `window.__playinfo__=${JSON.stringify(playInfo)}`}]);
@@ -317,10 +343,22 @@ describe('bilibili_content.js', () => {
   });
 
   it('gives a version an id of its own when its quality and codec come twice, or it names no codec', () => {
-    const track = (codecs, url) => ({id: 32, codecs, baseUrl: `https://cdn.example.com/${url}.m4s`, bandwidth: 1000,
-      mimeType: 'video/mp4', width: 852, height: 480, SegmentBase: {indexRange: '0-99', Initialization: '0-9'}});
-    const playInfo = {data: {dash: {duration: 10, minBufferTime: 1.5, audio: null,
-      video: [track('avc1.64001F', 'a'), track('avc1.64001F', 'b'), track(undefined, 'c'), track('', 'd')]}}};
+    const track = (codecs, url) => ({
+      id: 32,
+      codecs,
+      baseUrl: `https://cdn.example.com/${url}.m4s`,
+      bandwidth: 1000,
+      mimeType: 'video/mp4',
+      width: 852,
+      height: 480,
+      SegmentBase: {indexRange: '0-99', Initialization: '0-9'},
+    });
+    const playInfo = {data: {dash: {
+      duration: 10,
+      minBufferTime: 1.5,
+      audio: null,
+      video: [track('avc1.64001F', 'a'), track('avc1.64001F', 'b'), track(undefined, 'c'), track('', 'd')],
+    }}};
     const {sent} = runSiteScript('bilibili_content.js', [{textContent: `window.__playinfo__=${JSON.stringify(playInfo)}`}]);
     const ids = [...manifestOf(sent[0].url).matchAll(/<Representation id="([^"]*)"/g)].map((m) => m[1]);
     expect(ids).toEqual(['32-avc1', '32-avc1-2', '32', '32--2']);
@@ -330,7 +368,11 @@ describe('bilibili_content.js', () => {
   it('writes no width or height for a track that has none', () => {
     // An audio track: the manifest read width="undefined".
     const playInfo = {data: {dash: {duration: 10, minBufferTime: 1.5, video: [], audio: [{
-      id: 2, baseUrl: 'https://cdn.example.com/a.m4s', bandwidth: 1000, mimeType: 'audio/mp4', codecs: 'mp4a.40.2',
+      id: 2,
+      baseUrl: 'https://cdn.example.com/a.m4s',
+      bandwidth: 1000,
+      mimeType: 'audio/mp4',
+      codecs: 'mp4a.40.2',
       SegmentBase: {indexRange: '0-99', Initialization: '0-9'},
     }]}}};
     const {sent} = runSiteScript('bilibili_content.js', [{textContent: `window.__playinfo__=${JSON.stringify(playInfo)}`}]);

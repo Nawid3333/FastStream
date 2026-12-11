@@ -197,8 +197,12 @@ describe('MP4 back buffer', function() {
       window.fastStream.play().catch(() => {});
       return new Promise((resolve) => setTimeout(() => {
         const video = window.fastStream.player.getVideo();
-        resolve({removes: window.__removes, appends: window.__appends, played: video.currentTime - 20,
-          behind: video.currentTime - video.buffered.start(0)});
+        resolve({
+          removes: window.__removes,
+          appends: window.__appends,
+          played: video.currentTime - 20,
+          behind: video.currentTime - video.buffered.start(0),
+        });
       }, 5000));
     });
     console.log('      5 s of playback:', JSON.stringify(counts));
@@ -221,8 +225,24 @@ describe('MP4 back buffer', function() {
 // is not all appended before the seek (a file loaded whole has both tracks finished already).
 describe('MP4 whose sound ends before its picture', function() {
   before(function() {
-    ensureMp4Shape('sound-ends-early.mp4', ['-i', LONG_FIXTURE, '-t', '100', '-map', '0:v', '-map', '0:a',
-      '-c:v', 'copy', '-af', 'atrim=end=98', '-c:a', 'aac', '-movflags', '+faststart']);
+    ensureMp4Shape('sound-ends-early.mp4', [
+      '-i',
+      LONG_FIXTURE,
+      '-t',
+      '100',
+      '-map',
+      '0:v',
+      '-map',
+      '0:a',
+      '-c:v',
+      'copy',
+      '-af',
+      'atrim=end=98',
+      '-c:a',
+      'aac',
+      '-movflags',
+      '+faststart',
+    ]);
   });
 
   it('completes a seek into the last seconds, past the sound\'s end, and plays to the end', async function() {
@@ -232,8 +252,10 @@ describe('MP4 whose sound ends before its picture', function() {
       return !!(window.fastStream?.player && video && video.readyState >= 2);
     }), {timeout: 60000, timeoutMsg: 'video never became ready'});
     const tracks = await browser.execute(() => window.fastStream.player.mp4box.fragmentedTracks
-        .map(({trak}) => ({end: window.fastStream.player.mp4box.getTrackDuration(trak),
-          appended: trak.nextSample === trak.samples.length})));
+        .map(({trak}) => ({
+          end: window.fastStream.player.mp4box.getTrackDuration(trak),
+          appended: trak.nextSample === trak.samples.length,
+        })));
     // The file is what this checks: a picture of 100 s and a sound of 98, neither appended to
     // its end yet.
     const ends = tracks.map((track) => track.end);
@@ -265,8 +287,11 @@ describe('MP4 whose sound ends before its picture', function() {
     });
     try {
       await browser.waitUntil(async () => {
-        last = {...(await state()), ended: await browser.execute(() => window.__ended),
-          playError: await browser.execute(() => window.__playError || null)};
+        last = {
+          ...(await state()),
+          ended: await browser.execute(() => window.__ended),
+          playError: await browser.execute(() => window.__playError || null),
+        };
         return last.ended;
       }, {timeout: 20000, interval: 250});
     } catch (e) {

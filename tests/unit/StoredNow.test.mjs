@@ -102,8 +102,12 @@ describe('the "Stored now" line', () => {
   it('shows the disk and the RAM, and is hidden until then', async () => {
     const box = {hidden: true};
     const show = vi.fn();
-    const line = new StoredNow({box: /** @type {*} */ (box), show, root: async () => dir({fsblob: dir({a: dir({f: 40})})}),
-      ram: ramOf(10, 1)});
+    const line = new StoredNow({
+      box: /** @type {*} */ (box),
+      show,
+      root: async () => dir({fsblob: dir({a: dir({f: 40})})}),
+      ram: ramOf(10, 1),
+    });
     expect(box.hidden).toBe(true);
     await line.refresh();
     expect(show).toHaveBeenCalledWith(40, 10, 1);
@@ -112,8 +116,12 @@ describe('the "Stored now" line', () => {
 
   it('shows the RAM with 0 on the disk where OPFS is refused', async () => {
     const show = vi.fn();
-    const line = new StoredNow({box: /** @type {*} */ ({hidden: true}), show,
-      root: () => Promise.reject(new DOMException('no', 'SecurityError')), ram: ramOf(10, 1)});
+    const line = new StoredNow({
+      box: /** @type {*} */ ({hidden: true}),
+      show,
+      root: () => Promise.reject(new DOMException('no', 'SecurityError')),
+      ram: ramOf(10, 1),
+    });
     await line.refresh();
     expect(show).toHaveBeenCalledWith(0, 10, 1);
   });

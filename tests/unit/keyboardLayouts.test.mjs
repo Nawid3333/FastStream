@@ -48,78 +48,127 @@ const LAYOUTS = {
   'US': {
     ...Object.fromEntries(LETTERS.map((l) => [l, usLetter(l)])),
     ...Object.fromEntries('0123456789'.split('').map((d) => [d, {code: 'Digit' + d, key: d}])),
-    ',': {code: 'Comma', key: ','}, '.': {code: 'Period', key: '.'},
-    '=': {code: 'Equal', key: '='}, '-': {code: 'Minus', key: '-'},
-    '[': {code: 'BracketLeft', key: '['}, '`': {code: 'Backquote', key: '`'},
+    ',': {code: 'Comma', key: ','},
+    '.': {code: 'Period', key: '.'},
+    '=': {code: 'Equal', key: '='},
+    '-': {code: 'Minus', key: '-'},
+    '[': {code: 'BracketLeft', key: '['},
+    '`': {code: 'Backquote', key: '`'},
   },
   'UK': {
     ...Object.fromEntries(LETTERS.map((l) => [l, usLetter(l)])),
     ...Object.fromEntries('0123456789'.split('').map((d) => [d, {code: 'Digit' + d, key: d}])),
-    ',': {code: 'Comma', key: ','}, '.': {code: 'Period', key: '.'},
-    '=': {code: 'Equal', key: '='}, '-': {code: 'Minus', key: '-'},
-    '[': {code: 'BracketLeft', key: '['}, '`': {code: 'Backquote', key: '`'},
+    ',': {code: 'Comma', key: ','},
+    '.': {code: 'Period', key: '.'},
+    '=': {code: 'Equal', key: '='},
+    '-': {code: 'Minus', key: '-'},
+    '[': {code: 'BracketLeft', key: '['},
+    '`': {code: 'Backquote', key: '`'},
   },
   'German': {
     ...Object.fromEntries(LETTERS.map((l) => [l, usLetter(l)])),
-    'y': {code: 'KeyZ', key: 'y'}, 'z': {code: 'KeyY', key: 'z'},
+    'y': {code: 'KeyZ', key: 'y'},
+    'z': {code: 'KeyY', key: 'z'},
     ...Object.fromEntries('0123456789'.split('').map((d) => [d, {code: 'Digit' + d, key: d}])),
-    ',': {code: 'Comma', key: ','}, '.': {code: 'Period', key: '.'},
-    '=': {code: 'Digit0', key: '=', shift: true}, '-': {code: 'Slash', key: '-'},
+    ',': {code: 'Comma', key: ','},
+    '.': {code: 'Period', key: '.'},
+    '=': {code: 'Digit0', key: '=', shift: true},
+    '-': {code: 'Slash', key: '-'},
     '[': {code: 'Digit8', key: '[', altGr: true},
   },
   'Swiss German': {
     ...Object.fromEntries(LETTERS.map((l) => [l, usLetter(l)])),
-    'y': {code: 'KeyZ', key: 'y'}, 'z': {code: 'KeyY', key: 'z'},
+    'y': {code: 'KeyZ', key: 'y'},
+    'z': {code: 'KeyY', key: 'z'},
     ...Object.fromEntries('0123456789'.split('').map((d) => [d, {code: 'Digit' + d, key: d}])),
-    ',': {code: 'Comma', key: ','}, '.': {code: 'Period', key: '.'},
-    '=': {code: 'Digit0', key: '=', shift: true}, '-': {code: 'Slash', key: '-'},
+    ',': {code: 'Comma', key: ','},
+    '.': {code: 'Period', key: '.'},
+    '=': {code: 'Digit0', key: '=', shift: true},
+    '-': {code: 'Slash', key: '-'},
     '[': {code: 'BracketLeft', key: '[', altGr: true},
   },
   'French': {
     ...Object.fromEntries(LETTERS.map((l) => [l, usLetter(l)])),
-    'a': {code: 'KeyQ', key: 'a'}, 'q': {code: 'KeyA', key: 'q'},
-    'z': {code: 'KeyW', key: 'z'}, 'w': {code: 'KeyZ', key: 'w'},
+    'a': {code: 'KeyQ', key: 'a'},
+    'q': {code: 'KeyA', key: 'q'},
+    'z': {code: 'KeyW', key: 'z'},
+    'w': {code: 'KeyZ', key: 'w'},
     'm': {code: 'Semicolon', key: 'm'},
     // The digits take Shift on AZERTY; unshifted the row types & é " ' ( - è _ ç à.
     ...Object.fromEntries('0123456789'.split('').map((d) => [d, {code: 'Digit' + d, key: d, shift: true}])),
-    ',': {code: 'KeyM', key: ','}, '.': {code: 'Comma', key: '.', shift: true},
-    '=': {code: 'Equal', key: '='}, '-': {code: 'Digit6', key: '-'},
+    ',': {code: 'KeyM', key: ','},
+    '.': {code: 'Comma', key: '.', shift: true},
+    '=': {code: 'Equal', key: '='},
+    '-': {code: 'Digit6', key: '-'},
     '[': {code: 'Digit5', key: '[', altGr: true},
   },
   'Spanish': {
     ...Object.fromEntries(LETTERS.map((l) => [l, usLetter(l)])),
     ...Object.fromEntries('0123456789'.split('').map((d) => [d, {code: 'Digit' + d, key: d}])),
-    ',': {code: 'Comma', key: ','}, '.': {code: 'Period', key: '.'},
-    '=': {code: 'Digit0', key: '=', shift: true}, '-': {code: 'Slash', key: '-'},
+    ',': {code: 'Comma', key: ','},
+    '.': {code: 'Period', key: '.'},
+    '=': {code: 'Digit0', key: '=', shift: true},
+    '-': {code: 'Slash', key: '-'},
     '[': {code: 'BracketLeft', key: '[', altGr: true},
   },
   'Dvorak': {
     // The letters and the punctuation all move: the ',' key is US W, '.' US E, '-' US ',
     // '=' US ], '[' US -; the US , and . keys type w and v.
     ...Object.fromEntries([
-      ['a', 'KeyA'], ['b', 'KeyN'], ['c', 'KeyI'], ['d', 'KeyH'], ['e', 'KeyD'], ['f', 'KeyY'],
-      ['g', 'KeyU'], ['h', 'KeyJ'], ['i', 'KeyG'], ['j', 'KeyC'], ['k', 'KeyV'], ['l', 'KeyP'],
-      ['m', 'KeyM'], ['n', 'KeyL'], ['o', 'KeyS'], ['p', 'KeyR'], ['q', 'KeyX'], ['r', 'KeyO'],
-      ['s', 'Semicolon'], ['t', 'KeyK'], ['u', 'KeyF'], ['v', 'Period'], ['w', 'Comma'],
-      ['x', 'KeyB'], ['y', 'KeyT'], ['z', 'Slash'],
+      ['a', 'KeyA'],
+      ['b', 'KeyN'],
+      ['c', 'KeyI'],
+      ['d', 'KeyH'],
+      ['e', 'KeyD'],
+      ['f', 'KeyY'],
+      ['g', 'KeyU'],
+      ['h', 'KeyJ'],
+      ['i', 'KeyG'],
+      ['j', 'KeyC'],
+      ['k', 'KeyV'],
+      ['l', 'KeyP'],
+      ['m', 'KeyM'],
+      ['n', 'KeyL'],
+      ['o', 'KeyS'],
+      ['p', 'KeyR'],
+      ['q', 'KeyX'],
+      ['r', 'KeyO'],
+      ['s', 'Semicolon'],
+      ['t', 'KeyK'],
+      ['u', 'KeyF'],
+      ['v', 'Period'],
+      ['w', 'Comma'],
+      ['x', 'KeyB'],
+      ['y', 'KeyT'],
+      ['z', 'Slash'],
     ].map(([l, code]) => [l, {code, key: l}])),
     ...Object.fromEntries('0123456789'.split('').map((d) => [d, {code: 'Digit' + d, key: d}])),
-    ',': {code: 'KeyW', key: ','}, '.': {code: 'KeyE', key: '.'},
-    '=': {code: 'BracketRight', key: '='}, '-': {code: 'Quote', key: '-'},
-    '[': {code: 'Minus', key: '['}, '`': {code: 'Backquote', key: '`'},
+    ',': {code: 'KeyW', key: ','},
+    '.': {code: 'KeyE', key: '.'},
+    '=': {code: 'BracketRight', key: '='},
+    '-': {code: 'Quote', key: '-'},
+    '[': {code: 'Minus', key: '['},
+    '`': {code: 'Backquote', key: '`'},
   },
   'Russian': {
     // No Latin letters typed: the keys carry the Latin ones too, and keep their place.
     ...Object.fromEntries(LETTERS.map((l, i) => [l, {code: 'Key' + l.toUpperCase(), key: 'фисвуапршолдьтщзйкыегмцчня'[i]}])),
     ...Object.fromEntries('0123456789'.split('').map((d) => [d, {code: 'Digit' + d, key: d}])),
-    ',': {code: 'Slash', key: ',', shift: true}, '.': {code: 'Slash', key: '.'},
-    '=': {code: 'Equal', key: '='}, '-': {code: 'Minus', key: '-'},
+    ',': {code: 'Slash', key: ',', shift: true},
+    '.': {code: 'Slash', key: '.'},
+    '=': {code: 'Equal', key: '='},
+    '-': {code: 'Minus', key: '-'},
   },
 };
 
 /** The character a binding's key is named by, for the keys a layout changes. */
 const CHARACTERS = {
-  'Comma': ',', 'Period': '.', 'Equal': '=', 'Minus': '-', 'BracketLeft': '[', 'Backquote': '`',
+  'Comma': ',',
+  'Period': '.',
+  'Equal': '=',
+  'Minus': '-',
+  'BracketLeft': '[',
+  'Backquote': '`',
 };
 
 /**
@@ -167,7 +216,12 @@ describe('every default shortcut, typed on each layout as its character', () => 
       }
     }
     expect([...new Set(untypeable)].sort()).toEqual([
-      'French `', 'German `', 'Russian [', 'Russian `', 'Spanish `', 'Swiss German `',
+      'French `',
+      'German `',
+      'Russian [',
+      'Russian `',
+      'Spanish `',
+      'Swiss German `',
     ].sort());
   });
 });
@@ -200,8 +254,15 @@ describe('keys that type something else fire no default shortcut', () => {
 
 describe('keys every layout has in one place keep their names', () => {
   it('arrows, Space, Backspace, Right Alt, with their modifiers', () => {
-    const named = (code, key, mods = {}) => WebUtils.getKeyString({code, key, shiftKey: false,
-      ctrlKey: false, altKey: false, metaKey: false, ...mods});
+    const named = (code, key, mods = {}) => WebUtils.getKeyString({
+      code,
+      key,
+      shiftKey: false,
+      ctrlKey: false,
+      altKey: false,
+      metaKey: false,
+      ...mods,
+    });
     expect(named('ArrowLeft', 'ArrowLeft')).toBe('ArrowLeft');
     expect(named('ArrowUp', 'ArrowUp', {shiftKey: true})).toBe('Shift+ArrowUp');
     expect(named('Space', ' ')).toBe('Space');
@@ -214,8 +275,15 @@ describe('keys every layout has in one place keep their names', () => {
 });
 
 describe('keys that type nothing go by what they do', () => {
-  const named = (code, key, mods = {}) => WebUtils.getKeyString({code, key, shiftKey: false,
-    ctrlKey: false, altKey: false, metaKey: false, ...mods});
+  const named = (code, key, mods = {}) => WebUtils.getKeyString({
+    code,
+    key,
+    shiftKey: false,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    ...mods,
+  });
 
   it('the numpad\'s keys with NumLock off are the main keys (upstream #482)', () => {
     // By position they were Numpad4, Numpad7..., and the arrows' bindings never fired.
@@ -231,8 +299,21 @@ describe('keys that type nothing go by what they do', () => {
   });
 
   it('the main keys keep their names', () => {
-    for (const key of ['ArrowLeft', 'Home', 'End', 'PageDown', 'Delete', 'Enter', 'Escape', 'Tab', 'F5',
-      'MediaPlayPause', 'AudioVolumeUp', 'ContextMenu', 'CapsLock']) {
+    for (const key of [
+      'ArrowLeft',
+      'Home',
+      'End',
+      'PageDown',
+      'Delete',
+      'Enter',
+      'Escape',
+      'Tab',
+      'F5',
+      'MediaPlayPause',
+      'AudioVolumeUp',
+      'ContextMenu',
+      'CapsLock',
+    ]) {
       expect(named(key, key), key).toBe(key);
     }
   });
@@ -247,8 +328,15 @@ describe('keys that type nothing go by what they do', () => {
 
 describe('Control+Alt on a key that types a character', () => {
   // Control+Alt is AltGr on Windows, no shortcut; on Linux and macOS it is one of its own.
-  const press = {code: 'Comma', key: ',', shiftKey: false, ctrlKey: true, altKey: true, metaKey: false,
-    getModifierState: () => false};
+  const press = {
+    code: 'Comma',
+    key: ',',
+    shiftKey: false,
+    ctrlKey: true,
+    altKey: true,
+    metaKey: false,
+    getModifierState: () => false,
+  };
 
   it('is a typed character on Windows, and a shortcut of its own elsewhere', () => {
     try {

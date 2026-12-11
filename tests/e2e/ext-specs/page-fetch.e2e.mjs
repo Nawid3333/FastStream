@@ -97,10 +97,18 @@ let storeDelayMs = 0;
  */
 function note(req, url, status) {
   const h = req.headers;
-  seen.push({path: url.pathname + url.search, status, range: String(h.range || ''), cookie: String(h.cookie || ''),
-    referer: String(h.referer || ''), origin: String(h.origin || ''), site: String(h['sec-fetch-site'] || ''),
-    mode: String(h['sec-fetch-mode'] || ''), dest: String(h['sec-fetch-dest'] || ''),
-    worker: String(h['x-worker'] || '')});
+  seen.push({
+    path: url.pathname + url.search,
+    status,
+    range: String(h.range || ''),
+    cookie: String(h.cookie || ''),
+    referer: String(h.referer || ''),
+    origin: String(h.origin || ''),
+    site: String(h['sec-fetch-site'] || ''),
+    mode: String(h['sec-fetch-mode'] || ''),
+    dest: String(h['sec-fetch-dest'] || ''),
+    worker: String(h['x-worker'] || ''),
+  });
 }
 
 /**
@@ -123,8 +131,14 @@ function sendFilm(req, res, url, extra = {}) {
   }
   if (range) {
     note(req, url, 206);
-    res.writeHead(206, {...CORS, ...extra, 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes',
-      'Content-Range': `bytes ${range.start}-${range.end}/${size}`, 'Content-Length': range.end - range.start + 1});
+    res.writeHead(206, {
+      ...CORS,
+      ...extra,
+      'Content-Type': 'video/mp4',
+      'Accept-Ranges': 'bytes',
+      'Content-Range': `bytes ${range.start}-${range.end}/${size}`,
+      'Content-Length': range.end - range.start + 1,
+    });
     sendFile(res, FILM, range);
     return;
   }
@@ -168,11 +182,18 @@ async function playerState() {
     for (let i = 0; video?.buffered && i < video.buffered.length; i++) {
       buffered.push([Math.round(video.buffered.start(i)), Math.round(video.buffered.end(i))]);
     }
-    return {url: client?.source?.url || '', time: client?.currentTime || 0,
-      paused: !!video?.paused, readyState: video?.readyState || 0, failed: !!client?.interfaceController?.failed,
+    return {
+      url: client?.source?.url || '',
+      time: client?.currentTime || 0,
+      paused: !!video?.paused,
+      readyState: video?.readyState || 0,
+      failed: !!client?.interfaceController?.failed,
       // For a failure's message: what the player is, and what its element has.
-      kind: client?.player?.constructor?.name || '', duration: client?.duration || 0, buffered,
-      error: video?.error ? `${video.error.code} ${video.error.message}` : ''};
+      kind: client?.player?.constructor?.name || '',
+      duration: client?.duration || 0,
+      buffered,
+      error: video?.error ? `${video.error.code} ${video.error.message}` : '',
+    };
   });
 }
 
@@ -249,10 +270,13 @@ async function saveState() {
     const banner = document.querySelector('#save_notif_banner');
     const dialog = document.querySelector('dialog.fs-dialog[open]');
     const save = /** @type {any} */ (window).fastStream?.interfaceController?.saveManager;
-    return {banner: !!banner && banner.style.display !== 'none',
+    return {
+      banner: !!banner && banner.style.display !== 'none',
       status: Array.from(document.querySelectorAll('.status_message'), (m) => m.textContent.trim()).filter(Boolean).join(' | '),
       dialog: dialog ? dialog.textContent.trim().slice(0, 200) : null,
-      asking: !!save?.askingToSave, making: !!save?.makingDownload};
+      asking: !!save?.askingToSave,
+      making: !!save?.makingDownload,
+    };
   });
 }
 
@@ -263,13 +287,21 @@ async function saveState() {
  */
 async function pageFrames() {
   await browser.switchFrame(null);
-  return browser.execute(() => ({visibility: document.visibilityState, focus: document.hasFocus(),
+  return browser.execute(() => ({
+    visibility: document.visibilityState,
+    focus: document.hasFocus(),
     frames: Array.from(document.querySelectorAll('iframe'), (frame) => {
       const style = getComputedStyle(frame);
       const box = frame.getBoundingClientRect();
-      return {player: frame.src.includes('player/index.html'), display: style.display, visibility: style.visibility,
-        box: [Math.round(box.width), Math.round(box.height)], inline: (frame.getAttribute('style') || '').slice(0, 300)};
-    })}));
+      return {
+        player: frame.src.includes('player/index.html'),
+        display: style.display,
+        visibility: style.visibility,
+        box: [Math.round(box.width), Math.round(box.height)],
+        inline: (frame.getAttribute('style') || '').slice(0, 300),
+      };
+    }),
+  }));
 }
 
 /**
@@ -366,8 +398,11 @@ describe('A video only its page can load', function() {
         session.loads++;
         session.initial = `a${session.loads}`;
         session.current = '';
-        res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
-          'Set-Cookie': `sess=${session.initial}; Path=/c/; SameSite=Lax`});
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Set-Cookie': `sess=${session.initial}; Path=/c/; SameSite=Lax`,
+        });
         res.end(`<!doctype html><title>cookie video</title><body style="margin:0;background:#000">
           <video muted preload="auto" style="width:640px;height:360px" src="/c/video.mp4${query}"></video>`);
         return;

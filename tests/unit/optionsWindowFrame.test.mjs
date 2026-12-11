@@ -7,8 +7,13 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 /** A stand-in element: its style, its listeners, and a dataset. */
 function element(extra = {}) {
-  return {style: {display: 'none'}, dataset: {}, addEventListener() {},
-    getElementsByClassName: () => [{addEventListener() {}}], ...extra};
+  return {
+    style: {display: 'none'},
+    dataset: {},
+    addEventListener() {},
+    getElementsByClassName: () => [{addEventListener() {}}],
+    ...extra,
+  };
 }
 
 const frame = element({dataset: {src: './options/index.html'}, src: ''});

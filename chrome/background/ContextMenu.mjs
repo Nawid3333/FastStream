@@ -29,10 +29,16 @@ const PAGE_CONTEXTS = ['page', 'frame', 'video', 'audio'];
  */
 export function menuItems(state, getMessage) {
   return [
-    {id: MenuIds.PLAYER, visible: true,
-      title: getMessage(state.isOn && !state.isMpv ? 'menu_faststream_off' : 'menu_play_in_faststream')},
-    {id: MenuIds.MPV, visible: state.mpvMode,
-      title: getMessage(state.isOn && state.isMpv ? 'menu_mpv_off' : 'menu_play_in_mpv')},
+    {
+      id: MenuIds.PLAYER,
+      visible: true,
+      title: getMessage(state.isOn && !state.isMpv ? 'menu_faststream_off' : 'menu_play_in_faststream'),
+    },
+    {
+      id: MenuIds.MPV,
+      visible: state.mpvMode,
+      title: getMessage(state.isOn && state.isMpv ? 'menu_mpv_off' : 'menu_play_in_mpv'),
+    },
     {id: MenuIds.LINK_PLAYER, visible: true, title: getMessage('menu_link_in_faststream')},
     {id: MenuIds.LINK_MPV, visible: state.mpvMode, title: getMessage('menu_link_in_mpv')},
   ];

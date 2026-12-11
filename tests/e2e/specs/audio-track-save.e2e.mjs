@@ -11,11 +11,41 @@ import {fixturesDir} from '../mp4Shapes.mjs';
 
 const LONG_FIXTURE = path.join(fixturesDir, 'long-av.mp4');
 const DIR = path.join(fixturesDir, 'audio-track-save', 'hls-two-languages');
-const HLS = ['-i', LONG_FIXTURE, '-t', '24', '-map', '0:v', '-map', '0:a', '-map', '0:a', '-c:v', 'copy', '-c:a', 'aac',
-  '-b:a', '96k', '-f', 'hls', '-hls_time', '4', '-hls_playlist_type', 'vod', '-hls_segment_type', 'fmp4',
-  '-hls_fmp4_init_filename', 'init_%v.mp4', '-hls_segment_filename', 'seg_%v_%d.m4s', '-master_pl_name', 'master.m3u8',
-  '-var_stream_map', 'v:0,agroup:aud a:0,agroup:aud,language:eng,name:eng,default:yes a:1,agroup:aud,language:deu,name:deu',
-  'v_%v.m3u8'];
+const HLS = [
+  '-i',
+  LONG_FIXTURE,
+  '-t',
+  '24',
+  '-map',
+  '0:v',
+  '-map',
+  '0:a',
+  '-map',
+  '0:a',
+  '-c:v',
+  'copy',
+  '-c:a',
+  'aac',
+  '-b:a',
+  '96k',
+  '-f',
+  'hls',
+  '-hls_time',
+  '4',
+  '-hls_playlist_type',
+  'vod',
+  '-hls_segment_type',
+  'fmp4',
+  '-hls_fmp4_init_filename',
+  'init_%v.mp4',
+  '-hls_segment_filename',
+  'seg_%v_%d.m4s',
+  '-master_pl_name',
+  'master.m3u8',
+  '-var_stream_map',
+  'v:0,agroup:aud a:0,agroup:aud,language:eng,name:eng,default:yes a:1,agroup:aud,language:deu,name:deu',
+  'v_%v.m3u8',
+];
 
 function ensureStream() {
   const recipe = recipeOf(ensureStream, 'hls-two-languages', HLS);

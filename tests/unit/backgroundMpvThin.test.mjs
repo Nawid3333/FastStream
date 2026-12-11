@@ -29,8 +29,13 @@ afterEach(() => {
  */
 function thinHelper(message) {
   if (message.type === 'ipc') {
-    return {ok: true, ...Thin, replies: [{error: 'success', data: 'd3d11va'}, {error: 'success', data: 'auto-safe'},
-      {error: 'success', data: 'av1'}, {error: 'success', data: 1920}, {error: 'success', data: 1080}]};
+    return {ok: true, ...Thin, replies: [
+      {error: 'success', data: 'd3d11va'},
+      {error: 'success', data: 'auto-safe'},
+      {error: 'success', data: 'av1'},
+      {error: 'success', data: 1920},
+      {error: 'success', data: 1080},
+    ]};
   }
   return {ok: true, ...Thin};
 }
@@ -47,8 +52,14 @@ describe('MPV mode with the helper', () => {
   async function onEpisode1(options = {}, tab = {}) {
     navigations = [];
     bg = await loadBackground({
-      options: {mpvMode: true, mpvAllowlist: ['https://site.test/'], mpvSingleInstance: true, mpvAutoplayNext: true,
-        autoplayCountdown: 5, ...options},
+      options: {
+        mpvMode: true,
+        mpvAllowlist: ['https://site.test/'],
+        mpvSingleInstance: true,
+        mpvAutoplayNext: true,
+        autoplayCountdown: 5,
+        ...options,
+      },
       tabs: [{id: 1, url: EP1, title: 'Show - Episode 1', ...tab}],
       fetch: (url) => new Promise((resolve) => setTimeout(() => resolve(url === S1 ? response(hlsPlaylist(1400)) : response('', 404)), 300)),
       onNative: thinHelper,
@@ -137,8 +148,17 @@ describe('MPV mode with the helper', () => {
     port.emit({type: 'relaying', ...Thin});
     await bg.wait(50);
     const observed = commands(port).filter((m) => m.command[0] === 'observe_property').map((m) => m.command[2]);
-    expect(observed).toEqual(['path', 'eof-reached', 'pause', 'user-data/faststream/queue/count', 'hwdec-current', 'hwdec',
-      'video-format', 'width', 'height']);
+    expect(observed).toEqual([
+      'path',
+      'eof-reached',
+      'pause',
+      'user-data/faststream/queue/count',
+      'hwdec-current',
+      'hwdec',
+      'video-format',
+      'width',
+      'height',
+    ]);
     // mpv opening the stream: no decoder yet, then one, its format and size as they come.
     const decoder = (id, name, data) => port.emit({type: 'mpv', data: {event: 'property-change', id, name, data}});
     port.emit({type: 'mpv', data: {event: 'property-change', id: 10, name: 'hwdec-current'}});
@@ -176,8 +196,15 @@ describe('MPV mode with the helper', () => {
     }
     await bg.wait(1500);
     const notice = commands(port).find((m) => m.command[0] === 'script-message-to' && m.command[2] === 'show');
-    expect(notice.command).toEqual(['script-message-to', 'notify', 'show', 'faststream', 'Autoplay',
-      'next episode in 5 s (n: now, Space: stop)', '5']);
+    expect(notice.command).toEqual([
+      'script-message-to',
+      'notify',
+      'show',
+      'faststream',
+      'Autoplay',
+      'next episode in 5 s (n: now, Space: stop)',
+      '5',
+    ]);
     expect(navigations).toEqual([]);
     await bg.wait(5000);
     expect(navigations).toEqual([{direction: 'next', frameId: 0}]);
@@ -276,8 +303,14 @@ describe('several mpv windows', () => {
     if (message.type !== 'mpv') return undefined;
     const [name, ...args] = message.command;
     if (name === 'get_property' && message.id !== undefined) {
-      const properties = {'idle-active': false, 'eof-reached': false, 'path': 'https://cdn.test/playing.m3u8#fs-content=movie',
-        'media-title': 'Show - Episode 1', ...(offers ? {'user-data/faststream/offer': 1} : {}), ...port.mpv};
+      const properties = {
+        'idle-active': false,
+        'eof-reached': false,
+        'path': 'https://cdn.test/playing.m3u8#fs-content=movie',
+        'media-title': 'Show - Episode 1',
+        ...(offers ? {'user-data/faststream/offer': 1} : {}),
+        ...port.mpv,
+      };
       const reply = properties[args[0]] === undefined ? {type: 'mpv-reply', id: message.id, error: 'property unavailable'} :
         {type: 'mpv-reply', id: message.id, error: 'success', data: properties[args[0]]};
       // A busy mpv: its reply comes later.
@@ -308,10 +341,19 @@ describe('several mpv windows', () => {
     offers = withOffer;
     onPlay = undefined;
     bg = await loadBackground({
-      options: {mpvMode: true, mpvAllowlist: ['https://site.test/'], mpvSingleInstance: true, mpvAutoplayNext: true,
-        autoplayCountdown: 5},
-      tabs: [{id: 1, url: EP1, title: 'Show - Episode 1'}, {id: 2, url: OTHER1, title: 'Other - Episode 1'},
-        {id: 3, url: THIRD, title: 'Third - Episode 1'}, {id: 4, url: PLAIN, title: 'Plain - Episode 1'}],
+      options: {
+        mpvMode: true,
+        mpvAllowlist: ['https://site.test/'],
+        mpvSingleInstance: true,
+        mpvAutoplayNext: true,
+        autoplayCountdown: 5,
+      },
+      tabs: [
+        {id: 1, url: EP1, title: 'Show - Episode 1'},
+        {id: 2, url: OTHER1, title: 'Other - Episode 1'},
+        {id: 3, url: THIRD, title: 'Third - Episode 1'},
+        {id: 4, url: PLAIN, title: 'Plain - Episode 1'},
+      ],
       fetch: (url) => new Promise((resolve) => setTimeout(() =>
         resolve(url.startsWith('https://cdn.test/') ? response(hlsPlaylist(1400)) : response('', 404)), 300)),
       onNative: helper,
@@ -537,9 +579,16 @@ describe('several mpv windows', () => {
 
     it('asks a window that plays, raises it and pauses the page; "here" plays the stream there', async () => {
       const port = await secondStream();
-      expect(offerCommands(port)).toEqual([['script-message', 'faststream-offer', expect.stringMatching(/^[0-9a-f]{8}-\d+$/),
-        '15', 'Play here', 'Other - Episode 1, in place of Show - Episode 1', 'Play in a new window',
-        'Show - Episode 1 plays on']]);
+      expect(offerCommands(port)).toEqual([[
+        'script-message',
+        'faststream-offer',
+        expect.stringMatching(/^[0-9a-f]{8}-\d+$/),
+        '15',
+        'Play here',
+        'Other - Episode 1, in place of Show - Episode 1',
+        'Play in a new window',
+        'Show - Episode 1 plays on',
+      ]]);
       expect(bg.native.filter((m) => m.type === 'raise')).toEqual([{type: 'raise', window: WindowB}]);
       expect(paused(2)).toBe(1);
       expect(playOf(SX1)).toBeUndefined();
@@ -594,8 +643,14 @@ describe('several mpv windows', () => {
       await bg.navigated(4, PLAIN);
       await bg.frameAdded(4, 0, PLAIN, 'plain');
       await bg.command('toggle_mpv', 4);
-      const play = () => bg.message({type: 'MPV_USER_PLAY', src: 'blob:https://plain.test/1',
-        video: {src: 'blob:https://plain.test/1', duration: 1400}}, {tabId: 4, frameId: 0});
+      const play = () => bg.message({
+        type: 'MPV_USER_PLAY',
+        src: 'blob:https://plain.test/1',
+        video: {src: 'blob:https://plain.test/1', duration: 1400},
+      }, {
+        tabId: 4,
+        frameId: 0,
+      });
       await play();
       await bg.request({tabId: 4, url: SP1});
       await bg.wait(1000);
@@ -661,8 +716,11 @@ describe('several mpv windows', () => {
       expect(commands(port).filter((c) => c[1] === 'faststream-offer-cancel')).toEqual([]);
       await bg.wait(1000);
       const id = offerCommands(port)[0][2];
-      expect(commands(port).filter((c) => c[1] === 'faststream-offer-cancel')).toEqual([['script-message',
-        'faststream-offer-cancel', id]]);
+      expect(commands(port).filter((c) => c[1] === 'faststream-offer-cancel')).toEqual([[
+        'script-message',
+        'faststream-offer-cancel',
+        id,
+      ]]);
       // An answer after the wait counts no more.
       choose(port, 'here', id);
       await bg.wait(100);
@@ -671,8 +729,13 @@ describe('several mpv windows', () => {
     });
 
     it('plays at once, with no question, in a window that is idle or at its end, plays this stream, or has no offer', async () => {
-      for (const mpv of [{'idle-active': true}, {'eof-reached': true}, {'path': undefined},
-        {'path': `${SX1}#fs-content=movie`}, {'user-data/faststream/offer': undefined}]) {
+      for (const mpv of [
+        {'idle-active': true},
+        {'eof-reached': true},
+        {'path': undefined},
+        {'path': `${SX1}#fs-content=movie`},
+        {'user-data/faststream/offer': undefined},
+      ]) {
         const port = await secondStream(mpv);
         expect(offerCommands(port)).toEqual([]);
         expect(bg.native.filter((m) => m.type === 'raise')).toEqual([]);
@@ -731,7 +794,8 @@ describe('several mpv windows', () => {
       await bg.wait(100);
       expect(plays().slice(1).map(({window, newWindow, paused}) => ({window, newWindow, paused}))).toEqual([
         {window: WindowB, newWindow: undefined, paused: undefined},
-        {window: undefined, newWindow: true, paused: undefined}]);
+        {window: undefined, newWindow: true, paused: undefined},
+      ]);
       expect((await tabState(2)).mpvWindow).toBe(WindowC);
       expect(bg.badges.get(2)).not.toBe('!');
     });
@@ -806,7 +870,9 @@ describe('several mpv windows', () => {
       port.emit({type: 'closed', reason: 'mpv closed'});
       await bg.wait(2000);
       expect(plays().slice(1).map(({target, window, newWindow}) => [target.split('#')[0], window, newWindow])).toEqual([
-        [SX1, WindowB, undefined], [SX1, undefined, true]]);
+        [SX1, WindowB, undefined],
+        [SX1, undefined, true],
+      ]);
       // Tab 3 asks the window that is there now.
       expect(offerCommands(bg.ports[1])).toHaveLength(1);
     });
@@ -894,8 +960,14 @@ describe('several mpv windows', () => {
       await bg.navigated(4, PLAIN);
       await bg.frameAdded(4, 0, PLAIN, 'plain');
       await bg.command('toggle_mpv', 4);
-      const play = () => bg.message({type: 'MPV_USER_PLAY', src: 'blob:https://plain.test/1',
-        video: {src: 'blob:https://plain.test/1', duration: 1400}}, {tabId: 4, frameId: 0});
+      const play = () => bg.message({
+        type: 'MPV_USER_PLAY',
+        src: 'blob:https://plain.test/1',
+        video: {src: 'blob:https://plain.test/1', duration: 1400},
+      }, {
+        tabId: 4,
+        frameId: 0,
+      });
       await play();
       await bg.request({tabId: 4, url: SP1});
       await bg.wait(1000);
@@ -913,17 +985,30 @@ describe('several mpv windows', () => {
 
     describe('"Add to queue" (mpv-config\'s queue)', () => {
       const QueueCount = 'user-data/faststream/queue/count';
-      const queued = (port, count) => port.emit({type: 'mpv', data: {event: 'property-change', id: 4, name: QueueCount,
-        data: count}});
-      const playing = (port, target) => port.emit({type: 'mpv', data: {event: 'property-change', id: 1, name: 'path',
-        data: target}});
+      const queued = (port, count) => port.emit({type: 'mpv', data: {
+        event: 'property-change',
+        id: 4,
+        name: QueueCount,
+        data: count,
+      }});
+      const playing = (port, target) => port.emit({type: 'mpv', data: {
+        event: 'property-change',
+        id: 1,
+        name: 'path',
+        data: target,
+      }});
       const countdowns = (port) => notices(port).filter((text) => text.startsWith('next episode in'));
 
       it('is offered only where mpv has the queue, saying what it waits behind', async () => {
         let port = await secondStream({[QueueCount]: 0});
-        expect(offerCommands(port)[0].slice(4)).toEqual(['Play here', 'Other - Episode 1, in place of Show - Episode 1',
-          'Play in a new window', 'Show - Episode 1 plays on', 'Add to queue',
-          'plays after Show - Episode 1']);
+        expect(offerCommands(port)[0].slice(4)).toEqual([
+          'Play here',
+          'Other - Episode 1, in place of Show - Episode 1',
+          'Play in a new window',
+          'Show - Episode 1 plays on',
+          'Add to queue',
+          'plays after Show - Episode 1',
+        ]);
         bg.unload();
         port = await secondStream({[QueueCount]: 2});
         expect(offerCommands(port)[0].slice(8)).toEqual(['Add to queue', 'plays after the 2 in the queue']);

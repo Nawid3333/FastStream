@@ -155,8 +155,15 @@ describe('Parsers of what a server or page sends', () => {
     // A title or address of 100,000 characters made to backtrack: each answer within a
     // second (they answer in a millisecond; a pattern that backtracks takes minutes).
     const long = [
-      'a'.repeat(100000), ' '.repeat(100000) + 'x', 'S01E'.repeat(25000), '('.repeat(50000) + ')'.repeat(50000), '1 '.repeat(50000), '-'.repeat(100000) + '!',
-      'https://site.test/' + '%'.repeat(100000), 'https://site.test/?' + 'a=b&'.repeat(25000), 'https://' + 'a.'.repeat(50000) + 'test/',
+      'a'.repeat(100000),
+      ' '.repeat(100000) + 'x',
+      'S01E'.repeat(25000),
+      '('.repeat(50000) + ')'.repeat(50000),
+      '1 '.repeat(50000),
+      '-'.repeat(100000) + '!',
+      'https://site.test/' + '%'.repeat(100000),
+      'https://site.test/?' + 'a=b&'.repeat(25000),
+      'https://' + 'a.'.repeat(50000) + 'test/',
     ];
     const matcher = new MultiRegexMatcher();
     matcher.compile();

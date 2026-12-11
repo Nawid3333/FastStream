@@ -38,7 +38,10 @@ const text = element();
 const again = element();
 const againText = element();
 vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({DOMElements: {
-  bufferKept: box, bufferKeptText: text, bufferKeptAgain: again, bufferKeptAgainText: againText,
+  bufferKept: box,
+  bufferKeptText: text,
+  bufferKeptAgain: again,
+  bufferKeptAgainText: againText,
 }}));
 vi.mock('../../chrome/player/modules/Localize.mjs', () => ({
   Localize: {getMessage: (key, args) => `${key}${args ? `(${args.join(',')})` : ''}`},

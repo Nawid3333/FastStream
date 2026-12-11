@@ -131,5 +131,10 @@ export async function playerLibraryFile(rest) {
 }
 
 /** Content types of the files a page loads from /npm/, by extension. */
-export const NPM_FILE_TYPES = {js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json',
-  svg: 'image/svg+xml'};
+export const NPM_FILE_TYPES = {
+  js: 'text/javascript',
+  mjs: 'text/javascript',
+  css: 'text/css',
+  json: 'application/json',
+  svg: 'image/svg+xml',
+};

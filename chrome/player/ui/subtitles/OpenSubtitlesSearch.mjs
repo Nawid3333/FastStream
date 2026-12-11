@@ -78,8 +78,26 @@ class SearchError extends Error {
 function titleLabel(title) {
   const text = String(title.title ?? '');
   // Small words stay small, but at the start ("Masha and the Bear", "The Bear").
-  const small = new Set(['a', 'an', 'and', 'the', 'of', 'in', 'on', 'at', 'to', 'for', 'with', 'by', 'from', 'or',
-    'der', 'die', 'das', 'und']);
+  const small = new Set([
+    'a',
+    'an',
+    'and',
+    'the',
+    'of',
+    'in',
+    'on',
+    'at',
+    'to',
+    'for',
+    'with',
+    'by',
+    'from',
+    'or',
+    'der',
+    'die',
+    'das',
+    'und',
+  ]);
   const name = text !== text.toLowerCase() ? text : text.replace(/(^|[\s:(-])(\p{L}+)/gu, (match, before, word, offset) =>
     before + (offset > 0 && before !== ':' && small.has(word) ? word : word[0].toUpperCase() + word.slice(1)));
   return title.year ? `${name} (${title.year})` : name;

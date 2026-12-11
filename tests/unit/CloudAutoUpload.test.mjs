@@ -36,7 +36,8 @@ function uploaderFor({options = {}, sync = fakeStorageSync(), os = 'win'} = {}) 
     delayMs: DELAY,
   });
   return {
-    uploader, sync,
+    uploader,
+    sync,
     /** Saves options as OptionsStore does, and tells the uploader as storage.onChanged does. */
     save(changes) {
       const oldValue = JSON.stringify(saved);

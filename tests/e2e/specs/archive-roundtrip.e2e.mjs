@@ -22,8 +22,11 @@ const CASES = [
   {
     name: 'HLS with a separate audio rendition',
     source: '/fixtures/hls-audio/master.m3u8',
-    manifests: ['/fixtures/hls-audio/master.m3u8', '/fixtures/hls-audio/stream_0/index.m3u8',
-      '/fixtures/hls-audio/stream_1/index.m3u8'],
+    manifests: [
+      '/fixtures/hls-audio/master.m3u8',
+      '/fixtures/hls-audio/stream_0/index.m3u8',
+      '/fixtures/hls-audio/stream_1/index.m3u8',
+    ],
   },
   {
     name: 'DASH',

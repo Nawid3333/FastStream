@@ -51,7 +51,9 @@ function outputState() {
         const header = all.findIndex((row) => row.classList.contains('fluid_audio_source_list_header'));
         return header < 0 ? [] : all.slice(header).map((row, i) => ({
           text: device.choice && row.textContent.includes(device.choice.label) ? 'device' : row.textContent.trim(),
-          active: row.classList.contains('source_active'), header: i === 0}));
+          active: row.classList.contains('source_active'),
+          header: i === 0,
+        }));
       })(),
       button: !document.querySelector('.mainplayer .fluid_button_soundwave').classList.contains('hidden'),
     };
@@ -90,8 +92,12 @@ describe('The audio output', function() {
         const size = fs.statSync(CLIP).size;
         const range = byteRange(req.headers.range, size);
         if (range && range !== 'unsatisfiable') {
-          res.writeHead(206, {'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes',
-            'Content-Range': `bytes ${range.start}-${range.end}/${size}`, 'Content-Length': range.end - range.start + 1});
+          res.writeHead(206, {
+            'Content-Type': 'video/mp4',
+            'Accept-Ranges': 'bytes',
+            'Content-Range': `bytes ${range.start}-${range.end}/${size}`,
+            'Content-Length': range.end - range.start + 1,
+          });
           return sendFile(res, CLIP, range);
         }
         res.writeHead(200, {'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': size});

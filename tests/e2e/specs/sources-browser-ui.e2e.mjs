@@ -57,7 +57,10 @@ describe('Sources Browser (Quellen Browser) UI', function() {
       for (const type of ['focusin', 'focusout', 'blur', 'focus']) {
         window.addEventListener(type, (e) => {
           window.__focusLog.push({
-            t: Math.round(performance.now() - start), type, target: name(e.target), related: name(e.relatedTarget),
+            t: Math.round(performance.now() - start),
+            type,
+            target: name(e.target),
+            related: name(e.relatedTarget),
             flag: window.fastStream?.interfaceController?.focusingControls,
           });
         }, true);
@@ -120,8 +123,10 @@ describe('Sources Browser (Quellen Browser) UI', function() {
       const why = await browser.execute(() => {
         const ic = window.fastStream.interfaceController;
         return {
-          focusingControls: ic.focusingControls, mouseOverControls: ic.mouseOverControls,
-          bigPlayButton: ic.isBigPlayButtonVisible(), playing: ic.state.playing,
+          focusingControls: ic.focusingControls,
+          mouseOverControls: ic.mouseOverControls,
+          bigPlayButton: ic.isBigPlayButtonVisible(),
+          playing: ic.state.playing,
           canHideControls: ic.toolManager.canHideControls(),
           active: document.activeElement?.className || document.activeElement?.tagName,
           hasFocus: document.hasFocus(),
@@ -233,7 +238,12 @@ describe('Sources Browser (Quellen Browser) UI', function() {
       fullscreen: !!document.fullscreenElement || window.fastStream.state.windowedFullscreen,
       rate: window.fastStream.playbackRate,
     }));
-    expect(state).toMatchObject({value: 'httpfd 1', focus: 'text_input linkui-source-url', mode: 'auto',
-      fullscreen: false, rate: 1});
+    expect(state).toMatchObject({
+      value: 'httpfd 1',
+      focus: 'text_input linkui-source-url',
+      mode: 'auto',
+      fullscreen: false,
+      rate: 1,
+    });
   });
 });

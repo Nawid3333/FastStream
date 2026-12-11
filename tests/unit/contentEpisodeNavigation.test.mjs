@@ -133,8 +133,10 @@ describe('the next episode, within the series', () => {
    */
   function seasonPage(season, episode, seasons = 3) {
     const page = episodePage();
-    Object.assign(page.p.window.location, {href: `${SERIES}/staffel-${season}/episode-${episode}`,
-      pathname: `/anime/stream/example-series/staffel-${season}/episode-${episode}`});
+    Object.assign(page.p.window.location, {
+      href: `${SERIES}/staffel-${season}/episode-${episode}`,
+      pathname: `/anime/stream/example-series/staffel-${season}/episode-${episode}`,
+    });
     for (let s = 1; s <= seasons; s++) page.link(`${SERIES}/staffel-${s}`, `Staffel ${s}`);
     for (let e = 1; e <= 12; e++) page.link(`${SERIES}/staffel-${season}/episode-${e}`, String(e));
     page.link('https://site.example/anime/stream/another-series', 'ANOTHER SERIES');
@@ -189,8 +191,10 @@ describe('the next episode, within the series', () => {
     // Its address is the very next episode's: no ad's. Missed, autoplay went on to the next
     // season, past the rest of this one.
     const page = episodePage();
-    Object.assign(page.p.window.location, {href: `${SERIES}/staffel-3/episode-5`,
-      pathname: '/anime/stream/example-series/staffel-3/episode-5'});
+    Object.assign(page.p.window.location, {
+      href: `${SERIES}/staffel-3/episode-5`,
+      pathname: '/anime/stream/example-series/staffel-3/episode-5',
+    });
     page.link(`${SERIES}/staffel-4`, 'Staffel 4');
     page.link(`${SERIES}/staffel-3/episode-4`, '4');
     page.link(`${SERIES}/staffel-3/episode-6`, '6', {target: '_blank'});
@@ -202,8 +206,10 @@ describe('the next episode, within the series', () => {
   it('goes on past a gap in the season, not to the next season (glm\'s review)', async () => {
     // Episode 13 removed: the list has 1-12 and 14-20, and a season 4.
     const page = episodePage();
-    Object.assign(page.p.window.location, {href: `${SERIES}/staffel-3/episode-12`,
-      pathname: '/anime/stream/example-series/staffel-3/episode-12'});
+    Object.assign(page.p.window.location, {
+      href: `${SERIES}/staffel-3/episode-12`,
+      pathname: '/anime/stream/example-series/staffel-3/episode-12',
+    });
     page.link(`${SERIES}/staffel-4`, 'Staffel 4');
     for (const e of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16]) page.link(`${SERIES}/staffel-3/episode-${e}`, String(e));
     expect(await page.next()).toBe('clicked');
@@ -212,8 +218,10 @@ describe('the next episode, within the series', () => {
 
   it('goes on to the next season\'s lowest episode where a site numbers on across seasons (glm\'s review)', async () => {
     const page = episodePage();
-    Object.assign(page.p.window.location, {href: `${SERIES}/staffel-1/episode-12`,
-      pathname: '/anime/stream/example-series/staffel-1/episode-12'});
+    Object.assign(page.p.window.location, {
+      href: `${SERIES}/staffel-1/episode-12`,
+      pathname: '/anime/stream/example-series/staffel-1/episode-12',
+    });
     for (let e = 1; e <= 12; e++) page.link(`${SERIES}/staffel-1/episode-${e}`, String(e));
     page.link(`${SERIES}/staffel-2`, 'Staffel 2');
     page.link(`${SERIES}/staffel-2/episode-14`, '14');
@@ -224,8 +232,10 @@ describe('the next episode, within the series', () => {
 
   it('goes on to the next season\'s episode 1, not to a "continue watching" episode of it (glm\'s review)', async () => {
     const page = episodePage();
-    Object.assign(page.p.window.location, {href: `${SERIES}/staffel-3/episode-12`,
-      pathname: '/anime/stream/example-series/staffel-3/episode-12'});
+    Object.assign(page.p.window.location, {
+      href: `${SERIES}/staffel-3/episode-12`,
+      pathname: '/anime/stream/example-series/staffel-3/episode-12',
+    });
     for (let e = 1; e <= 12; e++) page.link(`${SERIES}/staffel-3/episode-${e}`, String(e));
     page.link(`${SERIES}/staffel-4`, 'Staffel 4');
     page.link(`${SERIES}/staffel-4/episode-5`, 'Weiterschauen: Staffel 4, Folge 5');
@@ -237,8 +247,10 @@ describe('the next episode, within the series', () => {
     // A season's first episode has no previous one to link: the season's other episodes (here
     // 5 and 6, after a gap) tell the page lists it, and the list, not the button, goes on.
     const page = episodePage();
-    Object.assign(page.p.window.location, {href: `${SERIES}/staffel-3/episode-1`,
-      pathname: '/anime/stream/example-series/staffel-3/episode-1'});
+    Object.assign(page.p.window.location, {
+      href: `${SERIES}/staffel-3/episode-1`,
+      pathname: '/anime/stream/example-series/staffel-3/episode-1',
+    });
     page.link(`${SERIES}/staffel-3/episode-1`, '1');
     page.link(`${SERIES}/staffel-3/episode-5`, '5');
     page.link(`${SERIES}/staffel-3/episode-6`, '6');
@@ -256,8 +268,10 @@ describe('the next episode, within the series', () => {
 
   it('presses the "next episode" button where the page links one other episode only, no list (deepseek\'s third round)', async () => {
     const page = episodePage();
-    Object.assign(page.p.window.location, {href: `${SERIES}/staffel-3/episode-1`,
-      pathname: '/anime/stream/example-series/staffel-3/episode-1'});
+    Object.assign(page.p.window.location, {
+      href: `${SERIES}/staffel-3/episode-1`,
+      pathname: '/anime/stream/example-series/staffel-3/episode-1',
+    });
     page.link(`${SERIES}/staffel-3/episode-5`, 'Latest: episode 5');
     const button = page.p.document.createElement('button');
     button.textContent = 'Next episode';
@@ -365,8 +379,13 @@ describe('the episode links read for a tab closed later', () => {
     const {p, link, assigned, clicked} = episodePage();
     link('https://site.example/watch/0', 'Previous episode');
     link('https://site.example/watch/2', 'Next episode');
-    expect(await links(p)).toEqual({next: 'https://site.example/watch/2', previous: 'https://site.example/watch/0',
-      hasNext: true, hasPrevious: true, seriesEnd: false});
+    expect(await links(p)).toEqual({
+      next: 'https://site.example/watch/2',
+      previous: 'https://site.example/watch/0',
+      hasNext: true,
+      hasPrevious: true,
+      seriesEnd: false,
+    });
     expect(assigned).toEqual([]);
     expect(clicked).toEqual([]);
   });
@@ -391,8 +410,13 @@ describe('the episode links read for a tab closed later, on another site', () =>
     // checks the origin once more, as that tab goes unseen.
     const {p, link, assigned} = episodePage();
     link('https://elsewhere.example/watch/2', 'Weiter', {rel: 'next'});
-    expect(await p.send({type: 'EPISODE_LINKS'})).toEqual({next: null, previous: null, hasNext: false,
-      hasPrevious: false, seriesEnd: false});
+    expect(await p.send({type: 'EPISODE_LINKS'})).toEqual({
+      next: null,
+      previous: null,
+      hasNext: false,
+      hasPrevious: false,
+      seriesEnd: false,
+    });
     expect(assigned).toEqual([]);
   });
 });

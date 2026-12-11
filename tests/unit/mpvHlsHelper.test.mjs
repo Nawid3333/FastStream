@@ -4,9 +4,23 @@ import path from 'node:path';
 import {afterEach, describe, expect, it} from 'vitest';
 
 import {
-  HlsDirPrefix, checkHlsPackage, checkPlayMessage, ffmpegAttributes, hlsAddresses, hlsMasterIn, hlsPlayOptions,
-  launchLockFile, loggedMessage, markQueuedFolders, playMpv, privatePackageWatch, removeOldHlsPackages,
-  removeOldSubtitleDirs, takeLaunchLock, writeHlsPackage, writeSubtitleFiles,
+  HlsDirPrefix,
+  checkHlsPackage,
+  checkPlayMessage,
+  ffmpegAttributes,
+  hlsAddresses,
+  hlsMasterIn,
+  hlsPlayOptions,
+  launchLockFile,
+  loggedMessage,
+  markQueuedFolders,
+  playMpv,
+  privatePackageWatch,
+  removeOldHlsPackages,
+  removeOldSubtitleDirs,
+  takeLaunchLock,
+  writeHlsPackage,
+  writeSubtitleFiles,
 } from '../../native-host/faststream-mpv-host.mjs';
 
 // Helper 27: an HLS stream mpv cannot open from its address goes as its playlists, every address whole, and mpv
@@ -41,7 +55,9 @@ describe('a tag\'s attributes, as ffmpeg reads them', () => {
 
   it('finds every address ffmpeg would open, and refuses lines it would read otherwise', () => {
     expect(hlsAddresses(media(['#EXT-X-MAP:URI="https://cdn.test/init.mp4"', '#EXTINF:6,', SEG]))).toEqual([
-      {address: 'https://cdn.test/init.mp4', tag: '#EXT-X-MAP'}, {address: SEG, tag: null}]);
+      {address: 'https://cdn.test/init.mp4', tag: '#EXT-X-MAP'},
+      {address: SEG, tag: null},
+    ]);
     expect(hlsAddresses(media(['#EXTINF:6,', ` ${SEG}`]))).toBeNull();
     expect(hlsAddresses(media(['#EXTINF:6,', '  #EXT-X-KEY:URI="https://k.test/k"']))).toBeNull();
     expect(hlsAddresses(media(['#EXT-X-KEY:URI="https:\\/\\/k.test"']))).toBeNull();
@@ -89,8 +105,10 @@ describe('a tag\'s attributes, as ffmpeg reads them', () => {
       }
     }
 
-    const masterOf = (/** @type {number} */ spaces) => [{name: 'master.m3u8', text: master(['#EXT-X-STREAM-INF:BANDWIDTH=1', named(spaces)])},
-      {name: '0.m3u8', text: media()}];
+    const masterOf = (/** @type {number} */ spaces) => [
+      {name: 'master.m3u8', text: master(['#EXT-X-STREAM-INF:BANDWIDTH=1', named(spaces)])},
+      {name: '0.m3u8', text: media()},
+    ];
     expect(checkHlsPackage({files: masterOf(4095 - 6)})).toMatchObject({ok: true});
     for (const spaces of [4095 - 7, 4095 - 8]) {
       expect(checkHlsPackage({files: masterOf(spaces)})).toEqual({ok: false, error: 'an HLS master names something that is not one of its playlists'});
@@ -154,27 +172,52 @@ describe('the playlists the helper takes', () => {
   it.each([
     ['one complete media playlist', [{name: '0.m3u8', text: media()}]],
     ['a master, its variants and an audio rendition', [
-      {name: 'master.m3u8', text: master(['#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="de",URI="2.m3u8"',
-        '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"', '0.m3u8', '#EXT-X-STREAM-INF:BANDWIDTH=2,AUDIO="a"', '1.m3u8'])},
-      {name: '0.m3u8', text: media()}, {name: '1.m3u8', text: media()}, {name: '2.m3u8', text: media()}]],
+      {
+        name: 'master.m3u8',
+        text: master([
+          '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="de",URI="2.m3u8"',
+          '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"',
+          '0.m3u8',
+          '#EXT-X-STREAM-INF:BANDWIDTH=2,AUDIO="a"',
+          '1.m3u8',
+        ]),
+      },
+      {name: '0.m3u8', text: media()},
+      {name: '1.m3u8', text: media()},
+      {name: '2.m3u8', text: media()},
+    ]],
     ['a master of variants alone', [
       {name: 'master.m3u8', text: master(['#EXT-X-STREAM-INF:BANDWIDTH=1', '0.m3u8', '#EXT-X-STREAM-INF:BANDWIDTH=2', '1.m3u8'])},
-      {name: '0.m3u8', text: media()}, {name: '1.m3u8', text: media()}]],
+      {name: '0.m3u8', text: media()},
+      {name: '1.m3u8', text: media()},
+    ]],
     ['a key and an init section on the web', [{name: '0.m3u8', text: media([
-      '#EXT-X-KEY:METHOD=AES-128,URI="https://k.test/key?token=k"', '#EXT-X-MAP:URI="https://cdn.test/init.mp4"',
-      '#EXTINF:6,', SEG])}]],
+      '#EXT-X-KEY:METHOD=AES-128,URI="https://k.test/key?token=k"',
+      '#EXT-X-MAP:URI="https://cdn.test/init.mp4"',
+      '#EXTINF:6,',
+      SEG,
+    ])}]],
     // Measured: ffmpeg then reads the key from the playlist's own address, a file of the package.
     ['a key tag without a URI', [{name: '0.m3u8', text: media(['#EXT-X-KEY:METHOD=AES-128', '#EXTINF:6,', SEG])}]],
     ['spaces of ASCII behind #EXTM3U, which ffmpeg takes off', [{name: '0.m3u8', text: `#EXTM3U \t${media().slice(7)}`}]],
     ['the line ends of Windows', [{name: '0.m3u8', text: media().split('\n').join('\r\n')}]],
     ['line ends of a carriage return alone', [{name: '0.m3u8', text: media().split('\n').join('\r')}]],
     ['#EXTM3U, spaces past the 4095 bytes ffmpeg reads of a line, and more behind them', [
-      {name: '0.m3u8', text: `#EXTM3U${' '.repeat(4200)}x${media().slice(7)}`}]],
+      {name: '0.m3u8', text: `#EXTM3U${' '.repeat(4200)}x${media().slice(7)}`},
+    ]],
     // ffmpeg does not read this rendition, so its playlist is written and never opened (docs/notes/mpv.md, host 28).
     ['a master naming a playlist behind a key ffmpeg does not take for a URI', [
-      {name: 'master.m3u8', text: master(['#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="en",\u00a0URI="1.m3u8"',
-        '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"', '0.m3u8'])},
-      {name: '0.m3u8', text: media()}, {name: '1.m3u8', text: media()}]],
+      {
+        name: 'master.m3u8',
+        text: master([
+          '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="en",\u00a0URI="1.m3u8"',
+          '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"',
+          '0.m3u8',
+        ]),
+      },
+      {name: '0.m3u8', text: media()},
+      {name: '1.m3u8', text: media()},
+    ]],
   ])('%s', (_, files) => {
     expect(checkHlsPackage({files})).toEqual({ok: true, files});
   });
@@ -188,13 +231,20 @@ describe('the playlists the helper takes', () => {
   ])('refuses a first line ffmpeg takes for no playlist: %s', (_, first) => {
     expect(checkHlsPackage({files: [{name: '0.m3u8', text: `${first}${media().slice(7)}`}]}))
         .toEqual({ok: false, error: 'an HLS playlist is no playlist text'});
-    expect(checkHlsPackage({files: [{name: 'master.m3u8', text: `${first}${master(['#EXT-X-STREAM-INF:BANDWIDTH=1', '0.m3u8']).slice(7)}`},
-      {name: '0.m3u8', text: media()}]})).toEqual({ok: false, error: 'an HLS playlist is no playlist text'});
+    expect(checkHlsPackage({files: [
+      {name: 'master.m3u8', text: `${first}${master(['#EXT-X-STREAM-INF:BANDWIDTH=1', '0.m3u8']).slice(7)}`},
+      {name: '0.m3u8', text: media()},
+    ]})).toEqual({
+      ok: false,
+      error: 'an HLS playlist is no playlist text',
+    });
     // Every file of a package. Measured: beside a variant it can read ffmpeg skips one it cannot, and with no other
     // it fails; the helper takes a package whole or not at all, as it does for a playlist without an end.
     expect(checkHlsPackage({files: [
       {name: 'master.m3u8', text: master(['#EXT-X-STREAM-INF:BANDWIDTH=1', '0.m3u8', '#EXT-X-STREAM-INF:BANDWIDTH=2', '1.m3u8'])},
-      {name: '0.m3u8', text: media()}, {name: '1.m3u8', text: `${first}${media().slice(7)}`}]}))
+      {name: '0.m3u8', text: media()},
+      {name: '1.m3u8', text: `${first}${media().slice(7)}`},
+    ]}))
         .toEqual({ok: false, error: 'an HLS playlist is no playlist text'});
   });
 
@@ -211,16 +261,22 @@ describe('the playlists the helper takes', () => {
     ['a media playlist naming a variant', [{name: '0.m3u8', text: media(['#EXT-X-STREAM-INF:BANDWIDTH=1', SEG])}]],
     ['a master naming a playlist on the web, unchecked', [
       {name: 'master.m3u8', text: master(['#EXT-X-STREAM-INF:BANDWIDTH=1', 'https://evil.test/a.m3u8', '#EXT-X-STREAM-INF:BANDWIDTH=2', '0.m3u8'])},
-      {name: '0.m3u8', text: media()}]],
+      {name: '0.m3u8', text: media()},
+    ]],
     ['a master naming a playlist with a no-break space behind its name, which ffmpeg keeps', [
-      {name: 'master.m3u8', text: master(['#EXT-X-STREAM-INF:BANDWIDTH=1', '0.m3u8\u00a0'])}, {name: '0.m3u8', text: media()}]],
+      {name: 'master.m3u8', text: master(['#EXT-X-STREAM-INF:BANDWIDTH=1', '0.m3u8\u00a0'])},
+      {name: '0.m3u8', text: media()},
+    ]],
     ['a master naming itself', [{name: 'master.m3u8', text: master(['#EXT-X-STREAM-INF:BANDWIDTH=1', 'master.m3u8'])}]],
     ['a master naming a playlist in an I-frame tag', [
       {name: 'master.m3u8', text: master(['#EXT-X-I-FRAME-STREAM-INF:URI="0.m3u8"', '#EXT-X-STREAM-INF:BANDWIDTH=1', '0.m3u8'])},
-      {name: '0.m3u8', text: media()}]],
+      {name: '0.m3u8', text: media()},
+    ]],
     ['a playlist its master does not name', [
       {name: 'master.m3u8', text: master(['#EXT-X-STREAM-INF:BANDWIDTH=1', '0.m3u8'])},
-      {name: '0.m3u8', text: media()}, {name: '1.m3u8', text: media()}]],
+      {name: '0.m3u8', text: media()},
+      {name: '1.m3u8', text: media()},
+    ]],
     ['two playlists without a master', [{name: '0.m3u8', text: media()}, {name: '1.m3u8', text: media()}]],
     ['a name going up a folder', [{name: '../0.m3u8', text: media()}]],
     ['a name twice', [{name: '0.m3u8', text: media()}, {name: '0.m3u8', text: media()}]],
@@ -233,8 +289,12 @@ describe('the playlists the helper takes', () => {
   });
 
   it('refuses the whole play message for one bad playlist', () => {
-    const checked = checkPlayMessage({type: 'play', target: 'https://cdn.test/pl/7?token=k', title: 'T',
-      hls: {files: [{name: '0.m3u8', text: media(['#EXTINF:6,', 'file:///C:/x'])}]}});
+    const checked = checkPlayMessage({
+      type: 'play',
+      target: 'https://cdn.test/pl/7?token=k',
+      title: 'T',
+      hls: {files: [{name: '0.m3u8', text: media(['#EXTINF:6,', 'file:///C:/x'])}]},
+    });
     expect(checked.ok).toBe(false);
   });
 
@@ -272,8 +332,11 @@ describe('writing the playlists', () => {
     expect(checkHlsPackage({files})).toMatchObject({ok: true});
     const entry = writeHlsPackage(files, 'https://cdn.test/pl/7?token=k', base);
     const dir = path.dirname(entry).split(path.sep).join('/');
-    expect(fs.readFileSync(entry, 'utf8')).toBe(master([`#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="x",URI="${dir}/1.m3u8"`,
-      '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"', `${dir}/0.m3u8`]));
+    expect(fs.readFileSync(entry, 'utf8')).toBe(master([
+      `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="x",URI="${dir}/1.m3u8"`,
+      '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"',
+      `${dir}/0.m3u8`,
+    ]));
     // What the written master names: its two playlists and nothing else.
     expect(hlsAddresses(fs.readFileSync(entry, 'utf8')).map(({address}) => address)).toEqual([`${dir}/1.m3u8`, `${dir}/0.m3u8`]);
     expect(fs.readFileSync(path.join(path.dirname(entry), '0.m3u8'), 'utf8')).toBe(media());
@@ -302,8 +365,11 @@ describe('writing the playlists', () => {
   it('writes no master it cannot name whole in such a folder, and leaves nothing of it', () => {
     const base = path.join(scratch(), 'user#1');
     fs.mkdirSync(base);
-    const packageOf = (/** @type {string} */ mediaLine) => [{name: 'master.m3u8', text: master([mediaLine, '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"', '0.m3u8'])},
-      {name: '0.m3u8', text: media()}, {name: '1.m3u8', text: media()}];
+    const packageOf = (/** @type {string} */ mediaLine) => [
+      {name: 'master.m3u8', text: master([mediaLine, '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"', '0.m3u8'])},
+      {name: '0.m3u8', text: media()},
+      {name: '1.m3u8', text: media()},
+    ];
     const head = '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="';
     for (const files of [
       // An unquoted URI: one to ffmpeg and to the helper's check, and not what the extension writes.
@@ -322,8 +388,13 @@ describe('writing the playlists', () => {
   });
 
   it('writes the whole paths by each system\'s own rules, whichever one runs this test', () => {
-    const text = (/** @type {string} */ dir, end = '\n') => ['#EXTM3U', `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="x",URI="${dir}1.m3u8"`,
-      '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"', `${dir}0.m3u8`, ''].join(end);
+    const text = (/** @type {string} */ dir, end = '\n') => [
+      '#EXTM3U',
+      `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="x",URI="${dir}1.m3u8"`,
+      '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"',
+      `${dir}0.m3u8`,
+      '',
+    ].join(end);
     expect(hlsMasterIn(text(''), 'D:\\Temp\\a#b\\faststream-mpv-hls-abc123', path.win32))
         .toBe(text('D:/Temp/a#b/faststream-mpv-hls-abc123/'));
     expect(hlsMasterIn(text('', '\r\n'), 'D:\\Temp\\a#b\\faststream-mpv-hls-abc123', path.win32))
@@ -349,8 +420,13 @@ describe('writing the playlists', () => {
     }
     // A line cut right behind "D:/Temp/a": the start of the folder's path, and another file's whole one.
     const head = '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="';
-    const cutAt = (/** @type {number} */ bytes) => ['#EXTM3U', `${head}${'x'.repeat(4095 - head.length - 7 - bytes)}",URI="1.m3u8"`,
-      '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"', '0.m3u8', ''].join('\n');
+    const cutAt = (/** @type {number} */ bytes) => [
+      '#EXTM3U',
+      `${head}${'x'.repeat(4095 - head.length - 7 - bytes)}",URI="1.m3u8"`,
+      '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"',
+      '0.m3u8',
+      '',
+    ].join('\n');
     expect(hlsMasterIn(cutAt('D:/Temp/a'.length), 'D:\\Temp\\a#b\\faststream-mpv-hls-abc123', path.win32)).toBeNull();
     // The whole path fits, to its last byte.
     const whole = 'D:/Temp/a#b/faststream-mpv-hls-abc123/1.m3u8';
@@ -465,15 +541,21 @@ describe('playing them', () => {
       focus: async () => 'True',
       platform: 'linux',
     };
-    const checked = checkPlayMessage({type: 'play', target: 'https://cdn.test/pl/7?token=k#fs-id=ab', title: 'T',
-      hls: {files: [{name: '0.m3u8', text: media()}]}});
+    const checked = checkPlayMessage({
+      type: 'play',
+      target: 'https://cdn.test/pl/7?token=k#fs-id=ab',
+      title: 'T',
+      hls: {files: [{name: '0.m3u8', text: media()}]},
+    });
     expect(checked.ok).toBe(true);
     const answer = await playMpv('mpv', /** @type {*} */ (checked).play, {ipcToken: 'x'}, io);
     const load = asks.flat().find((command) => !Array.isArray(command) && command.name === 'loadfile');
     expect(load.url).toBe(answer.local);
     expect(path.dirname(load.url).startsWith(base)).toBe(true);
-    expect(load.options).toMatchObject({'demuxer': 'lavf',
-      'demuxer-lavf-o': 'protocol_whitelist=[http,https,tcp,tls,crypto],format_whitelist=[hls,mpegts,mov,aac,mp3,ac3,eac3,webvtt,srt]'});
+    expect(load.options).toMatchObject({
+      'demuxer': 'lavf',
+      'demuxer-lavf-o': 'protocol_whitelist=[http,https,tcp,tls,crypto],format_whitelist=[hls,mpegts,mov,aac,mp3,ac3,eac3,webvtt,srt]',
+    });
     expect(load.options['demuxer-lavf-format']).toBeUndefined();
   });
 
@@ -483,7 +565,9 @@ describe('playing them', () => {
     let asked = 0;
     const checked = checkPlayMessage({type: 'play', target: 'https://cdn.test/pl/7?token=k#fs-id=ab', title: 'T', hls: {files: [
       {name: 'master.m3u8', text: master(['#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="x",URI=1.m3u8', '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"', '0.m3u8'])},
-      {name: '0.m3u8', text: media()}, {name: '1.m3u8', text: media()}]}});
+      {name: '0.m3u8', text: media()},
+      {name: '1.m3u8', text: media()},
+    ]}});
     expect(checked.ok).toBe(true);
     const answer = await playMpv('mpv', /** @type {*} */ (checked).play, {ipcToken: 'x'}, {
       hlsBase: base,
@@ -506,7 +590,9 @@ describe('playing them', () => {
     const io = {
       hlsBase: base,
       ipcRequest: async (commands) => ({ok: true, replies: [
-        {request_id: commands.length - 1, error: 'invalid parameter'}, {request_id: commands.length, data: 1}]}),
+        {request_id: commands.length - 1, error: 'invalid parameter'},
+        {request_id: commands.length, data: 1},
+      ]}),
       focus: async () => 'True',
       platform: 'linux',
       start: async () => {
@@ -515,8 +601,12 @@ describe('playing them', () => {
       },
     };
     let started = 0;
-    const checked = checkPlayMessage({type: 'play', target: 'https://cdn.test/pl/7?token=k#fs-id=ab', title: 'T',
-      hls: {files: [{name: '0.m3u8', text: media()}]}});
+    const checked = checkPlayMessage({
+      type: 'play',
+      target: 'https://cdn.test/pl/7?token=k#fs-id=ab',
+      title: 'T',
+      hls: {files: [{name: '0.m3u8', text: media()}]},
+    });
     const answer = await playMpv('mpv', /** @type {*} */ (checked).play, {ipcToken: 'x'}, io);
     expect(answer).toEqual({ok: false, window: '', error: 'the open mpv refused the stream (invalid parameter): close it and send again'});
     expect(fs.readdirSync(base)).toEqual([]);
@@ -538,8 +628,12 @@ describe('playing them', () => {
         return {ok: false, error: 'not here'};
       },
     };
-    const checked = checkPlayMessage({type: 'play', target: 'https://cdn.test/pl/7?token=k#fs-id=ab', title: 'T',
-      hls: {files: [{name: '0.m3u8', text: media()}]}});
+    const checked = checkPlayMessage({
+      type: 'play',
+      target: 'https://cdn.test/pl/7?token=k#fs-id=ab',
+      title: 'T',
+      hls: {files: [{name: '0.m3u8', text: media()}]},
+    });
     const answer = await playMpv('mpv', /** @type {*} */ (checked).play, {ipcToken: 'x'}, io);
     // The answer as before, for the extension.
     expect(answer).toEqual({ok: false, window: '', error: 'mpv is busy and did not answer: try again in a moment'});
@@ -555,8 +649,13 @@ describe('playing them', () => {
 
   it('keeps them for a new mpv that took the load into its pipe and did not answer it', async () => {
     for (const [target, kept] of KEPT) {
-      const play = /** @type {*} */ (checkPlayMessage({type: 'play', target, title: 'T', newWindow: true,
-        hls: {files: [{name: '0.m3u8', text: media()}]}})).play;
+      const play = /** @type {*} */ (checkPlayMessage({
+        type: 'play',
+        target,
+        title: 'T',
+        newWindow: true,
+        hls: {files: [{name: '0.m3u8', text: media()}]},
+      })).play;
       // Its pipe answers; the load after it gets no answer in time, or only the answer of the command behind it.
       for (const loadAnswer of [{ok: false, busy: true, error: 'mpv did not answer'}, {ok: true, replies: [{request_id: 2, data: 77}]}]) {
         const base = scratch();
@@ -616,8 +715,12 @@ describe('playing them', () => {
   // stream mpv still had in its pipe, and with it the one it played (X3).
   it('keeps a private window\'s playlists too when mpv was only busy', async () => {
     const base = scratch();
-    const checked = checkPlayMessage({type: 'play', target: 'https://cdn.test/pl/7?token=k#fs-id=ab&fs-private=1', title: 'T',
-      hls: {files: [{name: '0.m3u8', text: media()}]}});
+    const checked = checkPlayMessage({
+      type: 'play',
+      target: 'https://cdn.test/pl/7?token=k#fs-id=ab&fs-private=1',
+      title: 'T',
+      hls: {files: [{name: '0.m3u8', text: media()}]},
+    });
     const answer = await playMpv('mpv', /** @type {*} */ (checked).play, {ipcToken: 'x'}, {
       hlsBase: base,
       ipcRequest: async () => ({ok: false, busy: true, error: 'mpv did not answer'}),
@@ -636,8 +739,12 @@ describe('playing them', () => {
   // window's would otherwise stay a day.
   const SUBS = [{srt: '1\n00:00:01,000 --> 00:00:02,000\nhi', label: 'English'}];
   const TARGETS = ['https://cdn.test/v.mp4#fs-id=ab', 'https://cdn.test/v.mp4#fs-id=ab&fs-private=1'];
-  const subtitlePlay = (target) => /** @type {*} */ (checkPlayMessage({type: 'play', target, title: 'T',
-    subtitles: SUBS})).play;
+  const subtitlePlay = (target) => /** @type {*} */ (checkPlayMessage({
+    type: 'play',
+    target,
+    title: 'T',
+    subtitles: SUBS,
+  })).play;
 
   it('removes the subtitle files of a play that did not go, a private window\'s and any other', async () => {
     for (const target of TARGETS) {
@@ -645,7 +752,9 @@ describe('playing them', () => {
       const answer = await playMpv('mpv', subtitlePlay(target), {ipcToken: 'x'}, {
         subtitleBase: base,
         ipcRequest: async (commands) => ({ok: true, replies: [
-          {request_id: commands.length - 1, error: 'invalid parameter'}, {request_id: commands.length, data: 1}]}),
+          {request_id: commands.length - 1, error: 'invalid parameter'},
+          {request_id: commands.length, data: 1},
+        ]}),
         focus: async () => 'True',
         platform: 'linux',
         start: async () => ({ok: false, error: 'not here'}),
@@ -668,11 +777,19 @@ describe('playing them', () => {
   });
 
   it('keeps them when mpv was only busy, and for the mpv that plays the stream', async () => {
-    for (const ipcRequest of [async () => ({ok: false, busy: true, error: 'mpv did not answer'}),
-      async (commands) => ({ok: true, replies: commands.map((c, i) => ({request_id: i + 1, error: 'success', data: 4242}))})]) {
+    for (const ipcRequest of [
+      async () => ({ok: false, busy: true, error: 'mpv did not answer'}),
+      async (commands) => ({
+        ok: true,
+        replies: commands.map((c, i) => ({request_id: i + 1, error: 'success', data: 4242})),
+      }),
+    ]) {
       const base = scratch();
       const answer = await playMpv('mpv', subtitlePlay(TARGETS[1]), {ipcToken: 'x'}, {
-        subtitleBase: base, ipcRequest, focus: async () => 'True', platform: 'linux',
+        subtitleBase: base,
+        ipcRequest,
+        focus: async () => 'True',
+        platform: 'linux',
         start: async () => ({ok: false, error: 'not here'}),
       });
       expect(answer.window).toBe('');

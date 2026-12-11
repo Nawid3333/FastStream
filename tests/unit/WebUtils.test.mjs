@@ -94,15 +94,21 @@ describe('copyText', () => {
   });
 
   it('copies the old way when navigator.clipboard refuses, or is not there', async () => {
-    for (const navigator of [{clipboard: {writeText: async () => {
-      throw new DOMException('Clipboard write was blocked', 'NotAllowedError');
-    }}}, {}]) {
+    for (const navigator of [
+      {clipboard: {writeText: async () => {
+        throw new DOMException('Clipboard write was blocked', 'NotAllowedError');
+      }}},
+      {},
+    ]) {
       const {calls, container} = fallback();
       vi.stubGlobal('navigator', navigator);
       await WebUtils.copyText('https://example.com/v.mp4', container);
       expect(calls).toEqual([
-        ['append', 'https://example.com/v.mp4'], 'focus', 'select',
-        ['exec', 'copy', 'https://example.com/v.mp4'], ['remove', 'https://example.com/v.mp4'],
+        ['append', 'https://example.com/v.mp4'],
+        'focus',
+        'select',
+        ['exec', 'copy', 'https://example.com/v.mp4'],
+        ['remove', 'https://example.com/v.mp4'],
       ]);
     }
   });

@@ -25,8 +25,11 @@ afterEach(() => {
  * @return {Promise<void>}
  */
 async function pageWithPlayer(onTabMessage, moreTabs = []) {
-  bg = await loadBackground({options: {autoEnableURLs: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}, ...moreTabs],
-    onTabMessage});
+  bg = await loadBackground({
+    options: {autoEnableURLs: ['https://site.test/']},
+    tabs: [{id: 1, url: PAGE}, ...moreTabs],
+    onTabMessage,
+  });
   await bg.navigated(1, PAGE);
   await bg.frameAdded(1, 0, PAGE, 'page-1');
   await bg.request({tabId: 1, url: FILE}, MP4);
@@ -43,8 +46,11 @@ describe('a page player\'s menu qualities, asked for by FastStream\'s player in 
     const answer = await bg.message({type: 'PAGE_QUALITY_PROBE', frameId: 0, url: FILE}, {tabId: 1, frameId: 5});
 
     expect(answer).toEqual(choices);
-    expect(bg.sent('PAGE_QUALITY_PROBE')).toEqual([{tabId: 1, frameId: 0,
-      message: {type: 'PAGE_QUALITY_PROBE', url: FILE, playerFrameId: 5}}]);
+    expect(bg.sent('PAGE_QUALITY_PROBE')).toEqual([{
+      tabId: 1,
+      frameId: 0,
+      message: {type: 'PAGE_QUALITY_PROBE', url: FILE, playerFrameId: 5},
+    }]);
   });
 
   it('asks no other frame, and nothing for a page\'s script', async () => {

@@ -124,8 +124,12 @@ describe('the shortcut\'s MPV, a play before its stream', () => {
     const session = bg.session;
     bg.unload();
 
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}], session,
-      fetch: playlists({[EPISODE]: 1400})});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      session,
+      fetch: playlists({[EPISODE]: 1400}),
+    });
     await bg.request({tabId: 1, url: EPISODE});
     await bg.wait(3000);
     expect(bg.toMpv()).toEqual([EPISODE]);
@@ -146,8 +150,12 @@ describe('the shortcut\'s MPV, a play before its stream', () => {
     const session = bg.session;
     bg.unload();
 
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}], session,
-      fetch: playlists({[EPISODE]: 1400})});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      session,
+      fetch: playlists({[EPISODE]: 1400}),
+    });
     await bg.message({type: 'MPV_USER_PLAY', src: 'blob:https://site.test/1', video: {src: 'blob:https://site.test/1', duration: 1400}},
         {tabId: 1, frameId: 0});
     await bg.request({tabId: 1, url: EPISODE});
@@ -333,8 +341,10 @@ describe('a same-site link into an allowlisted or auto-enabled path', () => {
   });
 
   it('drops the start when the address changes again meanwhile, and comes back', async () => {
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/watch']},
-      tabs: [{id: 1, url: HOME}]});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/watch']},
+      tabs: [{id: 1, url: HOME}],
+    });
     await bg.navigated(1, HOME);
     await bg.request({tabId: 1, url: TRAILER, type: 'media'});
     await bg.navigated(1, PAGE);
@@ -347,8 +357,10 @@ describe('a same-site link into an allowlisted or auto-enabled path', () => {
   it('still hands off a stream a page asked for before it changed its address itself', async () => {
     // A page that changes its address with history.pushState names no new page: the
     // streams the tab tracks are that page's.
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/watch']},
-      tabs: [{id: 1, url: HOME}]});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/watch']},
+      tabs: [{id: 1, url: HOME}],
+    });
     await bg.navigated(1, HOME);
     await bg.frameAdded(1, 0, HOME, 'app');
     await bg.request({tabId: 1, url: EPISODE});
@@ -359,8 +371,10 @@ describe('a same-site link into an allowlisted or auto-enabled path', () => {
 
   it('still starts when only the part after # changes during the wait', async () => {
     // the page sets its own #t=... right after its address changed: the waiting start goes on
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/watch']},
-      tabs: [{id: 1, url: HOME}]});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/watch']},
+      tabs: [{id: 1, url: HOME}],
+    });
     await bg.navigated(1, HOME);
     await bg.frameAdded(1, 0, HOME, 'app');
     await bg.request({tabId: 1, url: EPISODE});
@@ -441,8 +455,11 @@ describe('a failed hand-off', () => {
     const session = bg.session;
     bg.unload();
 
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
-      tabs: [{id: 1, url: PAGE}], session});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+      session,
+    });
     expect(bg.badges.get(1)).toBe('!');
     expect(bg.titles.get(1)).toBe('FastStream - MPV - the stream did not open: mpv executable not found');
   });
@@ -464,8 +481,11 @@ describe('a failed hand-off', () => {
     const session = bg.session;
     bg.unload();
 
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
-      tabs: [{id: 1, url: PAGE}], session});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+      session,
+    });
     expect(bg.badges.get(1)).toBe('');
   });
 });
@@ -492,8 +512,11 @@ describe('an outdated mpv host', () => {
     bg.unload();
 
     // And still after the event page restarted, as any failed hand-off's "!" is.
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
-      tabs: [{id: 1, url: PAGE}], session});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+      session,
+    });
     expect(bg.badges.get(1)).toBe('!');
     expect(bg.titles.get(1)).toBe(OUTDATED);
   });
@@ -511,8 +534,11 @@ describe('an outdated mpv host', () => {
   });
 
   it('answers the player\'s mpv button with what to run, which the player shows as the reason', async () => {
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}],
-      onNative: () => ({ok: true, mpv: true, hostVersion: RequiredHostVersion - 1})});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      onNative: () => ({ok: true, mpv: true, hostVersion: RequiredHostVersion - 1}),
+    });
     const answer = bg.message({type: 'MPV_OPEN', url: EPISODE, headers: []},
         {tabId: 1, frameId: 0, url: 'moz-extension://bg-test/player/index.html'});
     await bg.wait(500);
@@ -579,8 +605,11 @@ describe('a tab a tab in MPV opens', () => {
   }
 
   it('starts in MPV, and sends the video the user starts there', async () => {
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists({[EPISODE]: 1400})});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists({[EPISODE]: 1400}),
+    });
     await bg.command('toggle_mpv', 1);
     await bg.opened({id: 2, openerTabId: 1});
     expect(bg.session['tabState:2']).toMatchObject({isOn: true, isMpv: true, mpvOnPlay: true});
@@ -591,8 +620,7 @@ describe('a tab a tab in MPV opens', () => {
   });
 
   it('sends nothing the pop-up plays by itself: most are ads', async () => {
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists({[AD]: 30})});
+    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}], fetch: playlists({[AD]: 30})});
     await bg.command('toggle_mpv', 1);
     await bg.opened({id: 2, openerTabId: 1});
     await bg.navigated(2, POPUP);
@@ -602,8 +630,11 @@ describe('a tab a tab in MPV opens', () => {
   });
 
   it('takes the MPV key\'s way from the allowlist\'s MPV as well, not its first stream', async () => {
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
-      tabs: [{id: 1, url: PAGE}], fetch: playlists({[AD]: 30})});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists({[AD]: 30}),
+    });
     await bg.navigated(1, PAGE);
     expect(bg.session['tabState:1']).toMatchObject({isMpv: true, mpvOnPlay: false});
     await bg.opened({id: 2, openerTabId: 1});
@@ -615,8 +646,10 @@ describe('a tab a tab in MPV opens', () => {
   });
 
   it('leaves it alone when the opener has the in-page player on, or was turned off from MPV', async () => {
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
-      tabs: [{id: 1, url: 'https://other.test/watch/1'}, {id: 3, url: PAGE}]});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: 'https://other.test/watch/1'}, {id: 3, url: PAGE}],
+    });
     // FastStream on, not MPV.
     await bg.click(1);
     expect(bg.session['tabState:1']).toMatchObject({isOn: true, isMpv: false});
@@ -641,8 +674,11 @@ describe('a tab a tab in MPV opens', () => {
 
   it('leaves it alone while MPV mode is off', async () => {
     // The tab went to MPV before the option was switched off.
-    bg = await loadBackground({options: {mpvMode: false}, tabs: [{id: 1, url: PAGE}],
-      session: {'tabState:1': {url: PAGE, isOn: true, isMpv: true, mpvOnPlay: true}}});
+    bg = await loadBackground({
+      options: {mpvMode: false},
+      tabs: [{id: 1, url: PAGE}],
+      session: {'tabState:1': {url: PAGE, isOn: true, isMpv: true, mpvOnPlay: true}},
+    });
     await bg.opened({id: 2, openerTabId: 1});
     expect(bg.session['tabState:2']?.isMpv).not.toBe(true);
   });
@@ -652,8 +688,16 @@ describe('a tab a tab in MPV opens', () => {
 // them.
 const THUMBS = 'https://cdn.test/episode/thumbs.m3u8';
 const PIECE = 'https://cdn.test/episode/seg-14.mp4';
-const THUMBS_PLAYLIST = ['#EXTM3U', '#EXT-X-TARGETDURATION:10', '#EXT-X-IMAGES-ONLY',
-  '#EXTINF:10.0,', 'tile-1.jpg', '#EXTINF:10.0,', 'tile-2.jpg', '#EXT-X-ENDLIST'].join('\n');
+const THUMBS_PLAYLIST = [
+  '#EXTM3U',
+  '#EXT-X-TARGETDURATION:10',
+  '#EXT-X-IMAGES-ONLY',
+  '#EXTINF:10.0,',
+  'tile-1.jpg',
+  '#EXTINF:10.0,',
+  'tile-2.jpg',
+  '#EXT-X-ENDLIST',
+].join('\n');
 
 /**
  * The start of a media segment: a styp box, then a moof.
@@ -725,8 +769,11 @@ describe('the allowlist\'s MPV, a stream already known to show no video', () => 
   it('does not send the seek bar\'s thumbnails the page\'s last load read', async () => {
     // The allowlist sends a page's first stream before its length is read; a playlist of stills
     // read before does not go.
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
-      tabs: [{id: 1, url: PAGE}], fetch: episodeFiles()});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: episodeFiles(),
+    });
     await bg.navigated(1, PAGE);
     await bg.frameAdded(1, 0, PAGE, 'load-1');
     await bg.request({tabId: 1, url: EPISODE});
@@ -747,8 +794,11 @@ describe('the shortcut\'s MPV after Firefox stopped the event page', () => {
   it('asks the page what it loaded, and sends the video\'s stream from that', async () => {
     // A background stopped by Firefox loses its streams: content.js answers REPORT_LOADED_MEDIA
     // with LOADED_MEDIA.
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists({[EPISODE]: 1400})});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists({[EPISODE]: 1400}),
+    });
     await bg.navigated(1, PAGE);
     await bg.frameAdded(1, 0, PAGE, 'page-1');
     await bg.command('toggle_mpv', 1);
@@ -757,13 +807,24 @@ describe('the shortcut\'s MPV after Firefox stopped the event page', () => {
     const session = bg.session;
     bg.unload();
 
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}], session,
-      fetch: playlists({[EPISODE]: 1400})});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      session,
+      fetch: playlists({[EPISODE]: 1400}),
+    });
     await bg.message({type: 'MPV_USER_PLAY', src: 'blob:https://site.test/1', video: {src: '', duration: 1400}},
         {tabId: 1, frameId: 0});
     expect(bg.sent('REPORT_LOADED_MEDIA')).toHaveLength(1);
-    await bg.message({type: 'LOADED_MEDIA', url: PAGE, document: 'page-1',
-      resources: [{url: EPISODE, media: false, time: Date.now() - 60000}]}, {tabId: 1, frameId: 0});
+    await bg.message({
+      type: 'LOADED_MEDIA',
+      url: PAGE,
+      document: 'page-1',
+      resources: [{url: EPISODE, media: false, time: Date.now() - 60000}],
+    }, {
+      tabId: 1,
+      frameId: 0,
+    });
     await bg.wait(3000);
     expect(bg.toMpv()).toEqual([EPISODE]);
     // With the browser's User-Agent, which the page's request had: mpv's own is refused by
@@ -795,8 +856,12 @@ describe('a hand-off the host answers after the tab went on to the next page', (
    * @return {Promise<void>}
    */
   async function playThenNextPage(openAnswer) {
-    bg = await loadBackground({options: {mpvMode: true, mpvSingleInstance: true}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists({[EPISODE]: 1400}, 50), onNative: slowHost(openAnswer)});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvSingleInstance: true},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists({[EPISODE]: 1400}, 50),
+      onNative: slowHost(openAnswer),
+    });
     await bg.navigated(1, PAGE);
     await bg.command('toggle_mpv', 1);
     await bg.request({tabId: 1, url: EPISODE});
@@ -833,8 +898,11 @@ describe('a hand-off the host answers after the tab went on to the next page', (
       options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
       tabs: [{id: 1, url: PAGE}],
       onNative: (m) => (m.type === 'play' && playOf(m).url === A ?
-        new Promise((resolve) => setTimeout(() => resolve({ok: false, error: 'mpv quit right after it started',
-          hostVersion: RequiredHostVersion}), 2000)) :
+        new Promise((resolve) => setTimeout(() => resolve({
+          ok: false,
+          error: 'mpv quit right after it started',
+          hostVersion: RequiredHostVersion,
+        }), 2000)) :
         {ok: true, hostVersion: RequiredHostVersion}),
     });
     await bg.navigated(1, PAGE);
@@ -853,8 +921,11 @@ describe('a hand-off the host answers after the tab went on to the next page', (
 describe('a hand-off still being prepared when the page went, or MPV was turned off', () => {
   // The allowlist sends at once, and openInMpv waits for its master's read (hlsQualityChoice).
   async function detectWhileSlow() {
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists({[EPISODE]: 1400}, 1000)});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists({[EPISODE]: 1400}, 1000),
+    });
     await bg.navigated(1, PAGE);
     await bg.frameAdded(1, 0, PAGE, 'page-1');
     await bg.request({tabId: 1, url: EPISODE});
@@ -904,10 +975,13 @@ describe('the same video played again while its send is answered', () => {
   const PLAY = {type: 'MPV_USER_PLAY', src: 'blob:https://site.test/1', video: {src: '', duration: 1400}};
 
   async function playTwiceBeforeTheAnswer(openAnswer) {
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}],
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
       fetch: playlists({[EPISODE]: 1400}, 50),
       onNative: (m) => (m.type === 'play' ? new Promise((resolve) => setTimeout(() => resolve(openAnswer), 2000)) :
-        {ok: true, hostVersion: RequiredHostVersion})});
+        {ok: true, hostVersion: RequiredHostVersion}),
+    });
     await bg.navigated(1, PAGE);
     await bg.command('toggle_mpv', 1);
     await bg.request({tabId: 1, url: EPISODE});
@@ -972,8 +1046,13 @@ describe('MPV mode switched off in the options', () => {
   });
 
   it('takes a tab out of MPV that a woken background put back in it', async () => {
-    bg = await loadBackground({options: {mpvMode: false, mpvAllowlist: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}],
-      session: {'tabState:1': {url: PAGE, isOn: true, isMpv: true, mpvOnPlay: false, regexMatched: true, mpvMatched: true}}});
+    bg = await loadBackground({
+      options: {mpvMode: false, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+      session: {
+        'tabState:1': {url: PAGE, isOn: true, isMpv: true, mpvOnPlay: false, regexMatched: true, mpvMatched: true},
+      },
+    });
     expect(bg.session['tabState:1']).toMatchObject({isOn: false, isMpv: false});
     await bg.request({tabId: 1, url: EPISODE});
     expect(bg.toMpv()).toEqual([]);
@@ -983,8 +1062,12 @@ describe('MPV mode switched off in the options', () => {
 describe('the toolbar button after MPV off and on again', () => {
   it('no longer shows the last hand-off\'s failure, with nothing sent since', async () => {
     let answer = {ok: false, error: 'mpv executable not found', hostVersion: RequiredHostVersion};
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists({[EPISODE]: 1400}), onNative: () => answer});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists({[EPISODE]: 1400}),
+      onNative: () => answer,
+    });
     await playWithShortcutMpv(1400);
     await bg.request({tabId: 1, url: EPISODE});
     await bg.wait(1000);
@@ -1011,8 +1094,12 @@ describe('a tab closed right after its hand-off', () => {
     expect(bg.toMpv()).toEqual([EPISODE]);
     const port = bg.ports.at(-1);
     await bg.closed(1);
-    for (const [id, name, data] of [[10, 'hwdec-current', 'd3d11va'], [12, 'video-format', 'hevc'], [13, 'width', 1920],
-      [14, 'height', 1080]]) {
+    for (const [id, name, data] of [
+      [10, 'hwdec-current', 'd3d11va'],
+      [12, 'video-format', 'hevc'],
+      [13, 'width', 1920],
+      [14, 'height', 1080],
+    ]) {
       port.emit({type: 'mpv', data: {event: 'property-change', id, name, data}});
     }
     await bg.wait(100);
@@ -1037,8 +1124,11 @@ describe('a message that wakes the background', () => {
   }
 
   it('tests the connection with the mpv path from the options', async () => {
-    bg = await loadBackground({options: {mpvMode: true, mpvPath: MPV_PATH}, beforeImport: slowStorage,
-      onNative: (m) => ({ok: true, mpv: !!m.mpvPath, path: m.mpvPath, hostVersion: RequiredHostVersion})});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvPath: MPV_PATH},
+      beforeImport: slowStorage,
+      onNative: (m) => ({ok: true, mpv: !!m.mpvPath, path: m.mpvPath, hostVersion: RequiredHostVersion}),
+    });
     const answer = bg.message({type: 'MPV_TEST'}, {tabId: 5});
     await bg.wait(500);
     expect(await answer).toMatchObject({ok: true, mpv: true, path: MPV_PATH});
@@ -1051,8 +1141,11 @@ describe('a message that wakes the background', () => {
     const pending = new Promise((resolve) => {
       release = resolve;
     });
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}],
-      onNative: (m) => m.type === 'play' ? pending : {ok: true, hostVersion: RequiredHostVersion}});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      onNative: (m) => m.type === 'play' ? pending : {ok: true, hostVersion: RequiredHostVersion},
+    });
     const one = bg.message({type: 'MPV_OPEN', url: EPISODE, headers: []}, {tabId: 1, frameId: 0, url: 'moz-extension://bg-test/player/index.html'});
     await bg.wait(300);
     let repeat = null;
@@ -1075,8 +1168,11 @@ describe('a message that wakes the background', () => {
   });
 
   it('sends the player\'s stream with the mpv path from the options (the player\'s mpv button)', async () => {
-    bg = await loadBackground({options: {mpvMode: true, mpvPath: MPV_PATH}, tabs: [{id: 1, url: PAGE}],
-      beforeImport: slowStorage});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvPath: MPV_PATH},
+      tabs: [{id: 1, url: PAGE}],
+      beforeImport: slowStorage,
+    });
     const answer = bg.message({type: 'MPV_OPEN', url: EPISODE, headers: []}, {tabId: 1, frameId: 0, url: 'moz-extension://bg-test/player/index.html'});
     await bg.wait(500);
     expect(await answer).toMatchObject({ok: true});
@@ -1109,8 +1205,11 @@ describe('after the user turned MPV off', () => {
   const PLAY = {type: 'MPV_USER_PLAY', src: 'blob:https://site.test/1', video: {src: '', duration: 1400}};
 
   it('a play still waiting for its stream sends nothing (the MPV key)', async () => {
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists({[EPISODE]: 1400})});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists({[EPISODE]: 1400}),
+    });
     await playWithShortcutMpv(1400);
     await bg.command('toggle_mpv', 1);
     expect(bg.session['tabState:1']).toMatchObject({isOn: false, isMpv: false, mpvPlayPendingUntil: 0});
@@ -1120,8 +1219,11 @@ describe('after the user turned MPV off', () => {
   });
 
   it('a play still waiting for its stream sends nothing (the toolbar)', async () => {
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists({[EPISODE]: 1400})});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists({[EPISODE]: 1400}),
+    });
     await playWithShortcutMpv(1400);
     await bg.click(1);
     expect(bg.session['tabState:1']).toMatchObject({isOn: false, isMpv: false, mpvPlayPendingUntil: 0});
@@ -1132,8 +1234,11 @@ describe('after the user turned MPV off', () => {
 
   it('a stream being checked for the play sends nothing', async () => {
     // Its length is read (300 ms) when the key turns MPV off.
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists({[EPISODE]: 1400})});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists({[EPISODE]: 1400}),
+    });
     await playWithShortcutMpv(1400);
     await bg.request({tabId: 1, url: EPISODE});
     await bg.command('toggle_mpv', 1);
@@ -1142,8 +1247,11 @@ describe('after the user turned MPV off', () => {
   });
 
   it('a play whose stream\'s length was still read sends nothing', async () => {
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists({[EPISODE]: 1400})});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists({[EPISODE]: 1400}),
+    });
     await bg.command('toggle_mpv', 1);
     await bg.request({tabId: 1, url: EPISODE});
     await bg.message(PLAY, {tabId: 1, frameId: 0});
@@ -1153,8 +1261,11 @@ describe('after the user turned MPV off', () => {
   });
 
   it('a play sends nothing, and neither does the page\'s next stream', async () => {
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists({[EPISODE]: 1400, [AD]: 1400})});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists({[EPISODE]: 1400, [AD]: 1400}),
+    });
     await bg.command('toggle_mpv', 1);
     await bg.request({tabId: 1, url: AD});
     await bg.command('toggle_mpv', 1);
@@ -1166,11 +1277,14 @@ describe('after the user turned MPV off', () => {
 
   it('a hand-off the host answers only after the Off does not pause the page', async () => {
     // mpv opens all the same - it was sent - but the page the user went back to plays on.
-    bg = await loadBackground({options: {mpvMode: true, mpvPausePage: true}, tabs: [{id: 1, url: PAGE}],
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvPausePage: true},
+      tabs: [{id: 1, url: PAGE}],
       fetch: playlists({[EPISODE]: 1400}, 50),
       onNative: (m) => (m.type === 'play' ?
         new Promise((resolve) => setTimeout(() => resolve({ok: true, hostVersion: RequiredHostVersion}), 2000)) :
-        {ok: false, error: 'unknown message', hostVersion: RequiredHostVersion})});
+        {ok: false, error: 'unknown message', hostVersion: RequiredHostVersion}),
+    });
     await bg.command('toggle_mpv', 1);
     await bg.request({tabId: 1, url: EPISODE});
     await bg.wait(500);
@@ -1183,8 +1297,10 @@ describe('after the user turned MPV off', () => {
   });
 
   it('the allowlist sends nothing more on the page, nor on the site\'s next page', async () => {
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
-      tabs: [{id: 1, url: PAGE}]});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+    });
     await bg.navigated(1, PAGE);
     await bg.request({tabId: 1, url: AD});
     expect(bg.toMpv()).toEqual([AD]);
@@ -1199,8 +1315,10 @@ describe('after the user turned MPV off', () => {
 
   it('the allowlist\'s start by address, still waiting for the page, sends nothing', async () => {
     // startWithTrackedLater waits half a second for the new page to name itself.
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/watch']},
-      tabs: [{id: 1, url: 'https://site.test/'}]});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/watch']},
+      tabs: [{id: 1, url: 'https://site.test/'}],
+    });
     await bg.navigated(1, 'https://site.test/');
     await bg.frameAdded(1, 0, 'https://site.test/', 'app');
     await bg.request({tabId: 1, url: EPISODE});
@@ -1213,8 +1331,10 @@ describe('after the user turned MPV off', () => {
   it('the allowlist does not start again on the site after a page of it that is not listed', async () => {
     // The user's Off outlives leaving the allowlisted pages: the next episode does not go by
     // itself.
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/watch']},
-      tabs: [{id: 1, url: PAGE}]});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/watch']},
+      tabs: [{id: 1, url: PAGE}],
+    });
     await bg.navigated(1, PAGE);
     await bg.request({tabId: 1, url: AD});
     expect(bg.toMpv()).toEqual([AD]);
@@ -1248,8 +1368,10 @@ describe('after the user turned MPV off', () => {
   });
 
   it('keeps the Off when the allowlist changes for another site only', async () => {
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
-      tabs: [{id: 1, url: PAGE}]});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+    });
     await bg.navigated(1, PAGE);
     expect(bg.session['tabState:1']).toMatchObject({isMpv: true});
     // MPV -> Off with the toolbar.
@@ -1266,8 +1388,10 @@ describe('after the user turned MPV off', () => {
   it('answers new options once they are in effect: a page opened then is checked against them', async () => {
     // The answer comes after the storage read: a site just put on the allowlist is checked against
     // the new list.
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: []},
-      tabs: [{id: 1, url: 'https://other.test/'}]});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: []},
+      tabs: [{id: 1, url: 'https://other.test/'}],
+    });
     await bg.navigated(1, 'https://other.test/');
     bg.options.mpvAllowlist = ['https://site.test/'];
     let opened;
@@ -1280,8 +1404,16 @@ describe('after the user turned MPV off', () => {
   });
 
   it('a page on the auto-enable list too gets the in-page player there, not MPV', async () => {
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/watch'],
-      autoEnableURLs: ['https://site.test/watch']}, tabs: [{id: 1, url: PAGE}]});
+    bg = await loadBackground({
+      options: {
+        mpvMode: true,
+        mpvAllowlist: ['https://site.test/watch'],
+        autoEnableURLs: ['https://site.test/watch'],
+      },
+      tabs: [
+        {id: 1, url: PAGE},
+      ],
+    });
     await bg.navigated(1, PAGE);
     await bg.request({tabId: 1, url: AD});
     expect(bg.toMpv()).toEqual([AD]);
@@ -1296,15 +1428,22 @@ describe('after the user turned MPV off', () => {
   });
 
   it('a restarted background brings nothing of MPV back', async () => {
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists({[EPISODE]: 1400})});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists({[EPISODE]: 1400}),
+    });
     await playWithShortcutMpv(1400);
     await bg.command('toggle_mpv', 1);
     const session = bg.session;
     bg.unload();
 
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}], session,
-      fetch: playlists({[EPISODE]: 1400})});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      session,
+      fetch: playlists({[EPISODE]: 1400}),
+    });
     await bg.request({tabId: 1, url: EPISODE});
     await bg.message(PLAY, {tabId: 1, frameId: 0});
     await bg.wait(3000);
@@ -1330,8 +1469,11 @@ describe('after the user turned MPV off', () => {
 
   it('a pop-up tab that the user turned off sends nothing', async () => {
     // It started in MPV, the MPV key's way, from its opener (inheritMpv).
-    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists({[EPISODE]: 1400})});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists({[EPISODE]: 1400}),
+    });
     await bg.command('toggle_mpv', 1);
     await bg.opened({id: 2, openerTabId: 1});
     await bg.navigated(2, 'https://embed.test/e/1');
@@ -1351,8 +1493,14 @@ describe('after the user turned MPV off', () => {
 describe('a stream that came through Firefox VPN', () => {
   // Firefox VPN carries the page's requests, not mpv's: nothing is handed off then, and the reason
   // shows.
-  const VPN = {type: 'https', host: 'muc139.m1.fastly-masque.net', port: 2499,
-    proxyAuthorizationHeader: 'Bearer token', connectionIsolationKey: 'iso', failoverTimeout: 10};
+  const VPN = {
+    type: 'https',
+    host: 'muc139.m1.fastly-masque.net',
+    port: 2499,
+    proxyAuthorizationHeader: 'Bearer token',
+    connectionIsolationKey: 'iso',
+    failoverTimeout: 10,
+  };
 
   it('is not handed to mpv by the allowlist, and the toolbar says why', async () => {
     bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}]});
@@ -1429,10 +1577,22 @@ describe('a file the page tells as its video loads, before the request for it is
     bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}]});
     await bg.navigated(1, PAGE);
     await bg.frameAdded(1, 0, PAGE, 'page-1');
-    const sent = bg.requestSent({tabId: 1, url: FILE, type: 'media',
-      requestHeaders: [{name: 'Referer', value: PAGE}, {name: 'Origin', value: 'https://site.test'}]});
-    await bg.message({type: 'LOADED_MEDIA', live: true, url: PAGE, document: 'page-1',
-      resources: [{url: FILE, media: true, cors: false, time: Date.now()}]}, {tabId: 1, frameId: 0});
+    const sent = bg.requestSent({
+      tabId: 1,
+      url: FILE,
+      type: 'media',
+      requestHeaders: [{name: 'Referer', value: PAGE}, {name: 'Origin', value: 'https://site.test'}],
+    });
+    await bg.message({
+      type: 'LOADED_MEDIA',
+      live: true,
+      url: PAGE,
+      document: 'page-1',
+      resources: [{url: FILE, media: true, cors: false, time: Date.now()}],
+    }, {
+      tabId: 1,
+      frameId: 0,
+    });
     await bg.wait(100);
     await bg.responded(sent, {responseHeaders: [{name: 'Content-Type', value: 'video/mp4'}]});
     await bg.wait(2000);
@@ -1446,8 +1606,16 @@ describe('a file the page tells as its video loads, before the request for it is
     bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}]});
     await bg.navigated(1, PAGE);
     await bg.frameAdded(1, 0, PAGE, 'page-1');
-    await bg.message({type: 'LOADED_MEDIA', live: true, url: PAGE, document: 'page-1',
-      resources: [{url: FILE, media: true, cors: true, time: Date.now()}]}, {tabId: 1, frameId: 0});
+    await bg.message({
+      type: 'LOADED_MEDIA',
+      live: true,
+      url: PAGE,
+      document: 'page-1',
+      resources: [{url: FILE, media: true, cors: true, time: Date.now()}],
+    }, {
+      tabId: 1,
+      frameId: 0,
+    });
     await bg.wait(2000);
     expect(bg.toMpv()).toEqual([FILE]);
     // A crossorigin video's request carries an Origin: so do the page's stand-ins.
@@ -1467,8 +1635,16 @@ describe('a page\'s word about its video, when the tab went on to another site m
     await bg.navigated(1, SITE + '/watch2');
     await bg.frameAdded(1, 0, SITE + '/watch2', 'page-2');
     await bg.request({tabId: 1, url: `${CDN}/clip2.mp4`, type: 'media'});
-    await bg.message({type: 'LOADED_MEDIA', live: true, url: SITE + '/watch2', document: 'page-2',
-      resources: [{url: `${CDN}/clip2.mp4`, media: true, cors: true, time: Date.now()}]}, {tabId: 1, frameId: 0});
+    await bg.message({
+      type: 'LOADED_MEDIA',
+      live: true,
+      url: SITE + '/watch2',
+      document: 'page-2',
+      resources: [{url: `${CDN}/clip2.mp4`, media: true, cors: true, time: Date.now()}],
+    }, {
+      tabId: 1,
+      frameId: 0,
+    });
     // The tab goes on to the other site before the word's wait is over; the page going
     // tells so (content.js on pagehide), which empties its frame.
     await bg.wait(200);
@@ -1551,8 +1727,10 @@ describe('a mode the user picked on a page an auto-enable list turned on', () =>
   const NEWS = 'https://site.test/news';
 
   async function onAutoEnabledPage(options = {}) {
-    bg = await loadBackground({options: {mpvMode: true, autoEnableURLs: ['https://site.test/watch'], ...options},
-      tabs: [{id: 1, url: WATCH}]});
+    bg = await loadBackground({
+      options: {mpvMode: true, autoEnableURLs: ['https://site.test/watch'], ...options},
+      tabs: [{id: 1, url: WATCH}],
+    });
     await bg.navigated(1, WATCH);
     expect(bg.session['tabState:1']).toMatchObject({isOn: true, isMpv: false});
   }
@@ -1577,8 +1755,10 @@ describe('a mode the user picked on a page an auto-enable list turned on', () =>
 
   // The player key's MPV -> On is the user's own On as well.
   it('keeps the player key\'s On, out of the allowlist\'s MPV, on the next page the lists do not name', async () => {
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/watch']},
-      tabs: [{id: 1, url: 'https://site.test/watch/1'}]});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/watch']},
+      tabs: [{id: 1, url: 'https://site.test/watch/1'}],
+    });
     await bg.navigated(1, 'https://site.test/watch/1');
     expect(bg.session['tabState:1']).toMatchObject({isOn: true, isMpv: true});
     await bg.command('toggle_player', 1);
@@ -1654,8 +1834,17 @@ describe('MPV autoplay: an episode\'s end, or mpv\'s key, goes on to the next on
     bg = await loadBackground({
       options: {mpvMode: true, mpvAllowlist: ['https://site.test/'], mpvAutoplayNext: true, autoplayCountdown: 0, ...options},
       tabs: [{id: 1, url: EP1, ...tab}],
-      fetch: playlists({[S1]: 1400, [S2]: 1400, [S3]: 1400, [AD]: 30, [SHORT]: 90,
-        [LANGS]: LANGS_MASTER, [LANGS_VIDEO]: 1400, [LANGS_DE]: 1400, [LANGS_FR]: 1400}),
+      fetch: playlists({
+        [S1]: 1400,
+        [S2]: 1400,
+        [S3]: 1400,
+        [AD]: 30,
+        [SHORT]: 90,
+        [LANGS]: LANGS_MASTER,
+        [LANGS_VIDEO]: 1400,
+        [LANGS_DE]: 1400,
+        [LANGS_FR]: 1400,
+      }),
       onTabMessage: ({tabId, frameId, message}) => {
         // The page's video: in the top frame here (startPagePlayers asks the largest).
         if (message.type === 'GET_VIDEO_SIZE') return frameId === 0 ? 640 * 360 : 0;
@@ -1791,8 +1980,11 @@ describe('MPV autoplay: an episode\'s end, or mpv\'s key, goes on to the next on
     await bg.wait(1000);
     port.emit({type: 'request', action: 'pause'});
     await bg.wait(100);
-    expect(timed(port)).toEqual([['next episode in 5 s (n: now, Space: stop)', 5], 'hide',
-      ['stopped (n: next episode)', undefined]]);
+    expect(timed(port)).toEqual([
+      ['next episode in 5 s (n: now, Space: stop)', 5],
+      'hide',
+      ['stopped (n: next episode)', undefined],
+    ]);
     await bg.wait(6000);
     expect(navigations).toEqual([]);
     // Autoplay itself stays on: nothing saved, the switch told nothing new.
@@ -2170,8 +2362,13 @@ describe('MPV autoplay: an episode\'s end, or mpv\'s key, goes on to the next on
     // tab.
     const EP0 = 'https://site.test/watch/0';
     const EP3 = 'https://site.test/watch/3';
-    const linksTo = (next, previous = null) => ({hasNext: next !== null, next, hasPrevious: previous !== null, previous,
-      seriesEnd: false});
+    const linksTo = (next, previous = null) => ({
+      hasNext: next !== null,
+      next,
+      hasPrevious: previous !== null,
+      previous,
+      seriesEnd: false,
+    });
 
     /** Episode 1 in mpv, its links read, and its tab closed. */
     async function closedAfterEpisode1(options = {}, links = {1: linksTo(EP2, EP0), 1000: linksTo(EP3, EP1)}) {
@@ -2528,16 +2725,24 @@ describe('MPV mode and a page that offers its file in several qualities', () => 
   });
 
   it('does not take another file\'s list for this one', async () => {
-    const other = [{url: 'https://hoster.test/get_file/9/abc/2/2_360p.mp4/', label: '360p', height: 360},
-      {url: 'https://hoster.test/get_file/9/abc/2/2_720p.mp4/', label: '720p', height: 720}];
+    const other = [
+      {url: 'https://hoster.test/get_file/9/abc/2/2_360p.mp4/', label: '360p', height: 360},
+      {url: 'https://hoster.test/get_file/9/abc/2/2_720p.mp4/', label: '720p', height: 720},
+    ];
     await pagePlays({}, [other]);
     expect(bg.toMpv()).toEqual([CDN]);
   });
 
   it('sends nothing when Firefox VPN carried the page\'s request, though the quality file\'s host was never seen', async () => {
     // The VPN check covers the host the page's stream came through, not only the best file's.
-    const VPN = {type: 'https', host: 'muc139.m1.fastly-masque.net', port: 2499,
-      proxyAuthorizationHeader: 'Bearer token', connectionIsolationKey: 'iso', failoverTimeout: 10};
+    const VPN = {
+      type: 'https',
+      host: 'muc139.m1.fastly-masque.net',
+      port: 2499,
+      proxyAuthorizationHeader: 'Bearer token',
+      connectionIsolationKey: 'iso',
+      failoverTimeout: 10,
+    };
     bg = await loadBackground({
       options: {mpvMode: true, mpvAllowlist: ['https://hoster.test/']},
       tabs: [{id: 1, url: HOSTER}],
@@ -2807,8 +3012,11 @@ describe('a copy-protected stream (DRM)', () => {
   };
 
   it('is not handed to mpv by the allowlist, nor the page\'s next stream, and the toolbar says why', async () => {
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists(network, 50)});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists(network, 50),
+    });
     await bg.navigated(1, PAGE);
     await bg.frameAdded(1, 0, PAGE, 'episode');
     await bg.request({tabId: 1, url: EPISODE});
@@ -2824,8 +3032,11 @@ describe('a copy-protected stream (DRM)', () => {
 
   it('is not handed to mpv by the toolbar\'s On -> MPV, nor the page\'s next stream', async () => {
     // The toolbar's MPV refused keeps the tab off: no later stream of the page goes to mpv.
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists(network, 50)});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists(network, 50),
+    });
     await bg.navigated(1, PAGE);
     await bg.frameAdded(1, 0, PAGE, 'episode');
     // MPV -> Off before the page loads its stream; then Off -> On -> MPV.
@@ -2847,8 +3058,11 @@ describe('a copy-protected stream (DRM)', () => {
   it('is not handed to mpv by the allowlist\'s start by address, nor the page\'s next stream', async () => {
     // A page that changes its own address onto the allowlist (pushState): the start by
     // address sends what the tab tracks (startWithTrackedLater, openMpvWithSources).
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/watch']},
-      tabs: [{id: 1, url: 'https://site.test/'}], fetch: playlists(network, 50)});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/watch']},
+      tabs: [{id: 1, url: 'https://site.test/'}],
+      fetch: playlists(network, 50),
+    });
     await bg.navigated(1, 'https://site.test/');
     await bg.frameAdded(1, 0, 'https://site.test/', 'app');
     await bg.request({tabId: 1, url: EPISODE});
@@ -2894,8 +3108,11 @@ describe('a copy-protected stream (DRM)', () => {
   });
 
   it('leaves a clear stream as it was', async () => {
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}],
-      fetch: playlists({[EPISODE]: hlsPlaylist(1400)}, 50)});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: playlists({[EPISODE]: hlsPlaylist(1400)}, 50),
+    });
     await bg.navigated(1, PAGE);
     await bg.frameAdded(1, 0, PAGE, 'episode');
     await bg.request({tabId: 1, url: EPISODE});
@@ -2931,13 +3148,24 @@ describe('a file only its page loads', () => {
 
   /** The page's video, played with no request Firefox shows (a service worker answered it). */
   async function pagePlays() {
-    await bg.message({type: 'LOADED_MEDIA', live: true, url: PAGE, document: 'page-1',
-      resources: [{url: FILE, media: true, cors: false, time: Date.now()}]}, {tabId: 1, frameId: 0});
+    await bg.message({
+      type: 'LOADED_MEDIA',
+      live: true,
+      url: PAGE,
+      document: 'page-1',
+      resources: [{url: FILE, media: true, cors: false, time: Date.now()}],
+    }, {
+      tabId: 1,
+      frameId: 0,
+    });
   }
 
   it('is not handed to mpv by the allowlist: FastStream\'s player opens, and tells why', async () => {
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}],
-      fetch: html()});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: html(),
+    });
     await bg.navigated(1, PAGE);
     await bg.frameAdded(1, 0, PAGE, 'page-1');
     await pagePlays();
@@ -2991,8 +3219,11 @@ describe('a file only its page loads', () => {
 
   it('turns the tab off at the toolbar\'s next click, as MPV -> Off', async () => {
     // On -> MPV refused reaches Off on the next click.
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}],
-      fetch: html()});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: html(),
+    });
     await bg.navigated(1, PAGE);
     await bg.frameAdded(1, 0, PAGE, 'page-1');
     await pagePlays();
@@ -3038,8 +3269,11 @@ describe('a file only its page loads', () => {
   });
 
   it('leaves a file that answers as a video as it was', async () => {
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}],
-      fetch: async () => response(new Uint8Array(16), 206, 'video/mp4')});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+      fetch: async () => response(new Uint8Array(16), 206, 'video/mp4'),
+    });
     await bg.navigated(1, PAGE);
     await bg.frameAdded(1, 0, PAGE, 'page-1');
     await pagePlays();
@@ -3070,9 +3304,17 @@ describe('the shortcut\'s MPV, a play in a frame that saw no press', () => {
     await bg.command('toggle_mpv', 1);
     await bg.request({tabId: 1, frameId: 5, parentFrameId: parentKnown ? 4 : -1, url: EPISODE});
     playedAt = Date.now();
-    await bg.message({type: 'MPV_USER_PLAY', src: 'blob:https://site.test/1', pressedHere: false,
-      playedAt, documentStart: playedAt - documentAgeMs,
-      video: {src: 'blob:https://site.test/1', duration: 1400}}, {tabId: 1, frameId: 5});
+    await bg.message({
+      type: 'MPV_USER_PLAY',
+      src: 'blob:https://site.test/1',
+      pressedHere: false,
+      playedAt,
+      documentStart: playedAt - documentAgeMs,
+      video: {src: 'blob:https://site.test/1', duration: 1400},
+    }, {
+      tabId: 1,
+      frameId: 5,
+    });
     await bg.wait(3000);
   }
 

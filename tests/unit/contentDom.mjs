@@ -12,9 +12,27 @@ import pageQualitiesSource from '../../chrome/page-qualities.js?raw';
 import pageQualityControlSource from '../../chrome/page-quality-control.js?raw';
 import contentSource from '../../chrome/content.js?raw';
 
-const CAMEL_PROPERTIES = ['width', 'height', 'overflow', 'margin', 'contain', 'display', 'position',
-  'zIndex', 'border', 'borderRadius', 'boxShadow', 'transition', 'visibility', 'top', 'left',
-  'right', 'bottom', 'opacity', 'padding'];
+const CAMEL_PROPERTIES = [
+  'width',
+  'height',
+  'overflow',
+  'margin',
+  'contain',
+  'display',
+  'position',
+  'zIndex',
+  'border',
+  'borderRadius',
+  'boxShadow',
+  'transition',
+  'visibility',
+  'top',
+  'left',
+  'right',
+  'bottom',
+  'opacity',
+  'padding',
+];
 
 /** An element's inline style (CSSStyleDeclaration). */
 export class FakeStyle {
@@ -212,8 +230,16 @@ export class FakeElement {
 
   getBoundingClientRect() {
     const r = typeof this.rect === 'function' ? this.rect() : this.rect;
-    return {x: r.x, y: r.y, left: r.x, top: r.y, width: r.width, height: r.height,
-      right: r.x + r.width, bottom: r.y + r.height};
+    return {
+      x: r.x,
+      y: r.y,
+      left: r.x,
+      top: r.y,
+      width: r.width,
+      height: r.height,
+      right: r.x + r.width,
+      bottom: r.y + r.height,
+    };
   }
 
   get clientWidth() {
@@ -396,8 +422,14 @@ export class FakeDocument {
  * @param {Object} [options.location] - Its location when the scripts start (about:blank for a frame a page writes).
  * @return {Object} The page: its document, what content.js sent, and how to talk to it.
  */
-export function loadContentScript({hostname = 'site.example', entries = [], responses = {}, observer = false, inFrame = false,
-  location = null} = {}) {
+export function loadContentScript({
+  hostname = 'site.example',
+  entries = [],
+  responses = {},
+  observer = false,
+  inFrame = false,
+  location = null,
+} = {}) {
   const document = new FakeDocument();
   const sent = [];
   let onMessage = null;
@@ -443,8 +475,14 @@ export function loadContentScript({hostname = 'site.example', entries = [], resp
 
   const context = {
     document,
-    location: location || {hostname, href: `https://${hostname}/page`, protocol: 'https:', origin: `https://${hostname}`,
-      pathname: '/page', search: ''},
+    location: location || {
+      hostname,
+      href: `https://${hostname}/page`,
+      protocol: 'https:',
+      origin: `https://${hostname}`,
+      pathname: '/page',
+      search: '',
+    },
     navigator: {userActivation: {isActive: false}},
     performance: {
       timeOrigin: 1000,
@@ -532,9 +570,14 @@ export function loadContentScript({hostname = 'site.example', entries = [], resp
   context.window = context;
   context.top = inFrame ? {} : context;
   vm.createContext(context);
-  for (const [file, source] of [['chrome/page-listeners.js', pageListenersSource], ['chrome/overlay-guard.js', overlayGuardSource], ['chrome/episode-links.js', episodeLinksSource],
-    ['chrome/page-qualities.js', pageQualitiesSource], ['chrome/page-quality-control.js', pageQualityControlSource],
-    ['chrome/content.js', contentSource]]) {
+  for (const [file, source] of [
+    ['chrome/page-listeners.js', pageListenersSource],
+    ['chrome/overlay-guard.js', overlayGuardSource],
+    ['chrome/episode-links.js', episodeLinksSource],
+    ['chrome/page-qualities.js', pageQualitiesSource],
+    ['chrome/page-quality-control.js', pageQualityControlSource],
+    ['chrome/content.js', contentSource],
+  ]) {
     vm.runInContext(source, context, {filename: file});
   }
 

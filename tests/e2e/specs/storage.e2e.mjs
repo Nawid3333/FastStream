@@ -362,7 +362,11 @@ describe('FSBlob storage backends', function() {
           (blobStore.cache ? 'cache' : (blobStore.indexedDBManager ? 'indexeddb' : 'memory'));
         blobStore.close();
         return {
-          skipped: false, before, firstOnDisk, waited, after,
+          skipped: false,
+          before,
+          firstOnDisk,
+          waited,
+          after,
           roundTrips: readBack.length === payload.length && readBack.every((b, i) => b === payload[i]),
         };
       } finally {

@@ -193,21 +193,37 @@ describe('Player controls', function() {
     const drag = () => browser.execute(() => {
       const bar = document.querySelector('.mainplayer .fluid_controls_progress_container');
       const box = bar.getBoundingClientRect();
-      bar.dispatchEvent(new MouseEvent('mousedown', {button: 0, buttons: 1, bubbles: true,
-        clientX: box.left + box.width / 2, clientY: box.top + box.height / 2}));
+      bar.dispatchEvent(new MouseEvent('mousedown', {
+        button: 0,
+        buttons: 1,
+        bubbles: true,
+        clientX: box.left + box.width / 2,
+        clientY: box.top + box.height / 2,
+      }));
       return window.fastStream.interfaceController.progressBar.isSeeking;
     });
     expect(await drag()).toBe(true);
     const after = await browser.execute(() => {
       const container = document.querySelector('.mainplayer');
       const box = container.getBoundingClientRect();
-      container.dispatchEvent(new MouseEvent('mousemove', {buttons: 0, bubbles: true,
-        clientX: box.left + 5, clientY: box.top + 5}));
+      container.dispatchEvent(new MouseEvent('mousemove', {
+        buttons: 0,
+        bubbles: true,
+        clientX: box.left + 5,
+        clientY: box.top + 5,
+      }));
       const time = window.fastStream.currentTime;
-      container.dispatchEvent(new MouseEvent('mousemove', {buttons: 0, bubbles: true,
-        clientX: box.left + box.width - 5, clientY: box.top + 5}));
-      return {seeking: window.fastStream.interfaceController.progressBar.isSeeking, time,
-        later: window.fastStream.currentTime};
+      container.dispatchEvent(new MouseEvent('mousemove', {
+        buttons: 0,
+        bubbles: true,
+        clientX: box.left + box.width - 5,
+        clientY: box.top + 5,
+      }));
+      return {
+        seeking: window.fastStream.interfaceController.progressBar.isSeeking,
+        time,
+        later: window.fastStream.currentTime,
+      };
     });
     expect(after.seeking).toBe(false);
     expect(after.later).toBe(after.time);
@@ -385,11 +401,21 @@ describe('Player controls', function() {
       window.fastStream.options.autoplayCountdown = 5;
       window.fastStream.currentTime = window.fastStream.duration - 3;
     });
-    expect(await settle(read, (r) => r.banner === '')).toEqual({banner: '', cancel: '', autoplay: true, session: null,
-      saved: savedBefore});
+    expect(await settle(read, (r) => r.banner === '')).toEqual({
+      banner: '',
+      cancel: '',
+      autoplay: true,
+      session: null,
+      saved: savedBefore,
+    });
     await browser.execute(() => document.querySelector('.mainplayer .next_video_cancel').click());
-    expect(await settle(read, (r) => r.banner === 'none')).toEqual({banner: 'none', cancel: 'none', autoplay: false,
-      session: 'true', saved: savedBefore});
+    expect(await settle(read, (r) => r.banner === 'none')).toEqual({
+      banner: 'none',
+      cancel: 'none',
+      autoplay: false,
+      session: 'true',
+      saved: savedBefore,
+    });
     await browser.execute(() => sessionStorage.removeItem('autoplayStopped'));
   });
 
@@ -403,11 +429,16 @@ describe('Player controls', function() {
       const toggle = document.querySelector('.mainplayer .fluid_autoplay_switch');
       const play = shown(toggle.querySelector('.fluid_autoplay_play'));
       const pause = shown(toggle.querySelector('.fluid_autoplay_pause'));
-      return {shown: shown(toggle), next: shown(document.querySelector('.mainplayer .fluid_button_next')),
+      return {
+        shown: shown(toggle),
+        next: shown(document.querySelector('.mainplayer .fluid_button_next')),
         icon: play && !pause ? 'play' : pause && !play ? 'pause' : 'both or none',
-        checked: toggle.getAttribute('aria-checked'), option: window.fastStream.options.autoplayNext,
-        session: sessionStorage.getItem('autoplayStopped'), saved: JSON.parse(localStorage.getItem('options') || '{}').autoplayNext ?? null,
-        badge: document.querySelector('.mainplayer .nextvideo_banner').style.display};
+        checked: toggle.getAttribute('aria-checked'),
+        option: window.fastStream.options.autoplayNext,
+        session: sessionStorage.getItem('autoplayStopped'),
+        saved: JSON.parse(localStorage.getItem('options') || '{}').autoplayNext ?? null,
+        badge: document.querySelector('.mainplayer .nextvideo_banner').style.display,
+      };
     });
     await browser.execute(() => {
       sessionStorage.removeItem('autoplayStopped');
@@ -420,19 +451,43 @@ describe('Player controls', function() {
       window.fastStream.interfaceController.updateToolVisibility();
     });
     // No next link known: the next button is gone, the switch is not.
-    expect(await read()).toEqual({shown: true, next: false, icon: 'pause', checked: 'false', option: false,
-      session: null, saved: false, badge: 'none'});
+    expect(await read()).toEqual({
+      shown: true,
+      next: false,
+      icon: 'pause',
+      checked: 'false',
+      option: false,
+      session: null,
+      saved: false,
+      badge: 'none',
+    });
 
     await (await browser.$('.mainplayer .fluid_autoplay_switch')).click();
-    expect(await settle(read, (r) => r.saved === true)).toEqual({shown: true, next: false, icon: 'play', checked: 'true',
-      option: true, session: null, saved: true, badge: ''});
+    expect(await settle(read, (r) => r.saved === true)).toEqual({
+      shown: true,
+      next: false,
+      icon: 'play',
+      checked: 'true',
+      option: true,
+      session: null,
+      saved: true,
+      badge: '',
+    });
 
     await browser.execute(() => {
       window.fastStream.hasNextVideo = () => true;
       window.fastStream.interfaceController.updateToolVisibility();
     });
-    expect(await read()).toEqual({shown: true, next: true, icon: 'play', checked: 'true', option: true,
-      session: null, saved: true, badge: ''});
+    expect(await read()).toEqual({
+      shown: true,
+      next: true,
+      icon: 'play',
+      checked: 'true',
+      option: true,
+      session: null,
+      saved: true,
+      badge: '',
+    });
 
     // Space presses a control only with keyboard focus (focusVisible); after a mouse click it is
     // play/pause.
@@ -445,8 +500,16 @@ describe('Player controls', function() {
     await browser.keys([' ']);
     await browser.waitUntil(async () => browser.execute(() => !!window.fastStream.optionsApplied),
         {timeout: 10000, timeoutMsg: 'the player never loaded the saved options again'});
-    expect(await settle(read, (r) => r.saved === false)).toEqual({shown: true, next: true, icon: 'pause', checked: 'false',
-      option: false, session: null, saved: false, badge: 'none'});
+    expect(await settle(read, (r) => r.saved === false)).toEqual({
+      shown: true,
+      next: true,
+      icon: 'pause',
+      checked: 'false',
+      option: false,
+      session: null,
+      saved: false,
+      badge: 'none',
+    });
     await browser.execute(() => sessionStorage.removeItem('autoplayNext'));
   });
 
@@ -497,11 +560,18 @@ describe('Player controls', function() {
       const video = client.player.getVideo();
       const outer = video.parentElement.getBoundingClientRect();
       const inner = video.getBoundingClientRect();
-      return {ratio: client.options.videoAspectRatio, fit: video.style.objectFit,
-        width: Math.round(inner.width), height: Math.round(inner.height),
-        outerWidth: Math.round(outer.width), outerHeight: Math.round(outer.height),
-        left: Math.round(inner.left - outer.left), right: Math.round(outer.right - inner.right),
-        top: Math.round(inner.top - outer.top), bottom: Math.round(outer.bottom - inner.bottom)};
+      return {
+        ratio: client.options.videoAspectRatio,
+        fit: video.style.objectFit,
+        width: Math.round(inner.width),
+        height: Math.round(inner.height),
+        outerWidth: Math.round(outer.width),
+        outerHeight: Math.round(outer.height),
+        left: Math.round(inner.left - outer.left),
+        right: Math.round(outer.right - inner.right),
+        top: Math.round(inner.top - outer.top),
+        bottom: Math.round(outer.bottom - inner.bottom),
+      };
     }, ratio);
 
     const auto = await box('auto');
@@ -677,8 +747,10 @@ describe('Player controls', function() {
     await browser.pause(400);
     const container = await browser.$('.mainplayer .video-container');
     await browser.action('pointer').move({origin: container}).down().up().pause(450).down().up().perform();
-    const state = await settle(() => browser.execute(() => ({fullscreen: !!document.fullscreenElement,
-      paused: window.fastStream.player.getVideo().paused})), (value) => value.fullscreen, 3000);
+    const state = await settle(() => browser.execute(() => ({
+      fullscreen: !!document.fullscreenElement,
+      paused: window.fastStream.player.getVideo().paused,
+    })), (value) => value.fullscreen, 3000);
     expect(state).toEqual({fullscreen: true, paused: false});
     await browser.execute(() => document.exitFullscreen());
     await settle(() => browser.execute(() => !document.fullscreenElement), (value) => value, 3000);
@@ -713,8 +785,10 @@ describe('Player controls', function() {
     console.log('      second press to fullscreen:', Math.round(times.fullscreen - times.downs[1]), 'ms, release',
         Math.round(times.ups[1] - times.downs[1]), 'ms after the press');
     expect(times.fullscreen).toBeLessThan(times.ups[1]);
-    const state = await settle(() => browser.execute(() => ({fullscreen: !!document.fullscreenElement,
-      paused: window.fastStream.player.getVideo().paused})), (value) => value.fullscreen, 3000);
+    const state = await settle(() => browser.execute(() => ({
+      fullscreen: !!document.fullscreenElement,
+      paused: window.fastStream.player.getVideo().paused,
+    })), (value) => value.fullscreen, 3000);
     expect(state).toEqual({fullscreen: true, paused: false});
     await browser.execute(() => document.exitFullscreen());
     await settle(() => browser.execute(() => !document.fullscreenElement), (value) => value, 3000);
@@ -743,8 +817,10 @@ describe('Player controls', function() {
     });
     const container = await browser.$('.mainplayer .video-container');
     await browser.action('pointer').move({origin: container}).down().up().pause(120).down().up().perform();
-    const state = await settle(() => browser.execute(() => ({fullscreen: !!document.fullscreenElement,
-      paused: window.fastStream.player.getVideo().paused})), (value) => value.fullscreen, 3000);
+    const state = await settle(() => browser.execute(() => ({
+      fullscreen: !!document.fullscreenElement,
+      paused: window.fastStream.player.getVideo().paused,
+    })), (value) => value.fullscreen, 3000);
     await browser.pause(600);
     expect(state).toEqual({fullscreen: true, paused: false});
     expect(await browser.execute(() => window.__waitTimes.pauses)).toBe(0);
@@ -778,10 +854,13 @@ describe('Player controls', function() {
       await browser.action('pointer').move({origin, x, y: 0}).down().up().pause(120).down().up().perform();
       await settle(() => browser.execute(() => !!document.fullscreenElement), (value) => value, 3000);
       await browser.pause(600);
-      const state = await browser.execute(() => ({fullscreen: !!document.fullscreenElement,
-        paused: window.fastStream.player.getVideo().paused, plays: window.__bigPlay.plays,
+      const state = await browser.execute(() => ({
+        fullscreen: !!document.fullscreenElement,
+        paused: window.fastStream.player.getVideo().paused,
+        plays: window.__bigPlay.plays,
         bigButton: window.fastStream.interfaceController.isBigPlayButtonVisible(),
-        pressed: window.__bigPlay.pressed.splice(0)}));
+        pressed: window.__bigPlay.pressed.splice(0),
+      }));
       expect(state).toEqual({fullscreen: true, paused: true, plays: 0, bigButton: true, pressed: [where, where]});
       await browser.execute(() => document.exitFullscreen());
       await settle(() => browser.execute(() => !document.fullscreenElement), (value) => value, 3000);
@@ -818,8 +897,10 @@ describe('Player controls', function() {
       } else {
         expect(times.play - times.press).toBeLessThan(200);
       }
-      const after = await settle(() => browser.execute(() => ({paused: window.fastStream.player.getVideo().paused,
-        bigButton: window.fastStream.interfaceController.isBigPlayButtonVisible()})), (value) => !value.bigButton, 3000);
+      const after = await settle(() => browser.execute(() => ({
+        paused: window.fastStream.player.getVideo().paused,
+        bigButton: window.fastStream.interfaceController.isBigPlayButtonVisible(),
+      })), (value) => !value.bigButton, 3000);
       expect({by, ...after}).toEqual({by, paused: false, bigButton: false});
     }
   });

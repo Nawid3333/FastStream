@@ -416,8 +416,20 @@ function mergeText(ours, base, theirs, label) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'recut-merge-'));
   try {
     for (const [n, v] of [['ours', ours], ['base', base], ['theirs', theirs]]) fs.writeFileSync(path.join(tmp, n), v);
-    const r = /** @type {{status: number, stdout: string, stderr: string}} */ (run('git', ['merge-file', '-p', '--diff3', '-L', `ours (FastStream)`, '-L', `base`, '-L', `theirs (new release)`,
-      path.join(tmp, 'ours'), path.join(tmp, 'base'), path.join(tmp, 'theirs')]));
+    const r = /** @type {{status: number, stdout: string, stderr: string}} */ (run('git', [
+      'merge-file',
+      '-p',
+      '--diff3',
+      '-L',
+      `ours (FastStream)`,
+      '-L',
+      `base`,
+      '-L',
+      `theirs (new release)`,
+      path.join(tmp, 'ours'),
+      path.join(tmp, 'base'),
+      path.join(tmp, 'theirs'),
+    ]));
     if (r.status < 0 || r.status > 127) throw new Error(`git merge-file failed on ${label}: ${r.stderr}`);
     return {text: r.stdout, conflicts: r.status};
   } finally {
@@ -450,8 +462,12 @@ function splitWebpack(text) {
     if (modules.has(p)) throw new Error('duplicate webpack module ' + p);
     modules.set(p, lines.slice(i, j).join('\n'));
   });
-  return {head: lines.slice(0, starts[0][0]).join('\n'), modules, order: starts.map(([, p]) => p),
-    tail: lines.slice(end).join('\n')};
+  return {
+    head: lines.slice(0, starts[0][0]).join('\n'),
+    modules,
+    order: starts.map(([, p]) => p),
+    tail: lines.slice(end).join('\n'),
+  };
 }
 
 /**
@@ -537,7 +553,10 @@ function spliceOnto(raw, target) {
     const rawLines = raw.split('\n');
     const targetLines = target.split('\n');
     const hunks = [...r.stdout.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)].map((m) => ({
-      os: +m[1], oc: m[2] === undefined ? 1 : +m[2], ns: +m[3], nc: m[4] === undefined ? 1 : +m[4],
+      os: +m[1],
+      oc: m[2] === undefined ? 1 : +m[2],
+      ns: +m[3],
+      nc: m[4] === undefined ? 1 : +m[4],
     }));
     for (const h of hunks.reverse()) {
       const at = h.oc === 0 ? h.os : h.os - 1;

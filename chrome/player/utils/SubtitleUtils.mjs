@@ -89,11 +89,19 @@ export class SubtitleUtils {
       // Read as Windows-1252, a Russian, Polish or Greek file showed wrong letters.
       const language = String(globalThis.navigator?.language || '').toLowerCase();
       const legacy = /** @type {Array<[RegExp, string]>} */ ([
-        [/^(ru|uk|be|bg|sr|mk)\b/, 'windows-1251'], [/^(pl|cs|sk|sl|hu|hr|ro|bs)\b/, 'windows-1250'],
-        [/^el\b/, 'windows-1253'], [/^(tr|az)\b/, 'windows-1254'], [/^he\b/, 'windows-1255'],
-        [/^(ar|fa|ur)\b/, 'windows-1256'], [/^(lt|lv|et)\b/, 'windows-1257'], [/^vi\b/, 'windows-1258'],
-        [/^th\b/, 'windows-874'], [/^ja\b/, 'shift_jis'], [/^ko\b/, 'euc-kr'],
-        [/^zh-(tw|hk|mo|hant)/, 'big5'], [/^zh\b/, 'gb18030'],
+        [/^(ru|uk|be|bg|sr|mk)\b/, 'windows-1251'],
+        [/^(pl|cs|sk|sl|hu|hr|ro|bs)\b/, 'windows-1250'],
+        [/^el\b/, 'windows-1253'],
+        [/^(tr|az)\b/, 'windows-1254'],
+        [/^he\b/, 'windows-1255'],
+        [/^(ar|fa|ur)\b/, 'windows-1256'],
+        [/^(lt|lv|et)\b/, 'windows-1257'],
+        [/^vi\b/, 'windows-1258'],
+        [/^th\b/, 'windows-874'],
+        [/^ja\b/, 'shift_jis'],
+        [/^ko\b/, 'euc-kr'],
+        [/^zh-(tw|hk|mo|hant)/, 'big5'],
+        [/^zh\b/, 'gb18030'],
       ]).find(([pattern]) => pattern.test(language));
       return new TextDecoder(legacy ? legacy[1] : 'windows-1252').decode(bytes);
     }

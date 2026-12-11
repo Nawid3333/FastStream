@@ -12,13 +12,27 @@ const HW = {supported: true, smooth: true, powerEfficient: true};
 const SW = {supported: true, smooth: true, powerEfficient: false};
 
 const level = (id, fields) => ({
-  id, width: 1920, height: 1080, bitrate: 5e6, mimeType: '', language: '',
-  videoCodec: 'avc1.640028', audioCodec: null, frameRate: 0, videoRange: 'SDR', decoding: null,
+  id,
+  width: 1920,
+  height: 1080,
+  bitrate: 5e6,
+  mimeType: '',
+  language: '',
+  videoCodec: 'avc1.640028',
+  audioCodec: null,
+  frameRate: 0,
+  videoRange: 'SDR',
+  decoding: null,
   ...fields,
 });
 
 const audio = (id, fields) => ({
-  id, bitrate: 128000, mimeType: '', language: '', audioCodec: 'mp4a.40.2', decoding: null,
+  id,
+  bitrate: 128000,
+  mimeType: '',
+  language: '',
+  audioCodec: 'mp4a.40.2',
+  decoding: null,
   ...fields,
 });
 
@@ -224,7 +238,8 @@ describe('a codec picked by hand', () => {
   });
 
   const site = (referer, url = 'https://cdn.example.net/master.m3u8') => ({
-    url, headers: referer ? {referer} : {},
+    url,
+    headers: referer ? {referer} : {},
   });
 
   // AV1 wins both on its own (efficiency) and on bitrate, so only the pick can choose H.264.

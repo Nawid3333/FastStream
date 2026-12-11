@@ -57,8 +57,12 @@ async function saveAndValidatePhases(phase) {
 
   const saved = await browser.execute(() => new Promise((done) => {
     const info = {
-      saveError: null, blobSize: null, blobType: null,
-      decodeOk: null, decodeError: null, duration: null,
+      saveError: null,
+      blobSize: null,
+      blobType: null,
+      decodeOk: null,
+      decodeError: null,
+      duration: null,
     };
     window.fastStream.player.saveVideo({
       onProgress: () => {},
@@ -120,8 +124,12 @@ async function saveAndValidateStreamed() {
 
   return browser.execute(() => new Promise((done) => {
     const info = {
-      saveError: null, blobSize: null, blobType: null,
-      decodeOk: null, decodeError: null, duration: null,
+      saveError: null,
+      blobSize: null,
+      blobType: null,
+      decodeOk: null,
+      decodeError: null,
+      duration: null,
     };
     const chunks = [];
     const filestream = new WritableStream({

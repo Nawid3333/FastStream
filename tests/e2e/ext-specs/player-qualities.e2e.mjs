@@ -76,8 +76,12 @@ const LIBRARIES = {
       <script>
         const player = videojs('v', {muted: true, autoplay: 'muted', controlBar: {children: [
           'playToggle', 'progressControl', 'volumePanel', 'qualitySelector', 'fullscreenToggle']}});
-        player.src(${JSON.stringify(HEIGHTS.slice().reverse().map((h) => ({src: media(h), type: 'video/mp4', label: `${h}P`,
-          ...(h === HEIGHTS[0] ? {selected: true} : {})})))});
+        player.src(${JSON.stringify(HEIGHTS.slice().reverse().map((h) => ({
+          src: media(h),
+          type: 'video/mp4',
+          label: `${h}P`,
+          ...(h === HEIGHTS[0] ? {selected: true} : {}),
+        })))});
       </script>`),
     menu: () => Array.from(document.querySelectorAll('.vjs-quality-selector .vjs-menu-item-text')).map((item) => item.textContent.trim()),
   },
@@ -174,8 +178,12 @@ const LIBRARIES = {
       </media-player>
       <script type="module">
         import '/npm/vidstack/cdn/vidstack.js';
-        document.querySelector('media-player').src = ${JSON.stringify(HEIGHTS.map((h) => ({src: media(h), type: 'video/mp4',
-          width: Math.round(h * 16 / 9), height: h})))};
+        document.querySelector('media-player').src = ${JSON.stringify(HEIGHTS.map((h) => ({
+          src: media(h),
+          type: 'video/mp4',
+          width: Math.round(h * 16 / 9),
+          height: h,
+        })))};
       </script>`),
     menu: () => Array.from(document.querySelector('media-player')?.qualities ?? []).map((quality) => `${quality.height}p`),
   },
@@ -195,9 +203,26 @@ const files = {};
 function ensureQualityFiles() {
   const encoder = h264Encoder('player qualities');
   for (const height of HEIGHTS) {
-    files[media(height)] = ensureMp4Shape(`quality-${height}p-30s-${encoder}.mp4`, ['-i', path.join(fixturesDir, 'long-av.mp4'),
-      '-t', '30', '-vf', `scale=-2:${height}`, '-c:v', encoder, '-b:v', `${height * 2}k`, '-g', '30', '-pix_fmt', 'yuv420p',
-      '-c:a', 'copy', '-movflags', '+faststart']);
+    files[media(height)] = ensureMp4Shape(`quality-${height}p-30s-${encoder}.mp4`, [
+      '-i',
+      path.join(fixturesDir, 'long-av.mp4'),
+      '-t',
+      '30',
+      '-vf',
+      `scale=-2:${height}`,
+      '-c:v',
+      encoder,
+      '-b:v',
+      `${height * 2}k`,
+      '-g',
+      '30',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'copy',
+      '-movflags',
+      '+faststart',
+    ]);
   }
 }
 
@@ -221,8 +246,13 @@ async function answer(req, res) {
       return res.end();
     }
     if (range) {
-      res.writeHead(206, {...CORS, 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes',
-        'Content-Range': `bytes ${range.start}-${range.end}/${size}`, 'Content-Length': range.end - range.start + 1});
+      res.writeHead(206, {
+        ...CORS,
+        'Content-Type': 'video/mp4',
+        'Accept-Ranges': 'bytes',
+        'Content-Range': `bytes ${range.start}-${range.end}/${size}`,
+        'Content-Length': range.end - range.start + 1,
+      });
       return sendFile(res, file, range);
     }
     res.writeHead(200, {...CORS, 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': size});

@@ -256,8 +256,12 @@ describe('Keybinding menu', function() {
 describe('Keybinding menu with options saved before the layout changed', function() {
   const legacy = {
     keybinds: {
-      WindowedFullscreen: 'KeyW', NextChapter: 'KeyA', PreviousVideo: 'KeyB',
-      FlipVideo: 'KeyV', RotateVideo: 'KeyR', ToggleVisualFilters: 'KeyQ',
+      WindowedFullscreen: 'KeyW',
+      NextChapter: 'KeyA',
+      PreviousVideo: 'KeyB',
+      FlipVideo: 'KeyV',
+      RotateVideo: 'KeyR',
+      ToggleVisualFilters: 'KeyQ',
       ResetPlaybackRate: 'KeyY',
     },
   };

@@ -62,9 +62,12 @@ if (note) console.warn(note + '\n');
 // webExtSpawn: a shell and quoting on Windows (pnpm.cmd), the arguments as they are elsewhere.
 const {command, args, shell} = webExtSpawn([
   'run',
-  '--source-dir', sourceDir,
-  '--target', 'firefox-desktop',
-  '--firefox-profile', profileDir,
+  '--source-dir',
+  sourceDir,
+  '--target',
+  'firefox-desktop',
+  '--firefox-profile',
+  profileDir,
   '--profile-create-if-missing',
   '--arg=-no-remote',
   '--arg=-new-instance',

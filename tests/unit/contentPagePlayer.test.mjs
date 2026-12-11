@@ -105,9 +105,16 @@ describe('the page\'s own play button, for a video with nothing loaded', () => {
   it('clicks the one that says play, not one whose words only hold it', async () => {
     // A control bar over the video: its display, autoplay and playlist controls came first.
     const {p, see, made} = pageWithButtons([
-      {'aria-label': 'Display settings'}, {'title': 'Autoplay'}, {'class': 'playlist-toggle'},
-      {'class': 'player-replay'}, {'aria-label': 'Playback speed'}, {'class': 'autoPlayToggle'},
-      {'class': 'playList'}, {'class': 'playSpeed'}, {'class': 'player-fullscreen'}, {'aria-label': 'Play video'},
+      {'aria-label': 'Display settings'},
+      {'title': 'Autoplay'},
+      {'class': 'playlist-toggle'},
+      {'class': 'player-replay'},
+      {'aria-label': 'Playback speed'},
+      {'class': 'autoPlayToggle'},
+      {'class': 'playList'},
+      {'class': 'playSpeed'},
+      {'class': 'player-fullscreen'},
+      {'aria-label': 'Play video'},
     ]);
     const answer = p.send({type: 'START_PAGE_PLAYER'});
     see();
@@ -117,9 +124,19 @@ describe('the page\'s own play button, for a video with nothing loaded', () => {
 
   it('takes a class or label that says play however it is joined', async () => {
     // Lower-case compounds too: a word boundary lost "playbtn" and "bigplay".
-    for (const attributes of [{'class': 'vjs-big-play-button'}, {'class': 'bigPlayButton'}, {'class': 'playbutton'},
-      {'aria-label': 'Play'}, {'title': 'Pause/Play (k)'}, {'class': 'ctrl play_btn'}, {'class': 'playbtn'},
-      {'class': 'bigplay'}, {'class': 'playpause'}, {'class': 'player-play-button'}, {'aria-label': 'Prepare play'}]) {
+    for (const attributes of [
+      {'class': 'vjs-big-play-button'},
+      {'class': 'bigPlayButton'},
+      {'class': 'playbutton'},
+      {'aria-label': 'Play'},
+      {'title': 'Pause/Play (k)'},
+      {'class': 'ctrl play_btn'},
+      {'class': 'playbtn'},
+      {'class': 'bigplay'},
+      {'class': 'playpause'},
+      {'class': 'player-play-button'},
+      {'aria-label': 'Prepare play'},
+    ]) {
       const {p, see, made} = pageWithButtons([attributes]);
       const answer = p.send({type: 'START_PAGE_PLAYER'});
       see();

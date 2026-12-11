@@ -103,8 +103,13 @@ describe('MP4Player, the seek preview of a fragmented file without its duration'
     player.currentAudioTrack = null;
     player.videoSourceBuffer = {appendBuffer: () => Promise.resolve(), hasPendingRemove: () => false};
     player.mp4box = {
-      fragmentedTracks: [], setSegmentOptions: vi.fn(), initializeSegmentation: () => [{buffer: new ArrayBuffer(1)}],
-      seek: vi.fn(), start: vi.fn(), getTrackById: () => ({samples_stored: []}), releaseSample: vi.fn(),
+      fragmentedTracks: [],
+      setSegmentOptions: vi.fn(),
+      initializeSegmentation: () => [{buffer: new ArrayBuffer(1)}],
+      seek: vi.fn(),
+      start: vi.fn(),
+      getTrackById: () => ({samples_stored: []}),
+      releaseSample: vi.fn(),
     };
     vi.spyOn(player.segmentAppender, 'append').mockImplementation(() => {});
     vi.spyOn(player, 'updateDuration').mockImplementation(() => {});

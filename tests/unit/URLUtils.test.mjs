@@ -184,8 +184,26 @@ describe('URLUtils.mediaIdentifier', () => {
   it('drops every other fragment, as the request for the file has none', () => {
     // Media fragments, type hints, a page's flags, routes: the same file, which the background
     // may have from its request (no fragment) and the page from its element (with one).
-    for (const fragment of ['#t=30', '#T=30', '#t=10,20', '#autoplay&t=30', '#xywh=0,0,320,240', '#track=audio',
-      '#id=chapter1', '#', '#.mp4', '#hls', '#!', '#/', '#/watch/1', '#embed', '#autoplay', '#?x=1', '##x', '#mp4/']) {
+    for (const fragment of [
+      '#t=30',
+      '#T=30',
+      '#t=10,20',
+      '#autoplay&t=30',
+      '#xywh=0,0,320,240',
+      '#track=audio',
+      '#id=chapter1',
+      '#',
+      '#.mp4',
+      '#hls',
+      '#!',
+      '#/',
+      '#/watch/1',
+      '#embed',
+      '#autoplay',
+      '#?x=1',
+      '##x',
+      '#mp4/',
+    ]) {
       expect(URLUtils.mediaIdentifier('https://cdn.example/v.mp4?s=1' + fragment), fragment).toBe('https://cdn.example/v.mp4');
     }
   });

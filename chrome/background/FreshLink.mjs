@@ -97,8 +97,11 @@ export async function fetchFreshLink(pages, refused, fetchPage = fetch) {
   for (const page of pages) {
     try {
       // As the page asks: with its site's cookies.
-      const response = await fetchPage(page, {cache: 'no-store', credentials: 'include',
-        signal: AbortSignal.timeout(PAGE_TIMEOUT_MS)});
+      const response = await fetchPage(page, {
+        cache: 'no-store',
+        credentials: 'include',
+        signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+      });
       if (!response.ok) continue;
       const fresh = findFreshLink(await readPage(response), refused);
       if (fresh) return fresh;

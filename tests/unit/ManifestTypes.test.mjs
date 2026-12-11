@@ -25,8 +25,19 @@ describe('ManifestTypes', () => {
   });
 
   it('takes no segment, file or page for a manifest', () => {
-    for (const type of ['video/mp4', 'video/mp2t', 'video/iso.segment', 'audio/mp4', 'video/webm', 'image/jpeg', 'text/html',
-      'application/octet-stream', 'text/plain', 'application/json', '']) {
+    for (const type of [
+      'video/mp4',
+      'video/mp2t',
+      'video/iso.segment',
+      'audio/mp4',
+      'video/webm',
+      'image/jpeg',
+      'text/html',
+      'application/octet-stream',
+      'text/plain',
+      'application/json',
+      '',
+    ]) {
       expect(modeFromContentType(typed(type)), type).toBeUndefined();
     }
     expect(modeFromContentType(undefined)).toBeUndefined();

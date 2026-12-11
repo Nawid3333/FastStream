@@ -35,8 +35,21 @@ function fragmentedFixture(name, cut = []) {
   if (!fs.existsSync(file)) {
     fs.mkdirSync(dir, {recursive: true});
     const partial = file + '.part.mp4';
-    const {status, error, stderr} = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', path.join(FIXTURES, 'long-av.mp4'),
-      ...cut, '-c', 'copy', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', partial], {encoding: 'utf8'});
+    const {status, error, stderr} = spawnSync('ffmpeg', [
+      '-y',
+      '-v',
+      'error',
+      '-i',
+      path.join(FIXTURES, 'long-av.mp4'),
+      ...cut,
+      '-c',
+      'copy',
+      '-movflags',
+      'frag_keyframe+empty_moov+default_base_moof',
+      partial,
+    ], {
+      encoding: 'utf8',
+    });
     if (status !== 0) {
       throw new Error(`could not write the fragmented file with ffmpeg${error ? ` (${error.message})` : ''}. ` +
         `CI installs ffmpeg; locally it must be on PATH.\n${stderr || ''}`);
@@ -76,8 +89,12 @@ describe('MP4 from a server without proper ranges', function() {
     FILES['one-range.mp4'] = paddedToRanges(fragmentedFixture('long-av-6s-fragmented.mp4', ['-t', '6']));
     server = http.createServer((req, res) => {
       const [, kind, name] = new URL(req.url, ORIGIN).pathname.split('/');
-      const headers = {'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin',
-        'Access-Control-Expose-Headers': 'Content-Length', 'Content-Type': 'video/mp4'};
+      const headers = {
+        'Access-Control-Allow-Origin': '*',
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+        'Access-Control-Expose-Headers': 'Content-Length',
+        'Content-Type': 'video/mp4',
+      };
       if (req.method === 'OPTIONS') {
         res.writeHead(204, {...headers, 'Access-Control-Allow-Headers': '*'});
         res.end();
@@ -138,8 +155,12 @@ describe('MP4 from a server without proper ranges', function() {
           const video = client?.player?.getVideo();
           if (!video) return {mode: null, time: 0, duration: 0, failed: false};
           if (video.paused && !video.ended) video.play().catch(() => {});
-          return {mode: client.source?.mode, time: video.currentTime, duration: video.duration,
-            failed: !!client.interfaceController.failed};
+          return {
+            mode: client.source?.mode,
+            time: video.currentTime,
+            duration: video.duration,
+            failed: !!client.interfaceController.failed,
+          };
         });
         return state.time > past || state.failed;
       }, {timeout: 60000, interval: 250});
@@ -176,8 +197,12 @@ describe('MP4 from a server without proper ranges', function() {
     const player = window.fastStream.player;
     const ranges = (buffered) => Array.from({length: buffered?.length || 0},
         (_, i) => [buffered.start(i), buffered.end(i)].map((time) => Number(time.toFixed(3))));
-    const wrapper = (w) => w && {updating: w.updating, sourceUpdating: w.sourceBuffer.updating,
-      toDo: w.toDo.length, buffered: ranges(w.sourceBuffer.buffered)};
+    const wrapper = (w) => w && {
+      updating: w.updating,
+      sourceUpdating: w.sourceBuffer.updating,
+      toDo: w.toDo.length,
+      buffered: ranges(w.sourceBuffer.buffered),
+    };
     return {
       fileLength: player.fileLength,
       hasLastRange: player.hasLastRange?.(),

@@ -20,20 +20,101 @@ const HLS = ['-f', 'hls', '-hls_time', '4', '-hls_playlist_type', 'vod'];
 
 // Each stream: where it starts, and how ffmpeg writes it into its directory.
 const STREAMS = {
-  'hls-ts-ac3': ['index.m3u8', [...CUT, '-map', '0:v', '-map', '0:a', '-c:v', 'copy', '-c:a', 'ac3', ...HLS,
-    '-hls_segment_type', 'mpegts', 'index.m3u8']],
+  'hls-ts-ac3': ['index.m3u8', [
+    ...CUT,
+    '-map',
+    '0:v',
+    '-map',
+    '0:a',
+    '-c:v',
+    'copy',
+    '-c:a',
+    'ac3',
+    ...HLS,
+    '-hls_segment_type',
+    'mpegts',
+    'index.m3u8',
+  ]],
   // DVB's way: a private stream whose descriptors say E-AC-3 (the hls muxer cannot pass the flag on).
-  'hls-ts-ec3-dvb': ['index.m3u8', [...CUT, '-map', '0:v', '-map', '0:a', '-c:v', 'copy', '-c:a', 'eac3',
-    '-f', 'segment', '-segment_format', 'mpegts', '-segment_format_options', 'mpegts_flags=system_b',
-    '-segment_time', '4', '-segment_list_type', 'm3u8', '-segment_list', 'index.m3u8', 'index%d.ts']],
+  'hls-ts-ec3-dvb': ['index.m3u8', [
+    ...CUT,
+    '-map',
+    '0:v',
+    '-map',
+    '0:a',
+    '-c:v',
+    'copy',
+    '-c:a',
+    'eac3',
+    '-f',
+    'segment',
+    '-segment_format',
+    'mpegts',
+    '-segment_format_options',
+    'mpegts_flags=system_b',
+    '-segment_time',
+    '4',
+    '-segment_list_type',
+    'm3u8',
+    '-segment_list',
+    'index.m3u8',
+    'index%d.ts',
+  ]],
   // As streaming services write it: the sound in its own playlist, and a sound-only version in the master.
-  'hls-separate-ec3': ['master.m3u8', [...CUT, '-map', '0:v', '-map', '0:a', '-c:v', 'copy', '-c:a', 'eac3', ...HLS,
-    '-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init_%v.mp4', '-hls_segment_filename', 'seg_%v_%d.m4s',
-    '-master_pl_name', 'master.m3u8', '-var_stream_map', 'v:0,agroup:aud a:0,agroup:aud,language:eng,name:eng', 'v_%v.m3u8']],
-  'hls-muxed-ec3': ['index.m3u8', [...CUT, '-map', '0:v', '-map', '0:a', '-c:v', 'copy', '-c:a', 'eac3', ...HLS,
-    '-hls_segment_type', 'fmp4', 'index.m3u8']],
-  'dash-ec3': ['manifest.mpd', [...CUT, '-map', '0:v', '-map', '0:a', '-c:v', 'copy', '-c:a', 'eac3',
-    '-f', 'dash', '-seg_duration', '4', 'manifest.mpd']],
+  'hls-separate-ec3': ['master.m3u8', [
+    ...CUT,
+    '-map',
+    '0:v',
+    '-map',
+    '0:a',
+    '-c:v',
+    'copy',
+    '-c:a',
+    'eac3',
+    ...HLS,
+    '-hls_segment_type',
+    'fmp4',
+    '-hls_fmp4_init_filename',
+    'init_%v.mp4',
+    '-hls_segment_filename',
+    'seg_%v_%d.m4s',
+    '-master_pl_name',
+    'master.m3u8',
+    '-var_stream_map',
+    'v:0,agroup:aud a:0,agroup:aud,language:eng,name:eng',
+    'v_%v.m3u8',
+  ]],
+  'hls-muxed-ec3': ['index.m3u8', [
+    ...CUT,
+    '-map',
+    '0:v',
+    '-map',
+    '0:a',
+    '-c:v',
+    'copy',
+    '-c:a',
+    'eac3',
+    ...HLS,
+    '-hls_segment_type',
+    'fmp4',
+    'index.m3u8',
+  ]],
+  'dash-ec3': ['manifest.mpd', [
+    ...CUT,
+    '-map',
+    '0:v',
+    '-map',
+    '0:a',
+    '-c:v',
+    'copy',
+    '-c:a',
+    'eac3',
+    '-f',
+    'dash',
+    '-seg_duration',
+    '4',
+    'manifest.mpd',
+  ]],
   'mkv-ec3': ['film.mkv', [...CUT, '-map', '0:v', '-map', '0:a', '-c:v', 'copy', '-c:a', 'eac3', 'film.mkv']],
 };
 
@@ -65,10 +146,14 @@ async function open(name) {
     const video = client?.currentVideo;
     if (video?.paused) video.play().catch(() => {});
     const messages = client?.interfaceController?.statusManager?.statusMessages;
-    return {player: client?.player?.constructor?.name || null, currentTime: video?.currentTime || 0,
-      failed: !!client?.interfaceController?.failed, error: messages?.get('error')?.message || '',
+    return {
+      player: client?.player?.constructor?.name || null,
+      currentTime: video?.currentTime || 0,
+      failed: !!client?.interfaceController?.failed,
+      error: messages?.get('error')?.message || '',
       notice: messages?.get('audio-unplayable')?.message || '',
-      dolby: MediaSource.isTypeSupported('audio/mp4; codecs="ec-3"') || MediaSource.isTypeSupported('audio/mp4; codecs="ac-3"')};
+      dolby: MediaSource.isTypeSupported('audio/mp4; codecs="ec-3"') || MediaSource.isTypeSupported('audio/mp4; codecs="ac-3"'),
+    };
   });
   let state = {};
   let notice = '';
@@ -88,9 +173,13 @@ describe('Sound Firefox cannot decode', function() {
     expect(fs.existsSync(path.join(DIR, 'mkv-ec3', 'film.mkv'))).toBe(true);
   });
 
-  for (const [name, codec] of [['hls-ts-ac3', 'Dolby Digital (AC-3)'], ['hls-ts-ec3-dvb', 'Dolby Digital Plus (E-AC-3)'],
-    ['hls-separate-ec3', 'Dolby Digital Plus (E-AC-3)'], ['dash-ec3', 'Dolby Digital Plus (E-AC-3)'],
-    ['mkv-ec3', 'Dolby Digital Plus (E-AC-3)']]) {
+  for (const [name, codec] of [
+    ['hls-ts-ac3', 'Dolby Digital (AC-3)'],
+    ['hls-ts-ec3-dvb', 'Dolby Digital Plus (E-AC-3)'],
+    ['hls-separate-ec3', 'Dolby Digital Plus (E-AC-3)'],
+    ['dash-ec3', 'Dolby Digital Plus (E-AC-3)'],
+    ['mkv-ec3', 'Dolby Digital Plus (E-AC-3)'],
+  ]) {
     it(`plays the picture of ${name} and names its sound`, async function() {
       const state = await open(name);
       expect(state.currentTime).toBeGreaterThan(2);

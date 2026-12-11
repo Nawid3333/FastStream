@@ -59,8 +59,13 @@ const playlist = (seconds) => loopedPlaylist(seconds, '/hls-ts/');
  * @return {string} The playlist.
  */
 function thumbnails(seconds, imagesOnly, c) {
-  const lines = ['#EXTM3U', '#EXT-X-VERSION:7', '#EXT-X-TARGETDURATION:1000', '#EXT-X-MEDIA-SEQUENCE:0',
-    '#EXT-X-PLAYLIST-TYPE:VOD'];
+  const lines = [
+    '#EXTM3U',
+    '#EXT-X-VERSION:7',
+    '#EXT-X-TARGETDURATION:1000',
+    '#EXT-X-MEDIA-SEQUENCE:0',
+    '#EXT-X-PLAYLIST-TYPE:VOD',
+  ];
   if (imagesOnly) {
     lines.push('#EXT-X-IMAGES-ONLY');
   }
@@ -90,8 +95,13 @@ function serveFile(req, res, file, type) {
     return;
   }
   if (range) {
-    res.writeHead(206, {...CORS, 'Content-Type': type, 'Accept-Ranges': 'bytes',
-      'Content-Range': `bytes ${range.start}-${range.end}/${size}`, 'Content-Length': range.end - range.start + 1});
+    res.writeHead(206, {
+      ...CORS,
+      'Content-Type': type,
+      'Accept-Ranges': 'bytes',
+      'Content-Range': `bytes ${range.start}-${range.end}/${size}`,
+      'Content-Length': range.end - range.start + 1,
+    });
     sendFile(res, file, range);
     return;
   }
@@ -152,8 +162,16 @@ describe('Of a page\'s streams, the player', function() {
     workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'faststream-length-'));
     filmFile = path.join(workDir, 'film.mp4');
     // Without +faststart, ffmpeg writes the movie header last.
-    const {status, stderr} = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', path.join(FIXTURES, 'long-av.mp4'),
-      '-c', 'copy', filmFile], {encoding: 'utf8'});
+    const {status, stderr} = spawnSync('ffmpeg', [
+      '-y',
+      '-v',
+      'error',
+      '-i',
+      path.join(FIXTURES, 'long-av.mp4'),
+      '-c',
+      'copy',
+      filmFile,
+    ], {encoding: 'utf8'});
     if (status !== 0) {
       throw new Error(`could not remux the film fixture with ffmpeg: ${stderr}`);
     }
@@ -172,8 +190,20 @@ describe('Of a page\'s streams, the player', function() {
       throw new Error(`the film's movie header is at ${filmMoovAt}, not after its media data`);
     }
     longFilmFile = path.join(workDir, 'film-long.mp4');
-    const looped = spawnSync('ffmpeg', ['-y', '-v', 'error', '-stream_loop', '1', '-i', path.join(FIXTURES, 'long-av.mp4'),
-      '-c', 'copy', longFilmFile], {encoding: 'utf8'});
+    const looped = spawnSync('ffmpeg', [
+      '-y',
+      '-v',
+      'error',
+      '-stream_loop',
+      '1',
+      '-i',
+      path.join(FIXTURES, 'long-av.mp4'),
+      '-c',
+      'copy',
+      longFilmFile,
+    ], {
+      encoding: 'utf8',
+    });
     if (looped.status !== 0) {
       throw new Error(`could not loop the film fixture with ffmpeg: ${looped.stderr}`);
     }
@@ -357,7 +387,9 @@ describe('Of a page\'s streams, the player', function() {
     await browser.url(`${SITE}/page/manifests?c=${c}`);
     const state = await playerSources();
     expect(state.sources).toEqual(expect.arrayContaining([
-      `${SITE}/hls/intro.m3u8?c=${c}`, `${SITE}/watch?v=${c}`, `${SITE}/manifest?id=${c}`,
+      `${SITE}/hls/intro.m3u8?c=${c}`,
+      `${SITE}/watch?v=${c}`,
+      `${SITE}/manifest?id=${c}`,
     ]));
     expect(state.source).toBe(`${SITE}/watch?v=${c}`);
   });
@@ -368,8 +400,11 @@ describe('Of a page\'s streams, the player', function() {
     await browser.url(`${SITE}/page/slow-piece?c=${c}`);
     const state = await playerSources();
     expect(state.sources).toEqual(expect.arrayContaining([
-      `${SITE}/fmp4-slow/index.m3u8?c=${c}`, `${SITE}/fmp4-slow/init.mp4?c=${c}`, `${SITE}/fmp4-slow/seg-000.mp4?c=${c}`,
-      `${SITE}/fmp4-slow/seg-001.mp4?c=${c}`, `${SITE}/fmp4-slow/seg-002.mp4?c=${c}`,
+      `${SITE}/fmp4-slow/index.m3u8?c=${c}`,
+      `${SITE}/fmp4-slow/init.mp4?c=${c}`,
+      `${SITE}/fmp4-slow/seg-000.mp4?c=${c}`,
+      `${SITE}/fmp4-slow/seg-001.mp4?c=${c}`,
+      `${SITE}/fmp4-slow/seg-002.mp4?c=${c}`,
     ]));
     expect(state.source).toBe(`${SITE}/fmp4-slow/index.m3u8?c=${c}`);
     // Its length was asked for: the piece was among the sources while the player waited.

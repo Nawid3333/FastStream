@@ -28,13 +28,21 @@ afterEach(() => {
 function playerOf(config, tracks) {
   const player = Object.create(MP4Player.prototype);
   Object.assign(player, {
-    isAudioOnly: !!config.isAudioOnly, isPreview: !!config.isPreview, pendingSeek: null, previewSeek: null,
-    currentVideoTrack: 0, currentAudioTrack: config.isPreview ? null : 0,
+    isAudioOnly: !!config.isAudioOnly,
+    isPreview: !!config.isPreview,
+    pendingSeek: null,
+    previewSeek: null,
+    currentVideoTrack: 0,
+    currentAudioTrack: config.isPreview ? null : 0,
     metaData: tracks,
     video: {currentTime: 0},
     mediaSource: {addSourceBuffer: vi.fn(() => Object.assign(new EventTarget(), {updating: false, appendBuffer: vi.fn()}))},
     mp4box: {
-      fragmentedTracks: [], setSegmentOptions: vi.fn(), seek: vi.fn(), start: vi.fn(), getTrackById: () => undefined,
+      fragmentedTracks: [],
+      setSegmentOptions: vi.fn(),
+      seek: vi.fn(),
+      start: vi.fn(),
+      getTrackById: () => undefined,
       initializeSegmentation: vi.fn(() => player.mp4box.setSegmentOptions.mock.calls.map(() => ({buffer: new ArrayBuffer(1)}))),
     },
   });
@@ -85,11 +93,17 @@ describe('MP4Player for sound only', () => {
 
   it('leaves the main player, the preview and a file without a picture as they were', () => {
     expect(setUp(playerOf({}, {videoTracks: [VIDEO], audioTracks: [AUDIO]}))).toEqual({
-      sourceBuffers: ['video/mp4; codecs="avc1.42E01E"', 'audio/mp4; codecs="mp4a.40.2"'], segmented: [1, 2]});
+      sourceBuffers: ['video/mp4; codecs="avc1.42E01E"', 'audio/mp4; codecs="mp4a.40.2"'],
+      segmented: [1, 2],
+    });
     expect(setUp(playerOf({isPreview: true}, {videoTracks: [VIDEO], audioTracks: [AUDIO]}))).toEqual({
-      sourceBuffers: ['video/mp4; codecs="avc1.42E01E"'], segmented: [1]});
+      sourceBuffers: ['video/mp4; codecs="avc1.42E01E"'],
+      segmented: [1],
+    });
     expect(setUp(playerOf({isAudioOnly: true}, {videoTracks: [], audioTracks: [AUDIO]}))).toEqual({
-      sourceBuffers: ['audio/mp4; codecs="mp4a.40.2"'], segmented: [2]});
+      sourceBuffers: ['audio/mp4; codecs="mp4a.40.2"'],
+      segmented: [2],
+    });
   });
 });
 

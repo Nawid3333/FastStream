@@ -9,9 +9,13 @@ const mp4Url = () => `${globalThis.__E2E_FIXTURES_ORIGIN__}/fixtures/sample.mp4`
 const state = () => browser.execute(() => {
   const client = window.fastStream;
   const video = client.currentVideo;
-  return {time: video.currentTime, paused: video.paused, inPip: client.interfaceController.isInPip(),
+  return {
+    time: video.currentTime,
+    paused: video.paused,
+    inPip: client.interfaceController.isInPip(),
     moved: video.ownerDocument !== document,
-    api: (window.documentPictureInPicture ? 'document ' : '') + typeof video.requestPictureInPicture};
+    api: (window.documentPictureInPicture ? 'document ' : '') + typeof video.requestPictureInPicture,
+  };
 });
 
 describe('picture-in-picture', () => {

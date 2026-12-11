@@ -15,8 +15,7 @@ const loadedAt = Date.now();
 /** @return {?string} The native host's manifest Firefox finds, if it exists. */
 function hostManifest() {
   try {
-    const key = ['HKCU', 'Software', 'Mozilla', 'NativeMessagingHosts',
-      'com.faststream.mpv'].join('\\');
+    const key = ['HKCU', 'Software', 'Mozilla', 'NativeMessagingHosts', 'com.faststream.mpv'].join('\\');
     const out = execFileSync('reg', ['query', key],
         {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']});
     const match = out.match(/REG_SZ\s+(.+)/);
@@ -65,10 +64,14 @@ export function mpvProcesses() {
     return [];
   }
   try {
-    const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    const out = execFileSync('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
       'Get-CimInstance Win32_Process -Filter \'Name=\'\'mpv.exe\'\'\' | ' +
         'ForEach-Object { [string]$_.ProcessId + [char]9 + ' +
-        '([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() + [char]9 + $_.CommandLine }'],
+        '([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() + [char]9 + $_.CommandLine }',
+    ],
     {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']});
     return out.split(/\r?\n/)
         .map((line) => /^(\d+)\t(\d+)\t(.*)$/.exec(line))

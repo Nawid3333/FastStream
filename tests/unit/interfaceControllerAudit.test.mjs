@@ -5,18 +5,35 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 // are stand-ins, and Coloris (which needs a real DOM) is left out. Each test calls the real
 // methods with a `this` of its own.
 const {element} = vi.hoisted(() => ({
-  element: () => ({style: {}, classList: {add() {}, remove() {}, toggle() {}, contains: () => false}, dataset: {},
-    addEventListener() {}, appendChild() {}, setAttribute() {}, getAttribute: () => null, querySelector: () => null,
-    querySelectorAll: () => [], getElementsByClassName: () => [], getBoundingClientRect: () => ({}),
-    getContext: () => ({measureText: () => ({width: 0})}), children: []}),
+  element: () => ({
+    style: {},
+    classList: {add() {}, remove() {}, toggle() {}, contains: () => false},
+    dataset: {},
+    addEventListener() {},
+    appendChild() {},
+    setAttribute() {},
+    getAttribute: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getElementsByClassName: () => [],
+    getBoundingClientRect: () => ({}),
+    getContext: () => ({measureText: () => ({width: 0})}),
+    children: [],
+  }),
 }));
 vi.mock('../../chrome/player/modules/coloris.mjs', () => ({Coloris: Object.assign(() => {}, {init() {}, close() {}, wrap() {}})}));
 vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({
   DOMElements: new Proxy({}, {get: (elements, name) => (elements[name] ??= element())}),
 }));
 
-vi.stubGlobal('document', {createElement: () => element(), addEventListener() {}, documentElement: element(), body: element(),
-  querySelector: () => null, getElementById: () => element()});
+vi.stubGlobal('document', {
+  createElement: () => element(),
+  addEventListener() {},
+  documentElement: element(),
+  body: element(),
+  querySelector: () => null,
+  getElementById: () => element(),
+});
 vi.stubGlobal('window', {addEventListener() {}, matchMedia: () => ({matches: false, addEventListener() {}}), location: {href: ''}});
 
 const {InterfaceController} = await import('../../chrome/player/ui/InterfaceController.mjs');
@@ -63,9 +80,19 @@ describe('InterfaceController.reset', () => {
     DOMElements.videoContainer.replaceChildren = () => {};
     const noop = () => {};
     const self = withMethods(InterfaceController, ['reset'], {
-      setStatusMessage: vi.fn(), resetPreviewVideo: noop, progressBar: {reset: noop}, saveManager: {reset: noop},
-      stopProgressLoop: noop, state: {}, updatePlayPauseButton: noop, showControlBar: noop, updateToolVisibility: noop,
-      fineTimeControls: {reset: noop}, playbackRateChanger: {reset: noop}, loopControls: {reset: noop}, timeUpdated: noop,
+      setStatusMessage: vi.fn(),
+      resetPreviewVideo: noop,
+      progressBar: {reset: noop},
+      saveManager: {reset: noop},
+      stopProgressLoop: noop,
+      state: {},
+      updatePlayPauseButton: noop,
+      showControlBar: noop,
+      updateToolVisibility: noop,
+      fineTimeControls: {reset: noop},
+      playbackRateChanger: {reset: noop},
+      loopControls: {reset: noop},
+      timeUpdated: noop,
       bufferKept: {hide: vi.fn()},
     });
     self.reset();
@@ -83,7 +110,9 @@ describe('InterfaceController.updateDownloadStatus', () => {
     const self = withMethods(InterfaceController, ['updateDownloadStatus'], {
       client: {downloadManager: manager},
       progressBar: {getFragmentCounts: () => ({loaded: 10, total: 10, failed: 0})},
-      setStatusMessage: status, shownDownloadComplete: false, lastSpeed: 0,
+      setStatusMessage: status,
+      shownDownloadComplete: false,
+      lastSpeed: 0,
     });
     self.updateDownloadStatus();
     manager.paused = true;
@@ -100,7 +129,9 @@ describe('InterfaceController.updateDownloadStatus', () => {
     const self = withMethods(InterfaceController, ['updateDownloadStatus'], {
       client: {downloadManager: manager},
       progressBar: {getFragmentCounts: () => counts},
-      setStatusMessage: status, shownDownloadComplete: false, lastSpeed: 0,
+      setStatusMessage: status,
+      shownDownloadComplete: false,
+      lastSpeed: 0,
     });
     self.updateDownloadStatus();
     expect(status.mock.calls.at(-1)[1]).toMatch(/^3C ↓9\.6 Mbit\/s 50% · 1[.,]2\s?GB$/);
@@ -115,7 +146,8 @@ describe('InterfaceController.updateDownloadStatus', () => {
     const keybindMap = new Map([['PauseDownloaders', 'BracketLeft']]);
     const self = withMethods(InterfaceController, ['updateDownloadStatus'], {
       client: {downloadManager: {paused: true}, keybindManager: {keybindMap}},
-      setStatusMessage: status, shownDownloadComplete: false,
+      setStatusMessage: status,
+      shownDownloadComplete: false,
     });
     self.updateDownloadStatus();
     expect(status).toHaveBeenLastCalledWith('download', 'player_download_paused_key:[', 'warning');
@@ -138,8 +170,12 @@ function visibilityController() {
     return step.promise;
   };
   const player = {play: vi.fn(answer), pause: vi.fn(answer)};
-  const client = {needsUserInteraction: () => false, options: {visChangeAction: VisChangeActions.PLAY_PAUSE},
-    state: {playing: true}, player};
+  const client = {
+    needsUserInteraction: () => false,
+    options: {visChangeAction: VisChangeActions.PLAY_PAUSE},
+    state: {playing: true},
+    player,
+  };
   const self = withMethods(InterfaceController, ['handleVisibilityChange', 'toggleHide'],
       {client, state: {fullscreen: false}, isInPip: () => false, hidden: false});
   return {self, player, client, pending};
@@ -184,7 +220,8 @@ describe('InterfaceController, the autoplay switch', () => {
     vi.spyOn(WebStorage, 'set').mockImplementation((area, key, value) => session.set(`${area}:${key}`, value));
     vi.spyOn(WebStorage, 'remove').mockImplementation((area, key) => session.delete(`${area}:${key}`));
     const self = withMethods(InterfaceController, ['toggleAutoplayNext', 'stopAutoplayInTab'], {
-      client: {options: {autoplayNext: false}}, updateAutoNextIndicator: vi.fn(),
+      client: {options: {autoplayNext: false}},
+      updateAutoNextIndicator: vi.fn(),
     });
 
     await self.toggleAutoplayNext();
@@ -233,8 +270,12 @@ describe('InterfaceController.scheduleProgressFrame', () => {
     const raf = vi.fn();
     vi.stubGlobal('window', {requestAnimationFrame: raf});
     const video = {videoWidth: 0, requestVideoFrameCallback: vi.fn()};
-    const self = withMethods(InterfaceController, ['scheduleProgressFrame'], {client: {player: {getVideo: () => video}},
-      state: {playing: true}, fineTimeControls: {started: false}, boundProgressLoop() {}});
+    const self = withMethods(InterfaceController, ['scheduleProgressFrame'], {
+      client: {player: {getVideo: () => video}},
+      state: {playing: true},
+      fineTimeControls: {started: false},
+      boundProgressLoop() {},
+    });
     self.scheduleProgressFrame();
     expect(video.requestVideoFrameCallback).not.toHaveBeenCalled();
     expect(raf).toHaveBeenCalledTimes(1);
@@ -280,10 +321,17 @@ describe('ProgressBar, a click and a drag', () => {
     vi.spyOn(WebUtils, 'getOffsetLeft').mockReturnValue(0);
     vi.spyOn(WebUtils, 'getOffsetTop').mockReturnValue(0);
     const seeks = [];
-    const client = {duration: 200, state: {playing: true}, player: {pause() {}, play: vi.fn()}, savePosition() {},
-      setSeekSave() {}, updateTime: vi.fn(), set currentTime(value) {
+    const client = {
+      duration: 200,
+      state: {playing: true},
+      player: {pause() {}, play: vi.fn()},
+      savePosition() {},
+      setSeekSave() {},
+      updateTime: vi.fn(),
+      set currentTime(value) {
         seeks.push(value);
-      }};
+      },
+    };
     const bar = withMethods(ProgressBar, ['onProgressbarMouseDown', 'hasEnd'],
         {client, isSeeking: false, endPreciseMode() {}, hidePreview() {}, showPreview() {}});
 
@@ -312,8 +360,14 @@ describe('PlaybackRateChanger, the silence skipper on the next video', () => {
       const analyzer = {addVolumeDependent() {}, addBackgroundDependent() {}, removeVolumeDependent() {}, removeBackgroundDependent() {}};
       const self = withMethods(PlaybackRateChanger, ['silenceSkipperLoop', 'reset', 'enableSilenceSkipper', 'disableSilenceSkipper'], {
         client: {player: {}, playbackRate: 1, currentTime: 0, audioAnalyzer: analyzer},
-        silenceSkipperActive: false, silenceSkipperLoopRunning: false, playbackRate: 1, regularSpeed: 1, silenceSkipSpeed: 2,
-        shouldSkipSilence: () => false, openSilenceSkipperUI() {}, closeSilenceSkipperUI() {},
+        silenceSkipperActive: false,
+        silenceSkipperLoopRunning: false,
+        playbackRate: 1,
+        regularSpeed: 1,
+        silenceSkipSpeed: 2,
+        shouldSkipSilence: () => false,
+        openSilenceSkipperUI() {},
+        closeSilenceSkipperUI() {},
       });
       let rounds = 0;
       const loop = self.silenceSkipperLoop;

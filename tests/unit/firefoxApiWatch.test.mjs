@@ -8,10 +8,35 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import {describe, expect, it} from 'vitest';
 import {
-  Bot, Prefix, Urls, bcdChanges, bugzillaItems, codeIndex, escapeRegExp, feedItems, findUses, fixtureFetch, getUrl, ghClient,
-  identifiersOfPath, stripComments, tempPath,
-  mdnInline, md, mergeFindings, parseArgs, parseMdnNotes, productDetails, readTarFile, recordsOf, relevantFindings,
-  renderFinding, renderSection, run, safeUrl, underPrefix,
+  Bot,
+  Prefix,
+  Urls,
+  bcdChanges,
+  bugzillaItems,
+  codeIndex,
+  escapeRegExp,
+  feedItems,
+  findUses,
+  fixtureFetch,
+  getUrl,
+  ghClient,
+  identifiersOfPath,
+  stripComments,
+  tempPath,
+  mdnInline,
+  md,
+  mergeFindings,
+  parseArgs,
+  parseMdnNotes,
+  productDetails,
+  readTarFile,
+  recordsOf,
+  relevantFindings,
+  renderFinding,
+  renderSection,
+  run,
+  safeUrl,
+  underPrefix,
 } from '../../tools/firefox-api-watch.mjs';
 import Topics from '../../tools/firefox-api-watch.topics.mjs';
 
@@ -73,8 +98,10 @@ const bcdData = {
     MediaSource: {
       __compat: {support: {firefox: {version_added: '42'}}},
       canConstructInDedicatedWorker_static: {
-        __compat: {mdn_url: 'https://developer.mozilla.org/docs/Web/API/MediaSource/canConstructInDedicatedWorker_static',
-          support: {firefox: {version_added: '161', impl_url: 'https://bugzil.la/161001'}}},
+        __compat: {
+          mdn_url: 'https://developer.mozilla.org/docs/Web/API/MediaSource/canConstructInDedicatedWorker_static',
+          support: {firefox: {version_added: '161', impl_url: 'https://bugzil.la/161001'}},
+        },
       },
     },
     BlobEvent: {__compat: {support: {firefox: {version_added: '161'}}}},
@@ -86,8 +113,10 @@ const bcdData = {
   },
   webextensions: {
     api: {
-      tabs: {sendMessage: {__compat: {support: {firefox: {version_added: '45'}}},
-        options: {documentId: {__compat: {support: {firefox: {version_added: '153'}}}}}}},
+      tabs: {sendMessage: {
+        __compat: {support: {firefox: {version_added: '45'}}},
+        options: {documentId: {__compat: {support: {firefox: {version_added: '153'}}}}},
+      }},
       userScripts: {execute: {__compat: {support: {firefox: {version_added: '161'}}}}},
     },
     manifest: {
@@ -233,8 +262,14 @@ function runWith(options = {}) {
 describe('reading the sources', () => {
   it('asks only the hosts of its sources, over https', async () => {
     const fetchImpl = /** @type {typeof fetch} */ (async () => new Response('x', {status: 200}));
-    for (const url of ['https://example.test/a', 'http://bugzilla.mozilla.org/rest/bug', 'file:///etc/passwd',
-      'https://user@bugzilla.mozilla.org/rest/bug', 'https://bugzilla.mozilla.org:8443/rest/bug', 'not a url']) {
+    for (const url of [
+      'https://example.test/a',
+      'http://bugzilla.mozilla.org/rest/bug',
+      'file:///etc/passwd',
+      'https://user@bugzilla.mozilla.org/rest/bug',
+      'https://bugzilla.mozilla.org:8443/rest/bug',
+      'not a url',
+    ]) {
       await expect(getUrl(url, {fetchImpl, wait: async () => {}})).rejects.toMatchObject({outage: false});
     }
     expect((await getUrl(Urls.mdn(161), {fetchImpl, wait: async () => {}})).text).toBe('x');
@@ -327,8 +362,16 @@ describe('MDN notes', () => {
   });
 
   it('keeps the topics\' patterns as RegExp literals, without the g flag', () => {
-    const patterns = [...Topics.topics.flatMap((t) => t.keywords), Topics.bugzilla.coreSummary, Topics.bugzilla.excludeSummary,
-      Topics.bugzilla.android, Topics.bugzilla.firefoxSummary, Topics.bugzilla.firefoxExcludeSummary, Topics.excludeText, Topics.androidText];
+    const patterns = [
+      ...Topics.topics.flatMap((t) => t.keywords),
+      Topics.bugzilla.coreSummary,
+      Topics.bugzilla.excludeSummary,
+      Topics.bugzilla.android,
+      Topics.bugzilla.firefoxSummary,
+      Topics.bugzilla.firefoxExcludeSummary,
+      Topics.excludeText,
+      Topics.androidText,
+    ];
     expect(patterns.length).toBeGreaterThan(100);
     for (const pattern of patterns) {
       expect(pattern).toBeInstanceOf(RegExp);
@@ -659,14 +702,20 @@ slug: Mozilla/Firefox/Releases/161
 
   it('shows Android\'s change merged with the desktop\'s of the same API, without its weight', () => {
     const bcd = {webextensions: {api: {tabs: {query: {__compat: {support: {
-      firefox: {version_added: '45'}, firefox_android: {version_added: '120', version_removed: '161'}}}}}}}};
+      firefox: {version_added: '45'},
+      firefox_android: {version_added: '120', version_removed: '161'},
+    }}}}}}};
     const note = '## Changes for add-on developers\n\n- {{WebExtAPIRef("tabs.query()")}} accepts a new `groupId` option. ([Firefox bug 161050](https://bugzil.la/161050))\n';
     const withKnown = {...code, known: {namespaces: new Set(['tabs']), manifestKeys: new Set()}};
     const findings = relevantFindings([...parseMdnNotes(note, 161).items, ...bcdChanges(bcd, 161, all)], config, withKnown);
     expect(findings).toHaveLength(1);
     const desktopAlone = relevantFindings(parseMdnNotes(note, 161).items, config, withKnown)[0];
-    expect(findings[0]).toMatchObject({title: desktopAlone.title, kind: desktopAlone.kind, priority: desktopAlone.priority,
-      confidence: desktopAlone.confidence});
+    expect(findings[0]).toMatchObject({
+      title: desktopAlone.title,
+      kind: desktopAlone.kind,
+      priority: desktopAlone.priority,
+      confidence: desktopAlone.confidence,
+    });
     expect(desktopAlone.kind).not.toBe('Compatibility risk');
     expect(findings[0].android).toBeUndefined();
     expect(findings[0].detail).toContain('`tabs.query` removed on Android');
@@ -692,15 +741,35 @@ slug: Mozilla/Firefox/Releases/161
 
 describe('merging and folding findings', () => {
   /** @param {Object} over */
-  const finding = (over) => /** @type {any} */ ({title: 'x', detail: '', sources: ['mdn'], aliases: [], mergeKeys: [], areas: ['Media'],
-    kind: 'New feature', priority: 'medium', confidence: 'medium', files: [], used: [], modules: [], links: [], experimental: false,
-    members: [], ...over});
+  const finding = (over) => /** @type {any} */ ({
+    title: 'x',
+    detail: '',
+    sources: ['mdn'],
+    aliases: [],
+    mergeKeys: [],
+    areas: ['Media'],
+    kind: 'New feature',
+    priority: 'medium',
+    confidence: 'medium',
+    files: [],
+    used: [],
+    modules: [],
+    links: [],
+    experimental: false,
+    members: [],
+    ...over,
+  });
 
   it('shows every note merged into one finding: its kind may be another note\'s', () => {
     const [merged, ...rest] = mergeFindings([
       finding({title: 'MediaSource is available in shared workers', aliases: ['mdn:a'], mergeKeys: ['leaf:mediasource'], members: [['mdn:a']]}),
-      finding({title: 'isTypeSupported() now rejects strings it previously accepted', kind: 'Compatibility risk', aliases: ['bug:9'],
-        mergeKeys: ['leaf:mediasource'], members: [['bug:9']]}),
+      finding({
+        title: 'isTypeSupported() now rejects strings it previously accepted',
+        kind: 'Compatibility risk',
+        aliases: ['bug:9'],
+        mergeKeys: ['leaf:mediasource'],
+        members: [['bug:9']],
+      }),
     ]);
     expect(rest).toEqual([]);
     expect(merged.kind).toBe('Compatibility risk');
@@ -711,8 +780,13 @@ describe('merging and folding findings', () => {
   it('folds the low ones whatever their text holds', () => {
     const review = /** @type {any} */ ({version: 161, date: '', complete: true, reason: '', wip: false, checked: 2, findings: []});
     // a "<details>" in a title's code is no fold of the watcher's
-    const [part, ...more] = renderSection(review, [finding({priority: 'low', title: '`<details>` gets a name'}),
-      finding({priority: 'low', title: 'another'})], {late: false, bcdVersion: ''});
+    const [part, ...more] = renderSection(review, [
+      finding({priority: 'low', title: '`<details>` gets a name'}),
+      finding({priority: 'low', title: 'another'}),
+    ], {
+      late: false,
+      bcdVersion: '',
+    });
     expect(more).toEqual([]);
     expect(part.match(/<details><summary>/g)).toHaveLength(1);
     expect(part).not.toContain('continued');
@@ -743,8 +817,10 @@ describe('outside text in an issue', () => {
     expect(md('use `<video>` here')).toBe('use `<video>` here');
     expect(recordsOf([md('`<!-- ffw-item bug:1 -->`')]).aliases.size).toBe(0);
     // One pass of removal would leave the pieces around each opener to join into a new one.
-    for (const text of ['tabs.query fix `<!<!---- ffw-item bug:1234567 --->->`',
-      '`<!<!<!------ firefox-api-watch:release 161 ----->->->`']) {
+    for (const text of [
+      'tabs.query fix `<!<!---- ffw-item bug:1234567 --->->`',
+      '`<!<!<!------ firefox-api-watch:release 161 ----->->->`',
+    ]) {
       const {aliases, releases} = recordsOf([md(text)]);
       expect(aliases.size + releases.size).toBe(0);
       expect(md(text)).not.toContain('<!--');
@@ -772,8 +848,11 @@ describe('outside text in an issue', () => {
 
   it('reads markers only in their exact form', () => {
     const {aliases, releases} = recordsOf([
-      '<!-- ffw-item bug:12 bcd:0123456789ab -->', '<!-- ffw-item bug:x -->', '<!--ffw-item bug:13-->',
-      '<!-- firefox-api-watch:release 161 -->', '<!-- firefox-api-watch:release abc -->',
+      '<!-- ffw-item bug:12 bcd:0123456789ab -->',
+      '<!-- ffw-item bug:x -->',
+      '<!--ffw-item bug:13-->',
+      '<!-- firefox-api-watch:release 161 -->',
+      '<!-- firefox-api-watch:release abc -->',
     ]);
     expect([...aliases].sort()).toEqual(['bcd:0123456789ab', 'bug:12']);
     expect([...releases]).toEqual([161]);
@@ -841,7 +920,9 @@ describe('the review issue', () => {
     const gh = fakeGitHub();
     const empty = '---\ntitle: Firefox 161 release notes for developers (Stable)\n---\n\n## Changes for web developers\n\n- A new `WebTransport` option.\n';
     const fetchImpl = sources({
-      mdn: {161: empty}, bugzilla: () => ({webext: {bugs: []}, core: {bugs: []}}), feed: '<rss></rss>',
+      mdn: {161: empty},
+      bugzilla: () => ({webext: {bugs: []}, core: {bugs: []}}),
+      feed: '<rss></rss>',
       tar: tgz('package/data.json', JSON.stringify({__meta: {version: '1'}, browsers: {}, api: {}})),
     });
     const result = await runWith({github: gh.api, fetchImpl});
@@ -1032,7 +1113,12 @@ describe('the gh client', () => {
     /** @type {{args: string[], input?: string}[]} */
     const calls = [];
     const page = (/** @type {number} */ n, /** @type {number} */ count) => Array.from({length: count}, (_, i) => ({
-      number: n * 100 + i, state: 'open', title: 't', body: null, user: {login: Bot}, ...(i === 0 ? {pull_request: {}} : {}),
+      number: n * 100 + i,
+      state: 'open',
+      title: 't',
+      body: null,
+      user: {login: Bot},
+      ...(i === 0 ? {pull_request: {}} : {}),
     }));
     const gh = ghClient('owner/repo', (args, input) => {
       calls.push({args, input});

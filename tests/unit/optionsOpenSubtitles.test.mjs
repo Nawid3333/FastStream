@@ -72,14 +72,29 @@ async function openRow(stored = null, {framed = false, consentOn = !!stored} = {
   const openSettings = vi.fn();
   const byId = (id) => doc.getElementById(id);
   const row = new OpenSubtitlesSignIn({
-    box: byId('osaccount'), form: byId('ossignin'), username: byId('osusername'), password: byId('ospassword'), remember: byId('osremember'),
-    signInButton: byId('ossigninbutton'), signedIn: byId('ossignedin'), status: byId('osstatus'),
-    signOutButton: byId('ossignout'), result: byId('osresult'), elsewhere: byId('oselsewhere'),
+    box: byId('osaccount'),
+    form: byId('ossignin'),
+    username: byId('osusername'),
+    password: byId('ospassword'),
+    remember: byId('osremember'),
+    signInButton: byId('ossigninbutton'),
+    signedIn: byId('ossignedin'),
+    status: byId('osstatus'),
+    signOutButton: byId('ossignout'),
+    result: byId('osresult'),
+    elsewhere: byId('oselsewhere'),
     openPageButton: byId('osopenpage'),
   }, {available: true, canAsk: !framed, openSettings, version: '1.3.82.0', onChanged: {addListener: (fn) => listeners.push(fn)}});
   await settle();
   return {
-    data, row, byId, changed, consent, permissions, openSettings, failSet,
+    data,
+    row,
+    byId,
+    changed,
+    consent,
+    permissions,
+    openSettings,
+    failSet,
     signedIn: () => !byId('ossignedin').hidden && byId('ossignin').hidden,
     signedOut: () => byId('ossignedin').hidden && !byId('ossignin').hidden,
     status: () => byId('osstatus').textContent,
@@ -132,8 +147,11 @@ describe('the OpenSubtitles account row', () => {
   it('says why a sign-in failed, and keeps the form', async () => {
     // With OpenSubtitles' own words, when it answered: a refusal of a right password says why.
     const cases = [
-      [{status: 401, response: {message: 'Error, invalid username/password', status: 401}}, 'options_opensubtitles_wrong',
-        ' (OpenSubtitles: Error, invalid username/password; HTTP 401)'],
+      [
+        {status: 401, response: {message: 'Error, invalid username/password', status: 401}},
+        'options_opensubtitles_wrong',
+        ' (OpenSubtitles: Error, invalid username/password; HTTP 401)',
+      ],
       [{status: 400, response: {}}, 'options_opensubtitles_email', ' (HTTP 400)', 'me@example.com'],
       [{status: 429, response: {}}, 'options_opensubtitles_busy', ' (HTTP 429)'],
       [{status: 0, response: null}, 'player_opensubtitles_error_down', ''],
@@ -181,8 +199,11 @@ describe('the OpenSubtitles account row', () => {
     expect(page.data[ACCOUNT_KEY]).toEqual({...account, password: PASSWORD});
     expect(page.byId('ospassword').value).toBe('');
     expect(page.byId('osremember').checked).toBe(false);
-    expect(page.status()).toBe([message('options_opensubtitles_signedin', ['someone']), message('options_opensubtitles_staying'),
-      message('options_opensubtitles_left', ['17', '20'])].join(' '));
+    expect(page.status()).toBe([
+      message('options_opensubtitles_signedin', ['someone']),
+      message('options_opensubtitles_staying'),
+      message('options_opensubtitles_left', ['17', '20']),
+    ].join(' '));
   });
 
   it('signs in again when the page finds the sign-in ended, with the password kept', async () => {
@@ -198,8 +219,11 @@ describe('the OpenSubtitles account row', () => {
     expect(sentTo(2).headers.Authorization).toBe('Bearer fresh.token');
     expect(page.data[ACCOUNT_KEY].token).toBe('fresh.token');
     expect(page.signedIn()).toBe(true);
-    expect(page.status()).toBe([message('options_opensubtitles_signedin', ['someone']), message('options_opensubtitles_staying'),
-      message('options_opensubtitles_left', ['20', '20'])].join(' '));
+    expect(page.status()).toBe([
+      message('options_opensubtitles_signedin', ['someone']),
+      message('options_opensubtitles_staying'),
+      message('options_opensubtitles_left', ['20', '20']),
+    ].join(' '));
     expect(page.result()).toBe('');
   });
 
@@ -210,8 +234,11 @@ describe('the OpenSubtitles account row', () => {
     page.data[RESET_KEY] = at;
     RequestUtils.request.mockResolvedValueOnce({status: 200, response: {data: {allowed_downloads: 20, remaining_downloads: 18}}});
     await page.row.pageSeen();
-    expect(page.status()).toBe([message('options_opensubtitles_signedin', ['someone']),
-      message('options_opensubtitles_left', ['18', '20']), message('options_opensubtitles_newat', [time])].join(' '));
+    expect(page.status()).toBe([
+      message('options_opensubtitles_signedin', ['someone']),
+      message('options_opensubtitles_left', ['18', '20']),
+      message('options_opensubtitles_newat', [time]),
+    ].join(' '));
   });
 
   it('shows the account kept, and its downloads left once the page is seen', async () => {

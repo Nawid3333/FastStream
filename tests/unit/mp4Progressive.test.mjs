@@ -188,8 +188,13 @@ describe('MP4Player.seekTail', () => {
   const seekTail = MP4Player.prototype.seekTail;
   const frag = {rangeStart: 3000000, rangeEnd: 4000000};
   /** A stand-in player whose current time plays from this byte. */
-  const at = (offset, state = {}) => ({metaData: {isFragmented: false}, fileLength: 5000000, isPreview: false,
-    startOffset: () => offset, ...state});
+  const at = (offset, state = {}) => ({
+    metaData: {isFragmented: false},
+    fileLength: 5000000,
+    isPreview: false,
+    startOffset: () => offset,
+    ...state,
+  });
 
   it('asks a seek\'s range from the keyframe it plays from, when that lies well into it', () => {
     expect(seekTail.call(at(3500000), frag)).toBe(3500000);

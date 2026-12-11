@@ -131,8 +131,12 @@ describe('the silence skipper and a speed set by key', () => {
     const fake = client();
     Object.defineProperty(fake, 'playbackRate', {get: () => fake.player.playbackRate, set: setRate});
     fake.currentTime = 10;
-    fake.audioAnalyzer = {addVolumeDependent: vi.fn(), addBackgroundDependent: vi.fn(),
-      removeVolumeDependent: vi.fn(), removeBackgroundDependent: vi.fn()};
+    fake.audioAnalyzer = {
+      addVolumeDependent: vi.fn(),
+      addBackgroundDependent: vi.fn(),
+      removeVolumeDependent: vi.fn(),
+      removeBackgroundDependent: vi.fn(),
+    };
     const changer = new PlaybackRateChanger(fake);
     changer.playbackElements = Array.from({length: 80}, () => ({classList: {add: () => {}, remove: () => {}}}));
     changer.speedList = {};

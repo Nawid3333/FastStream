@@ -29,10 +29,22 @@ function firstRangePlayer() {
   const made = {count: 0, request: null};
   const player = Object.create(MP4Player.prototype);
   Object.assign(player, {
-    nothingToPreview: false, metaData: null, loaded: false, isPreview: false, loader: null,
-    handedOver: false, running: true, fileLength: 0, pendingSeek: null,
-    fedRanges: new Map(), currentFragments: [], rangeRetries: new Map(),
-    videoTracks: [], audioTracks: [], currentVideoTrack: 0, currentAudioTrack: 0,
+    nothingToPreview: false,
+    metaData: null,
+    loaded: false,
+    isPreview: false,
+    loader: null,
+    handedOver: false,
+    running: true,
+    fileLength: 0,
+    pendingSeek: null,
+    fedRanges: new Map(),
+    currentFragments: [],
+    rangeRetries: new Map(),
+    videoTracks: [],
+    audioTracks: [],
+    currentVideoTrack: 0,
+    currentAudioTrack: 0,
     options: {backBufferLength: 10, maxFragmentsBuffered: 30, maxBufferLength: 30},
     video: {currentTime: 0},
     source: {url: 'https://cdn.test/video.mp4'},
@@ -201,8 +213,13 @@ describe('MP4Player, a file that keeps its audio apart from its video', () => {
     ];
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     Object.assign(player, {
-      fileLength: 5200000, mp4box: {moov: {traks}},
-      setFragmentTimes: vi.fn(), firstAudioTrack: () => 0, updateDuration: vi.fn(), setupHLS: vi.fn(), load: vi.fn(),
+      fileLength: 5200000,
+      mp4box: {moov: {traks}},
+      setFragmentTimes: vi.fn(),
+      firstAudioTrack: () => 0,
+      updateDuration: vi.fn(),
+      setupHLS: vi.fn(),
+      load: vi.fn(),
     });
     player.onMetadataParsed({isFragmented: false, videoTracks: [{id: 1}], audioTracks: [{id: 2}]});
     return player;

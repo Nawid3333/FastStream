@@ -550,9 +550,12 @@ export class SubtitlesManager extends EventEmitter {
     // ']' key) while its ']' (AltGr+9) did not.
     /** @type {Object<string, HTMLElement>} */
     const rowKeys = {
-      'Delete': removeTrack, 'Backspace': removeTrack,
-      'BracketRight': shiftRTrack, 'BracketLeft': shiftLTrack,
-      'KeyD': downloadTrack, 'KeyR': resyncTool,
+      'Delete': removeTrack,
+      'Backspace': removeTrack,
+      'BracketRight': shiftRTrack,
+      'BracketLeft': shiftLTrack,
+      'KeyD': downloadTrack,
+      'KeyR': resyncTool,
     };
     trackElement.addEventListener('keydown', (e) => {
       // The row has the focus whenever the mouse is over it; a combination is the player's

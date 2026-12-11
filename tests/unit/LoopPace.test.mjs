@@ -33,8 +33,14 @@ describe('The MP4 player\'s loop pace', () => {
   });
 
   it('never waits longer than paused, nor more than the steady pace while a start goes on', () => {
-    const state = fc.record({ended: fc.boolean(), paused: fc.boolean(), seeking: fc.boolean(),
-      readyState: fc.integer({min: 0, max: 4}), needsInit: fc.boolean(), sinceProgress: fc.nat({max: 1e7})});
+    const state = fc.record({
+      ended: fc.boolean(),
+      paused: fc.boolean(),
+      seeking: fc.boolean(),
+      readyState: fc.integer({min: 0, max: 4}),
+      needsInit: fc.boolean(),
+      sinceProgress: fc.nat({max: 1e7}),
+    });
     fc.assert(fc.property(state, (s) => {
       const delay = loopDelay(s);
       expect([URGENT_LOOP_MS, STEADY_LOOP_MS, PAUSED_LOOP_MS]).toContain(delay);

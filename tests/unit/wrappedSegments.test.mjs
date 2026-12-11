@@ -61,8 +61,10 @@ const png = () => join(Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0
 const gif = () => join(ascii('GIF89a'), noise(30000), Uint8Array.of(0x3B));
 
 /** A transport stream segment: 2 s of H.264. */
-const ts = () => muxSegment({video: {type: StreamTypes.H264,
-  units: videoUnits({start: TS_CLOCK, count: 50, frame: TS_CLOCK / 25, picture: h264AccessUnit})}});
+const ts = () => muxSegment({video: {
+  type: StreamTypes.H264,
+  units: videoUnits({start: TS_CLOCK, count: 50, frame: TS_CLOCK / 25, picture: h264AccessUnit}),
+}});
 
 const track = videoTrack({timescale: 90000});
 const fmp4Init = () => new Uint8Array(initSegment(track));
@@ -211,7 +213,9 @@ const riffChunk = (type, data) => join(ascii(type), Uint8Array.of(...u32(data.le
 
 describe('unwrapSegment', () => {
   it.each([
-    ['RGB', 3], ['RGBA', 4], ['grey', 1],
+    ['RGB', 3],
+    ['RGBA', 4],
+    ['grey', 1],
   ])('takes a gzipped stream, its length before it, out of a PNG\'s %s pixels', async (name, channels) => {
     const media = ts();
     const gz = gzipSync(media);
@@ -357,8 +361,11 @@ describe('a segment\'s postProcessor', () => {
 
   it('is what the player\'s segment downloads go through', async () => {
     const getFile = vi.fn(() => ({abort() {}}));
-    const requester = new HLSFragmentRequester({emit: vi.fn(), source: {headers: {}},
-      getClient: () => ({downloadManager: {getFile}})});
+    const requester = new HLSFragmentRequester({
+      emit: vi.fn(),
+      source: {headers: {}},
+      getClient: () => ({downloadManager: {getFile}}),
+    });
     requester.requestFragment({
       status: DownloadStatus.WAITING,
       getFrag: () => ({}),

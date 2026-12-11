@@ -96,9 +96,19 @@ const WEBM_FIXTURE = path.join(fixturesDir, 'sample.webm');
  */
 async function ensureWebmFixture() {
   await ensureFileFixture(WEBM_FIXTURE, recipeOf(ensureWebmFixture), (partial) => runFfmpeg([
-    '-i', MP4_FIXTURE, '-t', '2',
-    '-vf', 'scale=160:120', '-c:v', 'libvpx-vp9', '-b:v', '120k',
-    '-cpu-used', '8', partial,
+    '-i',
+    MP4_FIXTURE,
+    '-t',
+    '2',
+    '-vf',
+    'scale=160:120',
+    '-c:v',
+    'libvpx-vp9',
+    '-b:v',
+    '120k',
+    '-cpu-used',
+    '8',
+    partial,
   ], 'WebM'));
 }
 
@@ -128,10 +138,28 @@ const LONG_AV_FIXTURE = path.join(fixturesDir, 'long-av.mp4');
 
 async function ensureLongAvFixture() {
   await ensureFileFixture(LONG_AV_FIXTURE, recipeOf(ensureLongAvFixture), (partial) => runFfmpeg([
-    '-stream_loop', '15', '-i', MP4_FIXTURE,
-    '-f', 'lavfi', '-i', 'sine=frequency=440:duration=160',
-    '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '64k', '-shortest',
-    '-movflags', '+faststart', partial,
+    '-stream_loop',
+    '15',
+    '-i',
+    MP4_FIXTURE,
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=160',
+    '-map',
+    '0:v',
+    '-map',
+    '1:a',
+    '-c:v',
+    'copy',
+    '-c:a',
+    'aac',
+    '-b:a',
+    '64k',
+    '-shortest',
+    '-movflags',
+    '+faststart',
+    partial,
   ], 'long audio'));
 }
 
@@ -157,8 +185,19 @@ const EPISODE_FIXTURE = path.join(fixturesDir, 'episode.mp4');
 async function ensureEpisodeFixture() {
   const recipe = recipeOf(ensureEpisodeFixture, h264Encoder('episode'));
   await ensureFileFixture(EPISODE_FIXTURE, recipe, (partial) => runFfmpeg([
-    '-f', 'lavfi', '-i', 'color=c=darkslateblue:size=320x180:rate=1:duration=200',
-    '-c:v', h264Encoder('episode'), '-pix_fmt', 'yuv420p', '-g', '1', '-movflags', '+faststart', partial,
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=darkslateblue:size=320x180:rate=1:duration=200',
+    '-c:v',
+    h264Encoder('episode'),
+    '-pix_fmt',
+    'yuv420p',
+    '-g',
+    '1',
+    '-movflags',
+    '+faststart',
+    partial,
   ], 'episode'));
 }
 
@@ -168,8 +207,17 @@ const FRAMES_24_FIXTURE = path.join(fixturesDir, 'frames-24fps.mp4');
 async function ensureFrames24Fixture() {
   const recipe = recipeOf(ensureFrames24Fixture, h264Encoder('24 fps'));
   await ensureFileFixture(FRAMES_24_FIXTURE, recipe, (partial) => runFfmpeg([
-    '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=24:duration=4',
-    '-c:v', h264Encoder('24 fps'), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', partial,
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc2=size=320x180:rate=24:duration=4',
+    '-c:v',
+    h264Encoder('24 fps'),
+    '-pix_fmt',
+    'yuv420p',
+    '-movflags',
+    '+faststart',
+    partial,
   ], '24 fps'));
 }
 
@@ -264,16 +312,45 @@ function ensureHlsFixtures() {
       packaging.push('-hls_fmp4_init_filename', 'init.mp4');
     }
     const output = separateAudio ?
-      ['-var_stream_map', 'v:0,agroup:aud a:0,agroup:aud,default:yes', '-master_pl_name', 'master.m3u8',
-        '-hls_segment_filename', `stream_%v/seg-%03d.${ext}`, 'stream_%v/index.m3u8'] :
+      [
+        '-var_stream_map',
+        'v:0,agroup:aud a:0,agroup:aud,default:yes',
+        '-master_pl_name',
+        'master.m3u8',
+        '-hls_segment_filename',
+        `stream_%v/seg-%03d.${ext}`,
+        'stream_%v/index.m3u8',
+      ] :
       ['-hls_segment_filename', `seg-%03d.${ext}`, 'index.m3u8'];
     runFfmpeg([
-      '-i', MP4_FIXTURE, '-f', 'lavfi', '-i', 'sine=frequency=440:duration=10',
-      '-map', '0:v', '-map', '1:a', '-t', '9',
-      '-c:v', h264Encoder(name), '-pix_fmt', 'yuv420p', '-bf', '0', '-sc_threshold', '0',
-      '-force_key_frames', 'expr:gte(t,n_forced*2)',
-      '-c:a', 'aac', '-b:a', '64k',
-      ...packaging, ...output,
+      '-i',
+      MP4_FIXTURE,
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:duration=10',
+      '-map',
+      '0:v',
+      '-map',
+      '1:a',
+      '-t',
+      '9',
+      '-c:v',
+      h264Encoder(name),
+      '-pix_fmt',
+      'yuv420p',
+      '-bf',
+      '0',
+      '-sc_threshold',
+      '0',
+      '-force_key_frames',
+      'expr:gte(t,n_forced*2)',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '64k',
+      ...packaging,
+      ...output,
     ], name, dir);
 
     const segments = (playlist) => fs.readFileSync(path.join(dir, playlist), 'utf8')
@@ -314,8 +391,21 @@ function ensureBframesFixture() {
   const recipe = recipeOf(ensureBframesFixture);
   if (!startDirectoryFixture(FMP4_BFRAMES_DIR, recipe)) return;
   runFfmpeg([
-    '-i', MP4_FIXTURE, '-map', '0:v', '-c:v', 'copy',
-    '-f', 'dash', '-seg_duration', '2', '-use_template', '1', '-use_timeline', '1', 'manifest.mpd',
+    '-i',
+    MP4_FIXTURE,
+    '-map',
+    '0:v',
+    '-c:v',
+    'copy',
+    '-f',
+    'dash',
+    '-seg_duration',
+    '2',
+    '-use_template',
+    '1',
+    '-use_timeline',
+    '1',
+    'manifest.mpd',
   ], 'B-frame fMP4', FMP4_BFRAMES_DIR);
   finishDirectoryFixture(FMP4_BFRAMES_DIR, recipe);
 }
@@ -328,14 +418,47 @@ function ensureDashWebmFixture() {
   const recipe = recipeOf(ensureDashWebmFixture);
   if (!startDirectoryFixture(DASH_WEBM_DIR, recipe)) return;
   runFfmpeg([
-    '-i', MP4_FIXTURE, '-f', 'lavfi', '-i', 'sine=frequency=440:duration=10',
-    '-map', '0:v', '-map', '1:a', '-t', '9',
-    '-vf', 'scale=320:180', '-c:v', 'libvpx-vp9', '-b:v', '200k', '-cpu-used', '8', '-row-mt', '1',
-    '-force_key_frames', 'expr:gte(t,n_forced*2)',
-    '-c:a', 'libopus', '-b:a', '64k',
-    '-f', 'dash', '-dash_segment_type', 'webm', '-seg_duration', '2',
-    '-use_template', '1', '-use_timeline', '1',
-    '-adaptation_sets', 'id=0,streams=v id=1,streams=a', 'manifest.mpd',
+    '-i',
+    MP4_FIXTURE,
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=10',
+    '-map',
+    '0:v',
+    '-map',
+    '1:a',
+    '-t',
+    '9',
+    '-vf',
+    'scale=320:180',
+    '-c:v',
+    'libvpx-vp9',
+    '-b:v',
+    '200k',
+    '-cpu-used',
+    '8',
+    '-row-mt',
+    '1',
+    '-force_key_frames',
+    'expr:gte(t,n_forced*2)',
+    '-c:a',
+    'libopus',
+    '-b:a',
+    '64k',
+    '-f',
+    'dash',
+    '-dash_segment_type',
+    'webm',
+    '-seg_duration',
+    '2',
+    '-use_template',
+    '1',
+    '-use_timeline',
+    '1',
+    '-adaptation_sets',
+    'id=0,streams=v id=1,streams=a',
+    'manifest.mpd',
   ], 'VP9 + Opus DASH', DASH_WEBM_DIR);
   finishDirectoryFixture(DASH_WEBM_DIR, recipe);
 }
@@ -349,15 +472,42 @@ function ensureDashFixtures() {
 
     const mpd = path.join(dir, 'manifest.mpd');
     runFfmpeg([
-      '-i', MP4_FIXTURE, '-f', 'lavfi', '-i', 'sine=frequency=440:duration=10',
-      '-map', '0:v', '-map', '1:a', '-t', '9',
+      '-i',
+      MP4_FIXTURE,
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:duration=10',
+      '-map',
+      '0:v',
+      '-map',
+      '1:a',
+      '-t',
+      '9',
       // No B-frames and no scene-cut keyframes: every machine builds the same frame structure as
       // CI.
-      '-c:v', h264Encoder(name), '-pix_fmt', 'yuv420p', '-bf', '0', '-sc_threshold', '0',
-      '-force_key_frames', 'expr:gte(t,n_forced*2)',
-      '-c:a', 'aac', '-b:a', '64k',
-      '-f', 'dash', '-seg_duration', '2', ...packaging,
-      '-adaptation_sets', 'id=0,streams=v id=1,streams=a', 'manifest.mpd',
+      '-c:v',
+      h264Encoder(name),
+      '-pix_fmt',
+      'yuv420p',
+      '-bf',
+      '0',
+      '-sc_threshold',
+      '0',
+      '-force_key_frames',
+      'expr:gte(t,n_forced*2)',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '64k',
+      '-f',
+      'dash',
+      '-seg_duration',
+      '2',
+      ...packaging,
+      '-adaptation_sets',
+      'id=0,streams=v id=1,streams=a',
+      'manifest.mpd',
     ], name, dir);
 
     // ffmpeg names the representations 0 (video) and 1 (audio); DashTrackUtils makes the
@@ -388,9 +538,24 @@ const SAMPLE_AV_FIXTURE = path.join(fixturesDir, 'sample-av.mp4');
 
 async function ensureSampleAvFixture() {
   await ensureFileFixture(SAMPLE_AV_FIXTURE, recipeOf(ensureSampleAvFixture), (partial) => runFfmpeg([
-    '-i', MP4_FIXTURE, '-f', 'lavfi', '-i', 'sine=frequency=440:duration=10',
-    '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-shortest',
-    '-movflags', '+faststart', partial,
+    '-i',
+    MP4_FIXTURE,
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=10',
+    '-map',
+    '0:v',
+    '-map',
+    '1:a',
+    '-c:v',
+    'copy',
+    '-c:a',
+    'aac',
+    '-shortest',
+    '-movflags',
+    '+faststart',
+    partial,
   ], 'audio'));
 }
 

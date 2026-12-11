@@ -31,8 +31,10 @@ import {parseArgs} from 'node:util';
 
 const root = path.resolve(import.meta.dirname, '..');
 const {values: args} = parseArgs({options: {
-  'a': {type: 'string'}, 'b': {type: 'string'},
-  'a-dir': {type: 'string'}, 'b-dir': {type: 'string'},
+  'a': {type: 'string'},
+  'b': {type: 'string'},
+  'a-dir': {type: 'string'},
+  'b-dir': {type: 'string'},
   'rounds': {type: 'string', default: '5'},
   'scenarios': {type: 'string', default: 'mp4,hls,dash,idle'},
   'rate': {type: 'string', default: '0'},
@@ -47,7 +49,8 @@ const {values: args} = parseArgs({options: {
   'trees': {type: 'string', default: path.join(os.tmpdir(), 'faststream-bench')},
   'clean': {type: 'boolean', default: false},
   'where': {type: 'boolean', default: false},
-  'label-a': {type: 'string'}, 'label-b': {type: 'string'},
+  'label-a': {type: 'string'},
+  'label-b': {type: 'string'},
   'render': {type: 'string'},
 }});
 
@@ -163,13 +166,22 @@ const run = spawnSync(process.execPath, [wdio, 'run', path.join(root, 'tests', '
   stdio: 'inherit',
   env: {
     ...process.env,
-    BENCH_A_DIR: a.dir, BENCH_B_DIR: b.dir, BENCH_A_LABEL: args['label-a'] || a.label, BENCH_B_LABEL: args['label-b'] || b.label,
+    BENCH_A_DIR: a.dir,
+    BENCH_B_DIR: b.dir,
+    BENCH_A_LABEL: args['label-a'] || a.label,
+    BENCH_B_LABEL: args['label-b'] || b.label,
     BENCH_WHERE: args.where ? '1' : '0',
-    BENCH_ROUNDS: args.rounds, BENCH_SCENARIOS: args.scenarios,
-    BENCH_RATE_MBIT: args.rate, BENCH_TTFB_MS: args.ttfb,
-    BENCH_JITTER_MS: args.jitter, BENCH_JITTER_FACTOR: args['jitter-factor'],
-    BENCH_CONN_MBIT: args.conn, BENCH_DROP_PCT: args.drop, BENCH_STALL_MS: args['stall-ms'],
-    BENCH_HANG_PCT: args.hang, BENCH_HTTP2: args.http2 ? '1' : '0',
+    BENCH_ROUNDS: args.rounds,
+    BENCH_SCENARIOS: args.scenarios,
+    BENCH_RATE_MBIT: args.rate,
+    BENCH_TTFB_MS: args.ttfb,
+    BENCH_JITTER_MS: args.jitter,
+    BENCH_JITTER_FACTOR: args['jitter-factor'],
+    BENCH_CONN_MBIT: args.conn,
+    BENCH_DROP_PCT: args.drop,
+    BENCH_STALL_MS: args['stall-ms'],
+    BENCH_HANG_PCT: args.hang,
+    BENCH_HTTP2: args.http2 ? '1' : '0',
   },
 });
 process.exit(run.status ?? 1);

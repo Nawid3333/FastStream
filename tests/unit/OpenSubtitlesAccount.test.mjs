@@ -120,14 +120,26 @@ describe('signing in', () => {
 
   it('says why a sign-in failed, and keeps nothing', async () => {
     const cases = [
-      [{status: 401, response: {message: 'Error, invalid username/password', status: 401}}, 'someone', 'wrong',
-        'OpenSubtitles: Error, invalid username/password; HTTP 401'],
-      [{status: 400, response: {message: 'remember to use your username and not your email', status: 400}}, 'me@example.com', 'email',
-        'OpenSubtitles: remember to use your username and not your email; HTTP 400'],
+      [
+        {status: 401, response: {message: 'Error, invalid username/password', status: 401}},
+        'someone',
+        'wrong',
+        'OpenSubtitles: Error, invalid username/password; HTTP 401',
+      ],
+      [
+        {status: 400, response: {message: 'remember to use your username and not your email', status: 400}},
+        'me@example.com',
+        'email',
+        'OpenSubtitles: remember to use your username and not your email; HTTP 400',
+      ],
       [{status: 400, response: {}}, 'someone', 'wrong', 'HTTP 400'],
       [{status: 403, response: {}}, 'someone', 'wrong', 'HTTP 403'],
-      [{status: 429, response: {message: 'Login rate limit exceeded: 1 req/sec per IP'}}, 'someone', 'busy',
-        'OpenSubtitles: Login rate limit exceeded: 1 req/sec per IP; HTTP 429'],
+      [
+        {status: 429, response: {message: 'Login rate limit exceeded: 1 req/sec per IP'}},
+        'someone',
+        'busy',
+        'OpenSubtitles: Login rate limit exceeded: 1 req/sec per IP; HTTP 429',
+      ],
       [{status: 0, response: null}, 'someone', 'down', null],
       [{status: 503, response: null}, 'someone', 'down', 'HTTP 503'],
       [{status: 200, response: {status: 200}}, 'someone', 'down', 'HTTP 200'],
@@ -208,8 +220,18 @@ describe('the host a sign-in assigns', () => {
     expect(Account.assignedHost('vip-api.opensubtitles.com')).toBe('vip-api.opensubtitles.com');
     expect(Account.assignedHost('https://vip-api.opensubtitles.com')).toBe('vip-api.opensubtitles.com');
     expect(Account.assignedHost('https://VIP-API.opensubtitles.com/api/v1/')).toBe('vip-api.opensubtitles.com');
-    for (const hostile of ['evil.example', 'vip-api.opensubtitles.com.evil.example', 'evil.example/vip-api.opensubtitles.com',
-      'http://vip-api.opensubtitles.com', 'www.opensubtitles.com', 'vip-api.opensubtitles.com@evil.example', '', null, 7, {}]) {
+    for (const hostile of [
+      'evil.example',
+      'vip-api.opensubtitles.com.evil.example',
+      'evil.example/vip-api.opensubtitles.com',
+      'http://vip-api.opensubtitles.com',
+      'www.opensubtitles.com',
+      'vip-api.opensubtitles.com@evil.example',
+      '',
+      null,
+      7,
+      {},
+    ]) {
       expect(Account.assignedHost(hostile), String(hostile)).toBe('api.opensubtitles.com');
     }
   });
@@ -572,8 +594,12 @@ describe('the downloads left', () => {
 
   it('are unknown for any other answer', async () => {
     useStorage({[Account.ACCOUNT_KEY]: signedIn});
-    for (const result of [{status: 0, response: null}, {status: 500, response: {}}, {status: 200, response: {data: {}}},
-      {status: 200, response: {data: {allowed_downloads: 'x', remaining_downloads: 3}}}]) {
+    for (const result of [
+      {status: 0, response: null},
+      {status: 500, response: {}},
+      {status: 200, response: {data: {}}},
+      {status: 200, response: {data: {allowed_downloads: 'x', remaining_downloads: 3}}},
+    ]) {
       RequestUtils.request.mockResolvedValueOnce(result);
       expect(await Account.downloadsLeft(signedIn, '1'), JSON.stringify(result)).toBeNull();
     }

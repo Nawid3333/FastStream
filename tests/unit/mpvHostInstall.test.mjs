@@ -51,8 +51,15 @@ function stopTree(child) {
  */
 function install(args, script = path.join(root, 'native-host', 'install.ps1'), cwd = undefined) {
   return new Promise((resolve, reject) => {
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-      '-File', script, ...args],
+    execFile('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      script,
+      ...args,
+    ],
     {windowsHide: true, cwd}, (error, stdout, stderr) => {
       if (error) reject(new Error(`install.ps1 failed: ${error.message}\n${stdout}\n${stderr}`));
       else resolve(stdout + stderr);

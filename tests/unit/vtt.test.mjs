@@ -56,8 +56,17 @@ describe('convertCueToDOMTree: tag names', () => {
   // TAG_NAME is a plain object, so TAG_NAME['constructor'] was Object and the parser
   // called createElement with "function Object() { [native code] }", which throws. In the
   // player that threw out of renderSubtitles on every time update while the cue lasted.
-  const PROTOTYPE_NAMES = ['constructor', '__proto__', 'toString', 'valueOf', 'hasOwnProperty',
-    '__defineGetter__', 'isPrototypeOf', 'propertyIsEnumerable', 'toLocaleString'];
+  const PROTOTYPE_NAMES = [
+    'constructor',
+    '__proto__',
+    'toString',
+    'valueOf',
+    'hasOwnProperty',
+    '__defineGetter__',
+    'isPrototypeOf',
+    'propertyIsEnumerable',
+    'toLocaleString',
+  ];
 
   for (const name of PROTOTYPE_NAMES) {
     it(`skips a <${name}> tag as an unknown tag instead of throwing`, () => {
@@ -161,8 +170,24 @@ describe('convertCueToDOMTree: the tag regex', () => {
     fc.assert(fc.property(tag, (t) => {
       expect(shipped.exec(t)).toEqual(UPSTREAM_TAG.exec(t));
     }), {numRuns: 5000});
-    for (const t of ['<v Bob>', '<v.loud Bob Smith>', '<c.a.b.c>', '<v2 Bob>', '<b/>', '<i >', '<.a>',
-      '<a\\b>', '<a\\b c>', '<a.b\\>', '<a.b c\\>', '<a. b>', '<a.>', '<lang en-GB>', '<c', '<c.x']) {
+    for (const t of [
+      '<v Bob>',
+      '<v.loud Bob Smith>',
+      '<c.a.b.c>',
+      '<v2 Bob>',
+      '<b/>',
+      '<i >',
+      '<.a>',
+      '<a\\b>',
+      '<a\\b c>',
+      '<a.b\\>',
+      '<a.b c\\>',
+      '<a. b>',
+      '<a.>',
+      '<lang en-GB>',
+      '<c',
+      '<c.x',
+    ]) {
       expect(shipped.exec(t)).toEqual(UPSTREAM_TAG.exec(t));
     }
   });
@@ -180,8 +205,32 @@ describe('Parser: cue text', () => {
 
 describe('convertCueToDOMTree: arbitrary cue text', () => {
   it('never throws, and builds only WebVTT\'s elements with no class names', () => {
-    const pieces = ['<', '>', '</', '.', ' ', '/', 'c', 'v', 'b', 'i', 'ruby', 'rt', 'lang', 'constructor',
-      '__proto__', 'toString', 'pseudo_fullscreen', 'red', 'bg_', '&amp;', '0', ':', BACKSLASH, 'text'];
+    const pieces = [
+      '<',
+      '>',
+      '</',
+      '.',
+      ' ',
+      '/',
+      'c',
+      'v',
+      'b',
+      'i',
+      'ruby',
+      'rt',
+      'lang',
+      'constructor',
+      '__proto__',
+      'toString',
+      'pseudo_fullscreen',
+      'red',
+      'bg_',
+      '&amp;',
+      '0',
+      ':',
+      BACKSLASH,
+      'text',
+    ];
     const text = fc.oneof(
         fc.string({unit: 'binary'}),
         fc.array(fc.constantFrom(...pieces), {maxLength: 24}).map((parts) => parts.join('')),

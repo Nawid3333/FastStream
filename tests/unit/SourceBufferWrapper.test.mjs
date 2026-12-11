@@ -447,9 +447,16 @@ describe('a player destroyed with appends queued', () => {
     const audio = makeWrapper();
     const mediaSource = {readyState: 'open', duration: 10};
     const player = {
-      running: true, mediaSource, videoSourceBuffer: video.wrapper, audioSourceBuffer: audio.wrapper,
-      mediaSourceURL: null, loader: null, currentFragments: [], loopTimeout: null,
-      video: {pause: vi.fn(), removeAttribute: vi.fn(), load: vi.fn()}, emit: vi.fn(),
+      running: true,
+      mediaSource,
+      videoSourceBuffer: video.wrapper,
+      audioSourceBuffer: audio.wrapper,
+      mediaSourceURL: null,
+      loader: null,
+      currentFragments: [],
+      loopTimeout: null,
+      video: {pause: vi.fn(), removeAttribute: vi.fn(), load: vi.fn()},
+      emit: vi.fn(),
     };
     player.durationSync = new DurationSync(() => mediaSource, () => [video.wrapper, audio.wrapper]);
     // The audio's SourceBuffer updating: a new duration holds both until it ends.

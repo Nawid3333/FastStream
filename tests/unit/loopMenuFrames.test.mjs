@@ -99,11 +99,22 @@ describe('a GIF recorded in a tab that goes to the background', () => {
     const {menu, client, frames} = setup();
     const status = vi.fn();
     const gif = {abort: vi.fn(), addFrame: vi.fn(), on: vi.fn(), render: vi.fn()};
-    Object.assign(client, {player: {getVideo: () => ({loop: true, addEventListener() {}})},
-      paused: false, playbackRate: 4, pause: vi.fn(), setPlaybackRate: vi.fn(),
-      interfaceController: {setStatusMessage: status}});
-    Object.assign(menu, {gif, gifLoopRunning: true, recordingGif: true, loopWasEnabled: false, previousPlaybackRate: 1,
-      toggleLoopButton: {classList: {add() {}, remove() {}}, textContent: ''}});
+    Object.assign(client, {
+      player: {getVideo: () => ({loop: true, addEventListener() {}})},
+      paused: false,
+      playbackRate: 4,
+      pause: vi.fn(),
+      setPlaybackRate: vi.fn(),
+      interfaceController: {setStatusMessage: status},
+    });
+    Object.assign(menu, {
+      gif,
+      gifLoopRunning: true,
+      recordingGif: true,
+      loopWasEnabled: false,
+      previousPlaybackRate: 1,
+      toggleLoopButton: {classList: {add() {}, remove() {}}, textContent: ''},
+    });
     vi.stubGlobal('document', {hidden: true});
     menu.timeupdateHandler();
     expect(menu.gifLoopRunning).toBe(false);
@@ -122,15 +133,33 @@ describe('a GIF of a video whose frames cannot be read back', () => {
     // with the video playing on at 4x.
     const {menu, client, frames, runFrames} = setup();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const gif = {abort: vi.fn(), addFrame: vi.fn(() => {
-      throw new DOMException('The operation is insecure.', 'SecurityError');
-    }), on: vi.fn(), render: vi.fn()};
-    Object.assign(client, {player: {currentTime: 2.5, getVideo: () => ({loop: true, addEventListener() {}})},
-      paused: false, playbackRate: 4, pause: vi.fn(), setPlaybackRate: vi.fn(),
-      interfaceController: {setStatusMessage: vi.fn()}});
-    Object.assign(menu, {gif, gifLoopRunning: true, recordingGif: true, lastTimeRecorded: 2.3, loopWasEnabled: false,
-      previousPlaybackRate: 1, gifCanvas: {width: 1, height: 1}, gifCtx: {drawImage() {}},
-      toggleLoopButton: {classList: {add() {}, remove() {}}, textContent: ''}});
+    const gif = {
+      abort: vi.fn(),
+      addFrame: vi.fn(() => {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      }),
+      on: vi.fn(),
+      render: vi.fn(),
+    };
+    Object.assign(client, {
+      player: {currentTime: 2.5, getVideo: () => ({loop: true, addEventListener() {}})},
+      paused: false,
+      playbackRate: 4,
+      pause: vi.fn(),
+      setPlaybackRate: vi.fn(),
+      interfaceController: {setStatusMessage: vi.fn()},
+    });
+    Object.assign(menu, {
+      gif,
+      gifLoopRunning: true,
+      recordingGif: true,
+      lastTimeRecorded: 2.3,
+      loopWasEnabled: false,
+      previousPlaybackRate: 1,
+      gifCanvas: {width: 1, height: 1},
+      gifCtx: {drawImage() {}},
+      toggleLoopButton: {classList: {add() {}, remove() {}}, textContent: ''},
+    });
     menu.gifLoop();
     runFrames(3);
     expect(menu.gifLoopRunning).toBe(false);
@@ -148,10 +177,15 @@ describe('the end of a GIF', () => {
    */
   function ending(lastTimeRecorded) {
     const {menu, client} = setup();
-    const gif = {frames: [], addFrame: vi.fn((canvas, options) => gif.frames.push(options)), on: vi.fn(), abort: vi.fn(),
+    const gif = {
+      frames: [],
+      addFrame: vi.fn((canvas, options) => gif.frames.push(options)),
+      on: vi.fn(),
+      abort: vi.fn(),
       render: vi.fn(() => {
         if (!gif.frames.length) throw new Error('Width and height must be set prior to rendering');
-      })};
+      }),
+    };
     const status = vi.fn();
     client.interfaceController = {setStatusMessage: status};
     Object.assign(menu, {gif, lastTimeRecorded, gifCanvas: {width: 1, height: 1}, gifCtx: {}});
@@ -171,8 +205,13 @@ describe('the end of a GIF', () => {
     const {menu, gif} = ending(3.9);
     const video = {loop: true, addEventListener() {}, removeEventListener() {}};
     Object.assign(menu.client, {pause() {}, setPlaybackRate() {}, player: {getVideo: () => video}});
-    Object.assign(menu, {gifLoopRunning: true, loopWasEnabled: false, previousPlaybackRate: 1, timeInputs: {},
-      toggleLoopButton: {classList: {add() {}, remove() {}}}});
+    Object.assign(menu, {
+      gifLoopRunning: true,
+      loopWasEnabled: false,
+      previousPlaybackRate: 1,
+      timeInputs: {},
+      toggleLoopButton: {classList: {add() {}, remove() {}}},
+    });
     menu.endGifLoop();
     expect(menu.loopEnd).toBe(null);
     expect(gif.frames).toEqual([{delay: 100, copy: true}]);

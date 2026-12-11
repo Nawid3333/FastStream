@@ -24,8 +24,10 @@ describe('waitCause', () => {
 
   it('names a download speed below the video\'s, in Mbit/s', () => {
     // 0.5 MB/s is 4 Mbit/s; the video's 1.25 MB/s is 10.
-    expect(waitCause({maxSpeed: 0.5 * MB}, video)).toEqual({key: 'player_wait_speed_low',
-      args: [(4).toLocaleString(), (10).toLocaleString()]});
+    expect(waitCause({maxSpeed: 0.5 * MB}, video)).toEqual({
+      key: 'player_wait_speed_low',
+      args: [(4).toLocaleString(), (10).toLocaleString()],
+    });
     expect(waitCause({maxSpeed: 2 * MB}, video)).toBeNull();
     // The video's rate not known yet: no claim.
     expect(waitCause({maxSpeed: 0.5 * MB}, {...video, rate: 0})).toBeNull();
@@ -52,8 +54,12 @@ describe('WaitNotice', () => {
   /** A client that stalls while playing, with these options. */
   const stalled = (options) => {
     const client = {
-      options, source: {}, state: {buffering: true, playing: true, bufferAhead: 0},
-      videoRate: () => 1.25 * MB, isLive: () => false, downloadManager: {paused: false, getSpeed: () => 0},
+      options,
+      source: {},
+      state: {buffering: true, playing: true, bufferAhead: 0},
+      videoRate: () => 1.25 * MB,
+      isLive: () => false,
+      downloadManager: {paused: false, getSpeed: () => 0},
       interfaceController: {setStatusMessage: vi.fn()},
     };
     return {client, notice: new WaitNotice(/** @type {any} */ (client))};

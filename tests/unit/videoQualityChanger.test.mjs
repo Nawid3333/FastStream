@@ -53,8 +53,17 @@ const HW = {supported: true, smooth: true, powerEfficient: true};
 const SW = {supported: true, smooth: true, powerEfficient: false};
 
 const level = (id, fields) => ({
-  id, width: 1920, height: 1080, bitrate: 5e6, mimeType: '', language: '',
-  videoCodec: 'avc1.640028', audioCodec: null, frameRate: 0, videoRange: 'SDR', decoding: null,
+  id,
+  width: 1920,
+  height: 1080,
+  bitrate: 5e6,
+  mimeType: '',
+  language: '',
+  videoCodec: 'avc1.640028',
+  audioCodec: null,
+  frameRate: 0,
+  videoRange: 'SDR',
+  decoding: null,
   ...fields,
 });
 

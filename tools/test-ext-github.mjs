@@ -10,8 +10,14 @@ export const GithubSmokeSpecs = [
 ];
 
 // One command line: pnpm.cmd needs the shell, and Node deprecates (DEP0190) separate arguments with one.
-const command = ['pnpm', 'exec', 'wdio', 'run', 'tests/e2e/wdio.extension.conf.mjs',
-  ...GithubSmokeSpecs.flatMap((spec) => ['--spec', spec])];
+const command = [
+  'pnpm',
+  'exec',
+  'wdio',
+  'run',
+  'tests/e2e/wdio.extension.conf.mjs',
+  ...GithubSmokeSpecs.flatMap((spec) => ['--spec', spec]),
+];
 if (command.some((part) => !/^[\w./:-]+$/.test(part))) throw new Error(`not a plain argument: ${command.join(' ')}`);
 const result = spawnSync(command.join(' '), {
   stdio: 'inherit',

@@ -1,8 +1,17 @@
 // @ts-check
 import {DefaultKeybinds} from '../options/defaults/DefaultKeybinds.mjs';
 import {
-  FIXED_SEEKS, SEEK_PERCENTS, SILENT_MAX_PLAYBACK_RATE, SPEED_PRESETS, actionsForKey, applySpeedPreset, describePlaybackRate,
-  isTextEntryTarget, seekPercentAction, seekPercentTarget, speedPresetAction,
+  FIXED_SEEKS,
+  SEEK_PERCENTS,
+  SILENT_MAX_PLAYBACK_RATE,
+  SPEED_PRESETS,
+  actionsForKey,
+  applySpeedPreset,
+  describePlaybackRate,
+  isTextEntryTarget,
+  seekPercentAction,
+  seekPercentTarget,
+  speedPresetAction,
 } from '../options/KeybindUtils.mjs';
 import {EventEmitter} from '../modules/eventemitter.mjs';
 import {Localize} from '../modules/Localize.mjs';

@@ -391,12 +391,16 @@ describe('planFloors', () => {
   it('names a prerelease it cannot check instead of calling the alert stale', () => {
     const plan = planFloors([mkAlert(90, 'left-pad', '< 1.3.2', '1.3.2')], versions({'left-pad': ['1.3.0-rc.1']}), WORKSPACE, TODAY);
     expect(plan.floors).toEqual([]);
-    expect(plan.declined).toEqual([{alert: 90,
-      reason: 'no plain release in the lockfile is in \'< 1.3.2\'; not checked: 1.3.0-rc.1 (no plain release)'}]);
+    expect(plan.declined).toEqual([{
+      alert: 90,
+      reason: 'no plain release in the lockfile is in \'< 1.3.2\'; not checked: 1.3.0-rc.1 (no plain release)',
+    }]);
     // A plain release beside it, outside the range: the same words, which say nothing false.
     const both = planFloors([mkAlert(91, 'left-pad', '< 1.3.2', '1.3.2')], versions({'left-pad': ['1.4.0', '1.3.0-rc.1']}), WORKSPACE, TODAY);
-    expect(both.declined).toEqual([{alert: 91,
-      reason: 'no plain release in the lockfile is in \'< 1.3.2\'; not checked: 1.3.0-rc.1 (no plain release)'}]);
+    expect(both.declined).toEqual([{
+      alert: 91,
+      reason: 'no plain release in the lockfile is in \'< 1.3.2\'; not checked: 1.3.0-rc.1 (no plain release)',
+    }]);
   });
 
   it('declines when the existing override is an npm alias value', () => {
@@ -592,7 +596,8 @@ describe('verifyLock', () => {
   it('fails closed on a prerelease of an alerted package: the range says nothing about it', () => {
     const tree = versions({x: ['1.2.3-beta.1']});
     expect(verifyLock([mkAlert(96, 'x', '< 1.2.3', '1.2.3')], tree, tree, [])).toEqual([
-      'alert #96: x@1.2.3-beta.1 is not a plain release, and cannot be checked against \'< 1.2.3\'']);
+      'alert #96: x@1.2.3-beta.1 is not a plain release, and cannot be checked against \'< 1.2.3\'',
+    ]);
   });
 
   // each fails without its fix
@@ -607,8 +612,10 @@ describe('verifyLock', () => {
   it('flags drift in a major of a floored package that no floor covers', () => {
     const old = versions({undici: ['6.28.1', '7.29.0', '8.11.2']});
     const neu = versions({undici: ['7.30.1', '8.12.2', '9.0.0']});
-    const floors = [{name: 'undici', selector: 'undici@7', floor: '^7.30.1', alerts: [], action: 'none'},
-      {name: 'undici', selector: 'undici@8', floor: '^8.12.2', alerts: [], action: 'none'}];
+    const floors = [
+      {name: 'undici', selector: 'undici@7', floor: '^7.30.1', alerts: [], action: 'none'},
+      {name: 'undici', selector: 'undici@8', floor: '^8.12.2', alerts: [], action: 'none'},
+    ];
     expect(verifyLock([], old, neu, floors)).toEqual(['the lockfile changed more than the floors: undici 6.28.1 -> 9.0.0']);
   });
 
@@ -638,11 +645,33 @@ describe('verifyLock', () => {
 
 describe('the workflow steps: planBundle, verifyBundle, unfloored', () => {
   // An alert as security-alerts.yml's fetch_alerts flattens it.
-  const flat = (number, name, range, patched) => ({number, created_at: '2026-10-20T00:00:00Z', package: name,
-    manifest: 'pnpm-lock.yaml', severity: 'high', summary: `summary ${number}`, range, patched});
+  const flat = (number, name, range, patched) => ({
+    number,
+    created_at: '2026-10-20T00:00:00Z',
+    package: name,
+    manifest: 'pnpm-lock.yaml',
+    severity: 'high',
+    summary: `summary ${number}`,
+    range,
+    patched,
+  });
   const lock = (undici7, other = 'left-pad@1.3.0') => [
-    'lockfileVersion: \'9.0\'', '', 'packages:', '', `  undici@${undici7}:`, '    resolution: {integrity: sha512-A}', '',
-    `  ${other}:`, '    resolution: {integrity: sha512-B}', '', 'snapshots:', '', `  undici@${undici7}: {}`, '', `  ${other}: {}`, '',
+    'lockfileVersion: \'9.0\'',
+    '',
+    'packages:',
+    '',
+    `  undici@${undici7}:`,
+    '    resolution: {integrity: sha512-A}',
+    '',
+    `  ${other}:`,
+    '    resolution: {integrity: sha512-B}',
+    '',
+    'snapshots:',
+    '',
+    `  undici@${undici7}: {}`,
+    '',
+    `  ${other}: {}`,
+    '',
   ].join('\n');
   const ws = 'overrides:\n  undici: ^7.29.0\nallowBuilds:\n  esbuild: true\n';
 
@@ -668,8 +697,13 @@ describe('the workflow steps: planBundle, verifyBundle, unfloored', () => {
   });
 
   it('plans nothing to write when no floor is taken', () => {
-    const {routing, workspace} = planBundle({alerts: [flat(80, 'left-pad', '< 2.0.0', null)], lockText: lock('7.29.1'),
-      workspaceText: ws, today: TODAY, baseSha: 'abc'});
+    const {routing, workspace} = planBundle({
+      alerts: [flat(80, 'left-pad', '< 2.0.0', null)],
+      lockText: lock('7.29.1'),
+      workspaceText: ws,
+      today: TODAY,
+      baseSha: 'abc',
+    });
     expect(routing.handled).toEqual([]);
     expect(workspace).toBeNull();
   });

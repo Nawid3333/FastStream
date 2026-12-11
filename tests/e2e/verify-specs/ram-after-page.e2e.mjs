@@ -44,8 +44,12 @@ async function reading(label) {
   const mb = (bytes) => Math.round(bytes / 1e6);
   const total = processes.reduce((sum, p) => sum + p.memory, 0);
   const parent = processes.find((p) => p.type === 'parent').memory;
-  readings.push({label, totalMB: mb(total), parentMB: mb(parent),
-    processes: processes.map((p) => ({type: p.type, origin: p.origin, mb: mb(p.memory)}))});
+  readings.push({
+    label,
+    totalMB: mb(total),
+    parentMB: mb(parent),
+    processes: processes.map((p) => ({type: p.type, origin: p.origin, mb: mb(p.memory)})),
+  });
   const big = processes.filter((p) => p.memory > 50e6 && p.type !== 'parent')
       .map((p) => `${p.type}${p.origin ? `(${p.origin})` : ''}=${mb(p.memory)}`);
   console.log(`      [${label}] total=${mb(total)} MB  parent=${mb(parent)}  ${big.join('  ')}`);
@@ -147,9 +151,17 @@ describe(`verify: Firefox's RAM after a page with FastStream ${MODE === 'reload'
           setTimeout(() => done(true), 500);
         });
       });
-    }, {autoEnableURLs: [ORIGIN + '/'], ramBudget: Math.max(1.5e9, TARGET * 1.3), bufferToDisk: true,
-      downloadAll: true, maxVideoSize: -1, bufferAhead: 7200, storeProgress: false, bufferKeep: KEEP_S,
-      storageVersion: 1});
+    }, {
+      autoEnableURLs: [ORIGIN + '/'],
+      ramBudget: Math.max(1.5e9, TARGET * 1.3),
+      bufferToDisk: true,
+      downloadAll: true,
+      maxVideoSize: -1,
+      bufferAhead: 7200,
+      storeProgress: false,
+      bufferKeep: KEEP_S,
+      storageVersion: 1,
+    });
     const handles = await browser.getWindowHandles();
     const opener = handles[0];
     await browser.switchToWindow(opener);

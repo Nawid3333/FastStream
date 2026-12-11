@@ -182,8 +182,16 @@ export class BufferStash {
     const ms = Math.min(keepMs, ramOnly || !this.disk ? BufferKeepMs : BufferKeepMaxMs);
     const now = Date.now();
     /** @type {Kept} */
-    const kept = {handOff, until: now + ms, since: now, bytes: sizeOf(handOff.entries), onDisk: false, near,
-      timer: this.timerFor(key, ms), busy: Promise.resolve()};
+    const kept = {
+      handOff,
+      until: now + ms,
+      since: now,
+      bytes: sizeOf(handOff.entries),
+      onDisk: false,
+      near,
+      timer: this.timerFor(key, ms),
+      busy: Promise.resolve(),
+    };
     this.kept.set(key, kept);
     if (this.disk && ms > BufferKeepMs) {
       this.keepOnDisk(key, kept).catch((e) => {
@@ -428,9 +436,15 @@ export class BufferStash {
       handOff.session = created;
     }
     const session = handOff.session;
-    const record = () => busy(() => disk.writeRecord(session, {browser, key, until: kept.until, since: kept.since,
-      url: handOff.url, near: kept.near,
-      entries: handOff.entries.filter((entry) => typeof entry.file === 'string').map(({blob, ...entry}) => entry)}));
+    const record = () => busy(() => disk.writeRecord(session, {
+      browser,
+      key,
+      until: kept.until,
+      since: kept.since,
+      url: handOff.url,
+      near: kept.near,
+      entries: handOff.entries.filter((entry) => typeof entry.file === 'string').map(({blob, ...entry}) => entry),
+    }));
     await record();
     let count = 0;
     let unrecorded = 0;
@@ -480,10 +494,16 @@ export class BufferStash {
         this.drop(session);
         continue;
       }
-      this.kept.set(record.key, {handOff: {url: record.url, session, entries: record.entries}, until: record.until,
-        since, bytes: sizeOf(record.entries), onDisk: true, near: typeof record.near === 'string' ? record.near : null,
+      this.kept.set(record.key, {
+        handOff: {url: record.url, session, entries: record.entries},
+        until: record.until,
+        since,
+        bytes: sizeOf(record.entries),
+        onDisk: true,
+        near: typeof record.near === 'string' ? record.near : null,
         timer: this.timerFor(record.key, record.until - now),
-        busy: Promise.resolve()});
+        busy: Promise.resolve(),
+      });
     }
     this.schedule();
   }

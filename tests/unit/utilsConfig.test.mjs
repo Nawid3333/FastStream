@@ -12,15 +12,21 @@ afterEach(() => {
 
 describe('Utils.getConfig and setConfig', () => {
   it('answers unset when the storage read failed, instead of never', async () => {
-    vi.stubGlobal('chrome', {extension: {}, runtime: {lastError: {message: 'storage gone'}},
-      storage: {local: {get: (key, callback) => callback(undefined)}}});
+    vi.stubGlobal('chrome', {
+      extension: {},
+      runtime: {lastError: {message: 'storage gone'}},
+      storage: {local: {get: (key, callback) => callback(undefined)}},
+    });
     await expect(Utils.getConfig('volumeState')).resolves.toBeUndefined();
   });
 
   it('says so when a save failed, and still resolves', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.stubGlobal('chrome', {extension: {}, runtime: {lastError: {message: 'QUOTA_BYTES quota exceeded'}},
-      storage: {local: {set: (items, callback) => callback()}}});
+    vi.stubGlobal('chrome', {
+      extension: {},
+      runtime: {lastError: {message: 'QUOTA_BYTES quota exceeded'}},
+      storage: {local: {set: (items, callback) => callback()}},
+    });
     await expect(Utils.setConfig('volumeState', '{}')).resolves.toBeUndefined();
     expect(error).toHaveBeenCalledWith('Saving volumeState failed', {message: 'QUOTA_BYTES quota exceeded'});
   });

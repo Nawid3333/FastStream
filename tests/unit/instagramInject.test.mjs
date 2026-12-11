@@ -89,10 +89,13 @@ describe('instagram_inject.js', () => {
   it('parses no response that cannot hold a manifest', () => {
     // Every text response of Instagram's was parsed, for a key few of them hold.
     let parsed = 0;
-    const page = load(undefined, {parse: (text) => {
-      parsed++;
-      return JSON.parse(text);
-    }, stringify: JSON.stringify});
+    const page = load(undefined, {
+      parse: (text) => {
+        parsed++;
+        return JSON.parse(text);
+      },
+      stringify: JSON.stringify,
+    });
     page.respond(JSON.stringify({data: {user: {name: 'x', posts: [1, 2, 3]}}}));
     page.respond('<html>not json</html>');
     expect(parsed).toBe(0);
@@ -213,8 +216,16 @@ describe('instagram_inject.js, responses loaded with fetch', () => {
       return response;
     });
     // A stream may never end: its copy was read, and held, for as long as the page lived.
-    for (const type of ['video/mp4', 'image/jpeg', 'application/octet-stream', '', 'text/event-stream',
-      'application/x-ndjson', 'application/json-seq', 'application/stream+json']) {
+    for (const type of [
+      'video/mp4',
+      'image/jpeg',
+      'application/octet-stream',
+      '',
+      'text/event-stream',
+      'application/x-ndjson',
+      'application/json-seq',
+      'application/stream+json',
+    ]) {
       await page.window.fetch(type);
     }
     await settle();

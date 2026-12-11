@@ -64,8 +64,15 @@ export function renderReport(run) {
   for (const [scenario, {A, B}] of Object.entries(run.results)) {
     for (const [measure, how] of Object.entries(MEASURES)) {
       if (!A[measure] && !B[measure]) continue;
-      rows.push({scenario, measure: how.label, unit: how.unit,
-        result: compare(A[measure] || [], B[measure] || [], {floor: how.floor, lowerIsBetter: how.lowerIsBetter ?? true})});
+      rows.push({
+        scenario,
+        measure: how.label,
+        unit: how.unit,
+        result: compare(A[measure] || [], B[measure] || [], {
+          floor: how.floor,
+          lowerIsBetter: how.lowerIsBetter ?? true,
+        }),
+      });
     }
   }
   const {rateMbit, ttfbMs, jitterMs = 0, jitterFactor = 1, connMbit = 0, dropPct = 0, hangPct = 0, http2 = false} = run.line;

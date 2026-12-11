@@ -3,9 +3,23 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {MaxLogBytes, PrivateSubtitleDirPrefix, SubtitleDirPrefix, debugFromEnvironment, debugLog, ipcPipeFor, launchDirect,
-  loadInto, loggedMessage, mpvIpcRequest, mpvNotFoundError, perFileOptions, removeOldSubtitleDirs, subtitlesOf,
-  writeSubtitleFiles} from '../../native-host/faststream-mpv-host.mjs';
+import {
+  MaxLogBytes,
+  PrivateSubtitleDirPrefix,
+  SubtitleDirPrefix,
+  debugFromEnvironment,
+  debugLog,
+  ipcPipeFor,
+  launchDirect,
+  loadInto,
+  loggedMessage,
+  mpvIpcRequest,
+  mpvNotFoundError,
+  perFileOptions,
+  removeOldSubtitleDirs,
+  subtitlesOf,
+  writeSubtitleFiles,
+} from '../../native-host/faststream-mpv-host.mjs';
 
 // loadInto decides from mpvIpcRequest's replies whether loading into a running mpv worked; injected
 // (no pipes on Linux CI).
@@ -439,8 +453,11 @@ describe('the debug log', () => {
   });
 
   it('records subtitles as their number and size', () => {
-    const logged = loggedMessage({type: 'open', url: 'https://cdn.test/v.m3u8',
-      subtitles: [{label: 'English', srt: 'x'.repeat(1000)}, {label: 'German', srt: 'yy'}]});
+    const logged = loggedMessage({
+      type: 'open',
+      url: 'https://cdn.test/v.m3u8',
+      subtitles: [{label: 'English', srt: 'x'.repeat(1000)}, {label: 'German', srt: 'yy'}],
+    });
     expect(logged.subtitles).toEqual({count: 2, chars: 1002});
     expect(logged.url).toBe('https://cdn.test/v.m3u8');
     expect(JSON.stringify(logged)).not.toContain('xxx');

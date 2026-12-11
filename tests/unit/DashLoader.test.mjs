@@ -110,8 +110,14 @@ describe('DashLoader and DashFragment, one segment through both paths', () => {
       method: 'GET',
       headers: {},
       customData: {
-        request: {type: 'MediaSegment', index: 7, startTime: 14, responseType: 'arraybuffer',
-          url, representation: {id: 'v1', adaptation: {type: 'video'}}},
+        request: {
+          type: 'MediaSegment',
+          index: 7,
+          startTime: 14,
+          responseType: 'arraybuffer',
+          url,
+          representation: {id: 'v1', adaptation: {type: 'video'}},
+        },
         ...ends(),
       },
     };
@@ -180,8 +186,14 @@ describe('DashLoader, a segment that keeps failing', () => {
       method: 'GET',
       headers: {},
       customData: {
-        request: {type: 'MediaSegment', index: 7, startTime: 14, responseType: 'arraybuffer',
-          url: 'http://127.0.0.1/seg7.m4s', representation: {id: 'v1', adaptation: {type: 'video'}}},
+        request: {
+          type: 'MediaSegment',
+          index: 7,
+          startTime: 14,
+          responseType: 'arraybuffer',
+          url: 'http://127.0.0.1/seg7.m4s',
+          representation: {id: 'v1', adaptation: {type: 'video'}},
+        },
         ...ends(),
       },
     };
@@ -266,15 +278,24 @@ describe('DashLoader, how a request ends for dash.js', () => {
   function segment() {
     const requestFragment = vi.fn(() => ({abort() {}}));
     const player = {
-      source: {headers: {}}, emit: vi.fn(),
+      source: {headers: {}},
+      emit: vi.fn(),
       client: {getFragment: () => ({request: {url: 'http://127.0.0.1/seg7.m4s'}}), getFragments: () => []},
       fragmentRequester: {requestFragment},
     };
     const request = {
-      url: 'http://127.0.0.1/seg7.m4s', method: 'GET', headers: {},
+      url: 'http://127.0.0.1/seg7.m4s',
+      method: 'GET',
+      headers: {},
       customData: {
-        request: {type: 'MediaSegment', index: 7, startTime: 14, responseType: 'arraybuffer',
-          url: 'http://127.0.0.1/seg7.m4s', representation: {id: 'v1', adaptation: {type: 'video'}}},
+        request: {
+          type: 'MediaSegment',
+          index: 7,
+          startTime: 14,
+          responseType: 'arraybuffer',
+          url: 'http://127.0.0.1/seg7.m4s',
+          representation: {id: 'v1', adaptation: {type: 'video'}},
+        },
         ...ends(),
       },
     };
@@ -373,8 +394,15 @@ describe('DashLoader, a manifest of several periods', () => {
       method: 'GET',
       headers: {},
       customData: {
-        request: {type: 'MediaSegment', index: 0, startTime: 600, responseType: 'arraybuffer',
-          url, range, representation: {id: '1', adaptation: {type: 'video'}}},
+        request: {
+          type: 'MediaSegment',
+          index: 0,
+          startTime: 600,
+          responseType: 'arraybuffer',
+          url,
+          range,
+          representation: {id: '1', adaptation: {type: 'video'}},
+        },
         ...ends(),
       },
     };

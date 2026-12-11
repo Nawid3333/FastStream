@@ -86,8 +86,14 @@ describe('A player inside wrappers without a box', function() {
       placed = await browser.execute((selector) => {
         const player = document.querySelector(selector);
         const box = player.getBoundingClientRect();
-        return {x: box.x, y: box.y, width: box.width, height: box.height, shown: getComputedStyle(player).display !== 'none',
-          below: Math.round(document.getElementById('below').getBoundingClientRect().top)};
+        return {
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
+          shown: getComputedStyle(player).display !== 'none',
+          below: Math.round(document.getElementById('below').getBoundingClientRect().top),
+        };
       }, PLAYER);
       return placed.shown && placed.width === 640 && placed.height === 360;
     }, {timeout: 10000, interval: 250}).catch(() => {});

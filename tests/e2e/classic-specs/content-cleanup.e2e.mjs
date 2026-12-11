@@ -524,8 +524,11 @@ function noteRepeatedRound(rounds, passed) {
     const logs = path.join(root, 'logs');
     fs.mkdirSync(logs, {recursive: true});
     fs.appendFileSync(path.join(logs, 'retried.jsonl'), JSON.stringify({
-      suite: `classic-${BUILD}-bfcache`, spec: 'tests/e2e/classic-specs/content-cleanup.e2e.mjs',
-      attempts: rounds, passed, os: process.platform,
+      suite: `classic-${BUILD}-bfcache`,
+      spec: 'tests/e2e/classic-specs/content-cleanup.e2e.mjs',
+      attempts: rounds,
+      passed,
+      os: process.platform,
     }) + '\n');
   } catch (e) {
     console.warn(`could not record the repeated round: ${e.message}`);
@@ -566,11 +569,14 @@ async function waitForHardReplace() {
         (el.dataset?.test ? `[data-test=${el.dataset.test}]` : '') : null;
       const iframe = window.playerIframe();
       return {
-        linked: window.__playerAnnounced === true, wrapInPage: document.contains(window.wrap), wrap: box(window.wrap),
+        linked: window.__playerAnnounced === true,
+        wrapInPage: document.contains(window.wrap),
+        wrap: box(window.wrap),
         // What hideSoft hid: width and height 0 in its style.
         softHidden: Array.from(document.querySelectorAll('[style]'))
             .filter((el) => el.style.width === '0px' && el.style.height === '0px').map(name),
-        iframe: box(iframe), iframeParent: name(iframe?.parentElement),
+        iframe: box(iframe),
+        iframeParent: name(iframe?.parentElement),
       };
     });
     throw new Error(`the soft replace never turned hard: ${JSON.stringify(state)}`);
@@ -1159,7 +1165,9 @@ describe('content.js around an in-page player', function() {
     await browser.performActions([
       {type: 'key', id: 'keyboard', actions: [
         {type: 'keyDown', value: '\uE009'},
-        {type: 'pause', duration: 0}, {type: 'pause', duration: 0}, {type: 'pause', duration: 0},
+        {type: 'pause', duration: 0},
+        {type: 'pause', duration: 0},
+        {type: 'pause', duration: 0},
         {type: 'keyUp', value: '\uE009'},
       ]},
       {type: 'pointer', id: 'mouse', parameters: {pointerType: 'mouse'}, actions: [

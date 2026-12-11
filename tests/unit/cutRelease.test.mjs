@@ -29,8 +29,12 @@ function repo() {
   const work = path.join(dir, 'work');
   git(dir, 'init', '-q', '--bare', origin);
   git(dir, 'init', '-q', '-b', 'main', work);
-  for (const [key, value] of [['user.name', 't'], ['user.email', 't@example.com'],
-    ['commit.gpgsign', 'false'], ['tag.gpgsign', 'false']]) {
+  for (const [key, value] of [
+    ['user.name', 't'],
+    ['user.email', 't@example.com'],
+    ['commit.gpgsign', 'false'],
+    ['tag.gpgsign', 'false'],
+  ]) {
     git(work, 'config', key, value);
   }
   fs.mkdirSync(path.join(work, 'chrome'));

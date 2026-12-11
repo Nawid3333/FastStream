@@ -48,8 +48,20 @@ function gapFixture() {
   if (!fs.existsSync(fragmented)) {
     fs.mkdirSync(dir, {recursive: true});
     const partial = fragmented + '.part.mp4';
-    const {status, error, stderr} = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', MP4_FIXTURE, '-c', 'copy',
-      '-movflags', 'frag_keyframe+empty_moov+default_base_moof+skip_trailer', partial], {encoding: 'utf8'});
+    const {status, error, stderr} = spawnSync('ffmpeg', [
+      '-y',
+      '-v',
+      'error',
+      '-i',
+      MP4_FIXTURE,
+      '-c',
+      'copy',
+      '-movflags',
+      'frag_keyframe+empty_moov+default_base_moof+skip_trailer',
+      partial,
+    ], {
+      encoding: 'utf8',
+    });
     if (status !== 0) {
       throw new Error(`could not write the fragmented file with ffmpeg${error ? ` (${error.message})` : ''}. ` +
         `CI installs ffmpeg; locally it must be on PATH.\n${stderr || ''}`);
@@ -88,7 +100,9 @@ async function playerState() {
     if (video.paused) video.play().catch(() => {});
     const buffered = video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0;
     return {
-      currentTime: video.currentTime, duration: video.duration, buffered,
+      currentTime: video.currentTime,
+      duration: video.duration,
+      buffered,
       mediaSource: client.player?.mediaSource?.readyState || null,
       failed: !!client.interfaceController?.failed,
     };
@@ -126,8 +140,12 @@ describe('A fragmented MP4 whose first range ends between two fragments', functi
       }
       const {start, end} = range || {start: 0, end: bytes.length - 1};
       const answer = () => {
-        res.writeHead(206, {...cors, 'Content-Type': 'video/mp4',
-          'Content-Range': `bytes ${start}-${end}/${bytes.length}`, 'Content-Length': end - start + 1});
+        res.writeHead(206, {
+          ...cors,
+          'Content-Type': 'video/mp4',
+          'Content-Range': `bytes ${start}-${end}/${bytes.length}`,
+          'Content-Length': end - start + 1,
+        });
         res.end(bytes.subarray(start, end + 1));
       };
       if (start >= RANGE && !released) {

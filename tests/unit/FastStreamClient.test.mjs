@@ -23,15 +23,20 @@ vi.mock('../../chrome/player/utils/EnvUtils.mjs', () => ({
 vi.mock('../../chrome/player/modules/Localize.mjs', () => ({Localize: {getMessage: (key) => key, getLanguageMatchLevel: () => 0}}));
 vi.mock('../../chrome/player/modules/SecureMemory.mjs', () => ({SecureMemory: class {}}));
 vi.mock('../../chrome/player/utils/VideoTransformUtils.mjs', () => ({VideoTransformUtils: {
-  getTransformString: () => '', getAspectRatioStyles: () => ({objectFit: '', aspectRatio: ''}),
+  getTransformString: () => '',
+  getAspectRatioStyles: () => ({objectFit: '', aspectRatio: ''}),
 }}));
 vi.mock('../../chrome/player/utils/Utils.mjs', () => ({Utils: {mergeOptions: (a) => a}}));
 vi.mock('../../chrome/player/modules/analyzer/AudioAnalyzer.mjs', () => ({AudioAnalyzer: class {
   setMainPaused() {}
 }}));
 vi.mock('../../chrome/player/modules/analyzer/PreviewFrameExtractor.mjs', () => ({PreviewFrameExtractor: class {}}));
-vi.mock('../../chrome/player/ui/StatusManager.mjs', () => ({StatusTypes: {INFO: 'info', REQINTERACTION: 'reqinteraction', QUALITY: 'quality',
-  RESUMED: 'resumed'}}));
+vi.mock('../../chrome/player/ui/StatusManager.mjs', () => ({StatusTypes: {
+  INFO: 'info',
+  REQINTERACTION: 'reqinteraction',
+  QUALITY: 'quality',
+  RESUMED: 'resumed',
+}}));
 vi.mock('../../chrome/player/utils/InterfaceUtils.mjs', () => ({InterfaceUtils: {}}));
 vi.mock('../../chrome/player/ui/audio/VirtualAudioNode.mjs', () => ({VirtualAudioNode: class {}}));
 vi.mock('../../chrome/player/players/SyncedAudioPlayer.mjs', () => ({
@@ -132,7 +137,12 @@ class FakePlayer extends EventEmitter {
  */
 function makeSource(url, extra = {}) {
   return {
-    url, identifier: url, mode: 'hls', headers: {}, ...extra, destroy() {},
+    url,
+    identifier: url,
+    mode: 'hls',
+    headers: {},
+    ...extra,
+    destroy() {},
     // as VideoSource.copy(): a copy whose URL was changed is copied with that URL
     copy() {
       return {...this};
@@ -167,15 +177,33 @@ function makeClient(options = {}) {
   Object.assign(client, new EventEmitter());
   Object.assign(client, {
     options: {
-      autoPlay: false, autoplayNext: false, storeProgress: false, disableLoadProgress: false,
-      previewEnabled: false, videoDelay: 0, freeUnusedChannels: true, downloadAll: false,
-      bufferAhead: 300, bufferBehind: 20, maxVideoSize: -1,
+      autoPlay: false,
+      autoplayNext: false,
+      storeProgress: false,
+      disableLoadProgress: false,
+      previewEnabled: false,
+      videoDelay: 0,
+      freeUnusedChannels: true,
+      downloadAll: false,
+      bufferAhead: 300,
+      bufferBehind: 20,
+      maxVideoSize: -1,
       ...options,
     },
     state: {
-      playing: false, buffering: false, currentTime: 0, volume: 1, playbackRate: 1,
-      autoPlayTriggered: false, hasNextVideo: false, hasPrevVideo: false,
-      bufferAhead: 300, bufferBehind: 20, fullscreen: false, windowedFullscreen: false, miniplayer: false,
+      playing: false,
+      buffering: false,
+      currentTime: 0,
+      volume: 1,
+      playbackRate: 1,
+      autoPlayTriggered: false,
+      hasNextVideo: false,
+      hasPrevVideo: false,
+      bufferAhead: 300,
+      bufferBehind: 20,
+      fullscreen: false,
+      windowedFullscreen: false,
+      miniplayer: false,
     },
     fragmentsStore: {},
     pastSeeks: [],
@@ -1303,8 +1331,11 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
       expect(said(client)).toEqual(['player_buffer_disk_warning']);
       // What the video may fill: the RAM share and 60 % of the quota, not the whole quota (a 7 GB video was said to be
       // larger than 10 GiB).
-      expect(message).toHaveBeenCalledWith('player_buffer_disk_warning', [StringUtils.formatSize(13.5 * GB),
-        StringUtils.formatSize(2 * GB * LOW + 0.6 * 10 * 1024 ** 3), StringUtils.formatDuration(client.state.bufferAhead)]);
+      expect(message).toHaveBeenCalledWith('player_buffer_disk_warning', [
+        StringUtils.formatSize(13.5 * GB),
+        StringUtils.formatSize(2 * GB * LOW + 0.6 * 10 * 1024 ** 3),
+        StringUtils.formatDuration(client.state.bufferAhead),
+      ]);
     });
 
     it('names the maximum size when the setting holds it back, as an info that stays 12 s', () => {
@@ -1313,8 +1344,11 @@ describe('FastStreamClient, the RAM budget with nothing on disk', () => {
       const client = movie({maxVideoSize: 5 * GB}, 900 * GB);
       expect(client.scheduler.hasDownloadSpace).toBe(false);
       expect(client.state.bufferAhead).toBe(Math.floor(5 * GB * 8 / 1e7 / 1.1) - 20);
-      expect(message).toHaveBeenCalledWith('player_buffer_size_warning', [StringUtils.formatSize(13.5 * GB),
-        StringUtils.formatSize(5 * GB), StringUtils.formatDuration(client.state.bufferAhead)]);
+      expect(message).toHaveBeenCalledWith('player_buffer_size_warning', [
+        StringUtils.formatSize(13.5 * GB),
+        StringUtils.formatSize(5 * GB),
+        StringUtils.formatDuration(client.state.bufferAhead),
+      ]);
       expect(client.interfaceController.setStatusMessage)
           .toHaveBeenCalledWith(expect.anything(), 'player_buffer_size_warning', 'info', 12000);
     });
@@ -1494,8 +1528,13 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
     client.needsUserInteraction = () => false;
     client.videoAnalyzer = {isRunning: () => false};
     client.interfaceController.saveManager = {makingDownload: false};
-    client.downloadManager = {yielding: false, holdTest: vi.fn(), getSpeed: () => speed,
-      canGetFile: () => true, activeCount: () => 0};
+    client.downloadManager = {
+      yielding: false,
+      holdTest: vi.fn(),
+      getSpeed: () => speed,
+      canGetFile: () => true,
+      activeCount: () => 0,
+    };
     client.player = {getVideo: () => null, downloadFragment: vi.fn(() => Promise.resolve())};
     client.scheduler.predownloadFragments();
     waiting = [];
@@ -1521,8 +1560,14 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
       client.needsUserInteraction = () => false;
       client.interfaceController.saveManager = {makingDownload: false};
       let running = 0;
-      client.downloadManager = {yielding: false, holdTest: vi.fn(), getSpeed: () => 0,
-        canGetFile: () => true, activeCount: () => running, urgentParallel: () => urgentParallel};
+      client.downloadManager = {
+        yielding: false,
+        holdTest: vi.fn(),
+        getSpeed: () => 0,
+        canGetFile: () => true,
+        activeCount: () => running,
+        urgentParallel: () => urgentParallel,
+      };
       client.player = {duration: 1400, getVideo: () => null, downloadFragment: vi.fn(() => {
         running++;
         return Promise.resolve();
@@ -1550,25 +1595,48 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
      *   cancelled: gets those cancelIfCheap was asked for.
      * @return {string[]} The fragments it started, as track:start.
      */
-    const startedAt = ({sharesLine, video = SEEKING, asked = false, live = false, untimed = false, from = 10,
-      testing = false, held = [], running = [], stored = [], cancelled = []}) => {
+    const startedAt = ({
+      sharesLine,
+      video = SEEKING,
+      asked = false,
+      live = false,
+      untimed = false,
+      from = 10,
+      testing = false,
+      held = [],
+      running = [],
+      stored = [],
+      cancelled = [],
+    }) => {
       vi.stubGlobal('navigator', {onLine: true});
       const client = makeClient({maxSpeed: -1});
-      const make = (track, start) => ({track, start: untimed ? -1 : start, end: untimed ? -1 : start + 2,
-        canFree: () => true, getContext: () => ({})});
+      const make = (track, start) => ({
+        track,
+        start: untimed ? -1 : start,
+        end: untimed ? -1 : start + 2,
+        canFree: () => true,
+        getContext: () => ({}),
+      });
       const waiting = [];
       for (let start = from; start < 16; start += 2) waiting.push(make('video', start), make('audio', start));
       const downloading = running.map((name) => {
         // saved: a save holds it (canFree false).
         const [track, start, saved] = name.split(':');
-        return {...make(track, Number(start)), status: DownloadStatus.DOWNLOAD_INITIATED, getContext: () => ({name}),
-          canFree: () => !saved};
+        return {
+          ...make(track, Number(start)),
+          status: DownloadStatus.DOWNLOAD_INITIATED,
+          getContext: () => ({name}),
+          canFree: () => !saved,
+        };
       });
       // In order of start, as a track's fragments are: those stored come before those running.
-      const known = [...stored.map((name) => {
-        const [track, start] = name.split(':');
-        return {...make(track, Number(start)), status: DownloadStatus.DOWNLOAD_COMPLETE};
-      }), ...downloading];
+      const known = [
+        ...stored.map((name) => {
+          const [track, start] = name.split(':');
+          return {...make(track, Number(start)), status: DownloadStatus.DOWNLOAD_COMPLETE};
+        }),
+        ...downloading,
+      ];
       Object.defineProperty(client, 'fragments', {value: known.filter((fragment) => fragment.track === 'video')});
       Object.defineProperty(client, 'audioFragments', {value: known.filter((fragment) => fragment.track === 'audio')});
       client.state.currentTime = 10.5;
@@ -1579,11 +1647,18 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
       client.needsUserInteraction = () => false;
       client.interfaceController.saveManager = {makingDownload: false};
       const started = [];
-      client.downloadManager = {yielding: false, getSpeed: () => 0,
-        canGetFile: () => true, activeCount: () => started.length, urgentParallel: () => 6,
-        sharesLine: () => sharesLine, playbackAsked: () => asked, testing,
+      client.downloadManager = {
+        yielding: false,
+        getSpeed: () => 0,
+        canGetFile: () => true,
+        activeCount: () => started.length,
+        urgentParallel: () => 6,
+        sharesLine: () => sharesLine,
+        playbackAsked: () => asked,
+        testing,
         cancelIfCheap: (/** @type {{name: string}} */ details) => cancelled.push(details.name),
-        holdTest: (/** @type {boolean} */ hold) => held.push(hold)};
+        holdTest: (/** @type {boolean} */ hold) => held.push(hold),
+      };
       client.player = {duration: 1400, getVideo: () => video, downloadFragment: vi.fn((fragment) => {
         started.push(`${fragment.track}:${fragment.start}`);
         return Promise.resolve();
@@ -1621,19 +1696,31 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
       expect(held).toEqual([true]);
       // The video plays on: the test goes on, and so do the downloads ahead.
       const playing = [];
-      expect(startedAt({sharesLine: false, testing: true, held: playing,
-        video: {seeking: false, paused: false, readyState: 4, played: PLAYED}})).toHaveLength(6);
+      expect(startedAt({
+        sharesLine: false,
+        testing: true,
+        held: playing,
+        video: {seeking: false, paused: false, readyState: 4, played: PLAYED},
+      })).toHaveLength(6);
       expect(playing).toEqual([false]);
       // A stall while the speed test runs leaves the test as it was (on a slow line it would never
       // end).
       const stalled = [];
-      expect(startedAt({sharesLine: false, testing: true, held: stalled,
-        video: {seeking: false, paused: false, readyState: 2, played: PLAYED}})).toHaveLength(6);
+      expect(startedAt({
+        sharesLine: false,
+        testing: true,
+        held: stalled,
+        video: {seeking: false, paused: false, readyState: 2, played: PLAYED},
+      })).toHaveLength(6);
       expect(stalled).toEqual([false]);
       // The start (nothing played yet) is left as it was, test and all.
       const start = [];
-      expect(startedAt({sharesLine: false, testing: true, held: start,
-        video: {seeking: false, paused: false, readyState: 1, played: {length: 0}}})).toHaveLength(6);
+      expect(startedAt({
+        sharesLine: false,
+        testing: true,
+        held: start,
+        video: {seeking: false, paused: false, readyState: 1, played: {length: 0}},
+      })).toHaveLength(6);
       expect(start).toEqual([false]);
     });
 
@@ -1653,8 +1740,11 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
       startedAt({sharesLine: false, testing: true, asked: true, running, cancelled: testing});
       expect(testing).toEqual(['video:12', 'video:6', 'audio:14']);
       // A stall, or where each connection has its own speed, or playing on: they run on.
-      for (const line of [{sharesLine: true, video: {seeking: false, paused: false, readyState: 2, played: PLAYED}},
-        {sharesLine: false}, {sharesLine: true, video: {seeking: false, paused: false, readyState: 4, played: PLAYED}}]) {
+      for (const line of [
+        {sharesLine: true, video: {seeking: false, paused: false, readyState: 2, played: PLAYED}},
+        {sharesLine: false},
+        {sharesLine: true, video: {seeking: false, paused: false, readyState: 4, played: PLAYED}},
+      ]) {
         const left = [];
         startedAt({...line, asked: true, running, cancelled: left});
         expect(left).toEqual([]);
@@ -1671,8 +1761,12 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
       const held = [];
       expect(startedAt({sharesLine: true, from: 12, stored, running, cancelled})).toHaveLength(4);
       expect(cancelled).toEqual([]);
-      expect(startedAt({sharesLine: true, from: 12, stored,
-        video: {seeking: false, paused: false, readyState: 2, played: PLAYED}})).toHaveLength(4);
+      expect(startedAt({
+        sharesLine: true,
+        from: 12,
+        stored,
+        video: {seeking: false, paused: false, readyState: 2, played: PLAYED},
+      })).toHaveLength(4);
       // The speed test goes on meanwhile.
       expect(startedAt({sharesLine: false, testing: true, from: 12, stored, held})).toHaveLength(4);
       expect(held).toEqual([false]);
@@ -1680,8 +1774,13 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
       expect(startedAt({sharesLine: true, from: 12, stored, asked: true})).toEqual([]);
       // The audio of that place still downloading: held as before.
       const waits = [];
-      expect(startedAt({sharesLine: true, from: 12, stored: ['video:8', 'video:10', 'audio:8'],
-        running: ['audio:10', ...running], cancelled: waits})).toEqual([]);
+      expect(startedAt({
+        sharesLine: true,
+        from: 12,
+        stored: ['video:8', 'video:10', 'audio:8'],
+        running: ['audio:10', ...running],
+        cancelled: waits,
+      })).toEqual([]);
       expect(waits).toEqual(['video:12', 'audio:12']);
     });
 
@@ -1733,8 +1832,13 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
     const client = makeClient({ramBudget, bufferToDisk: toDisk});
     client.state.playing = true;
     client.peers = {visible: () => true, livePeers: () => []};
-    client.downloadManager = {blobStore: {}, ramBytes: () => held,
-      spillingBytes: () => 0, canSpill: () => toDisk, ramBytesOf: () => 0};
+    client.downloadManager = {
+      blobStore: {},
+      ramBytes: () => held,
+      spillingBytes: () => 0,
+      canSpill: () => toDisk,
+      ramBytesOf: () => 0,
+    };
     client.scheduler.keepWithinMemoryBudget();
     return client.scheduler.memoryFull;
   }
@@ -2085,10 +2189,15 @@ describe('FastStreamClient, the qualities only the page player\'s menu offers', 
       if (message.type === MessageTypes.PAGE_QUALITY_SELECT) return answers.select ? answers.select(message) : null;
       return undefined;
     });
-    const source = makeSource(PLAYING, {mode: 'accelerated_mp4', pageFrameId: 7, qualities: null, pageQualitiesProbed: false,
+    const source = makeSource(PLAYING, {
+      mode: 'accelerated_mp4',
+      pageFrameId: 7,
+      qualities: null,
+      pageQualitiesProbed: false,
       setQualities(list) {
         this.qualities = list;
-      }});
+      },
+    });
     const player = await setSource(client, source, (made) => {
       made.video.videoWidth = 640;
       made.video.videoHeight = 360;
@@ -2117,7 +2226,9 @@ describe('FastStreamClient, the qualities only the page player\'s menu offers', 
     expect(asked(MessageTypes.PAGE_QUALITY_SELECT)).toEqual([{type: MessageTypes.PAGE_QUALITY_SELECT, frameId: 7, id: 4, index: 3}]);
     expect(client.source.url).toBe('https://h.test/v/1080.mp4');
     expect(client.source.qualities.map((entry) => [entry.label, entry.url])).toEqual([
-      ['360p', PLAYING], ['480p', null], ['1080p', 'https://h.test/v/1080.mp4'],
+      ['360p', PLAYING],
+      ['480p', null],
+      ['1080p', 'https://h.test/v/1080.mp4'],
     ]);
     expect(client.getMenuVideoLevelID()).toBe('page-quality:2');
   });
@@ -2311,7 +2422,10 @@ describe('FastStreamClient, the seek preview\'s player', () => {
 
   /** A preview player: an emitter whose contexts can be counted. */
   const previewOf = (setSource) => Object.assign(new EventEmitter(), {
-    setup: async () => {}, setSource, destroy: vi.fn(), getVideo: () => ({}),
+    setup: async () => {},
+    setSource,
+    destroy: vi.fn(),
+    getVideo: () => ({}),
   });
 
   it('keeps its listeners only on a build that is shown', async () => {
@@ -2548,7 +2662,9 @@ describe('FastStreamClient, the media overlay\'s picture', () => {
     const setArtwork = vi.fn();
     client.interfaceController.toolManager = {mediaKeys: {setArtwork}};
     return {
-      client, setArtwork, at: (time) => {
+      client,
+      setArtwork,
+      at: (time) => {
         player.video.currentTime = time;
         client.takeArtwork();
       },
@@ -2614,7 +2730,9 @@ describe('FastStreamClient, frames this computer drops', () => {
     const player = new FakePlayer(makeSource('http://127.0.0.1/a.m3u8'));
     const counts = {total: 0, dropped: 0};
     Object.assign(player.video, {
-      paused: false, seeking: false, readyState: 4,
+      paused: false,
+      seeking: false,
+      readyState: 4,
       getVideoPlaybackQuality: () => ({totalVideoFrames: counts.total, droppedVideoFrames: counts.dropped}),
     });
     player.getVideoLevels = () => new Map(LEVELS.map((level) => [level.id, level]));
@@ -2698,8 +2816,13 @@ describe('FastStreamClient, frames this computer drops', () => {
     const client = makeClient();
     const player = await setSource(client, makeSource('http://127.0.0.1/a.m3u8'));
     const interrupt = vi.spyOn(client.droppedFrameWatch, 'interrupt');
-    for (const event of [DefaultPlayerEvents.SEEKING, DefaultPlayerEvents.SEEKED, DefaultPlayerEvents.RATECHANGE,
-      DefaultPlayerEvents.WAITING, DefaultPlayerEvents.PLAYING]) {
+    for (const event of [
+      DefaultPlayerEvents.SEEKING,
+      DefaultPlayerEvents.SEEKED,
+      DefaultPlayerEvents.RATECHANGE,
+      DefaultPlayerEvents.WAITING,
+      DefaultPlayerEvents.PLAYING,
+    ]) {
       interrupt.mockClear();
       player.emit(event);
       expect(interrupt, event).toHaveBeenCalledTimes(1);
@@ -2737,7 +2860,8 @@ describe('FastStreamClient, frames this computer drops', () => {
     const playback = playing();
     const {client} = playback;
     client.source = makeSource('http://127.0.0.1/720.mp4', {qualities: [
-      {url: 'http://127.0.0.1/360.mp4', height: 360}, {url: 'http://127.0.0.1/720.mp4', height: 720},
+      {url: 'http://127.0.0.1/360.mp4', height: 360},
+      {url: 'http://127.0.0.1/720.mp4', height: 720},
     ]});
     client.setSource = vi.fn(async () => {});
     client.playPageQuality(0);
@@ -3110,7 +3234,10 @@ describe('FastStreamClient, going while its buffer is on the disk', () => {
     chrome.runtime.sendMessage = vi.fn(async () => {});
     client.handOffBuffer();
     expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(expect.objectContaining({
-      type: MessageTypes.BUFFER_STASH, session: 'fsblob-1-1', entries: [expect.objectContaining({file: 'f0'})]}));
+      type: MessageTypes.BUFFER_STASH,
+      session: 'fsblob-1-1',
+      entries: [expect.objectContaining({file: 'f0'})],
+    }));
     client.destroy();
     await vi.runAllTimersAsync();
 
@@ -3360,14 +3487,28 @@ describe('FastStreamClient, a fragmented MP4\'s ranges not parsed yet, in a down
     client.getVideoAhead = () => 120;
     client.needsUserInteraction = () => false;
     client.interfaceController.saveManager = {makingDownload: false};
-    client.downloadManager = {yielding: false, waiting: false, holdTest: vi.fn(), getSpeed: () => 0, removeFile: vi.fn(),
-      canGetFile: () => true, activeCount: () => 0, urgentParallel: () => 6};
-    client.player = {duration: 600, getVideo: () => null, currentFragment: frags[Math.min(3, Math.floor(time / 60))], currentAudioFragment: null,
-      getCurrentVideoLevelID: () => 'L', getCurrentAudioLevelID: () => null,
+    client.downloadManager = {
+      yielding: false,
+      waiting: false,
+      holdTest: vi.fn(),
+      getSpeed: () => 0,
+      removeFile: vi.fn(),
+      canGetFile: () => true,
+      activeCount: () => 0,
+      urgentParallel: () => 6,
+    };
+    client.player = {
+      duration: 600,
+      getVideo: () => null,
+      currentFragment: frags[Math.min(3, Math.floor(time / 60))],
+      currentAudioFragment: null,
+      getCurrentVideoLevelID: () => 'L',
+      getCurrentAudioLevelID: () => null,
       downloadFragment: vi.fn((fragment) => {
         fragment.status = DownloadStatus.DOWNLOAD_INITIATED;
         return Promise.resolve();
-      })};
+      }),
+    };
     return {client, frags};
   }
 
@@ -3807,8 +3948,13 @@ describe('FastStreamClient.currentTime, the downloads running at a seek', () => 
     client.isLive = () => false;
     const status = (start) => start < 100 ? DownloadStatus.DOWNLOAD_COMPLETE :
       start < 108 || start === 124 || start === 200 ? DownloadStatus.DOWNLOAD_INITIATED : DownloadStatus.WAITING;
-    const fragments = Array.from({length: 100}, (_, i) => ({start: i * 4, end: i * 4 + 4, status: status(i * 4),
-      canFree: () => true, getContext: () => ({start: i * 4})}));
+    const fragments = Array.from({length: 100}, (_, i) => ({
+      start: i * 4,
+      end: i * 4 + 4,
+      status: status(i * 4),
+      canFree: () => true,
+      getContext: () => ({start: i * 4}),
+    }));
     Object.defineProperty(client, 'fragments', {value: fragments});
     Object.defineProperty(client, 'audioFragments', {value: undefined});
     const cancelled = [];
@@ -3894,10 +4040,16 @@ describe('FastStreamClient, a buffer taken back', () => {
    */
   function clientTaking(adopted) {
     const client = makeClient();
-    client.downloadManager.bufferHandOff = {adopt: vi.fn(() => ({...adopted, onDisk: Promise.resolve(0),
-      checked: Promise.resolve(adopted.same ?? true), check: 'its check'}))};
-    chrome.runtime.sendMessage = vi.fn(async () => ({page: 'https://site.test/watch',
-      handOff: {url: 'https://cdn.example/v.m3u8', session: null, entries: [{url: 'https://cdn.example/s1.ts'}]}}));
+    client.downloadManager.bufferHandOff = {adopt: vi.fn(() => ({
+      ...adopted,
+      onDisk: Promise.resolve(0),
+      checked: Promise.resolve(adopted.same ?? true),
+      check: 'its check',
+    }))};
+    chrome.runtime.sendMessage = vi.fn(async () => ({
+      page: 'https://site.test/watch',
+      handOff: {url: 'https://cdn.example/v.m3u8', session: null, entries: [{url: 'https://cdn.example/s1.ts'}]},
+    }));
     return client;
   }
 
@@ -3977,8 +4129,15 @@ describe('FastStreamClient, the download scheduling as a whole', () => {
    * @param {string} [status]
    * @return {Object}
    */
-  const frag = (level, sn, status = DownloadStatus.WAITING) => ({level, sn, start: sn * 4, end: sn * 4 + 4, status,
-    canFree: () => true, getContext: () => ({url: `${level}/${sn}`})});
+  const frag = (level, sn, status = DownloadStatus.WAITING) => ({
+    level,
+    sn,
+    start: sn * 4,
+    end: sn * 4 + 4,
+    status,
+    canFree: () => true,
+    getContext: () => ({url: `${level}/${sn}`}),
+  });
 
   /**
    * A client playing level v (and a: its own audio) at a time, its fragments by sn.
@@ -3991,9 +4150,12 @@ describe('FastStreamClient, the download scheduling as a whole', () => {
     const client = makeClient();
     client.fragmentsStore = {v: video, ...(audio ? {a: audio} : {})};
     client.state.currentTime = time;
-    client.player = {currentFragment: video[Math.floor(time / 4)] || null,
+    client.player = {
+      currentFragment: video[Math.floor(time / 4)] || null,
       currentAudioFragment: audio ? audio[Math.floor(time / 4)] || null : null,
-      getCurrentVideoLevelID: () => 'v', getCurrentAudioLevelID: () => audio ? 'a' : null};
+      getCurrentVideoLevelID: () => 'v',
+      getCurrentAudioLevelID: () => audio ? 'a' : null,
+    };
     return client;
   }
 
@@ -4033,19 +4195,37 @@ describe('FastStreamClient, the download scheduling as a whole', () => {
    */
   function saving(videoStarts, audioStarts, room) {
     vi.stubGlobal('navigator', {onLine: true});
-    const reserved = (level, start) => ({level, start, end: start + 4, status: DownloadStatus.WAITING, canFree: () => false,
-      getContext: () => ({})});
+    const reserved = (level, start) => ({
+      level,
+      start,
+      end: start + 4,
+      status: DownloadStatus.WAITING,
+      canFree: () => false,
+      getContext: () => ({}),
+    });
     const client = makeClient({maxSpeed: -1});
     client.fragmentsStore = {v: videoStarts.map((start) => reserved('v', start)), a: audioStarts.map((start) => reserved('a', start))};
     client.fragmentsStore.v.push(frag('v', 9, DownloadStatus.WAITING));
-    client.player = {getCurrentVideoLevelID: () => 'v', getCurrentAudioLevelID: () => 'a', getVideo: () => null,
-      currentFragment: null, currentAudioFragment: null, downloadFragment: vi.fn(() => Promise.resolve())};
+    client.player = {
+      getCurrentVideoLevelID: () => 'v',
+      getCurrentAudioLevelID: () => 'a',
+      getVideo: () => null,
+      currentFragment: null,
+      currentAudioFragment: null,
+      downloadFragment: vi.fn(() => Promise.resolve()),
+    };
     client.getVideoAhead = () => 120;
     client.needsUserInteraction = () => false;
     client.interfaceController.saveManager = {makingDownload: true};
     let left = room;
-    client.downloadManager = {yielding: false, waiting: false, holdTest: vi.fn(), getSpeed: () => 0,
-      canGetFile: () => left-- > 0, activeCount: () => 0};
+    client.downloadManager = {
+      yielding: false,
+      waiting: false,
+      holdTest: vi.fn(),
+      getSpeed: () => 0,
+      canGetFile: () => left-- > 0,
+      activeCount: () => 0,
+    };
     const downloaded = client.scheduler.predownloadFragments();
     return {downloaded, started: client.player.downloadFragment.mock.calls.map(([fragment]) => `${fragment.level}:${fragment.start}`)};
   }
@@ -4085,8 +4265,17 @@ describe('FastStreamClient, the download scheduling as a whole', () => {
   }
 
   it('on each tick, keeps to the RAM budget, then downloads ahead, then lets go behind, then measures the room', () => {
-    expect(tickSteps({downloadAll: false})).toEqual(['peers', 'budget', 'preview', 'predownload', 'free video', 'free audio',
-      'interface', 'level', 'room']);
+    expect(tickSteps({downloadAll: false})).toEqual([
+      'peers',
+      'budget',
+      'preview',
+      'predownload',
+      'free video',
+      'free audio',
+      'interface',
+      'level',
+      'room',
+    ]);
     // A video downloaded whole keeps what it has.
     expect(tickSteps({downloadAll: true})).toEqual(['peers', 'budget', 'preview', 'predownload', 'interface', 'level', 'room']);
   });
@@ -4106,8 +4295,13 @@ describe('FastStreamClient, the download scheduling as a whole', () => {
     client.peers = {noteSeek: () => steps.push('noteSeek')};
     client.updatePeers = () => steps.push('peers');
     client.syncedAudioPlayer = {setCurrentTime: () => steps.push('audio')};
-    const fragments = Array.from({length: 100}, (_, i) => ({start: i * 4, end: i * 4 + 4,
-      status: i === 60 ? DownloadStatus.DOWNLOAD_INITIATED : DownloadStatus.WAITING, canFree: () => true, getContext: () => ({})}));
+    const fragments = Array.from({length: 100}, (_, i) => ({
+      start: i * 4,
+      end: i * 4 + 4,
+      status: i === 60 ? DownloadStatus.DOWNLOAD_INITIATED : DownloadStatus.WAITING,
+      canFree: () => true,
+      getContext: () => ({}),
+    }));
     Object.defineProperty(client, 'fragments', {value: fragments});
     Object.defineProperty(client, 'audioFragments', {value: undefined});
     client.downloadManager = {cancelIfCheap: () => steps.push('cancel')};

@@ -247,7 +247,12 @@ export async function readCloudCopy(area) {
 
 /** @type {Object<string, string>} runtime.getPlatformInfo's names. */
 const OS_NAMES = {
-  win: 'Windows', mac: 'macOS', linux: 'Linux', android: 'Android', cros: 'ChromeOS', openbsd: 'OpenBSD',
+  win: 'Windows',
+  mac: 'macOS',
+  linux: 'Linux',
+  android: 'Android',
+  cros: 'ChromeOS',
+  openbsd: 'OpenBSD',
   fuchsia: 'Fuchsia',
 };
 
@@ -302,8 +307,25 @@ export class CloudSettings {
    * @param {{addListener: (fn: (changes: Object<string, *>, area: string) => void) => void}} [parts.localChanges] -
    *     storage.onChanged: the settings saved here, from the page or a player.
    */
-  constructor({box, exportButton, importButton, question, questionText, replaceButton, cancelButton, status, result,
-    notice, area, settings, apply, os, isAndroid, autoUpload, localChanges}) {
+  constructor({
+    box,
+    exportButton,
+    importButton,
+    question,
+    questionText,
+    replaceButton,
+    cancelButton,
+    status,
+    result,
+    notice,
+    area,
+    settings,
+    apply,
+    os,
+    isAndroid,
+    autoUpload,
+    localChanges,
+  }) {
     this.box = box;
     this.exportButton = exportButton;
     this.importButton = importButton;

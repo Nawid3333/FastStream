@@ -2,7 +2,14 @@ import {createHash} from 'node:crypto';
 import fc from 'fast-check';
 import {describe, expect, it} from 'vitest';
 import {
-  CloudCopyError, ITEM_BYTES, META_KEY, chunkKey, readCloudCopy, readCloudMeta, saveCloudCopy, splitForSync,
+  CloudCopyError,
+  ITEM_BYTES,
+  META_KEY,
+  chunkKey,
+  readCloudCopy,
+  readCloudMeta,
+  saveCloudCopy,
+  splitForSync,
 } from '../../chrome/player/options/CloudSettings.mjs';
 import {DefaultOptions} from '../../chrome/player/options/defaults/DefaultOptions.mjs';
 import {DefaultSubtitlesSettings} from '../../chrome/player/options/defaults/DefaultSubtitlesSettings.mjs';
@@ -157,8 +164,11 @@ describe('the cloud copy', () => {
   it('writes a copy that fits over an older one whose extra chunks would not fit beside it', async () => {
     // Small first chunks and full later ones, as a mixed sync can leave them: kept whole beside
     // the new chunks, the extra ones put the total over 102400.
-    const initial = {[META_KEY]: {v: 1, savedAt: 1, os: 'win', chunks: 13, length: 0, sha256: '0'.repeat(64)},
-      [chunkKey(0)]: '', [chunkKey(1)]: ''};
+    const initial = {
+      [META_KEY]: {v: 1, savedAt: 1, os: 'win', chunks: 13, length: 0, sha256: '0'.repeat(64)},
+      [chunkKey(0)]: '',
+      [chunkKey(1)]: '',
+    };
     for (let i = 2; i <= 12; i++) initial[chunkKey(i)] = 'x'.repeat(7990);
     const area = fakeStorageSync(initial);
     const settings = {list: 'a'.repeat(23000)};

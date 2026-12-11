@@ -13,7 +13,11 @@ const getComputedStyle = vi.fn(() => ({bottom: '0px'}));
 vi.stubGlobal('window', {getComputedStyle});
 const el = () => doc.body.appendChild(doc.createElement('div'));
 globalThis.__timeUpdateDom = {
-  playerContainer: el(), subtitlesContainer: el(), progressContainer: el(), nextVideoBannerButton: el(), nextVideoCancelButton: el(),
+  playerContainer: el(),
+  subtitlesContainer: el(),
+  progressContainer: el(),
+  nextVideoBannerButton: el(),
+  nextVideoCancelButton: el(),
 };
 vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({DOMElements: globalThis.__timeUpdateDom}));
 vi.mock('../../chrome/player/modules/Localize.mjs', () => ({Localize: {getMessage: (key) => key}}));
@@ -104,11 +108,15 @@ describe('updateMarkers', () => {
     })});
     let position = 10;
     const bar = {
-      seekMarker: marker('seek'), unseekMarker: marker('unseek'),
-      audioAnalyzerMarker: marker('audio'), frameExtractorMarker: marker('frames'),
+      seekMarker: marker('seek'),
+      unseekMarker: marker('unseek'),
+      audioAnalyzerMarker: marker('audio'),
+      frameExtractorMarker: marker('frames'),
       placeMarker: ProgressBar.prototype.placeMarker,
       client: {
-        duration: 100, pastSeeks: [], pastUnseeks: [],
+        duration: 100,
+        pastSeeks: [],
+        pastUnseeks: [],
         audioAnalyzer: {getMarkerPosition: () => null},
         frameExtractor: {getMarkerPosition: () => position},
       },

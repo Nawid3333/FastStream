@@ -31,7 +31,8 @@ afterEach(() => {
 async function load(answers, setup = {}) {
   const left = [...answers];
   bg = await loadBackground({
-    options: {autoEnableURLs: ['https://series-site.example/']}, tabs: [{id: 1, url: PAGE}],
+    options: {autoEnableURLs: ['https://series-site.example/']},
+    tabs: [{id: 1, url: PAGE}],
     fetch: async (url) => {
       const network = {
         [MASTER]: `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1920x1080\n${VARIANT}\n`,
@@ -152,8 +153,15 @@ describe('an open that ended without a player is tried again', () => {
     await bg.request({tabId: 1, frameId: 9, parentFrameId: 0, type: 'xmlhttprequest', url: VARIANT}, HLS);
     await bg.wait(20000);
     expect(opens()).toBe(4);
-    await bg.request({tabId: 1, frameId: 9, parentFrameId: 0, type: 'xmlhttprequest',
-      url: 'https://cdn.example/film/seg-1.ts'}, {responseHeaders: [{name: 'Content-Type', value: 'video/mp2t'}]});
+    await bg.request({
+      tabId: 1,
+      frameId: 9,
+      parentFrameId: 0,
+      type: 'xmlhttprequest',
+      url: 'https://cdn.example/film/seg-1.ts',
+    }, {
+      responseHeaders: [{name: 'Content-Type', value: 'video/mp2t'}],
+    });
     await userPlays('blob:https://hoster.example/1');
     await bg.wait(100);
     expect(opens()).toBe(5);
@@ -273,8 +281,17 @@ describe('a file played with no request, told by the page to a background starte
     await load(['replace']);
     await bg.navigated(1, PAGE);
     await bg.frameAdded(1, 0, PAGE, 'page-2');
-    await bg.message({type: 'LOADED_MEDIA', live: true, url: PAGE, document: 'page-2',
-      resources: [{url: FILM, media: true, cors: false, time: Date.now()}]}, {tabId: 1, frameId: 0, url: PAGE});
+    await bg.message({
+      type: 'LOADED_MEDIA',
+      live: true,
+      url: PAGE,
+      document: 'page-2',
+      resources: [{url: FILM, media: true, cors: false, time: Date.now()}],
+    }, {
+      tabId: 1,
+      frameId: 0,
+      url: PAGE,
+    });
     await bg.wait(5000);
     expect(bg.sent('OPEN_PLAYER')).toHaveLength(1);
   });
@@ -282,8 +299,17 @@ describe('a file played with no request, told by the page to a background starte
   it('opens the player', async () => {
     await onThenRestart();
     expect(bg.badges.get(1)).toBe('On');
-    await bg.message({type: 'LOADED_MEDIA', live: true, url: PAGE, document: 'page-2',
-      resources: [{url: FILM, media: true, cors: false, time: Date.now()}]}, {tabId: 1, frameId: 0, url: PAGE});
+    await bg.message({
+      type: 'LOADED_MEDIA',
+      live: true,
+      url: PAGE,
+      document: 'page-2',
+      resources: [{url: FILM, media: true, cors: false, time: Date.now()}],
+    }, {
+      tabId: 1,
+      frameId: 0,
+      url: PAGE,
+    });
     await bg.wait(5000);
     expect(bg.sent('OPEN_PLAYER')).toHaveLength(1);
   });
@@ -298,7 +324,9 @@ describe('a player the page took out while the background asked whose it is', ()
       await bg.frameAdded(1, 0, PAGE, 'page-2');
       bg.unload();
       bg = await loadBackground({
-        options: {autoEnableURLs: ['https://series-site.example/']}, tabs: [{id: 1, url: PAGE}], session,
+        options: {autoEnableURLs: ['https://series-site.example/']},
+        tabs: [{id: 1, url: PAGE}],
+        session,
         onTabMessage: ({message}) => {
           if (message.type === 'OPEN_PLAYER') return 'replace';
           if (message.type === 'IS_PLAYER_OPENER') return new Promise((resolve) => setTimeout(() => resolve(true), 50));

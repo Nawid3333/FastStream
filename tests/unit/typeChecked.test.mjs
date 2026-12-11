@@ -265,6 +265,7 @@ const CHECKED = [
   'tools/compare-decls.mjs',
   'tools/cut-release.mjs',
   'tools/e2e-spec-weights.mjs',
+  'tools/eslint-list-rules.mjs',
   'tools/fetch-amo-signed.mjs',
   'tools/find-base.mjs',
   'tools/firefox-api-watch.mjs',

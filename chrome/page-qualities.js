@@ -4,8 +4,18 @@
 const PageQualities = (() => {
   /** @typedef {{url: string, label: string, height: number}} Quality */
   // Where players keep a <source>'s quality.
-  const LABEL_ATTRIBUTES = ['label', 'size', 'res', 'data-quality', 'data-res', 'data-label', 'data-size',
-    'data-height', 'title', 'quality'];
+  const LABEL_ATTRIBUTES = [
+    'label',
+    'size',
+    'res',
+    'data-quality',
+    'data-res',
+    'data-label',
+    'data-size',
+    'data-height',
+    'title',
+    'quality',
+  ];
   // A list longer than this is no quality menu.
   const MAX_ENTRIES = 12;
 
@@ -329,8 +339,10 @@ const PageQualities = (() => {
     // the video could play.
     for (const menu of Array.from(doc.querySelectorAll('.xgplayer-definition')).slice(0, 10)) {
       const options = Array.from(menu.querySelectorAll('li[url]')).slice(0, MAX_ENTRIES * 4);
-      add(options.map((option) => ({url: option.getAttribute('url'),
-        label: (option.textContent || '').trim() || option.getAttribute('definition')})));
+      add(options.map((option) => ({
+        url: option.getAttribute('url'),
+        label: (option.textContent || '').trim() || option.getAttribute('definition'),
+      })));
     }
     return lists;
   }
@@ -345,8 +357,12 @@ const PageQualities = (() => {
   function find(doc, page, base) {
     /** @type {Array<Array<Quality>>} */
     const lists = [];
-    for (const list of [...fromSourceElements(doc, base), ...fromPlayers(page, base), ...fromPlayerElements(doc, base),
-      ...fromScripts(doc, base)]) {
+    for (const list of [
+      ...fromSourceElements(doc, base),
+      ...fromPlayers(page, base),
+      ...fromPlayerElements(doc, base),
+      ...fromScripts(doc, base),
+    ]) {
       if (!lists.some((known) => sameList(known, list))) lists.push(list);
     }
     return lists;

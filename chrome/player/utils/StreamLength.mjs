@@ -19,8 +19,21 @@ export const STILLS_LENGTH = -2;
 // Two formats of one video differ by seconds, two episodes by minutes, an ad and the video by far more.
 const TIE_SHARE = 0.9;
 
-const MP4_FIRST_BOXES = ['ftyp', 'styp', 'moov', 'mdat', 'free', 'skip', 'wide', 'pdin', 'uuid',
-  'sidx', 'emsg', 'prft', 'moof'];
+const MP4_FIRST_BOXES = [
+  'ftyp',
+  'styp',
+  'moov',
+  'mdat',
+  'free',
+  'skip',
+  'wide',
+  'pdin',
+  'uuid',
+  'sidx',
+  'emsg',
+  'prft',
+  'moof',
+];
 
 // The most an mvhd box takes (version 1).
 const MVHD_MAX_BYTES = 120;

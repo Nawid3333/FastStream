@@ -9,8 +9,10 @@ vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({
   DOMElements: {osd: {textContent: '', classList: {add() {}, remove() {}}}, playerContainer: {addEventListener() {}}},
 }));
 vi.stubGlobal('document', {addEventListener: (type, fn, capture) => (listeners[type + (capture ? ':capture' : '')] ??= []).push(fn)});
-vi.stubGlobal('navigator', {userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0',
-  platform: 'Win32'});
+vi.stubGlobal('navigator', {
+  userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0',
+  platform: 'Win32',
+});
 
 const {KeybindManager} = await import('../../chrome/player/ui/KeybindManager.mjs');
 
@@ -21,8 +23,17 @@ const {KeybindManager} = await import('../../chrome/player/ui/KeybindManager.mjs
  */
 function key(init) {
   const altGraph = !!init.altGraph;
-  return {target: {}, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, preventDefault() {},
-    stopPropagation() {}, getModifierState: (m) => m === 'AltGraph' && altGraph, ...init};
+  return {
+    target: {},
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    metaKey: false,
+    preventDefault() {},
+    stopPropagation() {},
+    getModifierState: (m) => m === 'AltGraph' && altGraph,
+    ...init,
+  };
 }
 
 /** A manager over a stand-in client, with the actions it fired. */
@@ -30,8 +41,13 @@ function manager(downloaders = 3) {
   const client = {
     options: {},
     interfaceController: {toggleHide: vi.fn(), updateFragmentsLoaded: vi.fn()},
-    downloadManager: {downloaders: Array.from({length: downloaders}), removeDownloader: vi.fn(),
-      paused: false, pause: vi.fn(), resume: vi.fn()},
+    downloadManager: {
+      downloaders: Array.from({length: downloaders}),
+      removeDownloader: vi.fn(),
+      paused: false,
+      pause: vi.fn(),
+      resume: vi.fn(),
+    },
   };
   client.downloadManager.removeDownloader.mockImplementation(() => client.downloadManager.downloaders.pop());
   const keys = new KeybindManager(/** @type {any} */ (client));

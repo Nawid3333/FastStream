@@ -49,8 +49,13 @@ describe('opening a result on OpenSubtitles', () => {
   // Its address is the API's answer, which the download itself treats as hostile
   // (isOpenSubtitlesDownloadLink); it went to tabs.create unchecked, which opens any site,
   // and an extension page of its own for a relative address.
-  const pages = ['/player/index.html#https://evil.example/stream.m3u8', 'https://evil.example/subtitles',
-    'javascript:alert(1)', 'http://www.opensubtitles.com/en/subtitles/x', 'https://opensubtitles.com.evil.example/x'];
+  const pages = [
+    '/player/index.html#https://evil.example/stream.m3u8',
+    'https://evil.example/subtitles',
+    'javascript:alert(1)',
+    'http://www.opensubtitles.com/en/subtitles/x',
+    'https://opensubtitles.com.evil.example/x',
+  ];
   const page = 'https://www.opensubtitles.com/en/subtitles/legacy/123';
 
   /**

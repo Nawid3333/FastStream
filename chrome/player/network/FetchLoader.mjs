@@ -635,8 +635,16 @@ export class FetchLoader {
       tail.lastModified = response.headers.get('last-modified');
       return true;
     }
-    return continuesAt(response, {chunks: [], length: 0, start: request.rangeStart, end: tail.from, total: /** @type {number} */ (tail.total),
-      answer: null, etag: tail.etag ?? null, lastModified: tail.lastModified ?? null});
+    return continuesAt(response, {
+      chunks: [],
+      length: 0,
+      start: request.rangeStart,
+      end: tail.from,
+      total: /** @type {number} */ (tail.total),
+      answer: null,
+      etag: tail.etag ?? null,
+      lastModified: tail.lastModified ?? null,
+    });
   }
 
   /**

@@ -185,15 +185,35 @@ describe('Keybinds', function() {
   it('has each moved action on its Shift+<letter> key, and the plain letter on its preset', async function() {
     const reached = await browser.execute(() => {
       const manager = window.fastStream.keybindManager;
-      const keys = ['Shift+KeyW', 'Shift+KeyA', 'Shift+KeyB', 'Shift+KeyE', 'Shift+KeyR', 'Shift+KeyQ',
-        'KeyW', 'KeyA', 'KeyB', 'KeyE', 'KeyR', 'KeyQ'];
+      const keys = [
+        'Shift+KeyW',
+        'Shift+KeyA',
+        'Shift+KeyB',
+        'Shift+KeyE',
+        'Shift+KeyR',
+        'Shift+KeyQ',
+        'KeyW',
+        'KeyA',
+        'KeyB',
+        'KeyE',
+        'KeyR',
+        'KeyQ',
+      ];
       return Object.fromEntries(keys.map((key) => [key, manager.keyStringToKeybinds(key)]));
     });
     expect(reached).toEqual({
-      'Shift+KeyW': ['WindowedFullscreen'], 'Shift+KeyA': ['ToggleAutoplayNext'], 'Shift+KeyB': ['PreviousVideo'],
-      'Shift+KeyE': ['FlipVideo'], 'Shift+KeyR': ['RotateVideo'], 'Shift+KeyQ': [],
-      'KeyW': ['SpeedPreset3_5'], 'KeyA': ['SpeedPreset4'], 'KeyB': ['SpeedPreset2_5'],
-      'KeyE': ['SpeedPreset8'], 'KeyR': ['SpeedPreset1'], 'KeyQ': ['SpeedPreset3'],
+      'Shift+KeyW': ['WindowedFullscreen'],
+      'Shift+KeyA': ['ToggleAutoplayNext'],
+      'Shift+KeyB': ['PreviousVideo'],
+      'Shift+KeyE': ['FlipVideo'],
+      'Shift+KeyR': ['RotateVideo'],
+      'Shift+KeyQ': [],
+      'KeyW': ['SpeedPreset3_5'],
+      'KeyA': ['SpeedPreset4'],
+      'KeyB': ['SpeedPreset2_5'],
+      'KeyE': ['SpeedPreset8'],
+      'KeyR': ['SpeedPreset1'],
+      'KeyQ': ['SpeedPreset3'],
     });
   });
 
@@ -298,8 +318,15 @@ describe('Keybinds', function() {
   it('does not hide the player for AltGr typed in a field, while Right Alt still does', async function() {
     const altGr = (target) => browser.execute((target) => {
       const element = target ? document.getElementById(target) : document.body;
-      element.dispatchEvent(new KeyboardEvent('keydown', {key: 'AltGraph', code: 'AltRight', ctrlKey: true,
-        altKey: true, modifierAltGraph: true, bubbles: true, cancelable: true}));
+      element.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'AltGraph',
+        code: 'AltRight',
+        ctrlKey: true,
+        altKey: true,
+        modifierAltGraph: true,
+        bubbles: true,
+        cancelable: true,
+      }));
       return window.fastStream.interfaceController.hidden;
     }, target);
     await browser.execute(() => {
@@ -314,8 +341,13 @@ describe('Keybinds', function() {
     await browser.execute(() => {
       document.getElementById('e2e-typing').remove();
       document.activeElement?.blur();
-      document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Alt', code: 'AltRight', altKey: true,
-        bubbles: true, cancelable: true}));
+      document.body.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Alt',
+        code: 'AltRight',
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+      }));
     });
     expect(await browser.execute(() => window.fastStream.interfaceController.hidden)).toBe(true);
     await browser.execute(() => window.fastStream.interfaceController.toggleHide());
@@ -327,8 +359,12 @@ describe('Keybinds saved before the layout changed', function() {
   // user's own on a key that has since become a preset.
   const legacy = {
     keybinds: {
-      WindowedFullscreen: 'KeyW', NextChapter: 'KeyA', PreviousVideo: 'KeyB',
-      FlipVideo: 'KeyV', RotateVideo: 'KeyR', ToggleVisualFilters: 'KeyQ',
+      WindowedFullscreen: 'KeyW',
+      NextChapter: 'KeyA',
+      PreviousVideo: 'KeyB',
+      FlipVideo: 'KeyV',
+      RotateVideo: 'KeyR',
+      ToggleVisualFilters: 'KeyQ',
       ResetPlaybackRate: 'KeyY',
     },
   };
@@ -413,9 +449,12 @@ describe('mpv seek keys', function() {
   });
 
   for (const [code, delta] of [
-    ['KeyX', 60], ['KeyZ', -60],
-    ['KeyK', 10], ['KeyJ', -10],
-    ['ArrowRight', 5], ['ArrowLeft', -5],
+    ['KeyX', 60],
+    ['KeyZ', -60],
+    ['KeyK', 10],
+    ['KeyJ', -10],
+    ['ArrowRight', 5],
+    ['ArrowLeft', -5],
   ]) {
     it(`${code} seeks ${delta > 0 ? '+' : ''}${delta} s`, async function() {
       await seekTo(80);
@@ -608,8 +647,13 @@ describe('mpv seek keys', function() {
     // S and D step the speed as in mpv
     const reached = await browser.execute(() => {
       const manager = window.fastStream.keybindManager;
-      return [manager.keyStringToKeybinds('Shift+KeyS'), manager.keyStringToKeybinds('KeyS'), manager.keyStringToKeybinds('KeyX'),
-        manager.keyStringToKeybinds('KeyD'), manager.keyStringToKeybinds('Shift+KeyD')];
+      return [
+        manager.keyStringToKeybinds('Shift+KeyS'),
+        manager.keyStringToKeybinds('KeyS'),
+        manager.keyStringToKeybinds('KeyX'),
+        manager.keyStringToKeybinds('KeyD'),
+        manager.keyStringToKeybinds('Shift+KeyD'),
+      ];
     });
     expect(reached).toEqual([['Screenshot'], ['DecreasePlaybackRate'], ['SeekForward60s'], ['IncreasePlaybackRate'], ['SaveVideo']]);
   });

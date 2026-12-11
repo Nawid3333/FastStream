@@ -29,7 +29,8 @@ function translationMap() {
   return Object.fromEntries([
     ['LANGUAGES', locales.map((locale) => locale.code)],
     ...Object.keys(locales[0].messages).map((key) => [
-      key, locales.map((locale) => (locale.messages[key] || locales[0].messages[key]).message),
+      key,
+      locales.map((locale) => (locale.messages[key] || locales[0].messages[key]).message),
     ]),
   ]);
 }

@@ -56,13 +56,38 @@ const ebml = fc.array(fc.tuple(
     fc.uint8Array({maxLength: 24}),
 ).map(([id, size, data]) => concat([Uint8Array.from(id), Uint8Array.from(size), data])), {maxLength: 8}).map(concat);
 
-const HLS_LINES = ['#EXTM3U', '#EXT-X-STREAM-INF:BANDWIDTH=1280000,RESOLUTION=1280x720', '#EXT-X-STREAM-INF:', 'v.m3u8', '',
-  '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://x",KEYFORMAT="com.apple.streamingkeydelivery"', '#EXT-X-KEY:METHOD=AES-128,URI="k"',
-  '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",URI="a.m3u8"', '#EXTINF:4,', 'seg.ts', '#EXT-X-SESSION-KEY:METHOD=SAMPLE-AES', 'A="', ',,,', '=""=', '#EXT-X-STREAM-INF:__proto__=1,constructor=2,BANDWIDTH=1e999\r', 'v.m3u8\r', '#EXT-X-STREAM-INF:BANDWIDTH=-5,RESOLUTION=0x-1'];
+const HLS_LINES = [
+  '#EXTM3U',
+  '#EXT-X-STREAM-INF:BANDWIDTH=1280000,RESOLUTION=1280x720',
+  '#EXT-X-STREAM-INF:',
+  'v.m3u8',
+  '',
+  '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://x",KEYFORMAT="com.apple.streamingkeydelivery"',
+  '#EXT-X-KEY:METHOD=AES-128,URI="k"',
+  '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",URI="a.m3u8"',
+  '#EXTINF:4,',
+  'seg.ts',
+  '#EXT-X-SESSION-KEY:METHOD=SAMPLE-AES',
+  'A="',
+  ',,,',
+  '=""=',
+  '#EXT-X-STREAM-INF:__proto__=1,constructor=2,BANDWIDTH=1e999\r',
+  'v.m3u8\r',
+  '#EXT-X-STREAM-INF:BANDWIDTH=-5,RESOLUTION=0x-1',
+];
 const hlsText = fc.oneof(fc.string({maxLength: 300}), fc.array(fc.oneof(fc.constantFrom(...HLS_LINES), fc.string({maxLength: 30})), {maxLength: 40})
     .map((lines) => lines.join('\n')));
-const DASH_PARTS = ['<MPD>', '</MPD>', '<ContentProtection schemeIdUri="urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed"/>',
-  '<ContentProtection schemeIdUri="urn:mpeg:dash:mp4protection:2011" value="cenc"/>', '<!--', '-->', '<', '"', 'cenc:default_KID="x"'];
+const DASH_PARTS = [
+  '<MPD>',
+  '</MPD>',
+  '<ContentProtection schemeIdUri="urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed"/>',
+  '<ContentProtection schemeIdUri="urn:mpeg:dash:mp4protection:2011" value="cenc"/>',
+  '<!--',
+  '-->',
+  '<',
+  '"',
+  'cenc:default_KID="x"',
+];
 const dashText = fc.oneof(fc.string({maxLength: 300}), fc.array(fc.oneof(fc.constantFrom(...DASH_PARTS), fc.string({maxLength: 30})), {maxLength: 40})
     .map((parts) => parts.join('')));
 

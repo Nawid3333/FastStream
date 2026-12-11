@@ -108,8 +108,13 @@ async function playFromStart(when) {
           buffered.push([Math.round(video.buffered.start(i) * 10) / 10, Math.round(video.buffered.end(i) * 10) / 10]);
         }
         return {
-          time: video.currentTime, seeking: video.seeking, paused: video.paused, readyState: video.readyState,
-          buffered, failed: !!client.interfaceController.failed, visibility: document.visibilityState,
+          time: video.currentTime,
+          seeking: video.seeking,
+          paused: video.paused,
+          readyState: video.readyState,
+          buffered,
+          failed: !!client.interfaceController.failed,
+          visibility: document.visibilityState,
           start: client.fragments.slice(0, 4).map((fragment) => fragment?.status),
         };
       });
@@ -173,8 +178,16 @@ async function holdings() {
         files = -1;
       }
       const total = client.fragments.reduce((sum, fragment) => sum + (fragment?.dataSize || 0), 0);
-      done({ram: manager.ramBytes(), leaving: manager.spillingBytes(), total, files, others,
-        letGo: client.letGo, opfs: !!store.opfsManager, full: client.scheduler.memoryFull});
+      done({
+        ram: manager.ramBytes(),
+        leaving: manager.spillingBytes(),
+        total,
+        files,
+        others,
+        letGo: client.letGo,
+        opfs: !!store.opfsManager,
+        full: client.scheduler.memoryFull,
+      });
     })();
   }), PAGE_ANSWER_MS * 4);
 }

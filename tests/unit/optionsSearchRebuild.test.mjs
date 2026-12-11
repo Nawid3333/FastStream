@@ -94,7 +94,8 @@ describe('the options search status line', () => {
       querySelector: () => null,
     };
     const stub = globalThis.document;
-    vi.stubGlobal('document', {...stub,
+    vi.stubGlobal('document', {
+      ...stub,
       getElementById: (id) => id === 'searchstatus' ? status : null,
       querySelectorAll: (selector) => selector === '[data-search-section]' ? [section] : stub.querySelectorAll(selector),
     });

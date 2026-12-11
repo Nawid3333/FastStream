@@ -108,8 +108,7 @@ async function pressShortcut(command = 'mpv') {
       const mods = shortcut.hold.map((name) => new KE('', {key: name, ...held[name]}));
       // A keyboard gives the lower case letter without Shift (Alt+F is "f").
       const letter = shortcut.hold.includes('Shift') ? shortcut.letter : shortcut.letter.toLowerCase();
-      const key = new KE('', {key: letter, code: 'Key' + shortcut.letter,
-        keyCode: KE['DOM_VK_' + shortcut.letter]});
+      const key = new KE('', {key: letter, code: 'Key' + shortcut.letter, keyCode: KE['DOM_VK_' + shortcut.letter]});
       mods.forEach((m) => tip.keydown(m));
       tip.keydown(key);
       tip.keyup(key);

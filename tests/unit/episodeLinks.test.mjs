@@ -12,14 +12,32 @@ const EpisodeLinks = vm.runInContext('EpisodeLinks', context);
 
 describe('EpisodeLinks.phraseScore', () => {
   it.each([
-    ['Next episode', true], ['Next Episode 13', true], ['Nächste Folge »', true], ['nächste   episode', true],
-    ['Épisode suivant', true], ['Siguiente episodio', true], ['Prossimo episodio', true], ['Volgende aflevering', true],
-    ['Następny odcinek', true], ['Следующая серия', true], ['Sonraki bölüm', true], ['次のエピソード', true],
-    ['下一集', true], ['다음 화', true], ['Episode berikutnya', true], ['Nächste Folge: Der Anfang', true],
-    ['Previous episode', false], ['‹ Vorherige Folge', false], ['Épisode précédent', false], ['上一集', false],
-    ['이전 화', false], ['Предыдущая серия', false],
+    ['Next episode', true],
+    ['Next Episode 13', true],
+    ['Nächste Folge »', true],
+    ['nächste   episode', true],
+    ['Épisode suivant', true],
+    ['Siguiente episodio', true],
+    ['Prossimo episodio', true],
+    ['Volgende aflevering', true],
+    ['Następny odcinek', true],
+    ['Следующая серия', true],
+    ['Sonraki bölüm', true],
+    ['次のエピソード', true],
+    ['下一集', true],
+    ['다음 화', true],
+    ['Episode berikutnya', true],
+    ['Nächste Folge: Der Anfang', true],
+    ['Previous episode', false],
+    ['‹ Vorherige Folge', false],
+    ['Épisode précédent', false],
+    ['上一集', false],
+    ['이전 화', false],
+    ['Предыдущая серия', false],
     // Upper case with a Turkish İ: lower case gave "i̇", a dot added.
-    ['SONRAKİ BÖLÜM', true], ['ÖNCEKİ BÖLÜM', false], ['NEXT EPISODE', true],
+    ['SONRAKİ BÖLÜM', true],
+    ['ÖNCEKİ BÖLÜM', false],
+    ['NEXT EPISODE', true],
   ])('takes "%s" for an episode (next: %s)', (text, isNext) => {
     expect(EpisodeLinks.phraseScore(text, isNext)).toBe(2);
   });
@@ -48,10 +66,18 @@ describe('EpisodeLinks.phraseScore', () => {
 
   it.each([
     // A page of a list, not an episode.
-    ['Next page', true], ['Nächste Seite', true], ['Page suivante', true], ['下一页', true], ['次のページ', true],
+    ['Next page', true],
+    ['Nächste Seite', true],
+    ['Page suivante', true],
+    ['下一页', true],
+    ['次のページ', true],
     // The other direction, other words, a word that only starts like one.
-    ['Previous episode', true], ['Next episode', false], ['Nextflix', true], ['Next episodes list', true],
-    ['', true], [null, true],
+    ['Previous episode', true],
+    ['Next episode', false],
+    ['Nextflix', true],
+    ['Next episodes list', true],
+    ['', true],
+    [null, true],
   ])('does not take "%s" (next: %s)', (text, isNext) => {
     expect(EpisodeLinks.phraseScore(text, isNext)).toBe(0);
   });
@@ -213,8 +239,43 @@ describe('EpisodeLinks.normalize', () => {
   const OLD_MARKS = /^[\s«»‹›<>←→⟨⟩❮❯|·•…:\-–—]+|[\s«»‹›<>←→⟨⟩❮❯|·•…:\-–—]+$/g;
   const oldNormalize = (text) => String(text || '').replace(/\s+/g, ' ').replace(OLD_MARKS, '').trim().toLowerCase()
       .replace(/i̇/g, 'i').replace(/ı/g, 'i');
-  const PIECES = ['a', 'B', 'İ', 'ı', ' ', '\t', '\n', ' ', '　', '«', '»', '‹', '›', '<', '>', '←', '→',
-    '⟨', '⟩', '❮', '❯', '|', '·', '•', '…', ':', '-', '–', '—', 'next', 'Folge', '1', '.', '_', '*'];
+  const PIECES = [
+    'a',
+    'B',
+    'İ',
+    'ı',
+    ' ',
+    '\t',
+    '\n',
+    ' ',
+    '　',
+    '«',
+    '»',
+    '‹',
+    '›',
+    '<',
+    '>',
+    '←',
+    '→',
+    '⟨',
+    '⟩',
+    '❮',
+    '❯',
+    '|',
+    '·',
+    '•',
+    '…',
+    ':',
+    '-',
+    '–',
+    '—',
+    'next',
+    'Folge',
+    '1',
+    '.',
+    '_',
+    '*',
+  ];
 
   it('gives what the regex gave, for any text', () => {
     fc.assert(fc.property(fc.array(fc.constantFrom(...PIECES), {maxLength: 40}), (pieces) => {

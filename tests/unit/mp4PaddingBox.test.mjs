@@ -67,8 +67,15 @@ function readUntilIndexed(file) {
   mp4box.onReady = () => {
     indexed = true;
   };
-  const player = {metaData: null, mp4box, videoTracks: [], audioTracks: [], startOffset: MP4Player.prototype.startOffset,
-    getCurrentVideoLevelID: () => 'v', client: {getFragment: (/** @type {string} */ level, /** @type {number} */ sn) => ({sn})}};
+  const player = {
+    metaData: null,
+    mp4box,
+    videoTracks: [],
+    audioTracks: [],
+    startOffset: MP4Player.prototype.startOffset,
+    getCurrentVideoLevelID: () => 'v',
+    client: {getFragment: (/** @type {string} */ level, /** @type {number} */ sn) => ({sn})},
+  };
   const read = [];
   while (!indexed && read.length < 20) {
     const {sn} = currentFragment.call(player);

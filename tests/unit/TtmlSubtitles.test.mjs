@@ -94,7 +94,10 @@ describe('closeOpenEnds', () => {
       {start: 2, end: 4, text: 'b'},
     ]);
     expect(cues.map((cue) => [cue.text, cue.start, cue.end])).toEqual([
-      ['a', 1, 2], ['a2', 1, 3], ['b', 2, 4], ['c', 5, 7],
+      ['a', 1, 2],
+      ['a2', 1, 3],
+      ['b', 2, 4],
+      ['c', 5, 7],
     ]);
   });
 

@@ -96,19 +96,28 @@ describe('the extension asking the helper', () => {
 
   it('asks mpv\'s decoder properties over ipc, and reads them by their order', async () => {
     const sent = helper([answers('d3d11va', 'auto-safe', 'av1', 1920, 1080)]);
-    expect(await new MpvBackend().decoderStatus(20000)).toEqual({ok: true, running: true,
-      decoder: {hardware: true, api: 'd3d11va', format: 'av1', width: 1920, height: 1080}});
+    expect(await new MpvBackend().decoderStatus(20000)).toEqual({
+      ok: true,
+      running: true,
+      decoder: {hardware: true, api: 'd3d11va', format: 'av1', width: 1920, height: 1080},
+    });
     expect(sent).toEqual([{type: 'ipc', commands: COMMANDS}]);
   });
 
   it('asks once a second while mpv opens the stream, then answers', async () => {
     vi.useFakeTimers();
-    const sent = helper([answers(undefined), {ok: false, busy: true, error: 'mpv did not answer', ...Current},
-      answers('vaapi', 'auto-safe', 'hevc', 3840, 2160)]);
+    const sent = helper([
+      answers(undefined),
+      {ok: false, busy: true, error: 'mpv did not answer', ...Current},
+      answers('vaapi', 'auto-safe', 'hevc', 3840, 2160),
+    ]);
     const status = new MpvBackend().decoderStatus(20000);
     await vi.advanceTimersByTimeAsync(2000);
-    expect(await status).toEqual({ok: true, running: true,
-      decoder: {hardware: true, api: 'vaapi', format: 'hevc', width: 3840, height: 2160}});
+    expect(await status).toEqual({
+      ok: true,
+      running: true,
+      decoder: {hardware: true, api: 'vaapi', format: 'hevc', width: 3840, height: 2160},
+    });
     expect(sent).toHaveLength(3);
   });
 
@@ -190,8 +199,11 @@ describe('the toolbar button with mpv\'s decoder', () => {
 
   it('says what to add to mpv.conf when mpv decodes in software, and changes nothing else', () => {
     BackgroundUtils.updateTabIcon(tab({mpvDecoder: {hardware: false, api: 'no', format: 'h264', width: 1280, height: 720}}));
-    expect(calls.title).toEqual({title: 'FastStream - Playing in MPV - decoded by the processor (H.264 1280x720): ' +
-      'add hwdec=auto-safe to mpv.conf to decode on the graphics card', tabId: 3});
+    expect(calls.title).toEqual({
+      title: 'FastStream - Playing in MPV - decoded by the processor (H.264 1280x720): ' +
+      'add hwdec=auto-safe to mpv.conf to decode on the graphics card',
+      tabId: 3,
+    });
     expect(calls.badge).toEqual({text: '', tabId: 3});
   });
 
@@ -199,8 +211,11 @@ describe('the toolbar button with mpv\'s decoder', () => {
     const decoder = {hardware: false, api: 'no', format: 'h264', width: 1280, height: 720};
     BackgroundUtils.updateTabIcon(tab({mpvDecoder: decoder, mpvError: 'mpv executable not found'}));
     expect(calls.title.title).toBe('FastStream - MPV - the stream did not open: mpv executable not found');
-    BackgroundUtils.updateTabIcon(tab({mpvDecoder: decoder, mpvError: 'The mpv helper on this computer is out of date',
-      mpvHostOutdated: true}));
+    BackgroundUtils.updateTabIcon(tab({
+      mpvDecoder: decoder,
+      mpvError: 'The mpv helper on this computer is out of date',
+      mpvHostOutdated: true,
+    }));
     expect(calls.title.title).toMatch(/out of date/);
   });
 });
@@ -222,8 +237,13 @@ describe('the background after a hand-off', () => {
    * @param {Object} port - The watch's port.
    */
   const decodes = (port) => {
-    for (const [id, name, data] of [[10, 'hwdec-current', 'd3d11va'], [11, 'hwdec', 'auto-safe'], [12, 'video-format', 'av1'],
-      [13, 'width', 1920], [14, 'height', 1080]]) {
+    for (const [id, name, data] of [
+      [10, 'hwdec-current', 'd3d11va'],
+      [11, 'hwdec', 'auto-safe'],
+      [12, 'video-format', 'av1'],
+      [13, 'width', 1920],
+      [14, 'height', 1080],
+    ]) {
       port.emit({type: 'mpv', data: {event: 'property-change', id, name, data}});
     }
   };
@@ -243,8 +263,11 @@ describe('the background after a hand-off', () => {
     const session = bg.session;
     bg.unload();
 
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
-      tabs: [{id: 1, url: PAGE}], session});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+      session,
+    });
     expect(bg.titles.get(1)).toBe(HW_TITLE);
   });
 
@@ -295,10 +318,17 @@ describe('the background after a hand-off', () => {
         {ok: true, replies: [success('no'), success('auto-safe'), success('hevc'), success(3840), success(2160)]},
     });
     const answer = await bg.message({type: 'MPV_TEST'}, {});
-    expect(answer).toMatchObject({ok: true, mpv: true, path: 'C:/mpv/mpv.exe',
-      decoder: {hardware: false, api: 'no', format: 'hevc'}, decoderText: 'HEVC 3840x2160'});
-    expect(bg.native.find((m) => m.type === 'ipc')).toEqual({type: 'ipc',
-      commands: ['hwdec-current', 'hwdec', 'video-format', 'width', 'height'].map((name) => ['get_property', name])});
+    expect(answer).toMatchObject({
+      ok: true,
+      mpv: true,
+      path: 'C:/mpv/mpv.exe',
+      decoder: {hardware: false, api: 'no', format: 'hevc'},
+      decoderText: 'HEVC 3840x2160',
+    });
+    expect(bg.native.find((m) => m.type === 'ipc')).toEqual({
+      type: 'ipc',
+      commands: ['hwdec-current', 'hwdec', 'video-format', 'width', 'height'].map((name) => ['get_property', name]),
+    });
   });
 
   it('leaves the decoder out of "Test mpv connection" for an outdated host, which it says is outdated', async () => {

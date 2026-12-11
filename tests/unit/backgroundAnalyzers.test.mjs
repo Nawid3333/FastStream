@@ -142,8 +142,14 @@ describe('a background analysis that failed', () => {
     const {AudioAnalyzer} = await import('../../chrome/player/modules/analyzer/AudioAnalyzer.mjs');
     for (const make of [(client) => new PreviewFrameExtractor(client), (client) => {
       const analyzer = Object.create(AudioAnalyzer.prototype);
-      Object.assign(analyzer, {client, backgroundAnalyzerStatus: 'idle', backgroundAnalyzerSource: null,
-        backgroundAnalyzerPlayer: null, backgroundStarts: 0, backgroundDoneRanges: []});
+      Object.assign(analyzer, {
+        client,
+        backgroundAnalyzerStatus: 'idle',
+        backgroundAnalyzerSource: null,
+        backgroundAnalyzerPlayer: null,
+        backgroundStarts: 0,
+        backgroundDoneRanges: [],
+      });
       return analyzer;
     }]) {
       const client = makeClient(null);
@@ -479,8 +485,14 @@ describe('the background analyses: when one is done', () => {
     vi.stubGlobal('requestAnimationFrame', (callback) => loop.push(callback));
     vi.stubGlobal('document', {createElement: () => ({getContext: () => ({drawImage: () => {}}), toBlob: () => {}})});
     const video = {videoWidth: 640, videoHeight: 360, seeking: false};
-    const player = {currentTime: 0, readyState: 4, duration: 4, getVideo: () => video,
-      createContext: () => ({on: vi.fn(), destroy: vi.fn()}), destroy: vi.fn()};
+    const player = {
+      currentTime: 0,
+      readyState: 4,
+      duration: 4,
+      getVideo: () => video,
+      createContext: () => ({on: vi.fn(), destroy: vi.fn()}),
+      destroy: vi.fn(),
+    };
     const client = makeClient(player);
     client.isRegionBuffered = () => false;
     const extractor = new PreviewFrameExtractor(client);
@@ -508,8 +520,14 @@ describe('the background analyses: a player that fails', () => {
   async function emittingPlayer() {
     const {EventEmitter} = await import('../../chrome/player/modules/eventemitter.mjs');
     const {DefaultPlayerEvents} = await import('../../chrome/player/enums/DefaultPlayerEvents.mjs');
-    const video = Object.assign(new EventTarget(), {readyState: 0, paused: true, playbackRate: 1, currentTime: 0,
-      videoWidth: 640, videoHeight: 360});
+    const video = Object.assign(new EventTarget(), {
+      readyState: 0,
+      paused: true,
+      playbackRate: 1,
+      currentTime: 0,
+      videoWidth: 640,
+      videoHeight: 360,
+    });
     const player = Object.assign(new EventEmitter(), {
       setup: vi.fn(async () => {}),
       setSource: vi.fn(async () => {}),
@@ -603,14 +621,24 @@ describe('the background analyses: a player that fails at another time', () => {
   async function emitting() {
     const {EventEmitter} = await import('../../chrome/player/modules/eventemitter.mjs');
     const {DefaultPlayerEvents} = await import('../../chrome/player/enums/DefaultPlayerEvents.mjs');
-    const video = Object.assign(new EventTarget(), {readyState: 0, paused: true, playbackRate: 1, currentTime: 0,
-      videoWidth: 640, videoHeight: 360});
+    const video = Object.assign(new EventTarget(), {
+      readyState: 0,
+      paused: true,
+      playbackRate: 1,
+      currentTime: 0,
+      videoWidth: 640,
+      videoHeight: 360,
+    });
     const player = Object.assign(new EventEmitter(), {
       setup: vi.fn(async () => {}),
       setSource: vi.fn(async () => {}),
       getVideo: () => video,
-      currentTime: 0, duration: 600, readyState: 0, paused: true,
-      play() {}, pause() {},
+      currentTime: 0,
+      duration: 600,
+      readyState: 0,
+      paused: true,
+      play() {},
+      pause() {},
       createContext() {
         return {on: (event, listener) => player.on(event, listener), destroy() {}};
       },

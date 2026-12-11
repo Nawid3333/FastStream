@@ -51,10 +51,15 @@ export function unplayableAudioMessage({isAndroid, isExtension, mpvMode}, failed
  */
 function unplayableAudioText(client, codecs, failed) {
   const names = [...new Set(codecs.map(codecName))].join(', ');
-  const {key, mpv} = unplayableAudioMessage({isAndroid: EnvUtils.isAndroid(), isExtension: EnvUtils.isExtension(),
-    mpvMode: !!client.options.mpvMode}, failed);
-  return {message: Localize.getMessage(key, [names]),
-    onClick: mpv ? () => client.interfaceController.saveManager.openInMpv() : null};
+  const {key, mpv} = unplayableAudioMessage({
+    isAndroid: EnvUtils.isAndroid(),
+    isExtension: EnvUtils.isExtension(),
+    mpvMode: !!client.options.mpvMode,
+  }, failed);
+  return {
+    message: Localize.getMessage(key, [names]),
+    onClick: mpv ? () => client.interfaceController.saveManager.openInMpv() : null,
+  };
 }
 
 /**

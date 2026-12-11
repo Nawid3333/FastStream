@@ -131,11 +131,18 @@ describe('a buffer kept longer than the event page lives', () => {
     const dir = disk.dirs.get('fsblob-1-1');
     expect([...dir.files.keys()]).toEqual(['k0']);
     expect(await dir.files.get('k0').text()).toBe('one');
-    expect(dir.record).toEqual({browser: 'run-1', key: KEY, until: 1_000_000 + 5 * 60000, since: 1_000_000, url: kept.url,
-      near: null, entries: [
+    expect(dir.record).toEqual({
+      browser: 'run-1',
+      key: KEY,
+      until: 1_000_000 + 5 * 60000,
+      since: 1_000_000,
+      url: kept.url,
+      near: null,
+      entries: [
         {url: 'https://cdn.test/v/seg-1.ts', responseType: 'arraybuffer', dataSize: 3, file: 'k0'},
         {url: 'https://cdn.test/v/seg-2.ts', responseType: 'arraybuffer', dataSize: 5, file: 'f0'},
-      ]});
+      ],
+    });
     // Its RAM is let go of: the file is it now.
     expect(kept.entries[0].blob).toBeUndefined();
     expect(disk.schedule).toHaveBeenLastCalledWith(1_000_000 + 5 * 60000);
@@ -281,8 +288,14 @@ describe('a buffer kept longer than the event page lives', () => {
     stash.put(KEY, handOff(), HOUR);
     await settle();
     // Its record, from a write the event page before had begun.
-    list([{session: 'fsblob-1-1', record: {browser: 'run-1', key: KEY, until: 1_000_000 + HOUR, since: 1_000_000,
-      url: 'https://cdn.test/v/master.m3u8?t=A', entries: []}}]);
+    list([{session: 'fsblob-1-1', record: {
+      browser: 'run-1',
+      key: KEY,
+      until: 1_000_000 + HOUR,
+      since: 1_000_000,
+      url: 'https://cdn.test/v/master.m3u8?t=A',
+      entries: [],
+    }}]);
     await stash.ready;
     await settle();
     expect(dropSession).not.toHaveBeenCalled();
@@ -386,9 +399,14 @@ describe('a buffer kept longer than the event page lives', () => {
 
   it('counts what an earlier event page kept when it makes room for a new one', async () => {
     const disk = fakeDisk({limit: 10});
-    disk.dir('fsblob-1-old').record = {browser: 'run-1', key: 'old', until: 1_000_000 + HOUR, since: 990_000,
-      url: 'https://cdn.test/v/m.m3u8', entries: [{url: 'https://cdn.test/v/seg-9.ts', responseType: 'arraybuffer',
-        dataSize: 8, file: 'f0'}]};
+    disk.dir('fsblob-1-old').record = {
+      browser: 'run-1',
+      key: 'old',
+      until: 1_000_000 + HOUR,
+      since: 990_000,
+      url: 'https://cdn.test/v/m.m3u8',
+      entries: [{url: 'https://cdn.test/v/seg-9.ts', responseType: 'arraybuffer', dataSize: 8, file: 'f0'}],
+    };
     const records = [{session: 'fsblob-1-old', record: disk.dirs.get('fsblob-1-old').record}];
     let list;
     disk.listKept.mockImplementationOnce(() => new Promise((resolve) => (list = resolve)));
@@ -410,10 +428,15 @@ describe('the disk of kept buffers (KeptBufferDisk)', () => {
     const set = vi.fn(async () => {});
     vi.stubGlobal('chrome', {storage: {session: {set}}});
     let finish;
-    const writable = {write: vi.fn(() => new Promise((resolve) => (finish = resolve))), close: vi.fn(async () => {}),
-      abort: vi.fn(async () => {})};
-    const dir = {getDirectoryHandle: vi.fn(async () => dir),
-      getFileHandle: vi.fn(async () => ({createWritable: async () => writable}))};
+    const writable = {
+      write: vi.fn(() => new Promise((resolve) => (finish = resolve))),
+      close: vi.fn(async () => {}),
+      abort: vi.fn(async () => {}),
+    };
+    const dir = {
+      getDirectoryHandle: vi.fn(async () => dir),
+      getFileHandle: vi.fn(async () => ({createWritable: async () => writable})),
+    };
     vi.stubGlobal('navigator', {storage: {getDirectory: async () => dir}});
     const writing = keptBufferDisk().writeFile('fsblob-1-1', 'k0', new Blob(['x']));
     // Firefox unloads an idle event page 30 s after its last extension call.
@@ -425,10 +448,9 @@ describe('the disk of kept buffers (KeptBufferDisk)', () => {
   });
 
   it('removes a record that is gone already without an error', async () => {
-    const dir = {getDirectoryHandle: vi.fn(async () => dir),
-      removeEntry: vi.fn(async () => {
-        throw new DOMException('Gone', 'NotFoundError');
-      })};
+    const dir = {getDirectoryHandle: vi.fn(async () => dir), removeEntry: vi.fn(async () => {
+      throw new DOMException('Gone', 'NotFoundError');
+    })};
     vi.stubGlobal('navigator', {storage: {getDirectory: async () => dir}});
     await expect(keptBufferDisk().removeRecord('fsblob-1-1')).resolves.toBeUndefined();
     expect(dir.removeEntry).toHaveBeenCalledWith('_kept.json');

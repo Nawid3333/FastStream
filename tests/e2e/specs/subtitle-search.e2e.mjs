@@ -19,9 +19,12 @@ const DOWNLOAD_LINK = 'https://www.opensubtitles.com/download/0123456789ABCDEF/s
  */
 function answer(title, pages = 1) {
   return {response: {page: 1, total_pages: pages, data: [{attributes: {
-    language: 'en', download_count: 5, url: 'https://www.opensubtitles.com/en/subtitles/x',
+    language: 'en',
+    download_count: 5,
+    url: 'https://www.opensubtitles.com/en/subtitles/x',
     feature_details: {movie_name: title, title, year: 2000, feature_type: 'Movie', imdb_id: 1000 + title.length},
-    uploader: {name: 'someone'}, files: [{file_id: 1}],
+    uploader: {name: 'someone'},
+    files: [{file_id: 1}],
   }}]}};
 }
 
@@ -268,7 +271,9 @@ describe('Subtitle search', function() {
    * @return {Promise<void>}
    */
   const answerFile = (text) => browser.execute((text) => window.__requests[4].resolve({
-    status: 200, response: new TextEncoder().encode(text).buffer, getResponseHeader: () => null,
+    status: 200,
+    response: new TextEncoder().encode(text).buffer,
+    getResponseHeader: () => null,
   }), text);
 
   it('drops a download that finishes after the subtitles were cleared for another video', async function() {

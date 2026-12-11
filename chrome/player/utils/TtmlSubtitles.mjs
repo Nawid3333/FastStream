@@ -116,20 +116,37 @@ export function isTtml(text) {
 
 /** @type {Map<string, number[]>} */
 const NAMED_COLORS = new Map(Object.entries({
-  transparent: [0, 0, 0, 0], black: [0, 0, 0, 255], silver: [192, 192, 192, 255],
-  gray: [128, 128, 128, 255], white: [255, 255, 255, 255], maroon: [128, 0, 0, 255],
-  red: [255, 0, 0, 255], purple: [128, 0, 128, 255], fuchsia: [255, 0, 255, 255],
-  magenta: [255, 0, 255, 255], green: [0, 128, 0, 255], lime: [0, 255, 0, 255],
-  olive: [128, 128, 0, 255], yellow: [255, 255, 0, 255], navy: [0, 0, 128, 255],
-  blue: [0, 0, 255, 255], teal: [0, 128, 128, 255], aqua: [0, 255, 255, 255], cyan: [0, 255, 255, 255],
+  transparent: [0, 0, 0, 0],
+  black: [0, 0, 0, 255],
+  silver: [192, 192, 192, 255],
+  gray: [128, 128, 128, 255],
+  white: [255, 255, 255, 255],
+  maroon: [128, 0, 0, 255],
+  red: [255, 0, 0, 255],
+  purple: [128, 0, 128, 255],
+  fuchsia: [255, 0, 255, 255],
+  magenta: [255, 0, 255, 255],
+  green: [0, 128, 0, 255],
+  lime: [0, 255, 0, 255],
+  olive: [128, 128, 0, 255],
+  yellow: [255, 255, 0, 255],
+  navy: [0, 0, 128, 255],
+  blue: [0, 0, 255, 255],
+  teal: [0, 128, 128, 255],
+  aqua: [0, 255, 255, 255],
+  cyan: [0, 255, 255, 255],
 }));
 
 // The WebVTT colour classes the player draws. White is the viewer's colour setting, and black
 // text would vanish into the subtitle background: neither is written.
 /** @type {Map<string, string>} */
 const CUE_COLOR_CLASSES = new Map(Object.entries({
-  '0,255,0': 'lime', '0,255,255': 'cyan', '255,0,0': 'red',
-  '255,255,0': 'yellow', '255,0,255': 'magenta', '0,0,255': 'blue',
+  '0,255,0': 'lime',
+  '0,255,255': 'cyan',
+  '255,0,0': 'red',
+  '255,255,0': 'yellow',
+  '255,0,255': 'magenta',
+  '0,0,255': 'blue',
 }));
 
 /**
