@@ -19,6 +19,7 @@ import {inExtensionPage} from '../extension-page.mjs';
 const SITE_PORT = 41984;
 const SITE = `http://127.0.0.1:${SITE_PORT}`;
 const REFERER = 'https://video-site.test/watch/1';
+const COOKIE = 'faststream_test=synthetic';
 
 let siteServer;
 const seen = new Map();
@@ -32,7 +33,7 @@ describe('Header rules for a stream URL', function() {
         'Content-Type': 'text/plain',
         'Access-Control-Allow-Origin': '*',
       });
-      res.end('ok');
+      res.end(id === 'credential' ? req.headers.cookie || '' : 'ok');
     });
     await new Promise((resolve, reject) => {
       siteServer.on('error', reject);
@@ -85,6 +86,22 @@ describe('Header rules for a stream URL', function() {
       expect(seen.get(id)).toBe(REFERER);
     });
   }
+
+  it('sends a credential only for the literal URL with a signed query', async function() {
+    const exact = SITE + '/stream/vidéo(1).ts?acl=/*&sig=a^b|c&id=credential';
+    const page = await inExtensionPage((args, done) => {
+      chrome.runtime.sendMessage({
+        type: 'SET_HEADERS',
+        url: args.exact,
+        commands: [{operation: 'set', header: 'Cookie', value: args.cookie}],
+      }).then(() => Promise.all([args.exact, args.neighbor].map(async (url) => {
+        const response = await fetch(url, {cache: 'no-store'});
+        return {status: response.status, cookie: await response.text()};
+      }))).then(done)
+          .catch((e) => done({error: String(e)}));
+    }, {exact, neighbor: exact + '&extra=1', cookie: COOKIE});
+    expect(page).toEqual([{status: 200, cookie: COOKIE}, {status: 200, cookie: ''}]);
+  });
 
   it('answers when Firefox refuses the header rule, so the load does not wait on it', async function() {
     // "Referer:" left empty in the source's header box: Firefox refuses a set with no value

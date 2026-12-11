@@ -2162,13 +2162,21 @@ readyState 0 behind "This video is copy-protected (DRM)…", where Vimeo's own p
   taken for the stream, each request of the player went through the redirect without the page's
   Referer (refused by a CDN that checks it), and a link that ran out opened a player on the
   hoster's "expired" page.
-- **`NetRequestRuleManager.addHeaderRule`** - `urlFilter` has no escape character: a `\` is a
-  literal character to match (Firefox's CompiledUrlFilter), so escaping a `*` made the rule
-  demand a backslash no URL has (an Akamai `acl=/*` token got no Referer). The URL goes in
-  unescaped: a `*`, `^` or `|` from it can only widen the match, and the rule is held to one
-  tab and a few seconds. A `|` at the very end would anchor the end, so a `*` follows it. Rules
-  whose removal failed three times are removed again in the same call that adds a new one, as
-  the browser may still hold their ids.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f1a79f07dc5bca8a6a37e9f676b2223312353c3778c09b8e7697954f9d3c4dc0 -->
+
+- **`NetRequestRuleManager.addHeaderRule`** - Credential headers use a case-sensitive,
+  escaped regex anchored to the canonical URL and restricted to its destination domain.
+  This keeps the browser match within the URL approved by the player. Other headers still
+  use `urlFilter`, which has no escape character: a backslash is literal, so escaping
+  a star in an Akamai token would drop the Referer. A final pipe would anchor the end,
+  so a star follows it. Both rule types are limited to the tab and extension initiator.
+  Rules whose removal failed three times are removed again in the same call that adds
+  a new one, as the browser may still hold their ids.
+  See `tests/e2e/ext-specs/header-rules.e2e.mjs` for Firefox coverage.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **`TabTracker.trimTracked`** - A page that is never left grew its frame's source and subtitle
   lists without end: an HLS or DASH player's pieces are detected one by one, thousands in an
   evening, and each went to every player tab. A list keeps at most `SameShapeLimit` files of

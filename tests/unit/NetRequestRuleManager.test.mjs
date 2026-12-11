@@ -57,6 +57,38 @@ describe('RuleManager.addHeaderRule', () => {
     expect(added[0].action.requestHeaders).toEqual(commands);
   });
 
+  it.each(['CoOkIe', 'AUTHORIZATION', 'Proxy-Authorization'])('binds %s to the literal request URL', async (header) => {
+    const manager = new RuleManager();
+    const commands = [{operation: 'set', header, value: 'synthetic'}];
+    await manager.addHeaderRule('https://cdn.test:8443/vidéo(1)?acl=/*&sig=a^b|c', 7, commands);
+
+    const {condition, action} = added[0];
+    expect(condition).toMatchObject({
+      isUrlFilterCaseSensitive: true,
+      requestDomains: ['cdn.test'],
+      tabIds: [7],
+      initiatorDomains: ['0f3e2c1a-uuid-of-the-extension'],
+    });
+    expect(condition).not.toHaveProperty('urlFilter');
+    const pattern = new RegExp(condition.regexFilter);
+    expect(pattern.test('https://cdn.test:8443/vid%C3%A9o(1)?acl=/*&sig=a^b|c')).toBe(true);
+    for (const url of [
+      'http://cdn.test:8443/vid%C3%A9o(1)?acl=/*&sig=a^b|c',
+      'https://cdn.test/vid%C3%A9o(1)?acl=/*&sig=a^b|c',
+      'https://sub.cdn.test:8443/vid%C3%A9o(1)?acl=/*&sig=a^b|c',
+      'https://cdn.test:8443/vid%C3%A9o(1)?acl=/other&sig=a^b|c',
+      'https://cdn.test:8443/vid%C3%A9o(1)?acl=/*&sig=a^b|cd',
+    ]) expect(pattern.test(url)).toBe(false);
+    expect(action.requestHeaders).toEqual(commands);
+  });
+
+  it.each(['https://*.cdn.test/key', 'not a URL', 'data:text/plain,key'])('refuses a credential rule for %s', async (url) => {
+    const manager = new RuleManager();
+    await expect(manager.addHeaderRule(url, 7, [{operation: 'set', header: 'cookie', value: 'synthetic=1'}])).rejects.toThrow();
+    expect(added).toHaveLength(0);
+    expect(manager.rules).toHaveLength(0);
+  });
+
   // The rule is for one tab, and a player's tab is the page's tab: without the initiator
   // condition, the page's own requests to that URL got the player's headers for 5 s. A
   // page that framed the player could then send its requests to another site with a

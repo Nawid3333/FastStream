@@ -12,6 +12,30 @@ function asRequested(url) {
   }
 }
 
+const credentialHeaders = ['cookie', 'authorization', 'proxy-authorization'];
+
+/**
+ * @param {string} url
+ * @param {FSHeaderCommand[]} commands
+ * @return {chrome.declarativeNetRequest.RuleCondition}
+ */
+function destinationCondition(url, commands) {
+  if (commands.some(({header, operation}) => operation !== 'remove' && credentialHeaders.includes(header.toLowerCase()))) {
+    const {href, hostname, protocol} = new URL(url);
+    // URL parses IP addresses and canonicalizes IDNs, but can accept non-hostname text such as '*'.
+    const validHost = hostname.startsWith('[') || /^(?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)*[a-z\d](?:[a-z\d-]*[a-z\d])?\.?$/.test(hostname);
+    if (!/^https?:$/.test(protocol) || !validHost) throw new Error('Invalid destination for a credential header rule');
+    // The rule must match the same destination the caller approved, including scheme, port and path.
+    return {
+      regexFilter: '^' + href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$',
+      isUrlFilterCaseSensitive: true,
+      requestDomains: [hostname],
+    };
+  }
+  // urlFilter has no escape character; keep its matching behavior for rules without credentials.
+  return {urlFilter: '||' + url.replace(/^https?:\/\//, '').replace(/\|$/, '|*')};
+}
+
 /**
  * What Firefox matches initiatorDomains against for the extension's own requests.
  * @return {string}
@@ -133,8 +157,10 @@ export class RuleManager {
    */
   async addHeaderRule(url, tabId, requestHeaderCommands, lifetimeMs) {
     await this.initialClear;
+    const requestedUrl = asRequested(url);
+    const destination = destinationCondition(requestedUrl, requestHeaderCommands);
     // The same rule still held is kept longer instead of added again, once the browser has taken it.
-    const key = JSON.stringify([asRequested(url), tabId, requestHeaderCommands]);
+    const key = JSON.stringify([requestedUrl, tabId, requestHeaderCommands]);
     const same = this.rules.find((held) => held.key === key && !held.removeAttempts && held.expiresAt > Date.now());
     if (same && await same.ready && this.rules.includes(same) && same.expiresAt > Date.now()) {
       same.expiresAt = Math.max(same.expiresAt, Date.now() + RuleEntry.lifetime(lifetimeMs));
@@ -156,8 +182,7 @@ export class RuleManager {
         requestHeaders: requestHeaderCommands,
       },
       condition: {
-        // urlFilter has no escape character, so the URL goes unescaped; a trailing `|` would anchor the end.
-        urlFilter: '||' + asRequested(url).replace(/^https?:\/\//, '').replace(/\|$/, '|*'),
+        ...destination,
         tabIds: [tabId],
         // Only the extension's own requests: the tab is the page's too.
         initiatorDomains: [extensionHost()],
