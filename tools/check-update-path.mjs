@@ -59,6 +59,19 @@ export function readZip(buffer) {
 }
 
 /**
+ * @param {string} encodedName
+ * @return {boolean}
+ */
+function isAssetName(encodedName) {
+  try {
+    const name = decodeURIComponent(encodedName);
+    return name.length > 0 && !name.includes('/') && !name.includes('\\');
+  } catch {
+    return false;
+  }
+}
+
+/**
  * @typedef {{version: string, update_link: string, update_hash: string, applications?: {gecko?: {strict_min_version?: string}}}} UpdateEntry
  * @typedef {{addons?: Object<string, {updates: UpdateEntry[]}>}} UpdatesJson
  * @param {UpdatesJson} json
@@ -80,14 +93,17 @@ export function checkUpdatesJson(json, {id, version, repo, tag}) {
     return {problems: [`updates.json offers ${updates.map((u) => u.version).join(', ')}, not ${version}`]};
   }
   const problems = [];
-  const releaseFiles = `https://github.com/${repo}/releases/download/${tag}/`;
-  if (typeof entry.update_link !== 'string' || !entry.update_link.startsWith(releaseFiles)) {
+  const releasePath = `/${repo}/releases/download/${tag}/`;
+  const url = typeof entry.update_link === 'string' ? URL.parse(entry.update_link) : null;
+  // Check the normalized path that fetch will use. An asset URL needs only an origin and path.
+  if (!url || url.origin !== 'https://github.com' || url.href !== url.origin + url.pathname ||
+      !url.pathname.startsWith(releasePath) || !isAssetName(url.pathname.slice(releasePath.length))) {
     problems.push(`update_link ${entry.update_link} is not a file of ${tag}`);
   }
   if (!/^sha256:[0-9a-f]{64}$/.test(entry.update_hash || '')) {
     problems.push(`update_hash ${entry.update_hash} is not a sha256 hash`);
   }
-  return {problems, entry};
+  return {problems, entry: problems.length === 0 && url ? {...entry, update_link: url.href} : entry};
 }
 
 /**
