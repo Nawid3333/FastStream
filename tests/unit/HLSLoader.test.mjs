@@ -281,11 +281,15 @@ describe('HLSLoader, init segments', () => {
     // The playlist's EXT-X-MAP moved to another address after the level's init was stored.
     const {player, getFile, requestFragment} = makePlayer(storedInit(INIT));
     const other = {...INIT, url: 'http://127.0.0.1/init-b.mp4'};
-    new (hlsLoaderFactory(player))().load({url: other.url, frag: other}, {}, fragmentCallbacks());
+    player.source = {url: 'http://127.0.0.1/index.m3u8', headers: {Cookie: 'session=test'}};
+    player.fragmentRequester.decryptionFor = vi.fn(() => null);
+    const headers = {Accept: 'application/octet-stream'};
+    new (hlsLoaderFactory(player))().load({url: other.url, frag: other, headers}, {}, fragmentCallbacks());
 
     expect(requestFragment).not.toHaveBeenCalled();
     expect(getFile).toHaveBeenCalledTimes(1);
-    expect(getFile.mock.calls[0][0].url).toBe(other.url);
+    expect(getFile.mock.calls[0][0]).toMatchObject({url: other.url, headers: {...headers, Cookie: 'session=test'}});
+    expect(player.fragmentRequester.decryptionFor).toHaveBeenCalledWith(other, headers);
   });
 
   it('fails a load it could not start, rather than leaving hls.js waiting for it', () => {
