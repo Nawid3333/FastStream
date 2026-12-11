@@ -113,7 +113,7 @@ describe('addedLines and checkAdded', () => {
   });
 });
 
-describe('the commit guard in a clone', () => {
+describe('the privacy guard in a clone', () => {
   const script = path.resolve('tools/privacy-check.mjs');
   /** @type {string[]} */
   const dirs = [];
@@ -134,14 +134,16 @@ describe('the commit guard in a clone', () => {
     fs.writeFileSync(path.join(dir, '.git', 'info', 'private-words'), 'Secret Show\n');
     return {dir, git};
   };
-  const staged = (dir) => {
+  const runGuard = (dir, args, options = {}) => {
     try {
-      execFileSync(process.execPath, ['tools/privacy-check.mjs', 'staged'], {cwd: dir, encoding: 'utf8', stdio: 'pipe'});
+      execFileSync(process.execPath, ['tools/privacy-check.mjs', ...args],
+          {cwd: dir, encoding: 'utf8', stdio: 'pipe', ...options});
       return {code: 0, err: ''};
     } catch (error) {
       return {code: error.status, err: String(error.stderr)};
     }
   };
+  const staged = (dir) => runGuard(dir, ['staged']);
 
   it('lets a clean commit through and refuses one with a private word, quoting it locally', () => {
     const {dir, git} = clone();
@@ -165,6 +167,49 @@ describe('the commit guard in a clone', () => {
     expect(result.err).toContain('the author is not a public identity');
   });
 
+  it('checks Unicode names of binary files in the index, history and CI checkout', () => {
+    const {dir, git} = clone();
+    const word = 'Tést Fixture';
+    const name = `${word}.bin`;
+    git('config', 'core.quotePath', 'true');
+    fs.writeFileSync(path.join(dir, '.git', 'info', 'private-words'), `${word}\n`);
+    fs.writeFileSync(path.join(dir, name), Buffer.from([0]));
+    git('add', '--', name);
+    const stagedResult = staged(dir);
+    expect(stagedResult.code).toBe(1);
+    expect(stagedResult.err).toContain(`the file name "${name}": a private word`);
+
+    git('commit', '-q', '--no-verify', '-m', 'add fixture');
+    const head = git('rev-parse', 'HEAD').trim();
+    const pushResult = runGuard(dir, ['push', 'origin'],
+        {input: `refs/heads/fixture ${head} refs/heads/fixture ${'0'.repeat(40)}\n`});
+    expect(pushResult.code).toBe(1);
+    expect(pushResult.err).toContain(`the file name "${name}": a private word`);
+
+    // The empty commit range isolates CI's tracked filename check.
+    const expectCiFinding = () => {
+      const result = runGuard(dir, ['ci', head, head], {env: {...process.env, PRIVATE_WORDS: word}});
+      expect(result.code).toBe(1);
+      expect(result.err).toContain('a tracked file\'s name: a private word');
+      expect(result.err).not.toContain(word);
+    };
+    expectCiFinding();
+    fs.unlinkSync(path.join(dir, name));
+    expectCiFinding();
+  });
+
+  it('refuses a force-added ignored file whose name Git would quote', () => {
+    const {dir, git} = clone();
+    const name = 'Tést Fixture.bin';
+    git('config', 'core.quotePath', 'true');
+    fs.writeFileSync(path.join(dir, '.gitignore'), '*.bin\n');
+    fs.writeFileSync(path.join(dir, name), Buffer.from([0]));
+    git('add', '-f', '--', name);
+    const result = staged(dir);
+    expect(result.code).toBe(1);
+    expect(result.err).toContain(`"${name}": .gitignore keeps it out of git`);
+  });
+
   // An annotated tag's message is in no commit, and was pushed
   // unchecked.
   it('refuses to push an annotated tag whose message holds a private word', () => {
@@ -174,13 +219,7 @@ describe('the commit guard in a clone', () => {
     git('commit', '-q', '--no-verify', '-m', 'clean');
     const push = (tag) => {
       const sha = git('rev-parse', `refs/tags/${tag}`).trim();
-      try {
-        execFileSync(process.execPath, ['tools/privacy-check.mjs', 'push', 'origin'],
-            {cwd: dir, encoding: 'utf8', stdio: 'pipe', input: `refs/tags/${tag} ${sha} refs/tags/${tag} ${'0'.repeat(40)}\n`});
-        return {code: 0, err: ''};
-      } catch (error) {
-        return {code: error.status, err: String(error.stderr)};
-      }
+      return runGuard(dir, ['push', 'origin'], {input: `refs/tags/${tag} ${sha} refs/tags/${tag} ${'0'.repeat(40)}\n`});
     };
     git('tag', '-a', 'v1', '-m', 'a clean note');
     expect(push('v1')).toEqual({code: 0, err: ''});

@@ -151,7 +151,7 @@ export function checkAdded(lines, names, words, quote) {
     for (const found of findings(text, words)) out.push(`${file}:${line}: ${found.rule}${quote ? `: ${found.text}` : ''}`);
   }
   for (const name of names) {
-    for (const found of findings(name, words)) out.push(`the file name ${quote ? name : '(not shown)'}: ${found.rule}`);
+    for (const found of findings(name, words)) out.push(`the file name ${quote ? JSON.stringify(name) : '(not shown)'}: ${found.rule}`);
   }
   return out;
 }
@@ -176,8 +176,8 @@ function checkCommit(sha, words, quote) {
   }
   // a merge: what it adds to its first parent (the other side's commits are checked themselves)
   const diff = git(['diff-tree', '-p', '-m', '--first-parent', '--root', '--no-commit-id', '--no-color', '--no-ext-diff', '-U0', sha]);
-  const names = git(['diff-tree', '-r', '-m', '--first-parent', '--root', '--no-commit-id', '--name-only', '--no-renames', '--diff-filter=AMT', sha])
-      .split('\n').filter(Boolean);
+  const names = git(['diff-tree', '-r', '-m', '--first-parent', '--root', '--no-commit-id', '--name-only', '-z', '--no-renames', '--diff-filter=AMT', sha])
+      .split('\0').filter(Boolean);
   out.push(...checkAdded(addedLines(diff), names, words, quote).map((message) => `${short}: ${message}`));
   return out;
 }
@@ -213,16 +213,19 @@ function staged() {
         ' git config user.email <id>+<login>@users.noreply.github.com');
     }
   }
-  const names = git(['diff', '--cached', '--name-only', '--no-renames', '--diff-filter=AMT']).split('\n').filter(Boolean);
+  const names = git(['diff', '--cached', '--name-only', '-z', '--no-renames', '--diff-filter=AMT']).split('\0').filter(Boolean);
   if (names.length) {
     let ignored = '';
     try {
-      ignored = git(['check-ignore', '--no-index', '--stdin'], names.join('\n'));
+      // The prefix keeps a leading colon from being parsed as pathspec magic.
+      ignored = git(['check-ignore', '--no-index', '-z', '--stdin'], names.map((name) => `./${name}\0`).join(''));
     } catch (error) {
       // exit 1: none of them is ignored; anything else is a failure
       if (/** @type {{status?: number}} */ (error).status !== 1) throw error;
     }
-    for (const name of ignored.split('\n').filter(Boolean)) out.push(`${name}: .gitignore keeps it out of git (private or generated)`);
+    for (const name of ignored.split('\0').filter(Boolean)) {
+      out.push(`${JSON.stringify(name.slice(2))}: .gitignore keeps it out of git (private or generated)`);
+    }
   }
   const diff = git(['diff', '--cached', '--no-color', '--no-ext-diff', '-U0']);
   out.push(...checkAdded(addedLines(diff), names, words, true));
@@ -274,6 +277,7 @@ function ci(base, head, branch) {
   const words = parseWords(fromEnv || '');
   const out = [];
   for (const name of git(['ls-files', '-z']).split('\0').filter(Boolean)) {
+    for (const found of findings(name, words)) out.push(`a tracked file's name: ${found.rule}`);
     const file = path.join(root, name);
     let text;
     try {
@@ -282,7 +286,6 @@ function ci(base, head, branch) {
       continue; // a submodule or a file the checkout left out
     }
     if (text.includes('\0')) continue; // binary
-    for (const found of findings(name, words)) out.push(`a tracked file's name: ${found.rule}`);
     for (const found of findings(text, words)) out.push(`${name}:${found.line}: ${found.rule}`);
   }
   if (branch) {
