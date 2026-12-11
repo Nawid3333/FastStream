@@ -15,6 +15,11 @@ const FIREFOX_PLAYS = /^(aac|mp3|opus|vorbis|flac|pcm-|ulaw|alaw)/;
 const COPIES_TO_MP4 = new Set(['aac', 'mp3', 'opus', 'flac']);
 // A copy waits for the file after this many packets: the muxer's queue stays short.
 const PACKETS_PER_WAIT = 256;
+// A track copy can stay in RAM even when disk storage was requested.
+const MAX_COPY_BYTES = 256 * 1024 * 1024;
+const MAX_COPY_EXPANSION = 2;
+// Budget for muxer bookkeeping too, even for empty packets.
+const COPY_BYTES_PER_PACKET = 64;
 
 /**
  * A sound track added from a file: one per sound track the file has.
@@ -147,9 +152,15 @@ export async function copySoundTrack(file, trackIndex, store, onProgress, cancel
     /** @type {?number} */
     let start = null;
     let count = 0;
+    let payloadBytes = 0;
+    const maxPayloadBytes = file.size * MAX_COPY_EXPANSION;
     let lastShown = 0;
     for await (const packet of new EncodedPacketSink(track).packets()) {
       if (cancelled()) throw new Error('Cancelled');
+      payloadBytes += packet.data.byteLength;
+      if (payloadBytes > maxPayloadBytes || payloadBytes + (count + 1) * COPY_BYTES_PER_PACKET > MAX_COPY_BYTES) {
+        throw new Error('The sound track exceeds the copy size limit');
+      }
       if (start === null) start = packet.timestamp;
       const added = writer.add('audio', packet, count === 0 ? {decoderConfig} : undefined);
       count++;
