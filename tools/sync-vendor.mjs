@@ -18,6 +18,16 @@ const MP4BOX_CHUNKS = ['styp-BbiO7KT1.mjs', 'rolldown-runtime-CNh9ExCG.mjs'];
 
 const VENDOR = [
   {
+    name: 're2js',
+    from: 'node_modules/re2js/build/index.js',
+    to: 'chrome/player/modules/re2js.mjs',
+  },
+  {
+    name: 're2js',
+    from: 'node_modules/re2js/LICENSE',
+    to: 'chrome/player/modules/re2js.LICENSE.txt',
+  },
+  {
     name: 'hls.js',
     from: 'node_modules/hls.js/dist/hls.mjs',
     to: 'chrome/player/modules/hls.mjs',

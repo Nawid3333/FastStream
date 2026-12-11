@@ -24,6 +24,10 @@ describe('ignoredUrlLines', () => {
     expect(await ignoredUrlLines('netflix.com\ncrunchyroll.com @anime\n~^https:\\/\\/example\\.com\\/movie\\/')).toEqual([]);
     expect(await ignoredUrlLines('')).toEqual([]);
   });
+
+  it('reports a regex the URL lists cannot safely match', async () => {
+    expect(await ignoredUrlLines('example.com\n~episode(?=/)')).toEqual([2]);
+  });
 });
 
 describe('ignoredPatternLines', () => {

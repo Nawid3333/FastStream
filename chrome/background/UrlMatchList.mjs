@@ -1,6 +1,7 @@
 // @ts-check
+import {RE2JS} from '../player/modules/re2js.mjs';
 
-/** @typedef {{negative: boolean, regex: boolean, exclude_domain: boolean, contentType: string|null, match: RegExp|string|null}} Entry */
+/** @typedef {{negative: boolean, regex: boolean, exclude_domain: boolean, contentType: string|null, match: RE2JS|string|null}} Entry */
 /** An allowlist in the "Auto-enable URLs" format, evaluated last to first: a later `!` entry overrides those above. */
 export class UrlMatchList {
   /**
@@ -50,7 +51,7 @@ export class UrlMatchList {
       regex: false,
       exclude_domain: false,
       contentType: /** @type {string|null} */ (null),
-      match: /** @type {RegExp|string|null} */ (null),
+      match: /** @type {RE2JS|string|null} */ (null),
     };
 
     const tagMatch = /(?:^|\s+)@(anime|movie|native)\s*$/i.exec(urlStr);
@@ -90,8 +91,16 @@ export class UrlMatchList {
       if (urlStr.length === 0) {
         return null;
       }
+      // RE2 can read multi-digit JS backreferences as octal escapes. Skip escaped
+      // backslashes while checking, so a literal backslash followed by a digit still works.
+      for (const [, escaped] of urlStr.matchAll(/\\([\s\S])/g)) {
+        if (escaped >= '1' && escaped <= '9') return null;
+      }
       try {
-        entry.match = new RegExp(urlStr, 'i');
+        // Check JS syntax without running the native matcher. Unicode mode prevents legacy
+        // identity escapes from silently acquiring RE2 meanings (for example, \A).
+        const pattern = RE2JS.translateRegExp(new RegExp(urlStr, 'iu'));
+        entry.match = RE2JS.compile(pattern, RE2JS.DISABLE_UNICODE_GROUPS);
       } catch (e) {
         return null;
       }
@@ -180,7 +189,7 @@ export class UrlMatchList {
         return false;
       }
     } else if (entry.regex) {
-      return /** @type {RegExp} */ (entry.match).test(normalizedUrl);
+      return /** @type {RE2JS} */ (entry.match).test(normalizedUrl);
     } else {
       return UrlMatchList.prefixMatches(/** @type {string} */ (entry.match), normalizedUrl);
     }

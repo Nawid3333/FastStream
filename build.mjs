@@ -163,6 +163,8 @@ async function buildWeb() {
     'page-quality-control.js',
     'page-fetch.js',
     'background',
+    'player/modules/re2js.mjs',
+    'player/modules/re2js.LICENSE.txt',
     '_locales',
     'perms.html',
     'perms.mjs',

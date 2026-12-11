@@ -115,6 +115,19 @@ FastStream settings → **MPV Mode**:
    for an mpv config that reads it back to pick an anime- or movie-tuned
    shader chain automatically, or none for `native`.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:1c276434340bab9495f51f501326aab928973395d351c3816fa010e9f0a08a1c -->
+
+In both URL lists, `~` rules use case-insensitive RE2 matching so URLs cannot
+trigger expensive backtracking. Use Unicode JavaScript regex syntax within
+RE2's supported subset. Rules with backreferences, lookaround, Unicode
+property escapes, or other unsupported syntax are ignored and shown in the
+list's ignored-lines hint. Case folding and character matching now use
+Unicode code points.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 ## 4. Use it
 
 Open a video on an allowlisted site — mpv takes over automatically. On any

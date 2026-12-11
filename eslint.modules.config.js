@@ -15,6 +15,7 @@ module.exports = [
       'chrome/player/modules/hls.worker.js',
       'chrome/player/modules/dash.mjs',
       'chrome/player/modules/fuse.mjs',
+      'chrome/player/modules/re2js.mjs',
       'chrome/player/modules/sortable.mjs',
       'chrome/player/modules/mp4box/',
       'chrome/player/modules/coloris.mjs',

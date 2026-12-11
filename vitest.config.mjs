@@ -15,6 +15,7 @@ const VENDORED = new Map([
   ['chrome/player/modules/dash.mjs', 'node_modules/dashjs/dist/modern/esm/dash.all.debug.js'],
   // The options page's search (utils/SearchUtils.mjs).
   ['chrome/player/modules/fuse.mjs', 'node_modules/fuse.js/dist/fuse.mjs'],
+  ['chrome/player/modules/re2js.mjs', 'node_modules/re2js/build/index.js'],
 ].map(([copy, build]) => [path.resolve(root, copy), path.resolve(root, build)]));
 
 export default defineConfig({

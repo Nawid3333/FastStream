@@ -93,6 +93,24 @@ describe('The Auto-enable URLs list', function() {
     if (server) await new Promise((r) => server.close(r));
   });
 
+  it('auto-enables a matching navigation with a packaged regex rule', async function() {
+    const url = OTHER + '/watch/42';
+    await setOptions({autoEnableURLs: ['~/WATCH/[0-9]+$']});
+    await openInSiteTab(url);
+    await browser.waitUntil(async () => (await browser.getUrl()) === url);
+    await browser.switchToWindow(extHandle);
+    await browser.waitUntil(async () => {
+      const badge = await browser.execute((address) => new Promise((done) => {
+        chrome.tabs.query({}, (tabs) => {
+          const tab = tabs.find((item) => item.url === address);
+          if (tab) chrome.action.getBadgeText({tabId: tab.id}, done);
+          else done(null);
+        });
+      }), url);
+      return badge === 'On';
+    }, {timeout: 10000, timeoutMsg: 'the regex rule did not auto-enable the tab'});
+  });
+
   it('does not redirect a manifest link on a -domain site into the player', async function() {
     await setOptions({playStreamURLs: true, autoEnableURLs: ['-localhost']});
 

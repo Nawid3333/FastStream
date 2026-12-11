@@ -30,11 +30,22 @@ describe('parseEntry', () => {
   it('parses regex entries with tilde prefix', () => {
     const entry = UrlMatchList.parseEntry('~^https:\\/\\/example\\.com\\/(movie|other)\\/');
     expect(entry.regex).toBe(true);
-    expect(entry.match).toBeInstanceOf(RegExp);
+    expect(UrlMatchList.entryMatches(entry, 'https://example.com/movie/1')).toBe(true);
   });
 
   it('rejects invalid regex instead of throwing', () => {
     expect(UrlMatchList.parseEntry('~([unclosed')).toBeNull();
+  });
+
+  it.each(['~episode(?=/)', '~(episode)\\1', '~\\Aepisode', '~\\p{Letter}'])(
+      'ignores unsupported regex %s', (line) => {
+        expect(UrlMatchList.parseEntry(line)).toBeNull();
+      });
+
+  it('rejects numeric backreferences that RE2 can read as octal', () => {
+    expect(UrlMatchList.parseEntry('~' + '(x)'.repeat(12) + '\\12')).toBeNull();
+    const entry = UrlMatchList.parseEntry('~\\\\12');
+    expect(UrlMatchList.entryMatches(entry, 'https://example.test/\\12')).toBe(true);
   });
 
   it('parses domain entries with dash prefix', () => {
