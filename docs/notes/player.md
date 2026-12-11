@@ -1725,7 +1725,7 @@ Only where its bytes come from changes, and only after FastStream's own request 
   network error, refusal, or a web page where media was asked for. A refusal then goes on to
   the link's renewal as before. With no page (a player on its own tab, the web build), nothing
   changes. Nor while Firefox VPN carries the page and the "proxy" permission is off
-  (`PageFetch.allows`, "Firefox VPN" below): the page's request would go through the VPN. A server error, 429, 416 or a playlist answered as `text/html` is no refusal.
+  (`PageFetchRelay`, "Firefox VPN" below): the page's request would go through the VPN. A server error, 429, 416 or a playlist answered as `text/html` is no refusal.
   (glm's review found the route-on-playlist, the routes kept across sources, and the head
   timeout that did not tell the page to stop.) A download that fails both ways keeps both
   causes (`stats.error.page`), and a range's error names them:
@@ -2005,13 +2005,15 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   VPN would carry it as it carries the page. (An earlier version of this note said a content
   script's fetch always went direct, which was wrong.) From #962 until this change that route did
   carry such a stream without the permission, counted against the VPN's data, so switching the
-  permission off changed almost nothing. `FetchLoader` asks `PageFetch.allows` first: a gate
-  that `VpnPrompt.mayLoadThroughPage` sets, closed when the background's status says `vpn` (the
-  page's way carries Firefox VPN's bearer token) and not `permitted`. A proxy of the network
-  settings or a PAC file has no token, so the page route stays open there, as it does where the
-  page goes direct (the VPN paused, or off for the site). The gate is asked once per origin and
-  source, so turning the permission off mid-video leaves an origin already answered for that
-  video. A stream not tied to the address plays directly and counts against nothing. Not
+  permission off changed almost nothing. The background relay checks every request before sending
+  it to the page, including remembered media routes. It blocks the request when the current
+  status says the frame or host uses Firefox VPN and the permission is off. A proxy of the
+  network settings or a PAC file has no VPN token, so the page route stays open there, as it
+  does where the page goes direct. Removing the proxy permission closes existing relays: the
+  page aborts its requests and the player forgets remembered routes. Direct page relays can
+  reopen and continue without the permission. `backgroundPageFetch.test.mjs` checks revocation,
+  a stale permission reply, and a fresh request; `PageFetch.test.mjs` checks the player's cleanup.
+  A stream not tied to the address plays directly and counts against nothing. Not
   gated: the subtitle files a page names in its `<track>` elements, which `content.js` reads
   with the page's own request (a few KB, as the site's own player loads them).
   `classic-specs/firefox-vpn-own-code.e2e.mjs` ran with Firefox 162's own VPN code: the stream

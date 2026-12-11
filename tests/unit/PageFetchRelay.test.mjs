@@ -36,7 +36,7 @@ function relayed(name = RELAY_PORT_PREFIX + '2', sender = PLAYER) {
   const player = fakePort(name, sender);
   let page = null;
   const connectTab = vi.fn((tabId, info) => (page = fakePort(info.name, {id: 'fs-id'})));
-  const taken = relayPageFetch(player, {...ENV, connectTab});
+  const taken = relayPageFetch(player, {...ENV, connectTab, active: new Set(), mayForward: () => true});
   return {player, page, connectTab, taken};
 }
 
@@ -89,7 +89,7 @@ describe('relayPageFetch', () => {
 
   it('closes the player\'s port when the frame cannot be reached', () => {
     const player = fakePort(RELAY_PORT_PREFIX + '2', PLAYER);
-    relayPageFetch(player, {...ENV, connectTab: () => {
+    relayPageFetch(player, {...ENV, active: new Set(), mayForward: () => true, connectTab: () => {
       throw new Error('Invalid tab ID');
     }});
     expect(player.disconnected).toBe(true);

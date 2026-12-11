@@ -58,22 +58,28 @@ export const VpnMirror = new VpnProxyMirror({
   getProxyApi: () => /** @type {any} */ (chrome).proxy || null,
 });
 
+/** @type {Set<() => void>} */
+const ActivePageFetchRelays = new Set();
+let ProxyPermissionRevision = 0;
+// Not in @types/chrome's list of permissions; Firefox has it (an optional one).
+const ProxyPermission = /** @type {any} */ ('proxy');
+
 /** @return {Promise<boolean>} */
 async function refreshProxyPermission() {
+  const revision = ++ProxyPermissionRevision;
   let permitted = false;
-  // Not in @types/chrome's list of permissions; Firefox has it (an optional one).
-  const proxy = /** @type {any} */ ('proxy');
   try {
-    permitted = await chrome.permissions.contains({permissions: [proxy]});
+    permitted = await chrome.permissions.contains({permissions: [ProxyPermission]});
   } catch (e) {
     console.warn('Could not read the proxy permission', e);
   }
+  if (revision !== ProxyPermissionRevision) return false;
   VpnMirror.setPermitted(permitted);
   return permitted;
 }
 refreshProxyPermission();
 chrome.permissions.onAdded.addListener(async (added) => {
-  if (!added.permissions?.includes(/** @type {any} */ ('proxy'))) return;
+  if (!added.permissions?.includes(ProxyPermission)) return;
   const permitted = await refreshProxyPermission();
   if (!permitted) return;
   // A player that offered to follow the VPN loads its source again, now through it.
@@ -84,7 +90,13 @@ chrome.permissions.onAdded.addListener(async (added) => {
     });
   }
 });
-chrome.permissions.onRemoved.addListener(() => refreshProxyPermission());
+chrome.permissions.onRemoved.addListener((removed) => {
+  if (!removed.permissions?.includes(ProxyPermission)) return;
+  ++ProxyPermissionRevision;
+  VpnMirror.setPermitted(false);
+  // A page port owns its requests. Closing it cancels any current response or pending fetch.
+  for (const close of ActivePageFetchRelays) close();
+});
 watchOpenSubtitlesConsent();
 watchSettingsForCloud();
 
@@ -151,6 +163,11 @@ chrome.runtime.onConnect.addListener((port) => {
   relayPageFetch(port, {
     extensionId: chrome.runtime.id,
     extensionUrl: chrome.runtime.getURL(''),
+    active: ActivePageFetchRelays,
+    mayForward: (url, tabId, frameId, incognito) => {
+      const {vpn, permitted} = VpnMirror.status(url, incognito, tabId, frameId);
+      return permitted || !vpn;
+    },
     connectTab: (tabId, info) => chrome.tabs.connect(tabId, info),
   });
 });

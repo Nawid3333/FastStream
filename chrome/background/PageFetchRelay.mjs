@@ -5,6 +5,8 @@ import {PAGE_PORT_NAME, RELAY_PORT_PREFIX} from '../player/network/PageFetch.mjs
 /**
  * @param {chrome.runtime.Port} port
  * @param {{extensionId: string, extensionUrl: string,
+ *   mayForward: (url: string, tabId: number, frameId: number, incognito: boolean) => boolean,
+ *   active: Set<() => void>,
  *   connectTab: (tabId: number, info: {frameId: number, name: string}) => chrome.runtime.Port}} env
  * @return {boolean}
  */
@@ -33,6 +35,7 @@ export function relayPageFetch(port, env) {
   const close = () => {
     if (!open) return;
     open = false;
+    env.active.delete(close);
     for (const end of [page, port]) {
       try {
         end.disconnect();
@@ -53,9 +56,23 @@ export function relayPageFetch(port, env) {
       close();
     }
   };
-  port.onMessage.addListener(passTo(page));
-  page.onMessage.addListener(passTo(port));
+  const toPage = passTo(page);
+  const toPlayer = passTo(port);
+  port.onMessage.addListener((msg) => {
+    if (!open || !msg || typeof msg !== 'object') return;
+    if (typeof msg.abort === 'number') {
+      toPage(msg);
+    } else if (typeof msg.id === 'number' && typeof msg.url === 'string') {
+      if (env.mayForward(msg.url, tabId, frameId, !!sender?.tab?.incognito)) {
+        toPage(msg);
+      } else {
+        toPlayer({id: msg.id, error: 'Firefox VPN permission is off'});
+      }
+    }
+  });
+  page.onMessage.addListener(toPlayer);
   port.onDisconnect.addListener(close);
   page.onDisconnect.addListener(close);
+  env.active.add(close);
   return true;
 }
