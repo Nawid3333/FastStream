@@ -1,8 +1,74 @@
 diff --git a/dist/hls.mjs b/dist/hls.mjs
-index eeab826ab8baa4ca2f39edf58a05d8871b093836..810a270befff4a34dd070e04f04c6aeee67e2701 100644
 --- a/dist/hls.mjs
 +++ b/dist/hls.mjs
-@@ -41432,5 +41432,5 @@ class Hls {
+@@ -18630,44 +18630,28 @@
+     return MP4.box(types.stbl, MP4.stsd(track), MP4.box(types.stts, STCO), MP4.box(types.stsc, STCO), MP4.box(types.stsz, STSZ), MP4.box(types.stco, STCO));
+   }
+   static avc1(track) {
+-    let sps = [];
+-    let pps = [];
+-    let i;
+-    let data;
+-    let len;
+-    // assemble the SPSs
+-
+-    for (i = 0; i < track.sps.length; i++) {
+-      data = track.sps[i];
+-      len = data.byteLength;
+-      sps.push(len >>> 8 & 0xff);
+-      sps.push(len & 0xff);
+-
+-      // SPS
+-      sps = sps.concat(Array.prototype.slice.call(data));
+-    }
+-
+-    // assemble the PPSs
+-    for (i = 0; i < track.pps.length; i++) {
+-      data = track.pps[i];
+-      len = data.byteLength;
+-      pps.push(len >>> 8 & 0xff);
+-      pps.push(len & 0xff);
+-      pps = pps.concat(Array.prototype.slice.call(data));
+-    }
+-    const avcc = MP4.box(types.avcC, new Uint8Array([0x01,
+-    // version
+-    sps[3],
+-    // profile
+-    sps[4],
+-    // profile compat
+-    sps[5],
+-    // level
+-    0xfc | 3,
+-    // lengthSizeMinusOne, hard-coded to 4 bytes
+-    0xe0 | track.sps.length // 3bit reserved (111) + numOfSequenceParameterSets
+-    ].concat(sps).concat([track.pps.length // numOfPictureParameterSets
+-    ]).concat(pps))); // "PPS"
++    const { sps, pps } = track;
++    let size = 7; // Six header bytes and the PPS count.
++    for (const units of [sps, pps]) {
++      for (const data of units) {
++        size += 2 + data.byteLength;
++      }
++    }
++    const config = new Uint8Array(size);
++    config.set([1, sps[0]?.[1], sps[0]?.[2], sps[0]?.[3], 0xfc | 3, 0xe0 | sps.length]);
++    const view = new DataView(config.buffer);
++    let offset = 6;
++    const writeSets = (units) => {
++      for (const data of units) {
++        view.setUint16(offset, data.byteLength);
++        config.set(data, offset + 2);
++        offset += 2 + data.byteLength;
++      }
++    };
++    writeSets(sps);
++    config[offset++] = pps.length;
++    writeSets(pps);
++    const avcc = MP4.box(types.avcC, config);
+     const width = track.width;
+     const height = track.height;
+     const hSpacing = track.pixelRatio[0];
+@@ -41432,5 +41416,5 @@ class Hls {
  }
  Hls.defaultConfig = void 0;
  

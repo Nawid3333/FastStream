@@ -99,6 +99,35 @@ export function samplesFromMoof(moof) {
  *   getEntry: (options?: {keepPinned?: boolean}) => ReturnType<typeof import('../../players/SaveFragmentFetcher.mjs').savedEntry>}} ZippedFragment
  */
 
+/**
+ * Keeps distinct parameter sets in encounter order, within the sample entry's count
+ * and length fields. Together these cap retained NAL bytes at limit * 65535 per list.
+ * @param {Uint8Array[]} retained
+ * @param {Set<string>} seen
+ * @param {Uint8Array[]} incoming
+ * @param {number} limit
+ * @param {string} kind
+ */
+function keepParameterSets(retained, seen, incoming, limit, kind) {
+  for (const nal of incoming) {
+    if (nal.byteLength > 0xffff) {
+      throw new Error(`HLS video ${kind} exceeds the MP4 parameter set length limit`);
+    }
+    // Map each byte to a code unit. Chunk the conversion to bound the argument count.
+    let key = '';
+    for (let offset = 0; offset < nal.byteLength; offset += 0x2000) {
+      key += String.fromCharCode(...nal.subarray(offset, offset + 0x2000));
+    }
+    if (seen.has(key)) continue;
+    if (retained.length >= limit) {
+      throw new Error(`HLS video exceeds the MP4 ${kind} count limit`);
+    }
+    seen.add(key);
+    // Keep only the NAL bytes, not the demuxer's potentially much larger backing buffer.
+    retained.push(nal.slice());
+  }
+}
+
 export class HLS2MP4 extends EventEmitter {
   /**
    * @param {(cancel: () => void) => void} [registerCancel]
@@ -117,30 +146,13 @@ export class HLS2MP4 extends EventEmitter {
     }
   }
 
+  /** @type {Set<string>} */
+  seenSps = new Set();
+  /** @type {Set<string>} */
+  seenPps = new Set();
+
   cancel() {
     this.cancelled = true;
-  }
-
-  /**
-   * @param {ArrayLike<*>} a
-   * @param {ArrayLike<*>} b
-   * @return {boolean}
-   */
-  arrayEquals(a, b) {
-    let i;
-
-    if (a.length !== b.length) {
-      return false;
-    }
-
-
-    for (i = 0; i < a.length; i++) {
-      if (a[i] !== b[i]) {
-        return false;
-      }
-    }
-
-    return true;
   }
 
   /**
@@ -180,24 +192,14 @@ export class HLS2MP4 extends EventEmitter {
 
     if (result.video && !this.audioOnly) {
       if (!this.videoTrack) {
-        this.videoTrack = this.makeTrack(result.videoTrack);
+        // The demuxer keeps its own parameter sets for remuxing subsequent fragments.
+        this.videoTrack = this.makeTrack({...result.videoTrack, sps: [], pps: []});
       }
 
-      result.videoTrack.pps.forEach(/** @param {Uint8Array} pps */ (pps) => {
-        if (!/** @type {Mp4Track} */ (this.videoTrack).pps.find(/** @param {Uint8Array} p */ (p) => {
-          return this.arrayEquals(p, pps);
-        })) {
-          /** @type {Mp4Track} */ (this.videoTrack).pps.push(pps);
-        }
-      });
-
-      result.videoTrack.sps.forEach(/** @param {Uint8Array} sps */ (sps) => {
-        if (!/** @type {Mp4Track} */ (this.videoTrack).sps.find(/** @param {Uint8Array} s */ (s) => {
-          return this.arrayEquals(s, sps);
-        })) {
-          /** @type {Mp4Track} */ (this.videoTrack).sps.push(sps);
-        }
-      });
+      // avcC has a 5-bit SPS count; hls.js's hvcC writer uses one byte for either count.
+      const spsLimit = this.videoTrack.segmentCodec === 'hevc' ? 0xff : 0x1f;
+      keepParameterSets(this.videoTrack.sps, this.seenSps, result.videoTrack.sps, spsLimit, 'SPS');
+      keepParameterSets(this.videoTrack.pps, this.seenPps, result.videoTrack.pps, 0xff, 'PPS');
 
       await this.pushChunk(this.videoTrack, result.video, result.initPTS, afterHole);
     }
@@ -486,6 +488,8 @@ export class HLS2MP4 extends EventEmitter {
     this.transmuxerAudio = null;
     this.transmuxer = null;
     this.videoTrack = null;
+    this.seenSps.clear();
+    this.seenPps.clear();
     this.audioTrack = null;
     this.prevFrag = null;
     this.datasOffset = 0;
