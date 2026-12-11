@@ -142,6 +142,23 @@ describe('StreamLengths', () => {
     expect(lengths.hlsQualities('https://edge.example/v/other.m3u8')).toBeNull();
   });
 
+  it('skips oversized master metadata without losing the duration or indexing part of the master', async () => {
+    const master = 'https://cdn.example/master.m3u8';
+    const variant = 'https://cdn.example/video.m3u8';
+    const query = 'a'.repeat(8 * 1024);
+    const media = Array.from({length: 5}, (_, i) =>
+      `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="${i}",URI="audio${i}.m3u8?token=${query}"\n`).join('');
+    const {fetch} = server({
+      [master]: {body: '#EXTM3U\n' + media + '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"\nvideo.m3u8\n'},
+      [variant]: {body: '#EXTM3U\n#EXTINF:60,\na.ts\n#EXT-X-ENDLIST\n'},
+    });
+    const lengths = new StreamLengths({fetch});
+    expect(await lengths.probe({url: master, mode: HLS})).toBe(60);
+    expect(lengths.hlsQualities(master)).toBeNull();
+    expect(lengths.hlsQualities(variant)).toBeNull();
+    expect(lengths.isRendition(`https://cdn.example/audio0.m3u8?token=${query}`)).toBe(false);
+  });
+
   it('gives a master with audio or subtitles of their own, or with one height, no list', async () => {
     const {fetch} = server({
       'https://cdn.example/a/master.m3u8': {
