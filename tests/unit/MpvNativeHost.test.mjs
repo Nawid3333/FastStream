@@ -5,6 +5,7 @@ import path from 'node:path';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {
   MaxLogBytes,
+  MaxSocketPathBytes,
   PrivateSubtitleDirPrefix,
   SubtitleDirPrefix,
   debugFromEnvironment,
@@ -16,6 +17,7 @@ import {
   mpvIpcRequest,
   mpvNotFoundError,
   perFileOptions,
+  relayMpv,
   removeOldSubtitleDirs,
   subtitlesOf,
   writeSubtitleFiles,
@@ -392,39 +394,82 @@ describe('ipcPipeFor', () => {
     }
   });
 
-  it('is a socket in the user\'s runtime folder elsewhere, not a Windows name (#153)', () => {
-    expect(ipcPipeFor({}, 'linux', {XDG_RUNTIME_DIR: '/run/user/1000'})).toMatch(/^\/run\/user\/1000\/faststream-mpv-\d+\.sock$/);
-    expect(ipcPipeFor({}, 'darwin', {}).startsWith(os.tmpdir())).toBe(true);
-    expect(ipcPipeFor({ipcToken: token}, 'linux', {})).not.toContain('pipe');
-  });
-
-  it('fits a Unix socket path in macOS\'s long temp folder', () => {
-    // /var/folders/xx/.../T/ with the name and its token came to about 106 bytes, over a
-    // socket path's 103: mpv could not make its socket, and nothing reached it again.
-    const macTemp = '/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000gn/T/';
-    const socket = ipcPipeFor({ipcToken: token}, 'darwin', {TMPDIR: macTemp});
-    expect(Buffer.byteLength(socket)).toBeLessThanOrEqual(103);
-    expect(socket).toMatch(new RegExp(`^/tmp/faststream-mpv-\\d+-${token}\\.sock$`));
-    // A short temp folder stays where it is.
-    expect(ipcPipeFor({ipcToken: token}, 'darwin', {TMPDIR: '/tmp/x'}).startsWith('/tmp/x/')).toBe(true);
-  });
-
-  it('names another of the helper\'s windows by its id after the pipe\'s name, and nothing else', () => {
+  it('validates the window suffix on Windows', () => {
     const id = '0123456789abcdef';
-    expect(ipcPipeFor({ipcToken: token}, 'win32', {}, id)).toBe(`\\\\.\\pipe\\faststream-mpv-${token}-${id}`);
-    expect(ipcPipeFor({ipcToken: token}, 'linux', {XDG_RUNTIME_DIR: '/run/user/1000'}, id))
-        .toMatch(new RegExp(`^/run/user/1000/faststream-mpv-\\d+-${token}-${id}\\.sock$`));
-    expect(ipcPipeFor({ipcToken: token}, 'win32', {}, '')).toBe(ipcPipeFor({ipcToken: token}, 'win32'));
-    const macTemp = '/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000gn/T/';
-    expect(Buffer.byteLength(ipcPipeFor({ipcToken: token}, 'darwin', {TMPDIR: macTemp}, id))).toBeLessThanOrEqual(103);
-    for (const window of ['..\\x', '0123456789ABCDEF', 'abc', '0123456789abcdef0', '/tmp/x']) {
+    expect(ipcPipeFor({ipcToken: token}, 'win32', {}, id)).toBe(ipcPipeFor({ipcToken: token}, 'win32') + '-' + id);
+    for (const window of ['..', '0123456789ABCDEF', 'abc', '0123456789abcdef0', '/tmp/x']) {
       expect(() => ipcPipeFor({ipcToken: token}, 'win32', {}, window), window).toThrow('not a window id');
     }
   });
 
-  it('carries the token elsewhere too when there is one: the temp folder can be shared (glm\'s review)', () => {
-    expect(ipcPipeFor({ipcToken: token}, 'linux', {})).toMatch(new RegExp(`/faststream-mpv-\\d+-${token}\\.sock$`));
-    expect(ipcPipeFor({ipcToken: 'short'}, 'linux', {XDG_RUNTIME_DIR: '/run/user/1000'})).toMatch(/^\/run\/user\/1000\/faststream-mpv-\d+\.sock$/);
+  describe.skipIf(process.platform === 'win32')('Unix paths', () => {
+    const uid = process.geteuid?.();
+    const id = '0123456789abcdef';
+
+    /**
+     * Creates a short runtime root so both kinds of socket fit, including on macOS.
+     * @param {(base: string) => unknown} check - The assertions.
+     */
+    async function withRuntime(check) {
+      const base = fs.mkdtempSync(path.join(fs.realpathSync('/tmp'), 'fs-'));
+      try {
+        await check(base);
+      } finally {
+        fs.rmSync(base, {recursive: true, force: true});
+      }
+    }
+
+    it('uses one private runtime directory for both default and named windows', () => withRuntime((base) => {
+      const env = {XDG_RUNTIME_DIR: base};
+      const dir = path.join(base, `fsmpv-${uid}`);
+      for (const config of [{}, {ipcToken: 'bad'}, {ipcToken: token}]) {
+        const socket = ipcPipeFor(config, process.platform, env);
+        const windowSocket = ipcPipeFor(config, process.platform, env, id);
+        expect(path.dirname(socket)).toBe(dir);
+        expect(windowSocket).toBe(socket.slice(0, -5) + `-${id}.sock`);
+        expect(ipcPipeFor(config, process.platform, env)).toBe(socket);
+      }
+      const info = fs.lstatSync(dir);
+      expect(info.uid).toBe(uid);
+      expect(info.mode & 0o777).toBe(0o700);
+    }));
+
+    it.each(['long', 'writable', 'symlink', 'public child'])('uses a private fallback when the preferred location is %s',
+        (kind) => withRuntime((base) => {
+          const fallback = path.join(base, 'alt');
+          fs.mkdirSync(fallback);
+          const preferred = path.join(base, kind === 'long' ? 'a'.repeat(100) : 'first');
+          fs.mkdirSync(preferred);
+          const child = path.join(preferred, `fsmpv-${uid}`);
+          if (kind === 'writable') fs.chmodSync(preferred, 0o777);
+          if (kind === 'symlink') fs.symlinkSync(fallback, child);
+          if (kind === 'public child') {
+            fs.mkdirSync(child);
+            fs.chmodSync(child, 0o755);
+          }
+          const env = {XDG_RUNTIME_DIR: preferred, TMPDIR: fallback};
+          const socket = ipcPipeFor({ipcToken: token}, process.platform, env, id);
+          expect(path.dirname(socket)).toBe(path.join(fallback, `fsmpv-${uid}`));
+          expect(Buffer.byteLength(socket)).toBeLessThanOrEqual(MaxSocketPathBytes);
+        }));
+
+    it('fails closed when no private directory can be created or verified', async () => {
+      const mkdir = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => {
+        throw new Error('runtime unavailable');
+      });
+      const connect = vi.spyOn(net, 'connect');
+      try {
+        expect(ipcPipeFor({}, process.platform, {})).toBeNull();
+        expect(await mpvIpcRequest([{command: ['get_property', 'pid']}])).toMatchObject({ok: false});
+        const send = vi.fn();
+        expect(await relayMpv(send).done).toBe('no mpv');
+        expect(send.mock.calls).toEqual([[expect.objectContaining({type: 'closed'})]]);
+        expect(connect).not.toHaveBeenCalled();
+      } finally {
+        mkdir.mockRestore();
+        connect.mockRestore();
+      }
+    });
   });
 });
 

@@ -781,14 +781,23 @@ there). `shortcut-page-cancels.e2e.mjs` fails 4 of 6 without the fix, and
 catches both mistakes it guards: reporting uncancelled presses (runs twice)
 and dropping `isTrusted` (a page fakes the key).
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:79858d09daea1d1d977c9acc2ac6d7d4a4bbde563fcb63796d6e377b7116a43c -->
+
 Single-instance reuse goes over mpv's JSON IPC on a named pipe. Only
 instances this host starts are given `--input-ipc-server`, which is what
 stops it ever loading into — or closing — an mpv the user opened themselves.
 A stale pipe simply fails to connect and a fresh instance starts. The pipe's
 name carries `config.json`'s `ipcToken` (random, written by `install.ps1`):
 pipe names are machine-wide, so another account must not be able to guess it
-(`ipcPipeFor`; a Unix socket in `$XDG_RUNTIME_DIR` off Windows). A running mpv
-that answers `loadfile` with an error is not replaced by a second one.
+(`ipcPipeFor`). On Linux and macOS, the host keeps the socket in a verified
+owner-only runtime subdirectory, including when it needs a shorter path
+under `/tmp`. If no private location is available, it reports an error.
+Host 34 uses a new socket location: reopen any mpv windows still using
+the previous location after updating the host. A running mpv that answers `loadfile` with an error is not replaced by a second one.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 **`@native` (2026-11-18, Nawid's ask):** no upscaler for a site or video; mpv's gpu-toggles.lua (mpv-config) treats `fs-content=native` like a local file for Auto (no shaders; Anime/Movie still by hand). A helper older than 26 drops the tag, which mpv also plays without shaders.
 **Anime/movie content-type hint (2026-09-12).** Streams sent to mpv always

@@ -31,7 +31,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import {execFile, spawn} from 'child_process';
+import {execFile, execFileSync, spawn} from 'child_process';
 import net from 'net';
 import * as url from 'url';
 
@@ -39,7 +39,7 @@ const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
 // The extension sends nothing but a ping to a helper below its RequiredHostVersion (chrome/background/MpvBackend.mjs).
 // Raise it with every change to this file or install.ps1, with tests/unit/mpvHostVersion.test.mjs.
-export const HostVersion = 33;
+export const HostVersion = 34;
 
 // The messages the extension may send, named in every answer: an extension from before host 32 sends play, ipc and
 // relay only to a helper that names them.
@@ -372,13 +372,13 @@ export function readMessage(input = process.stdin) {
  * instances this host starts have it, so an mpv the user started is never loaded into or closed.
  * Windows has one pipe namespace per machine: another account that made the pipe first would get
  * every URL and header and could fake success, so the name carries config.json's random ipcToken.
- * Elsewhere the socket goes in $XDG_RUNTIME_DIR, else the temp folder.
+ * On Unix the socket lives in a private subdirectory, even if the runtime or temp folder is shared.
  * A window of the helper's other than the first (newWindow) has the same name and its id after it.
  * @param {{ipcToken?: string}} config - The parsed config.json.
  * @param {string} [platform] - process.platform, or a stand-in.
  * @param {Object<string, string|undefined>} [env] - The environment.
  * @param {string} [window] - The window's id (WindowId), or '' for the helper's own pipe.
- * @return {string} The pipe or socket.
+ * @return {string|null} The pipe or socket, or null when no safe Unix location is available.
  */
 export function ipcPipeFor(config, platform = process.platform, env = process.env, window = '') {
   if (window !== '' && !WindowId.test(window)) {
@@ -390,15 +390,87 @@ export function ipcPipeFor(config, platform = process.platform, env = process.en
       '-' + config.ipcToken : '';
     return '\\\\.\\pipe\\faststream-mpv' + token + suffix;
   }
-  const user = typeof process.getuid === 'function' ? process.getuid() : 0;
-  // The token here too: without $XDG_RUNTIME_DIR the socket is in a shared temp folder.
+  const uid = process.geteuid?.();
+  if (uid === undefined) return null;
   const token = config && typeof config.ipcToken === 'string' && /^[0-9a-f]{32}$/.test(config.ipcToken) ?
     '-' + config.ipcToken : '';
-  const name = `faststream-mpv-${user}${token}${suffix}.sock`;
-  const socket = path.posix.join(env.XDG_RUNTIME_DIR || env.TMPDIR || os.tmpdir(), name);
-  // In macOS's temp folder the path came to about 106 bytes, too long for a socket: /tmp then,
-  // where the token keeps the name unguessable.
-  return Buffer.byteLength(socket, 'utf8') > MaxSocketPathBytes ? path.posix.join('/tmp', name) : socket;
+  const name = `mpv${token}`;
+  for (const base of [env.XDG_RUNTIME_DIR, env.TMPDIR || os.tmpdir(), '/tmp']) {
+    if (!base || !path.isAbsolute(base)) continue;
+    try {
+      // Use the resolved path for both checks and IPC (macOS's /tmp is a system symlink).
+      const parent = fs.realpathSync(base);
+      const dir = path.join(parent, `fsmpv-${uid}`);
+      // Reserve room for any window ID so all windows select the same directory.
+      if (Buffer.byteLength(path.join(dir, name + '-' + '0'.repeat(16) + '.sock')) > MaxSocketPathBytes ||
+          !trustedSocketParent(parent, uid)) continue;
+      try {
+        fs.mkdirSync(dir, {mode: 0o700});
+      } catch (e) {
+        if (!(e instanceof Error) || !('code' in e) || e.code !== 'EEXIST') continue;
+      }
+      const info = fs.lstatSync(dir);
+      if (info.isDirectory() && info.uid === uid && (info.mode & 0o777) === 0o700 && !hasMacAcl(dir)) {
+        return path.join(dir, name + suffix + '.sock');
+      }
+    } catch (e) {
+      // Never fall back to a socket directly in a shared directory.
+    }
+  }
+  return null;
+}
+
+/**
+ * Check from the root down so an untrusted account cannot swap a checked path component.
+ * A sticky directory such as /tmp protects only entries belonging to a trusted owner;
+ * the next component must be checked too.
+ * @param {string} dir - Canonical directory.
+ * @param {number} uid - Effective user.
+ * @return {boolean} Whether the directory chain is safe.
+ */
+function trustedSocketParent(dir, uid) {
+  const parts = dir.split('/').filter(Boolean);
+  let current = '/';
+  for (const part of ['', ...parts]) {
+    current = path.join(current, part);
+    const info = fs.lstatSync(current);
+    if (!info.isDirectory() || (info.uid !== 0 && info.uid !== uid) ||
+        ((info.mode & 0o022) && !(info.mode & 0o1000)) || hasMacAcl(current)) return false;
+  }
+  return true;
+}
+
+/**
+ * macOS ACLs can grant permissions absent from the Unix mode bits. Reject paths with
+ * ACL entries. Escape control characters in names so they cannot mask extra lines.
+ * @param {string} dir - Directory to check.
+ * @return {boolean} Whether an ACL entry was listed.
+ */
+function hasMacAcl(dir) {
+  return process.platform === 'darwin' &&
+    execFileSync('/bin/ls', ['-debn', dir], {encoding: 'utf8', timeout: 1000}).trimEnd().includes('\n');
+}
+
+const UnsafeIpcError = 'No secure directory is available for the mpv socket';
+
+/**
+ * Only connect to a socket owned by this user, never a symlink. In production the
+ * verified containing directory prevents another account from replacing the socket
+ * between this check and connect. mpv JSON IPC has no authentication handshake.
+ * @param {string} pipe - The selected endpoint.
+ * @return {net.Socket} The connection.
+ */
+function connectMpv(pipe) {
+  if (process.platform === 'win32') return net.connect(pipe);
+  try {
+    const info = fs.lstatSync(pipe);
+    if (info.isSocket() && info.uid === process.geteuid?.()) return net.connect(pipe);
+  } catch (e) {
+    // A missing or inaccessible socket follows the ordinary connection failure path.
+  }
+  const socket = new net.Socket();
+  process.nextTick(() => socket.destroy(new Error('no mpv ipc')));
+  return socket;
 }
 
 // The longest Unix socket path (sockaddr_un's sun_path: 104 bytes on macOS, its NUL included).
@@ -441,18 +513,19 @@ const StalledError = 'mpv ipc timeout';
  * @param {number} [timeoutMs] - How long to wait for the pipe.
  * @param {number} [replyTimeoutMs] - How long a connected mpv gets to answer: opening a slow
  *   stream holds it up for seconds.
- * @param {string} [pipe] - The pipe; ours by default (tests use their own).
+ * @param {string|null} [pipe] - The pipe; ours by default (tests use their own).
  * @return {Promise<{ok: boolean, replies?: Array<Object>, error?: string, busy?: boolean}>}
  *   ok:false without busy: no instance of ours runs; busy: one runs and did not answer in time
  *   (a second one on the same pipe would get no IPC).
  */
 export function mpvIpcRequest(commands, timeoutMs = 1500, replyTimeoutMs = 6000, pipe = ipcPipeFor(readConfig())) {
+  if (!pipe) return Promise.resolve({ok: false, error: UnsafeIpcError});
   return new Promise((resolve) => {
     let settled = false;
     const replies = /** @type {Object[]} */ ([]);
     let buffer = '';
 
-    const socket = net.connect(pipe);
+    const socket = connectMpv(pipe);
     // Decoded as a stream: a character mpv sends in two chunks stays one character.
     socket.setEncoding('utf8');
 
@@ -1550,16 +1623,42 @@ export function launchDirect(mpvPath, args) {
 // The properties a command may read. Never options/*, working-directory, input-bindings,
 // property-list, mpv-configuration and the like: they tell local paths and configuration.
 export const ReadableProperties = new Set([
-  'path', 'eof-reached', 'pause', 'time-remaining', 'time-pos', 'playback-time', 'percent-pos',
-  'duration', 'media-title', 'fullscreen', 'idle-active', 'core-idle', 'paused-for-cache',
-  'demuxer-cache-duration', 'hwdec-current', 'hwdec', 'video-format', 'width', 'height', 'pid',
-  'volume', 'mute', 'speed', 'keep-open',
+  'path',
+  'eof-reached',
+  'pause',
+  'time-remaining',
+  'time-pos',
+  'playback-time',
+  'percent-pos',
+  'duration',
+  'media-title',
+  'fullscreen',
+  'idle-active',
+  'core-idle',
+  'paused-for-cache',
+  'demuxer-cache-duration',
+  'hwdec-current',
+  'hwdec',
+  'video-format',
+  'width',
+  'height',
+  'pid',
+  'volume',
+  'mute',
+  'speed',
+  'keep-open',
 ]);
 
 // The properties set_property may change, besides FastStream's user-data. keep-open for the
 // playing file only: mpv puts the user's value back when it goes.
-export const SettableProperties = new Set(['fullscreen', 'pause', 'volume', 'mute', 'speed',
-  'file-local-options/keep-open']);
+export const SettableProperties = new Set([
+  'fullscreen',
+  'pause',
+  'volume',
+  'mute',
+  'speed',
+  'file-local-options/keep-open',
+]);
 
 // FastStream's part of mpv's user-data (connected, autoplay, heartbeat): readable and settable.
 const FastStreamUserData = /^user-data\/faststream(\/[a-z0-9_-]+)+$/;
@@ -1858,8 +1957,20 @@ export function checkPlayMessage(message) {
 
   return {
     ok: true,
-    play: {target, title, start, headerFields: [...headers], subtitles: subtitlesOf({subtitles}), fullscreen, newWindow,
-      paused, window: window.window, queue, mpvPath, hls},
+    play: {
+      target,
+      title,
+      start,
+      headerFields: [...headers],
+      subtitles: subtitlesOf({subtitles}),
+      fullscreen,
+      newWindow,
+      paused,
+      window: window.window,
+      queue,
+      mpvPath,
+      hls,
+    },
   };
 }
 
@@ -2148,7 +2259,8 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
   const platform = io.platform || process.platform;
   const ipcRequest = io.ipcRequest || mpvIpcRequest;
   const focus = io.focus || focusPid;
-  const basePipe = ipcPipeFor(config, platform);
+  const endpoint = ipcPipeFor(config, platform, undefined, window);
+  if (!endpoint) return {ok: false, error: UnsafeIpcError};
   const options = perFileOptions(play.headerFields, play.title, {start: play.start, subFiles});
   if (entry !== play.target) {
     Object.assign(options, hlsPlayOptions(entry));
@@ -2163,7 +2275,7 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
       (commands) => ipcRequest(commands, undefined, undefined, pipe), queue);
 
   if (!play.newWindow) {
-    const loaded = await load(window ? ipcPipeFor(config, platform, undefined, window) : basePipe, play.fullscreen,
+    const loaded = await load(endpoint, play.fullscreen,
         play.queue);
     if (loaded.ok && play.queue) markQueuedFolders(play, entry, subFiles, loaded.pid);
     const answer = await answerOfOpenMpv(loaded, focus, config, platform);
@@ -2190,7 +2302,7 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
     while (launchLockHeld(lockFile, io.lock) && now() < until) {
       await sleep(PipeWaitPollMs);
     }
-    const loaded = await load(basePipe, play.fullscreen);
+    const loaded = await load(endpoint, play.fullscreen);
     if (loaded.ok) {
       let focused;
       if (loaded.pid && platform === 'win32') {
@@ -2214,20 +2326,20 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
     }
   }
   try {
-    return await startAndLoad();
+    return await startAndLoad(endpoint);
   } finally {
     lock?.release();
   }
 
   /**
    * Starts an mpv on the pipe and loads the stream into it.
+   * @param {string} pipe - The verified endpoint.
    * @return {Promise<{ok: boolean, busy?: boolean, error?: string, focus?: string, foreground?: string}>}
    */
-  async function startAndLoad() {
+  async function startAndLoad(pipe) {
     if (!mpvPath) {
       return {ok: false, error: mpvNotFoundError(play.mpvPath)};
     }
-    const pipe = ipcPipeFor(config, platform, undefined, window);
     const args = freshMpvArgs(pipe, play.fullscreen, play.paused);
     debugLog(config, 'spawn', {mpvPath, args});
     // Windows: outside the host's job object (launchViaWmi), no direct spawn as a fallback.
@@ -2273,7 +2385,7 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
  * Runs an ipc message's commands on the mpv on the helper's pipe: all allowlisted
  * (ipcCommandRefusal), or none is sent. The helper numbers the requests itself.
  * @param {*} commands - The message's commands: array-form mpv commands, at most MaxIpcCommands.
- * @param {{ipcRequest?: typeof mpvIpcRequest, pipe?: string}} [io] - Stand-ins for tests.
+ * @param {{ipcRequest?: typeof mpvIpcRequest, pipe?: string|null}} [io] - Stand-ins for tests.
  * @return {Promise<{ok: boolean, replies?: Array<{error: *, data: *}>, error?: string,
  *   busy?: boolean, index?: number, reason?: string}>} replies in the commands' order;
  *   error 'refused' with the index of the first refused command and why; or mpvIpcRequest's
@@ -2293,7 +2405,7 @@ export async function runIpc(commands, io = {}) {
     return {ok: true, replies: []};
   }
   const result = await (io.ipcRequest || mpvIpcRequest)(commands.map((command) => ({command})),
-      undefined, undefined, io.pipe || ipcPipeFor(readConfig()));
+      undefined, undefined, io.pipe === undefined ? ipcPipeFor(readConfig()) : io.pipe);
   if (!result.ok) {
     return {ok: false, error: result.error || 'no mpv ipc', ...(result.busy ? {busy: true} : {})};
   }
@@ -2325,8 +2437,9 @@ export async function runIpc(commands, io = {}) {
  */
 export async function raiseMpv(window, config, io = {}) {
   const platform = io.platform || process.platform;
-  const result = await (io.ipcRequest || mpvIpcRequest)([{command: ['get_property', 'pid']}], undefined, undefined,
-      ipcPipeFor(config, platform, undefined, window));
+  const pipe = ipcPipeFor(config, platform, undefined, window);
+  if (!pipe) return {ok: false, error: UnsafeIpcError};
+  const result = await (io.ipcRequest || mpvIpcRequest)([{command: ['get_property', 'pid']}], undefined, undefined, pipe);
   if (!result.ok) {
     return result.busy || result.error === StalledError ?
       {ok: false, busy: true, error: 'mpv is busy and did not answer: try again in a moment'} :
@@ -2397,14 +2510,19 @@ const RequestIdWindow = 256;
  * @param {(message: Object) => *} send - Sends a message to the extension.
  * @param {{heartbeat?: ?{property: string, everyMs: number}, onStop?: Array<Array<*>>}} [options] -
  *   checkRelayMessage's.
- * @param {{pipe?: string, connect?: (pipe: string) => import('net').Socket}} [io] - Tests.
+ * @param {{pipe?: string|null, connect?: (pipe: string) => import('net').Socket}} [io] - Tests.
  * @return {{receive: (message: *) => void, stop: () => void, done: Promise<string>}} done
  *   resolves with why it ended, once onStop is written.
  */
 export function relayMpv(send, options = {}, io = {}) {
   const heartbeatOption = options.heartbeat || null;
   const onStop = options.onStop || [];
-  const socket = (io.connect || net.connect)(io.pipe || ipcPipeFor(readConfig()));
+  const pipe = io.pipe === undefined ? ipcPipeFor(readConfig()) : io.pipe;
+  if (!pipe) {
+    send({type: 'closed', reason: 'no mpv', error: UnsafeIpcError});
+    return {receive() {}, stop() {}, done: Promise.resolve('no mpv')};
+  }
+  const socket = (io.connect || connectMpv)(pipe);
   // Decoded as a stream: a character mpv sends in two chunks stays one character.
   socket.setEncoding('utf8');
   const newline = String.fromCharCode(10);

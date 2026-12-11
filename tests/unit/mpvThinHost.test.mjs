@@ -571,7 +571,7 @@ describe('playMpv', () => {
     expect(io.record.started).toEqual([]);
   });
 
-  it('raises no window off Windows', async () => {
+  it.skipIf(process.platform === 'win32')('raises no window off Windows', async () => {
     const reuse = stand({running: [ipcPipeFor({ipcToken: token}, 'linux')]});
     expect(await playMpv('/usr/bin/mpv', play(), {ipcToken: token}, {...reuse, platform: 'linux'}))
         .toStrictEqual({ok: true, window: '', reused: true});
