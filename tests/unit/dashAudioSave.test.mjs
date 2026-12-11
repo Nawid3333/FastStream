@@ -112,7 +112,12 @@ function dashPlayer({audio, video, files, listings, live = false, periods = 1}) 
     getMediaInfo: () => info,
     getRepresentationController: () => ({getCurrentRepresentation: () => info.representations[0]}),
     getSegmentsController: () => ({
-      getAllSegments: (rep) => listings[rep.id].segments.map((media, index) => ({media, index, rep})),
+      getAllSegments: (rep, budget) => {
+        const segments = listings[rep.id].segments;
+        if (segments.length > budget.remaining) return [];
+        budget.remaining -= segments.length;
+        return segments.map((media, index) => ({media, index, rep}));
+      },
       updateInitData: async (rep) => {
         rep.range = `0-${listings[rep.id].initRange - 1}`;
         return rep;
@@ -132,6 +137,13 @@ function dashPlayer({audio, video, files, listings, live = false, periods = 1}) 
   });
   const stream = {getStreamProcessors: () => [processor(video), ...(audio.length ? [processor(audio[0])] : [])]};
   const client = {
+    fragmentsStore: store,
+    get fragments() {
+      return store[`video-${video.representations?.[0]?.id}`];
+    },
+    get audioFragments() {
+      return store[`audio-${audio[0]?.representations?.[0]?.id}`];
+    },
     getFragments: (level) => store[level],
     getFragment: (level, sn) => store[level] ? store[level][sn] : null,
     makeFragment: (level, sn, fragment) => {
@@ -200,6 +212,32 @@ function served(base, file) {
 }
 
 const options = () => ({onProgress: () => {}, registerCancel: () => {}});
+
+it('shares the fragment limit across players using one store and refuses to export missing media', () => {
+  const video = mediaInfo('video', '', []);
+  video.representations = [representation('v1', 'video')];
+  const audio = mediaInfo('audio', 'en', []);
+  audio.representations = [representation('en', 'audio')];
+  const {player, store} = dashPlayer({
+    audio: [audio],
+    video,
+    files: new Map(),
+    listings: {
+      v1: {init: `${SITE}/video/init.mp4`, segments: [`${SITE}/video/1.m4s`]},
+      en: {init: `${SITE}/audio/init.mp4`, segments: [`${SITE}/audio/1.m4s`]},
+    },
+  });
+  const preview = Object.assign(Object.create(DashPlayer.prototype), player);
+  player.fragmentBudget.remaining = 3;
+  player.extractAllFragments();
+  preview.extractAllFragments();
+
+  expect(store['video-v1']).toHaveLength(1);
+  expect(store['audio-en']).toHaveLength(0);
+  expect(store['audio-en'][-1]).toBeDefined();
+  expect(player.canSave()).toEqual({canSave: false, isComplete: false});
+  expect(player.canSaveAudio('audio-en')).toEqual({canSave: false, isComplete: false});
+});
 
 describe('DASH: another language\'s adaptation set, never played', () => {
   it('lists its segments from the manifest, stores them under its level and saves them', async () => {

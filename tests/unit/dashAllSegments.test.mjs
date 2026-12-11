@@ -48,9 +48,10 @@ const GETTERS = {
 /**
  * The segments the patched getter lists for a manifest's one representation.
  * @param {string} mpd - What the MPD element holds and its attributes, as `<MPD ${mpd}</MPD>`.
+ * @param {{remaining: number}} [budget] - Shared with other representations.
  * @return {{segments: Array<{index: number, media: string}>, ms: number}}
  */
-function allSegments(mpd) {
+function allSegments(mpd, budget) {
   const manifest = parser.parse(`<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" minBufferTime="PT2S" ${mpd}</MPD>`);
   manifest.loadedTime = new Date();
   const [period] = model.getRegularPeriods(model.getMpd(manifest));
@@ -61,7 +62,7 @@ function allSegments(mpd) {
     dashMetrics: {getCurrentDVRInfo: () => ({end: NaN})},
   }, model.getIsDynamic(manifest));
   const start = performance.now();
-  const segments = getter.getAllSegments(representation);
+  const segments = getter.getAllSegments(representation, budget);
   return {segments, ms: performance.now() - start};
 }
 
@@ -90,6 +91,17 @@ describe('dash.js getAllSegments (patched): a manifest with too many segments', 
     const list = allSegments(vod('PT6S',
         '<SegmentList duration="2"><SegmentURL media="a.m4s"/><SegmentURL media="b.m4s"/><SegmentURL media="c.m4s"/></SegmentList>')).segments;
     expect(list.map((segment) => [segment.index, segment.media])).toEqual([[0, 'a.m4s'], [1, 'b.m4s'], [2, 'c.m4s']]);
+  });
+
+  it('shares a budget across segment getters and never returns a partial timeline', () => {
+    const budget = {remaining: 5};
+    const template = vod('PT4S', '<SegmentTemplate media="$Number$.m4s" duration="2"/>');
+    const timeline = vod('PT8S',
+        '<SegmentTemplate media="$Time$.m4s"><SegmentTimeline><S d="2" r="3"/></SegmentTimeline></SegmentTemplate>');
+    expect(allSegments(template, budget).segments).toHaveLength(2);
+    expect(allSegments(timeline, budget).segments).toHaveLength(0);
+    expect(allSegments(template, budget).segments).toHaveLength(0);
+    expect(budget.remaining).toBe(0);
   });
 
   it('lists a template of 100000 segments in full, and none of 100001', () => {

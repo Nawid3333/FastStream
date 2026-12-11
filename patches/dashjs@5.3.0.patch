@@ -1,5 +1,5 @@
 diff --git a/dist/modern/esm/dash.all.debug.js b/dist/modern/esm/dash.all.debug.js
-index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1774b480a 100644
+index 579275f575362d1bcec9d328830d25e78ece4c87..9f3045ab14f435d31fa90b2f4c3093b5d807b447 100644
 --- a/dist/modern/esm/dash.all.debug.js
 +++ b/dist/modern/esm/dash.all.debug.js
 @@ -1,3 +1,5 @@
@@ -130,9 +130,9 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getSegmentsGetter(representation) {
      return representation ? representation.segments ? getters[dashConstants.SEGMENT_BASE] : getters[representation.segmentInfoType] : null;
    }
-+  function getAllSegments(representation) {
++  function getAllSegments(representation, budget = {remaining: 100000}) {
 +    var getter = getSegmentsGetter(representation);
-+    return getter ? getter.getAllSegments(representation) : null;
++    return getter ? getter.getAllSegments(representation, budget) : null;
 +  }
    function getSegmentByIndex(representation, indexWithoutStartNumber, subNumberOfPartialSegmentToRequest, lastSegment) {
      const getter = getSegmentsGetter(representation);
@@ -145,24 +145,25 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getMediaFinishedInformation
    };
    setup();
-@@ -31902,6 +31923,24 @@ function ListSegmentsGetter(config, isDynamic) {
+@@ -31902,6 +31923,25 @@ function ListSegmentsGetter(config, isDynamic) {
      }
      return segment;
    }
-+  function getAllSegments(representation) {
++  function getAllSegments(representation, budget = {remaining: 100000}) {
 +    checkConfig();
 +    let index = 0;
 +    let segments = [];
 +    // As in TemplateSegmentsGetter: a startNumber of 10^12 makes that many.
-+    if (getSegmentByIndex(representation, 100000)) {
++    if (!budget.remaining || getSegmentByIndex(representation, budget.remaining)) {
 +      return segments;
 +    }
-+    while (index < 100000) {
++    while (budget.remaining > 0) {
 +      let segment = getSegmentByIndex(representation, index);
 +      if (!segment || segment.index !== index) {
 +        break;
 +      }
 +      segments.push(segment);
++      budget.remaining--;
 +      index++;
 +    }
 +    return segments;
@@ -170,7 +171,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getSegmentByTime(representation, requestedTime) {
      checkConfig();
      if (!representation) {
-@@ -31916,6 +31955,7 @@ function ListSegmentsGetter(config, isDynamic) {
+@@ -31916,6 +31956,7 @@ function ListSegmentsGetter(config, isDynamic) {
      return getSegmentByIndex(representation, index);
    }
    instance = {
@@ -178,20 +179,24 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getSegmentByIndex,
      getSegmentByTime,
      getMediaFinishedInformation
-@@ -32109,6 +32149,20 @@ function SegmentBaseGetter(config) {
+@@ -32109,6 +32150,24 @@ function SegmentBaseGetter(config) {
      }
      return null;
    }
-+  function getAllSegments(representation) {
++  function getAllSegments(representation, budget = {remaining: 100000}) {
 +    checkConfig();
 +    let index = 0;
 +    let segments = [];
-+    while (true) {
++    if (!budget.remaining || representation.segments?.length > budget.remaining) {
++      return segments;
++    }
++    while (budget.remaining > 0) {
 +      let segment = getSegmentByIndex(representation, index);
 +      if (!segment || segment.index !== index) {
 +        break;
 +      }
 +      segments.push(segment);
++      budget.remaining--;
 +      index++;
 +    }
 +    return segments;
@@ -199,7 +204,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getSegmentByTime(representation, requestedTime) {
      checkConfig();
      const index = getIndexByTime(representation, requestedTime);
-@@ -32137,6 +32191,7 @@ function SegmentBaseGetter(config) {
+@@ -32137,6 +32196,7 @@ function SegmentBaseGetter(config) {
      return idx;
    }
    instance = {
@@ -207,25 +212,26 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getSegmentByIndex,
      getSegmentByTime,
      getMediaFinishedInformation
-@@ -32494,6 +32549,25 @@ function TemplateSegmentsGetter(config, isDynamic) {
+@@ -32494,6 +32554,26 @@ function TemplateSegmentsGetter(config, isDynamic) {
      }
      return seg;
    }
-+  function getAllSegments(representation) {
++  function getAllSegments(representation, budget = {remaining: 100000}) {
 +    let index = 0;
 +    let segments = [];
 +    // More than 100000 segments (hours without end, a live stream that keeps them all
 +    // available): none, rather than one object each until memory runs out. The loader then
 +    // fetches each segment as it is asked for.
-+    if (getSegmentByIndex(representation, 100000)) {
++    if (!budget.remaining || getSegmentByIndex(representation, budget.remaining)) {
 +      return segments;
 +    }
-+    while (index < 100000) {
++    while (budget.remaining > 0) {
 +      let segment = getSegmentByIndex(representation, index);
 +      if (!segment || segment.index !== index) {
 +        break;
 +      }
 +      segments.push(segment);
++      budget.remaining--;
 +      index++;
 +    }
 +    return segments;
@@ -233,7 +239,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getSegmentByTime(representation, requestedTime) {
      if (!representation) {
        return null;
-@@ -32537,6 +32611,7 @@ function TemplateSegmentsGetter(config, isDynamic) {
+@@ -32537,6 +32617,7 @@ function TemplateSegmentsGetter(config, isDynamic) {
      return subNumberOfPartialSegmentToRequest;
    }
    instance = {
@@ -241,17 +247,26 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getMediaFinishedInformation,
      getSegmentByIndex,
      getSegmentByTime
-@@ -33083,6 +33158,39 @@ function TimelineSegmentsGetter(config, isDynamic) {
+@@ -33083,6 +33164,47 @@ function TimelineSegmentsGetter(config, isDynamic) {
        });
      }
    }
-+  function getAllSegments(representation) {
++  function getAllSegments(representation, budget = {remaining: 100000}) {
 +    checkConfig();
 +    if (!representation) {
 +      return null;
 +    }
 +    const segments = [];
++    if (!budget.remaining) {
++      return segments;
++    }
++    let exceeded = false;
 +    _iterateSegments(representation, function (data) {
++      if (!budget.remaining) {
++        exceeded = true;
++        return true;
++      }
++      budget.remaining--;
 +      const {
 +        mediaTime,
 +        segmentBase,
@@ -273,15 +288,14 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
 +        tManifest: currentSElement.tManifest
 +      });
 +      segments.push(segment);
-+      // As in TemplateSegmentsGetter: <S r="1000000000"/>.
-+      return segments.length > 100000;
++      return false;
 +    });
-+    return segments.length > 100000 ? [] : segments;
++    return exceeded ? [] : segments;
 +  }
    function getMediaFinishedInformation(representation) {
      if (!representation) {
        return 0;
-@@ -33254,6 +33362,7 @@ function TimelineSegmentsGetter(config, isDynamic) {
+@@ -33254,6 +33376,7 @@ function TimelineSegmentsGetter(config, isDynamic) {
      return NaN;
    }
    instance = {
@@ -289,7 +303,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getMediaFinishedInformation,
      getSegmentByIndex,
      getSegmentByTime
-@@ -34693,6 +34802,7 @@ class Representation {
+@@ -34693,6 +34816,7 @@ class Representation {
      this.startNumber = 1;
      this.timescale = 1;
      this.width = NaN;
@@ -297,7 +311,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    }
    usesPartialSegments() {
      return this.k > 1;
-@@ -34703,6 +34813,42 @@ class Representation {
+@@ -34703,6 +34827,42 @@ class Representation {
    hasInitialization() {
      return this.initialization !== null || this.range !== null;
    }
@@ -340,7 +354,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    hasSegments() {
      return this.segmentInfoType !== _constants_DashConstants_js__WEBPACK_IMPORTED_MODULE_0__["default"].BASE_URL && this.segmentInfoType !== _constants_DashConstants_js__WEBPACK_IMPORTED_MODULE_0__["default"].SEGMENT_BASE && !this.indexRange;
    }
-@@ -36342,7 +36488,14 @@ function MediaPlayer() {
+@@ -36342,7 +36502,14 @@ function MediaPlayer() {
    }
    instance = {
      extend,
@@ -356,7 +370,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    };
    _composeApis();
    setup();
-@@ -37966,6 +38119,9 @@ function Stream(config) {
+@@ -37966,6 +38133,9 @@ function Stream(config) {
          }
        });
        Promise.all(promises).then(() => {
@@ -366,7 +380,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
          return _createBufferSinks(previousSourceBufferSinks, representationsFromPreviousPeriod);
        }).then(bufferSinks => {
          if (streamProcessors.length === 0) {
-@@ -38434,10 +38590,10 @@ function Stream(config) {
+@@ -38434,10 +38604,10 @@ function Stream(config) {
        });
      }
    }
@@ -379,7 +393,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      }
    }
    function _addInlineEvents() {
-@@ -39458,6 +39614,7 @@ function StreamProcessor(config) {
+@@ -39458,6 +39628,7 @@ function StreamProcessor(config) {
  
        // Update Representation Controller with the new data. Note we do not filter any Representations here as the filter values might change over time.
        const voRepresentations = abrController.getPossibleVoRepresentations(currentMediaInfo, false);
@@ -387,7 +401,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
        return representationController.updateData(voRepresentations, currentMediaInfo.isFragmented, selectedValues.selectedRepresentation.id).then(() => {
          _onDataUpdateCompleted();
          resolve();
-@@ -39523,7 +39680,7 @@ function StreamProcessor(config) {
+@@ -39523,7 +39694,7 @@ function StreamProcessor(config) {
     * If we want to aggressively replace existing parts in the buffer we need to make sure that the new quality is higher than the already buffered one.
     * @param {object} e
     */
@@ -396,7 +410,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      if (!e.newRepresentation) {
        return;
      }
-@@ -39539,10 +39696,10 @@ function StreamProcessor(config) {
+@@ -39539,10 +39710,10 @@ function StreamProcessor(config) {
        _prepareAdaptationSwitchQualityChange(e);
      } else {
        logger.debug(`Preparing quality within the same AdaptationSet for type ${type} from representation id ${e.oldRepresentation.id} to ${e.newRepresentation.id}`);
@@ -409,7 +423,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      const newRepresentation = e.newRepresentation;
      qualityChangeInProgress = true;
  
-@@ -39550,7 +39707,7 @@ function StreamProcessor(config) {
+@@ -39550,7 +39721,7 @@ function StreamProcessor(config) {
      clearScheduleTimer();
  
      // Update selected Representation in RepresentationController
@@ -418,7 +432,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      _handleDifferentSwitchTypes(e);
    }
    function _prepareAdaptationSwitchQualityChange(e) {
-@@ -40243,6 +40400,12 @@ function StreamProcessor(config) {
+@@ -40243,6 +40414,12 @@ function StreamProcessor(config) {
    function finalisePlayList(time, reason) {
      dashMetrics.pushPlayListTraceMetrics(time, reason);
    }
@@ -431,7 +445,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getBufferingTime() {
      return bufferingTime;
    }
-@@ -40284,7 +40447,9 @@ function StreamProcessor(config) {
+@@ -40284,7 +40461,9 @@ function StreamProcessor(config) {
      setMediaInfoArray,
      setMediaSource,
      setTrackSwitchInProgress,
@@ -442,7 +456,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    };
    setup();
    return instance;
-@@ -42096,10 +42261,14 @@ function AbrController() {
+@@ -42096,10 +42275,14 @@ function AbrController() {
      }
    }
    function getOptimalRepresentationForBitrate(mediaInfo, bitrateInKbit, includeCompatibleMediaInfos = true) {
@@ -458,7 +472,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
  
      // If bitrate should be as small as possible return the Representation with the lowest bitrate
      const smallestRepresentation = possibleVoRepresentations.reduce((a, b) => {
-@@ -47050,6 +47219,18 @@ function MediaController() {
+@@ -47050,6 +47233,18 @@ function MediaController() {
      if (!possibleTracks || possibleTracks.length === 0) {
        return;
      }
@@ -477,7 +491,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      if (!settings.get().streaming.includePreselectionsForInitialTrackSelection) {
        // Removing all preselections
        filteredTracks = possibleTracks.filter(track => !track.isPreselection);
-@@ -48689,6 +48870,7 @@ function PlaybackController() {
+@@ -48689,6 +48884,7 @@ function PlaybackController() {
    function _onPlaybackSeeking() {
      // Check if internal seeking to be ignored
      if (internalSeek) {
@@ -485,7 +499,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
        return;
      }
      let seekTime = getTime();
-@@ -51026,7 +51208,18 @@ function StreamController() {
+@@ -51026,7 +51222,18 @@ function StreamController() {
     */
    function _handleMediaErrorDecode() {
      logger.error('A MEDIA_ERR_DECODE occured: Resetting the MediaSource');
@@ -505,7 +519,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      // Deactivate the current stream.
      activeStream.deactivate(false);
  
-@@ -59358,7 +59551,7 @@ function createCallbackRegistry(callbacks = []) {
+@@ -59358,7 +59565,7 @@ function createCallbackRegistry(callbacks = []) {
    };
  }
  function CustomParametersModel() {
@@ -514,7 +528,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    const context = this.context;
    const settings = (0,_core_Settings_js__WEBPACK_IMPORTED_MODULE_2__["default"])(context).getInstance();
    function setup() {
-@@ -59406,6 +59599,14 @@ function CustomParametersModel() {
+@@ -59406,6 +59613,14 @@ function CustomParametersModel() {
      customInitialTrackSelectionFunction = null;
    }
  
@@ -529,7 +543,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    /**
     * Returns the initial track selection function
     * @return {function}
-@@ -59414,6 +59615,14 @@ function CustomParametersModel() {
+@@ -59414,6 +59629,14 @@ function CustomParametersModel() {
      return customInitialTrackSelectionFunction;
    }
  
@@ -544,7 +558,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    /**
     * Returns all certificate request filters
     * @return {array}
-@@ -59783,6 +59992,7 @@ function CustomParametersModel() {
+@@ -59783,6 +60006,7 @@ function CustomParametersModel() {
      getCertificateResponseFilters,
      getCustomCapabilitiesFilters,
      getCustomInitialTrackSelectionFunction,
@@ -552,7 +566,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getExternalSubtitles,
      getLicenseRequestFilters,
      getLicenseResponseFilters,
-@@ -59808,6 +60018,7 @@ function CustomParametersModel() {
+@@ -59808,6 +60032,7 @@ function CustomParametersModel() {
      restoreDefaultUTCTimingSources,
      setConfig,
      setCustomInitialTrackSelectionFunction,
@@ -560,7 +574,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      setXHRWithCredentialsForType,
      unregisterCertificateRequestFilter,
      unregisterCertificateResponseFilter,
-@@ -84533,7 +84744,7 @@ class SchedulingInfo {
+@@ -84533,7 +84758,7 @@ class SchedulingInfo {
  /******/ __webpack_require__.g = (function() {
  /******/ 	if (typeof globalThis === 'object') return globalThis;
  /******/ 	try {
@@ -569,10 +583,11 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
  /******/ 	} catch (e) {
  /******/ 		if (typeof window === 'object') return window;
  /******/ 	}
-@@ -84636,5 +84847,3 @@ var __webpack_exports__Protection = __webpack_exports__.Protection;
+@@ -84636,5 +84861,3 @@ var __webpack_exports__Protection = __webpack_exports__.Protection;
  var __webpack_exports__default = __webpack_exports__["default"];
  var __webpack_exports__supportsMediaSource = __webpack_exports__.supportsMediaSource;
  export { __webpack_exports__Constants as Constants, __webpack_exports__Debug as Debug, __webpack_exports__ExternalSubtitle as ExternalSubtitle, __webpack_exports__MediaPlayer as MediaPlayer, __webpack_exports__MediaPlayerFactory as MediaPlayerFactory, __webpack_exports__MetricsReporting as MetricsReporting, __webpack_exports__Protection as Protection, __webpack_exports__default as default, __webpack_exports__supportsMediaSource as supportsMediaSource };
 \ No newline at end of file
 -
 -//# sourceMappingURL=dash.all.debug.js.map
+\ No newline at end of file

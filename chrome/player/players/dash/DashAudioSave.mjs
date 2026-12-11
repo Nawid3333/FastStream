@@ -65,7 +65,7 @@ export function canSaveDashAudio(player, levelId) {
   }
   // Segments listed for the save: a live stream's move on with it, which only the track that plays follows.
   if (source.separate && isLive(player)) return {canSave: false, isComplete: false, live: true};
-  return {canSave: source.separate, isComplete: false};
+  return {canSave: source.separate && player.fragmentBudget.remaining > 0, isComplete: false};
 }
 
 /**
@@ -101,28 +101,32 @@ export async function storeRepresentation(player, source) {
   const dashHandler = processor.getDashHandler();
   const level = source.identifier;
   const client = player.client;
+  const budget = player.fragmentBudget;
+  if (!budget.remaining) throw new Error('The DASH fragment limit has been reached');
 
   if (!rep.hasInitialization()) {
     // An index-only file: its init segment's range is found in its first bytes.
     await segmentsController.updateInitData(rep, false);
   }
-  if (rep.hasInitialization() && !client.getFragment(level, -1)) {
+  if (budget.remaining && rep.hasInitialization() && !client.getFragment(level, -1)) {
     const init = dashHandler.getInitRequest(source.mediaInfo, rep);
     if (init) {
       init.level = level;
       init.index = -1;
       init.startTime = init.duration = 0;
+      budget.remaining--;
       client.makeFragment(level, -1, new DashFragment(init));
     }
   }
 
+  if (!budget.remaining) throw new Error('The DASH fragment limit has been reached');
   /** @type {Array<FragmentRequest>} */
   let requests;
   if (rep.hasSegments() || /** @type {{segments?: unknown}} */ (rep).segments) {
-    requests = /** @type {Array<FragmentRequest>} */ ((segmentsController.getAllSegments(rep) || [])
+    requests = /** @type {Array<FragmentRequest>} */ ((segmentsController.getAllSegments(rep, budget) || [])
         .map((segment) => dashHandler._getRequestForSegment(source.mediaInfo, segment)).filter(Boolean));
   } else {
-    requests = await indexedRequests(segmentsController, rep);
+    requests = await indexedRequests(segmentsController, rep, budget);
   }
   if (!requests.length) throw new Error('The audio track lists no segments');
   requests.forEach((request) => {
@@ -138,14 +142,18 @@ export async function storeRepresentation(player, source) {
  * The segments a single file's index (sidx) lists, as requests DashFragment takes.
  * @param {import('../../modules/dash.mjs').SegmentsController} segmentsController
  * @param {Representation} rep
+ * @param {{remaining: number}} budget
  * @return {Promise<Array<FragmentRequest>>}
  */
-async function indexedRequests(segmentsController, rep) {
+async function indexedRequests(segmentsController, rep, budget) {
   /** @type {?{segments?: Array<{media: string, mediaRange: string, startTime: number, duration: number, timescale: number}>}} */
   const loaded = await segmentsController.updateSegmentData(rep, false);
+  const segments = loaded?.segments || [];
+  if (segments.length > budget.remaining) return [];
+  budget.remaining -= segments.length;
   // Media time to the period's time, as dash.js's own segments are (calcPresentationTimeFromMediaTime).
   const offset = (rep.adaptation?.period?.start || 0) - (rep.presentationTimeOffset || 0);
-  return (loaded?.segments || []).map((segment, index) => /** @type {FragmentRequest} */ (/** @type {unknown} */ ({
+  return segments.map((segment, index) => /** @type {FragmentRequest} */ (/** @type {unknown} */ ({
     url: segment.media,
     range: segment.mediaRange,
     startTime: segment.startTime / segment.timescale + offset,

@@ -19,6 +19,11 @@ import {canSaveDashAudio, saveDashAudio} from './DashAudioSave.mjs';
 
 /** @typedef {import('../../modules/dash.mjs').Representation} Representation */
 
+// The main player and seek preview write to the same store. Count expansion work as
+// well as stored entries so refreshes and rejected lists cannot multiply allocations.
+/** @type {WeakMap<object, {remaining: number}>} */
+const fragmentBudgets = new WeakMap();
+
 export default class DashPlayer extends EventEmitter {
   /**
    * @param {import('../../FastStreamClient.mjs').FastStreamClient} client
@@ -258,38 +263,45 @@ export default class DashPlayer extends EventEmitter {
     });
   }
 
+  get fragmentBudget() {
+    const store = this.client.fragmentsStore;
+    let budget = fragmentBudgets.get(store);
+    if (!budget) {
+      budget = {remaining: 100000};
+      fragmentBudgets.set(store, budget);
+    }
+    return budget;
+  }
+
   /** @param {Representation} rep */
   extractFragments(rep) {
     const processor = rep.processor;
-    if (!processor) {
+    const budget = this.fragmentBudget;
+    if (!processor || !budget.remaining) {
       return;
     }
     const mediaInfo = processor.getMediaInfo();
     const segmentsController = processor.getSegmentsController();
     const dashHandler = processor.getDashHandler();
-    if (rep.hasInitialization()) {
+    const level = DashTrackUtils.getLevelFromRepresentation(rep);
+    if (rep.hasInitialization() && !this.client.getFragment(level, -1)) {
       const init = dashHandler.getInitRequest(mediaInfo, rep);
       if (init) {
-        init.level = DashTrackUtils.getLevelFromRepresentation(rep);
+        init.level = level;
         init.index = -1;
         init.startTime = init.duration = 0;
-        if (!this.client.getFragment(init.level, -1)) {
-          this.client.makeFragment(init.level, -1, new DashFragment(init));
-        }
+        budget.remaining--;
+        this.client.makeFragment(level, -1, new DashFragment(init));
       }
     }
-    if (rep.hasSegments() || rep.segments) {
-      const segments = /** @type {Array<import('../../modules/dash.mjs').Segment>} */ (segmentsController.getAllSegments(rep)).map((segment) => {
-        return dashHandler._getRequestForSegment(mediaInfo, segment);
-      });
-      segments.forEach((request) => {
-        if (!request) return;
-        request.level = DashTrackUtils.getLevelFromRepresentation(rep);
-        const fragment = new DashFragment(request);
-        if (!this.client.getFragment(fragment.level, fragment.sn)) {
-          this.client.makeFragment(fragment.level, fragment.sn, fragment);
-        }
-      });
+    if (budget.remaining && (rep.hasSegments() || rep.segments)) {
+      const segments = segmentsController.getAllSegments(rep, budget) || [];
+      for (const segment of segments) {
+        const request = dashHandler._getRequestForSegment(mediaInfo, segment);
+        if (!request || this.client.getFragment(level, request.index)) continue;
+        request.level = level;
+        this.client.makeFragment(level, request.index, new DashFragment(request));
+      }
     }
   }
 
@@ -492,7 +504,9 @@ export default class DashPlayer extends EventEmitter {
 
   canSave() {
     let frags = this.client.fragments;
-    if (!frags || this.dash.getStreamController().getStreams().length > 1) {
+    if (!frags?.length ||
+        (this.getCurrentAudioLevelID() !== null && !this.client.audioFragments?.length) ||
+        this.dash.getStreamController().getStreams().length > 1) {
       return {
         canSave: false,
         isComplete: false,

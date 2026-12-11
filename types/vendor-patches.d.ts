@@ -66,7 +66,7 @@ declare module 'dashjs' {
 
   interface SegmentsController {
     /** Every segment of a representation (null when it has no way to list them): its types lack it. */
-    getAllSegments(representation: Representation): Segment[] | null;
+    getAllSegments(representation: Representation, budget?: {remaining: number}): Segment[] | null;
   }
 
   interface DashHandler {
