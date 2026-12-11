@@ -148,8 +148,12 @@ export class FastStreamArchiveUtils {
 
     const headerSize = await largeBuffer.uint32();
     const header = JSON.parse(new TextDecoder().decode(await largeBuffer.read(headerSize)));
+    const entryCount = header?.number_of_entries;
+    if (!Number.isSafeInteger(entryCount) || entryCount < 0) {
+      throw new Error('Invalid archive entry count');
+    }
 
-    for (let i = 0; i < header.number_of_entries; i++) {
+    for (let i = 0; i < entryCount; i++) {
       const entryHeaderSize = await largeBuffer.uint32();
       const entryHeader = JSON.parse(new TextDecoder().decode(await largeBuffer.read(entryHeaderSize)));
       const dataSize = entryHeader.dataSize;
@@ -187,7 +191,7 @@ export class FastStreamArchiveUtils {
 
       entries.push(entry);
       if (progressCallback) {
-        progressCallback((i + 1) / header.number_of_entries);
+        progressCallback((i + 1) / entryCount);
       }
     }
 
