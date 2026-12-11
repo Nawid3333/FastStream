@@ -2063,3 +2063,34 @@ Rejected: the button showing for a proxy of a PAC file or the network settings (
 permission copies any proxy the page took to a host, and the stand-in VPN of `ext-specs/firefox-vpn.e2e.mjs` is
 such a proxy. Checked, no finding: `FetchLoader` is the only caller of the page route, and `route()` runs only after
 the gate let a file through.
+
+## A video the user started plays on, with the keyboard; the menu probe presses nothing else (2026-12-11)
+
+His report on vinovo.to (notes/player.md "Content scripts", "Qualities only the page player's menu knows"). The
+Claude API and DeepSeek V4.1 Flash each read the diff with the code around it.
+
+**Fixed** (each covered by `user-started-takeover.e2e.mjs` or `backgroundUserStarted.test.mjs`):
+
+- **A muted preview that a press anywhere let start** (a cookie banner's button) counted as the user's: the mpv
+  record of user plays takes a press anywhere in the frame. Such a video now counts only with the press in its
+  player. Claude API.
+- **The page answers once, so it is asked only with sources to send**: asked before, a player that got none lost
+  the answer. Claude API.
+- **The fallback for a player not linked up yet** takes the latest player only while it is in the page and no other
+  player's. Claude API.
+- **A key typed in a field of the player** starts nothing. DeepSeek.
+- **A `menuitem`/`option` outside a menu or listbox** is no opener either (outside a menubar). DeepSeek.
+- **The Video.js test could pass without the probe**: it now also checks that the probe moved the mouse over the
+  player. Claude API.
+
+Checked, not a bug: the keyboard for an embed in a site's frame of another origin (Claude API). The top page's check
+(`PAGE_TYPING`) takes a focused frame that holds a player as the player's: measured, the embed's player plays, has
+the keyboard and F makes it fullscreen (a test of its own now).
+
+Rejected: the player that takes the frame's place where it may not go fullscreen (`redirect`) still opens paused
+(DeepSeek): it was so before, a flag in its address would be one a page could forge, and F cannot go fullscreen
+there. The fallback answering for another player when two open in one frame (DeepSeek): the background opens one
+player per frame at a time (`frame.playerOpening`), as `GET_PLAYED_VIDEO` already relies on. A press on another
+control of a player that never played, moments before the takeover (DeepSeek): rare, and no player names its play
+button the same way. Skipping only a menu item's own role instead of everything in a menu (DeepSeek): a control bar
+marked `role=menu` would only cost the page's quality list, a pressed item opens a dialog.

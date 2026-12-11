@@ -42,6 +42,8 @@ export const MessageTypes = {
   START_PAGE_PLAYER: 'START_PAGE_PLAYER',
   REQUEST_KEYBOARD: 'REQUEST_KEYBOARD',
   PAGE_TYPING: 'PAGE_TYPING',
+  // Asked of a player's page: whether the player took over a video the user's press started (content.js).
+  USER_STARTED_PLAYER: 'USER_STARTED_PLAYER',
   FRAME_REMOVED: 'FRAME_REMOVED',
   // A player going away hands its buffer over, and the next one takes it back (BufferStash).
   BUFFER_STASH: 'BUFFER_STASH',

@@ -2372,7 +2372,7 @@ async function sendSources(frame) {
     frame.tab.playerNotice = null;
     Tabs.saveTabState(frame.tab);
   }
-  const send = /** @param {Array<Object>} subtitles @param {Array<Object>} sources @param {?Object} video */ (subtitles, sources, video) => {
+  const send = /** @param {Array<Object>} subtitles @param {Array<Object>} sources @param {?Object} video @param {boolean} [userStarted] */ (subtitles, sources, video, userStarted = false) => {
     chrome.tabs.sendMessage(frame.tab.tabId, {
       type: MessageTypes.SOURCES,
       subtitles: subtitles,
@@ -2380,6 +2380,7 @@ async function sendSources(frame) {
       video,
       autoSetSource: true,
       continuationOptions: continuationOptions,
+      ...(userStarted ? {userStarted: true} : {}),
       ...(notice ? {notice} : {}),
     }, {
       frameId: frame.frameId,
@@ -2399,6 +2400,11 @@ async function sendSources(frame) {
   /** @type {?{src: string, duration: ?number}} */
   let video = null;
   const detected = collectSources(frame).sources;
+  // Asked while the sources are collected, and only with some to send (the page answers once): a player that took
+  // over a video the user started plays on and takes the keyboard (content.js USER_STARTED_PLAYER).
+  const userStarted = frame.parent && detected.length ? askFrame(frame.tab.tabId,
+      {type: MessageTypes.USER_STARTED_PLAYER, frameId: frame.frameId}, {frameId: frame.parent.frameId},
+      'user_started_player', PlayedVideoWaitMs) : Promise.resolve(false);
   const several = detected.length > 1;
   if (several || detected.some((source) => source.mode === PlayerModes.ACCELERATED_HLS)) {
     await Lengths.settle(() => collectSources(frame).sources, SourceLengthWaitMs);
@@ -2422,7 +2428,7 @@ async function sendSources(frame) {
   if (frame.parent && sources.length) {
     frame.parent.noteHandedToPlayer(frame.frameId, {subtitles, sources, video});
   }
-  send(subtitles, sources, video);
+  send(subtitles, sources, video, await userStarted === true);
 }
 
 /** @param {FrameHolder} frame */
