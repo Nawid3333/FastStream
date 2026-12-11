@@ -393,7 +393,8 @@ export class VpnProxyMirror {
       }
       return;
     }
-    if (details.statusCode !== 407 && !RefusalErrors.includes(details.error || '')) return;
+    // A response status (including 407) can come from the origin; proxyInfo only identifies the route.
+    if (!RefusalErrors.includes(details.error || '')) return;
     const info = /** @type {ProxyInfo} */ (details.proxyInfo);
     const key = VpnProxyMirror.keyOf({type: String(info.type), host: String(info.host), port: Number(info.port)});
     // A request that left before the page's newer token arrived says nothing about the new one.

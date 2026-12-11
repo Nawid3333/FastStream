@@ -494,6 +494,7 @@ describe('VpnProxyMirror, the proxies it remembers', () => {
 
 describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data limit, #950)', () => {
   const SEGMENT = 'https://cdn.example/hls/seg-1.ts';
+  const HTTP_SEGMENT = 'http://cdn.example/hls/seg-1.ts';
   /** A page whose stream came through the VPN, and the player's first request following it. */
   function watching() {
     const parts = setup();
@@ -503,16 +504,24 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
     expect(parts.current().listener(ownRequest(SEGMENT))).toMatchObject({proxyAuthorizationHeader: 'Bearer one'});
     return parts;
   }
-  const refused = (extra = {}) => ownRequest(SEGMENT, {statusCode: 407, proxyInfo: vpn(), ...extra});
-  const failed = (error) => ownRequest(SEGMENT, {proxyInfo: vpn(), error});
+  const failed = (error = 'NS_ERROR_PROXY_UNAUTHORIZED', extra = {}) => ownRequest(SEGMENT, {proxyInfo: vpn(), error, ...extra});
   const direct = (statusCode, extra = {}) => ownRequest(SEGMENT, {statusCode, proxyInfo: null, ...extra});
   const follows = ({current}) => current()?.listener(ownRequest(SEGMENT)) !== undefined;
 
-  it('drops a proxy that refuses FastStream, so its requests go direct', () => {
-    const parts = watching();
-    parts.mirror.noteAnswer(refused());
-    expect(follows(parts)).toBe(false);
-    expect(parts.mirror.status(CDN, false, 3)).toEqual({proxied: false, vpn: false, copyable: false, permitted: true, stopped: false});
+  it('keeps routes sharing a proxy after an HTTP 407 with the current token', () => {
+    const {mirror, current} = watching();
+    const other = 'https://other.example/stream.m3u8';
+    mirror.noteSource(pageRequest(other, vpn(), {tabId: 4}));
+
+    mirror.noteAnswer(ownRequest(HTTP_SEGMENT, {statusCode: 407, proxyInfo: vpn()}));
+    expect(current()?.listener(ownRequest(HTTP_SEGMENT))).toMatchObject({proxyAuthorizationHeader: 'Bearer one'});
+    expect(current()?.listener(ownRequest(other, {tabId: 4}))).toMatchObject({proxyAuthorizationHeader: 'Bearer one'});
+
+    // A browser observation of the page using a direct route still updates that page's route.
+    mirror.noteRequest(pageRequest(PAGE, null, {type: 'main_frame'}));
+    mirror.noteRequest(pageRequest(HTTP_SEGMENT, null, {type: 'media'}));
+    expect(current()?.listener(ownRequest(HTTP_SEGMENT))).toBeUndefined();
+    expect(current()?.listener(ownRequest(other, {tabId: 4}))).toMatchObject({proxyAuthorizationHeader: 'Bearer one'});
   });
 
   it('drops it for the proxy\'s own refusals of a tunnel: 401, 403, 407', () => {
@@ -537,9 +546,9 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
       mirror.noteAnswer(failed(error));
     }
     // The site's refusal through the proxy: the proxy carried it.
-    mirror.noteAnswer(refused({statusCode: 403}));
+    mirror.noteAnswer(ownRequest(SEGMENT, {statusCode: 403, proxyInfo: vpn()}));
     // The page's own refusal: Firefox's to handle.
-    mirror.noteAnswer({...refused(), originUrl: PAGE, documentUrl: PAGE});
+    mirror.noteAnswer(failed(undefined, {originUrl: PAGE, documentUrl: PAGE}));
     expect(follows(parts)).toBe(true);
   });
 
@@ -554,13 +563,13 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
   it('keeps the page\'s newer token when a request that left with the older one is refused', () => {
     const parts = watching();
     parts.mirror.noteRequest(pageRequest(CDN, vpn('Bearer two')));
-    parts.mirror.noteAnswer(refused());
+    parts.mirror.noteAnswer(failed());
     expect(parts.current().listener(ownRequest(SEGMENT))).toMatchObject({proxyAuthorizationHeader: 'Bearer two'});
   });
 
   it('marks the tab stopped once a host the VPN carried refuses FastStream directly too', () => {
     const {mirror} = watching();
-    mirror.noteAnswer(refused());
+    mirror.noteAnswer(failed());
     mirror.noteAnswer(direct(200));
     expect(mirror.status(CDN, false, 3).stopped).toBe(false);
     // Another host's refusal (a subtitle file, a preview) says nothing of the stream.
@@ -582,7 +591,7 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
   it('never marks a player in a tab of its own: loading it again gets no new link', () => {
     const {mirror} = watching();
     // The player's tab follows the page's hosts; its own request is refused, then refused directly.
-    mirror.noteAnswer(refused({tabId: 9}));
+    mirror.noteAnswer(failed(undefined, {tabId: 9}));
     mirror.noteAnswer(direct(403, {tabId: 9}));
     expect(mirror.status(CDN, false, 9).stopped).toBe(false);
     // The page's tab, whose host it was, is.
@@ -593,7 +602,7 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
   it('clears the mark with the VPN\'s next token in any frame, the tab\'s next page, or the tab closing', () => {
     const stopped = () => {
       const parts = watching();
-      parts.mirror.noteAnswer(refused());
+      parts.mirror.noteAnswer(failed());
       parts.mirror.noteAnswer(direct(403));
       expect(parts.mirror.status(CDN, false, 3).stopped).toBe(true);
       return parts.mirror;

@@ -2029,6 +2029,10 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   player in a page has no `chrome.permissions` (undefined there, measured), so the button opens
   `perms.html#proxy`; once granted, the page closes itself and the background sends
   `VPN_ALLOWED` to the tabs, and the player loads the source again.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:19eee59bc860a9ec10ae2a0c647fdb53dda5cb0ef9cede901d81aac7d514bbfb -->
+
 - **When the VPN pauses** (#950, 2026-12-10; read and run in Firefox 162). At its monthly
   limit `IPPProxyManager` gets no new token (`QUOTA_EXCEEDED`), goes `paused` and asks in a
   dialog: "Continue without VPN" (pages go direct) or "Close all tabs". While paused, its
@@ -2038,12 +2042,14 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   latest when it expires. Refused, they were asked again about once a second while the video
   played on from its buffer only. Now `noteAnswer` (onHeadersReceived and onErrorOccurred, on
   FastStream's own request through a proxy with a token, the one it holds) drops that proxy,
-  its hosts and ways on the proxy's own refusal: a 407 answer, or a tunnel's 401, 403 or 407
+  its hosts and ways when Firefox reports a proxy tunnel refusal (401, 403 or 407)
   (`NS_ERROR_PROXY_UNAUTHORIZED`, `_FORBIDDEN`, `_AUTHENTICATION_FAILED`: Firefox's
   `HttpProxyResponseToErrorCode`; Mozilla's proxies answer a refused token with 401,
   `IPPProxyManager`). Not 502 or 504: the VPN works, the site did not answer it (the
-  subagent's review; the first version took every `NS_ERROR_PROXY_*`). A tunnel's 407 reaches
-  webRequest as the answer's status (Firefox reads it for a proxy sign-in). The next requests
+  subagent's review; the first version took every `NS_ERROR_PROXY_*`). A 407 response alone
+  leaves the route in place: proxy metadata says which route Firefox used, but a forwarded
+  response can come from the site. A plain HTTP stream may therefore stall until Firefox
+  observes its page using a direct route. After a reported tunnel refusal, the next requests
   go direct: a stream not tied to the VPN's address plays on. One that is answers a direct
   request from a host the VPN carried for that page with a 4xx, which marks the tab `stopped`
   (another host's 404, a subtitle's, does not; a player in a tab of its own is never marked:
@@ -2058,9 +2064,10 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   a test sign-in (`IPProtectionActivator.setAuthProvider`) and a server list naming a local
   server (`browser.ipProtection.override.serverlist`, read at startup); its site's names reach
   127.0.0.1 through `network.dns.localDomains` and are carried (the loopback rule reads the
-  host name). One test has an https video host behind a refused tunnel (401), the other an
-  http one (407). Without `noteAnswer` both fail; without `NS_ERROR_PROXY_UNAUTHORIZED` the
-  https one does.
+  host name). The tests cover HTTPS tunnel refusal (401), followed by either continued
+  playback or the reload prompt, and an HTTP 407 that leaves the mirrored route in place.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **Limits.** The mirror lives in the background's memory. An open player keeps the event
   page running (measured 2026-09-28), but a background that is terminated or crashes while a
   video plays starts with nothing, and the player's requests go direct until the page asks

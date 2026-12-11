@@ -12,7 +12,8 @@
 // Issue #950, with the permission: Firefox VPN pauses mid-video when its monthly data runs out.
 // Once paused, the server refuses the VPN's old token: a tunnel with 401 as Mozilla's proxies
 // refuse a token (IPPProxyManager: "Envoy returns a 401"), which Firefox reports as the request's
-// error NS_ERROR_PROXY_UNAUTHORIZED; over http the refusal is the answer's 407.
+// error NS_ERROR_PROXY_UNAUTHORIZED; over HTTP the refusal is a 407 response, which
+// does not by itself authorize changing the route.
 
 import fs from 'node:fs';
 import http from 'node:http';
@@ -414,9 +415,21 @@ describe('Firefox VPN, its own code with a test sign-in', function() {
       expect((await playerState()).button).toBe(false);
     });
 
+    it('keeps the mirrored route when an HTTP request receives a 407', async function() {
+      server.ipBound = false;
+      await openVideo('http');
+      await pauseVpn();
+      const from = server.log.length;
+      await seekAhead();
+      await browser.waitUntil(() => server.log.slice(from).some((e) => isSegment(e) && e.status === 407),
+          {timeout: 15000, timeoutMsg: 'the proxy never refused an HTTP segment'});
+      await browser.pause(3000);
+      expect(server.log.slice(from).filter((e) => isSegment(e) && e.via === 'direct')).toEqual([]);
+    });
+
     it('offers to load the page again when its stream needs the VPN\'s address', async function() {
       server.ipBound = true;
-      await openVideo('http');
+      await openVideo('https');
       await pauseVpn();
       await seekAhead();
       await browser.waitUntil(async () => (await playerState()).button,
