@@ -1,5 +1,7 @@
+import {spawnSync} from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import zlib from 'node:zlib';
 import {describe, expect, it} from 'vitest';
 import {checkUpdatesJson, checkXpi, download, geckoIdFromBuild, readZip, Unreachable} from '../../tools/check-update-path.mjs';
@@ -76,6 +78,29 @@ const entry = (xpi, overrides = {}) => ({
 });
 
 const release = {id: ID, version: '1.3.82.38', repo: REPO, tag: 'v1.3.82.38'};
+
+describe('update path CLI diagnostics', () => {
+  const script = fileURLToPath(new URL('../../tools/check-update-path.mjs', import.meta.url));
+
+  it('keeps release metadata on one diagnostic line', () => {
+    const metadata = {addons: {[ID]: {updates: [{version: 'before\r\nafter\u001b\u2028end'}]}}};
+    const preload = `globalThis.fetch = async () => Response.json(${JSON.stringify(metadata)});`;
+    const stub = `data:text/javascript,${encodeURIComponent(preload)}`;
+    const result = spawnSync(process.execPath, ['--import', stub, script, REPO, release.tag], {encoding: 'utf8'});
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe(
+        `The update path of ${release.tag} is broken:\n` +
+        `  - updates.json offers before\\u000d\\u000aafter\\u001b\\u2028end, not ${release.version}\n`,
+    );
+  });
+
+  it('keeps fatal diagnostics on one line too', () => {
+    const result = spawnSync(process.execPath, [script, REPO, 'bad\ntag'], {encoding: 'utf8'});
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('bad\\u000atag: not a tag\n');
+  });
+});
 
 describe('readZip', () => {
   it('lists the files and reads them back, deflated or stored', () => {

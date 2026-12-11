@@ -16,6 +16,15 @@ import zlib from 'node:zlib';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
+ * Keep each diagnostic on one line, even when it includes release metadata.
+ * @param {string} message
+ * @return {string}
+ */
+function singleLine(message) {
+  return message.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (char) => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
+}
+
+/**
  * The files of a zip (an xpi): the central directory, entries inflated on demand; no ZIP64, no encryption.
  * @param {Buffer} buffer
  * @return {Map<string, () => Buffer>} Each file's name, and a function returning its contents.
@@ -237,7 +246,7 @@ async function main() {
 
   if (problems.length > 0) {
     console.log(`The update path of ${tag} is broken:`);
-    problems.forEach((problem) => console.log(`  - ${problem}`));
+    problems.forEach((problem) => console.log(`  - ${singleLine(problem)}`));
     process.exitCode = 1;
   } else {
     console.log(`The update path of ${tag} holds: ${updateUrl} -> ${id} ${version}, hash and Mozilla signature OK.`);
@@ -246,7 +255,7 @@ async function main() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((error) => {
-    console.error(error.message);
+    console.error(singleLine(error.message));
     process.exit(error instanceof Unreachable ? 2 : 1);
   });
 }
