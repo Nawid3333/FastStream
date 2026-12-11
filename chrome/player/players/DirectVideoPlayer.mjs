@@ -391,7 +391,10 @@ export default class DirectVideoPlayer extends EventEmitter {
     if (!this.canSaveAudio(levelId).canSave) throw new Error('The video has no such audio track');
     const url = /** @type {import('../VideoSource.mjs').VideoSource} */ (this.source).url;
     const {Remuxer} = await import('../modules/remux/remuxer.mjs');
-    const {UrlSource} = await import('../modules/remux/mediabunny.mjs');
+    const {UrlSource, MP4, QTFF, MATROSKA, WEBM, WAVE, OGG, FLAC, MP3, ADTS, MPEG_TS} =
+      await import('../modules/remux/mediabunny.mjs');
+    // Only open single files: UrlSource would reuse the source's headers for playlist URLs.
+    const formats = [MP4, QTFF, MATROSKA, WEBM, WAVE, OGG, FLAC, MP3, ADTS, MPEG_TS];
     /** @type {import('../modules/remux/mediabunny.mjs').UrlSourceOptions} */
     const init = {
       requestInit: {headers: await this.sourceFetchHeaders(), credentials: 'same-origin'},
@@ -401,7 +404,7 @@ export default class DirectVideoPlayer extends EventEmitter {
     const remuxer = new Remuxer(options.registerCancel);
     remuxer.on('progress', options.onProgress);
     const {blob, extension} = await remuxer.copyAudio(sourceOf ? sourceOf(url, init) : new UrlSource(url, init),
-        primaryAudioTrack, this.duration);
+        primaryAudioTrack, this.duration, formats);
     return {blob, extension, release: (removeFiles) => remuxer.release(removeFiles)};
   }
 
