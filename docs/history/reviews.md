@@ -1933,3 +1933,16 @@ a retry hands hls.js (**fixed**: cleared before a retry); each has a unit test t
 failed download's watchers fire on the retry" (`DownloadEntry.cleanup` drops them; `getFile` makes a new entry for a
 failed one). Accepted as is: a live segment refused for an expired token is now tried twice more (2 s) before hls.js
 picks it again; without a new playlist it picks the same address.
+
+## Claude API review of Firefox VPN without the permission (2026-12-11)
+
+The change: a refused request asked through the page went out with the page's cookies, which a host answering
+`Access-Control-Allow-Origin: *` refuses (`page-fetch.js` now asks another site again without them), and the "Play
+through Firefox VPN" button shows only on a failure and sits outside the control bar (`docs/notes/player.md`,
+"Firefox VPN"). The review found no defect. Of its open questions, one was real: the player's `VPN_STATUS` question
+on a new source also puts the source's host among those that follow the VPN with the permission
+(`VpnProxyMirror.status`), and the first version asked it only on a failure (**fixed**: asked at once again, the
+button still waits for a failure). The others were settled by the code: the `.vpn_button` rule is not scoped under
+the control bar, and the test's stream address has no query of its own. Accepted as is: a host that fails for
+another reason (DNS, a reset) is asked twice per request until an answer without cookies is ok; fetch tells a CORS
+refusal from a network failure by nothing.

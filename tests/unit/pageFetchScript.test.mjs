@@ -18,7 +18,7 @@ function loadPageFetch(page = {}) {
   const fetch = vi.fn(page.fetch || (async () => new Response('')));
   const context = vm.createContext({
     URL, AbortController, AbortSignal, Response, fetch,
-    location: {href: 'https://player.example/embed/1'},
+    location: {href: 'https://player.example/embed/1', origin: 'https://player.example'},
     chrome: {runtime: {
       id: 'faststream-id',
       getURL: (path) => EXTENSION + path,
@@ -125,6 +125,43 @@ describe('page-fetch.js', () => {
     const port = page.connect();
     port.send({id: 1, url: 'https://cdn.example/v.mp4'});
     expect(await finished(port, 1)).toEqual([{id: 1, error: 'NetworkError when attempting to fetch resource.'}]);
+  });
+
+  it('asks another site again without the page\'s cookies when Firefox refuses its answer to them, and so from then on', async () => {
+    // Access-Control-Allow-Origin: * allows no request with credentials: fetch rejects, as for a network failure.
+    const page = loadPageFetch({fetch: async (url, init) => {
+      if (init.credentials === 'include') throw new TypeError('NetworkError when attempting to fetch resource.');
+      return new Response(new Uint8Array([7]), {status: 200, headers: {'content-type': 'video/mp2t'}});
+    }});
+    const port = page.connect();
+    port.send({id: 1, url: 'https://cdn.example/seg-1.ts'});
+    expect((await finished(port, 1))[0]).toMatchObject({id: 1, status: 200});
+    expect(page.fetch.mock.calls.map(([, init]) => init.credentials)).toEqual(['include', 'same-origin']);
+
+    // Its next file goes without them at once, on a new port too.
+    page.fetch.mockClear();
+    const next = page.connect();
+    next.send({id: 2, url: 'https://cdn.example/seg-2.ts'});
+    expect((await finished(next, 2))[0]).toMatchObject({id: 2, status: 200});
+    expect(page.fetch.mock.calls.map(([, init]) => init.credentials)).toEqual(['same-origin']);
+  });
+
+  it('asks its own site only with the page\'s cookies, and remembers no site whose answer without them failed', async () => {
+    const page = loadPageFetch({fetch: async (url, init) => {
+      if (init.credentials === 'include') throw new TypeError('NetworkError when attempting to fetch resource.');
+      return new Response('', {status: 403});
+    }});
+    const port = page.connect();
+    port.send({id: 1, url: 'https://player.example/v.mp4'});
+    expect(await finished(port, 1)).toEqual([{id: 1, error: 'NetworkError when attempting to fetch resource.'}]);
+    expect(page.fetch.mock.calls.map(([, init]) => init.credentials)).toEqual(['include']);
+
+    page.fetch.mockClear();
+    port.send({id: 2, url: 'https://cdn.example/v.mp4'});
+    expect((await finished(port, 2))[0]).toMatchObject({id: 2, status: 403});
+    port.send({id: 3, url: 'https://cdn.example/v.mp4'});
+    await finished(port, 3);
+    expect(page.fetch.mock.calls.map(([, init]) => init.credentials)).toEqual(['include', 'same-origin', 'include', 'same-origin']);
   });
 
   it('keeps the fragment a Response\'s URL drops, and tells where a redirect ended', async () => {
