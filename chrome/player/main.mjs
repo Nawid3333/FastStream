@@ -29,7 +29,7 @@ const PlayerNoticeMs = 12000;
  * A stream as the SOURCES message carries it, with its depth, length and page qualities when known.
  * @typedef {{url: string, mode: string, headers?: *, time?: number, depth?: number,
  *   duration?: number|null, qualities?: ?Array<{url: string, label: string, height: number}>,
- *   frameId?: number}} SentSource
+ *   frameId?: number, progressScope?: ?string}} SentSource
  */
 
 /**
@@ -182,6 +182,7 @@ async function recieveSources(request, sendResponse) {
     }
     const source = new VideoSource(url, s.headers, s.mode);
     source.setQualities(s.qualities);
+    if (EnvUtils.isExtension()) source.progressScope = s.progressScope ?? null;
     if (Number.isInteger(s.frameId)) source.pageFrameId = /** @type {number} */ (s.frameId);
     return source;
   };
@@ -325,9 +326,10 @@ async function setup() {
 
   await loadOptions();
 
+  let playerLoaded;
   if (EnvUtils.isExtension()) {
     const urlParams = new URLSearchParams(window.location.search);
-    chrome?.runtime?.sendMessage({
+    playerLoaded = chrome.runtime.sendMessage({
       type: MessageTypes.PLAYER_LOADED,
       url: window.location.href,
       isExt: true,
@@ -337,6 +339,7 @@ async function setup() {
       if (!data || !window.fastStream) {
         return;
       }
+      window.fastStream.standaloneProgressScope = data.standaloneProgressScope ?? null;
       window.fastStream.setMediaInfo(data.mediaInfo);
       window.fastStream.setPage(data.tabId, data.pageFrameId);
       window.fastStream.setNeedsUserInteraction(!data.isMainPlayer);
@@ -347,7 +350,7 @@ async function setup() {
       chrome.runtime.sendMessage({
         type: MessageTypes.REQUEST_SOURCES,
       });
-    });
+    }).catch((e) => console.warn('Could not register the player', e));
   } else {
     if (window.self !== window.top) {
       window.fastStream.setNeedsUserInteraction(true);
@@ -436,7 +439,8 @@ async function setup() {
     const source = new VideoSource(url, {}, mode);
     source.parseHeadersParam(!EnvUtils.isExtension() || await isAddressFromRedirect(window.location.search));
 
-    window.fastStream.addSource(source, true).catch((e) => console.error('Opening the stream in the address failed', e));
+    await playerLoaded;
+    window.fastStream?.addSource(source, true).catch((e) => console.error('Opening the stream in the address failed', e));
   }
 
   if (!EnvUtils.isExtension()) {

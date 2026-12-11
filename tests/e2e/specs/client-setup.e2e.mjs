@@ -160,8 +160,9 @@ describe('FastStreamClient setup', function() {
         const first = source(firstUrl);
         const second = source(secondUrl);
         client.options.storeProgress = true;
-        const firstHashes = await memory.getHashes(first.identifier);
-        const secondHashes = await memory.getHashes(second.identifier);
+        const firstKey = client.progressIdentifier(first);
+        const firstHashes = await memory.getHashes(firstKey);
+        const secondHashes = await memory.getHashes(client.progressIdentifier(second));
         await memory.setFile(firstHashes, {lastTime: 3});
         // The hashes are ArrayBuffers.
         const hex = (buffer) => Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -179,7 +180,7 @@ describe('FastStreamClient setup', function() {
         const getHashes = memory.getHashes.bind(memory);
         memory.getHashes = async (identifier) => {
           const hashes = await getHashes(identifier);
-          if (identifier === first.identifier) {
+          if (identifier === firstKey) {
             lookupStarted();
             await released;
           }

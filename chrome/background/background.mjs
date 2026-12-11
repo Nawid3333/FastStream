@@ -907,6 +907,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
     const playerCount = frame.resetSelfAndChildren();
     frame.url = msg.url;
+    frame.progressOrigin = httpOrigin(sender.origin);
     frame.documentKey = documentKey;
 
     preservedSources.forEach((s) => {
@@ -1058,18 +1059,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       noteOpenMissed(frame, 'gone');
     }
   } else if (msg.type === MessageTypes.REQUEST_SOURCES) {
-    sendSources(frame);
+    sendSources(frame, senderTab);
   } else if (msg.type === MessageTypes.LOADED_MEDIA) {
     if (msg.live) {
       // Only by the page that told it, still shown; a background started again since has no name for it yet (recoverFrameSources).
       const unnamed = !frame.documentKey;
       setTimeout(() => {
         if (frame.isTracked() && (frame.documentKey === msg.document || (unnamed && !frame.documentKey))) {
-          recoverFrameSources(frame, msg);
+          recoverFrameSources(frame, msg, sender.origin);
         }
       }, LiveMediaReportWaitMs);
     } else {
-      recoverFrameSources(frame, msg);
+      recoverFrameSources(frame, msg, sender.origin);
     }
   } else if (msg.type === MessageTypes.CLEAR_SOURCES) {
     // The player's list only mirrors this background's stores, which push it again: clear them all, and what was handed (handedTo).
@@ -2178,14 +2179,16 @@ function recoverSources(tab) {
  * Each URL goes through a request's rules by URL alone; the page's default Referer and Origin stand in for the lost headers.
  * @param {FrameHolder & FrameExtras} frame
  * @param {MediaReport} msg
+ * @param {string} [origin] - The browser-reported origin of the reporting frame.
  */
-function recoverFrameSources(frame, msg) {
+function recoverFrameSources(frame, msg, origin) {
   // The answer of a page since navigated away from: the frame's streams are the next one's.
   if (frame.documentKey && msg.document !== frame.documentKey) {
     return;
   }
   if (typeof msg.url === 'string' && !frame.url) {
     frame.url = msg.url;
+    frame.progressOrigin = httpOrigin(origin);
   }
   // Since the background started again, the page has not told it its name (FRAME_ADDED).
   if (typeof msg.document === 'string' && !frame.documentKey) {
@@ -2259,6 +2262,33 @@ function pageHeaders(pageUrl, url, media) {
   }
   headers.push(userAgent);
   return headers;
+}
+
+/** @param {string} [address] */
+function httpOrigin(address) {
+  if (!address) return null;
+  try {
+    const url = new URL(address);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/** @param {chrome.tabs.Tab & {cookieStoreId?: string}} tab */
+function progressPartition(tab) {
+  return [!!tab.incognito, tab.cookieStoreId || ''];
+}
+
+/**
+ * The page's top site and the principal of the frame that supplied the stream. The browser
+ * supplies both; media headers, URLs and quality reports cannot choose this partition.
+ * @param {chrome.tabs.Tab} tab
+ * @param {FrameHolder|null} frame
+ */
+function sourceProgressScope(tab, frame) {
+  const top = httpOrigin(tab.url);
+  return top && frame?.progressOrigin ? JSON.stringify([top, frame.progressOrigin, ...progressPartition(tab)]) : null;
 }
 
 /**
@@ -2362,8 +2392,11 @@ export function startPagePlayers(tab) {
   tab.pagePlayerStarter = setInterval(ask, StartPagePlayerEveryMs);
 }
 
-/** @param {FrameHolder} frame */
-async function sendSources(frame) {
+/**
+ * @param {FrameHolder} frame
+ * @param {chrome.tabs.Tab} senderTab
+ */
+async function sendSources(frame, senderTab) {
   const continuationOptions = frame.tab.continuationOptions;
   frame.tab.continuationOptions = null;
   // Shown once, by the first player that asks (MpvMode.playHereInstead).
@@ -2415,9 +2448,14 @@ async function sendSources(frame) {
   collected.sources.forEach((source, i) => {
     source.duration = lengths[i];
   });
+  const scopes = new Map(collected.sources.map(({frameId}) =>
+    [frameId, sourceProgressScope(senderTab, frame.tab.getFrame(frameId))]));
   await attachPageQualities(frame.tab, collected.sources);
   // The file the page's menu switched to for the quality setting, with the menu's entries.
-  const sources = await withMenuQualities(frame.tab, collected.sources, video);
+  const sources = (await withMenuQualities(frame.tab, collected.sources, video)).map((source) => ({
+    ...source,
+    progressScope: scopes.get(source.frameId) ?? null,
+  }));
 
   if (frame.parent && sources.length) {
     frame.parent.noteHandedToPlayer(frame.frameId, {subtitles, sources, video});
@@ -2609,6 +2647,7 @@ function acceptPlayer(tab, frame, sender, sendResponse) {
   }
   const isMainPlayer = tab.playerCount === 1;
 
+  const standaloneProgressScope = frame.frameId === 0 && sender.tab ? JSON.stringify(progressPartition(sender.tab)) : null;
   getPageFrame(frame).then((pageFrame) => {
     if (pageFrame) {
       frame.pageFrame = pageFrame;
@@ -2620,6 +2659,7 @@ function acceptPlayer(tab, frame, sender, sendResponse) {
     const response = {
       mediaInfo: getMediaInfoFromTab(sender?.tab),
       isMainPlayer,
+      standaloneProgressScope,
       ...pageOfPlayer(tab, frame),
     };
 
@@ -2632,6 +2672,7 @@ function acceptPlayer(tab, frame, sender, sendResponse) {
     sendResponse({
       mediaInfo: getMediaInfoFromTab(sender?.tab),
       isMainPlayer,
+      standaloneProgressScope,
       ...pageOfPlayer(tab, frame),
     });
   });
@@ -2764,6 +2805,7 @@ async function sendSourcesToMainFramePlayers(frame) {
     return;
   }
 
+  const progressScope = sourceProgressScope(from, frame);
   for (let i = 0; i < tabs.length; i++) {
     if (!!tabs[i].incognito !== !!from.incognito) continue;
     if ((tabs[i].cookieStoreId || null) !== (from.cookieStoreId || null)) continue;
@@ -2776,7 +2818,7 @@ async function sendSourcesToMainFramePlayers(frame) {
       chrome.tabs.sendMessage(tab.tabId, {
         type: MessageTypes.SOURCES,
         subtitles: frame.getSubtitles().filter(since),
-        sources: frame.getSources().filter(since),
+        sources: frame.getSources().filter(since).map((source) => ({...source, progressScope})),
         autoSetSource: false,
       }, () => {
         BackgroundUtils.checkMessageError('sources');

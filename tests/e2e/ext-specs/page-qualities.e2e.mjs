@@ -117,6 +117,7 @@ function playerState() {
     if (video.paused) client.play().catch(() => {});
     return {
       source: client.source.url,
+      progressScope: JSON.parse(client.source.progressScope),
       width: video.videoWidth,
       time: client.currentTime,
       menu: Array.from(client.getMenuVideoLevels().values()).map((level) => level.label),
@@ -204,6 +205,7 @@ describe('A page that offers its video in several qualities', function() {
     const state = await playerState();
     console.log('      player:', JSON.stringify(state));
     expect(state.source).toBe(fileLink('720p'));
+    expect(state.progressScope.slice(0, 2)).toEqual([SITE, HOSTER]);
     expect(state.width).toBe(1280);
     expect(state.menu).toEqual(['360p', '720p']);
     expect(state.current).toBe('page-quality:1');

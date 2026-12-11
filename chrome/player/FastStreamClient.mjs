@@ -225,6 +225,8 @@ export class FastStreamClient extends EventEmitter {
     this._needsUserInteraction = false;
 
     this.progressMemory = null;
+    /** @type {?string} */
+    this.standaloneProgressScope = null;
     this.playerLoader = new PlayerLoader();
     this.levelManager = new LevelManager(this);
     // Sounds added to the video from files (the sound menu): kept across its player's rebuilds.
@@ -1033,7 +1035,7 @@ export class FastStreamClient extends EventEmitter {
       const keptPause = start.play === false && this.state.autoPlayTriggered;
       const playOnStart = (autoPlay && !keptPause) || !!start.play;
       // The remembered time is a start time too, once looked up.
-      const remembered = !startTime && !skipRemembered && !!this.options.storeProgress && !!this.progressMemory;
+      const remembered = !startTime && !skipRemembered && !!this.options.storeProgress && !!this.progressMemory && !!this.progressIdentifier(source);
       this.startPending = startTime || remembered ? source : null;
       // Kept: canplay's autoplay must not undo the pause either.
       this.state.autoPlayTriggered = keptPause;
@@ -1261,11 +1263,30 @@ export class FastStreamClient extends EventEmitter {
   }
 
   /**
+   * Keeps the record bound to the media selected for playback. A page's quality list is
+   * not proof that its entries represent the same media. Never fall back to an old, unscoped key.
+   * @param {VideoSource} source
+   * @return {?string}
+   */
+  progressIdentifier(source) {
+    if (!source.url) return null;
+    if (source.progressScope !== undefined) {
+      return source.progressScope ? JSON.stringify(['progress-v2', 'page', source.progressScope, source.url]) : null;
+    }
+    if (window.top !== window.self) return null;
+    const scope = EnvUtils.isExtension() ? this.standaloneProgressScope : 'web';
+    return scope ? JSON.stringify(['progress-v2', 'standalone', scope, source.url]) : null;
+  }
+
+  /**
    * Reads the remembered time of a player's source.
    * @param {Player} player
    * @return {Promise<void>}
    */
   async readProgressData(player) {
+    const source = this.source ?? player.getSource();
+    const identifier = source && this.progressIdentifier(source);
+    if (!identifier) return;
     // The lookup takes a while (two PBKDF2 hashes): no saving meanwhile, or another video's time lands in this record.
     this.disableProgressSave = true;
     /** @type {{identifierHash: ArrayBuffer, keyHash: ArrayBuffer}|null} */
@@ -1273,7 +1294,7 @@ export class FastStreamClient extends EventEmitter {
     /** @type {{lastTime: number}|null} */
     let progressData = null;
     try {
-      hashes = await /** @type {SecureMemory} */ (this.progressMemory).getHashes(/** @type {VideoSource} */ (player.getSource()).identifier);
+      hashes = await /** @type {SecureMemory} */ (this.progressMemory).getHashes(identifier);
       if (this.player !== player) return;
       progressData = (await /** @type {SecureMemory} */ (this.progressMemory).getFile(hashes)) || {
         lastTime: 0,

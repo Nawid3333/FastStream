@@ -80,6 +80,8 @@ export class FrameHolder {
     /** @type {string} */
     this.url = '';
     /** @type {?string} */
+    this.progressOrigin = null;
+    /** @type {?string} */
     this.documentKey = null;
     /** @type {?{frameId: number, subtitles: Array<Object>, sources: Array<Object>, video: ?Object}} */
     this.handedToPlayer = null;

@@ -394,14 +394,24 @@ video's `loadedmetadata`, and the CDN's address) and played the CDN's.
   its request was first made to (`TabHolder.noteRedirect`, from `webRequest.onBeforeRedirect`; the
   source keeps it as `requestedUrl`). `sendSources` asks each frame the streams came from
   (`attachPageQualities`, 1 s at most) and sends the list as `qualities`.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0cbccf348eed307959c7c3bd17f6bf5720e5bd57271f3607ce5ee1c40ee1bd25 -->
+
 - **Playing them** (main.mjs): the stream played is the entry the quality setting asks for
   (`pickQuality`: the smallest at or above it, Auto the highest; none when no entry says its
   height). The quality menu lists them (`FastStreamClient.getMenuVideoLevels`, ids
   `page-quality:<i>`); the player's own levels stay as they were, for the analyzers, the
   downloads and the embed API. A pick plays the file from the same time, nothing of its start
-  first (`playPageQuality`, the start-time path of #465). The remembered time goes by the list's
-  first file (`VideoSource.setQualities`): it went by the URL played, and the CDN's
-  `remote_control.php` was the same for every film on its node.
+  first (`playPageQuality`, the start-time path of #465).
+- **Remembered time** (`FastStreamClient.progressIdentifier`): page sources use the browser's
+  top and source frame origins, private window and container, and the URL actually selected.
+  The query stays because it can identify the video on CDNs with a shared path. Records made
+  with unscoped keys are not read; they cannot be assigned to a page safely. Separate quality
+  files have separate saved records. The player still carries the current time when switching
+  qualities in the same session, and native levels in a manifest keep a single record.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **MPV mode** (`openInMpv`): the same pick, asked of the page at the hand-off; the list goes in
   the host message as `qualities` (`MpvBackend.relayQualities`). Host 11 ignores the field; mpv
   offering the list is the next step (docs/notes/mpv.md). The player's own mpv button is not

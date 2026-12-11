@@ -139,6 +139,7 @@ function makeSource(url, extra = {}) {
   return {
     url,
     identifier: url,
+    progressScope: 'test page context',
     mode: 'hls',
     headers: {},
     ...extra,
@@ -502,6 +503,45 @@ describe('FastStreamClient, a source opened from an archive', () => {
 });
 
 describe('FastStreamClient, remembered times', () => {
+  it('reads and writes only the playing URL in its own progress scope', async () => {
+    const memory = makeProgressMemory(null);
+    const records = new Map();
+    memory.getHashes.mockImplementation(async (identifier) => identifier);
+    memory.getFile.mockImplementation(async (key) => records.get(key));
+    memory.setFile.mockImplementation(async (key, value) => records.set(key, {...value}));
+    const play = async (url, progressScope, identifier = url) => {
+      const client = makeClient({storeProgress: true});
+      client.progressMemory = memory;
+      const player = await setSource(client, makeSource(url, {identifier, progressScope}));
+      return {client, player};
+    };
+
+    const movie = 'https://cdn.example/movie.m3u8?episode=1';
+    const site = 'original context';
+    const saved = await play(movie, site);
+    saved.client.progressData.lastTime = 30;
+    await saved.client.saveProgressData();
+    const cases = [
+      // A quality list may substitute its first entry for the source's general identifier.
+      ['https://cdn.example/other.m3u8', site, movie],
+      ['https://cdn.example/movie.m3u8?episode=2', site, movie],
+      [movie, 'different context'],
+    ];
+    for (const [url, scope, identifier] of cases) {
+      const other = await play(url, scope, identifier);
+      expect(other.player.seeks).not.toContain(30);
+      other.client.progressData.lastTime = 10;
+      await other.client.saveProgressData();
+    }
+    memory.getHashes.mockClear();
+    const unknown = await play(movie, null);
+    expect(unknown.player.seeks).not.toContain(30);
+    expect(memory.getHashes).not.toHaveBeenCalled();
+
+    const same = await play(movie, site);
+    expect(same.player.seeks).toContain(30);
+  });
+
   it('does not seek a live stream to the time it was left at', async () => {
     // A live stream's duration is Infinity: its remembered time is not sought.
     const client = makeClient({storeProgress: true});

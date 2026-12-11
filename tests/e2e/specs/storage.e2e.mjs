@@ -192,7 +192,8 @@ describe('FSBlob storage backends', function() {
         const client = {
           readProgressData: FastStreamClient.prototype.readProgressData,
           options: {storeProgress: true},
-          player: {getSource: () => ({identifier: 'video'})},
+          progressIdentifier: FastStreamClient.prototype.progressIdentifier,
+          player: {getSource: () => ({url: 'https://video.example/test.mp4'})},
           disableProgressSave: false,
           progressData: null,
           progressMemory: {

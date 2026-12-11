@@ -139,6 +139,9 @@ export class VideoSource {
     // The asking page's frame, or null: what loads it when FastStream itself is refused (PageFetch.mjs).
     /** @type {?number} */
     this.pageFrameId = null;
+    // Set by the background for page sources; null means that their context could not be verified.
+    /** @type {string|null|undefined} */
+    this.progressScope = undefined;
   }
 
   /**
@@ -152,8 +155,8 @@ export class VideoSource {
   }
 
   /**
-   * Gives the source the qualities its page's player offers. They are one video: the remembered time goes by
-   * the list's first file. A menu's (url null but the one playing) keep the source's own.
+   * Gives the source the qualities its page's player offers. The first file groups the list for buffer
+   * and recovery bookkeeping. Progress uses the selected media URL separately.
    * @param {?Array<import('./utils/PageQualityMenu.mjs').PageQuality>|undefined} qualities
    */
   setQualities(qualities) {
@@ -285,6 +288,7 @@ export class VideoSource {
     newsource.qualities = this.qualities ? this.qualities.map((entry) => ({...entry})) : null;
     newsource.pageQualitiesProbed = this.pageQualitiesProbed;
     newsource.pageFrameId = this.pageFrameId;
+    newsource.progressScope = this.progressScope;
     return newsource;
   }
 }
