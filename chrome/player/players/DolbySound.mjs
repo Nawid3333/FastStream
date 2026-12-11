@@ -4,6 +4,8 @@
 // Opus (WebCodecs), and the Opus goes into the video's own audio SourceBuffer a little ahead of the playhead
 // (MP4Player). One media element: the sound keeps step with the picture by itself.
 
+import {boundedMp4Source} from './mp4/MP4AudioSave.mjs';
+
 /** @typedef {typeof import('../modules/remux/mediabunny.mjs')} Mediabunny */
 /** @typedef {import('./mp4/SourceBufferWrapper.mjs').SourceBufferWrapper} SourceBufferWrapper */
 
@@ -174,7 +176,7 @@ export class SoundConverter {
       const mediabunny = await this.load();
       const input = new mediabunny.Input({
         formats: mediabunny.ALL_FORMATS,
-        source: new mediabunny.CustomSource({
+        source: boundedMp4Source(mediabunny.CustomSource, {
           getSize: () => this.file.size,
           read: (start, end) => this.read(start, end),
         }),

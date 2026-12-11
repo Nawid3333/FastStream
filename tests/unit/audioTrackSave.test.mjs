@@ -31,7 +31,7 @@ vi.mock('../../chrome/player/modules/FSBlob.mjs', () => ({
 
 const {audioFileName, allDownloaded, hasMedia, mediaFragments} = await import('../../chrome/player/players/AudioTrackSave.mjs');
 const {Remuxer, audioContainer} = await import('../../chrome/player/modules/remux/remuxer.mjs');
-const {StoredFileReader, canSaveMp4Audio, mp4AudioIndex, saveMp4Audio} = await import('../../chrome/player/players/mp4/MP4AudioSave.mjs');
+const {StoredFileReader, boundedMp4Source, canSaveMp4Audio, mp4AudioIndex, saveMp4Audio} = await import('../../chrome/player/players/mp4/MP4AudioSave.mjs');
 const {MP4Fragment} = await import('../../chrome/player/players/mp4/MP4Fragment.mjs');
 const {DownloadStatus} = await import('../../chrome/player/enums/DownloadStatus.mjs');
 const {default: DirectVideoPlayer} = await import('../../chrome/player/players/DirectVideoPlayer.mjs');
@@ -195,6 +195,19 @@ describe('StoredFileReader', () => {
 
   it('fails for bytes past the last stored range\'s end', async () => {
     await expect(reader([]).read(20, 26)).rejects.toThrow('ends at 25');
+  });
+
+  it('rejects oversized reads before asking for any stored range', async () => {
+    const asked = [];
+    await expect(reader(asked).read(0, 33 * 1024 * 1024)).rejects.toThrow('MP4 read exceeds the 32 MiB limit');
+    expect(asked).toEqual([]);
+  });
+
+  it('rejects an oversized parser slice before Mediabunny invokes the read callback', () => {
+    const read = vi.fn();
+    const source = boundedMp4Source(mb.CustomSource, {getSize: () => 64 * 1024 * 1024, read});
+    expect(() => source._read(0, 33 * 1024 * 1024, 0, Infinity)).toThrow('MP4 read exceeds the 32 MiB limit');
+    expect(read).not.toHaveBeenCalled();
   });
 });
 

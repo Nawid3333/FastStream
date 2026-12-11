@@ -10,6 +10,41 @@ import {allDownloaded} from '../AudioTrackSave.mjs';
 // MP4Player's level ids: '<track kind>:<index>', 1 its audio tracks.
 const AUDIO_TRACK = 1;
 
+// Allow reads of large MP4 indexes, while bounding each contiguous allocation independently of the file length.
+const MAX_READ_BYTES = 32 * 1024 * 1024;
+
+/** @param {number} start @param {number} end */
+function checkReadRange(start, end) {
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start) {
+    throw new RangeError('Invalid MP4 read range');
+  }
+  if (end - start > MAX_READ_BYTES) {
+    throw new RangeError('MP4 read exceeds the 32 MiB limit');
+  }
+}
+
+/** @typedef {typeof import('../../modules/remux/mediabunny.mjs').CustomSource} CustomSourceClass */
+
+/**
+ * @param {CustomSourceClass} CustomSource
+ * @param {ConstructorParameters<CustomSourceClass>[0]} options
+ * @return {InstanceType<CustomSourceClass>}
+ */
+export function boundedMp4Source(CustomSource, options) {
+  // Mediabunny 1.66.5 allocates the slice inside _read, before calling options.read.
+  // The internal hook is omitted from its public types.
+  const source = /** @type {InstanceType<CustomSourceClass> & {
+    _read: (start: number, end: number, min: number, max: number) => unknown
+  }} */ (new CustomSource(options));
+  if (typeof source._read !== 'function') throw new Error('Mediabunny read hook is unavailable');
+  const read = source._read.bind(source);
+  source._read = (start, end, min, max) => {
+    checkReadRange(start, end);
+    return read(start, end, min, max);
+  };
+  return source;
+}
+
 /**
  * Reads byte ranges of a file out of its stored ranges (MP4Player's fragments, one every `size` bytes), each fetched
  * when first needed. A track's samples are read in file order, so the last few ranges are kept.
@@ -53,6 +88,7 @@ export class StoredFileReader {
    * @return {Promise<Uint8Array>}
    */
   async read(start, end) {
+    checkReadRange(start, end);
     const out = new Uint8Array(end - start);
     for (let index = Math.floor(start / this.size); index * this.size < end; index++) {
       const bytes = await this.range(index);
@@ -132,7 +168,7 @@ export async function saveMp4Audio(player, levelId, options, rangeSize) {
   options.registerCancel(() => fetcher.cancel());
   remuxer.on('progress', options.onProgress);
   try {
-    const {blob, extension} = await remuxer.copyAudio(new CustomSource({
+    const {blob, extension} = await remuxer.copyAudio(boundedMp4Source(CustomSource, {
       getSize: () => fileLength,
       read: (start, end) => reader.read(start, end),
     }), async (tracks) => tracks[index] || null, player.duration);
