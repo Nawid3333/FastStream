@@ -47,6 +47,33 @@ describe('findFreshLink', () => {
     expect(findFreshLink('<html></html>', OLD)).toBeNull();
     expect(findFreshLink(page(NEW), 'not a url')).toBeNull();
   });
+
+  it('counts repeated matching pairs, ignores the timestamp, and treats escaped copies as one link', () => {
+    const base = 'https://cdn.test/video.m3u8';
+    const old = base + '?id=x+y&id=alt&faststream-timestamp=2';
+    const fresh = base + '?id=x%20y&id=x+y';
+    const other = base + '?id=alt&faststream-timestamp=2';
+    expect(findFreshLink([other, fresh, fresh.replace('&', '&amp;'), fresh].join(' '), old)).toBe(fresh);
+  });
+
+  it('returns no link if either matching query exceeds the parameter budget', () => {
+    const params = '&flag=on'.repeat(512);
+    expect(findFreshLink(page(NEW), OLD + params)).toBeNull();
+    expect(findFreshLink(page(NEW) + page(NEW + params), OLD)).toBeNull();
+  });
+
+  it('bounds link length on both sides before parsing', () => {
+    const longValue = '&value=' + 'x'.repeat(16 * 1024);
+    expect(findFreshLink(page(NEW), OLD + longValue)).toBeNull();
+    expect(findFreshLink(page(NEW + longValue), OLD)).toBeNull();
+  });
+
+  it('budgets distinct URL parses and does not select a winner from an incomplete page', () => {
+    const urls = Array.from({length: 4096}, (_, i) => `https://other.test/${i}`);
+    expect(findFreshLink([NEW, ...urls.slice(1)].join(' '), OLD)).toBe(NEW);
+    expect(findFreshLink([NEW, ...urls].join(' '), OLD)).toBeNull();
+    expect(findFreshLink(`${NEW} `.repeat(4097), OLD)).toBe(NEW);
+  });
 });
 
 describe('fetchFreshLink', () => {
