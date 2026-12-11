@@ -80,12 +80,12 @@ function serve(req, res) {
       return;
     }
     res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
-    // A test's own stream address (t): a page loaded again at one address keeps FastStream's player.
-    const tag = url.searchParams.get('t');
-    const stream = STREAM[url.searchParams.get('cdn') === 'https' ? 'https' : 'http'] + (tag ? `?t=${tag}` : '');
+    const stream = STREAM[url.searchParams.get('cdn') === 'https' ? 'https' : 'http'];
+    // The page adds its own query to the stream's address, so a test's page (t) has a stream of its own: a page
+    // loaded again at one address keeps FastStream's player. Nothing of the request goes into the page.
     res.end(`<!doctype html><title>VPN site</title>
       <video muted style="width: 640px; height: 360px"></video>
-      <script>fetch(${JSON.stringify(stream)});</script>`);
+      <script>fetch(${JSON.stringify(stream)} + location.search);</script>`);
     return;
   }
   const cors = server.cors === '*' ? {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*'} : {};
