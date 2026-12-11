@@ -392,21 +392,37 @@ describe('PlaybackRateChanger, the silence skipper on the next video', () => {
 describe('SubtitlesManager.addTrackFromUrl', () => {
   it('gives the track to the video it was asked for, not to the next one', () => {
     let answer;
+    let signal;
     vi.spyOn(AlertPolyfill, 'toast').mockImplementation(() => {});
     vi.spyOn(RequestUtils, 'requestSimple').mockImplementation((request, callback) => {
       answer = callback;
+      signal = request.signal;
     });
     vi.spyOn(SubtitleUtils, 'decodeSubtitleBytes').mockReturnValue('');
     vi.spyOn(SubtitleTrack.prototype, 'loadText').mockImplementation(() => {});
     vi.spyOn(SubtitleTrack.prototype, 'checkHasCues').mockImplementation(() => {});
-    const manager = withMethods(SubtitlesManager, ['addTrackFromUrl'],
-        {openSubtitlesSearch: {downloadGeneration: 0}, addTrack: vi.fn((track) => track), activateTrack: vi.fn()});
+    const manager = withMethods(SubtitlesManager, ['addTrackFromUrl', 'clearTracks'], {
+      openSubtitlesSearch: {
+        downloadGeneration: 0,
+        dropPendingDownloads() {
+          this.downloadGeneration++;
+        },
+      },
+      subtitleDownloadController: new AbortController(),
+      tracks: [],
+      activeTracks: [],
+      updateTrackList: vi.fn(),
+      subtitleSyncer: {stop: vi.fn()},
+      addTrack: vi.fn((track) => track),
+      activateTrack: vi.fn(),
+    });
     manager.addTrackFromUrl('https://subs.test/a.srt');
-    // The next video came: clearTracks drops what is on its way.
-    manager.openSubtitlesSearch.downloadGeneration++;
+    manager.clearTracks();
+    expect(signal.aborted).toBe(true);
     answer(undefined, {getResponseHeader: () => null}, new ArrayBuffer(1));
     expect(manager.addTrack).not.toHaveBeenCalled();
     manager.addTrackFromUrl('https://subs.test/b.srt');
+    expect(signal.aborted).toBe(false);
     answer(undefined, {getResponseHeader: () => null}, new ArrayBuffer(1));
     expect(manager.addTrack).toHaveBeenCalledTimes(1);
   });

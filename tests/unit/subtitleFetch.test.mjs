@@ -50,6 +50,26 @@ describe('loadSubtitles', () => {
     }));
   });
 
+  it('cancels a pending URL request when its generation is cleared', async () => {
+    const generation = new AbortController();
+    let started;
+    const fetching = new Promise((resolve) => {
+      started = resolve;
+    });
+    requestSimple.mockImplementation(({signal}) => new Promise((resolve) => {
+      signal.addEventListener('abort', () => resolve(answer(0, null)), {once: true});
+      started();
+    }));
+
+    const result = loadSubtitles([
+      {source: 'https://cdn.example/wait.vtt', label: 'Pending'},
+      {data: 'WEBVTT', label: 'Inline'},
+    ], generation.signal);
+    await fetching;
+    generation.abort();
+    expect(await result).toEqual([{data: 'WEBVTT', label: 'Inline'}]);
+  });
+
   it('keeps a track that came with its text, without fetching it', async () => {
     const subs = await loadSubtitles([{data: 'WEBVTT', label: 'inline'}]);
     expect(subs).toEqual([{data: 'WEBVTT', label: 'inline'}]);

@@ -110,6 +110,49 @@ describe('RequestUtils.request', () => {
     expect(progress.at(-1)).toEqual({loaded: 5, total: 5, lengthComputable: true});
   });
 
+  it.each([false, true])('cancels a body past the decoded byte limit (progress: %s)', async (withProgress) => {
+    const cancel = vi.fn();
+    const onProgress = vi.fn();
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1, 2]));
+        controller.enqueue(new Uint8Array([3, 4]));
+      },
+      cancel,
+    });
+    vi.stubGlobal('fetch', answering(body, {headers: {'Content-Length': '2', 'Content-Encoding': 'gzip'}}));
+    const result = await RequestUtils.request({
+      url: 'https://example.com/sub.vtt',
+      responseType: 'arraybuffer',
+      maxResponseBytes: 3,
+      onProgress: withProgress ? onProgress : undefined,
+    });
+    expect(result.status).toBe(0);
+    expect(result.response).toBeNull();
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(onProgress.mock.calls.map(([event]) => event.loaded)).toEqual(withProgress ? [2] : []);
+  });
+
+  it('accepts a body exactly at its byte limit without Content-Length', async () => {
+    vi.stubGlobal('fetch', answering(new Uint8Array([1, 2, 3]), {status: 206}));
+    const result = await RequestUtils.request({
+      url: 'https://example.com/sub.vtt',
+      responseType: 'arraybuffer',
+      maxResponseBytes: 3,
+    });
+    expect(result.status).toBe(206);
+    expect([...new Uint8Array(result.response)]).toEqual([1, 2, 3]);
+  });
+
+  it('can cancel an unwanted HTTP body while keeping its status', async () => {
+    const cancel = vi.fn();
+    vi.stubGlobal('fetch', answering(new ReadableStream({cancel}), {status: 404}));
+    const result = await RequestUtils.request({url: 'https://example.com/sub.vtt', bodyStatuses: [200, 206]});
+    expect(result.status).toBe(404);
+    expect(result.response).toBeNull();
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
   it('gives a Blob, of the response\'s type, when progress is read too', async () => {
     vi.stubGlobal('fetch', answering(new Uint8Array([7, 8]), {status: 200, headers: {'Content-Type': 'image/png'}}));
     const result = await RequestUtils.request({url: 'https://example.com/i', responseType: 'blob', onProgress: () => {}});

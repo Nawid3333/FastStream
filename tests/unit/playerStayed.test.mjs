@@ -179,7 +179,7 @@ describe('the player page\'s messages', () => {
       carryFullscreen: vi.fn(),
       pipToggle: vi.fn(),
       toggleWindowedFullscreen: vi.fn(),
-      subtitlesManager: {activeTracks: []},
+      subtitlesManager: {activeTracks: [], subtitleDownloadController: new AbortController()},
     };
     client.addSource = vi.fn(async (s) => s);
     client.clearSubtitles = vi.fn();
