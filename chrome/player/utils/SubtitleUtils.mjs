@@ -367,7 +367,8 @@ export class SubtitleUtils {
     if (cueText) {
       // Not after the last '>': [^>]* from every "<br" there would be quadratic.
       const end = cueText.lastIndexOf('>') + 1;
-      const text = cueText.substring(0, end).replace(/<\s*\/?\s*br\b[^>]*>/gi, '\n') + cueText.substring(end);
+      // Only scan a second run of whitespace if a slash separates the two.
+      const text = cueText.substring(0, end).replace(/<\s*(?:\/\s*)?br\b[^>]*>/gi, '\n') + cueText.substring(end);
       // A blank line ends a WebVTT cue: a <br> beside a line end, or first, makes none.
       cue += text.replace(/\n{2,}/g, '\n').replace(/^\n/, '');
     }
