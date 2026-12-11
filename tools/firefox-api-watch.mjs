@@ -1121,7 +1121,7 @@ const Invisible = new RegExp('[' + [
 
 /**
  * Outside text made safe for an issue: no HTML, mention, reference to this repository, chosen link or image,
- * autolink or hidden marker. `code` spans stay code when they hold no backtick or line break.
+ * autolink or hidden marker. Short spans with isolated single backticks stay code.
  * @param {string} text
  * @param {number} [limit]
  * @return {string}
@@ -1130,7 +1130,8 @@ export function md(text, limit = 600) {
   const flat = String(text).replace(Invisible, '')
       .replace(/\s+/g, ' ').trim();
   const clipped = flat.length > limit ? flat.slice(0, limit - 1).replace(/\s+\S*$/, '') + '…' : flat;
-  return clipped.split(/(`[^`]{1,120}`)/).map((part, i) => {
+  // A single backtick in a longer run cannot open or close a single-backtick span.
+  return clipped.split(/((?<!`)`[^`]{1,120}`(?!`))/).map((part, i) => {
     if (i % 2 === 1) {
       // Until none is left: one pass leaves pieces that join ("<!<!---- x --->->" is "<!-- x -->").
       let code = part.slice(1, -1);
@@ -1138,7 +1139,8 @@ export function md(text, limit = 600) {
         before = code;
         code = code.replace(/<!--|--!?>/g, '');
       }
-      return '`' + code + '`';
+      // Keep a space if stripping removed everything, so the delimiters stay separate.
+      return '`' + (code || ' ') + '`';
     }
     // The zero-width spaces added below are entities holding "#8203": "#<digit>" is defused
     // first, before any of them exists.
