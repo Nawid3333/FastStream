@@ -23,7 +23,6 @@ const CORS = {
 };
 
 let server;
-let pages = 0;
 /** @type {Array<{sig: ?string, place: ?string}>} */
 let segments = [];
 
@@ -95,7 +94,7 @@ const placesFor = (sig) => new Set(segments.filter((s) => s.sig === sig).map((s)
  * @return {Promise<string>} The signature this load of the page issued.
  */
 async function buffered(ahead) {
-  const sig = `s${pages}`;
+  const sig = 'watch';
   await browser.waitUntil(async () => {
     const state = await playerState();
     return state.player && state.readyState >= 2 && state.url.includes(`sig=${sig}&`);
@@ -114,8 +113,8 @@ describe('A buffer kept for minutes', function() {
         return res.end();
       }
       if (url.pathname === '/watch') {
-        pages++;
-        const sig = `s${pages}`;
+        segments = [];
+        const sig = 'watch';
         res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
         return res.end(`<!doctype html><title>watch</title>
           <video muted style="width: 640px; height: 360px"></video>
@@ -176,13 +175,13 @@ describe('A buffer kept for minutes', function() {
     await browser.pause(Math.max(0, closedAt + 25000 - Date.now()));
 
     await browser.url(`${SITE}/watch`);
-    const second = `s${pages}`;
+    const second = first;
     let tookBack = null;
     await browser.waitUntil(async () => {
       tookBack = (await playerState()).tookBack;
       return !!tookBack && tookBack.taken === tookBack.of;
     }, {timeout: 20000, interval: 300}).catch(() => {});
-    await buffered(1);
+    await browser.waitUntil(async () => (await playerState()).url.includes(`sig=${second}&`), {timeout: 15000});
     const again = [...placesFor(second)].filter((place) => kept.has(place));
     console.log(`      buffered ${kept.size} before the tab closed; took back ${JSON.stringify(tookBack)};`,
         `asked for again: ${again.length}`);

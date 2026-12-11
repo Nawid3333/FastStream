@@ -1,8 +1,7 @@
 // A reload keeps what the player buffered (BufferStash): handed to the background, taken back from
 // RAM and OPFS within 20 s.
 //
-// The link is signed anew at every load (?sig=s<n>, as vidmoly does): the same file under a new
-// address is found (BufferHandOff.adopt).
+// Each page keeps the same media URL across reloads.
 
 import fs from 'node:fs';
 import http from 'node:http';
@@ -236,7 +235,7 @@ async function placesDownloaded() {
  */
 async function loadAndBuffer(page, ahead) {
   await browser.url(`${SITE}${page}`);
-  const sig = `s${pages}`;
+  const sig = page.slice(1);
   await browser.waitUntil(async () => {
     const state = await playerState();
     return state.player && state.readyState >= 2 && state.url.includes(`sig=${sig}&`);
@@ -256,9 +255,10 @@ describe('A reload of the page', function() {
       }
       if (['/watch', '/watch-disk', '/watch-gone', '/watch-slow'].includes(url.pathname)) {
         pages++;
-        const sig = `s${pages}`;
+        const sig = url.pathname.slice(1);
         const answer = () => {
-          // Never from the cache: every load issues a new link.
+          // Keep the link stable and count only requests made after the page is served.
+          segments = [];
           res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
           res.end(`<!doctype html><title>watch</title>
             <video muted style="width: 640px; height: 360px"></video>
@@ -312,7 +312,7 @@ describe('A reload of the page', function() {
     const first = await loadAndBuffer('/watch', 8);
     const buffered = await placesDownloaded();
     await reloadPage();
-    const second = `s${pages}`;
+    const second = first;
     await playsLink(second, 'the reloaded page\'s player never played');
     const tookBack = await tookBackAll();
     const again = [...placesFor(second)].filter((place) => buffered.has(place));
@@ -338,7 +338,7 @@ describe('A reload of the page', function() {
     const old = await playerState();
     const oldAsked = [...manifests, ...segments].filter((s) => s.sig === first && s.at >= slowAskedAt + 3000).length;
     expect(Date.now() - slowAskedAt).toBeLessThan(SLOW_MS);
-    const second = `s${pages}`;
+    const second = first;
     await playsLink(second, 'the reloaded page\'s player never played');
     const tookBack = await tookBackAll();
     const again = [...placesFor(second)].filter((place) => buffered.has(place));
@@ -357,7 +357,7 @@ describe('A reload of the page', function() {
     // No RAM for the buffer: all but the next seconds goes to OPFS.
     await setOptions({autoEnableURLs: [SITE + '/'], ramBudget: 0, bufferToDisk: true});
     segments = [];
-    await loadAndBuffer('/watch-disk', 12);
+    const first = await loadAndBuffer('/watch-disk', 12);
     const oldSessions = await sessions();
     const own = await playerSession();
     // On the disk indeed: files in the player's session.
@@ -366,7 +366,7 @@ describe('A reload of the page', function() {
         {timeout: 30000, timeoutMsg: 'the player wrote no files to the disk'});
     const buffered = await placesDownloaded();
     await reloadPage();
-    const second = `s${pages}`;
+    const second = first;
     await playsLink(second, 'the reloaded page\'s player never played');
     const tookBack = await tookBackAll();
     const again = [...placesFor(second)].filter((place) => buffered.has(place));
@@ -401,7 +401,7 @@ describe('A reload of the page', function() {
     // Flushed: its files deleted, by nobody but the stash (the 60 s prune is far off).
     expect(await sessionsFromExtension()).not.toContain(handedOver);
     await browser.url(`${SITE}/watch-gone`);
-    const second = `s${pages}`;
+    const second = first;
     await playsLink(second, 'the page\'s player never played');
     await browser.pause(3000);
     const again = [...placesFor(second)].filter((place) => buffered.has(place));

@@ -665,6 +665,10 @@ against an idle baseline of the same length:
   typically 600 TBW); 10 GB of spilled video a day is ~9 TB a year with the overhead, about 1.5 %
   of that. The budget is what decides how much is written: the overflow beyond it.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d921a1ebf710391a2d55bc96b41c544c343f997f0325565a3dac7486aa9c590c -->
+
 ## A reload keeps the buffer (20 s, or the time the user picks)
 
 His wish: a reload of the page must not throw away what was buffered; what nobody takes back is let
@@ -700,8 +704,8 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
     RAM budget, which counts what the player holds, never saw it.
   So a player hands over at most `BufferHandOff.HandOffRamBytes` (500 MB) of its RAM, init
   segments first, then the levels playing from the playhead on, nearest first, then behind it, then
-  the levels left the same way (`HandOffOrder.mjs`; a file still under the link before a new one is
-  matched without the signature), and all of its disk files (they cost no RAM). What is left out is downloaded again. The player
+  the levels left the same way (`HandOffOrder.mjs`), and all of its disk files (they cost no RAM).
+  What is left out is downloaded again. The player
   that takes it back copies each RAM file into its own page once it knows the buffer is its video's
   (`BufferHandOff.ownAdopted` -> `FSBlob.ownBlob`, one at a time, the playhead's first; one on
   its way to the disk waits for that write, and is copied if the write failed). Measured the same way after the change: 500 MB taken
@@ -782,16 +786,15 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
   (`BufferHandOff.adoptOne`). The player asks for where it starts or resumes before those files'
   turn, and they were downloaded again (`reload-keeps-buffer.e2e`, twice in the week to
   2026-11-02, #620); one that cannot be moved is dropped as lost data and downloaded then.
-- **A new signed link** (vidmoly: `?t=&s=` new at every load): `LinkSignature.linkChange` names
-  the query parameters whose values differ between the old and the new source link, and a request
-  under the new link finds the file with those left out (`looseLink`; `DownloadManager.stored`, an
-  alias: the entry's data stays under its old store id, `entry.blobId`). Parameters that did not
-  change still tell files apart. FreshLink uses the same (`DownloadManager.relink`, the query only):
-  a refused link's fresh one no longer downloads everything again. (FreshLink gives no link in a
-  private window or a container tab since 2026-11-13: "Storage in a private window".)
+- **Query changes.** A query can select another video or authorize another download. The stash's
+  page and source identifier help find a candidate, but do not establish its identity.
+  `BufferHandOff.adopt` declines the candidate if the source query differs as written. Segment
+  lookup keys retain the full query even when matching a host or path change. FreshLink starts with
+  an empty download store because the page's replacement URL is selected by similarity. A signed
+  link that rotates its query therefore downloads again.
 - **Every way back, and links issued anew in other forms** (the owner, 2026-11-27: "it does not even
   keep it for those 5 minutes, the whole video buffers again", on most hosters; a reload on one HLS
-  hoster did keep it). Measured with `ext-specs/keep-buffer-ways-back.e2e.mjs`, an episode page
+  hoster did keep it). Previously measured with `ext-specs/keep-buffer-ways-back.e2e.mjs`, an episode page
   framing a hoster page, 5 minutes picked. With links signed in the query alone, every way back
   already took everything back: reload 71/71, Back 85/85, the tab closed and opened again 91/91,
   Firefox unloading the tab (`gBrowser.discardBrowser`, then the tab chosen again) 100/100. What
@@ -816,8 +819,8 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
     depth), and `looseLink` leaves them out of the old parts' links and the new requests' alike;
     the stream's own link stands for itself, so a single file whose whole link changed keeps its
     ranges.
-  - Beyond the query, and for every lent one (its query alone changed too: on another hoster page
-    a query may name another video, `?id=`), nothing of it is used until one part downloaded anew
+  - With identical source queries, a host or path change, or a loan from the stash, still needs
+    a byte check. Normalized lookup waits until one part downloaded anew
     is the same, byte for byte (`BufferHandOff.checkAdopted`): the parts asked for meanwhile
     download anew, and the first one done decides. Other bytes: another video's, none of it used,
     nothing of it goes on in this player's own hand-off. A check ended before its word (a new
@@ -854,6 +857,8 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
   the size goes first, then the button's word, then the button (`fit`, on a `ResizeObserver`); the
   more menu's button is always there. Looked at in the web build at 1280, 760, 700, 600 and 520 px
   wide, with an error and with the download line. `BufferKeptNotice.test.mjs`.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Players in many tabs
 
@@ -932,14 +937,17 @@ holds the segments until all four report (a burst before a tab's probe went unse
   failed 1 run in 3 without its retry, with the old worker as with the new: the segments still
   downloading as the page reloads (2-6) are asked for again.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:e1f47ca193829c3db2d4816f50c4ea2a48304c3f113990e327ac510c614821f2 -->
+
 ## Network layer: reasons behind the code
 
 - **`OPFSManager.setFile`** - The Blob itself goes to the worker, which reads it in its turn: a
   Blob crosses to a worker without a copy. Read on the main thread first, every fragment a memory
   budget spilled at once sat in RAM twice before the first was written.
-- **`BufferHandOff.adopt`** - One file under two issues of the link (a FreshLink renewal
-  downloaded it again) is taken once, the twin left out: both were otherwise handed on at every
-  later reload.
+- **`BufferHandOff.adopt`** - Records that share an adoption key are taken once. The key includes
+  the segment query, byte range and response type.
 - **`DownloadManager.onDownloaderFinished`** - A speed-test round counts each downloader once,
   heard with a speed: counted by their place in the list, a downloader dropped meanwhile moved the
   next onto a place already heard, and a sample without a speed (a cache hit) marked its place
@@ -949,3 +957,5 @@ holds the segments until all four report (a burst before a tab's probe went unse
   downloaders (both adding theirs ran twice the limit), and what was queued during the reset's
   await is started at its end: a player set up meanwhile (a seek preview being built) queued its
   manifest then, and nothing else started it.
+
+<!-- /coderabbit-ai-generated:v1 -->

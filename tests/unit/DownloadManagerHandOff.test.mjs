@@ -1,10 +1,8 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {DownloadStatus} from '../../chrome/player/enums/DownloadStatus.mjs';
 
-// A player hands its finished downloads over as its page goes (handOff), and the next player of
-// the video takes them back (adopt), also under a new link whose signature changed (vidmoly's
-// ?t=&s= at every load of its page). FreshLink keeps them under its new link the same way
-// (relink). The store is a stand-in: what is in RAM, what is on the disk, under which names.
+// A player hands its finished downloads over as its page goes (handOff). The next player can
+// take them back (adopt) if the source query matches. The store stands in for RAM and OPFS.
 
 vi.mock('../../chrome/player/modules/FSBlob.mjs', () => ({
   FSBlob: class {
@@ -124,16 +122,6 @@ describe('BufferHandOff.handOff', () => {
     expect(manager.bufferHandOff.handOff({ramOrder: [id(2)]}).entries.map((e) => e.url)).toEqual([seg(2), seg(1), seg(3)]);
     expect(manager.bufferHandOff.handOff({ramLimit: 0}).entries.map((e) => e.url)).toEqual([seg(3)]);
   });
-
-  it('ranks a RAM file still under the link before a new one by its place without the signature', async () => {
-    const manager = playerWithDownloads();
-    await Promise.resolve();
-    manager.relink(OLD, NEW);
-    // The fragments ask under the new link now; the files are kept under the old one.
-    const loose = (n) => manager.bufferHandOff.looseIdentifier({url: seg(n, NEW_SIG), responseType: 'arraybuffer'}, false);
-    const {entries} = manager.bufferHandOff.handOff({ramOrder: [loose(2), loose(1)], ramLimit: 4});
-    expect(entries.map((e) => e.url)).toEqual([seg(2), seg(3)]);
-  });
 });
 
 describe('BufferHandOff.adopt', () => {
@@ -190,75 +178,27 @@ describe('BufferHandOff.adopt', () => {
   it('hands over in its turn what it took back, a second reload in a row: its own session and names', async () => {
     const taker = new DownloadManager(null);
     taker.downloaders = [];
-    const {onDisk} = taker.bufferHandOff.adopt(handOff, NEW);
+    const {onDisk} = taker.bufferHandOff.adopt(handOff, OLD);
     await onDisk;
-    // One under the new link already (the player asked for it), the others as taken back.
-    ask(taker, seg(1, NEW_SIG));
     const again = taker.bufferHandOff.handOff();
     expect(again.session).toBe(taker.blobStore.opfsManager.sessionName);
     expect(again.entries.map((e) => [e.url, e.blob ? 'ram' : e.file])).toEqual([
+      [seg(1), 'ram'],
       [seg(2), 'ram'],
-      [seg(1, NEW_SIG), 'ram'],
       [seg(3), taker.blobStore.names.get(taker.getIdentifier({url: seg(3), responseType: 'arraybuffer'}))],
     ]);
     // In RAM once each: the budget counts what it holds, no more.
     expect(taker.blobStore.inRam.size).toBe(2);
   });
 
-  it('finds a file under the new link, its signature left out, and keeps it under the new address', async () => {
-    const manager = new DownloadManager(null);
-    manager.downloaders = [];
-    await manager.bufferHandOff.adopt(handOff, NEW).onDisk;
-    const {stored, entry} = ask(manager, seg(1, NEW_SIG));
-    expect(stored).toBe(true);
-    expect(entry.url).toBe(seg(1, NEW_SIG));
-    // Under the new address alone, its data where the store has it.
-    expect(manager.getEntry({url: seg(1), responseType: 'arraybuffer'})).toBeUndefined();
-    expect(manager.getEntry({url: seg(1, NEW_SIG), responseType: 'arraybuffer'})).toBe(entry);
-    manager.removeFile({url: seg(1, NEW_SIG), responseType: 'arraybuffer'});
-    expect(manager.blobStore.deleteBlob).toHaveBeenCalledWith(manager.getIdentifier({url: seg(1), responseType: 'arraybuffer'}));
-  });
-
-  it('counts a file found under the new link in its RAM, and spills it from there', async () => {
-    // Its data stays under the old link's key (blobId): looked up under the new one, the RAM
-    // budget saw none of it and could neither spill nor free it.
-    const manager = new DownloadManager(null);
-    manager.downloaders = [];
-    await manager.bufferHandOff.adopt(handOff, NEW).onDisk;
-    expect(ask(manager, seg(1, NEW_SIG)).stored).toBe(true);
-    const details = {url: seg(1, NEW_SIG), responseType: 'arraybuffer'};
-    expect(manager.ramBytesOf(details)).toBe(3);
-    expect(manager.isInRam(details)).toBe(true);
-    expect(await manager.spill(details)).toBe(true);
-    expect(manager.blobStore.spill).toHaveBeenCalledWith(manager.getIdentifier({url: seg(1), responseType: 'arraybuffer'}));
-    expect(manager.isInRam(details)).toBe(false);
-  });
-
   it('takes no other file for one: another segment, another range', async () => {
     const manager = new DownloadManager(null);
     manager.downloaders = [];
-    await manager.bufferHandOff.adopt(handOff, NEW).onDisk;
-    expect(ask(manager, seg(9, NEW_SIG)).stored).toBe(false);
-    expect(manager.getFile({url: seg(2, NEW_SIG), rangeStart: 0, rangeEnd: 10, responseType: 'arraybuffer'},
+    await manager.bufferHandOff.adopt(handOff, OLD).onDisk;
+    expect(ask(manager, seg(9)).stored).toBe(false);
+    expect(ask(manager, seg(1, NEW_SIG)).stored).toBe(false);
+    expect(manager.getFile({url: seg(2), rangeStart: 0, rangeEnd: 10, responseType: 'arraybuffer'},
         {}, 0).entry.status).not.toBe(DownloadStatus.DOWNLOAD_COMPLETE);
-  });
-
-  it('takes one file under two issues of the link once', async () => {
-    // A FreshLink renewal downloaded segment 1 again under its new link; both were handed over.
-    const twin = {
-      url: seg(1, 't=CCC&s=150&e=43200'),
-      rangeStart: undefined,
-      rangeEnd: undefined,
-      responseType: 'arraybuffer',
-      dataSize: 3,
-      blob: new Blob(['one']),
-    };
-    const manager = new DownloadManager(null);
-    manager.downloaders = [];
-    const {taken, onDisk} = manager.bufferHandOff.adopt({...handOff, entries: [...handOff.entries, twin]}, NEW);
-    await onDisk;
-    expect(taken).toBe(2);
-    expect(manager.blobStore.inRam.size).toBe(2);
   });
 
   it('takes nothing for a link that is no web address', async () => {
@@ -268,11 +208,18 @@ describe('BufferHandOff.adopt', () => {
     expect(await checked).toBe(false);
   });
 
-  it('uses a link whose query alone changed at once', async () => {
+  it.each([false, true])('fetches again for a changed source query (lent: %s)', async (lent) => {
     const manager = new DownloadManager(null);
     manager.downloaders = [];
-    expect(await manager.bufferHandOff.adopt(handOff, NEW).checked).toBe(true);
-    expect(ask(manager, seg(1, NEW_SIG)).stored).toBe(true);
+    const {taken, checked, onDisk} = manager.bufferHandOff.adopt(handOff, NEW, {lent});
+    expect(await checked).toBe(false);
+    expect(await onDisk).toBe(0);
+    expect(taken).toBe(0);
+    expect(ask(manager, seg(1, NEW_SIG)).stored).toBe(false);
+    expect(ask(manager, seg(2)).stored).toBe(false);
+    expect(manager.blobStore.adoptStoredFile).not.toHaveBeenCalled();
+    if (lent) expect(manager.blobStore.dropSession).not.toHaveBeenCalled();
+    else expect(manager.blobStore.dropSession).toHaveBeenCalledWith(handOff.session);
   });
 
   describe('under another host or a token in the path: none of it until a part downloaded anew is the same', () => {
@@ -313,7 +260,11 @@ describe('BufferHandOff.adopt', () => {
       await download(manager, 'https://cdn.test/hls/BBB/seg-1.ts', 'one');
       expect(await checked).toBe(true);
       await onDisk;
-      expect(ask(manager, 'https://cdn.test/hls/BBB/seg-2.ts').stored).toBe(true);
+      const details = {url: 'https://cdn.test/hls/BBB/seg-2.ts', responseType: 'arraybuffer'};
+      expect(ask(manager, details.url).stored).toBe(true);
+      expect(manager.ramBytesOf(details)).toBe(3);
+      expect(await manager.spill(details)).toBe(true);
+      expect(manager.isInRam(details)).toBe(false);
       expect(ask(manager, 'https://cdn.test/hls/BBB/seg-3.ts').stored).toBe(true);
       // Another segment is none of them.
       expect(ask(manager, 'https://cdn.test/hls/BBB/seg-9.ts').stored).toBe(false);
@@ -343,7 +294,7 @@ describe('BufferHandOff.adopt', () => {
 
     it('a file whose whole link changed: its ranges under the new one', async () => {
       const OLD_FILE = 'https://n1.files.test/a8f3k2/movie~x1.mp4?token=1';
-      const NEW_FILE = 'https://n4.files.test/q09zz1/movie~y7.mp4?token=2';
+      const NEW_FILE = 'https://n4.files.test/q09zz1/movie~y7.mp4?token=1';
       const part = (url, start, end, text) => ({
         url,
         rangeStart: start,
@@ -373,27 +324,30 @@ describe('BufferHandOff.adopt', () => {
       expect(stored).toBe(true);
     });
 
-    it('lent by the stash: checked though only the query changed, and used once the stash let it go', async () => {
+    const LENT_URL = 'https://cdn.test/hls/BBB/master.m3u8';
+    const lentSeg = (n) => `https://cdn.test/hls/BBB/seg-${n}.ts`;
+
+    it('lent by the stash: checked and used once the stash let it go', async () => {
       const manager = new DownloadManager(null);
       manager.downloaders = [];
-      const {checked, onDisk, check} = manager.bufferHandOff.adopt(handOff, NEW, {lent: true});
-      await download(manager, seg(1, NEW_SIG), 'one');
+      const {checked, onDisk, check} = manager.bufferHandOff.adopt(issuedAt('https://cdn.test/hls/AAA/'), LENT_URL, {lent: true});
+      await download(manager, lentSeg(1), 'one');
       expect(await checked).toBe(true);
       // Not before the stash's word, and nothing of it moved.
-      expect(ask(manager, seg(2, NEW_SIG)).stored).toBe(false);
+      expect(ask(manager, lentSeg(2)).stored).toBe(false);
       expect(manager.blobStore.adoptStoredFile).not.toHaveBeenCalled();
       expect(manager.bufferHandOff.confirmLent(check, true)).toBe(true);
       expect(await onDisk).toBe(1);
       expect(manager.blobStore.adoptStoredFile).toHaveBeenCalledWith(expect.any(String), handOff.session, 'f7');
       expect(manager.blobStore.dropSession).toHaveBeenCalledWith(handOff.session);
-      expect(ask(manager, seg(3, NEW_SIG)).stored).toBe(true);
+      expect(ask(manager, lentSeg(3)).stored).toBe(true);
     });
 
     it('lent: a part on the disk is compared where it is', async () => {
       const manager = new DownloadManager(null);
       manager.downloaders = [];
-      const {checked} = manager.bufferHandOff.adopt(handOff, NEW, {lent: true});
-      await download(manager, seg(3, NEW_SIG), `from ${handOff.session}/f7`);
+      const {checked} = manager.bufferHandOff.adopt(issuedAt('https://cdn.test/hls/AAA/'), LENT_URL, {lent: true});
+      await download(manager, lentSeg(3), `from ${handOff.session}/f7`);
       expect(await checked).toBe(true);
       expect(manager.blobStore.opfsManager.readSessionFile).toHaveBeenCalledWith(handOff.session, 'f7');
       expect(manager.blobStore.adoptStoredFile).not.toHaveBeenCalled();
@@ -403,33 +357,33 @@ describe('BufferHandOff.adopt', () => {
       vi.spyOn(console, 'warn').mockImplementation(() => {});
       const manager = new DownloadManager(null);
       manager.downloaders = [];
-      const {checked, onDisk} = manager.bufferHandOff.adopt(handOff, NEW, {lent: true});
-      await download(manager, seg(1, NEW_SIG), 'uno');
+      const {checked, onDisk} = manager.bufferHandOff.adopt(issuedAt('https://cdn.test/hls/AAA/'), LENT_URL, {lent: true});
+      await download(manager, lentSeg(1), 'uno');
       expect(await checked).toBe(false);
       expect(await onDisk).toBe(0);
       expect(manager.blobStore.adoptStoredFile).not.toHaveBeenCalled();
       expect(manager.blobStore.dropSession).not.toHaveBeenCalled();
-      expect(ask(manager, seg(2, NEW_SIG)).stored).toBe(false);
+      expect(ask(manager, lentSeg(2)).stored).toBe(false);
       // Nothing of it goes on to the next player.
-      expect(manager.bufferHandOff.handOff().entries.map((e) => e.url)).toEqual([seg(1, NEW_SIG)]);
+      expect(manager.bufferHandOff.handOff().entries.map((e) => e.url)).toEqual([lentSeg(1)]);
     });
 
     it('lent, the stash no longer has it (its time up): not used', async () => {
       const manager = new DownloadManager(null);
       manager.downloaders = [];
-      const {checked, onDisk, check} = manager.bufferHandOff.adopt(handOff, NEW, {lent: true});
-      await download(manager, seg(1, NEW_SIG), 'one');
+      const {checked, onDisk, check} = manager.bufferHandOff.adopt(issuedAt('https://cdn.test/hls/AAA/'), LENT_URL, {lent: true});
+      await download(manager, lentSeg(1), 'one');
       expect(await checked).toBe(true);
       expect(manager.bufferHandOff.confirmLent(check, false)).toBe(false);
       expect(await onDisk).toBe(0);
-      expect(ask(manager, seg(2, NEW_SIG)).stored).toBe(false);
+      expect(ask(manager, lentSeg(2)).stored).toBe(false);
     });
 
     it('lent, the stash\'s yes after a new source: not used, its files deleted (nobody else has them)', async () => {
       const manager = new DownloadManager(null);
       manager.downloaders = [];
-      const {checked, check} = manager.bufferHandOff.adopt(handOff, NEW, {lent: true});
-      await download(manager, seg(1, NEW_SIG), 'one');
+      const {checked, check} = manager.bufferHandOff.adopt(issuedAt('https://cdn.test/hls/AAA/'), LENT_URL, {lent: true});
+      await download(manager, lentSeg(1), 'one');
       expect(await checked).toBe(true);
       await manager.clearStorage();
       expect(manager.bufferHandOff.confirmLent(check, true)).toBe(false);
@@ -442,7 +396,7 @@ describe('BufferHandOff.adopt', () => {
       try {
         const manager = new DownloadManager(null);
         manager.downloaders = [];
-        const {checked, onDisk} = manager.bufferHandOff.adopt(handOff, NEW, {lent: true});
+        const {checked, onDisk} = manager.bufferHandOff.adopt(issuedAt('https://cdn.test/hls/AAA/'), LENT_URL, {lent: true});
         vi.advanceTimersByTime(BufferHandOff.LentCheckMs);
         expect(await checked).toBe(false);
         expect(await onDisk).toBe(0);
@@ -450,17 +404,6 @@ describe('BufferHandOff.adopt', () => {
       } finally {
         vi.useRealTimers();
       }
-    });
-
-    it('a check ended before its verdict (a new link): nothing it held stays, nor goes on to the next player', async () => {
-      const manager = new DownloadManager(null);
-      manager.downloaders = [];
-      const {checked} = manager.bufferHandOff.adopt(issuedAt('https://cdn.test/hls/AAA/'), 'https://cdn.test/hls/BBB/master.m3u8?s=1');
-      manager.relink('https://cdn.test/hls/BBB/master.m3u8?s=1', 'https://cdn.test/hls/BBB/master.m3u8?s=2');
-      expect(await checked).toBe(false);
-      expect(manager.blobStore.deleteBlob).toHaveBeenCalledWith(
-          manager.getIdentifier({url: 'https://cdn.test/hls/AAA/seg-2.ts', responseType: 'arraybuffer'}));
-      expect(manager.bufferHandOff.handOff().entries).toEqual([]);
     });
 
     it('a new source before the check: the check ends, nothing used', async () => {
@@ -498,29 +441,18 @@ describe('BufferHandOff.adopt', () => {
     expect(manager.queue).toEqual([]);
   });
 
-  it('answers it under the new link as well', async () => {
-    const manager = new DownloadManager(null);
-    manager.downloaders = [];
-    const {onDisk} = manager.bufferHandOff.adopt(handOff, NEW);
-    const {stored, entry} = ask(manager, seg(3, NEW_SIG));
-    expect(stored).toBe(true);
-    expect(entry.url).toBe(seg(3, NEW_SIG));
-    expect(await read(entry)).toBe(`from ${handOff.session}/f7`);
-    expect(await onDisk).toBe(1);
-  });
-
   it('drops one it could not move that was asked for first, so the next request downloads it', async () => {
     const broken = {...handOff, entries: handOff.entries.map((e) => (e.file ? {...e, file: 'broken'} : e))};
     const manager = new DownloadManager(null);
     manager.downloaders = [];
-    const {onDisk} = manager.bufferHandOff.adopt(broken, NEW);
-    const {stored, entry} = ask(manager, seg(3, NEW_SIG));
+    const {onDisk} = manager.bufferHandOff.adopt(broken, OLD);
+    const {stored, entry} = ask(manager, seg(3));
     expect(stored).toBe(true);
     // Lost data, as a stored file that cannot be read: the requester fails it, the player asks again.
     await expect(entry.getDataFromBlob('arraybuffer')).rejects.toBeDefined();
     expect(await onDisk).toBe(0);
-    expect(manager.getEntry({url: seg(3, NEW_SIG), responseType: 'arraybuffer'})).toBeUndefined();
-    expect(ask(manager, seg(3, NEW_SIG)).entry.status).not.toBe(DownloadStatus.DOWNLOAD_COMPLETE);
+    expect(manager.getEntry({url: seg(3), responseType: 'arraybuffer'})).toBeUndefined();
+    expect(ask(manager, seg(3)).entry.status).not.toBe(DownloadStatus.DOWNLOAD_COMPLETE);
   });
 
   it('keeps no file moved for a download let go of before its move', async () => {
@@ -618,25 +550,9 @@ describe('BufferHandOff.adopt', () => {
   it('is gone with the next source\'s storage', async () => {
     const manager = new DownloadManager(null);
     manager.downloaders = [];
-    await manager.bufferHandOff.adopt(handOff, NEW).onDisk;
+    await manager.bufferHandOff.adopt(handOff, OLD).onDisk;
     await manager.clearStorage();
     expect(ask(manager, seg(1, NEW_SIG)).stored).toBe(false);
-  });
-});
-
-describe('DownloadManager.relink', () => {
-  it('finds what was downloaded under the old link under a fresh one (FreshLink)', async () => {
-    const manager = playerWithDownloads();
-    await Promise.resolve();
-    manager.relink(OLD, NEW);
-    manager.keepStorageOnce();
-    await manager.reset();
-    manager.downloaders = [];
-    let stored = false;
-    manager.getFile({url: seg(2, NEW_SIG), responseType: 'arraybuffer'}, {onSuccess: () => {
-      stored = true;
-    }}, 0);
-    expect(stored).toBe(true);
   });
 });
 

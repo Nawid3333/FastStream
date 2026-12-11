@@ -1,58 +1,16 @@
 // @ts-check
-// A link's signature: the query parameters a hoster gives new values at each issue of the link.
-
 /**
- * @param {string} oldUrl
- * @param {string} newUrl
- * @return {?Set<string>} Empty for the same link; null for another scheme, host or path.
- */
-export function signatureParams(oldUrl, newUrl) {
-  let before;
-  let after;
-  try {
-    before = new URL(oldUrl);
-    after = new URL(newUrl);
-  } catch (e) {
-    return null;
-  }
-  if (before.origin !== after.origin || before.pathname !== after.pathname) {
-    return null;
-  }
-  const changed = new Set();
-  for (const name of new Set([...before.searchParams.keys(), ...after.searchParams.keys()])) {
-    const was = before.searchParams.getAll(name);
-    const is = after.searchParams.getAll(name);
-    if (was.length !== is.length || was.some((value, i) => value !== is[i])) {
-      changed.add(name);
-    }
-  }
-  return changed;
-}
-
-/**
- * Compared only, never fetched.
- * @param {string} url
- * @param {?Set<string>} signature
+ * The query as written, including its delimiter, order and encoding.
+ * @param {string} url - Without its fragment.
  * @return {string}
  */
-export function withoutSignature(url, signature) {
-  if (!signature || signature.size === 0) {
-    return url;
-  }
-  try {
-    const parsed = new URL(url);
-    for (const name of signature) {
-      parsed.searchParams.delete(name);
-    }
-    return parsed.toString();
-  } catch (e) {
-    return url;
-  }
+function queryOf(url) {
+  const start = url.indexOf('?');
+  return start === -1 ? '' : url.slice(start);
 }
 
 /**
- * How a hoster issued a stream's link anew: the query parameters it signs (signatureParams), and beyond the query
- * another host (a CDN's next node) or tokens in the path (a path segment of the same place with another value).
+ * How two stream links with identical queries differ in host or path.
  * @typedef {Object} LinkChange
  * @property {string} oldStream - The stream's old link, without its fragment.
  * @property {string} newStream
@@ -60,14 +18,13 @@ export function withoutSignature(url, signature) {
  * @property {string} newOrigin
  * @property {Set<string>} oldTokens - The old link's path segments that changed.
  * @property {Set<string>} newTokens
- * @property {Set<string>} params - The query parameters whose values changed.
- * @property {boolean} samePlace - The same host and path: only the query changed, which says it is the same file.
+ * @property {boolean} samePlace - The same origin and path.
  */
 
 /**
  * @param {string} oldUrl
  * @param {string} newUrl
- * @return {?LinkChange} Null for links that are not http(s).
+ * @return {?LinkChange} Null for links that are not http(s) or have different queries.
  */
 export function linkChange(oldUrl, newUrl) {
   let before;
@@ -79,6 +36,10 @@ export function linkChange(oldUrl, newUrl) {
     return null;
   }
   if (!/^https?:$/.test(before.protocol) || !/^https?:$/.test(after.protocol)) return null;
+  const oldStream = oldUrl.split('#')[0];
+  const newStream = newUrl.split('#')[0];
+  // A changed query may select a different resource, even on the same host and path.
+  if (queryOf(oldStream) !== queryOf(newStream)) return null;
   const oldParts = before.pathname.split('/');
   const newParts = after.pathname.split('/');
   const oldTokens = new Set();
@@ -92,20 +53,13 @@ export function linkChange(oldUrl, newUrl) {
       }
     });
   }
-  const params = new Set();
-  for (const name of new Set([...before.searchParams.keys(), ...after.searchParams.keys()])) {
-    const was = before.searchParams.getAll(name);
-    const is = after.searchParams.getAll(name);
-    if (was.length !== is.length || was.some((value, i) => value !== is[i])) params.add(name);
-  }
   return {
-    oldStream: oldUrl.split('#')[0],
-    newStream: newUrl.split('#')[0],
+    oldStream,
+    newStream,
     oldOrigin: before.origin,
     newOrigin: after.origin,
     oldTokens,
     newTokens,
-    params,
     samePlace: before.origin === after.origin && before.pathname === after.pathname,
   };
 }
@@ -132,6 +86,5 @@ export function looseLink(url, change, old) {
   const tokens = old ? change.oldTokens : change.newTokens;
   const host = change.oldOrigin !== change.newOrigin && parsed.origin === origin ? 'host:' : parsed.origin;
   const path = parsed.pathname.split('/').map((part) => tokens.has(part) ? 'token:' : part).join('/');
-  for (const name of change.params) parsed.searchParams.delete(name);
-  return host + path + parsed.search + fragment;
+  return host + path + queryOf(withoutHash) + fragment;
 }

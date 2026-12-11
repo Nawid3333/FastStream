@@ -1,6 +1,5 @@
-// Every way back to a video keeps what its player buffered (BufferStash) within the keep time picked: a reload, Back,
-// the tab closed and opened again, Firefox unloading the tab. And a hoster that issues its links anew in other ways
-// than a query signature: a token in the path, another host, a frame address of its own.
+// Check buffer reuse after reload, Back, reopening a tab, or Firefox unloading it.
+// A different query fetches fresh data; host and path changes with the same query are checked.
 //
 // The pages are built as a series site's are: an episode page framing the hoster's page, whose script loads an HLS
 // stream (FastStream's player takes the place of its <video>).
@@ -32,8 +31,8 @@ let segments = [];
 
 /**
  * How each load of the hoster's page names its stream and itself.
- * query: a new ?sig= at each load (as before). path: a new token in the path. host: every other load from another host.
- * frame: the hoster's page itself under a new ?t= at each load. other: as path, but every other load is another
+ * query: a different ?sig= at each load. path: a new token in the path. host: also alternates hosts.
+ * frame: also gives the hoster's page a new ?t= at each load. other: as path, but every other load is another
  * video (each segment one TS null packet longer): the kept buffer must not play. switch: as path, the episode page's
  * frame switched to another video's hoster page (switch-b, another language) and back (switch-a).
  * @param {string} name - The case's, `<mode>-<way>`: no case finds another's buffer.
@@ -44,9 +43,9 @@ function linksFor(name, load) {
   const mode = name.split('-')[0];
   if (mode === 'switch') return {embed: `${SITE}/embed/switch-a`, master: `${SITE}/v/t${load}/master.m3u8`};
   const embed = mode === 'frame' ? `${SITE}/embed/${name}?t=${load}` : `${SITE}/embed/${name}`;
-  if (mode === 'path' || mode === 'other') return {embed, master: `${SITE}/v/t${load}/master.m3u8`};
+  if (mode === 'path' || mode === 'other' || mode === 'frame') return {embed, master: `${SITE}/v/t${load}/master.m3u8`};
   const origin = mode === 'host' && load % 2 === 0 ? OTHER_HOST : SITE;
-  return {embed, master: `${origin}/v/master.m3u8?sig=l${load}&e=43200`};
+  return {embed, master: mode === 'host' ? `${origin}/v/t${load}/master.m3u8` : `${origin}/v/master.m3u8?sig=l${load}&e=43200`};
 }
 
 /** @type {Map<number, boolean>} The loads that are another video. */
@@ -112,7 +111,7 @@ const placesFor = (tag) => new Set(segments.filter((s) => s.load === tag).map((s
  * @return {string}
  */
 function tagOf(mode, load) {
-  return mode === 'path' || mode === 'other' || mode === 'switch' ? `t${load}` : `l${load}`;
+  return mode === 'query' ? `l${load}` : `t${load}`;
 }
 
 /**
@@ -317,18 +316,20 @@ describe('Every way back to a video', function() {
     'query-reload,query-back,query-reopen,query-unloaded,path-reload,host-reload,frame-reload,other-reload,switch-frame')
       .split(',').map((c) => c.split('-'));
   for (const [mode, way] of CASES.filter(([mode]) => mode !== 'other' && mode !== 'switch')) {
-    it(`${mode} links, ${way}: the new player takes back what was buffered`, async function() {
+    it(`${mode} links, ${way}: the new player ${mode === 'query' ? 'fetches again' : 'takes back what was buffered'}`, async function() {
       segments = [];
       const result = await wayBack(mode, way);
       if (process.env.KEEP_MEASURE) return;
       expect(result.buffered).toBeGreaterThan(0);
       expect(result.tookBack?.of).toBeGreaterThan(0);
-      expect(result.tookBack.checked).toBe(true);
-      // Its own link changed only in its query: used at once. Found by the tab's page (another path, host or frame
-      // address), the kept data is used once a part downloaded anew is the same: the parts asked for before that come
-      // again (1 to 23 measured on this fast local server, of 35 to 100), never all.
-      if (mode === 'query') expect(result.again).toBe(0);
-      else expect(result.again).toBeLessThan(result.buffered / 2);
+      if (mode === 'query') {
+        expect(result.tookBack.checked).toBe(false);
+        expect(result.tookBack.taken).toBe(0);
+        expect(result.again).toBeGreaterThan(0);
+      } else {
+        expect(result.tookBack.checked).toBe(true);
+        expect(result.again).toBeLessThan(result.buffered / 2);
+      }
       expect(result.failed).toBe(false);
     });
   }

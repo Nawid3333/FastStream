@@ -10,7 +10,6 @@ vi.mock('../../chrome/player/utils/EnvUtils.mjs', () => ({EnvUtils: {isExtension
 const {BufferHandOff, handOffBuffer, takeBackBuffer} = await import('../../chrome/player/network/BufferHandOff.mjs');
 
 const OLD = 'https://cdn.test/hls/x/master.m3u8?t=AAA&s=1';
-const NEW = 'https://cdn.test/hls/x/master.m3u8?t=BBB&s=2';
 const seg = (n, sig = 't=AAA&s=1') => `https://cdn.test/hls/x/seg-${n}.ts?${sig}`;
 
 /**
@@ -34,7 +33,7 @@ afterEach(() => {
 });
 
 describe('BufferHandOff', () => {
-  it('takes RAM files back through its host, and a request under the new signature finds them under its own key',
+  it('takes RAM files back through its host under their original address',
       async () => {
         const store = {ownBlob: vi.fn(async () => true)};
         const {host, downloads} = hostOf(store);
@@ -43,19 +42,13 @@ describe('BufferHandOff', () => {
           url: OLD,
           session: null,
           entries: [{url: seg(1), responseType: 'arraybuffer', dataSize: 3, blob: new Blob(['one'])}],
-        }, NEW);
+        }, OLD);
         expect([taken, bytes, check]).toEqual([1, 3, null]);
         expect(await checked).toBe(true);
         expect(host.add).toHaveBeenCalledTimes(1);
 
-        const details = {url: seg(1, 't=BBB&s=2'), responseType: 'arraybuffer'};
-        const key = host.identify(details);
-        const found = buffer.find(details, key);
         const oldKey = host.identify({url: seg(1), responseType: 'arraybuffer'});
-        expect(found).toMatchObject({url: details.url, blobId: oldKey, status: DownloadStatus.DOWNLOAD_COMPLETE});
-        expect(host.keepUnder).toHaveBeenCalledWith(found, key);
-        expect([...downloads.keys()]).toEqual([key]);
-        expect(buffer.find({url: seg(2, 't=BBB&s=2'), responseType: 'arraybuffer'}, 'other')).toBeUndefined();
+        expect([...downloads.keys()]).toEqual([oldKey]);
         // Copied into this page, as Firefox's main process holds a Blob handed over.
         await vi.waitFor(() => expect(store.ownBlob).toHaveBeenCalledWith(oldKey));
       });

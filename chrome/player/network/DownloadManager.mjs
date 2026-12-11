@@ -43,7 +43,7 @@ export class DownloadManager {
     /** @type {StandardDownloader[]} */
     this.downloaders = [];
     this.paused = false;
-    // Handed over by an earlier player, or kept for a new link (relink): found by a request under its new address.
+    // Handed over by an earlier player: found by a request under its new address.
     this.bufferHandOff = new BufferHandOff({
       downloads: () => this.storage,
       store: () => this.blobStore,
@@ -205,22 +205,13 @@ export class DownloadManager {
   }
 
   /**
-   * Under its address, or one handed over under the link's old signature, kept under this one from now on.
+   * Under its address, or one handed over under an earlier address, kept under this one from now on.
    * @param {DownloadRequest} details
    * @param {string} key
    * @return {*}
    */
   stored(details, key) {
     return this.storage.get(key) || this.bufferHandOff.find(details, key);
-  }
-
-  /**
-   * Keeps the downloads for a new link to the source (FreshLink): found without the signature.
-   * @param {string} oldUrl
-   * @param {string} newUrl
-   */
-  relink(oldUrl, newUrl) {
-    this.bufferHandOff.relink(oldUrl, newUrl);
   }
 
   /**

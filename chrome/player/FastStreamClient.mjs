@@ -84,10 +84,10 @@ const EndStallMs = 3000;
 // How long autoplay waits for the remembered time: a blocked IndexedDB open never answers.
 const RememberedWaitMs = 3000;
 /**
- * How a source set with setSource starts. keepStorage, keepChoice, relink: its reset keeps the download
- * and the hand-picked version under a new link; rebuild: the same video again; skipRemembered: not its remembered time.
+ * How a source set with setSource starts. keepStorage, keepChoice: its reset keeps the downloads
+ * and the hand-picked version; rebuild: the same video again; skipRemembered: not its remembered time.
  * @typedef {{play?: boolean, keepStorage?: boolean, keepChoice?: boolean, rebuild?: boolean,
- *   relink?: {from: string, to: string}, skipRemembered?: boolean}} SourceStart
+ *   skipRemembered?: boolean}} SourceStart
  */
 
 // Preview players that reported an error while their build still ran (buildPreviewPlayer).
@@ -1009,7 +1009,6 @@ export class FastStreamClient extends EventEmitter {
       this.options.disableLoadProgress = false;
       fallbacks.skipRemembered = skipRemembered;
       if (start.keepStorage) this.downloadManager.keepStorageOnce();
-      if (start.relink) this.downloadManager.relink(start.relink.from, start.relink.to);
       if (start.keepChoice) this.droppedFrameWatch.keepChoiceOnce();
       // Another video (not this one built again, or in another version): the sounds added to the last one go.
       if (!start.rebuild && !start.keepChoice) this.addedSounds.clear();
@@ -1698,12 +1697,10 @@ export class FastStreamClient extends EventEmitter {
       level: this.getCurrentVideoLevelID() ?? undefined,
       audioLevel: this.getCurrentAudioLevelID() ?? undefined,
     };
-    // What the old link downloaded is found under the new one (DownloadManager.relink).
+    // The page can return a different resource. Start with a clean download store.
     await this.setSource(again, this.fallbacks.sources, {
       play: wasPlaying,
-      keepStorage: true,
       keepChoice: true,
-      relink: {from: source.url, to: fresh},
       rebuild: true,
       skipRemembered: this.fallbacks.skipRemembered,
     });
