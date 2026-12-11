@@ -33,13 +33,14 @@ import os from 'os';
 import path from 'path';
 import {execFile, spawn} from 'child_process';
 import net from 'net';
+import {Duplex, Transform} from 'stream';
 import * as url from 'url';
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
 // The extension sends nothing but a ping to a helper below its RequiredHostVersion (chrome/background/MpvBackend.mjs).
 // Raise it with every change to this file or install.ps1, with tests/unit/mpvHostVersion.test.mjs.
-export const HostVersion = 33;
+export const HostVersion = 34;
 
 // The messages the extension may send, named in every answer: an extension from before host 32 sends play, ipc and
 // relay only to a helper that names them.
@@ -367,38 +368,219 @@ export function readMessage(input = process.stdin) {
   });
 }
 
+class IpcProtectionError extends Error {}
+
 /**
- * Where mpv's JSON IPC server listens: a named pipe on Windows, a Unix socket elsewhere. Only mpv
- * instances this host starts have it, so an mpv the user started is never loaded into or closed.
- * Windows has one pipe namespace per machine: another account that made the pipe first would get
- * every URL and header and could fake success, so the name carries config.json's random ipcToken.
- * Elsewhere the socket goes in $XDG_RUNTIME_DIR, else the temp folder.
- * A window of the helper's other than the first (newWindow) has the same name and its id after it.
- * @param {{ipcToken?: string}} config - The parsed config.json.
- * @param {string} [platform] - process.platform, or a stand-in.
- * @param {Object<string, string|undefined>} [env] - The environment.
- * @param {string} [window] - The window's id (WindowId), or '' for the helper's own pipe.
- * @return {string} The pipe or socket.
+ * Resolve a Unix runtime parent whose path cannot be replaced by another account.
+ * A shared writable ancestor is safe only with the sticky bit and trusted owners
+ * on the rest of the path. Use the canonical path for both bind and connect.
+ * @param {string} base
+ * @param {number} uid
+ * @return {string}
+ */
+function trustedSocketParent(base, uid) {
+  if (!path.posix.isAbsolute(base)) throw new IpcProtectionError();
+  const resolved = fs.realpathSync(base);
+  for (let dir = resolved; ; dir = path.posix.dirname(dir)) {
+    const stat = fs.lstatSync(dir);
+    if (!stat.isDirectory() || (stat.uid !== 0 && stat.uid !== uid) ||
+        ((stat.mode & 0o022) !== 0 && (stat.mode & 0o1000) === 0)) {
+      throw new IpcProtectionError();
+    }
+    if (dir === '/') return resolved;
+  }
+}
+
+/**
+ * The name only selects an endpoint. Unix protects it with a private directory;
+ * Windows authenticates the connected pipe before exchanging any mpv messages.
+ * @param {{ipcToken?: string}} config
+ * @param {string} [platform]
+ * @param {Object<string, string|undefined>} [env]
+ * @param {string} [window]
+ * @return {string}
  */
 export function ipcPipeFor(config, platform = process.platform, env = process.env, window = '') {
   if (window !== '' && !WindowId.test(window)) {
     throw new Error('not a window id');
   }
   const suffix = window ? '-' + window : '';
+  const token = typeof config?.ipcToken === 'string' && /^[0-9a-f]{32}$/.test(config.ipcToken) ?
+    config.ipcToken : '';
   if (platform === 'win32') {
-    const token = config && typeof config.ipcToken === 'string' && /^[0-9a-f]{32}$/.test(config.ipcToken) ?
-      '-' + config.ipcToken : '';
-    return '\\\\.\\pipe\\faststream-mpv' + token + suffix;
+    // Manual installs without a token still get a stable name scoped to their account and install.
+    const id = token || windowsInstallId();
+    return '\\\\.\\pipe\\faststream-mpv-' + id + suffix;
   }
-  const user = typeof process.getuid === 'function' ? process.getuid() : 0;
-  // The token here too: without $XDG_RUNTIME_DIR the socket is in a shared temp folder.
-  const token = config && typeof config.ipcToken === 'string' && /^[0-9a-f]{32}$/.test(config.ipcToken) ?
-    '-' + config.ipcToken : '';
-  const name = `faststream-mpv-${user}${token}${suffix}.sock`;
-  const socket = path.posix.join(env.XDG_RUNTIME_DIR || env.TMPDIR || os.tmpdir(), name);
-  // In macOS's temp folder the path came to about 106 bytes, too long for a socket: /tmp then,
-  // where the token keeps the name unguessable.
-  return Buffer.byteLength(socket, 'utf8') > MaxSocketPathBytes ? path.posix.join('/tmp', name) : socket;
+
+  const uid = process.getuid?.();
+  if (uid !== undefined) {
+    const name = (token || 'mpv') + suffix + '.sock';
+    // Reserve room for every window ID so base and additional windows use the same directory.
+    for (const base of [env.XDG_RUNTIME_DIR, env.TMPDIR || os.tmpdir(), '/tmp']) {
+      if (!base) continue;
+      try {
+        const dir = path.posix.join(trustedSocketParent(base, uid), `faststream-mpv-${uid}`);
+        if (Buffer.byteLength(path.posix.join(dir, (token || 'mpv') + '-0123456789abcdef.sock')) >
+            MaxSocketPathBytes) continue;
+        try {
+          fs.mkdirSync(dir, {mode: 0o700});
+        } catch (e) {
+          if (/** @type {NodeJS.ErrnoException} */ (e).code !== 'EEXIST') throw e;
+        }
+        const stat = fs.lstatSync(dir);
+        if (stat.isDirectory() && stat.uid === uid && (stat.mode & 0o7777) === 0o700) {
+          return path.posix.join(dir, name);
+        }
+      } catch {
+        // Try the next parent, never a socket directly in a shared directory.
+      }
+    }
+  }
+  throw new IpcProtectionError('could not establish a private mpv IPC directory');
+}
+
+function windowsInstallId() {
+  const {username, homedir} = os.userInfo();
+  return crypto.createHash('sha256').update(JSON.stringify([username, homedir, __dirname])).digest('hex').slice(0, 32);
+}
+
+// The bridge keeps the verified handle for both directions. A separate probe of
+// the pipe name would leave a race between authentication and the real connection.
+const windowsIpcBridge = Buffer.from(`
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Win32.SafeHandles;
+
+public static class FastStreamPipe {
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    static extern SafePipeHandle CreateFile(string path, uint access, int share, IntPtr security,
+        int disposition, int flags, IntPtr template);
+
+    [DllImport("kernel32.dll")]
+    static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint pid);
+    [DllImport("kernel32.dll")]
+    static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("advapi32.dll")]
+    static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode)]
+    static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int length);
+    [DllImport("kernel32.dll")]
+    static extern bool CloseHandle(IntPtr handle);
+
+    public static void Connect(string path, int timeout) {
+        const uint readWrite = 0xc0000000; // GENERIC_READ | GENERIC_WRITE
+        const int overlappedAnonymous = 0x40100000; // FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_ANONYMOUS
+        var output = Console.OpenStandardOutput();
+        var clock = Stopwatch.StartNew();
+        do {
+            using (var handle = CreateFile(path, readWrite, 0, IntPtr.Zero, 3, overlappedAnonymous, IntPtr.Zero)) {
+                int error = Marshal.GetLastWin32Error();
+                if (!handle.IsInvalid) {
+                    using (var pipe = new NamedPipeClientStream(PipeDirection.InOut, true, true, handle))
+                    using (var identity = WindowsIdentity.GetCurrent()) {
+                        Relay(pipe, identity.User, output);
+                    }
+                    return;
+                }
+                if (error != 231) return; // ERROR_PIPE_BUSY: the name exists but all its instances are in use.
+            }
+            Thread.Sleep(25);
+        } while (clock.ElapsedMilliseconds < timeout);
+        output.WriteByte(2); // Busy, with no connection or commands written.
+        output.Flush();
+    }
+
+    static void Relay(NamedPipeClientStream pipe, SecurityIdentifier sid, Stream output) {
+        // The owner check also binds the account to the handle if a server PID was recycled.
+        if (!sid.Equals(pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier)))) return;
+        uint pid;
+        if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out pid)) return;
+        IntPtr process = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
+        if (process == IntPtr.Zero) return;
+        try {
+            IntPtr token;
+            if (!OpenProcessToken(process, 8, out token)) return; // TOKEN_QUERY
+            try {
+                using (var identity = new WindowsIdentity(token)) {
+                    if (!sid.Equals(identity.User)) return;
+                }
+            } finally { CloseHandle(token); }
+
+            var name = new StringBuilder(32768);
+            int length = name.Capacity;
+            if (!QueryFullProcessImageName(process, 0, name, ref length) ||
+                !Regex.IsMatch(Path.GetFileName(name.ToString()), @"^mpv[A-Za-z0-9_.-]*\\.(exe|com)$",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return;
+
+            output.WriteByte(1); // Authenticated; no bytes from the peer precede this marker.
+            output.Flush();
+            Task upload = Console.OpenStandardInput().CopyToAsync(pipe);
+            Task download = pipe.CopyToAsync(output);
+            Task.WhenAny(upload, download).GetAwaiter().GetResult().GetAwaiter().GetResult();
+        } finally { CloseHandle(process); }
+    }
+}
+'@
+[FastStreamPipe]::Connect($env:FASTSTREAM_MPV_PIPE, [int]$env:FASTSTREAM_MPV_PIPE_WAIT)
+`, 'utf16le').toString('base64');
+
+const WindowsIpcSetupMs = 8000;
+const WindowsPipePrefix = '\\\\.\\pipe\\';
+
+/**
+ * @param {string} pipe
+ * @param {number} [timeoutMs]
+ * @return {import('stream').Duplex}
+ */
+function connectMpv(pipe, timeoutMs = 1500) {
+  if (process.platform !== 'win32') return net.connect(pipe);
+  if (!pipe.startsWith(WindowsPipePrefix)) throw new IpcProtectionError('invalid mpv pipe name');
+  const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', windowsIpcBridge], {
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'ignore'],
+    env: {...process.env, FASTSTREAM_MPV_PIPE: pipe, FASTSTREAM_MPV_PIPE_WAIT: String(timeoutMs)},
+  });
+  let connected = false;
+  const output = new Transform({
+    transform(chunk, encoding, callback) {
+      if (!connected) {
+        if (chunk[0] !== 1) {
+          callback(new IpcProtectionError(chunk[0] === 2 ? StalledError : 'could not authenticate mpv IPC'));
+          return;
+        }
+        connected = true;
+        clearTimeout(timer);
+        socket.emit('connect');
+        chunk = chunk.subarray(1);
+      }
+      callback(null, chunk);
+    },
+  });
+  // Node also accepts a pair of Node streams; its declaration only lists Web streams here.
+  const pair = /** @type {unknown} */ ({readable: output, writable: child.stdin});
+  const socket = Duplex.from(/** @type {Parameters<typeof Duplex.from>[0]} */ (pair));
+  const timer = setTimeout(() => socket.destroy(new IpcProtectionError('could not authenticate mpv IPC')),
+      timeoutMs + WindowsIpcSetupMs);
+  socket.once('end', () => socket.destroy());
+  socket.once('close', () => {
+    clearTimeout(timer);
+    child.kill();
+  });
+  child.once('error', (error) => socket.destroy(error));
+  child.stdout.once('error', (error) => socket.destroy(error));
+  child.stdout.pipe(output);
+  return socket;
 }
 
 // The longest Unix socket path (sockaddr_un's sun_path: 104 bytes on macOS, its NUL included).
@@ -442,17 +624,19 @@ const StalledError = 'mpv ipc timeout';
  * @param {number} [replyTimeoutMs] - How long a connected mpv gets to answer: opening a slow
  *   stream holds it up for seconds.
  * @param {string} [pipe] - The pipe; ours by default (tests use their own).
+ * @param {typeof connectMpv} [connect] - Transport stand-in for tests.
  * @return {Promise<{ok: boolean, replies?: Array<Object>, error?: string, busy?: boolean}>}
  *   ok:false without busy: no instance of ours runs; busy: one runs and did not answer in time
  *   (a second one on the same pipe would get no IPC).
  */
-export function mpvIpcRequest(commands, timeoutMs = 1500, replyTimeoutMs = 6000, pipe = ipcPipeFor(readConfig())) {
+export function mpvIpcRequest(commands, timeoutMs = 1500, replyTimeoutMs = 6000, pipe = ipcPipeFor(readConfig()),
+    connect = connectMpv) {
   return new Promise((resolve) => {
     let settled = false;
     const replies = /** @type {Object[]} */ ([]);
     let buffer = '';
 
-    const socket = net.connect(pipe);
+    const socket = connect(pipe, timeoutMs);
     // Decoded as a stream: a character mpv sends in two chunks stays one character.
     socket.setEncoding('utf8');
 
@@ -480,13 +664,13 @@ export function mpvIpcRequest(commands, timeoutMs = 1500, replyTimeoutMs = 6000,
         finish({ok: false, error: StalledError});
       }
     };
-    let timer = setTimeout(giveUp, timeoutMs);
+    let timer = setTimeout(giveUp, timeoutMs + (process.platform === 'win32' && connect === connectMpv ? WindowsIpcSetupMs : 0));
 
     // Any connect error, a stale pipe's too: no mpv of ours runs.
-    socket.on('error', () => finish({ok: false, error: 'no mpv ipc'}));
+    socket.on('error', (error) => finish({ok: false, error: error.message === StalledError ? StalledError : 'no mpv ipc'}));
     // An mpv that quits as the commands arrive closes the pipe: gone, not busy, even after a
     // first answer.
-    socket.on('close', () => finish({ok: false, error: 'mpv closed the ipc'}));
+    socket.on('close', () => finish({ok: false, error: connected ? 'mpv closed the ipc' : 'no mpv ipc'}));
 
     socket.on('connect', () => {
       connected = true;
@@ -499,6 +683,7 @@ export function mpvIpcRequest(commands, timeoutMs = 1500, replyTimeoutMs = 6000,
     });
 
     socket.on('data', (chunk) => {
+      if (!connected || settled) return;
       buffer += chunk;
       const lines = buffer.split(String.fromCharCode(10));
       buffer = lines.pop() || '';
@@ -1550,16 +1735,42 @@ export function launchDirect(mpvPath, args) {
 // The properties a command may read. Never options/*, working-directory, input-bindings,
 // property-list, mpv-configuration and the like: they tell local paths and configuration.
 export const ReadableProperties = new Set([
-  'path', 'eof-reached', 'pause', 'time-remaining', 'time-pos', 'playback-time', 'percent-pos',
-  'duration', 'media-title', 'fullscreen', 'idle-active', 'core-idle', 'paused-for-cache',
-  'demuxer-cache-duration', 'hwdec-current', 'hwdec', 'video-format', 'width', 'height', 'pid',
-  'volume', 'mute', 'speed', 'keep-open',
+  'path',
+  'eof-reached',
+  'pause',
+  'time-remaining',
+  'time-pos',
+  'playback-time',
+  'percent-pos',
+  'duration',
+  'media-title',
+  'fullscreen',
+  'idle-active',
+  'core-idle',
+  'paused-for-cache',
+  'demuxer-cache-duration',
+  'hwdec-current',
+  'hwdec',
+  'video-format',
+  'width',
+  'height',
+  'pid',
+  'volume',
+  'mute',
+  'speed',
+  'keep-open',
 ]);
 
 // The properties set_property may change, besides FastStream's user-data. keep-open for the
 // playing file only: mpv puts the user's value back when it goes.
-export const SettableProperties = new Set(['fullscreen', 'pause', 'volume', 'mute', 'speed',
-  'file-local-options/keep-open']);
+export const SettableProperties = new Set([
+  'fullscreen',
+  'pause',
+  'volume',
+  'mute',
+  'speed',
+  'file-local-options/keep-open',
+]);
 
 // FastStream's part of mpv's user-data (connected, autoplay, heartbeat): readable and settable.
 const FastStreamUserData = /^user-data\/faststream(\/[a-z0-9_-]+)+$/;
@@ -1858,8 +2069,20 @@ export function checkPlayMessage(message) {
 
   return {
     ok: true,
-    play: {target, title, start, headerFields: [...headers], subtitles: subtitlesOf({subtitles}), fullscreen, newWindow,
-      paused, window: window.window, queue, mpvPath, hls},
+    play: {
+      target,
+      title,
+      start,
+      headerFields: [...headers],
+      subtitles: subtitlesOf({subtitles}),
+      fullscreen,
+      newWindow,
+      paused,
+      window: window.window,
+      queue,
+      mpvPath,
+      hls,
+    },
   };
 }
 
@@ -2098,7 +2321,10 @@ export async function playMpv(mpvPath, play, config, io = {}) {
     // The stream still plays without them.
     debugLog(config, 'subtitles-failed', {error: String(e)});
   }
-  const {busy, ...answer} = await playEntry(mpvPath, play, config, io, entry, subFiles);
+  const {busy, ...answer} = await playEntry(mpvPath, play, config, io, entry, subFiles).catch((error) => {
+    if (!(error instanceof IpcProtectionError)) throw error;
+    return {ok: false, error: error.message, busy: false};
+  });
   if (answer.ok) return play.hls ? {...answer, local: entry} : answer;
   // Busy: the load is in mpv's pipe, and mpv may still run it. Its folders stay: mpv removes a private window's once
   // it moved on from them (faststream-private.lua), and the next helper to end any by their age.
@@ -2397,14 +2623,14 @@ const RequestIdWindow = 256;
  * @param {(message: Object) => *} send - Sends a message to the extension.
  * @param {{heartbeat?: ?{property: string, everyMs: number}, onStop?: Array<Array<*>>}} [options] -
  *   checkRelayMessage's.
- * @param {{pipe?: string, connect?: (pipe: string) => import('net').Socket}} [io] - Tests.
+ * @param {{pipe?: string, connect?: typeof connectMpv}} [io] - Tests.
  * @return {{receive: (message: *) => void, stop: () => void, done: Promise<string>}} done
  *   resolves with why it ended, once onStop is written.
  */
 export function relayMpv(send, options = {}, io = {}) {
   const heartbeatOption = options.heartbeat || null;
   const onStop = options.onStop || [];
-  const socket = (io.connect || net.connect)(io.pipe || ipcPipeFor(readConfig()));
+  const socket = (io.connect || connectMpv)(io.pipe || ipcPipeFor(readConfig()));
   // Decoded as a stream: a character mpv sends in two chunks stays one character.
   socket.setEncoding('utf8');
   const newline = String.fromCharCode(10);
@@ -2443,7 +2669,7 @@ export function relayMpv(send, options = {}, io = {}) {
    * @param {?number} [id]
    */
   const write = (command, id = null) => {
-    if (!finished) socket.write(requestLine(command, id));
+    if (connected && !finished) socket.write(requestLine(command, id));
   };
   const beat = () => {
     if (!heartbeatOption) return;
@@ -2514,11 +2740,12 @@ export function relayMpv(send, options = {}, io = {}) {
       socket.destroy();
       resolveDone(reason);
     };
-    if (reason === 'stopped' && onStop.length > 0 && socket.writable) {
+    if (connected && reason === 'stopped' && onStop.length > 0 && socket.writable) {
       // The extension let go, mpv plays on: onStop tells it so. end() sends the lines before it
       // closes (destroy() could drop them); done waits for that, briefly.
       timer = setTimeout(end, 2000);
-      socket.end(onStop.map((command) => requestLine(command, null)).join(''), end);
+      socket.once('close', end);
+      socket.end(onStop.map((command) => requestLine(command, null)).join(''));
     } else {
       end();
     }
@@ -2538,6 +2765,7 @@ export function relayMpv(send, options = {}, io = {}) {
     send({type: 'relaying'});
   });
   socket.on('data', (chunk) => {
+    if (!connected || finished) return;
     buffer += chunk;
     const lines = buffer.split(newline);
     buffer = lines.pop() || '';
@@ -2684,7 +2912,12 @@ async function handleMessage() {
 async function main() {
   // A browser gone before the answer makes the write fail: no crash for it.
   process.stdout.on('error', () => {});
-  await handleMessage();
+  try {
+    await handleMessage();
+  } catch (error) {
+    if (!(error instanceof IpcProtectionError)) throw error;
+    await sendMessage({ok: false, type: 'closed', reason: 'no mpv', error: error.message});
+  }
   removeOldHlsPackages();
   removeOldSubtitleDirs();
   process.exit(0);

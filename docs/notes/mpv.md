@@ -781,14 +781,21 @@ there). `shortcut-page-cancels.e2e.mjs` fails 4 of 6 without the fix, and
 catches both mistakes it guards: reporting uncancelled presses (runs twice)
 and dropping `isTrusted` (a page fakes the key).
 
-Single-instance reuse goes over mpv's JSON IPC on a named pipe. Only
-instances this host starts are given `--input-ipc-server`, which is what
-stops it ever loading into — or closing — an mpv the user opened themselves.
-A stale pipe simply fails to connect and a fresh instance starts. The pipe's
-name carries `config.json`'s `ipcToken` (random, written by `install.ps1`):
-pipe names are machine-wide, so another account must not be able to guess it
-(`ipcPipeFor`; a Unix socket in `$XDG_RUNTIME_DIR` off Windows). A running mpv
-that answers `loadfile` with an error is not replaced by a second one.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:609c310ebf9bcff66cf0faaaea20a945553cefee445c36cce798146e1350765d -->
+
+Single-instance reuse goes over mpv's JSON IPC. Host 34 authenticates the
+connected pipe on Windows: it checks the owner and the server process on the
+handle that carries commands and events. The installer's random `ipcToken`
+helps keep names distinct; it is optional and does not authenticate the peer.
+Unix listens in a directory owned by the helper's user with mode `0700`;
+the short path fallback under the system temp directory uses the same checks.
+A stale endpoint can be replaced by a new player. A running player that
+rejects `loadfile` is not replaced. After updating from an older host on
+Unix, reopen mpv through FastStream to use the new socket location.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 **`@native` (2026-11-18, Nawid's ask):** no upscaler for a site or video; mpv's gpu-toggles.lua (mpv-config) treats `fs-content=native` like a local file for Auto (no shaders; Anime/Movie still by hand). A helper older than 26 drops the tag, which mpv also plays without shaders.
 **Anime/movie content-type hint (2026-09-12).** Streams sent to mpv always

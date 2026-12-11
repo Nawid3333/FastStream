@@ -13,7 +13,7 @@ import {
   launchDirect,
   loadInto,
   loggedMessage,
-  mpvIpcRequest,
+  mpvIpcRequest as secureRequest,
   mpvNotFoundError,
   perFileOptions,
   removeOldSubtitleDirs,
@@ -26,6 +26,9 @@ import {
 //
 // mpvIpcRequest resolves ok on its timeout once any reply came: a missing loadfile reply is not
 // success.
+
+const mpvIpcRequest = (commands, timeout, replyTimeout, pipe) =>
+  secureRequest(commands, timeout, replyTimeout, pipe, (name) => net.connect(name));
 
 const message = {url: 'https://example.com/video.m3u8'};
 const headerFields = ['Referer: https://example.com/'];
@@ -155,7 +158,7 @@ describe('mpvIpcRequest', () => {
     if (process.platform === 'win32') {
       return `\\\\.\\pipe\\fs-test-${tag}-${process.pid}-${Date.now()}`;
     }
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-ipc-'));
+    const dir = fs.mkdtempSync(path.join('/tmp', 'fs-ipc-'));
     dirs.push(dir);
     return path.join(dir, 'sock');
   };
@@ -386,45 +389,62 @@ describe('ipcPipeFor', () => {
     expect(ipcPipeFor({ipcToken: token}, 'win32')).toBe(`\\\\.\\pipe\\faststream-mpv-${token}`);
   });
 
-  it('keeps the old fixed name without a usable token', () => {
-    for (const config of [{}, {ipcToken: 'short'}, {ipcToken: `..\\${token}`}, {ipcToken: 5}, null]) {
-      expect(ipcPipeFor(config, 'win32')).toBe('\\\\.\\pipe\\faststream-mpv');
+  it('uses a stable scoped Windows name when the token is missing or invalid', () => {
+    const name = ipcPipeFor({}, 'win32');
+    expect(name).toMatch(/^\\\\\.\\pipe\\faststream-mpv-[a-f0-9]{32}$/);
+    for (const config of [{ipcToken: 'short'}, {ipcToken: `..\\${token}`}, {ipcToken: 5}, null]) {
+      expect(ipcPipeFor(config, 'win32')).toBe(name);
     }
   });
 
-  it('is a socket in the user\'s runtime folder elsewhere, not a Windows name (#153)', () => {
-    expect(ipcPipeFor({}, 'linux', {XDG_RUNTIME_DIR: '/run/user/1000'})).toMatch(/^\/run\/user\/1000\/faststream-mpv-\d+\.sock$/);
-    expect(ipcPipeFor({}, 'darwin', {}).startsWith(os.tmpdir())).toBe(true);
-    expect(ipcPipeFor({ipcToken: token}, 'linux', {})).not.toContain('pipe');
+  it.skipIf(process.platform === 'win32')('uses an owner-only directory for the base and additional Unix windows', () => {
+    const dir = fs.mkdtempSync(path.join('/tmp', 'fs-ipc-'));
+    try {
+      const env = {XDG_RUNTIME_DIR: dir};
+      const base = ipcPipeFor({ipcToken: token}, 'linux', env);
+      const window = ipcPipeFor({ipcToken: token}, 'linux', env, '0123456789abcdef');
+      expect(path.dirname(base)).toBe(path.join(fs.realpathSync(dir), `faststream-mpv-${process.getuid()}`));
+      expect(path.dirname(window)).toBe(path.dirname(base));
+      expect(path.basename(window)).toBe(token + '-0123456789abcdef.sock');
+      const stat = fs.statSync(path.dirname(base));
+      expect(stat.uid).toBe(process.getuid());
+      expect(stat.mode & 0o777).toBe(0o700);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
   });
 
-  it('fits a Unix socket path in macOS\'s long temp folder', () => {
-    // /var/folders/xx/.../T/ with the name and its token came to about 106 bytes, over a
-    // socket path's 103: mpv could not make its socket, and nothing reached it again.
-    const macTemp = '/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000gn/T/';
-    const socket = ipcPipeFor({ipcToken: token}, 'darwin', {TMPDIR: macTemp});
-    expect(Buffer.byteLength(socket)).toBeLessThanOrEqual(103);
-    expect(socket).toMatch(new RegExp(`^/tmp/faststream-mpv-\\d+-${token}\\.sock$`));
-    // A short temp folder stays where it is.
-    expect(ipcPipeFor({ipcToken: token}, 'darwin', {TMPDIR: '/tmp/x'}).startsWith('/tmp/x/')).toBe(true);
+  it.skipIf(process.platform === 'win32')('falls back to a private directory for long or unsafe Unix paths', () => {
+    const dir = fs.mkdtempSync(path.join('/tmp', 'fs-ipc-'));
+    try {
+      const long = fs.mkdirSync(path.join(dir, 'a'.repeat(100)), {recursive: true});
+      const inner = path.join(dir, `faststream-mpv-${process.getuid()}`);
+      fs.symlinkSync(long, inner);
+      const env = {XDG_RUNTIME_DIR: dir, TMPDIR: long};
+      const socket = ipcPipeFor({ipcToken: token}, 'darwin', env, '0123456789abcdef');
+      const fallback = path.dirname(socket);
+      expect(Buffer.byteLength(socket)).toBeLessThanOrEqual(103);
+      expect(path.dirname(fallback)).toBe(fs.realpathSync('/tmp'));
+      expect(fs.statSync(fallback).mode & 0o777).toBe(0o700);
+
+      fs.unlinkSync(inner);
+      fs.mkdirSync(inner);
+      fs.chmodSync(inner, 0o755);
+      expect(ipcPipeFor({ipcToken: token}, 'linux', env, '0123456789abcdef')).toBe(socket);
+      fs.chmodSync(inner, 0o700);
+      fs.chmodSync(dir, 0o777);
+      expect(ipcPipeFor({ipcToken: token}, 'linux', env, '0123456789abcdef')).toBe(socket);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
   });
 
-  it('names another of the helper\'s windows by its id after the pipe\'s name, and nothing else', () => {
+  it('accepts only a window ID as a Windows pipe suffix', () => {
     const id = '0123456789abcdef';
-    expect(ipcPipeFor({ipcToken: token}, 'win32', {}, id)).toBe(`\\\\.\\pipe\\faststream-mpv-${token}-${id}`);
-    expect(ipcPipeFor({ipcToken: token}, 'linux', {XDG_RUNTIME_DIR: '/run/user/1000'}, id))
-        .toMatch(new RegExp(`^/run/user/1000/faststream-mpv-\\d+-${token}-${id}\\.sock$`));
-    expect(ipcPipeFor({ipcToken: token}, 'win32', {}, '')).toBe(ipcPipeFor({ipcToken: token}, 'win32'));
-    const macTemp = '/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000gn/T/';
-    expect(Buffer.byteLength(ipcPipeFor({ipcToken: token}, 'darwin', {TMPDIR: macTemp}, id))).toBeLessThanOrEqual(103);
+    expect(ipcPipeFor({ipcToken: token}, 'win32', {}, id)).toBe(ipcPipeFor({ipcToken: token}, 'win32') + '-' + id);
     for (const window of ['..\\x', '0123456789ABCDEF', 'abc', '0123456789abcdef0', '/tmp/x']) {
       expect(() => ipcPipeFor({ipcToken: token}, 'win32', {}, window), window).toThrow('not a window id');
     }
-  });
-
-  it('carries the token elsewhere too when there is one: the temp folder can be shared (glm\'s review)', () => {
-    expect(ipcPipeFor({ipcToken: token}, 'linux', {})).toMatch(new RegExp(`/faststream-mpv-\\d+-${token}\\.sock$`));
-    expect(ipcPipeFor({ipcToken: 'short'}, 'linux', {XDG_RUNTIME_DIR: '/run/user/1000'})).toMatch(/^\/run\/user\/1000\/faststream-mpv-\d+\.sock$/);
   });
 });
 

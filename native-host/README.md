@@ -216,9 +216,17 @@ them.
    value = full path to the JSON file.
 5. Put your mpv path into `config.json` next to the host script
    (`{"mpvPath": "C:\\Program Files\\mpv\\mpv.exe"}`), or rely on the
-   lookups in [Configuration](#configuration). On a PC with other accounts,
-   add `"ipcToken"` with 32 random hex digits (see step 2 above); without it
-   the pipe has a fixed name.
+
+   <!-- coderabbit-ai-generated:v1 -->
+
+   <!-- coderabbit-ai-generated-section:v1:2f7a4f55663797dbf1c7a9deda19656c48e785bfc7a15d5fac9f8271fa1dc69f -->
+
+   lookups in [Configuration](#configuration). The installer supplies an
+   optional random `ipcToken` to keep install names distinct. A manual install
+   can omit it; the host still verifies the pipe owner and the server process
+   before sending commands or accepting events.
+
+   <!-- /coderabbit-ai-generated:v1 -->
 
 On **Linux and macOS**:
 

@@ -20,6 +20,7 @@ import {
   launchLockFile,
   launchLockHeld,
   loadInto,
+  mpvIpcRequest,
   mpvNotFoundError,
   playMpv,
   processImageName,
@@ -37,6 +38,10 @@ import {
 // a fake mpv on a pipe of the test's own where it is about the bytes (never mpv's real pipe,
 // which a running mpv may hold). The allowlist itself: mpvAllowlist.test.mjs.
 
+// Test the protocol over a real transport without requiring an mpv process.
+const connectFixture = (pipe) => net.connect(pipe);
+const requestFixture = (commands, timeout, replyTimeout, pipe) =>
+  mpvIpcRequest(commands, timeout, replyTimeout, pipe, connectFixture);
 const NL = String.fromCharCode(10);
 const servers = [];
 const sockets = [];
@@ -571,7 +576,7 @@ describe('playMpv', () => {
     expect(io.record.started).toEqual([]);
   });
 
-  it('raises no window off Windows', async () => {
+  it.skipIf(process.platform === 'win32')('raises no window off Windows', async () => {
     const reuse = stand({running: [ipcPipeFor({ipcToken: token}, 'linux')]});
     expect(await playMpv('/usr/bin/mpv', play(), {ipcToken: token}, {...reuse, platform: 'linux'}))
         .toStrictEqual({ok: true, window: '', reused: true});
@@ -688,7 +693,7 @@ describe('playMpv', () => {
 
     it('starts mpv on the helper\'s pipe and loads the stream into it, then into the same window again', async () => {
       const record = {};
-      const io = {platform: process.platform, start: launch(record), focus: async () => 'FOCUS=True FGOK=True'};
+      const io = {platform: process.platform, ipcRequest: requestFixture, start: launch(record), focus: async () => 'FOCUS=True FGOK=True'};
       const config = {ipcToken: realToken};
       const first = await playMpv('mpv', play(), config, io);
       expect(first.ok).toBe(true);
@@ -714,7 +719,7 @@ describe('playMpv', () => {
       const record = {};
       const config = {ipcToken: realToken};
       const result = await playMpv('mpv', play({newWindow: true}), config,
-          {platform: process.platform, start: launch(record), focus: async () => 'FOCUS=True'});
+          {platform: process.platform, ipcRequest: requestFixture, start: launch(record), focus: async () => 'FOCUS=True'});
       expect(result.ok).toBe(true);
       expect(result.window).toMatch(/^[0-9a-f]{16}$/);
       // The pipe the answer names (on Windows its suffix, elsewhere before .sock).
@@ -796,13 +801,13 @@ describe('runIpc', () => {
   it('talks to an mpv on a real pipe', async () => {
     const pipe = pipeName('ipc');
     const mpv = await fakeMpv(pipe, mpvAnswers);
-    expect(await runIpc([['get_property', 'pid'], ['observe_property', 5, 'eof-reached']], {pipe}))
+    expect(await runIpc([['get_property', 'pid'], ['observe_property', 5, 'eof-reached']], {pipe, ipcRequest: requestFixture}))
         .toEqual({ok: true, replies: [{error: 'success', data: 4242}, {error: 'success'}]});
     expect(mpv.requests).toEqual([
       {request_id: 1, command: ['get_property', 'pid']},
       {request_id: 2, command: ['observe_property', 5, 'eof-reached']},
     ]);
-    expect(await runIpc([['get_property', 'pid']], {pipe: pipeName('ipc-none')})).toEqual({ok: false, error: 'no mpv ipc'});
+    expect(await runIpc([['get_property', 'pid']], {pipe: pipeName('ipc-none'), ipcRequest: requestFixture})).toEqual({ok: false, error: 'no mpv ipc'});
   });
 
   // Firefox takes at most 1 MB in one message from a host, and one answer is one message: a
@@ -911,7 +916,7 @@ describe('relayMpv', () => {
     const pipe = pipeName(tag);
     const mpv = await fakeMpv(pipe, answer);
     const sent = [];
-    const relay = relayMpv((message) => sent.push(message), options, {pipe});
+    const relay = relayMpv((message) => sent.push(message), options, {pipe, connect: connectFixture});
     await mpv.connected;
     await settle();
     return {mpv, sent, relay};
@@ -1102,7 +1107,7 @@ describe('relayMpv', () => {
 
   it('ends at once without an mpv', async () => {
     const sent = [];
-    const relay = relayMpv((message) => sent.push(message), {onStop: [['set_property', 'pause', true]]}, {pipe: pipeName('none')});
+    const relay = relayMpv((message) => sent.push(message), {onStop: [['set_property', 'pause', true]]}, {pipe: pipeName('none'), connect: connectFixture});
     expect(await relay.done).toBe('no mpv');
     expect(sent).toEqual([{type: 'closed', reason: 'no mpv'}]);
   });
@@ -1219,7 +1224,7 @@ describe('the host process with windows (host 30)', () => {
     });
   }
 
-  it('takes ipc, relay and raise to the window named, never to the helper\'s own pipe', async () => {
+  it.skipIf(process.platform === 'win32')('takes ipc, relay and raise to the window named, never to the helper\'s own pipe', async () => {
     const config = {ipcToken: token};
     const base = await fakeMpv(ipcPipeFor(config), mpvAnswers);
     const window = await fakeMpv(ipcPipeFor(config, process.platform, process.env, id),
@@ -1236,13 +1241,20 @@ describe('the host process with windows (host 30)', () => {
 
     const [raised] = await runHost({type: 'raise', window: id});
     expect(raised.ok).toBe(true);
-    if (process.platform === 'win32') expect(raised.focus).toBe('gone');
 
     expect(base.requests).toEqual([]);
     // And without a window, the helper's own pipe: the same test sees both.
     const [own] = await runHost({type: 'ipc', commands: [['get_property', 'pid']]});
     expect(own).toMatchObject({ok: true, replies: [{error: 'success', data: 4242}]});
   }, 90000);
+  it.runIf(process.platform === 'win32')('does not exchange IPC messages with a non-player process', async () => {
+    const server = await fakeMpv(ipcPipeFor({ipcToken: token}, process.platform, process.env, id), mpvAnswers);
+    const [ipc] = await runHost({type: 'ipc', window: id, commands: [['get_property', 'pid']]});
+    expect(ipc).toMatchObject({ok: false});
+    const [relay] = await runHost({type: 'relay', window: id});
+    expect(relay).toMatchObject({type: 'closed', reason: 'no mpv'});
+    expect(server.requests).toEqual([]);
+  }, 30000);
 });
 
 describe('the launch lock', () => {
