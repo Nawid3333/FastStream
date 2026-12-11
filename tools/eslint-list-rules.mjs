@@ -112,7 +112,8 @@ function joinedLength(sourceCode, {left, right}, crossing) {
     if (b === right && is(a, ',')) result = result.slice(0, -1);
     joins.push(result.length);
     if (is(a, ',') && b !== right) result += ' ';
-    pos = b.range[0];
+    // From the token after `a`: an item's opening parenthesis stays in the line.
+    pos = /** @type {Token} */ (sourceCode.getTokenAfter(a)).range[0];
   }
   result += text.slice(pos, lineEnd);
   let longest = 0;
@@ -133,6 +134,25 @@ const LISTS = [
   'ImportDeclaration',
   'ExportNamedDeclaration',
 ];
+
+/**
+ * Whether an item, with the parentheses around it, spans lines.
+ * @param {SourceCode} sourceCode
+ * @param {Node} item
+ */
+function spansLines(sourceCode, item) {
+  let first = /** @type {Token} */ (sourceCode.getFirstToken(item));
+  let last = /** @type {Token} */ (sourceCode.getLastToken(item));
+  let before = sourceCode.getTokenBefore(first);
+  let after = sourceCode.getTokenAfter(last);
+  while (before && after && is(before, '(') && is(after, ')')) {
+    first = before;
+    last = after;
+    before = sourceCode.getTokenBefore(first);
+    after = sourceCode.getTokenAfter(last);
+  }
+  return first.loc.start.line !== last.loc.end.line;
+}
 
 /** @param {(node: Node) => void} visit */
 const onLists = (visit) => Object.fromEntries(LISTS.map((type) => [type, visit]));
@@ -162,7 +182,7 @@ const listWrap = {
       /** @type {'long' | 'comment' | 'spans' | null} */
       let messageId = null;
       if (crossing.some(([a, b]) => sourceCode.commentsExistBetween(a, b))) messageId = 'comment';
-      else if (present.slice(0, -1).some((item) => !sameLine(item, item))) messageId = 'spans';
+      else if (present.slice(0, -1).some((item) => spansLines(sourceCode, item))) messageId = 'spans';
       else if (crossing.length && joinedLength(sourceCode, list, crossing) > MAX_LINE) messageId = 'long';
       if (!messageId) return;
       // A comment right after the bracket stays where it is: reported, not fixed.

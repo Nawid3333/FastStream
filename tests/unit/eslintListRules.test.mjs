@@ -48,6 +48,18 @@ tester.run('list-wrap', plugin.rules['list-wrap'], {
       output: 'import {a, b,\n  c} from \'./x.mjs\';\nconst z = [\n{\n}, 2];',
     },
     {
+      // 121 characters joined, the parenthesis counted.
+      code: `const a = ['${'x'.repeat(98)}',\n  (1), 2];`,
+      errors: [{messageId: 'long'}],
+      output: `const a = [\n'${'x'.repeat(98)}',\n  (1), 2];`,
+    },
+    {
+      // Its parentheses span the lines, not its node.
+      code: 'const a = [0, (\n  1\n), 2];',
+      errors: [{messageId: 'spans'}],
+      output: 'const a = [\n0, (\n  1\n), 2];',
+    },
+    {
       // A comment right after the bracket stays: reported, not moved.
       code: 'const a = [/* c */ {\n}, 2];',
       errors: [{messageId: 'spans'}],
@@ -93,6 +105,12 @@ describe('the repository\'s lint config, fixing as the editor does on save', () 
     expect(messages).toEqual([]);
     expect(output).toBe(`export const a = {\n  one: '${long}',\n  two: '${long}',\n  three: 3,\n};\n`);
     expect(Math.max(...output.split('\n').map((line) => line.length))).toBeLessThanOrEqual(MAX_LINE);
+  });
+
+  it('wraps a long list whose comma starts a line, once comma-style has moved the comma back', async () => {
+    const {output, messages} = await fix(`export const a = ['${'x'.repeat(103)}'\n  , 2];\n`);
+    expect(messages).toEqual([]);
+    expect(output).toBe(`export const a = [\n  '${'x'.repeat(103)}',\n  2,\n];\n`);
   });
 
   it('still joins a short list, and takes the spaces out of brackets as the old rules did', async () => {

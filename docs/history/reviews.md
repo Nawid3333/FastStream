@@ -2037,3 +2037,8 @@ own config fixing as the editor does (both fail with the rules off). The third c
 whose lists list-style had joined around a method's body (`}, preventDefault() {`), a second formatting-only commit
 (the same program by both parsers), also in `.git-blame-ignore-revs`. Accepted as its cost: argument lists of
 command lines (ffmpeg's) have a flag and its value on separate lines, and word lists lost their grouping.
+
+DeepSeek read the two rules. Real, **fixed** with a test each: a parenthesised item's `(` was left out of the joined
+line's length, and an item spanning lines only inside its parentheses (`(` / `1` / `)`) did not count as spanning
+(its node is one line). Settled by the config: a comma that starts a line (`'x'` / `, 2`) is moved back by
+comma-style before list-wrap measures the list (a test runs the repository's config on it).
