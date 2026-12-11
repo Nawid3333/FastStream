@@ -159,6 +159,40 @@ function gitSpec(pkg, version) {
 }
 
 /**
+ * A patch path names a file below a release directory, using Git's '/' separators.
+ * Check Windows path syntax on every host so the same patch is safe to replay anywhere.
+ * @param {string} rel
+ * @return {string[]} path components
+ */
+function patchPathParts(rel) {
+  const parts = rel.split('/');
+  if (parts.some((part) => !part || /[. ]$/.test(part) || /[\\:"<>|?*]/.test(part) || part.includes('\0') ||
+      /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³]) *(?:\.|$)/i.test(part))) {
+    throw new Error(`unsafe patch path: ${JSON.stringify(rel)}`);
+  }
+  return parts;
+}
+
+/**
+ * Refuse symlinks (including dangling links) at the root and along a patch path.
+ * Missing components are allowed for deletions, rename lookups and new output.
+ * @param {string} dir
+ * @param {string} rel
+ * @return {string}
+ */
+function checkedPath(dir, rel) {
+  const parts = patchPathParts(rel);
+  let file = dir;
+  for (const part of ['', ...parts]) {
+    file = path.join(file, part);
+    if (fs.lstatSync(file, {throwIfNoEntry: false})?.isSymbolicLink()) {
+      throw new Error(`unsafe patch path: symbolic link at ${file}`);
+    }
+  }
+  return file;
+}
+
+/**
  * Downloads and unpacks a release from npm (or GitHub); returns the package directory.
  * @param {string} pkg
  * @param {string} version
@@ -167,6 +201,7 @@ function gitSpec(pkg, version) {
  */
 async function fetchRelease(pkg, version, dir) {
   fs.mkdirSync(dir, {recursive: true});
+  const pkgDir = checkedPath(dir, 'package');
   const git = gitSpec(pkg, version);
   if (git) {
     // GitHub's archive of the tag, not `npm pack <git spec>`: npm may be set not to fetch git dependencies.
@@ -177,11 +212,10 @@ async function fetchRelease(pkg, version, dir) {
     const res = await fetch(`https://codeload.github.com/${m[1]}/${m[2]}/tar.gz/refs/tags/${m[3]}`);
     if (!res.ok) throw new Error(`${pkg}: GitHub has no tag ${m[3]} (${res.status})`);
     fs.writeFileSync(path.join(dir, 'release.tgz'), Buffer.from(await res.arrayBuffer()));
-    const pkgDir = path.join(dir, 'package');
     fs.mkdirSync(pkgDir, {recursive: true});
     // Relative paths: GNU tar reads "C:" in an absolute Windows path as a remote host.
     must('tar', ['-xzf', 'release.tgz', '--strip-components=1', '-C', 'package'], {cwd: dir});
-    return pkgDir;
+    return checkedPath(dir, 'package');
   }
   const spec = `${pkg}@${version}`;
   const out = must('npm', ['pack', spec, '--pack-destination', dir, '--json', '--ignore-scripts'], {cwd: dir});
@@ -193,8 +227,7 @@ async function fetchRelease(pkg, version, dir) {
   const tarball = fs.readdirSync(dir).find((f) => f.endsWith('.tgz') && (f === file || f.endsWith(file)));
   if (!tarball) throw new Error(`npm pack ${pkg}@${version}: no tarball in ${dir}`);
   must('tar', ['-xzf', tarball], {cwd: dir});
-  const pkgDir = path.join(dir, 'package');
-  if (!fs.existsSync(pkgDir)) throw new Error(`${tarball} has no package/ directory`);
+  if (!fs.existsSync(checkedPath(dir, 'package'))) throw new Error(`${tarball} has no package/ directory`);
   return pkgDir;
 }
 
@@ -315,9 +348,10 @@ function parseDiff(patchText) {
   let hunk;
   let last;
   for (const line of patchText.split('\n')) {
-    const d = /^diff --git a\/(\S+) b\/(\S+)$/.exec(line);
+    const d = /^diff --git a\/(\S+) b\/(\S+)\r?$/.exec(line);
     if (d) {
       if (d[1] !== d[2]) throw new Error(`the patch renames ${d[1]} to ${d[2]}; not supported`);
+      patchPathParts(d[1]);
       files.push(file = {file: d[1], hunks: []});
       hunk = undefined;
       continue;
@@ -355,10 +389,7 @@ function parseDiff(patchText) {
  * @return {string[]}
  */
 function patchedFiles(patchText) {
-  return [...patchText.matchAll(/^diff --git a\/(\S+) b\/(\S+)$/gm)].map((m) => {
-    if (m[1] !== m[2]) throw new Error(`the patch renames ${m[1]} to ${m[2]}; not supported`);
-    return m[1];
-  });
+  return parseDiff(patchText).map(({file}) => file);
 }
 
 /**
@@ -368,12 +399,14 @@ function patchedFiles(patchText) {
  * @return {{candidates: string[], match?: string}} match: the one candidate, if one.
  */
 function renamedCounterpart(rel, theirsDir) {
-  const dir = path.dirname(rel);
-  const m = /^(.*?)-[A-Za-z0-9_-]{6,}(\.[a-z]+)$/.exec(path.basename(rel));
-  if (!m || !fs.existsSync(path.join(theirsDir, dir))) return {candidates: []};
-  const candidates = fs.readdirSync(path.join(theirsDir, dir))
+  const dir = path.posix.dirname(rel);
+  const m = /^(.*?)-[A-Za-z0-9_-]{6,}(\.[a-z]+)$/.exec(path.posix.basename(rel));
+  if (!m) return {candidates: []};
+  const parent = path.dirname(checkedPath(theirsDir, rel));
+  if (!fs.existsSync(parent)) return {candidates: []};
+  const candidates = fs.readdirSync(parent)
       .filter((f) => f.startsWith(m[1] + '-') && f.endsWith(m[2]) && !f.endsWith('.map'))
-      .map((f) => path.posix.join(dir.split(path.sep).join('/'), f));
+      .map((f) => path.posix.join(dir, f));
   return {candidates, match: candidates.length === 1 ? candidates[0] : undefined};
 }
 
@@ -671,52 +704,54 @@ async function main() {
   const patchPath = path.resolve(root, cur.patch);
   const patchText = fs.readFileSync(patchPath, 'utf8');
   cur.text = patchText; // --apply puts it back if the install fails
-  const files = patchedFiles(patchText);
+  const patch = parseDiff(patchText);
+  for (const [from, to] of opts.map) {
+    patchPathParts(from);
+    patchPathParts(to);
+  }
   // An empty patch changes no file: every check would pass over nothing.
-  if (files.length === 0) throw new Error(`${cur.patch} changes no file (empty, or no git diff): nothing to move`);
+  if (patch.length === 0) throw new Error(`${cur.patch} changes no file (empty, or no git diff): nothing to move`);
   if (cur.version === opts.to && !opts.from) {
     console.log(`${opts.pkg} is already patched at ${opts.to}.`);
     return 0;
   }
 
-  const work = opts.out ? path.resolve(opts.out) :
+  if (opts.out) fs.mkdirSync(path.resolve(opts.out), {recursive: true});
+  const work = opts.out ? fs.realpathSync(path.resolve(opts.out)) :
     fs.mkdtempSync(path.join(os.tmpdir(), `recut-${opts.pkg.replace(/[^\w.-]+/g, '_')}-${opts.to}-`));
-  if (!opts.resume) fs.rmSync(path.join(work, 'merged'), {recursive: true, force: true});
+  const mergedDir = path.join(work, 'merged');
+  if (!opts.resume) fs.rmSync(mergedDir, {recursive: true, force: true});
   const log = /** @param {string} s */ (s) => opts.json || console.log(s);
   log(`${opts.pkg}: re-cutting ${path.relative(root, patchPath)} (${cur.version}) onto ${opts.to}\n  working in ${work}`);
 
-  const baseDir = await fetchRelease(opts.pkg, cur.version, path.join(work, 'base'));
-  const theirsDir = await fetchRelease(opts.pkg, opts.to, path.join(work, 'theirs'));
+  const baseDir = await fetchRelease(opts.pkg, cur.version, checkedPath(work, 'base'));
+  const theirsDir = await fetchRelease(opts.pkg, opts.to, checkedPath(work, 'theirs'));
   const oursDir = path.join(work, 'ours');
   fs.rmSync(oursDir, {recursive: true, force: true});
   copyDir(baseDir, oursDir);
-  /** @type {Map<string, Hunk[]>} */
-  const patchHunks = new Map();
-  /** @type {Set<string>} */
-  const deleted = new Set();
-  for (const {file, hunks, deleted: gone} of parseDiff(patchText)) {
-    const f = path.join(oursDir, file);
-    if (gone) {
-      fs.rmSync(f, {force: true});
-      deleted.add(file);
-      continue;
-    }
-    fs.writeFileSync(f, applyHunks(fs.readFileSync(f, 'utf8'), hunks, file));
-    patchHunks.set(file, hunks);
+  // Check every destination before applying any hunk or deletion.
+  const destinations = patch.map(({file}) => checkedPath(oursDir, file));
+  for (const [i, {file, hunks, deleted}] of patch.entries()) {
+    const f = destinations[i];
+    if (deleted) fs.rmSync(f, {force: true});
+    else fs.writeFileSync(f, applyHunks(fs.readFileSync(f, 'utf8'), hunks, file));
   }
   // What pnpm installed is what ships: for the current patch it must equal what the hunks produced.
   const installed = path.join(root, 'node_modules', opts.pkg);
   const installedVersion = fs.existsSync(path.join(installed, 'package.json')) &&
     JSON.parse(fs.readFileSync(path.join(installed, 'package.json'), 'utf8')).version;
   if (installedVersion === cur.version) {
-    for (const rel of files) {
-      if (deleted.has(rel)) {
-        if (fs.existsSync(path.join(installed, rel))) {
+    // pnpm links the package root into its store. Check paths below that real root.
+    const installedDir = fs.realpathSync(installed);
+    for (const {file: rel, deleted} of patch) {
+      const installedFile = checkedPath(installedDir, rel);
+      if (deleted) {
+        if (fs.existsSync(installedFile)) {
           throw new Error(`${rel}: ${cur.patch} deletes it, but it is installed - run pnpm install`);
         }
         continue;
       }
-      if (!fs.readFileSync(path.join(installed, rel)).equals(fs.readFileSync(path.join(oursDir, rel)))) {
+      if (!fs.readFileSync(installedFile).equals(fs.readFileSync(checkedPath(oursDir, rel)))) {
         throw new Error(`${rel}: applying ${cur.patch} to ${opts.pkg} ${cur.version} does not give the installed file - run pnpm install`);
       }
     }
@@ -724,18 +759,18 @@ async function main() {
 
   /** @type {RecutResult} */
   const result = {package: opts.pkg, from: cur.version, to: opts.to, work, files: [], problems: [], renamed: []};
-  for (const rel of files) {
-    if (deleted.has(rel)) {
+  for (const {file: rel, hunks: originalHunks, deleted} of patch) {
+    if (deleted) {
       // Nothing to merge: the new patch deletes it again, unless the release dropped it.
-      const landed = !fs.existsSync(path.join(theirsDir, rel));
+      const landed = !fs.existsSync(checkedPath(theirsDir, rel));
       result.files.push({file: rel, from: rel, conflicts: 0, mode: 'deleted', merged: [], deleted: true, landed});
       if (landed) result.problems.push(`${rel}: FastStream's changes are all in ${opts.to} already - the patch can be dropped for this file`);
       continue;
     }
-    const base = fs.readFileSync(path.join(baseDir, rel), 'utf8');
-    const ours = fs.readFileSync(path.join(oursDir, rel), 'utf8');
+    const base = fs.readFileSync(checkedPath(baseDir, rel), 'utf8');
+    const ours = fs.readFileSync(checkedPath(oursDir, rel), 'utf8');
     let target = opts.map.get(rel) || rel;
-    if (!fs.existsSync(path.join(theirsDir, target))) {
+    if (!fs.existsSync(checkedPath(theirsDir, target))) {
       const {match, candidates} = renamedCounterpart(rel, theirsDir);
       if (!match) {
         result.problems.push(`${rel}: not in ${opts.to}${candidates.length ? ` (candidates: ${candidates.join(', ')})` : ''} - pass --map ${rel}=<new path>`);
@@ -744,7 +779,7 @@ async function main() {
       target = match;
     }
     if (target !== rel) result.renamed.push({from: rel, to: target});
-    const theirsRaw = fs.readFileSync(path.join(theirsDir, target), 'utf8');
+    const theirsRaw = fs.readFileSync(checkedPath(theirsDir, target), 'utf8');
 
     const [b, o, t] = [norm(base), norm(ours), norm(theirsRaw)];
     const wb = splitWebpack(b); const wo = splitWebpack(o); const wt = splitWebpack(t);
@@ -759,7 +794,7 @@ async function main() {
     }
     if (merged.conflicts) {
       // A reordered bundle throws the three-way merge off; the patch's own hunks may still fit.
-      const hunks = (patchHunks.get(rel) || []).map((h) => ({...h, lines: h.lines.map((l) => ({...l, text: l.text.replace(/\r$/, '')}))}));
+      const hunks = originalHunks.map((h) => ({...h, lines: h.lines.map((l) => ({...l, text: l.text.replace(/\r$/, '')}))}));
       const byContext = applyHunksByContext(t, hunks);
       if (byContext.text !== undefined) {
         entry.byContext = {conflicts: merged.conflicts, hunks: hunks.length};
@@ -772,7 +807,7 @@ async function main() {
     entry.conflicts = merged.conflicts;
     result.files.push(entry);
 
-    const outFile = path.join(work, 'merged', target);
+    const outFile = checkedPath(mergedDir, target);
     fs.mkdirSync(path.dirname(outFile), {recursive: true});
     if (opts.resume) {
       // The file a person resolved after an earlier run, instead of this run's merge.
@@ -912,8 +947,8 @@ function applyUpdate(opts, cur, result, work) {
   must('pnpm', ['patch', `${pkg}@${to}`, '--edit-dir', edit], {cwd: root});
   for (const f of result.files) {
     if (f.landed) continue;
-    if (f.deleted) fs.rmSync(path.join(edit, f.file), {force: true});
-    else fs.copyFileSync(path.join(work, 'merged', f.file), path.join(edit, f.file));
+    if (f.deleted) fs.rmSync(checkedPath(edit, f.file), {force: true});
+    else fs.copyFileSync(checkedPath(path.join(work, 'merged'), f.file), checkedPath(edit, f.file));
   }
   if (result.files.every((f) => f.landed)) {
     // Dependabot takes the library back.
@@ -942,7 +977,7 @@ function applyUpdate(opts, cur, result, work) {
   return 0;
 }
 
-export {applyHunks, applyHunksByContext, bumpPackageJson, dropDependabotIgnores, parseDiff, patchedFiles, renamedCounterpart, renameHashedChunks, mergeText, splitWebpack, mergeWebpack, spliceOnto, checkJavaScript};
+export {applyHunks, applyHunksByContext, bumpPackageJson, checkedPath, dropDependabotIgnores, parseDiff, patchedFiles, renamedCounterpart, renameHashedChunks, mergeText, splitWebpack, mergeWebpack, spliceOnto, checkJavaScript};
 
 // Run as a command; imported (tests/unit/recutPatch.test.mjs), it only exports the above.
 if (process.argv[1] && path.resolve(process.argv[1]) === url.fileURLToPath(import.meta.url)) {
