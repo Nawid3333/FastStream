@@ -1956,3 +1956,7 @@ it). Rejected: "the new-source question and a failure check race" (the backgroun
 each answer registers the host itself), and "an abort after a refusal is reported as an error" (as before the
 change; the player drops a request it aborted and reads nothing more of it). Its test gap "the button is never
 clicked" is `ext-specs/firefox-vpn.e2e.mjs`'s second test.
+
+CodeQL then flagged the new test's site server (`js/reflected-xss`, alert #259): it wrote the request's `t` value
+into the page it served. Only the test ever asks that local server, but nothing of a request goes into a page
+now (**fixed**: the page adds its own query to the stream's address).
