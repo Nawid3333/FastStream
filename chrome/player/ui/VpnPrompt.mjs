@@ -1,6 +1,7 @@
 // @ts-check
 import {MessageTypes} from '../enums/MessageTypes.mjs';
 import {Localize} from '../modules/Localize.mjs';
+import {PageFetch} from '../network/PageFetch.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {WebUtils} from '../utils/WebUtils.mjs';
 import {DOMElements} from './DOMElements.mjs';
@@ -9,11 +10,12 @@ import {DOMElements} from './DOMElements.mjs';
 const FailureCheckMs = 5000;
 
 /**
- * Firefox VPN carries a page's requests but not FastStream's (background VpnProxyMirror.mjs).
- * A site that ties its stream to the VPN's address refuses FastStream's own requests, which
- * are then asked through the page (page-fetch.js), and the VPN carries those. Only when the
- * video fails even so, its source having come through the VPN, does this button offer the
- * optional "proxy" permission, with which FastStream follows the page's way itself. A player
+ * Firefox VPN carries a page's requests but not FastStream's (background VpnProxyMirror.mjs). The
+ * optional "proxy" permission is the user's switch: on, FastStream follows the page's way through
+ * the VPN; off, FastStream does not use the VPN at all, so a refused file is not asked through a
+ * page the VPN carries either (the gate set on PageFetch), whose requests would go through it. A
+ * site that ties its stream to the VPN's address then refuses FastStream, and once the video
+ * fails, its source having come through the VPN, this button offers the permission. A player
  * in a page has no permissions API (chrome.permissions is undefined there, Firefox 157), so
  * the button opens FastStream's permissions page at its proxy row, where the user allows it;
  * the background then tells the players (VPN_ALLOWED), and this one loads its source again.
@@ -26,6 +28,7 @@ export class VpnPrompt {
    */
   constructor(client) {
     this.client = client;
+    PageFetch.setGate((url) => this.mayLoadThroughPage(url));
     this.source = null;
     // Counts setSource calls: the same source set again (onAllowed) drops a check still waiting.
     this.generation = 0;
@@ -95,14 +98,15 @@ export class VpnPrompt {
       this.stopped = true;
       this.label('player_vpn_stopped');
       this.show();
-    } else if (status.proxied && status.copyable && !status.permitted) {
+    } else if (status.proxied && (status.copyable || status.vpn) && !status.permitted) {
+      // Firefox VPN's proxy even when it cannot be copied (MASQUE): the permission also opens the page to a refused file.
       this.show();
     }
   }
 
   /**
    * @param {Object} source
-   * @return {Promise<?{proxied: boolean, copyable: boolean, permitted: boolean, stopped: boolean}>}
+   * @return {Promise<?{proxied: boolean, vpn: boolean, copyable: boolean, permitted: boolean, stopped: boolean}>}
    */
   async status(source) {
     if (!EnvUtils.isExtension() || !/** @type {{url: string}} */ (source)?.url) return null;
@@ -111,6 +115,17 @@ export class VpnPrompt {
     } catch (e) {
       return null;
     }
+  }
+
+  /**
+   * Whether a refused file may be asked through the page: not while Firefox VPN carries the page
+   * (not a proxy of the network settings) and FastStream may not use the VPN.
+   * @param {string} url
+   * @return {Promise<boolean>}
+   */
+  async mayLoadThroughPage(url) {
+    const status = await this.status({url});
+    return !(status?.vpn && !status.permitted);
   }
 
   reloadPage() {

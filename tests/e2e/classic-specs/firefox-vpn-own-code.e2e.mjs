@@ -5,9 +5,9 @@
 // stream bound to the address that asked for it). The video host also serves https (a throwaway
 // certificate): through the VPN that is a CONNECT tunnel.
 //
-// Without the "proxy" permission FastStream's own requests go direct; a refused one is asked
-// through the page (page-fetch.js), which the VPN carries, and the button offering the
-// permission shows only when that fails too.
+// The "proxy" permission is the user's switch. Without it FastStream does not use the VPN: its
+// own requests go direct, and a refused one is not asked through the page (page-fetch.js), which
+// the VPN carries. A stream bound to the VPN's address stops, and the player offers the permission.
 //
 // Issue #950, with the permission: Firefox VPN pauses mid-video when its monthly data runs out.
 // Once paused, the server refuses the VPN's old token: a tunnel with 401 as Mozilla's proxies
@@ -46,8 +46,6 @@ const server = {
   log: [],
   refuseVpn: false,
   ipBound: true,
-  // The video host's CORS answer: '*' (any site, without cookies), as video hosts answer, or none.
-  cors: '*',
 };
 let httpServer;
 let tlsServer;
@@ -88,7 +86,8 @@ function serve(req, res) {
       <script>fetch(${JSON.stringify(stream)} + location.search);</script>`);
     return;
   }
-  const cors = server.cors === '*' ? {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*'} : {};
+  // Any site, without cookies, as video hosts answer.
+  const cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*'};
   if (url.hostname !== CDN_HOST || (server.ipBound && via === 'direct')) {
     entry.status = 403;
     res.writeHead(403, cors);
@@ -341,7 +340,6 @@ describe('Firefox VPN, its own code with a test sign-in', function() {
 
   beforeEach(async function() {
     server.refuseVpn = false;
-    server.cors = '*';
     expect(await fakeVpn('resume')).toBe('active');
   });
 
@@ -359,30 +357,10 @@ describe('Firefox VPN, its own code with a test sign-in', function() {
   });
 
   describe('without the proxy permission', function() {
-    it('plays a stream bound to the VPN\'s address through the page, which the VPN carries', async function() {
+    it('stops a stream bound to the VPN\'s address, asks no page for it, and offers the permission in its own place', async function() {
       server.ipBound = true;
-      await openVideo('https', {tag: 'bound'});
-      expect(served(server.log, 'direct')).toBe(0);
-      await browser.waitUntil(async () => (await playerState()).time > 1,
-          {timeout: 20000, timeoutMsg: 'playback did not advance'});
-      // Nothing to offer: it plays.
-      expect((await playerState()).button).toBe(false);
-    });
-
-    it('plays a stream not bound to its address directly, and offers nothing', async function() {
-      server.ipBound = false;
-      await openVideo('http', {via: 'direct', tag: 'free'});
-      expect(served(server.log, 'vpn')).toBe(0);
-      await browser.pause(1000);
-      expect((await playerState()).button).toBe(false);
-    });
-
-    it('offers the permission once the page cannot load it either, in its own place', async function() {
-      // No CORS answer: the page may not read it, only FastStream with the permission could.
-      server.ipBound = true;
-      server.cors = 'none';
       server.log.length = 0;
-      await browser.url(`${SITE}/watch?cdn=https&t=closed`);
+      await browser.url(`${SITE}/watch?cdn=https&t=bound`);
       await browser.switchFrame(null);
       const frame = await browser.$('iframe[src*="player/index.html"]');
       await frame.waitForExist({timeout: 30000, timeoutMsg: 'FastStream never opened its player'});
@@ -394,6 +372,19 @@ describe('Firefox VPN, its own code with a test sign-in', function() {
       expect(state.text).toBe('Play through Firefox VPN');
       // Above the control bar, not over its play button.
       expect(state.button.bottom).toBeLessThanOrEqual(state.controls.top);
+      // Through the VPN only the site's own request: FastStream's went direct, none through the page.
+      const playlists = server.log.filter((e) => e.host === CDN_HOST && e.path === '/v/index.m3u8');
+      expect(playlists.filter((e) => e.via === 'vpn').length).toBe(1);
+      expect(playlists.some((e) => e.via === 'direct')).toBe(true);
+      expect(served(server.log, 'vpn')).toBe(0);
+    });
+
+    it('plays a stream not bound to its address directly, and offers nothing', async function() {
+      server.ipBound = false;
+      await openVideo('http', {via: 'direct', tag: 'free'});
+      expect(served(server.log, 'vpn')).toBe(0);
+      await browser.pause(1000);
+      expect((await playerState()).button).toBe(false);
     });
   });
 

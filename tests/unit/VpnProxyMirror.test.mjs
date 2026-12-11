@@ -139,7 +139,7 @@ describe('VpnProxyMirror', () => {
     mirror.noteRequest(pageRequest(CDN, null));
     expect(current()).toBeNull();
     expect(mirror.proxyFor(ownRequest(CDN))).toBeUndefined();
-    expect(mirror.status(CDN, false, 3)).toEqual({proxied: false, copyable: false, permitted: true, stopped: false});
+    expect(mirror.status(CDN, false, 3)).toEqual({proxied: false, vpn: false, copyable: false, permitted: true, stopped: false});
   });
 
   it('keeps the host for a direct fetch in a page still on the VPN (a content script\'s captions)', () => {
@@ -201,6 +201,19 @@ describe('VpnProxyMirror', () => {
     mirror.noteSource(pageRequest(CDN, pac));
     expect(current().urls).toEqual(['*://cdn.example/*']);
     expect(current().listener(ownRequest(CDN)).host).toBe('proxy.corp');
+    // Not Firefox VPN: the player's page route stays open without the permission (VpnPrompt).
+    expect(mirror.status(CDN, false, 3)).toMatchObject({proxied: true, vpn: false});
+  });
+
+  // A host is one entry for all tabs: another tab's page (its site left out of the VPN) reaching
+  // it through a PAC file's proxy must not open this tab's page route (DeepSeek's review).
+  it('tells a tab Firefox VPN carries it by the tab\'s own way, whatever another tab\'s proxy for the host', () => {
+    const {mirror} = setup({permitted: false});
+    mirror.noteRequest(pageRequest(PAGE, vpn(), {type: 'main_frame'}));
+    mirror.noteSource(pageRequest(CDN, vpn()));
+    mirror.noteRequest(pageRequest(CDN, {type: 'http', host: 'proxy.corp', port: 3128}, {tabId: 4}));
+    expect(mirror.status(CDN, false, 3)).toMatchObject({proxied: true, vpn: true, permitted: false});
+    expect(mirror.status(CDN, false, 4)).toMatchObject({vpn: false});
   });
 
   it('forgets a tab\'s VPN once its page goes through a proxy without a token', () => {
@@ -230,7 +243,7 @@ describe('VpnProxyMirror', () => {
     const {api, mirror, current} = setup({permitted: false});
     mirror.noteSource(pageRequest(CDN, vpn()));
     expect(api.onRequest.addListener).not.toHaveBeenCalled();
-    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, copyable: true, permitted: false, stopped: false});
+    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: true, permitted: false, stopped: false});
     mirror.setPermitted(true);
     expect(current().urls).toEqual(['*://cdn.example/*']);
     mirror.setPermitted(false);
@@ -242,7 +255,7 @@ describe('VpnProxyMirror', () => {
     // MASQUE needs its URI template, which webRequest does not report.
     mirror.noteRequest(pageRequest(PAGE, {...vpn(), type: 'masque'}, {type: 'main_frame'}));
     mirror.noteSource(pageRequest(CDN, {...vpn(), type: 'masque'}));
-    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, copyable: false, permitted: true, stopped: false});
+    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: false, permitted: true, stopped: false});
     expect(mirror.proxyFor(ownRequest(CDN))).toBeUndefined();
     // Nor is its host listened for: its requests would wait on the background for nothing.
     expect(current()).toBeNull();
@@ -317,7 +330,7 @@ describe('VpnProxyMirror', () => {
   it('adds a source\'s host for the player that asks about it in a tab that goes through the VPN', () => {
     const {mirror, current} = setup();
     mirror.noteRequest(pageRequest(PAGE, vpn(), {type: 'main_frame'}));
-    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, copyable: true, permitted: true, stopped: false});
+    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: true, permitted: true, stopped: false});
     expect(current().urls).toEqual(['*://cdn.example/*']);
   });
 });
@@ -341,7 +354,7 @@ describe('VpnProxyMirror, a video in a frame whose site goes another way than th
     // The frame's document again: the page's load, through the VPN; not the frame's way.
     mirror.noteRequest(pageRequest('https://embed.example/e/123?autoplay=1', vpn(), {type: 'sub_frame', frameId: 5}));
 
-    expect(mirror.status(CDN, false, 3)).toEqual({proxied: false, copyable: false, permitted: true, stopped: false});
+    expect(mirror.status(CDN, false, 3)).toEqual({proxied: false, vpn: false, copyable: false, permitted: true, stopped: false});
     mirror.noteRequest(fromPlayer(CDN));
     mirror.noteRequest(fromPlayer(SEGMENT));
     expect(current()).toBeNull();
@@ -358,7 +371,7 @@ describe('VpnProxyMirror, a video in a frame whose site goes another way than th
     mirror.noteSource(inFrame(CDN, vpn()));
     mirror.noteRequest(pageRequest('https://video.example/app.js', null, {type: 'script'}));
 
-    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, copyable: true, permitted: true, stopped: false});
+    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: true, permitted: true, stopped: false});
     // Segments on a host the page's player never reached go the frame's way too.
     mirror.noteRequest(fromPlayer(SEGMENT));
     expect(current().urls).toEqual(['*://cdn.example/*', '*://seg.example/*']);
@@ -499,7 +512,7 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
     const parts = watching();
     parts.mirror.noteAnswer(refused());
     expect(follows(parts)).toBe(false);
-    expect(parts.mirror.status(CDN, false, 3)).toEqual({proxied: false, copyable: false, permitted: true, stopped: false});
+    expect(parts.mirror.status(CDN, false, 3)).toEqual({proxied: false, vpn: false, copyable: false, permitted: true, stopped: false});
   });
 
   it('drops it for the proxy\'s own refusals of a tunnel: 401, 403, 407', () => {

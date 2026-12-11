@@ -34,6 +34,27 @@ const settle = async () => {
 };
 
 describe('VpnPrompt', () => {
+  it('keeps a refused file off a page Firefox VPN carries unless FastStream may use the VPN', async () => {
+    const {PageFetch} = await import('../../chrome/player/network/PageFetch.mjs');
+    const prompt = new VpnPrompt(/** @type {*} */ ({}));
+    expect(PageFetch.gate).not.toBeNull();
+    // The switch off and Firefox VPN's page: closed. The switch on, a proxy of the network settings
+    // (no token), or no answer: open.
+    for (const [status, open] of [
+      [{...THROUGH_VPN, vpn: true}, false],
+      [{...THROUGH_VPN, vpn: true, permitted: true}, true],
+      [{...THROUGH_VPN, vpn: false}, true],
+      [null, true],
+    ]) {
+      answers = [];
+      const answer = prompt.mayLoadThroughPage('https://cdn.example/seg-1.ts');
+      expect(chrome.runtime.sendMessage).toHaveBeenLastCalledWith({type: 'VPN_STATUS', url: 'https://cdn.example/seg-1.ts'});
+      answers[0](status);
+      expect(await answer).toBe(open);
+    }
+    PageFetch.setGate(null);
+  });
+
   it('asks about a new source at once, which registers its host, and shows nothing for it', async () => {
     const prompt = new VpnPrompt(/** @type {*} */ ({}));
     prompt.setSource({url: 'https://cdn.example/v.m3u8'});
@@ -63,6 +84,23 @@ describe('VpnPrompt', () => {
       answers[1](status);
       await failed;
       expect(shown()).toBe(false);
+    }
+  });
+
+  it('offers the permission for a Firefox VPN proxy it cannot copy: the permission opens the page to it', async () => {
+    for (const [status, offered] of [
+      [{...THROUGH_VPN, vpn: true, copyable: false}, true],
+      // A SOCKS proxy of a PAC file: the permission would change nothing.
+      [{...THROUGH_VPN, vpn: false, copyable: false}, false],
+    ]) {
+      const prompt = new VpnPrompt(/** @type {*} */ ({}));
+      button.style.display = 'none';
+      answers = [];
+      prompt.setSource({url: 'https://cdn.example/m.m3u8'});
+      const failed = prompt.checkFailure();
+      answers[1](status);
+      await failed;
+      expect(shown()).toBe(offered);
     }
   });
 

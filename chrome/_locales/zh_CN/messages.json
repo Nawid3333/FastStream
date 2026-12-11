@@ -1515,7 +1515,7 @@
         "message": "代理（可选）"
     },
     "perms_page_breakdown_perm9d": {
-        "message": "仅与 Firefox VPN 一起使用。Firefox 将其列为浏览器代理设置的控制项，但 FastStream 不会更改任何设置：它会以页面自身请求所经过的相同方式，通过 VPN 发送自己针对视频的请求。没有它，FastStream 会通过页面加载网站绑定到 VPN 地址的视频，页面的请求同样经过 VPN。只有当视频仍然加载失败时，播放器才会请求它。"
+        "message": "仅与 Firefox VPN 一起使用：此权限是您控制 FastStream 是否使用 VPN 的开关。Firefox 将此权限列为浏览器代理设置的控制项，但 FastStream 不会更改任何设置。开：FastStream 会以页面自身请求所经过的相同方式，通过 VPN 发送自己针对视频的请求。关：FastStream 从不使用 VPN；其请求会走您自己的连接，网站只提供给 VPN 地址的视频不会播放。播放器随后会提议允许此权限。"
     },
     "player_mpv_no_host": {
         "message": "FastStream mpv 辅助程序没有响应——是否已安装？"

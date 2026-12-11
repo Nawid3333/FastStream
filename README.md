@@ -60,7 +60,12 @@ The options page exports all settings to a file and imports them again (Options 
 
 ## Firefox VPN
 
-Firefox's built-in VPN carries what web pages load, never an add-on's own downloads. So FastStream downloads a video over your normal connection, and that does not count against your VPN data. A site that refuses anything but the VPN's address gets asked again through the page itself, which the VPN carries: such a video plays, and counts, as it would in the site's own player. Only if even that fails does the player offer **Play through Firefox VPN**. It asks for the optional permission Firefox calls "Control browser proxy settings", with which FastStream's downloads go through the VPN wherever the page's did (and count). You can take it back in `about:addons` > FastStream > Permissions. mpv cannot use Firefox VPN.
+Firefox's built-in VPN carries what web pages load, never an add-on's own downloads. Whether FastStream uses it is up to you: the optional permission Firefox calls "Control browser proxy settings" is the switch (`about:addons` > FastStream > Permissions). FastStream changes no setting with it.
+
+- **On:** FastStream's downloads go through the VPN wherever the page's did, so the site sees the VPN's address. They count against your VPN data.
+- **Off:** FastStream never sends its downloads through the VPN. They go over your own connection: the video host sees your own address, and they don't count against your VPN data. A site that gives its video only to the VPN's address then refuses it, and the player offers **Play through Firefox VPN**, which turns the switch on. Or leave that site out of the VPN in Firefox's VPN settings.
+
+mpv cannot use Firefox VPN.
 
 ## Browser compatibility
 

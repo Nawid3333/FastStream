@@ -169,7 +169,7 @@ describe('Firefox VPN, live', function() {
     expect((await pageAddress()) !== (await directAddress())).toBe(true);
     await enterPlayer();
     const seen = await fromPlayer(ECHO, VIDEO);
-    expect(seen.video).toMatchObject({proxied: true, copyable: true, permitted: false});
+    expect(seen.video).toMatchObject({proxied: true, vpn: true, copyable: true, permitted: false});
     // Firefox never routes an extension's requests itself.
     expect(seen.address === (await directAddress())).toBe(true);
     await browser.waitUntil(async () => (await videoRequests()).length > 0,

@@ -95,6 +95,9 @@ receiving any part of it.
   and you allow the optional `proxy` permission, the add-on sends its own
   requests to that page's video host through the same proxy, so the site sees
   the same address it saw from the page. No other request is affected.
+  Without that permission the add-on does not use the VPN: its requests go
+  over your own connection, and it does not ask the page to load a refused
+  file for it while the VPN carries that page.
 
 The signed release (the `.xpi`) has the add-on's own update checker removed
 at build time, so it does not contact anything on startup either. Firefox
@@ -174,7 +177,7 @@ log on (`README-MPV.md`).
 | `cookies` | Only to read the container ID (`cookieStoreId`) of the tab you started from, so that a download opened from a Firefox Container tab stays in that same container. The add-on never reads or writes a cookie through this permission. |
 | `menus` | FastStream's items in the right-click menu of web pages: play the page's video in FastStream or MPV, or open a link in a new tab with FastStream or MPV on. The menu reads nothing of the page but the link you clicked on. |
 | `contextualIdentities` | Only in the unsigned development zip, not in the signed release. Nothing uses it today: upstream added it for container downloads, waiting for a Firefox API that does not exist yet (Mozilla bug 1917842). |
-| `proxy` (optional) | Asked for only when you play a video from a page whose requests go through Firefox's VPN, and only granted if you allow it. Used only for the add-on's own requests to that page's video host (see "Network requests"). |
+| `proxy` (optional) | Your switch for Firefox's VPN: without it the add-on never uses the VPN. The player asks for it only when a video from a page whose requests go through the VPN does not play without it, and it is only granted if you allow it. Used only for the add-on's own requests to that page's video host (see "Network requests"). |
 | `authenticationInfo` (optional data permission) | Asked for only when you sign in to OpenSubtitles on the options page, and only granted if you allow it. Lets the add-on send your OpenSubtitles username and password when you sign in (and, with "Stay signed in", when it signs you in again after 24 hours), and the sign-in token after that, to OpenSubtitles' API (see "Subtitle search"). Withdrawn by "Sign out", or by you in `about:addons`. |
 | `<all_urls>` | FastStream is a general-purpose video player - it cannot know in advance which site you will play a video on. It activates on a page only when you invoke it or when a supported video is detected. |
 

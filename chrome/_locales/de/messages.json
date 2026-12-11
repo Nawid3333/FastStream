@@ -1515,7 +1515,7 @@
         "message": "Proxy (optional)"
     },
     "perms_page_breakdown_perm9d": {
-        "message": "Nur mit Firefox VPN. Firefox führt sie als Steuerung der Proxy-Einstellungen des Browsers, aber FastStream ändert keine Einstellung: Es schickt seine eigenen Anfragen für ein Video denselben Weg wie die Seite, über das VPN. Ohne diese Berechtigung lädt FastStream ein Video, das eine Seite an die Adresse des VPN bindet, über die Seite, deren Anfragen ebenfalls über das VPN gehen. Der Player fragt nur danach, wenn das Video auch dann nicht lädt."
+        "message": "Nur mit Firefox VPN: Diese Berechtigung ist Ihr Schalter dafür, ob FastStream das VPN verwendet. Firefox führt diese Berechtigung als Steuerung der Proxy-Einstellungen des Browsers auf, aber FastStream ändert keine Einstellung. An: FastStream sendet seine eigenen Anfragen für ein Video denselben Weg, den die Anfragen der Seite gingen, über das VPN. Aus: FastStream nutzt das VPN nie; seine Anfragen laufen über Ihre eigene Verbindung, und ein Video, das eine Website nur an die Adresse des VPN gibt, wird nicht abgespielt. Der Player bietet dann an, diese Berechtigung zu erteilen."
     },
     "player_mpv_no_host": {
         "message": "Der FastStream-mpv-Helfer hat nicht geantwortet – ist er installiert?"

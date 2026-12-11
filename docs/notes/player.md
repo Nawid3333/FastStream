@@ -1724,7 +1724,8 @@ Only where its bytes come from changes, and only after FastStream's own request 
   load directly), and a routed host goes direct again as soon as the page fails it: page gone,
   network error, refusal, or a web page where media was asked for. A refusal then goes on to
   the link's renewal as before. With no page (a player on its own tab, the web build), nothing
-  changes. A server error, 429, 416 or a playlist answered as `text/html` is no refusal.
+  changes. Nor while Firefox VPN carries the page and the "proxy" permission is off
+  (`PageFetch.allows`, "Firefox VPN" below): the page's request would go through the VPN. A server error, 429, 416 or a playlist answered as `text/html` is no refusal.
   (glm's review found the route-on-playlist, the routes kept across sources, and the head
   timeout that did not tell the page to stop.) A download that fails both ways keeps both
   causes (`stats.error.page`), and a range's error names them:
@@ -1995,26 +1996,38 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   those hosts only. A host goes off the list once its tab's page, loaded again, reaches it
   directly (the VPN off, or off for the site); a fetch, which may be a content script's, does
   not count, nor does another tab.
-- **Without the permission** (measured 2026-12-11 with Firefox 162's own VPN code,
-  `classic-specs/firefox-vpn-own-code.e2e.mjs`). FastStream's player and background reach the
-  video host directly. A site that ties its stream to the VPN's address refuses that, and
-  `FetchLoader` asks the refused file again through the page (`page-fetch.js`, "Loading through
-  the page" above). Firefox decides by the request's loading principal
-  (`IPPChannelFilter.#principalForChannel`), and a content script's fetch has the page's, so
-  the VPN carries it as it carries the page; an earlier version of this note said a content
-  script's fetch always went direct, which was wrong. That route failed on hosts answering
-  `Access-Control-Allow-Origin: *` until it asked without cookies; since then such a stream
-  plays without the permission, through the VPN, counted against its data as the site's own
-  player's would be. A stream not tied to the address plays directly and counts against nothing.
-- **The permission.** `proxy` is optional. Its "Play through Firefox VPN" button shows only when
-  the video failed (`VpnPrompt.checkFailure`, on a failed load or failed fragments) and its
-  source came through the VPN: a host the page may not read either (no CORS answer), which only
-  FastStream's own requests through the VPN reach. Until 2026-12-11 it showed for every source
-  that came through the VPN, which led users to allow a permission that sent all of FastStream's
-  downloads through the VPN's data. It sits at the player's top left, outside the control bar:
-  inside `.fluid_controls_container` its `top` counted from the bar, and it covered the play
-  button. A player in a page has no `chrome.permissions` (undefined there, measured), so the
-  button opens `perms.html#proxy`; once granted, the page closes itself and the background sends
+- **The permission is the user's switch** (decided 2026-12-11). On, FastStream follows the page
+  through the VPN (the mirror above). Off, FastStream does not use the VPN at all. Its player and
+  background reach the video host directly, and a site that ties its stream to the VPN's address
+  refuses that. The refused file is then not asked through the page (`page-fetch.js`, "Loading
+  through the page" above) either. Firefox decides by the request's loading principal
+  (`IPPChannelFilter.#principalForChannel`), and a content script's fetch has the page's, so the
+  VPN would carry it as it carries the page. (An earlier version of this note said a content
+  script's fetch always went direct, which was wrong.) From #962 until this change that route did
+  carry such a stream without the permission, counted against the VPN's data, so switching the
+  permission off changed almost nothing. `FetchLoader` asks `PageFetch.allows` first: a gate
+  that `VpnPrompt.mayLoadThroughPage` sets, closed when the background's status says `vpn` (the
+  page's way carries Firefox VPN's bearer token) and not `permitted`. A proxy of the network
+  settings or a PAC file has no token, so the page route stays open there, as it does where the
+  page goes direct (the VPN paused, or off for the site). The gate is asked once per origin and
+  source, so turning the permission off mid-video leaves an origin already answered for that
+  video. A stream not tied to the address plays directly and counts against nothing. Not
+  gated: the subtitle files a page names in its `<track>` elements, which `content.js` reads
+  with the page's own request (a few KB, as the site's own player loads them).
+  `classic-specs/firefox-vpn-own-code.e2e.mjs` ran with Firefox 162's own VPN code: the stream
+  tied to the VPN's address stops and the button shows. With the gate removed, the page plays it
+  and the test fails.
+- **The button.** "Play through Firefox VPN" shows only when the video failed
+  (`VpnPrompt.checkFailure`, on a failed load or failed fragments) and its source came through
+  the VPN. With the switch off, every stream tied to the VPN's address fails that way. A Firefox
+  VPN proxy the mirror cannot copy (MASQUE; Firefox's server list names none today) gets the
+  button too: the permission still opens the page route (the Claude API review; without it such
+  a video failed with nothing offered). Until 2026-12-11 it showed for every source that came
+  through the VPN, which led users to allow a permission that sent all of FastStream's downloads
+  through the VPN's data. It sits at the player's top left, outside the control bar: inside
+  `.fluid_controls_container` its `top` counted from the bar, and it covered the play button. A
+  player in a page has no `chrome.permissions` (undefined there, measured), so the button opens
+  `perms.html#proxy`; once granted, the page closes itself and the background sends
   `VPN_ALLOWED` to the tabs, and the player loads the source again.
 - **When the VPN pauses** (#950, 2026-12-10; read and run in Firefox 162). At its monthly
   limit `IPPProxyManager` gets no new token (`QUOTA_EXCEEDED`), goes `paused` and asks in a
