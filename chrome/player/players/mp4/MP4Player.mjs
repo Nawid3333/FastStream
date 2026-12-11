@@ -70,6 +70,23 @@ function bytesOf(data, start, end) {
   return part;
 }
 
+/**
+ * @param {MP4Player} player
+ * @param {MP4BoxBuffer} data
+ * @return {boolean} Whether accelerated playback can still use the parser.
+ */
+function appendMp4(player, data) {
+  if (player.handedOver || !player.mp4box) return false;
+  try {
+    player.mp4box.appendBuffer(data);
+    return !player.handedOver && !!player.mp4box;
+  } catch (error) {
+    if (!(error instanceof RangeError) || !('code' in error) || error.code !== 'ERR_MP4_SAMPLE_METADATA') throw error;
+    player.playDirectly(error.message);
+    return false;
+  }
+}
+
 export default class MP4Player extends EventEmitter {
   /**
    * @param {import('../../FastStreamClient.mjs').FastStreamClient} client
@@ -916,6 +933,7 @@ export default class MP4Player extends EventEmitter {
             } else if (this.headLoader === loader) {
               this.headLoader = this.headFrag = null;
             } else return;
+            if (this.handedOver) return;
 
             // Another range than this one: its bytes would go to mp4box at the wrong place.
             if (startsElsewhere({status: entry.responseStatus, headers: entry.responseHeaders}, frag.rangeStart)) {
@@ -967,13 +985,11 @@ export default class MP4Player extends EventEmitter {
             const hadMetaData = fed?.bytes ? fed.hadMetaData : !!this.metaData;
             const fedBytes = fed?.bytes || 0;
             if (!fedBytes) {
-              this.mp4box.appendBuffer(data);
+              if (!appendMp4(this, data)) return;
             } else {
               // A tail's head too: mp4box takes what it needs of it, if anything.
-              if (fed?.from) this.mp4box.appendBuffer(bytesOf(data, 0, fed.from));
-              if (this.mp4box && fedBytes < (data?.byteLength || 0)) {
-                this.mp4box.appendBuffer(bytesOf(data, fedBytes, data.byteLength));
-              }
+              if (fed?.from && !appendMp4(this, bytesOf(data, 0, fed.from))) return;
+              if (fedBytes < (data?.byteLength || 0) && !appendMp4(this, bytesOf(data, fedBytes, data.byteLength))) return;
             }
             // Destroyed by a listener of what the append emitted (SyncedAudioPlayer's PLAY_DIRECTLY).
             if (!this.mp4box) return;
@@ -1029,7 +1045,7 @@ export default class MP4Player extends EventEmitter {
             if (this.loader !== loader) return;
             this.feedPiece(frag, chunk, offset, answer);
             // Destroyed by a listener of the append, or a head still loading: no hand-off.
-            if (this.loader !== loader || !this.mp4box || this.headLoader) return;
+            if (this.loader !== loader || this.handedOver || !this.mp4box || this.headLoader) return;
             // The tail is in: the next range goes now, beside the head.
             if (this.tailFed(frag)) {
               this.loader = null;
@@ -1097,6 +1113,7 @@ export default class MP4Player extends EventEmitter {
    * @param {import('../../network/FetchLoader.mjs').PartialAnswer} answer
    */
   feedPiece(frag, chunk, offset, answer) {
+    if (this.handedOver) return;
     const answerStart = parseInt(/^bytes (\d+)-/.exec(answer.contentRange)?.[1] ?? '', 10);
     let state = this.fedRanges.get(frag);
     if (!state) {
@@ -1138,7 +1155,7 @@ export default class MP4Player extends EventEmitter {
     const piece = /** @type {MP4BoxBuffer} */ (chunk.slice(state.bytes - at, end - at).buffer);
     piece.fileStart = frag.rangeStart + state.bytes;
     // Counted once mp4box has it: a piece it refused goes again with the rest (onSuccess).
-    this.mp4box.appendBuffer(piece);
+    if (!appendMp4(this, piece)) return;
     if (state.bytes === state.from) state.moovInFirstPiece = !!this.metaData;
     state.bytes = end;
   }

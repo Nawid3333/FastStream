@@ -1,8 +1,80 @@
+diff --git a/dist/mp4box.all.mjs b/dist/mp4box.all.mjs
+index 6d551330d3bfd9da5635e24a6f8b23b05bc58c69..6afc85c7ac0e93ddfc7b776f668120c52d932ef7 100644
+--- a/dist/mp4box.all.mjs
++++ b/dist/mp4box.all.mjs
+@@ -2523,6 +2523,10 @@ var stz2Box = class extends FullBox {
+ 			this.reserved = stream.readUint24();
+ 			this.field_size = stream.readUint8();
+ 			const sample_count = stream.readUint32();
++			if (this.field_size === 4 || this.field_size === 8 || this.field_size === 16) {
++				const bytes = Math.ceil(sample_count * this.field_size / 8);
++				this.reserveSampleEntries(stream, this.field_size === 4 ? bytes * 2 : sample_count, bytes);
++			}
+ 			if (this.field_size === 4) for (let i = 0; i < sample_count; i += 2) {
+ 				const tmp = stream.readUint8();
+ 				this.sample_sizes[i] = tmp >> 4 & 15;
 diff --git a/dist/styp-BbiO7KT1.mjs b/dist/styp-BbiO7KT1.mjs
-index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..d6f1d00d0db4dc9fa3120b453294c835bd99a6a9 100644
+index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..b1d94c9951aa7f8942f1e0499af8d375c6edc17f 100644
 --- a/dist/styp-BbiO7KT1.mjs
 +++ b/dist/styp-BbiO7KT1.mjs
-@@ -6903,6 +6903,7 @@ var ISOFile = class ISOFile {
+@@ -2122,6 +2122,19 @@ var FullBox = class extends Box {
+ 		this.flags = 0;
+ 		this.version = 0;
+ 	}
++	// One budget for sample tables and fragment runs across all tracks and appends.
++	// MP4Box keeps these entries and builds a separate object for each indexed sample.
++	reserveSampleEntries(stream, count, bytes) {
++		const limit = 1000000;
++		const file = stream.isofile;
++		const used = file?.sampleEntriesParsed ?? 0;
++		if (count > limit - used || bytes > this.start + this.size - stream.getPosition()) {
++			throw Object.assign(new RangeError("MP4 sample metadata exceeds the parser budget or box size"), {
++				code: "ERR_MP4_SAMPLE_METADATA"
++			});
++		}
++		if (file) file.sampleEntriesParsed = used + count;
++	}
+ 	/** @bundle box-write.js */
+ 	writeHeader(stream) {
+ 		this.size += 4;
+@@ -5662,6 +5675,7 @@ var stszBox = class extends FullBox {
+ 		if (this.version === 0) {
+ 			this.sample_size = stream.readUint32();
+ 			this.sample_count = stream.readUint32();
++			this.reserveSampleEntries(stream, this.sample_count, this.sample_size === 0 ? 4 * this.sample_count : 0);
+ 			for (let i = 0; i < this.sample_count; i++) if (this.sample_size === 0) this.sample_sizes.push(stream.readUint32());
+ 			else this.sample_sizes[i] = this.sample_size;
+ 		}
+@@ -5941,22 +5955,17 @@ var trunBox = class extends FullBox {
+ 	}
+ 	parse(stream) {
+ 		this.parseFullHeader(stream);
+-		let readBytes = 0;
+ 		this.sample_count = stream.readUint32();
+-		readBytes += 4;
+-		if (this.size - this.hdr_size > readBytes && this.flags & 1) {
+-			this.data_offset = stream.readInt32();
+-			readBytes += 4;
+-		} else this.data_offset = 0;
+-		if (this.size - this.hdr_size > readBytes && this.flags & 4) {
+-			this.first_sample_flags = stream.readUint32();
+-			readBytes += 4;
+-		} else this.first_sample_flags = 0;
++		const optionalBytes = 4 * (Number(!!(this.flags & 1)) + Number(!!(this.flags & 4)));
++		const sampleBytes = 4 * [256, 512, 1024, 2048].filter((flag) => this.flags & flag).length;
++		this.reserveSampleEntries(stream, this.sample_count, optionalBytes + this.sample_count * sampleBytes);
++		this.data_offset = this.flags & 1 ? stream.readInt32() : 0;
++		this.first_sample_flags = this.flags & 4 ? stream.readUint32() : 0;
+ 		this.sample_duration = [];
+ 		this.sample_size = [];
+ 		this.sample_flags = [];
+ 		this.sample_composition_time_offset = [];
+-		if (this.size - this.hdr_size > readBytes) for (let i = 0; i < this.sample_count; i++) {
++		if (sampleBytes) for (let i = 0; i < this.sample_count; i++) {
+ 			if (this.flags & 256) this.sample_duration[i] = stream.readUint32();
+ 			if (this.flags & 512) this.sample_size[i] = stream.readUint32();
+ 			if (this.flags & 1024) this.sample_flags[i] = stream.readUint32();
+@@ -6903,6 +6912,7 @@ var ISOFile = class ISOFile {
  		let offset_in_chunk;
  		let last_sample_in_chunk;
  		trak.samples = [];
@@ -10,7 +82,7 @@ index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..d6f1d00d0db4dc9fa3120b453294c835
  		trak.samples_duration = 0;
  		trak.samples_size = 0;
  		const stco = trak.mdia.minf.stbl.stco || trak.mdia.minf.stbl.co64;
-@@ -7127,6 +7128,7 @@ var ISOFile = class ISOFile {
+@@ -7127,6 +7137,7 @@ var ISOFile = class ISOFile {
  		if (!sample.data) {
  			sample.data = new Uint8Array(sample.size);
  			sample.alreadyRead = 0;
@@ -18,7 +90,7 @@ index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..d6f1d00d0db4dc9fa3120b453294c835
  			this.samplesDataSize += sample.size;
  			Log.debug("ISOFile", "Allocating sample #" + sampleNum + " on track #" + trak.tkhd.track_id + " of size " + sample.size + " (total: " + this.samplesDataSize + ")");
  		} else if (sample.alreadyRead === sample.size) return sample;
-@@ -7172,6 +7174,100 @@ var ISOFile = class ISOFile {
+@@ -7172,6 +7183,100 @@ var ISOFile = class ISOFile {
  		}
  	}
  	/**
@@ -119,7 +191,7 @@ index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..d6f1d00d0db4dc9fa3120b453294c835
  	* Release the memory used to store the data of the sample
  	*
  	* @bundle isofile-sample-processing.js
-@@ -7432,6 +7528,13 @@ var ISOFile = class ISOFile {
+@@ -7432,6 +7537,13 @@ var ISOFile = class ISOFile {
  				else this.nextParsePosition = this.stream.findEndContiguousBuf();
  				return false;
  			}
