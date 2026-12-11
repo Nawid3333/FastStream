@@ -22,12 +22,16 @@ const REFERER = 'https://video-site.test/watch/1';
 
 let siteServer;
 const seen = new Map();
+const seenCookies = new Map();
 
 describe('Header rules for a stream URL', function() {
   before(async function() {
     siteServer = http.createServer((req, res) => {
       const id = new URL(req.url, SITE).searchParams.get('id');
-      if (id) seen.set(id, req.headers.referer || null);
+      if (id) {
+        seen.set(id, req.headers.referer || null);
+        seenCookies.set(id, req.headers.cookie || null);
+      }
       res.writeHead(200, {
         'Content-Type': 'text/plain',
         'Access-Control-Allow-Origin': '*',
@@ -85,6 +89,29 @@ describe('Header rules for a stream URL', function() {
       expect(seen.get(id)).toBe(REFERER);
     });
   }
+
+  it('sends a copied Cookie only for the URL covered by its rule', async function() {
+    const cookie = 'session=example';
+    const page = await inExtensionPage((args, done) => {
+      chrome.runtime.sendMessage({
+        type: 'SET_HEADERS',
+        url: args.url + '#t=30',
+        commands: [{operation: 'set', header: 'cookie', value: args.cookie}],
+      }).then(async () => {
+        const options = {cache: 'no-store', credentials: 'omit'};
+        const matching = await fetch(args.url, options);
+        const other = await fetch(args.other, options);
+        done([matching.status, other.status]);
+      }).catch((e) => done({error: String(e)}));
+    }, {
+      url: SITE + '/stream/master.m3u8?sig=a*b&id=cookie',
+      other: SITE + '/stream/master.m3u8?sig=other&id=other-cookie',
+      cookie,
+    });
+    expect(page).toEqual([200, 200]);
+    expect(seenCookies.get('cookie')).toBe(cookie);
+    expect(seenCookies.get('other-cookie')).toBeNull();
+  });
 
   it('answers when Firefox refuses the header rule, so the load does not wait on it', async function() {
     // "Referer:" left empty in the source's header box: Firefox refuses a set with no value

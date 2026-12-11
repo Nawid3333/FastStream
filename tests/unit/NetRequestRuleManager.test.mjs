@@ -57,6 +57,22 @@ describe('RuleManager.addHeaderRule', () => {
     expect(added[0].action.requestHeaders).toEqual(commands);
   });
 
+  it('binds Cookie rules to the full request URL', async () => {
+    const manager = new RuleManager();
+    const url = 'https://video.example.com:8443/stream?token=a*b';
+    await manager.addHeaderRule(url + '#t=3', 7, [{operation: 'set', header: 'Cookie', value: 'session=test'}]);
+
+    const {regexFilter, isUrlFilterCaseSensitive} = added[0].condition;
+    expect(isUrlFilterCaseSensitive).toBe(true);
+    const matches = new RegExp(regexFilter);
+    expect(matches.test(url)).toBe(true);
+    expect(matches.test(url + '#t=3')).toBe(true);
+    expect(matches.test(url.replace('https:', 'http:'))).toBe(false);
+    expect(matches.test(url.replace('video.example', 'cdn.video.example'))).toBe(false);
+    expect(matches.test(url.replace(':8443', ''))).toBe(false);
+    expect(matches.test(url.replace('a*b', 'a-other-b'))).toBe(false);
+  });
+
   // The rule is for one tab, and a player's tab is the page's tab: without the initiator
   // condition, the page's own requests to that URL got the player's headers for 5 s. A
   // page that framed the player could then send its requests to another site with a

@@ -89,6 +89,20 @@ press opens (a real WebDriver press, held until the mode shows), and checks the 
   every spec that opens it fails. Not caught: a break only in Firefox's own turning of mouse
   moves into drag events, or only in the dragovers of a long pointer path.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:e9aa4aa484a8519cb29227b47956802b30016b87e9239bd0eeed35f3862b8816 -->
+
+## Public Suffix List
+
+`tools/sync-vendor.mjs` copies the published `tldts` ES module bundle and its MIT
+license. `VideoSource` enables the list's private suffixes to separate hosting
+tenants before either playback or a background probe constructs requests.
+`sourceHeaders.test.mjs` covers tenant boundaries and sharing within one tenant;
+`StreamLengths.test.mjs` checks both fetch headers and Cookie rule commands.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 ## Tools: reasons behind the code
 
 ### tools/sync-vendor.mjs

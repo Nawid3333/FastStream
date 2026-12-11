@@ -459,12 +459,12 @@ describe('StreamLengths', () => {
 
   it('sends the login headers only to the master\'s own site, as the player does', async () => {
     const {fetch, calls} = server({
-      'https://cdn.example/m.m3u8': {body: '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttps://other.test/v.m3u8\n'},
-      'https://other.test/v.m3u8': {body: '#EXTM3U\n#EXTINF:60,\na.ts\n#EXT-X-ENDLIST\n'},
+      'https://media-a.pages.dev/m.m3u8': {body: '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttps://media-b.pages.dev/v.m3u8\n'},
+      'https://media-b.pages.dev/v.m3u8': {body: '#EXTM3U\n#EXTINF:60,\na.ts\n#EXT-X-ENDLIST\n'},
     });
     const setHeaders = vi.fn(async () => {});
     const lengths = new StreamLengths({fetch, setHeaders});
-    expect(await lengths.probe({url: 'https://cdn.example/m.m3u8', mode: HLS, headers: {
+    expect(await lengths.probe({url: 'https://media-a.pages.dev/m.m3u8', mode: HLS, headers: {
       'Referer': 'https://site.example/',
       'Cookie': 'session=abc',
       'Authorization': 'Bearer t',
@@ -475,11 +475,11 @@ describe('StreamLengths', () => {
       {'x-token': 'x'},
     ]);
     expect(setHeaders.mock.calls).toEqual([
-      ['https://cdn.example/m.m3u8', [
+      ['https://media-a.pages.dev/m.m3u8', [
         {operation: 'set', header: 'referer', value: 'https://site.example/'},
         {operation: 'set', header: 'cookie', value: 'session=abc'},
       ]],
-      ['https://other.test/v.m3u8', [{operation: 'set', header: 'referer', value: 'https://site.example/'}]],
+      ['https://media-b.pages.dev/v.m3u8', [{operation: 'set', header: 'referer', value: 'https://site.example/'}]],
     ]);
   });
 

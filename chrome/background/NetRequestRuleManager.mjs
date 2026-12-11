@@ -13,6 +13,19 @@ function asRequested(url) {
 }
 
 /**
+ * Match a credentialed URL literally, including its scheme and port. A fragment
+ * can be present in the browser's match URL but is never sent to the server.
+ * @param {string} url
+ */
+function cookieRuleFilter(url) {
+  const requested = new URL(url);
+  if (requested.protocol !== 'https:' && requested.protocol !== 'http:') throw new Error('Invalid Cookie rule URL');
+  requested.hash = '';
+  const escaped = requested.href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return {regexFilter: '^' + escaped + '(#.*)?$', isUrlFilterCaseSensitive: true};
+}
+
+/**
  * What Firefox matches initiatorDomains against for the extension's own requests.
  * @return {string}
  */
@@ -134,7 +147,13 @@ export class RuleManager {
   async addHeaderRule(url, tabId, requestHeaderCommands, lifetimeMs) {
     await this.initialClear;
     // The same rule still held is kept longer instead of added again, once the browser has taken it.
-    const key = JSON.stringify([asRequested(url), tabId, requestHeaderCommands]);
+    const requested = asRequested(url);
+    const key = JSON.stringify([requested, tabId, requestHeaderCommands]);
+    const setsCookie = requestHeaderCommands.some(({header, operation}) => header.toLowerCase() === 'cookie' && operation !== 'remove');
+    const urlCondition = setsCookie ? cookieRuleFilter(requested) : {
+      // urlFilter has no escape character; a trailing | would anchor the end.
+      urlFilter: '||' + requested.replace(/^https?:\/\//, '').replace(/\|$/, '|*'),
+    };
     const same = this.rules.find((held) => held.key === key && !held.removeAttempts && held.expiresAt > Date.now());
     if (same && await same.ready && this.rules.includes(same) && same.expiresAt > Date.now()) {
       same.expiresAt = Math.max(same.expiresAt, Date.now() + RuleEntry.lifetime(lifetimeMs));
@@ -156,8 +175,7 @@ export class RuleManager {
         requestHeaders: requestHeaderCommands,
       },
       condition: {
-        // urlFilter has no escape character, so the URL goes unescaped; a trailing `|` would anchor the end.
-        urlFilter: '||' + asRequested(url).replace(/^https?:\/\//, '').replace(/\|$/, '|*'),
+        ...urlCondition,
         tabIds: [tabId],
         // Only the extension's own requests: the tab is the page's too.
         initiatorDomains: [extensionHost()],

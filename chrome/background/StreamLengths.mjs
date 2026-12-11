@@ -346,12 +346,13 @@ export class StreamLengths {
         delete headers[name];
       }
     }
-    const request = RequestUtils.splitSpecialHeaders(headers);
 
     if (source.mode === PlayerModes.ACCELERATED_HLS) {
       let url = source.url;
       for (let read = 0; read < MAX_PLAYLIST_READS; read++) {
-        const response = await this.get(url, RequestUtils.splitSpecialHeaders(sourceHeadersFor({url: source.url, headers}, url)), null);
+        // Resolve every variant's credentials against the source, before building fetch headers and rules.
+        const request = RequestUtils.splitSpecialHeaders(sourceHeadersFor({url: source.url, headers}, url));
+        const response = await this.get(url, request, null);
         if (!response) {
           return null;
         }
@@ -373,6 +374,7 @@ export class StreamLengths {
       return null;
     }
 
+    const request = RequestUtils.splitSpecialHeaders(headers);
     if (source.mode === PlayerModes.ACCELERATED_DASH) {
       const response = await this.get(source.url, request, null);
       if (!response) {

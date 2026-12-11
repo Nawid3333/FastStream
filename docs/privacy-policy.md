@@ -77,13 +77,22 @@ It never sends that information anywhere else. There is no intermediary
 server, no proxy operated by this project, and no third-party service
 receiving any part of it.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:4e83867192adbb6aeead026e695a308ec9f6daa16039685516548d13710023e7 -->
+
 - **The headers a page's request carried.** Some sites serve a video only
   to the request their own page makes, so the player repeats that request's
   headers, the page's cookies among them, on its own requests for the video.
-  The cookies and any `Authorization` header go only to the site that
-  request went to (its domain and subdomains, such as `www.example.com` and
-  `cdn.example.com`); a request to any other site gets the headers without
-  them.
+  Cookies and `Authorization` stay within the source's site. FastStream uses
+  the Public Suffix List, including its private entries, to separate unrelated
+  accounts on shared hosting domains. If the list does not identify a site,
+  login headers stay on the original hostname. An HTTPS source's login headers
+  never go to an HTTP URL.
+
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 - **The clock of a live DASH stream.** A live DASH stream's manifest may
   name time servers, and the DASH library asks them for the time. Its
   built-in fallback (`time.akamai.com`), which it asked when a manifest named
