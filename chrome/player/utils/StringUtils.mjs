@@ -142,7 +142,10 @@ export class StringUtils {
   static formatSize(bytes) {
     const gb = bytes >= 1e9;
     return new Intl.NumberFormat(undefined, {
-      style: 'unit', unit: gb ? 'gigabyte' : 'megabyte', unitDisplay: 'short', maximumFractionDigits: gb ? 1 : 0,
+      style: 'unit',
+      unit: gb ? 'gigabyte' : 'megabyte',
+      unitDisplay: 'short',
+      maximumFractionDigits: gb ? 1 : 0,
     }).format(gb ? bytes / 1e9 : bytes / 1e6);
   }
 

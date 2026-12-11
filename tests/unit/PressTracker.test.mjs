@@ -21,14 +21,11 @@ class Target {
     if (i !== -1) this.listeners.splice(i, 1);
   }
   fire(type, props = {}) {
-    const event = {type, target: this, stopped: false, prevented: false,
-      stopImmediatePropagation() {
-        this.stopped = true;
-      },
-      preventDefault() {
-        this.prevented = true;
-      },
-      ...props};
+    const event = {type, target: this, stopped: false, prevented: false, stopImmediatePropagation() {
+      this.stopped = true;
+    }, preventDefault() {
+      this.prevented = true;
+    }, ...props};
     for (const {fn} of this.listeners.filter((l) => l.type === type)) {
       fn(event);
       if (event.stopped) break;

@@ -13,7 +13,10 @@ function fakePort(name, sender) {
   const messageListeners = [];
   const disconnectListeners = [];
   const port = {
-    name, sender, posted: [], disconnected: false,
+    name,
+    sender,
+    posted: [],
+    disconnected: false,
     postMessage: vi.fn((msg) => port.posted.push(msg)),
     disconnect: vi.fn(() => {
       port.disconnected = true;

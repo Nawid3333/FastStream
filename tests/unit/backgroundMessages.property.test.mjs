@@ -33,8 +33,28 @@ const value = fc.oneof({depthSize: 'small'}, scalar, fc.array(scalar, {maxLength
     fc.dictionary(fc.constantFrom('url', 'src', 'time', 'media', 'cors', 'label', 'height', 'live'), scalar, {maxKeys: 4}),
     fc.array(fc.dictionary(fc.constantFrom('url', 'src', 'time', 'media', 'cors', 'label', 'height'), scalar, {maxKeys: 4}), {maxLength: 3}));
 // The fields the background reads from a content script's messages.
-const FIELDS = ['url', 'document', 'frameId', 'parentFrameId', 'src', 'video', 'resources', 'live', 'mode', 'headers',
-  'sources', 'time', 'force', 'direction', 'continuationOptions', 'playing', 'key', 'active', 'options', 'value'];
+const FIELDS = [
+  'url',
+  'document',
+  'frameId',
+  'parentFrameId',
+  'src',
+  'video',
+  'resources',
+  'live',
+  'mode',
+  'headers',
+  'sources',
+  'time',
+  'force',
+  'direction',
+  'continuationOptions',
+  'playing',
+  'key',
+  'active',
+  'options',
+  'value',
+];
 const payload = fc.dictionary(fc.constantFrom(...FIELDS), value, {maxKeys: 6});
 // Where a content script's message can come from: the tab's frames, a frame never heard of,
 // another tab, one the background never saw.

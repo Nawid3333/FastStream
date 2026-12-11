@@ -33,7 +33,10 @@ const unnamed = {language: '', label: ''};
  */
 function manager(tracks) {
   return Object.assign(Object.create(SubtitlesManager.prototype), {
-    tracks, activeTracks: [], lastActiveTracks: null, updateTrackList: vi.fn(),
+    tracks,
+    activeTracks: [],
+    lastActiveTracks: null,
+    updateTrackList: vi.fn(),
   });
 }
 
@@ -127,7 +130,8 @@ describe('the subtitle sync key', () => {
     subtitles = manager([english, german]);
     // As SubtitleSyncer.toggleTrack: the open track again closes the tool, another opens it.
     syncer = {
-      started: false, trackToSync: null,
+      started: false,
+      trackToSync: null,
       toggleTrack: vi.fn((track) => {
         const close = syncer.started && syncer.trackToSync === track;
         syncer.started = !close;

@@ -148,8 +148,11 @@ const PlayedVideoWaitMs = 1000;
 const FrameAnswerWaitMs = 3000;
 // A player's port to its page, joined to the page's frame (PageFetchRelay.mjs).
 chrome.runtime.onConnect.addListener((port) => {
-  relayPageFetch(port, {extensionId: chrome.runtime.id, extensionUrl: chrome.runtime.getURL(''),
-    connectTab: (tabId, info) => chrome.tabs.connect(tabId, info)});
+  relayPageFetch(port, {
+    extensionId: chrome.runtime.id,
+    extensionUrl: chrome.runtime.getURL(''),
+    connectTab: (tabId, info) => chrome.tabs.connect(tabId, info),
+  });
 });
 // content.js waits up to 10 s per track (HttpRequestTimeoutMs): a little longer.
 const CaptionsAnswerWaitMs = 12000;
@@ -807,7 +810,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     LastManualMpvAnswer = ensureOptions().then(() => openInMpv(sender.tab?.id, msg.url, null, headers,
         resolveMpvContentType(msg.contentType, sender.tab && sender.tab.url), sender.tab && sender.tab.url,
         sender.tab && sender.tab.title, {
-          startTime: msg.startTime, subtitles: msg.subtitles,
+          startTime: msg.startTime,
+          subtitles: msg.subtitles,
           // Given either way, so openInMpv sends the one the player plays.
           qualities: Array.isArray(msg.qualities) ? msg.qualities : null,
           whileAsked: pausePlayerWhileAsked(sender),
@@ -1583,8 +1587,10 @@ async function getPageFrame(frame) {
   return null;
 }
 
-const bufferStash = new BufferStash({dropSession: dropBufferSession,
-  disk: typeof navigator.storage?.getDirectory === 'function' ? keptBufferDisk() : null});
+const bufferStash = new BufferStash({
+  dropSession: dropBufferSession,
+  disk: typeof navigator.storage?.getDirectory === 'function' ? keptBufferDisk() : null,
+});
 // What players open as Firefox closed (or FastStream updated) left on the disk; a player's own start prunes too,
 // but only once a video opens. Their heartbeats are past STALE_MS by then, and every live player's is not.
 const SessionPruneAlarm = 'fsblob-prune';
@@ -1976,7 +1982,10 @@ function getSourceFromURL(frame, url) {
  */
 function addSource(frame, url, mode, headers, time = Date.now(), requestedUrl = null, typed = false) {
   frame.addSource({
-    url, mode, headers, time,
+    url,
+    mode,
+    headers,
+    time,
     ...(requestedUrl && requestedUrl !== url ? {requestedUrl} : {}),
     ...(typed ? {typed: true} : {}),
   });

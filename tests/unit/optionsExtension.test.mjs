@@ -14,7 +14,9 @@ import {loadPage} from './helpers/fakeDom.mjs';
 //   requires, before it sent the test.
 
 vi.mock('../../chrome/player/utils/SearchUtils.mjs', () => ({
-  initsearch: vi.fn(), resetSearch: vi.fn(), searchWithQuery: vi.fn(),
+  initsearch: vi.fn(),
+  resetSearch: vi.fn(),
+  searchWithQuery: vi.fn(),
 }));
 
 const HOUR = 1000 * 60 * 60;
@@ -76,7 +78,10 @@ async function openOptionsPage({stored = {}, latestVersion = null, mpvAnswer = {
     permissions: {contains: vi.fn(), request: vi.fn()},
   };
   const win = {
-    opener: null, location: {origin: 'moz-extension://test'}, addEventListener() {}, open: vi.fn(),
+    opener: null,
+    location: {origin: 'moz-extension://test'},
+    addEventListener() {},
+    open: vi.fn(),
     // i18n.mjs's, which the page has: a message is its key here.
     getI18nMessage: (key) => key,
   };
@@ -99,7 +104,13 @@ async function openOptionsPage({stored = {}, latestVersion = null, mpvAnswer = {
   await import('../../chrome/player/options/options.mjs');
   await settle();
   return {
-    doc, sent, local, chrome, win, askedGitHub, opened,
+    doc,
+    sent,
+    local,
+    chrome,
+    win,
+    askedGitHub,
+    opened,
     byId: (id) => doc.getElementById(id),
     updateWrites: () => localWrites.filter((items) => Object.hasOwn(items, 'updateData')),
     updateData: () => JSON.parse(local.updateData),

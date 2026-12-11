@@ -25,13 +25,37 @@ describe('webExtSpawn', () => {
   }
 
   it('gives Windows the same quoted command line as before', () => {
-    const args = ['run', '--source-dir', winDir, '--target', 'firefox-desktop', '--firefox-profile', winProfile,
-      '--profile-create-if-missing', '--keep-profile-changes', '--arg=-no-remote', '--arg=-new-instance'];
+    const args = [
+      'run',
+      '--source-dir',
+      winDir,
+      '--target',
+      'firefox-desktop',
+      '--firefox-profile',
+      winProfile,
+      '--profile-create-if-missing',
+      '--keep-profile-changes',
+      '--arg=-no-remote',
+      '--arg=-new-instance',
+    ];
     // what tools/launch-ff.mjs built before, which works on Windows
     const quote = (s) => s.includes(' ') ? `"${s}"` : s;
-    const before = ['pnpm', 'exec', 'web-ext', 'run', '--source-dir', quote(winDir), '--target', 'firefox-desktop',
-      '--firefox-profile', quote(winProfile), '--profile-create-if-missing', '--keep-profile-changes',
-      '--arg=-no-remote', '--arg=-new-instance'].join(' ');
+    const before = [
+      'pnpm',
+      'exec',
+      'web-ext',
+      'run',
+      '--source-dir',
+      quote(winDir),
+      '--target',
+      'firefox-desktop',
+      '--firefox-profile',
+      quote(winProfile),
+      '--profile-create-if-missing',
+      '--keep-profile-changes',
+      '--arg=-no-remote',
+      '--arg=-new-instance',
+    ].join(' ');
     expect(webExtSpawn(args, 'win32')).toEqual({command: before, args: [], shell: true});
   });
 

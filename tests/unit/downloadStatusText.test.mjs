@@ -120,8 +120,13 @@ describe('the download line', () => {
       await manager.reset();
       for (let i = 0; i < 10; i++) {
         // A download whose request never comes: it runs until it is stopped.
-        manager.queue.push({status: DownloadStatus.ENQUEUED, details: {}, priority: 0,
-          getRequest: () => new Promise(() => {}), onAbort() {}});
+        manager.queue.push({
+          status: DownloadStatus.ENQUEUED,
+          details: {},
+          priority: 0,
+          getRequest: () => new Promise(() => {}),
+          onAbort() {},
+        });
       }
       return manager;
     }

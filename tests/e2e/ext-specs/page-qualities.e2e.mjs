@@ -51,8 +51,23 @@ const files = {};
  */
 function makeQuality(name, args) {
   const file = path.join(workDir, name);
-  const {status, stderr} = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', path.join(FIXTURES, 'long-av.mp4'), '-t', '40',
-    ...args, '-c:a', 'copy', '-movflags', '+faststart', file], {encoding: 'utf8'});
+  const {status, stderr} = spawnSync('ffmpeg', [
+    '-y',
+    '-v',
+    'error',
+    '-i',
+    path.join(FIXTURES, 'long-av.mp4'),
+    '-t',
+    '40',
+    ...args,
+    '-c:a',
+    'copy',
+    '-movflags',
+    '+faststart',
+    file,
+  ], {
+    encoding: 'utf8',
+  });
   if (status !== 0) throw new Error(`could not write ${name} with ffmpeg: ${stderr}`);
   return file;
 }
@@ -143,8 +158,13 @@ describe('A page that offers its video in several qualities', function() {
         const size = fs.statSync(file).size;
         const range = byteRange(req.headers.range, size);
         if (range && range !== 'unsatisfiable') {
-          res.writeHead(206, {...CORS, 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes',
-            'Content-Range': `bytes ${range.start}-${range.end}/${size}`, 'Content-Length': range.end - range.start + 1});
+          res.writeHead(206, {
+            ...CORS,
+            'Content-Type': 'video/mp4',
+            'Accept-Ranges': 'bytes',
+            'Content-Range': `bytes ${range.start}-${range.end}/${size}`,
+            'Content-Length': range.end - range.start + 1,
+          });
           return sendFile(res, file, range);
         }
         res.writeHead(200, {...CORS, 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': size});

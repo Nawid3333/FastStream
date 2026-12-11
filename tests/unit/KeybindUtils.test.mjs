@@ -2,9 +2,32 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {DefaultKeybinds} from '../../chrome/player/options/defaults/DefaultKeybinds.mjs';
 import {DefaultOptions} from '../../chrome/player/options/defaults/DefaultOptions.mjs';
 import {
-  ADDED_IN_VERSION_2, ADDED_IN_VERSION_3, ADDED_IN_VERSION_6, DEFAULT_SEEK_STEP_SIZE, FIXED_SEEKS, KEYBINDS_VERSION,
-  MOVED_IN_VERSION_2, MOVED_IN_VERSION_3, MOVED_IN_VERSION_4, OLD_SEEK_STEP_SIZE, SEEK_PERCENTS, SPEED_PRESETS, actionsForKey, applySpeedPreset, conflictPartners, findKeybindConflicts, isTextEntryTarget,
-  SILENT_MAX_PLAYBACK_RATE, describePlaybackRate, formatPlaybackRate, keyDisplayName, keybindLabel, migrateKeybinds, seekPercentAction, seekPercentTarget, speedPresetAction,
+  ADDED_IN_VERSION_2,
+  ADDED_IN_VERSION_3,
+  ADDED_IN_VERSION_6,
+  DEFAULT_SEEK_STEP_SIZE,
+  FIXED_SEEKS,
+  KEYBINDS_VERSION,
+  MOVED_IN_VERSION_2,
+  MOVED_IN_VERSION_3,
+  MOVED_IN_VERSION_4,
+  OLD_SEEK_STEP_SIZE,
+  SEEK_PERCENTS,
+  SPEED_PRESETS,
+  actionsForKey,
+  applySpeedPreset,
+  conflictPartners,
+  findKeybindConflicts,
+  isTextEntryTarget,
+  SILENT_MAX_PLAYBACK_RATE,
+  describePlaybackRate,
+  formatPlaybackRate,
+  keyDisplayName,
+  keybindLabel,
+  migrateKeybinds,
+  seekPercentAction,
+  seekPercentTarget,
+  speedPresetAction,
 } from '../../chrome/player/options/KeybindUtils.mjs';
 import {Utils} from '../../chrome/player/utils/Utils.mjs';
 
@@ -415,8 +438,12 @@ describe('migrateKeybinds', () => {
   // to the migration: the real merge, so a change to it shows here too.
   const mergedOver = (saved) => Utils.mergeOptions(DefaultOptions, saved);
   const legacy = {
-    WindowedFullscreen: 'KeyW', NextChapter: 'KeyA', PreviousVideo: 'KeyB',
-    FlipVideo: 'KeyE', RotateVideo: 'KeyR', ToggleVisualFilters: 'KeyQ',
+    WindowedFullscreen: 'KeyW',
+    NextChapter: 'KeyA',
+    PreviousVideo: 'KeyB',
+    FlipVideo: 'KeyE',
+    RotateVideo: 'KeyR',
+    ToggleVisualFilters: 'KeyQ',
   };
 
   it('moves each plain-letter default of the old layout to the new one', () => {
@@ -531,9 +558,14 @@ describe('migrateKeybinds', () => {
     // and the 10 s seeks (an action that is gone now) on `,`/`.`.
     const v2Binds = () => {
       const keybinds = {
-        ...DefaultKeybinds, ...MOVED_IN_VERSION_4, UndoSeek: 'KeyZ', Screenshot: 'KeyX',
-        SeekForwardFrame: 'Shift+ArrowRight', SeekBackwardFrame: 'Shift+ArrowLeft',
-        SeekForwardLarge: 'Period', SeekBackwardLarge: 'Comma',
+        ...DefaultKeybinds,
+        ...MOVED_IN_VERSION_4,
+        UndoSeek: 'KeyZ',
+        Screenshot: 'KeyX',
+        SeekForwardFrame: 'Shift+ArrowRight',
+        SeekBackwardFrame: 'Shift+ArrowLeft',
+        SeekForwardLarge: 'Period',
+        SeekBackwardLarge: 'Comma',
       };
       for (const action of ADDED_IN_VERSION_3) delete keybinds[action];
       return keybinds;
@@ -673,8 +705,12 @@ describe('migrateKeybinds', () => {
     // A binding recorded on a numpad key with NumLock off was saved under its position
     // (Numpad4); the same press is named ArrowLeft now.
     it('keeps a binding on a numpad key, under the key\'s new name, modifiers too', () => {
-      const stored = {keybindsVersion: 4, keybinds: {...DefaultKeybinds, Mute: 'Numpad5', Screenshot: 'Control+NumpadEnter',
-        ZoomReset: 'NumpadDecimal'}};
+      const stored = {keybindsVersion: 4, keybinds: {
+        ...DefaultKeybinds,
+        Mute: 'Numpad5',
+        Screenshot: 'Control+NumpadEnter',
+        ZoomReset: 'NumpadDecimal',
+      }};
       const {keybinds} = migrateKeybinds(mergedOver(stored), stored);
       expect(keybinds.Mute).toBe('Clear');
       expect(keybinds.Screenshot).toBe('Control+Enter');

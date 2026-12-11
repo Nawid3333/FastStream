@@ -165,8 +165,11 @@ describe('Players in several tabs', function() {
       // Until the one in front has asked for its last segment.
       const total = segmentsOf(SECONDS.front);
       const frontAsked = () => new Set(asked.filter((entry) => entry.who === 'front').map((entry) => entry.place));
-      await browser.waitUntil(async () => frontAsked().size >= total, {timeout: 90000, interval: 250,
-        timeoutMsg: `the video in front never asked for all its segments (${frontAsked().size} of ${total})`});
+      await browser.waitUntil(async () => frontAsked().size >= total, {
+        timeout: 90000,
+        interval: 250,
+        timeoutMsg: `the video in front never asked for all its segments (${frontAsked().size} of ${total})`,
+      });
       const frontFirst = Math.min(...asked.filter((entry) => entry.who === 'front').map((entry) => entry.at));
       const frontLast = Math.max(...asked.filter((entry) => entry.who === 'front').map((entry) => entry.at));
       const backBefore = asked.filter((entry) => entry.who === 'back' && entry.at < frontFirst).length;
@@ -184,12 +187,17 @@ describe('Players in several tabs', function() {
       expect(ahead.map((entry) => entry.place)).toEqual([]);
 
       // Then the background tab's turn: it gets the rest, with nobody watching it.
-      await browser.waitUntil(async () => sentOf('back').size >= segmentsOf(SECONDS.back), {timeout: 90000, interval: 500,
-        timeoutMsg: `the background tab never got its video (${sentOf('back').size} of ${segmentsOf(SECONDS.back)} segments)`});
+      await browser.waitUntil(async () => sentOf('back').size >= segmentsOf(SECONDS.back), {
+        timeout: 90000,
+        interval: 500,
+        timeoutMsg: `the background tab never got its video (${sentOf('back').size} of ${segmentsOf(SECONDS.back)} segments)`,
+      });
       expect(sentOf('front').size).toBe(total);
       // And the one in front still plays.
-      const state = await browser.execute(() => ({failed: !!window.fastStream.interfaceController?.failed,
-        time: document.querySelector('video').currentTime}));
+      const state = await browser.execute(() => ({
+        failed: !!window.fastStream.interfaceController?.failed,
+        time: document.querySelector('video').currentTime,
+      }));
       expect(state.failed).toBe(false);
       expect(state.time).toBeGreaterThan(1);
     } finally {

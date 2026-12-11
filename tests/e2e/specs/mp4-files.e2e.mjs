@@ -125,9 +125,15 @@ async function videoState() {
     if (!video) return {};
     if (video.paused) video.play().catch(() => {});
     const buffered = Array.from({length: video.buffered.length}, (_, i) => [video.buffered.start(i), video.buffered.end(i)]);
-    return {currentTime: video.currentTime, readyState: video.readyState, duration: window.fastStream.duration,
-      elementDuration: video.duration, buffered,
-      error: video.error?.message || null, failed: !!window.fastStream.interfaceController?.failed};
+    return {
+      currentTime: video.currentTime,
+      readyState: video.readyState,
+      duration: window.fastStream.duration,
+      elementDuration: video.duration,
+      buffered,
+      error: video.error?.message || null,
+      failed: !!window.fastStream.interfaceController?.failed,
+    };
   });
 }
 
@@ -195,12 +201,52 @@ describe('MP4 files of other shapes', function() {
     ensureFile('long-6.0.mp4', ['-i', LONG_FIXTURE, '-c:v', 'copy', '-af', 'aformat=channel_layouts=6.0', '-c:a', 'aac']);
     ensureFilmLayout('long-6.0-film.mp4', 'long-6.0.mp4');
     // Two audio tracks in two languages: the film's sound, and a tone.
-    ensureFile('two-audio.mp4', ['-i', LONG_FIXTURE, '-f', 'lavfi', '-i', 'sine=frequency=880:duration=160',
-      '-map', '0:v', '-map', '0:a', '-map', '1:a', '-c:v', 'copy', '-c:a:0', 'copy', '-c:a:1', 'aac', '-shortest',
-      '-metadata:s:a:0', 'language=eng', '-metadata:s:a:1', 'language=jpn']);
+    ensureFile('two-audio.mp4', [
+      '-i',
+      LONG_FIXTURE,
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=880:duration=160',
+      '-map',
+      '0:v',
+      '-map',
+      '0:a',
+      '-map',
+      '1:a',
+      '-c:v',
+      'copy',
+      '-c:a:0',
+      'copy',
+      '-c:a:1',
+      'aac',
+      '-shortest',
+      '-metadata:s:a:0',
+      'language=eng',
+      '-metadata:s:a:1',
+      'language=jpn',
+    ]);
     // Dolby AC-3 first, which Firefox does not decode, then the same sound in AAC.
-    ensureFile('ac3-first.mp4', ['-i', LONG_FIXTURE, '-map', '0:v', '-map', '0:a', '-map', '0:a', '-c:v', 'copy',
-      '-c:a:0', 'ac3', '-c:a:1', 'copy', '-metadata:s:a:0', 'language=eng', '-metadata:s:a:1', 'language=eng']);
+    ensureFile('ac3-first.mp4', [
+      '-i',
+      LONG_FIXTURE,
+      '-map',
+      '0:v',
+      '-map',
+      '0:a',
+      '-map',
+      '0:a',
+      '-c:v',
+      'copy',
+      '-c:a:0',
+      'ac3',
+      '-c:a:1',
+      'copy',
+      '-metadata:s:a:0',
+      'language=eng',
+      '-metadata:s:a:1',
+      'language=eng',
+    ]);
     // Dolby AC-3 as its only sound, as a film with only Dolby Digital Plus had.
     ensureFile('ac3-only.mp4', ['-i', LONG_FIXTURE, '-map', '0:v', '-map', '0:a', '-c:v', 'copy', '-c:a', 'ac3']);
 
@@ -299,8 +345,11 @@ describe('MP4 files of other shapes', function() {
       const client = window.fastStream;
       const frags = client.getFragments(client.player.getCurrentVideoLevelID()) || [];
       const timed = frags.filter((frag) => frag && frag.start !== undefined);
-      return {count: frags.length, timed: timed.length,
-        backwards: timed.filter((frag) => !(frag.end >= frag.start)).map((frag) => [frag.sn, frag.start, frag.end])};
+      return {
+        count: frags.length,
+        timed: timed.length,
+        backwards: timed.filter((frag) => !(frag.end >= frag.start)).map((frag) => [frag.sn, frag.start, frag.end]),
+      };
     });
     console.log('      ranges:', JSON.stringify(times));
     expect(times.timed).toBeGreaterThan(30);
@@ -342,9 +391,11 @@ describe('MP4 files of other shapes', function() {
     const state = await playFor(`${globalThis.__E2E_FIXTURES_ORIGIN__}/fixtures/mp4-shapes/ac3-first.mp4`);
     const audio = await browser.execute(() => {
       const player = window.fastStream.player;
-      return {codec: player.metaData.audioTracks[player.currentAudioTrack].codec,
+      return {
+        codec: player.metaData.audioTracks[player.currentAudioTrack].codec,
         ac3: MediaSource.isTypeSupported('audio/mp4; codecs="ac-3"'),
-        levels: Array.from(window.fastStream.getAudioLevels().keys())};
+        levels: Array.from(window.fastStream.getAudioLevels().keys()),
+      };
     });
     console.log('      audio:', JSON.stringify(audio));
     expect(state.currentTime).toBeGreaterThan(1);
@@ -368,7 +419,10 @@ describe('MP4 files of other shapes', function() {
     const error = await browser.execute(async (url) => {
       try {
         const [{soundConversionFailed}, {VideoSource}, {URLUtils}] = await Promise.all([
-          import('/player/players/DolbySound.mjs'), import('/player/VideoSource.mjs'), import('/player/utils/URLUtils.mjs')]);
+          import('/player/players/DolbySound.mjs'),
+          import('/player/VideoSource.mjs'),
+          import('/player/utils/URLUtils.mjs'),
+        ]);
         soundConversionFailed();
         window.fastStream.addSource(new VideoSource(url, {}, URLUtils.getModeFromURL(url)), true);
         return null;
@@ -410,10 +464,13 @@ describe('MP4 files of other shapes', function() {
       const player = window.fastStream.player;
       const buffered = player.audioSourceBuffer.buffered;
       const time = player.currentTime;
-      return {id: window.fastStream.getCurrentAudioLevelID(), trackId: player.metaData.audioTracks[player.currentAudioTrack].id,
+      return {
+        id: window.fastStream.getCurrentAudioLevelID(),
+        trackId: player.metaData.audioTracks[player.currentAudioTrack].id,
         segmented: player.mp4box.fragmentedTracks.map((track) => track.id),
         audioAtPlayhead: Array.from({length: buffered.length}, (_, i) => [buffered.start(i), buffered.end(i)])
-            .some(([s, e]) => s <= time && time < e)};
+            .some(([s, e]) => s <= time && time < e),
+      };
     });
     console.log('      audio:', JSON.stringify(audio));
     expect(audio.id).toBe(other);

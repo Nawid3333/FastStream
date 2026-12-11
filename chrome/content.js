@@ -1316,8 +1316,15 @@
 
   // No size, no overflow, no flex share: a flex item's size is its share (`flex: 1 1 0%`).
   /** @type {Object<string, string>} */
-  const SoftHidden = {'width': '0px', 'height': '0px', 'overflow': 'hidden', 'margin': '0px', 'contain': 'paint',
-    'flex-grow': '0', 'flex-basis': '0px'};
+  const SoftHidden = {
+    'width': '0px',
+    'height': '0px',
+    'overflow': 'hidden',
+    'margin': '0px',
+    'contain': 'paint',
+    'flex-grow': '0',
+    'flex-basis': '0px',
+  };
 
   /**
    * The page's own inline values of those, with their priority, until the element is given back.
@@ -1724,11 +1731,19 @@
       // Read as Windows-1252, a Russian, Polish or Greek file showed wrong letters.
       const language = String(globalThis.navigator?.language || '').toLowerCase();
       const legacy = /** @type {Array<[RegExp, string]>} */ ([
-        [/^(ru|uk|be|bg|sr|mk)\b/, 'windows-1251'], [/^(pl|cs|sk|sl|hu|hr|ro|bs)\b/, 'windows-1250'],
-        [/^el\b/, 'windows-1253'], [/^(tr|az)\b/, 'windows-1254'], [/^he\b/, 'windows-1255'],
-        [/^(ar|fa|ur)\b/, 'windows-1256'], [/^(lt|lv|et)\b/, 'windows-1257'], [/^vi\b/, 'windows-1258'],
-        [/^th\b/, 'windows-874'], [/^ja\b/, 'shift_jis'], [/^ko\b/, 'euc-kr'],
-        [/^zh-(tw|hk|mo|hant)/, 'big5'], [/^zh\b/, 'gb18030'],
+        [/^(ru|uk|be|bg|sr|mk)\b/, 'windows-1251'],
+        [/^(pl|cs|sk|sl|hu|hr|ro|bs)\b/, 'windows-1250'],
+        [/^el\b/, 'windows-1253'],
+        [/^(tr|az)\b/, 'windows-1254'],
+        [/^he\b/, 'windows-1255'],
+        [/^(ar|fa|ur)\b/, 'windows-1256'],
+        [/^(lt|lv|et)\b/, 'windows-1257'],
+        [/^vi\b/, 'windows-1258'],
+        [/^th\b/, 'windows-874'],
+        [/^ja\b/, 'shift_jis'],
+        [/^ko\b/, 'euc-kr'],
+        [/^zh-(tw|hk|mo|hant)/, 'big5'],
+        [/^zh\b/, 'gb18030'],
       ]).find(([pattern]) => pattern.test(language));
       return new TextDecoder(legacy ? legacy[1] : 'windows-1252').decode(bytes);
     }
@@ -2144,14 +2159,27 @@
 
   // The big play buttons of common web players, over their picture before it plays.
   const PlayerPlayButtons = [
-    '.vjs-big-play-button', '.plyr__control--overlaid', '.jw-display-icon-container',
-    '.fp-play', '.fp-ui', '.mejs__overlay-play', '.mejs-overlay-play', '.player-poster',
-    '.art-state', '.dplayer-mobile-play', '.shaka-play-button',
+    '.vjs-big-play-button',
+    '.plyr__control--overlaid',
+    '.jw-display-icon-container',
+    '.fp-play',
+    '.fp-ui',
+    '.mejs__overlay-play',
+    '.mejs-overlay-play',
+    '.player-poster',
+    '.art-state',
+    '.dplayer-mobile-play',
+    '.shaka-play-button',
   ].join(', ');
   // Any other button that says it plays: taken only where it lies over the video.
   const GenericPlayButtons = [
-    'button[aria-label*="play" i]', '[role="button"][aria-label*="play" i]', 'button[title*="play" i]',
-    'button[class*="play" i]', '[class*="big-play" i]', '[class*="play-button" i]', '[class*="playbutton" i]',
+    'button[aria-label*="play" i]',
+    '[role="button"][aria-label*="play" i]',
+    'button[title*="play" i]',
+    'button[class*="play" i]',
+    '[class*="big-play" i]',
+    '[class*="play-button" i]',
+    '[class*="playbutton" i]',
   ].join(', ');
 
   // "play" words that are no play button: "Display", "Autoplay", "Replay", "Playlist", "player-...".

@@ -69,10 +69,17 @@ async function until(read, check, what) {
 
 const seekBar = () => browser.execute(() => {
   const bar = document.querySelector('.mainplayer .fluid_controls_progress_container');
-  return {role: bar.getAttribute('role'), label: bar.getAttribute('aria-label'), min: bar.getAttribute('aria-valuemin'),
-    max: bar.getAttribute('aria-valuemax'), now: bar.getAttribute('aria-valuenow'), text: bar.getAttribute('aria-valuetext'),
+  return {
+    role: bar.getAttribute('role'),
+    label: bar.getAttribute('aria-label'),
+    min: bar.getAttribute('aria-valuemin'),
+    max: bar.getAttribute('aria-valuemax'),
+    now: bar.getAttribute('aria-valuenow'),
+    text: bar.getAttribute('aria-valuetext'),
     shown: document.querySelector('.mainplayer .fluid_control_duration').textContent,
-    time: window.fastStream.currentTime, duration: window.fastStream.duration};
+    time: window.fastStream.currentTime,
+    duration: window.fastStream.duration,
+  };
 });
 
 const rateMenu = () => browser.execute(() => ({
@@ -197,9 +204,13 @@ describe('the player\'s controls, for the keyboard and a screen reader', functio
     await openFilm();
     const state = () => browser.execute(() => {
       const ui = window.fastStream.interfaceController;
-      return {rate: document.querySelector('.mainplayer .fluid_button_playback_rate').getAttribute('aria-expanded'),
-        loop: ui.loopControls.isOpen(), search: ui.subtitlesManager.openSubtitlesSearch.isOpen(),
-        typed: ui.subtitlesManager.openSubtitlesSearch.subui.search.value, focus: document.activeElement?.tagName};
+      return {
+        rate: document.querySelector('.mainplayer .fluid_button_playback_rate').getAttribute('aria-expanded'),
+        loop: ui.loopControls.isOpen(),
+        search: ui.subtitlesManager.openSubtitlesSearch.isOpen(),
+        typed: ui.subtitlesManager.openSubtitlesSearch.subui.search.value,
+        focus: document.activeElement?.tagName,
+      };
     });
 
     // A menu opened by a click, the focus then on <body>, as the pointer leaving the control

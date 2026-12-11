@@ -72,8 +72,12 @@ const FAMILY_BY_FOURCC = new Map([
 
 /** @type {Set<string>} */
 const VIDEO_FAMILIES = new Set([
-  CodecFamilies.AV1, CodecFamilies.VP9, CodecFamilies.HEVC, CodecFamilies.DOLBY_VISION,
-  CodecFamilies.AVC, CodecFamilies.VP8,
+  CodecFamilies.AV1,
+  CodecFamilies.VP9,
+  CodecFamilies.HEVC,
+  CodecFamilies.DOLBY_VISION,
+  CodecFamilies.AVC,
+  CodecFamilies.VP8,
 ]);
 
 // Picture per bit, best first; consulted only between versions all decoded in hardware.

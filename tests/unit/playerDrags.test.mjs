@@ -19,9 +19,17 @@ vi.stubGlobal('window', {AudioContext: class {}, getComputedStyle: () => ({botto
 
 const el = () => doc.body.appendChild(doc.createElement('div'));
 const dom = {
-  playerContainer: el(), volumeContainer: el(), volumeControlBar: el(), currentVolume: el(),
-  muteBtn: el(), currentVolumeText: el(), volumeBanner: el(), volumeBlock: el(), volumeUnity: el(),
-  subtitlesContainer: el(), playbackRateBanner: el(),
+  playerContainer: el(),
+  volumeContainer: el(),
+  volumeControlBar: el(),
+  currentVolume: el(),
+  muteBtn: el(),
+  currentVolumeText: el(),
+  volumeBanner: el(),
+  volumeBlock: el(),
+  volumeUnity: el(),
+  subtitlesContainer: el(),
+  playbackRateBanner: el(),
 };
 globalThis.__playerDragsDom = dom;
 
@@ -156,8 +164,11 @@ describe('a subtitle track while none of its cues shows', () => {
     const emptyCue = doc.createElement('span');
     const cue = {startTime: 0, endTime: 1, dom: emptyCue};
     const manager = {
-      subtitleTrackDisplayElements: [container], activeTracks: [{cues: [cue]}], isTestSubtitleActive: false,
-      client: {state: {currentTime: 0.5}}, checkTrackBounds() {},
+      subtitleTrackDisplayElements: [container],
+      activeTracks: [{cues: [cue]}],
+      isTestSubtitleActive: false,
+      client: {state: {currentTime: 0.5}},
+      checkTrackBounds() {},
       settingsManager: {getSettings: () => ({bottomMargin: '40px'})},
     };
     SubtitlesManager.prototype.renderSubtitles.call(manager);

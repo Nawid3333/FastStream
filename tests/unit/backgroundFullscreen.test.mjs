@@ -85,8 +85,14 @@ describe('a fullscreen carried over to the next episode', () => {
     await playerInPage();
     await carry(true);
     // The player went on to the next episode, fullscreen (FastStreamClient.nextVideo).
-    await bg.message({type: 'REQUEST_PLAYLIST_NAVIGATION', direction: 'next',
-      continuationOptions: {fullscreenState: 'fullscreen', autoPlay: true}}, {tabId: 1, frameId: 5});
+    await bg.message({
+      type: 'REQUEST_PLAYLIST_NAVIGATION',
+      direction: 'next',
+      continuationOptions: {fullscreenState: 'fullscreen', autoPlay: true},
+    }, {
+      tabId: 1,
+      frameId: 5,
+    });
     await bg.navigated(1, EP2);
     expect(states()).toEqual(['fullscreen']);
 
@@ -101,8 +107,14 @@ describe('a fullscreen carried over to the next episode', () => {
     // stayed fullscreen with Escape doing nothing.
     await playerInPage();
     await carry(true);
-    await bg.message({type: 'REQUEST_PLAYLIST_NAVIGATION', direction: 'next',
-      continuationOptions: {fullscreenState: 'fullscreen', autoPlay: true}}, {tabId: 1, frameId: 5});
+    await bg.message({
+      type: 'REQUEST_PLAYLIST_NAVIGATION',
+      direction: 'next',
+      continuationOptions: {fullscreenState: 'fullscreen', autoPlay: true},
+    }, {
+      tabId: 1,
+      frameId: 5,
+    });
     await bg.navigated(1, EP2);
     bg.sentToTabs.length = 0;
     await bg.frameAdded(1, 0, EP2, 'page-2');
@@ -121,8 +133,14 @@ describe('a fullscreen carried over to the next episode', () => {
     // by itself and skipped its remembered place: the instructions stayed on the tab until some
     // player took them.
     const sourcesTo = async (frameId, opener) => {
-      await bg.message({type: 'PLAYER_LOADED', url: `moz-extension://bg-test/player/index.html?opener=${opener}`,
-        parentFrameId: 0}, {tabId: 1, frameId});
+      await bg.message({
+        type: 'PLAYER_LOADED',
+        url: `moz-extension://bg-test/player/index.html?opener=${opener}`,
+        parentFrameId: 0,
+      }, {
+        tabId: 1,
+        frameId,
+      });
       bg.sentToTabs.length = 0;
       await bg.message({type: 'REQUEST_SOURCES'}, {tabId: 1, frameId});
       await bg.wait(1500);
@@ -159,8 +177,11 @@ describe('a fullscreen carried over to the next episode', () => {
   it('ends the next episode\'s instructions no player took within 2 minutes, and gives the fullscreen back', async () => {
     // A site that changes its video without a page load keeps one document: the instructions end,
     // not wait for a later video.
-    const fullscreenNext = {type: 'REQUEST_PLAYLIST_NAVIGATION', direction: 'next',
-      continuationOptions: {fullscreenState: 'fullscreen', autoPlay: true}};
+    const fullscreenNext = {
+      type: 'REQUEST_PLAYLIST_NAVIGATION',
+      direction: 'next',
+      continuationOptions: {fullscreenState: 'fullscreen', autoPlay: true},
+    };
     await playerInPage();
     await carry(true);
     await bg.message(fullscreenNext, {tabId: 1, frameId: 5});
@@ -172,8 +193,14 @@ describe('a fullscreen carried over to the next episode', () => {
     expect(states()).toEqual(['fullscreen', 'maximized']);
     // The user's own pick in the same page, later: a player with no instructions.
     await bg.navigated(1, EP2 + '#film-9');
-    await bg.message({type: 'PLAYER_LOADED', url: 'moz-extension://bg-test/player/index.html?opener=page-2',
-      parentFrameId: 0}, {tabId: 1, frameId: 7});
+    await bg.message({
+      type: 'PLAYER_LOADED',
+      url: 'moz-extension://bg-test/player/index.html?opener=page-2',
+      parentFrameId: 0,
+    }, {
+      tabId: 1,
+      frameId: 7,
+    });
     bg.sentToTabs.length = 0;
     await bg.message({type: 'REQUEST_SOURCES'}, {tabId: 1, frameId: 7});
     await bg.wait(1500);
@@ -183,8 +210,11 @@ describe('a fullscreen carried over to the next episode', () => {
   it('keeps the next episode\'s instructions and its fullscreen when that page changes its own address', async () => {
     // A next page that sets its own address with history.replaceState before its player asked names
     // no new document.
-    const fullscreenNext = {type: 'REQUEST_PLAYLIST_NAVIGATION', direction: 'next',
-      continuationOptions: {fullscreenState: 'fullscreen', autoPlay: true}};
+    const fullscreenNext = {
+      type: 'REQUEST_PLAYLIST_NAVIGATION',
+      direction: 'next',
+      continuationOptions: {fullscreenState: 'fullscreen', autoPlay: true},
+    };
     for (const namedFirst of [false, true]) {
       await playerInPage();
       await carry(true);
@@ -196,8 +226,14 @@ describe('a fullscreen carried over to the next episode', () => {
       await bg.navigated(1, EP2 + '?server=1');
       await bg.wait(50);
       expect(states()).toEqual(['fullscreen']);
-      await bg.message({type: 'PLAYER_LOADED', url: 'moz-extension://bg-test/player/index.html?opener=page-2',
-        parentFrameId: 0}, {tabId: 1, frameId: 7});
+      await bg.message({
+        type: 'PLAYER_LOADED',
+        url: 'moz-extension://bg-test/player/index.html?opener=page-2',
+        parentFrameId: 0,
+      }, {
+        tabId: 1,
+        frameId: 7,
+      });
       bg.sentToTabs.length = 0;
       await bg.message({type: 'REQUEST_SOURCES'}, {tabId: 1, frameId: 7});
       await bg.wait(1500);
@@ -212,11 +248,20 @@ describe('a fullscreen carried over to the next episode', () => {
   });
 
   it('drops the next episode\'s instructions on a page after it, and gives the fullscreen back there', async () => {
-    const fullscreenNext = {type: 'REQUEST_PLAYLIST_NAVIGATION', direction: 'next',
-      continuationOptions: {fullscreenState: 'fullscreen', autoPlay: true}};
+    const fullscreenNext = {
+      type: 'REQUEST_PLAYLIST_NAVIGATION',
+      direction: 'next',
+      continuationOptions: {fullscreenState: 'fullscreen', autoPlay: true},
+    };
     const sourcesTo = async (frameId, opener) => {
-      await bg.message({type: 'PLAYER_LOADED', url: `moz-extension://bg-test/player/index.html?opener=${opener}`,
-        parentFrameId: 0}, {tabId: 1, frameId});
+      await bg.message({
+        type: 'PLAYER_LOADED',
+        url: `moz-extension://bg-test/player/index.html?opener=${opener}`,
+        parentFrameId: 0,
+      }, {
+        tabId: 1,
+        frameId,
+      });
       bg.sentToTabs.length = 0;
       await bg.message({type: 'REQUEST_SOURCES'}, {tabId: 1, frameId});
       await bg.wait(1500);
@@ -264,8 +309,11 @@ describe('a fullscreen carried over to the next episode', () => {
     // went on to a PDF (no content script): nothing named itself there, and the window
     // stayed fullscreen. The page's leave (FRAME_REMOVED) and the new address come in either
     // order.
-    const fullscreenNext = {type: 'REQUEST_PLAYLIST_NAVIGATION', direction: 'next',
-      continuationOptions: {fullscreenState: 'fullscreen', autoPlay: true}};
+    const fullscreenNext = {
+      type: 'REQUEST_PLAYLIST_NAVIGATION',
+      direction: 'next',
+      continuationOptions: {fullscreenState: 'fullscreen', autoPlay: true},
+    };
     const PDF = 'https://site.test/files/guide.pdf';
     for (const leaveFirst of [true, false]) {
       await playerInPage();
@@ -285,8 +333,14 @@ describe('a fullscreen carried over to the next episode', () => {
       // And a video opened there later takes none of the episode's instructions.
       await bg.navigated(1, 'https://site.test/watch/9');
       await bg.frameAdded(1, 0, 'https://site.test/watch/9', 'page-9');
-      await bg.message({type: 'PLAYER_LOADED', url: 'moz-extension://bg-test/player/index.html?opener=page-9',
-        parentFrameId: 0}, {tabId: 1, frameId: 8});
+      await bg.message({
+        type: 'PLAYER_LOADED',
+        url: 'moz-extension://bg-test/player/index.html?opener=page-9',
+        parentFrameId: 0,
+      }, {
+        tabId: 1,
+        frameId: 8,
+      });
       bg.sentToTabs.length = 0;
       await bg.message({type: 'REQUEST_SOURCES'}, {tabId: 1, frameId: 8});
       await bg.wait(1500);
@@ -313,13 +367,25 @@ describe('a fullscreen carried over to the next episode', () => {
     // F11 or "Exit Full Screen" ends the carried fullscreen for the next episode too.
     await playerInPage();
     await carry(true);
-    await bg.message({type: 'REQUEST_PLAYLIST_NAVIGATION', direction: 'next',
-      continuationOptions: {fullscreenState: 'fullscreen', autoPlay: true}}, {tabId: 1, frameId: 5});
+    await bg.message({
+      type: 'REQUEST_PLAYLIST_NAVIGATION',
+      direction: 'next',
+      continuationOptions: {fullscreenState: 'fullscreen', autoPlay: true},
+    }, {
+      tabId: 1,
+      frameId: 5,
+    });
     bg.windowState = 'maximized';
     await bg.navigated(1, EP2);
     await bg.frameAdded(1, 0, EP2, 'page-2');
-    await bg.message({type: 'PLAYER_LOADED', url: 'moz-extension://bg-test/player/index.html?opener=page-2',
-      parentFrameId: 0}, {tabId: 1, frameId: 7});
+    await bg.message({
+      type: 'PLAYER_LOADED',
+      url: 'moz-extension://bg-test/player/index.html?opener=page-2',
+      parentFrameId: 0,
+    }, {
+      tabId: 1,
+      frameId: 7,
+    });
     expect(await bg.message({type: 'REQUEST_WINDOW_FULLSCREEN', force: true}, {tabId: 1, frameId: 7})).toBe('exit');
     expect(states()).toEqual(['fullscreen']);
     expect(pageTold().at(-1)).toBe(false);

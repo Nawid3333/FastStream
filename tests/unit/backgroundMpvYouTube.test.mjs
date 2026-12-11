@@ -24,8 +24,15 @@ afterEach(() => {
  * @return {Promise<void>}
  */
 async function play(page, time = 0) {
-  await bg.message({type: 'MPV_USER_PLAY', src: 'blob:https://www.youtube.com/1',
-    video: {src: '', duration: 212, playing: 'blob:https://www.youtube.com/1', time}, page}, {tabId: 1, frameId: 0});
+  await bg.message({
+    type: 'MPV_USER_PLAY',
+    src: 'blob:https://www.youtube.com/1',
+    video: {src: '', duration: 212, playing: 'blob:https://www.youtube.com/1', time},
+    page,
+  }, {
+    tabId: 1,
+    frameId: 0,
+  });
 }
 
 /** @return {Array<Object>} The streams the mpv host got (play messages, read back). */
@@ -35,8 +42,10 @@ function opened() {
 
 describe('a YouTube video in a tab in MPV', () => {
   it('goes as its watch address, from where it is, and the page pauses', async () => {
-    bg = await loadBackground({options: {mpvMode: true},
-      tabs: [{id: 1, url: `${VIDEO}&list=PL0123456789&t=42s`, title: 'A video - YouTube'}]});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: `${VIDEO}&list=PL0123456789&t=42s`, title: 'A video - YouTube'}],
+    });
     await bg.command('toggle_mpv', 1);
     await play(`${VIDEO}&list=PL0123456789&t=42s`, 95);
     expect(opened()).toEqual([expect.objectContaining({url: VIDEO, pageUrl: VIDEO, title: 'A video - YouTube', start: 95})]);
@@ -60,8 +69,10 @@ describe('a YouTube video in a tab in MPV', () => {
   });
 
   it('takes the MPV Allowlist\'s tag, @native included', async () => {
-    bg = await loadBackground({options: {mpvMode: true, mpvAllowlist: ['site.test', 'youtube.com @native']},
-      tabs: [{id: 1, url: VIDEO}]});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAllowlist: ['site.test', 'youtube.com @native']},
+      tabs: [{id: 1, url: VIDEO}],
+    });
     await bg.command('toggle_mpv', 1);
     await play(VIDEO);
     expect(opened()).toEqual([expect.objectContaining({url: VIDEO, contentType: 'native'})]);
@@ -102,8 +113,10 @@ describe('a YouTube video in a tab in MPV', () => {
 
 describe('MPV switched on over a YouTube video page', () => {
   it('asks the page for its video, autoplayed or paused; elsewhere only for one the user started', async () => {
-    bg = await loadBackground({options: {mpvMode: true},
-      tabs: [{id: 1, url: VIDEO}, {id: 2, url: 'https://site.test/watch/1'}]});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: VIDEO}, {id: 2, url: 'https://site.test/watch/1'}],
+    });
     await bg.command('toggle_mpv', 1);
     await bg.command('toggle_mpv', 2);
     expect(bg.sent('MPV_REPORT_PLAYING').map((m) => [m.tabId, m.message.any])).toEqual([[1, true], [2, false]]);
@@ -138,16 +151,20 @@ describe('Open link in MPV on a YouTube link', () => {
   });
 
   it('ties mpv to no tab: the page it was in has no next episode of it', async () => {
-    bg = await loadBackground({options: {mpvMode: true, mpvAutoplayNext: true},
-      tabs: [{id: 1, url: 'https://site.test/watch/1'}]});
+    bg = await loadBackground({
+      options: {mpvMode: true, mpvAutoplayNext: true},
+      tabs: [{id: 1, url: 'https://site.test/watch/1'}],
+    });
     await bg.menuClick(MenuIds.LINK_MPV, 1, {linkUrl: VIDEO});
     expect(bg.toMpv()).toEqual([VIDEO]);
     expect(bg.ports).toEqual([]);
   });
 
   it('keeps a private window\'s video private (no resume position in mpv)', async () => {
-    bg = await loadBackground({options: {mpvMode: true},
-      tabs: [{id: 1, url: 'https://site.test/page', incognito: true}]});
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: 'https://site.test/page', incognito: true}],
+    });
     await bg.menuClick(MenuIds.LINK_MPV, 1, {linkUrl: VIDEO});
     expect(JSON.stringify(bg.native.filter((m) => m.type === 'play'))).toContain('fs-private=1');
   });

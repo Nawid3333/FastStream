@@ -915,8 +915,10 @@ describe('FetchLoader, a download cut on the way', () => {
       if (!asked) return new Response(FILE.slice().buffer, {status: 200, headers: {'content-length': '100', ...headers}});
       const start = Number(asked[1]);
       const end = asked[2] ? Number(asked[2]) + 1 : 100;
-      return new Response(FILE.slice(start, end).buffer, {status: 206,
-        headers: {'content-range': `bytes ${start}-${end - 1}/100`, 'content-length': String(end - start), ...headers}});
+      return new Response(FILE.slice(start, end).buffer, {
+        status: 206,
+        headers: {'content-range': `bytes ${start}-${end - 1}/100`, 'content-length': String(end - start), ...headers},
+      });
     });
     return {fetch, ranges};
   }
@@ -1174,8 +1176,14 @@ describe('FetchLoader, a range asked for from a byte in it (tailFrom)', () => {
       const asked = /^bytes=(\d+)-(\d*)$/.exec(range || '');
       const start = Number(asked[1]);
       const end = asked[2] ? Number(asked[2]) + 1 : 100;
-      return new Response(FILE.slice(start, end).buffer, {status: 206,
-        headers: {'content-range': `bytes ${start}-${end - 1}/100`, 'content-length': String(end - start), ...headers(ranges.length)}});
+      return new Response(FILE.slice(start, end).buffer, {
+        status: 206,
+        headers: {
+          'content-range': `bytes ${start}-${end - 1}/100`,
+          'content-length': String(end - start),
+          ...headers(ranges.length),
+        },
+      });
     });
     return {fetch, ranges};
   }
@@ -1267,8 +1275,11 @@ describe('FetchLoader, a range asked for from a byte in it (tailFrom)', () => {
   });
 
   it('takes no tail outside the range, nor for a text', async () => {
-    for (const request of [{rangeStart: 10, rangeEnd: 80, tailFrom: 10}, {rangeStart: 10, rangeEnd: 80, tailFrom: 80},
-      {rangeStart: 10, rangeEnd: 80, tailFrom: 40, responseType: 'text'}]) {
+    for (const request of [
+      {rangeStart: 10, rangeEnd: 80, tailFrom: 10},
+      {rangeStart: 10, rangeEnd: 80, tailFrom: 80},
+      {rangeStart: 10, rangeEnd: 80, tailFrom: 40, responseType: 'text'},
+    ]) {
       const {fetch, ranges} = server();
       vi.stubGlobal('fetch', fetch);
       await load(request);

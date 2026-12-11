@@ -391,8 +391,10 @@ describe('the Auto-enable URLs list', () => {
   });
 
   it('does not auto-enable every site for a lone ~ line', async () => {
-    bg = await loadBackground({options: {autoEnableURLs: ['~', 'https://listed.test/']},
-      tabs: [{id: 1, url: 'about:blank'}, {id: 2, url: 'about:blank'}]});
+    bg = await loadBackground({
+      options: {autoEnableURLs: ['~', 'https://listed.test/']},
+      tabs: [{id: 1, url: 'about:blank'}, {id: 2, url: 'about:blank'}],
+    });
     // The line beside it still works.
     await bg.navigated(1, 'https://listed.test/watch');
     expect(bg.badges.get(1)).toBe('On');
@@ -479,7 +481,9 @@ describe('a web page a player in a page opens', () => {
     }
     // With no opener: the new tab takes no MPV mode from the page's tab.
     expect(bg.createdTabs).toEqual([
-      {id: 1000, url: 'https://www.opensubtitles.com/en/subtitles/x'}, {id: 1001, url: 'http://example.test/report?e=1'}]);
+      {id: 1000, url: 'https://www.opensubtitles.com/en/subtitles/x'},
+      {id: 1001, url: 'http://example.test/report?e=1'},
+    ]);
   });
 
   it('is opened for the settings page in that player too', async () => {
@@ -494,8 +498,17 @@ describe('a web page a player in a page opens', () => {
 
   it('is no other address, and not for a content script or another of FastStream\'s pages', async () => {
     bg = await loadBackground({tabs: [{id: 1, url: PAGE}]});
-    for (const url of ['javascript:alert(1)', 'data:text/html,<p>x', 'moz-extension://bg-test/player/index.html',
-      '/player/index.html#https://site.test/video.mp4', 'file:///C:/x', 'about:config', '', undefined, 7]) {
+    for (const url of [
+      'javascript:alert(1)',
+      'data:text/html,<p>x',
+      'moz-extension://bg-test/player/index.html',
+      '/player/index.html#https://site.test/video.mp4',
+      'file:///C:/x',
+      'about:config',
+      '',
+      undefined,
+      7,
+    ]) {
       expect(await bg.message({type: 'OPEN_EXTERNAL_URL', url}, from()), String(url)).toBe(false);
     }
     const page = 'https://www.opensubtitles.com/en/subtitles/x';

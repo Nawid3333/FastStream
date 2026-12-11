@@ -31,7 +31,18 @@ const MP4_FIXTURE = path.join(fixturesDir, 'sample.mp4');
 function toneShare(file, frequency) {
   const rate = 8000;
   const pcm = spawnSync('ffmpeg', [
-    '-v', 'error', '-i', file, '-vn', '-ac', '1', '-ar', String(rate), '-f', 's16le', '-',
+    '-v',
+    'error',
+    '-i',
+    file,
+    '-vn',
+    '-ac',
+    '1',
+    '-ar',
+    String(rate),
+    '-f',
+    's16le',
+    '-',
   ], {maxBuffer: 64 * 1024 * 1024});
   if (pcm.error || pcm.status !== 0) return null;
 
@@ -70,8 +81,14 @@ function decodeWithFfmpeg(base64) {
   return withTempFile('saved.mp4', bytes, (file) => {
     const decode = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 'null', '-'], {encoding: 'utf8'});
     const probe = spawnSync('ffprobe', [
-      '-v', 'error', '-count_frames', '-show_entries', 'stream=codec_type,codec_name,nb_read_frames,duration,start_time',
-      '-of', 'json', file,
+      '-v',
+      'error',
+      '-count_frames',
+      '-show_entries',
+      'stream=codec_type,codec_name,nb_read_frames,duration,start_time',
+      '-of',
+      'json',
+      file,
     ], {encoding: 'utf8'});
     const missing = decode.error || probe.error;
     if (missing) {
@@ -81,7 +98,9 @@ function decodeWithFfmpeg(base64) {
     const summarise = (type) => {
       const found = streams.find((stream) => stream.codec_type === type);
       return found ? {
-        codec: found.codec_name, frames: Number(found.nb_read_frames), duration: Number(found.duration),
+        codec: found.codec_name,
+        frames: Number(found.nb_read_frames),
+        duration: Number(found.duration),
         start: Number(found.start_time),
       } : null;
     };
@@ -101,8 +120,16 @@ function decodeWithFfmpeg(base64) {
  */
 function sourceFrameCount() {
   const {stdout, error} = spawnSync('ffprobe', [
-    '-v', 'error', '-count_frames', '-select_streams', 'v:0',
-    '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', MP4_FIXTURE,
+    '-v',
+    'error',
+    '-count_frames',
+    '-select_streams',
+    'v:0',
+    '-show_entries',
+    'stream=nb_read_frames',
+    '-of',
+    'csv=p=0',
+    MP4_FIXTURE,
   ], {encoding: 'utf8'});
   if (error) {
     throw new Error(`ffprobe must be on PATH to count the source's frames: ${error.message}`);
@@ -120,7 +147,12 @@ function sourceFrameCount() {
 function fixtureStreams(name, index = 'index.m3u8') {
   const probe = (entries, format) => {
     const {stdout, error} = spawnSync('ffprobe', [
-      '-v', 'error', ...entries, '-of', format, path.join(fixturesDir, name, index),
+      '-v',
+      'error',
+      ...entries,
+      '-of',
+      format,
+      path.join(fixturesDir, name, index),
     ], {encoding: 'utf8'});
     if (error) {
       throw new Error(`ffprobe must be on PATH to count a fixture's frames: ${error.message}`);
@@ -141,29 +173,69 @@ function fixtureStreams(name, index = 'index.m3u8') {
 }
 
 const HLS_OUTPUT = [
-  '-f', 'hls', '-hls_time', '2', '-hls_playlist_type', 'vod',
-  '-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4',
-  '-hls_segment_filename', 'seg%d.m4s', 'index.m3u8',
+  '-f',
+  'hls',
+  '-hls_time',
+  '2',
+  '-hls_playlist_type',
+  'vod',
+  '-hls_segment_type',
+  'fmp4',
+  '-hls_fmp4_init_filename',
+  'init.mp4',
+  '-hls_segment_filename',
+  'seg%d.m4s',
+  'index.m3u8',
 ];
 
 // Transport-stream segments, which HLS2MP4 remuxes, where MP4Merger takes fMP4 ones.
 const HLS_TS_OUTPUT = [
-  '-f', 'hls', '-hls_time', '2', '-hls_playlist_type', 'vod',
-  '-hls_segment_filename', 'seg%d.ts', 'index.m3u8',
+  '-f',
+  'hls',
+  '-hls_time',
+  '2',
+  '-hls_playlist_type',
+  'vod',
+  '-hls_segment_filename',
+  'seg%d.ts',
+  'index.m3u8',
 ];
 
 // Separate adaptation sets, so the video and the audio arrive as two tracks with
 // two initialization segments and two timescales, unlike the muxed HLS above.
 const DASH_OUTPUT = [
-  '-f', 'dash', '-seg_duration', '2', '-use_template', '1', '-use_timeline', '1',
-  '-adaptation_sets', 'id=0,streams=v id=1,streams=a', 'manifest.mpd',
+  '-f',
+  'dash',
+  '-seg_duration',
+  '2',
+  '-use_template',
+  '1',
+  '-use_timeline',
+  '1',
+  '-adaptation_sets',
+  'id=0,streams=v id=1,streams=a',
+  'manifest.mpd',
 ];
 
 // No -shortest: where it cut depends on the ffmpeg build, and the tests count frames against
 // sample.mp4.
 const TONE_INPUT = [
-  '-i', MP4_FIXTURE, '-f', 'lavfi', '-i', 'sine=frequency=440:duration=10',
-  '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '64k',
+  '-i',
+  MP4_FIXTURE,
+  '-f',
+  'lavfi',
+  '-i',
+  'sine=frequency=440:duration=10',
+  '-map',
+  '0:v',
+  '-map',
+  '1:a',
+  '-c:v',
+  'copy',
+  '-c:a',
+  'aac',
+  '-b:a',
+  '64k',
 ];
 
 /**
@@ -255,7 +327,9 @@ async function saveAndInspectPhases(phase, prepare) {
       const video = document.querySelector('video');
       return {
         canSave: window.fastStream.player.canSave(),
-        currentTime: video.currentTime, duration: video.duration, ended: video.ended,
+        currentTime: video.currentTime,
+        duration: video.duration,
+        ended: video.ended,
         buffered: Array.from({length: video.buffered.length},
             (_, i) => [video.buffered.start(i), video.buffered.end(i)]),
       };
@@ -267,8 +341,13 @@ async function saveAndInspectPhases(phase, prepare) {
 
   const saved = await browser.execute(() => new Promise((done) => {
     const info = {
-      saveError: null, blobSize: null, decodeOk: null, duration: null,
-      trakCount: null, mdatBytes: null, moofs: null,
+      saveError: null,
+      blobSize: null,
+      decodeOk: null,
+      duration: null,
+      trakCount: null,
+      mdatBytes: null,
+      moofs: null,
     };
 
     /**
@@ -368,8 +447,24 @@ describe('Save video (locally generated fMP4)', function() {
     ensureFixture('hls-ts-cut', 'index.m3u8', ['-i', MP4_FIXTURE, '-c', 'copy', '-frames:v', '298'], HLS_TS_OUTPUT);
     // The tone starting half a second after the video, so that the audio is the track held back.
     ensureFixture('hls-ts-late-audio', 'index.m3u8', [
-      '-i', MP4_FIXTURE, '-itsoffset', '0.5', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=9.5',
-      '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '64k',
+      '-i',
+      MP4_FIXTURE,
+      '-itsoffset',
+      '0.5',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:duration=9.5',
+      '-map',
+      '0:v',
+      '-map',
+      '1:a',
+      '-c:v',
+      'copy',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '64k',
     ], HLS_TS_OUTPUT);
   });
 

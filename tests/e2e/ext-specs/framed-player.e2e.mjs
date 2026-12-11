@@ -132,7 +132,9 @@ describe('A page framing FastStream\'s pages', function() {
         window.location.href = u;
       }, linkWithHeaders('own-tab'));
       await browser.waitUntil(() => requests.has('/own-tab.mp4'), {
-        timeout: 20000, interval: 200, timeoutMsg: 'the redirected player never requested its source',
+        timeout: 20000,
+        interval: 200,
+        timeoutMsg: 'the redirected player never requested its source',
       });
       console.log('      requests:', JSON.stringify(requests.get('/own-tab.mp4')));
       // with the key: the address's headers count
@@ -149,7 +151,9 @@ describe('A page framing FastStream\'s pages', function() {
     await browser.url(OPENER_URL);
     await browser.execute((u) => void window.open(u, '_blank'), playerWithSource('page-tab'));
     await browser.waitUntil(() => requests.has('/page-tab.mp4'), {
-      timeout: 20000, interval: 200, timeoutMsg: 'the player tab never requested its source',
+      timeout: 20000,
+      interval: 200,
+      timeoutMsg: 'the player tab never requested its source',
     });
     console.log('      requests:', JSON.stringify(requests.get('/page-tab.mp4')));
     expect(requests.get('/page-tab.mp4').map((request) => request.referer)).not.toContain(FORGED_REFERER);
@@ -160,7 +164,9 @@ describe('A page framing FastStream\'s pages', function() {
     await intoFrame('#player');
     // The player has set up and would have requested its source by now.
     await browser.waitUntil(async () => browser.execute(() => !!window.fastStream?.interfaceController), {
-      timeout: 20000, interval: 200, timeoutMsg: 'the framed player never set up',
+      timeout: 20000,
+      interval: 200,
+      timeoutMsg: 'the framed player never set up',
     });
     await browser.pause(3000);
     const source = await browser.execute(() => window.fastStream?.source?.url || null);
@@ -173,7 +179,9 @@ describe('A page framing FastStream\'s pages', function() {
     await browser.url(`${SITE}/frames-player`);
     await intoFrame('#player');
     await browser.waitUntil(async () => browser.execute(() => typeof chrome !== 'undefined' && !!chrome.runtime?.sendMessage), {
-      timeout: 20000, interval: 200, timeoutMsg: 'the framed player never loaded',
+      timeout: 20000,
+      interval: 200,
+      timeoutMsg: 'the framed player never loaded',
     });
     const url = `${SITE}/echo?id=rule`;
     const asked = await browser.execute((u) => new Promise((done) => {
@@ -220,7 +228,9 @@ describe('A page framing FastStream\'s pages', function() {
     await intoFrame('#player');
     await intoFrame('.options_frame');
     await browser.waitUntil(async () => browser.execute(() => document.documentElement.dataset.optionsLoaded === 'true'), {
-      timeout: 20000, interval: 200, timeoutMsg: 'the player\'s settings never loaded',
+      timeout: 20000,
+      interval: 200,
+      timeoutMsg: 'the player\'s settings never loaded',
     });
   });
 });

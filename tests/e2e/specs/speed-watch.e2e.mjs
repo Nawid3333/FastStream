@@ -20,7 +20,10 @@ describe('Speed presets between tests', function() {
 
   it('a preset key sets its speed, and the test ends with it on', async function() {
     await browser.execute(() => document.dispatchEvent(new KeyboardEvent('keydown', {
-      code: 'KeyQ', key: 'q', bubbles: true, cancelable: true,
+      code: 'KeyQ',
+      key: 'q',
+      bubbles: true,
+      cancelable: true,
     })));
     expect(await rate()).toBe(3);
     expect(await presses()).toEqual(['SpeedPreset3']);

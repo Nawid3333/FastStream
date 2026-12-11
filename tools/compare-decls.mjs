@@ -8,8 +8,7 @@
 
 import fs from 'node:fs';
 
-import {compareDeclarations, comparePrototypes, declarations,
-  prototypeAssignments} from './ast-compare.mjs';
+import {compareDeclarations, comparePrototypes, declarations, prototypeAssignments} from './ast-compare.mjs';
 
 const [fileA, fileB, name] = process.argv.slice(2);
 if (!fileA || !fileB) {

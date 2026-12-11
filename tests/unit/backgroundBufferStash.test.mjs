@@ -9,9 +9,23 @@ import {loadBackground} from './backgroundHarness.mjs';
 const PAGE = 'https://site.test/watch/1';
 const PLAYER = 'moz-extension://bg-test/player/index.html?opener=page-1';
 const SOURCE = 'https://cdn.test/hls/x/master.m3u8';
-const handOff = {type: 'BUFFER_STASH', page: PAGE, identifier: SOURCE, url: SOURCE + '?t=A', session: 'fsblob-1-2',
-  entries: [{url: SOURCE.replace('master.m3u8', 'seg-1.ts?t=A'), rangeStart: undefined, rangeEnd: undefined,
-    responseType: 'arraybuffer', dataSize: 3, blob: new Blob(['one'])}]};
+const handOff = {
+  type: 'BUFFER_STASH',
+  page: PAGE,
+  identifier: SOURCE,
+  url: SOURCE + '?t=A',
+  session: 'fsblob-1-2',
+  entries: [
+    {
+      url: SOURCE.replace('master.m3u8', 'seg-1.ts?t=A'),
+      rangeStart: undefined,
+      rangeEnd: undefined,
+      responseType: 'arraybuffer',
+      dataSize: 3,
+      blob: new Blob(['one']),
+    },
+  ],
+};
 
 let bg;
 afterEach(() => {

@@ -547,8 +547,15 @@ export function playerTargets(pins, docs, fixed, now, minAgeDays = MIN_AGE_DAYS,
   const changes = names.filter((name) => at(name) !== pins[name]).map((name) => ({name, from: pins[name], to: at(name)}));
   const newMajors = changes.filter(({from, to}) => compareVersions(to, caretUpper(from.split('.').map(Number)).join('.')) >= 0);
   const held = names.filter((name) => at(name) !== newest(name)).map((name) => ({name, version: at(name), newest: newest(name)}));
-  return {target: Object.fromEntries(names.map((name) => [name, at(name)])), changes, newMajors, held,
-    kept: kept.map((entry) => ({...entry, version: at(entry.name)})), unresolved, holdProblems};
+  return {
+    target: Object.fromEntries(names.map((name) => [name, at(name)])),
+    changes,
+    newMajors,
+    held,
+    kept: kept.map((entry) => ({...entry, version: at(entry.name)})),
+    unresolved,
+    holdProblems,
+  };
 }
 
 /** An npm package name, scoped or not: lower case, no leading dot or underscore. */
@@ -589,10 +596,18 @@ export function applyPlayers(text, target) {
  * Registries and token endpoints are fixed here, never read from a file or an answer (request forgery).
  */
 export const IMAGES = {
-  actionlint: {image: 'rhysd/actionlint', registry: 'https://registry-1.docker.io', repository: 'rhysd/actionlint',
-    token: 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:rhysd/actionlint:pull'},
-  zizmor: {image: 'ghcr.io/zizmorcore/zizmor', registry: 'https://ghcr.io', repository: 'zizmorcore/zizmor',
-    token: 'https://ghcr.io/token?service=ghcr.io&scope=repository:zizmorcore/zizmor:pull'},
+  actionlint: {
+    image: 'rhysd/actionlint',
+    registry: 'https://registry-1.docker.io',
+    repository: 'rhysd/actionlint',
+    token: 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:rhysd/actionlint:pull',
+  },
+  zizmor: {
+    image: 'ghcr.io/zizmorcore/zizmor',
+    registry: 'https://ghcr.io',
+    repository: 'zizmorcore/zizmor',
+    token: 'https://ghcr.io/token?service=ghcr.io&scope=repository:zizmorcore/zizmor:pull',
+  },
 };
 
 /** The Dockerfile that pins an image of IMAGES. @param {string} name */
@@ -639,8 +654,12 @@ export function newestTag(tags) {
   return newest;
 }
 
-const MANIFEST_TYPES = ['application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json',
-  'application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json'].join(', ');
+const MANIFEST_TYPES = [
+  'application/vnd.oci.image.index.v1+json',
+  'application/vnd.docker.distribution.manifest.list.v2+json',
+  'application/vnd.oci.image.manifest.v1+json',
+  'application/vnd.docker.distribution.manifest.v2+json',
+].join(', ');
 
 /**
  * An image's newest x.y.z tag and its digest, read as `docker pull` does, with an anonymous token.
@@ -805,8 +824,14 @@ async function updates() {
     texts.push(fs.readFileSync(path.join(root, '.nvmrc'), 'utf8'));
     const nodeCurrent = projectNodeMajor(texts);
     const nodeLts = latestLtsMajor(await getJson('https://nodejs.org/dist/index.json'));
-    return [{name: 'Node.js', current: String(nodeCurrent), latest: String(nodeLts),
-      behind: nodeLts > /** @type {number} */ (nodeCurrent), routine: true, note: `newest LTS is ${nodeLts}; .nvmrc names ${nodeCurrent}`}];
+    return [{
+      name: 'Node.js',
+      current: String(nodeCurrent),
+      latest: String(nodeLts),
+      behind: nodeLts > /** @type {number} */ (nodeCurrent),
+      routine: true,
+      note: `newest LTS is ${nodeLts}; .nvmrc names ${nodeCurrent}`,
+    }];
   });
 
   await track('pnpm', async () => {
@@ -818,11 +843,23 @@ async function updates() {
     const sameMajor = newestOfMajor(doc, major, now) || pnpmCurrent;
     const nextMajor = newestOfMajor(doc, major + 1, now);
     /** @type {Update[]} */
-    const tracks = [{name: 'pnpm', current: pnpmCurrent, latest: sameMajor, behind: compareVersions(sameMajor, pnpmCurrent) > 0,
-      routine: true, note: `newest ${major}.x is ${sameMajor}; pinned ${pin}`}];
+    const tracks = [{
+      name: 'pnpm',
+      current: pnpmCurrent,
+      latest: sameMajor,
+      behind: compareVersions(sameMajor, pnpmCurrent) > 0,
+      routine: true,
+      note: `newest ${major}.x is ${sameMajor}; pinned ${pin}`,
+    }];
     if (nextMajor) {
-      tracks.push({name: 'pnpm', current: pnpmCurrent, latest: nextMajor, behind: true, routine: true,
-        note: `pnpm ${major + 1} is out: ${nextMajor}; pinned ${pin}`});
+      tracks.push({
+        name: 'pnpm',
+        current: pnpmCurrent,
+        latest: nextMajor,
+        behind: true,
+        routine: true,
+        note: `pnpm ${major + 1} is out: ${nextMajor}; pinned ${pin}`,
+      });
     }
     return tracks;
   });
@@ -834,10 +871,15 @@ async function updates() {
     const page = await getJson(`https://addons.mozilla.org/api/v5/addons/addon/${UBLOCK.slug}/versions/?page_size=25`);
     const addon = newestAddon(page, now);
     if (!addon) throw new Error(`AMO lists no public release on its first page`);
-    return [{name: UBLOCK.name, current: addonCurrent, latest: addon.version,
-      behind: compareVersions(addon.version, addonCurrent) > 0, routine: true,
+    return [{
+      name: UBLOCK.name,
+      current: addonCurrent,
+      latest: addon.version,
+      behind: compareVersions(addon.version, addonCurrent) > 0,
+      routine: true,
       note: `newest on AMO is ${addon.version}; tools/setup-dev-profile.mjs pins ${addonCurrent}`,
-      file: {url: addon.url, sha256: addon.sha256}}];
+      file: {url: addon.url, sha256: addon.sha256},
+    }];
   });
 
   for (const [name, source] of Object.entries(IMAGES)) {
@@ -845,8 +887,15 @@ async function updates() {
       const pin = imagePin(fs.readFileSync(path.join(root, imageFile(name)), 'utf8'));
       if (pin.image !== source.image) throw new Error(`${imageFile(name)} names ${pin.image}, not ${source.image} (IMAGES)`);
       const {tag, digest} = await newestImage(source);
-      return [{name, current: pin.tag, latest: tag, behind: compareVersions(tag, pin.tag) > 0, routine: true,
-        note: `newest ${pin.image} is ${tag}; ${imageFile(name)} pins ${pin.tag}`, image: {digest}}];
+      return [{
+        name,
+        current: pin.tag,
+        latest: tag,
+        behind: compareVersions(tag, pin.tag) > 0,
+        routine: true,
+        note: `newest ${pin.image} is ${tag}; ${imageFile(name)} pins ${pin.tag}`,
+        image: {digest},
+      }];
     });
   }
 
@@ -916,8 +965,12 @@ async function main() {
     // The workflow acts on the tracks it has, then fails on `errors`.
     const open = JSON.parse(fs.readFileSync(process.argv[plan_ + 1], 'utf8'));
     const used = new Set(fs.readFileSync(process.argv[plan_ + 2], 'utf8').split(/\r?\n/).filter(Boolean));
-    console.log(JSON.stringify({...plan(list, open, used, {raising: !process.argv.includes('--close-only')}), updates: list,
-      players: set, errors}));
+    console.log(JSON.stringify({
+      ...plan(list, open, used, {raising: !process.argv.includes('--close-only')}),
+      updates: list,
+      players: set,
+      errors,
+    }));
     return;
   }
   if (process.argv.includes('--json')) {

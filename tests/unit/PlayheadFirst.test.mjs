@@ -27,8 +27,16 @@ describe('PlayheadFirst', () => {
 
   it('finds the downloads that run outside the window around the playhead', () => {
     const at = (start, status = DownloadStatus.DOWNLOAD_INITIATED) => ({start, end: start + 4, status});
-    const fragments = [at(0), at(90), at(100), at(140), at(200, DownloadStatus.DOWNLOAD_COMPLETE),
-      at(300), {start: NaN, end: NaN, status: DownloadStatus.DOWNLOAD_INITIATED}, undefined];
+    const fragments = [
+      at(0),
+      at(90),
+      at(100),
+      at(140),
+      at(200, DownloadStatus.DOWNLOAD_COMPLETE),
+      at(300),
+      {start: NaN, end: NaN, status: DownloadStatus.DOWNLOAD_INITIATED},
+      undefined,
+    ];
     // At 100 with 5 s behind and 30 s ahead: [95, 130] is kept.
     expect(downloadingOutside(fragments, 100, 5, 30).map((fragment) => fragment.start)).toEqual([0, 90, 140, 300]);
     expect(downloadingOutside(null, 100, 5, 30)).toEqual([]);
@@ -57,8 +65,11 @@ describe('PlayheadFirst', () => {
   it('tells a playhead whose fragments the store has, in every track, from one that waits for the network', () => {
     // A seek back into what was downloaded cancelled the downloads ahead and held new ones until
     // the video played again, though it needed nothing from the network.
-    const track = (...complete) => [0, 2, 4, 6, 8, 10].map((start) => ({start, end: start + 2,
-      status: complete.includes(start) ? DownloadStatus.DOWNLOAD_COMPLETE : DownloadStatus.DOWNLOAD_INITIATED}));
+    const track = (...complete) => [0, 2, 4, 6, 8, 10].map((start) => ({
+      start,
+      end: start + 2,
+      status: complete.includes(start) ? DownloadStatus.DOWNLOAD_COMPLETE : DownloadStatus.DOWNLOAD_INITIATED,
+    }));
     const stored = track(0, 2, 4, 6);
     expect(storeHoldsPlayhead([stored, stored], 3)).toBe(true);
     expect(storeHoldsPlayhead([stored, undefined], 0.2)).toBe(true);
@@ -73,9 +84,13 @@ describe('PlayheadFirst', () => {
     expect(storeHoldsPlayhead([track(4, 6)], 5.4)).toBe(false);
     expect(storeHoldsPlayhead([track(4, 6)], 5.6)).toBe(true);
     // An MP4's whole-second times: the range labelled 11-12 can hold the video at 12.5.
-    const mp4 = (status11) => [{start: 10, end: 11, status: DownloadStatus.DOWNLOAD_COMPLETE},
-      {start: 11, end: 12, status: status11}, {start: 12, end: 12, status: DownloadStatus.DOWNLOAD_COMPLETE},
-      {start: 12, end: 14, status: DownloadStatus.DOWNLOAD_COMPLETE}, {start: 14, end: 16, status: DownloadStatus.DOWNLOAD_COMPLETE}];
+    const mp4 = (status11) => [
+      {start: 10, end: 11, status: DownloadStatus.DOWNLOAD_COMPLETE},
+      {start: 11, end: 12, status: status11},
+      {start: 12, end: 12, status: DownloadStatus.DOWNLOAD_COMPLETE},
+      {start: 12, end: 14, status: DownloadStatus.DOWNLOAD_COMPLETE},
+      {start: 14, end: 16, status: DownloadStatus.DOWNLOAD_COMPLETE},
+    ];
     expect(storeHoldsPlayhead([mp4(DownloadStatus.DOWNLOAD_INITIATED)], 12.5)).toBe(false);
     expect(storeHoldsPlayhead([mp4(DownloadStatus.DOWNLOAD_COMPLETE)], 12.5)).toBe(true);
     // A range of no length (12-12) still downloading.

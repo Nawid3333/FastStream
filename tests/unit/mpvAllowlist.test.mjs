@@ -84,13 +84,37 @@ describe('the IPC allowlist (ipcCommandRefusal)', () => {
   describe('reading properties', () => {
     it('reads each of the readable properties, and FastStream\'s user-data', () => {
       expect([...ReadableProperties].sort()).toEqual([
-        'core-idle', 'demuxer-cache-duration', 'duration', 'eof-reached', 'fullscreen', 'height',
-        'hwdec', 'hwdec-current', 'idle-active', 'keep-open', 'media-title', 'mute', 'path', 'pause',
-        'paused-for-cache', 'percent-pos', 'pid', 'playback-time', 'speed', 'time-pos',
-        'time-remaining', 'video-format', 'volume', 'width',
+        'core-idle',
+        'demuxer-cache-duration',
+        'duration',
+        'eof-reached',
+        'fullscreen',
+        'height',
+        'hwdec',
+        'hwdec-current',
+        'idle-active',
+        'keep-open',
+        'media-title',
+        'mute',
+        'path',
+        'pause',
+        'paused-for-cache',
+        'percent-pos',
+        'pid',
+        'playback-time',
+        'speed',
+        'time-pos',
+        'time-remaining',
+        'video-format',
+        'volume',
+        'width',
       ]);
-      for (const name of [...ReadableProperties, 'user-data/faststream/connected',
-        'user-data/faststream/heartbeat', 'user-data/faststream/a/b_c-1/2']) {
+      for (const name of [
+        ...ReadableProperties,
+        'user-data/faststream/connected',
+        'user-data/faststream/heartbeat',
+        'user-data/faststream/a/b_c-1/2',
+      ]) {
         allowed(['get_property', name]);
         allowed(['observe_property', 1, name]);
       }
@@ -101,13 +125,39 @@ describe('the IPC allowlist (ipcCommandRefusal)', () => {
     });
 
     it('never reads options, paths, bindings or the configuration', () => {
-      for (const name of ['options/sub-files', 'options/input-conf', 'options/script-opts', 'options/include',
-        'options/scripts', 'options', 'working-directory', 'property-list', 'mpv-configuration',
-        'input-bindings', 'command-list', 'stream-open-filename', 'playlist', 'track-list',
-        'demuxer-cache-state', 'script-opts', 'filename', 'user-data', 'user-data/other',
-        'user-data/faststream', 'user-data/faststream/', 'user-data/faststream//x',
-        'user-data/faststream/../options', 'user-data/faststream/Upper', 'user-data/faststream/a b',
-        'user-data/faststreamx/y', 'PATH', 'path ', ' path', 'path/x', '']) {
+      for (const name of [
+        'options/sub-files',
+        'options/input-conf',
+        'options/script-opts',
+        'options/include',
+        'options/scripts',
+        'options',
+        'working-directory',
+        'property-list',
+        'mpv-configuration',
+        'input-bindings',
+        'command-list',
+        'stream-open-filename',
+        'playlist',
+        'track-list',
+        'demuxer-cache-state',
+        'script-opts',
+        'filename',
+        'user-data',
+        'user-data/other',
+        'user-data/faststream',
+        'user-data/faststream/',
+        'user-data/faststream//x',
+        'user-data/faststream/../options',
+        'user-data/faststream/Upper',
+        'user-data/faststream/a b',
+        'user-data/faststreamx/y',
+        'PATH',
+        'path ',
+        ' path',
+        'path/x',
+        '',
+      ]) {
         refused(['get_property', name], /property not allowed/);
         refused(['observe_property', 1, name], /property not allowed/);
       }
@@ -133,10 +183,20 @@ describe('the IPC allowlist (ipcCommandRefusal)', () => {
 
   describe('setting properties', () => {
     it('sets fullscreen, pause, volume, mute, speed, the file\'s keep-open and FastStream\'s user-data to a yes or no, a number or a text', () => {
-      expect([...SettableProperties].sort()).toEqual(['file-local-options/keep-open', 'fullscreen', 'mute', 'pause',
-        'speed', 'volume']);
-      for (const name of [...SettableProperties, 'user-data/faststream/connected', 'user-data/faststream/autoplay',
-        'user-data/faststream/heartbeat']) {
+      expect([...SettableProperties].sort()).toEqual([
+        'file-local-options/keep-open',
+        'fullscreen',
+        'mute',
+        'pause',
+        'speed',
+        'volume',
+      ]);
+      for (const name of [
+        ...SettableProperties,
+        'user-data/faststream/connected',
+        'user-data/faststream/autoplay',
+        'user-data/faststream/heartbeat',
+      ]) {
         for (const value of [true, false, 0, -1, 1.25, 1760000000000, '', 'yes', 'x'.repeat(4096)]) {
           allowed(['set_property', name, value]);
         }
@@ -144,22 +204,59 @@ describe('the IPC allowlist (ipcCommandRefusal)', () => {
     });
 
     it('never sets an option, a script, an include or a config file', () => {
-      for (const name of ['options/script-opts', 'script-opts', 'options/scripts', 'scripts', 'script', 'include',
-        'options/include', 'input-conf', 'options/input-conf', 'sub-files', 'options/sub-files',
-        'working-directory', 'stream-record', 'screenshot-directory', 'log-file', 'ytdl-raw-options',
-        'http-header-fields', 'force-media-title', 'input-ipc-server', 'user-data', 'user-data/faststream',
-        'user-data/other/x', 'user-data/faststream/../x', 'time-pos', 'path',
+      for (const name of [
+        'options/script-opts',
+        'script-opts',
+        'options/scripts',
+        'scripts',
+        'script',
+        'include',
+        'options/include',
+        'input-conf',
+        'options/input-conf',
+        'sub-files',
+        'options/sub-files',
+        'working-directory',
+        'stream-record',
+        'screenshot-directory',
+        'log-file',
+        'ytdl-raw-options',
+        'http-header-fields',
+        'force-media-title',
+        'input-ipc-server',
+        'user-data',
+        'user-data/faststream',
+        'user-data/other/x',
+        'user-data/faststream/../x',
+        'time-pos',
+        'path',
         // keep-open for good, or another option for the file: only keep-open for the file playing.
-        'keep-open', 'options/keep-open', 'file-local-options/script-opts', 'file-local-options/include',
-        'file-local-options/', 'file-local-options/keep-open/x', 'file-local-options/keep-open ']) {
+        'keep-open',
+        'options/keep-open',
+        'file-local-options/script-opts',
+        'file-local-options/include',
+        'file-local-options/',
+        'file-local-options/keep-open/x',
+        'file-local-options/keep-open ',
+      ]) {
         refused(['set_property', name, 'x'], /property not allowed/);
         refused(['set_property', name, true], /property not allowed/);
       }
     });
 
     it('refuses values that are not a yes or no, a finite number or a plain text without ${', () => {
-      for (const value of [null, undefined, NaN, Infinity, -Infinity, ['a'], {a: 1}, 'x'.repeat(4097),
-        EXPAND + 'working-directory}', 'a' + EXPAND + 'path}b']) {
+      for (const value of [
+        null,
+        undefined,
+        NaN,
+        Infinity,
+        -Infinity,
+        ['a'],
+        {a: 1},
+        'x'.repeat(4097),
+        EXPAND + 'working-directory}',
+        'a' + EXPAND + 'path}b',
+      ]) {
         refused(['set_property', 'user-data/faststream/x', value], /value not allowed/);
       }
       for (const c of CONTROL) {
@@ -219,8 +316,18 @@ describe('the IPC allowlist (ipcCommandRefusal)', () => {
       for (const sub of ['clear', 'update', 'SHOW', 'show ', '', 5]) {
         refused(['script-message-to', 'notify', sub, 'faststream', 't', 'd'], /only show or hide/);
       }
-      for (const target of ['uosc', 'console', 'stats', 'select', 'ytdl_hook', 'commands', 'auto_profiles',
-        'faststream-quality', 'Notify', '']) {
+      for (const target of [
+        'uosc',
+        'console',
+        'stats',
+        'select',
+        'ytdl_hook',
+        'commands',
+        'auto_profiles',
+        'faststream-quality',
+        'Notify',
+        '',
+      ]) {
         refused(['script-message-to', target, 'show', 'faststream', 't', 'd'], /only notify/);
       }
       refused(['script-message-to'], /only notify/);
@@ -239,9 +346,26 @@ describe('the IPC allowlist (ipcCommandRefusal)', () => {
     });
 
     it('refuses every other message name', () => {
-      for (const name of ['faststream-', 'faststream-' + 'a'.repeat(41), 'faststream_next', 'FASTSTREAM-next',
-        'faststream-Next', 'faststream-next x', 'faststream-next' + LF, 'fs-next', 'uosc-menu', 'osc-visibility',
-        'select-menu', 'type', 'key', 'load-script', 'run', '', 5, null]) {
+      for (const name of [
+        'faststream-',
+        'faststream-' + 'a'.repeat(41),
+        'faststream_next',
+        'FASTSTREAM-next',
+        'faststream-Next',
+        'faststream-next x',
+        'faststream-next' + LF,
+        'fs-next',
+        'uosc-menu',
+        'osc-visibility',
+        'select-menu',
+        'type',
+        'key',
+        'load-script',
+        'run',
+        '',
+        5,
+        null,
+      ]) {
         refused(['script-message', name], /only faststream-\* messages/);
       }
       refused(['script-message'], /only faststream-\* messages/);
@@ -369,26 +493,55 @@ describe('checkPlayMessage', () => {
   it('passes a full play message on, as it was sent', () => {
     const subtitles = [{label: 'English', srt: '1' + LF + '00:00:01,000 --> 00:00:02,000' + LF + 'Hi'}];
     expect(checkPlayMessage({
-      type: 'play', target, title: 'Show - Episode 3', start: '754.123',
+      type: 'play',
+      target,
+      title: 'Show - Episode 3',
+      start: '754.123',
       headers: ['Referer: https://site.test/a?b=1,2', 'Origin: https://site.test', 'User-Agent: UA (x, y)'],
-      subtitles, fullscreen: true, newWindow: true,
+      subtitles,
+      fullscreen: true,
+      newWindow: true,
     })).toEqual({ok: true, play: {
-      target, title: 'Show - Episode 3', start: '754.123',
+      target,
+      title: 'Show - Episode 3',
+      start: '754.123',
       headerFields: ['Referer: https://site.test/a?b=1,2', 'Origin: https://site.test', 'User-Agent: UA (x, y)'],
-      subtitles, fullscreen: true, newWindow: true, paused: false, window: '', queue: false,
+      subtitles,
+      fullscreen: true,
+      newWindow: true,
+      paused: false,
+      window: '',
+      queue: false,
     }});
   });
 
   it('fills in what is missing: the host name as the title, no start, headers or subtitles, one window', () => {
     expect(checkPlayMessage({type: 'play', target})).toEqual({ok: true, play: {
-      target, title: 'cdn.test', start: undefined, headerFields: [], subtitles: [], fullscreen: false, newWindow: false,
-      paused: false, window: '', queue: false,
+      target,
+      title: 'cdn.test',
+      start: undefined,
+      headerFields: [],
+      subtitles: [],
+      fullscreen: false,
+      newWindow: false,
+      paused: false,
+      window: '',
+      queue: false,
     }});
     for (const title of [undefined, null, '']) {
       expect(checkPlayMessage({target, title}).play.title).toBe('cdn.test');
     }
-    expect(checkPlayMessage({target, start: null, headers: null, subtitles: null, fullscreen: null, newWindow: null,
-      paused: null, window: null, queue: null}).ok)
+    expect(checkPlayMessage({
+      target,
+      start: null,
+      headers: null,
+      subtitles: null,
+      fullscreen: null,
+      newWindow: null,
+      paused: null,
+      window: null,
+      queue: null,
+    }).ok)
         .toBe(true);
   });
 
@@ -396,8 +549,20 @@ describe('checkPlayMessage', () => {
     const checked = checkPlayMessage({target, url: 'file:///x', extra: 1});
     expect(checked.ok).toBe(true);
     expect(Object.keys(checked.play).sort())
-        .toEqual(['fullscreen', 'headerFields', 'hls', 'mpvPath', 'newWindow', 'paused', 'queue', 'start', 'subtitles',
-          'target', 'title', 'window']);
+        .toEqual([
+          'fullscreen',
+          'headerFields',
+          'hls',
+          'mpvPath',
+          'newWindow',
+          'paused',
+          'queue',
+          'start',
+          'subtitles',
+          'target',
+          'title',
+          'window',
+        ]);
     expect(JSON.stringify(checked)).not.toContain('file:');
   });
 
@@ -414,11 +579,30 @@ describe('checkPlayMessage', () => {
     it('is an http(s) URL', () => {
       expect(checkPlayMessage({target: 'http://cdn.test/v.mp4'}).ok).toBe(true);
       expect(checkPlayMessage({target: 'HTTPS://CDN.test/v.mp4'}).ok).toBe(true);
-      for (const bad of ['file:///C:/Windows/win.ini', 'file://server/share/v.mp4',
-        'https:' + BACKSLASH + BACKSLASH + 'host' + BACKSLASH + 'share', BACKSLASH + BACKSLASH + 'host' + BACKSLASH + 'share',
-        '//cdn.test/v.mp4', 'cdn.test/v.mp4', 'javascript:alert(1)', 'data:video/mp4;base64,AA', 'ftp://x.test/v',
-        'edl://x', 'memory://x', 'av://dshow:video=x', 'ytdl://x', 'https:/x', 'https://', '', ' https://cdn.test/v',
-        5, null, undefined, ['https://cdn.test/v'], {href: 'https://cdn.test/v'}]) {
+      for (const bad of [
+        'file:///C:/Windows/win.ini',
+        'file://server/share/v.mp4',
+        'https:' + BACKSLASH + BACKSLASH + 'host' + BACKSLASH + 'share',
+        BACKSLASH + BACKSLASH + 'host' + BACKSLASH + 'share',
+        '//cdn.test/v.mp4',
+        'cdn.test/v.mp4',
+        'javascript:alert(1)',
+        'data:video/mp4;base64,AA',
+        'ftp://x.test/v',
+        'edl://x',
+        'memory://x',
+        'av://dshow:video=x',
+        'ytdl://x',
+        'https:/x',
+        'https://',
+        '',
+        ' https://cdn.test/v',
+        5,
+        null,
+        undefined,
+        ['https://cdn.test/v'],
+        {href: 'https://cdn.test/v'},
+      ]) {
         expect(checkPlayMessage({target: bad}), JSON.stringify(bad)).toEqual({ok: false, error: 'mpv is only given http(s) streams'});
       }
     });
@@ -461,8 +645,26 @@ describe('checkPlayMessage', () => {
     for (const start of ['0', '1', '754.5', '754.123', '9999999.999']) {
       expect(checkPlayMessage({target, start}).play.start).toBe(start);
     }
-    for (const start of ['12345678', '1.2345', '-1', '+5', '1e3', '50%', '#3', ' 12', '12 ', '1.', '.5', '',
-      '1,5', '00:12', 12, 0, true, ['1']]) {
+    for (const start of [
+      '12345678',
+      '1.2345',
+      '-1',
+      '+5',
+      '1e3',
+      '50%',
+      '#3',
+      ' 12',
+      '12 ',
+      '1.',
+      '.5',
+      '',
+      '1,5',
+      '00:12',
+      12,
+      0,
+      true,
+      ['1'],
+    ]) {
       expect(checkPlayMessage({target, start}), JSON.stringify(start))
           .toEqual({ok: false, error: 'the start is not a number of seconds'});
     }
@@ -478,11 +680,27 @@ describe('checkPlayMessage', () => {
     });
 
     it('refuses any other header, form or value', () => {
-      for (const header of ['Cookie: a=b', 'X-Evil: 1', 'Authorization: Bearer x', 'Range: bytes=0-', 'Host: x.test',
-        'Referer:https://a.test/', 'Referer : x', ' Referer: x', 'Referer: ', 'Referer: ' + 'x'.repeat(4097),
-        'Referer: https://a.test/' + CR + LF + 'X-Evil: 1', 'Referer: x' + LF, 'Referer: ' + TAB + 'x',
-        'Referer: caf' + String.fromCharCode(0xE9), 'Referer: x' + String.fromCharCode(0x2019) + 'y', 5, null,
-        {name: 'Referer', value: 'https://a.test/'}, ['Referer: x']]) {
+      for (const header of [
+        'Cookie: a=b',
+        'X-Evil: 1',
+        'Authorization: Bearer x',
+        'Range: bytes=0-',
+        'Host: x.test',
+        'Referer:https://a.test/',
+        'Referer : x',
+        ' Referer: x',
+        'Referer: ',
+        'Referer: ' + 'x'.repeat(4097),
+        'Referer: https://a.test/' + CR + LF + 'X-Evil: 1',
+        'Referer: x' + LF,
+        'Referer: ' + TAB + 'x',
+        'Referer: caf' + String.fromCharCode(0xE9),
+        'Referer: x' + String.fromCharCode(0x2019) + 'y',
+        5,
+        null,
+        {name: 'Referer', value: 'https://a.test/'},
+        ['Referer: x'],
+      ]) {
         expect(checkPlayMessage({target, headers: [header]}), JSON.stringify(header)).toEqual(headerError);
       }
     });
@@ -516,8 +734,16 @@ describe('checkPlayMessage', () => {
     it('refuses more than 8, and entries that are not {label, srt} texts', () => {
       const error = {ok: false, error: 'the subtitles are not at most 8 SubRip texts with labels'};
       expect(checkPlayMessage({target, subtitles: Array(9).fill({label: 'x', srt})})).toEqual(error);
-      for (const entry of [null, 5, 'srt', {label: 'x'}, {label: 'x', srt: 5}, {label: 5, srt},
-        {label: 'x', srt: 'x'.repeat(1024 * 1024 + 1)}, {label: null, srt}]) {
+      for (const entry of [
+        null,
+        5,
+        'srt',
+        {label: 'x'},
+        {label: 'x', srt: 5},
+        {label: 5, srt},
+        {label: 'x', srt: 'x'.repeat(1024 * 1024 + 1)},
+        {label: null, srt},
+      ]) {
         expect(checkPlayMessage({target, subtitles: [entry]}), JSON.stringify(entry).slice(0, 80)).toEqual(error);
       }
       expect(checkPlayMessage({target, subtitles: {label: 'x', srt}})).toEqual(error);
@@ -543,8 +769,18 @@ describe('checkPlayMessage', () => {
 
   it('takes a window only as one of the helper\'s ids, and not with newWindow', () => {
     expect(checkPlayMessage({target, window: '0123456789abcdef'}).play.window).toBe('0123456789abcdef');
-    for (const window of ['0123456789ABCDEF', '0123456789abcde', '0123456789abcdef0', '../../pipe/x', '0123456789abcdeg',
-      ' 0123456789abcdef', 12, true, {}, ['0123456789abcdef']]) {
+    for (const window of [
+      '0123456789ABCDEF',
+      '0123456789abcde',
+      '0123456789abcdef0',
+      '../../pipe/x',
+      '0123456789abcdeg',
+      ' 0123456789abcdef',
+      12,
+      true,
+      {},
+      ['0123456789abcdef'],
+    ]) {
       expect(checkPlayMessage({target, window}), JSON.stringify(window))
           .toEqual({ok: false, error: 'the window is not one of the helper\'s'});
     }

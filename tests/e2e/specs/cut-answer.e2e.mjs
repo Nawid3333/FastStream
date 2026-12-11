@@ -99,8 +99,12 @@ describe('An answer cut part-way', function() {
       if (range) {
         const from = Number(range[1]);
         const to = range[2] ? Math.min(Number(range[2]), data.length - 1) : data.length - 1;
-        res.writeHead(206, {...headers, 'Content-Type': type, 'Content-Length': to - from + 1,
-          'Content-Range': `bytes ${from}-${to}/${data.length}`});
+        res.writeHead(206, {
+          ...headers,
+          'Content-Type': type,
+          'Content-Length': to - from + 1,
+          'Content-Range': `bytes ${from}-${to}/${data.length}`,
+        });
         res.end(data.subarray(from, to + 1));
         return;
       }
@@ -141,8 +145,13 @@ describe('An answer cut part-way', function() {
             if (video.paused && !video.ended) video.play().catch(() => {});
             const ranges = [];
             for (let i = 0; i < video.buffered.length; i++) ranges.push(`${video.buffered.start(i).toFixed(1)}-${video.buffered.end(i).toFixed(1)}`);
-            return {time: video.currentTime, failed: !!client.interfaceController.failed, readyState: video.readyState,
-              buffered: ranges.join(' '), status: Array.from(document.querySelectorAll('.status_message')).map((e) => e.textContent.trim()).filter(Boolean)};
+            return {
+              time: video.currentTime,
+              failed: !!client.interfaceController.failed,
+              readyState: video.readyState,
+              buffered: ranges.join(' '),
+              status: Array.from(document.querySelectorAll('.status_message')).map((e) => e.textContent.trim()).filter(Boolean),
+            };
           });
           return state.time > end + 0.5 || state.failed;
         }, {timeout: 30000, interval: 250});

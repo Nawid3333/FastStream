@@ -120,8 +120,23 @@ export function mpvEvents(port) {
 // (bg.wait).
 
 // What tabs.onUpdated's filter may name on the desktop (Firefox's tabs.json, UpdatePropertyName).
-const TabUpdateProperties = ['attention', 'audible', 'autoDiscardable', 'discarded', 'favIconUrl', 'groupId', 'hidden',
-  'isArticle', 'mutedInfo', 'pinned', 'sharingState', 'splitViewId', 'status', 'title', 'url'];
+const TabUpdateProperties = [
+  'attention',
+  'audible',
+  'autoDiscardable',
+  'discarded',
+  'favIconUrl',
+  'groupId',
+  'hidden',
+  'isArticle',
+  'mutedInfo',
+  'pinned',
+  'sharingState',
+  'splitViewId',
+  'status',
+  'title',
+  'url',
+];
 
 /**
  * An event a listener can be added to.
@@ -325,7 +340,10 @@ export async function loadBackground({
       },
       connectNative: () => {
         const port = {
-          sent: [], disconnected: false, onMessage: event(), onDisconnect: event(),
+          sent: [],
+          disconnected: false,
+          onMessage: event(),
+          onDisconnect: event(),
           postMessage: (message) => {
             port.sent.push(message);
             const reply = onPortMessage(message, port);

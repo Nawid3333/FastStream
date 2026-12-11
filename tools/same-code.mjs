@@ -12,7 +12,9 @@ const [given, ...paths] = process.argv.slice(2);
 
 /** @param {string[]} args */
 const git = (...args) => execFileSync('git', ['-c', 'core.quotePath=false', ...args], {
-  encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+  encoding: 'utf8',
+  maxBuffer: 256 * 1024 * 1024,
+  stdio: ['ignore', 'pipe', 'ignore'],
 });
 
 // Git says whether it names a commit: none given, or a mistyped one, gets the usage.

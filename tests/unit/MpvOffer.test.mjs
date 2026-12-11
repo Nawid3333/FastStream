@@ -1,14 +1,28 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {ipcCommandRefusal} from '../../native-host/faststream-mpv-host.mjs';
-import {MaxTitleChars, OfferSeconds, OfferWaitMs, WindowQuestions, answerOffer, endOffer, offerCommand, offerStream,
-  offerText, readWindow} from '../../chrome/background/MpvOffer.mjs';
+import {
+  MaxTitleChars,
+  OfferSeconds,
+  OfferWaitMs,
+  WindowQuestions,
+  answerOffer,
+  endOffer,
+  offerCommand,
+  offerStream,
+  offerText,
+  readWindow,
+} from '../../chrome/background/MpvOffer.mjs';
 
 // The offer to a window that plays (mpv-config's faststream-offer.lua): what it sends passes the helper's own
 // allowlist, and which answer counts.
 
-const Texts = {hereTitle: 'Play here', hereDetail: 'B, in place of A', windowTitle: 'Play in a new window',
-  windowDetail: 'A plays on'};
+const Texts = {
+  hereTitle: 'Play here',
+  hereDetail: 'B, in place of A',
+  windowTitle: 'Play in a new window',
+  windowDetail: 'A plays on',
+};
 
 afterEach(() => {
   vi.useRealTimers();
@@ -26,8 +40,12 @@ describe('the offer', () => {
     expect(offerText('a'.repeat(100), MaxTitleChars)).toBe('a'.repeat(MaxTitleChars - 1) + '…');
     expect(offerText('a'.repeat(MaxTitleChars), MaxTitleChars)).toBe('a'.repeat(MaxTitleChars));
     expect(offerText(undefined)).toBe('');
-    const raw = {hereTitle: 'Play here', hereDetail: 'New\nshow ${path}', windowTitle: 'x'.repeat(3000),
-      windowDetail: 'Old\u0000'};
+    const raw = {
+      hereTitle: 'Play here',
+      hereDetail: 'New\nshow ${path}',
+      windowTitle: 'x'.repeat(3000),
+      windowDetail: 'Old\u0000',
+    };
     expect(ipcCommandRefusal(['script-message', 'faststream-offer', 'a-1', '15', ...Object.values(raw)])).not.toBeNull();
     const command = offerCommand('a-1', raw);
     expect(command.slice(0, 5)).toEqual(['script-message', 'faststream-offer', 'a-1', String(OfferSeconds), 'Play here']);
@@ -37,8 +55,12 @@ describe('the offer', () => {
   });
 
   it('sends the queue\'s texts only where the window queues, still within what the helper takes', () => {
-    const texts = {hereTitle: 'Play here', hereDetail: 'B, in place of A', windowTitle: 'Play in a new window',
-      windowDetail: 'A plays on'};
+    const texts = {
+      hereTitle: 'Play here',
+      hereDetail: 'B, in place of A',
+      windowTitle: 'Play in a new window',
+      windowDetail: 'A plays on',
+    };
     expect(offerCommand('a-2', texts).length).toBe(8);
     const command = offerCommand('a-2', {...texts, queueTitle: 'Add to\nqueue', queueDetail: 'plays after A'});
     expect(command.slice(8)).toEqual(['Add to queue', 'plays after A']);
@@ -47,8 +69,14 @@ describe('the offer', () => {
 
   it('takes queue as an answer', async () => {
     const holder = {offer: null};
-    const asked = offerStream(holder, relay(), {hereTitle: 'h', hereDetail: 'd', windowTitle: 'w',
-      windowDetail: 'd', queueTitle: 'q', queueDetail: 'd'});
+    const asked = offerStream(holder, relay(), {
+      hereTitle: 'h',
+      hereDetail: 'd',
+      windowTitle: 'w',
+      windowDetail: 'd',
+      queueTitle: 'q',
+      queueDetail: 'd',
+    });
     answerOffer(holder, /** @type {*} */ (holder.offer).id, 'queue');
     expect(await asked).toBe('queue');
   });

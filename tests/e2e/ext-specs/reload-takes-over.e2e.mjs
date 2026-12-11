@@ -77,8 +77,11 @@ async function playerOnPage(what, within) {
     state = await browser.execute(() => {
       const client = window.fastStream;
       const video = client?.player?.getVideo?.();
-      return {source: client?.source?.url || '', readyState: video ? video.readyState : -1,
-        failed: !!client?.interfaceController?.failed};
+      return {
+        source: client?.source?.url || '',
+        readyState: video ? video.readyState : -1,
+        failed: !!client?.interfaceController?.failed,
+      };
     });
     return state.readyState >= 2;
   }, {timeout: 30000, interval: 250}).catch(() => {});

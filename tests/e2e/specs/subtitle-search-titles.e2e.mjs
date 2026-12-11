@@ -132,8 +132,13 @@ describe('Subtitle search', function() {
     expect(state.releases[0]).toBe('The.Bear.S02E03.720p.WEB.h264-EDITH');
     expect(state.requests[0].query).toMatchObject({query: 'The Bear', languages: 'en', type: 'episode', season_number: '2', episode_number: '3'});
     expect(state.requests[1]).toEqual({where: 'features', query: {query: 'The Bear', type: 'tvshow'}});
-    expect(state.requests[2].query).toEqual({parent_feature_id: '1385125', season_number: '2', episode_number: '3', languages: 'en',
-      order_by: 'download_count'});
+    expect(state.requests[2].query).toEqual({
+      parent_feature_id: '1385125',
+      season_number: '2',
+      episode_number: '3',
+      languages: 'en',
+      order_by: 'download_count',
+    });
     expect(state.others.join(' ')).not.toMatch(/masha/i);
   });
 

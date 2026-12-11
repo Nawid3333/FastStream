@@ -107,8 +107,11 @@ describe('a settings file through export and import', () => {
   };
   const exportOptions = (options) => JSON.stringify(settingsForExport(options), null, 2);
   // Saved options of this build: the defaults, at this layout version.
-  const current = (keybinds = {}) => ({...DefaultOptions, keybindsVersion: KEYBINDS_VERSION,
-    keybinds: {...DefaultKeybinds, ...keybinds}});
+  const current = (keybinds = {}) => ({
+    ...DefaultOptions,
+    keybindsVersion: KEYBINDS_VERSION,
+    keybinds: {...DefaultKeybinds, ...keybinds},
+  });
   // A file exported before SubtitleSyncTool existed: version 5, no such key.
   const beforeT = (keybinds = {}) => {
     const saved = {...DefaultKeybinds, ...keybinds};

@@ -49,8 +49,13 @@ function loopedManifest(seconds, run) {
   const period = fixture.slice(fixture.indexOf('<Period'), fixture.indexOf('</Period>') + '</Period>'.length);
   // What it changes must be there as written: a changed fixture would otherwise give a wrong
   // manifest without a word.
-  for (const text of ['<Period id="0" start="PT0.0S">', 'mediaPresentationDuration="PT9.0S"',
-    'initialization="init-stream', 'media="chunk-stream', '.m4s"']) {
+  for (const text of [
+    '<Period id="0" start="PT0.0S">',
+    'mediaPresentationDuration="PT9.0S"',
+    'initialization="init-stream',
+    'media="chunk-stream',
+    '.m4s"',
+  ]) {
     if (!period.includes(text) && !fixture.includes(text)) throw new Error(`looped.mpd: the dash-template fixture has no ${text}`);
   }
   const count = Math.ceil(seconds / 9);
@@ -67,10 +72,22 @@ function loopedManifest(seconds, run) {
 }
 
 const MIME = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
-  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm',
-  '.mp4': 'video/mp4', '.m4s': 'video/iso.segment', '.m4a': 'audio/mp4', '.m3u8': 'application/vnd.apple.mpegurl',
-  '.ts': 'video/mp2t', '.mpd': 'application/dash+xml', '.vtt': 'text/vtt', '.webm': 'video/webm',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.wasm': 'application/wasm',
+  '.mp4': 'video/mp4',
+  '.m4s': 'video/iso.segment',
+  '.m4a': 'audio/mp4',
+  '.m3u8': 'application/vnd.apple.mpegurl',
+  '.ts': 'video/mp2t',
+  '.mpd': 'application/dash+xml',
+  '.vtt': 'text/vtt',
+  '.webm': 'video/webm',
 };
 
 /**
@@ -239,8 +256,11 @@ function benchHandler(buildDir) {
     const size = fs.statSync(abs).size;
     const headers = {
       'Content-Type': MIME[path.extname(abs)] || 'application/octet-stream',
-      'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp',
-      'Access-Control-Allow-Origin': '*', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store',
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
+      'Access-Control-Allow-Origin': '*',
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'no-store',
     };
     const range = byteRange(req.headers.range, size);
     if (range === 'unsatisfiable') {

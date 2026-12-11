@@ -162,12 +162,16 @@ describe('update-local.ps1', () => {
   it.runIf(process.platform === 'win32')('New-PrivateDirectory admits only this user, Administrators and SYSTEM', () => {
     const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-private-dir-'));
     const dir = path.join(parent, 'staging');
-    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    const r = spawnSync('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
       `$ErrorActionPreference = 'Stop'; . '${helper}'; New-PrivateDirectory '${dir}'; $a = Get-Acl -LiteralPath '${dir}'; ` +
       `[pscustomobject]@{me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value; ` +
       `protected = $a.AreAccessRulesProtected; rules = @($a.Access | ForEach-Object { '{0} {1} {2} {3}' -f ` +
       `$_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value, $_.FileSystemRights, ` +
-      `$_.AccessControlType, $_.IsInherited })} | ConvertTo-Json -Compress`],
+      `$_.AccessControlType, $_.IsInherited })} | ConvertTo-Json -Compress`,
+    ],
     {encoding: 'utf8', windowsHide: true});
     fs.rmSync(parent, {recursive: true, force: true});
     expect(r.stderr).toBe('');
@@ -194,9 +198,13 @@ describe('update-local.ps1', () => {
     // (PSMODULEPATH and PSModulePath), and Windows then reads the one left unchanged.
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^PSModulePath$/i.test(name)));
     env.PSModulePath = [path.join(pwsh.stdout.trim(), 'Modules'), process.env.PSModulePath].filter(Boolean).join(';');
-    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    const r = spawnSync('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
       `$ErrorActionPreference = 'Stop'; . '${helper}'; ` +
-      `try { New-PrivateDirectory '${dir}'; 'made' } catch { 'threw: ' + $_.Exception.Message }`],
+      `try { New-PrivateDirectory '${dir}'; 'made' } catch { 'threw: ' + $_.Exception.Message }`,
+    ],
     {encoding: 'utf8', windowsHide: true, env});
     fs.rmSync(parent, {recursive: true, force: true});
     expect(r.stdout.trim()).toBe('made');
@@ -206,7 +214,10 @@ describe('update-local.ps1', () => {
   // Windows' language, and without WSL_UTF8 every character is followed by a NUL.
   it.runIf(process.platform === 'win32')('ConvertFrom-WslVersionText reads the version off the first line', () => {
     const lines = (...text) => '(' + text.map((line) => `'${line}'`).join(' + [char]13 + [char]10 + ') + ')';
-    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    const r = spawnSync('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
       `$ErrorActionPreference = 'Stop'; . '${helper}'; ` +
       `$utf16 = -join ('WSL version: 2.6.1.0'.ToCharArray() | ForEach-Object { [string]$_ + [char]0 }); ` +
       '@(' + [
@@ -216,7 +227,8 @@ describe('update-local.ps1', () => {
         '[string](ConvertFrom-WslVersionText $utf16)',
         `[string](ConvertFrom-WslVersionText ${lines('Copyright (c) Microsoft Corporation.', 'Usage: wsl.exe 2.0')})`,
         `[string](ConvertFrom-WslVersionText '')`,
-      ].join(', ') + ') | ConvertTo-Json -Compress'],
+      ].join(', ') + ') | ConvertTo-Json -Compress',
+    ],
     {encoding: 'utf8', windowsHide: true});
     expect(r.stderr).toBe('');
     expect(JSON.parse(r.stdout)).toEqual(['2.6.1.0', '2.5.9.0', '2.4.13.0', '2.6.1.0', '', '']);
@@ -251,9 +263,13 @@ describe('update-local.ps1', () => {
   // nothing real asked or changed; its exit code is what the .cmd reads.
   describe.runIf(process.platform === 'win32')('the check\'s exit code', () => {
     const upToDate = {
-      STUB_NODE: '22.23.3', STUB_NODE_NEWEST: '22.23.3',
-      STUB_NPM: '11.9.0', STUB_NPM_NEWEST: '11.9.0',
-      STUB_PNPM: '11.28.0', STUB_BEHIND: '0', STUB_BRANCH: 'main',
+      STUB_NODE: '22.23.3',
+      STUB_NODE_NEWEST: '22.23.3',
+      STUB_NPM: '11.9.0',
+      STUB_NPM_NEWEST: '11.9.0',
+      STUB_PNPM: '11.28.0',
+      STUB_BEHIND: '0',
+      STUB_BRANCH: 'main',
     };
     // A stand-in answering what update-local.ps1 asks, from the environment; anything else fails
     // loudly.
@@ -317,13 +333,34 @@ describe('update-local.ps1', () => {
         // on PATH too, so the command below is the literal powershell.exe (CodeQL
         // js/command-line-injection)
         const env = {
-          SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec, PATHEXT: '.COM;.EXE;.BAT;.CMD',
-          PATH: [bin, powershellDir].join(';'), TEMP: temp, TMP: temp, LOCALAPPDATA: temp, APPDATA: temp,
-          USERPROFILE: dir, PSModulePath: path.join(powershellDir, 'Modules'),
-          ...upToDate, ...change,
+          SystemRoot: process.env.SystemRoot,
+          ComSpec: process.env.ComSpec,
+          PATHEXT: '.COM;.EXE;.BAT;.CMD',
+          PATH: [bin, powershellDir].join(';'),
+          TEMP: temp,
+          TMP: temp,
+          LOCALAPPDATA: temp,
+          APPDATA: temp,
+          USERPROFILE: dir,
+          PSModulePath: path.join(powershellDir, 'Modules'),
+          ...upToDate,
+          ...change,
         };
-        return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-          '-File', script, '-Repo', repo], {encoding: 'utf8', windowsHide: true, env, timeout});
+        return spawnSync('powershell.exe', [
+          '-NoProfile',
+          '-NonInteractive',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-File',
+          script,
+          '-Repo',
+          repo,
+        ], {
+          encoding: 'utf8',
+          windowsHide: true,
+          env,
+          timeout,
+        });
       } finally {
         fs.rmSync(dir, {recursive: true, force: true});
       }
@@ -366,10 +403,14 @@ describe('update-local.ps1', () => {
     const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-private-run-'));
     const dir = path.join(parent, 'staging');
     try {
-      const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      const r = spawnSync('powershell.exe', [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
         `$ErrorActionPreference = 'Stop'; . '${helper}'; ` +
         `try { Invoke-InPrivateDirectory '${dir}' { Set-Content -LiteralPath (Join-Path '${dir}' 'node.msi') 'x'; ${tail} }; 'done' } ` +
-        `catch { 'threw: ' + $_.Exception.Message }`],
+        `catch { 'threw: ' + $_.Exception.Message }`,
+      ],
       {encoding: 'utf8', windowsHide: true});
       expect(r.stdout.trim()).toBe(outcome);
       expect(fs.existsSync(dir)).toBe(false);
@@ -384,8 +425,12 @@ describe('update-local.ps1', () => {
     const lock = path.join(dir, 'lock.yaml');
     const marker = path.join(dir, '.modules.yaml');
     fs.writeFileSync(lock, 'a');
-    const ask = () => spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-      `$ErrorActionPreference = 'Stop'; . '${helper}'; Test-ChangedSince '${lock}' '${marker}'`],
+    const ask = () => spawnSync('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      `$ErrorActionPreference = 'Stop'; . '${helper}'; Test-ChangedSince '${lock}' '${marker}'`,
+    ],
     {encoding: 'utf8', windowsHide: true}).stdout.trim();
     try {
       expect(ask()).toBe('True'); // nothing installed yet
@@ -409,11 +454,15 @@ describe('update-local.ps1', () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-elevate-probe-'));
       try {
         const probe = path.join(dir, 'p');
-        const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        const r = spawnSync('powershell.exe', [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
           `$ErrorActionPreference = 'Stop'; New-Item -ItemType Directory -Path '${probe}' | Out-Null; ` +
           `$a = Get-Acl -LiteralPath '${probe}'; ` +
           `$a.SetOwner((New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-544'))); ` +
-          `Set-Acl -LiteralPath '${probe}' -AclObject $a; 'yes'`],
+          `Set-Acl -LiteralPath '${probe}' -AclObject $a; 'yes'`,
+        ],
         {encoding: 'utf8', windowsHide: true, timeout: 30000});
         if (r.stdout.trim() !== 'yes') {
           ctx.skip();
@@ -445,8 +494,18 @@ describe('update-local.ps1', () => {
         const msi = path.join(dir, 'node-v22.23.3-x64.msi');
         fs.writeFileSync(msi, body);
         const sha = crypto.createHash('sha256').update(body).digest('hex');
-        const run = (expected) => spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-          '-File', elevated, '-Msi', msi, '-Sha256', expected],
+        const run = (expected) => spawnSync('powershell.exe', [
+          '-NoProfile',
+          '-NonInteractive',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-File',
+          elevated,
+          '-Msi',
+          msi,
+          '-Sha256',
+          expected,
+        ],
         {encoding: 'utf8', windowsHide: true, timeout: 30000});
         expect(run('0'.repeat(64)).status).toBe(51);
         expect(run(sha).status).toBe(52);
@@ -462,12 +521,16 @@ describe('update-local.ps1', () => {
       const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-admin-only-'));
       try {
         const dir = path.join(parent, 'staging');
-        const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        const r = spawnSync('powershell.exe', [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
           `$ErrorActionPreference = 'Stop'; . '${helper}'; New-AdminOnlyDirectory '${dir}'; $a = Get-Acl -LiteralPath '${dir}'; ` +
           `[pscustomobject]@{owner = $a.GetOwner([System.Security.Principal.SecurityIdentifier]).Value; ` +
           `protected = $a.AreAccessRulesProtected; rules = @($a.Access | ForEach-Object { '{0} {1} {2} {3}' -f ` +
           `$_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value, $_.FileSystemRights, ` +
-          `$_.AccessControlType, $_.IsInherited })} | ConvertTo-Json -Compress`],
+          `$_.AccessControlType, $_.IsInherited })} | ConvertTo-Json -Compress`,
+        ],
         {encoding: 'utf8', windowsHide: true, timeout: 30000});
         expect(r.stderr).toBe('');
         const acl = JSON.parse(r.stdout);

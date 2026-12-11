@@ -43,8 +43,16 @@ function playerOf(videoTracks, audioTracks) {
   const player = Object.create(MP4Player.prototype);
   const traks = [...videoTracks, ...audioTracks].map((track) => ({tkhd: {track_id: track.id, flags: 1}, samples: []}));
   Object.assign(player, {
-    isPreview: false, isAudioOnly: false, pendingSeek: null, previewSeek: null, fileLength: 0, running: true,
-    currentVideoTrack: 0, currentAudioTrack: 0, videoTracks: [], audioTracks: [],
+    isPreview: false,
+    isAudioOnly: false,
+    pendingSeek: null,
+    previewSeek: null,
+    fileLength: 0,
+    running: true,
+    currentVideoTrack: 0,
+    currentAudioTrack: 0,
+    videoTracks: [],
+    audioTracks: [],
     video: {currentTime: 0},
     mp4box: {moov: {traks}},
     client: {getLevelManager: () => ({getCurrentAudioLevelID: () => null, filterAudioLevelsByLanguage: (levels) => levels})},
@@ -131,8 +139,12 @@ describe('the status line for sound Firefox cannot play', () => {
     showUnplayableAudio({options: {mpvMode: true}, interfaceController: {setStatusMessage, saveManager: {openInMpv}}},
         ['ec-3', 'ec-3', 'ac-3']);
     const [[key, message, type, expiry, onClick]] = setStatusMessage.mock.calls;
-    expect([key, message, type, expiry]).toEqual([StatusTypes.AUDIO_UNPLAYABLE,
-      'player_audio_unplayable_mpv|Dolby Digital Plus (E-AC-3), Dolby Digital (AC-3)', 'warning', 30000]);
+    expect([key, message, type, expiry]).toEqual([
+      StatusTypes.AUDIO_UNPLAYABLE,
+      'player_audio_unplayable_mpv|Dolby Digital Plus (E-AC-3), Dolby Digital (AC-3)',
+      'warning',
+      30000,
+    ]);
     onClick();
     expect(openInMpv).toHaveBeenCalledOnce();
   });

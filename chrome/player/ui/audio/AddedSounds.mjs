@@ -126,7 +126,9 @@ export async function readSoundTracks(file, nextId) {
  */
 export async function copySoundTrack(file, trackIndex, store, onProgress, cancelled) {
   const [{ALL_FORMATS, BlobSource, EncodedPacketSink, Input}, {MP4Writer}] = await Promise.all([
-    import('../../modules/remux/mediabunny.mjs'), import('../../modules/remux/mp4-writer.mjs')]);
+    import('../../modules/remux/mediabunny.mjs'),
+    import('../../modules/remux/mp4-writer.mjs'),
+  ]);
   const input = new Input({source: new BlobSource(file), formats: ALL_FORMATS});
   /** @type {?import('../../modules/remux/mp4-writer.mjs').MP4Writer} */
   let writer = null;

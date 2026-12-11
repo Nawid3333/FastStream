@@ -474,8 +474,11 @@ export default class HLSPlayer extends EventEmitter {
    * @return {import('../../modules/hls.mjs').ErrorData|UnplayableAudioError}
    */
   failureOf(data) {
-    const codecErrors = [Hls.ErrorDetails.MANIFEST_INCOMPATIBLE_CODECS_ERROR, Hls.ErrorDetails.BUFFER_ADD_CODEC_ERROR,
-      Hls.ErrorDetails.BUFFER_INCOMPATIBLE_CODECS_ERROR];
+    const codecErrors = [
+      Hls.ErrorDetails.MANIFEST_INCOMPATIBLE_CODECS_ERROR,
+      Hls.ErrorDetails.BUFFER_ADD_CODEC_ERROR,
+      Hls.ErrorDetails.BUFFER_INCOMPATIBLE_CODECS_ERROR,
+    ];
     return this.audioFailure && codecErrors.includes(data.details) ? new UnplayableAudioError(this.audioFailure) : data;
   }
 

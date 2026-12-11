@@ -126,8 +126,12 @@ describe('SubtitleTrack.equals', () => {
 describe('SubtitleTrack.loadURL', () => {
   // An embedding page's subtitle link that answered 404 was read as a file without cues.
   it('says the server refused the file', async () => {
-    vi.stubGlobal('fetch', async () => ({ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0),
-      headers: {get: () => 'text/html'}}));
+    vi.stubGlobal('fetch', async () => ({
+      ok: false,
+      status: 404,
+      arrayBuffer: async () => new ArrayBuffer(0),
+      headers: {get: () => 'text/html'},
+    }));
     try {
       await expect(new SubtitleTrack('a').loadURL('https://example.com/a.srt')).rejects.toThrow('Bad status code: 404');
     } finally {

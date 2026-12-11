@@ -52,12 +52,24 @@ const fingerprint = (text) => crypto.createHash('sha256').update(text.replace(/\
 // last compared with FastStream's. audioStsd is the part of mp4a, mp3 and ac3 that hls.js
 // moved into a function of its own; FastStream's three still write it themselves.
 const GENERATOR = {
-  box: '3be95e4b86fb60e6', hdlr: 'e0c90bbc326316c4', mdhd: 'cdc3ba76159a22d0',
-  mdia: '1b2a0acf2eff3569', minf: '80df4b37119d7aa3', moov: 'e3cd82b75009d3ea',
-  mvhd: 'eb71215e0ff0e24b', sdtp: 'e0bb271ea9082074', stbl: '6f00621fe9a01568',
-  stsd: '47fcef0672fd55e4', esds: '530e4a4eb388fe04', audioStsd: 'd692617b2bd3fee8',
-  mp4a: '07823ba170ab3d48', mp3: 'c92031e440a9fffe', ac3: '692472637ae525b3',
-  tkhd: '30f5e53f97cdd5f5', trak: '8afabf7b7534b8ee', initSegment: '2eeed446dd150342',
+  box: '3be95e4b86fb60e6',
+  hdlr: 'e0c90bbc326316c4',
+  mdhd: 'cdc3ba76159a22d0',
+  mdia: '1b2a0acf2eff3569',
+  minf: '80df4b37119d7aa3',
+  moov: 'e3cd82b75009d3ea',
+  mvhd: 'eb71215e0ff0e24b',
+  sdtp: 'e0bb271ea9082074',
+  stbl: '6f00621fe9a01568',
+  stsd: '47fcef0672fd55e4',
+  esds: '530e4a4eb388fe04',
+  audioStsd: 'd692617b2bd3fee8',
+  mp4a: '07823ba170ab3d48',
+  mp3: 'c92031e440a9fffe',
+  ac3: '692472637ae525b3',
+  tkhd: '30f5e53f97cdd5f5',
+  trak: '8afabf7b7534b8ee',
+  initSegment: '2eeed446dd150342',
 };
 // hls.js's normalizePts (src/remux/mp4-remuxer.ts), which hls2mp4/ptsNormalize.mjs rewrites.
 const NORMALIZE_PTS = '820954a4003e73d7';

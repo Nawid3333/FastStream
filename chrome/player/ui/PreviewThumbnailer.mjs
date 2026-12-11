@@ -22,8 +22,12 @@ const FailuresToStop = 3;
 
 // Segments that each begin with a keyframe and demux on their own (with the level's init segment), and progressive
 // files whose keyframes the MP4 player knows.
-const Modes = [PlayerModes.ACCELERATED_HLS, PlayerModes.ACCELERATED_DASH, PlayerModes.ACCELERATED_VM,
-  PlayerModes.ACCELERATED_MP4];
+const Modes = [
+  PlayerModes.ACCELERATED_HLS,
+  PlayerModes.ACCELERATED_DASH,
+  PlayerModes.ACCELERATED_VM,
+  PlayerModes.ACCELERATED_MP4,
+];
 
 class UnsupportedVideo extends Error {}
 // A part let go of (the RAM budget) or a range not downloaded: no failure of the decoder's.
@@ -363,8 +367,11 @@ export class PreviewThumbnailer {
     const frame = await this.decode(config, chunk);
     try {
       const size = thumbnailSize(frame.displayWidth, frame.displayHeight, globalThis.devicePixelRatio);
-      const image = await createImageBitmap(frame, {resizeWidth: size.width, resizeHeight: size.height,
-        resizeQuality: 'medium'});
+      const image = await createImageBitmap(frame, {
+        resizeWidth: size.width,
+        resizeHeight: size.height,
+        resizeQuality: 'medium',
+      });
       this.bytesEach = size.width * size.height * 4;
       return {time, image, bytes: this.bytesEach};
     } finally {

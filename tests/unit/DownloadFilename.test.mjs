@@ -47,8 +47,24 @@ describe('sanitizeDownloadFilename', () => {
     });
 
     it('removes every format character: soft hyphen, joiners, marks, tags', () => {
-      for (const code of [0xAD, 0x600, 0x61C, 0x6DD, 0x70F, 0x8E2, 0x200C, 0x200D, 0x206A, 0x206F,
-        0xFFF9, 0xFFFB, 0x110BD, 0x1D173, 0xE0001, 0xE0067]) {
+      for (const code of [
+        0xAD,
+        0x600,
+        0x61C,
+        0x6DD,
+        0x70F,
+        0x8E2,
+        0x200C,
+        0x200D,
+        0x206A,
+        0x206F,
+        0xFFF9,
+        0xFFFB,
+        0x110BD,
+        0x1D173,
+        0xE0001,
+        0xE0067,
+      ]) {
         expect(sanitizeDownloadFilename(between(code))).toBe('ab.txt');
       }
     });

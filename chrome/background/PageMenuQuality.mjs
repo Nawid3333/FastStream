@@ -178,12 +178,20 @@ export function startMenuChoice(frame, source, wanted) {
   const origin = originOf(frame);
   /** @type {MenuChoice} */
   const choice = {
-    url: source.url, document: frame.documentKey ?? null, origin, started: Date.now(),
-    probeCapMs: origin && NoMenu.has(origin) ? 0 : MenuProbeCapMs, gaveUp: false, hasMenu: false, answeredAt: null,
+    url: source.url,
+    document: frame.documentKey ?? null,
+    origin,
+    started: Date.now(),
+    probeCapMs: origin && NoMenu.has(origin) ? 0 : MenuProbeCapMs,
+    gaveUp: false,
+    hasMenu: false,
+    answeredAt: null,
     entries: new Promise((resolve) => {
       gotEntries = resolve;
     }),
-    result: Promise.resolve(null), pageFile: null, listeners: [],
+    result: Promise.resolve(null),
+    pageFile: null,
+    listeners: [],
   };
   choice.result = makeChoice(choice, frame, source.requestedUrl || null, wanted, gotEntries).catch((e) => {
     console.warn('Choosing the page player\'s menu quality failed', e);
@@ -239,8 +247,11 @@ async function makeChoice(choice, frame, requested, wanted, gotEntries) {
   // Found after its cap: what plays started on the page's file already, and its player's own probe may switch.
   if (choice.gaveUp || choice.answeredAt - choice.started > MenuProbeCapMs) return kept;
   const own = /** @type {string[]} */ ([choice.url, requested].filter(Boolean));
-  const select = askPage(tab.tabId, {type: MessageTypes.PAGE_QUALITY_SELECT, id: pick.control.id,
-    index: pick.control.index}, frame.frameId).then((switched) => {
+  const select = askPage(tab.tabId, {
+    type: MessageTypes.PAGE_QUALITY_SELECT,
+    id: pick.control.id,
+    index: pick.control.index,
+  }, frame.frameId).then((switched) => {
     const next = typeof switched?.url === 'string' && /^https?:/.test(switched.url) && !own.includes(switched.url) ?
       switched.url : null;
     if (next) {

@@ -139,8 +139,16 @@ export async function dragTool(tool, target, along) {
     if (!under || !el.contains(under)) {
       return `the place on ${target} is covered by ${under ? under.outerHTML.slice(0, 120) : 'nothing'}`;
     }
-    const drag = {bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y,
-      buttons: 1, dataTransfer: window.__toolDrag.dataTransfer};
+    const drag = {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      view: window,
+      clientX: x,
+      clientY: y,
+      buttons: 1,
+      dataTransfer: window.__toolDrag.dataTransfer,
+    };
     under.dispatchEvent(new DragEvent('dragenter', drag));
     window.__toolDrag.under.dispatchEvent(new DragEvent('dragleave', {...drag, cancelable: false}));
     under.dispatchEvent(new DragEvent('dragover', drag));

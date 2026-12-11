@@ -75,7 +75,9 @@ describe('the playlists that go to mpv with a stream', () => {
     const pack = await hlsPackage({url: `${ORIGIN}/pl/7/hi`, keyFrom: `${ORIGIN}/pl/7?token=k`, io});
     expect(pack.files.map((f) => f.name)).toEqual(['0.m3u8']);
     expect(pack.files[0].text.split('\n').filter((l) => l.startsWith('https'))).toEqual([
-      `${ORIGIN}/content/a/page-0.html?token=k`, `${ORIGIN}/content/a/page-1.html?token=k`]);
+      `${ORIGIN}/content/a/page-0.html?token=k`,
+      `${ORIGIN}/content/a/page-1.html?token=k`,
+    ]);
   });
 
   it('sends a stream whose server names no type, though it asks for no key, without adding one', async () => {
@@ -91,8 +93,12 @@ describe('the playlists that go to mpv with a stream', () => {
   });
 
   it('asks nothing for a stream named .m3u8, whatever its query: mpv opens it at once', async () => {
-    const {io, asked} = server({'/v/index.m3u8': {text: MASTER.replaceAll('/pl/7/', '/v/')},
-      '/v/lo': {text: MEDIA}, '/v/hi': {text: MEDIA}, '/content/a/page-0.html': {text: 'TS', keyed: true}});
+    const {io, asked} = server({
+      '/v/index.m3u8': {text: MASTER.replaceAll('/pl/7/', '/v/')},
+      '/v/lo': {text: MEDIA},
+      '/v/hi': {text: MEDIA},
+      '/content/a/page-0.html': {text: 'TS', keyed: true},
+    });
     expect(await hlsPackage({url: `${ORIGIN}/v/index.m3u8?token=k`, keyFrom: `${ORIGIN}/v/index.m3u8?token=k`, io})).toBeNull();
     expect(asked).toEqual([]);
   });
@@ -191,8 +197,14 @@ describe('the playlists that go to mpv with a stream', () => {
     const master = MASTER + '#EXT-X-SESSION-KEY:METHOD=AES-128,URI="/key"\n#EXT-X-SESSION-DATA:DATA-ID="a",URI="/d.json"\n' +
       '#EXT-X-STREAM-INF:BANDWIDTH=2000000\n#EXT-X-PROGRAM-DATE-TIME:2026-11-18T00:00:00Z\n/pl/7/mid\n/pl/7/stray\n' +
       '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="en",URI="/pl/7/en"\n';
-    const {io} = server({'/pl/7': {text: master}, '/pl/7/lo': {text: MEDIA}, '/pl/7/hi': {text: MEDIA},
-      '/pl/7/mid': {text: MEDIA}, '/pl/7/en': {text: MEDIA}, '/content/a/page-0.html': {text: 'TS'}});
+    const {io} = server({
+      '/pl/7': {text: master},
+      '/pl/7/lo': {text: MEDIA},
+      '/pl/7/hi': {text: MEDIA},
+      '/pl/7/mid': {text: MEDIA},
+      '/pl/7/en': {text: MEDIA},
+      '/content/a/page-0.html': {text: 'TS'},
+    });
     const pack = await hlsPackage({url: `${ORIGIN}/pl/7?token=k`, keyFrom: `${ORIGIN}/pl/7?token=k`, io});
     expect(pack.files.map((f) => f.name)).toEqual(['master.m3u8', '0.m3u8', '1.m3u8', '2.m3u8', '3.m3u8']);
     expect(pack.files[0].text).not.toMatch(/SESSION|I-FRAME|stray|https:/);
@@ -204,8 +216,13 @@ describe('the playlists that go to mpv with a stream', () => {
   it('reads at most 12 MB in all, reads at once sharing it, though the playlists come out smaller', async () => {
     const padded = MEDIA.replace('#EXT-X-ENDLIST', ' '.repeat(5 * 1024 * 1024) + '\n#EXT-X-ENDLIST');
     const master = MASTER + '#EXT-X-STREAM-INF:BANDWIDTH=2000000\n/pl/7/mid\n';
-    const {io} = server({'/pl/7': {text: master}, '/pl/7/lo': {text: padded}, '/pl/7/hi': {text: padded},
-      '/pl/7/mid': {text: padded}, '/content/a/page-0.html': {text: 'TS'}});
+    const {io} = server({
+      '/pl/7': {text: master},
+      '/pl/7/lo': {text: padded},
+      '/pl/7/hi': {text: padded},
+      '/pl/7/mid': {text: padded},
+      '/content/a/page-0.html': {text: 'TS'},
+    });
     expect(await hlsPackage({url: `${ORIGIN}/pl/7?token=k`, keyFrom: `${ORIGIN}/pl/7?token=k`, io})).toBeNull();
   });
 
@@ -218,8 +235,14 @@ describe('the playlists that go to mpv with a stream', () => {
 
   it('reads no more once the hand-off stopped', async () => {
     const stop = new AbortController();
-    const {io, asked} = server({'/pl/7': {text: MASTER}, '/pl/7/lo': {text: MEDIA}, '/pl/7/hi': {text: MEDIA},
-      '/content/a/page-0.html': {text: 'TS'}}, {onAsk: (url) => url.endsWith('/pl/7/lo') && stop.abort()});
+    const {io, asked} = server({
+      '/pl/7': {text: MASTER},
+      '/pl/7/lo': {text: MEDIA},
+      '/pl/7/hi': {text: MEDIA},
+      '/content/a/page-0.html': {text: 'TS'},
+    }, {
+      onAsk: (url) => url.endsWith('/pl/7/lo') && stop.abort(),
+    });
     expect(await hlsPackage({url: `${ORIGIN}/pl/7?token=k`, keyFrom: `${ORIGIN}/pl/7?token=k`, io, signal: stop.signal})).toBeNull();
     expect(asked.some((url) => url.includes('/pl/7/hi'))).toBe(false);
   });
@@ -235,8 +258,11 @@ describe('the playlists that go to mpv with a stream', () => {
 
   it('refuses a package its whole addresses make too large while it writes them, not after', async () => {
     const folder = `/${'d'.repeat(1957)}`;
-    const pack = (/** @type {string} */ text) => hlsPackage({url: `${ORIGIN}${folder}/pl`, keyFrom: `${ORIGIN}${folder}/pl`,
-      io: server({[`${folder}/pl`]: {text}}).io});
+    const pack = (/** @type {string} */ text) => hlsPackage({
+      url: `${ORIGIN}${folder}/pl`,
+      keyFrom: `${ORIGIN}${folder}/pl`,
+      io: server({[`${folder}/pl`]: {text}}).io,
+    });
     const lines = (/** @type {number} */ segments) => `#EXTM3U\n${'#EXTINF:6,\na.ts\n'.repeat(segments)}#EXT-X-ENDLIST\n`;
     const oneLine = (/** @type {number} */ keys) => `#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,${'URI="a",'.repeat(keys)}\n#EXTINF:6,\na.ts\n#EXT-X-ENDLIST\n`;
     expect((await pack(lines(100))).files[0].text.length).toBeGreaterThan(100 * 1957);

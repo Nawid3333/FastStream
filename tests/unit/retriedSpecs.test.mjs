@@ -38,7 +38,11 @@ describe('recordRetriedSpecs', () => {
     hook('0-3', 1, [spec]);
     hook('0-3', 0, [spec]);
     expect(records()).toEqual([{
-      suite: 'ext-amo', spec: 'tests/e2e/specs/save-fmp4.e2e.mjs', attempts: 2, passed: true, os: process.platform,
+      suite: 'ext-amo',
+      spec: 'tests/e2e/specs/save-fmp4.e2e.mjs',
+      attempts: 2,
+      passed: true,
+      os: process.platform,
     }]);
   });
 

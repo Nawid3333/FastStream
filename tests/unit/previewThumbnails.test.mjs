@@ -246,8 +246,13 @@ describe('the seek preview\'s pictures made with WebCodecs', () => {
   }
 
   const box = () => ({
-    ownerDocument: {createElement: () => ({classList: {add() {}}, style: {}, isConnected: false, remove: vi.fn(),
-      getContext: () => ({drawImage: vi.fn()})})},
+    ownerDocument: {createElement: () => ({
+      classList: {add() {}},
+      style: {},
+      isConnected: false,
+      remove: vi.fn(),
+      getContext: () => ({drawImage: vi.fn()}),
+    })},
     appendChild: vi.fn(),
   });
 
@@ -423,7 +428,10 @@ describe('the MP4 player\'s keyframes for the seek preview', () => {
     const player = Object.create(MP4Player.prototype);
     const keyframes = [{cts: 0, timescale: 1000, offset: 48, size: 10, is_sync: true}];
     Object.assign(player, {
-      isAudioOnly: false, currentVideoTrack: 0, previewDecoderConfig: null, previewDecoderTrak: undefined,
+      isAudioOnly: false,
+      currentVideoTrack: 0,
+      previewDecoderConfig: null,
+      previewDecoderTrak: undefined,
       metaData: {videoTracks: [{id: 1, codec: 'avc1.640028', video: {width: 1920, height: 1080}}], audioTracks: []},
       videoTracks: [{trak: {mdia: {minf: {stbl: {stsd: {entries: [entry]}}}}}, sortedSamples: keyframes}],
     });

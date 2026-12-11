@@ -18,8 +18,11 @@ describe('guessMediaInfo', () => {
     ['Dune Part Two 2024 Ganzer Film Deutsch | kino.to', 'kino.to', movie('Dune Part Two', 2024)],
     ['Titanic (1997) | Watch Full Movie Online Free', 'putlocker.vip', movie('Titanic', 1997)],
     ['Titanic 1997 - Stream HD', 'yesmovies.ag', movie('Titanic', 1997)],
-    ['Mission: Impossible – Dead Reckoning Part One (2023) | Paramount+', 'paramountplus.com',
-      movie('Mission: Impossible - Dead Reckoning Part One', 2023)],
+    [
+      'Mission: Impossible – Dead Reckoning Part One (2023) | Paramount+',
+      'paramountplus.com',
+      movie('Mission: Impossible - Dead Reckoning Part One', 2023),
+    ],
     ['Mission: Impossible - Fallout 2018 - Watch Online', 'primevideo.com', movie('Mission: Impossible - Fallout', 2018)],
     ['Spider-Man: No Way Home (2021) | 1080p', 'hdmovies.com', movie('Spider-Man: No Way Home', 2021)],
     ['Spider-Man No Way Home 2021 HD', 'hdmovies.com', movie('Spider-Man No Way Home', 2021)],

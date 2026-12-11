@@ -120,10 +120,22 @@ const settle = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
 describe('freshMpvArgs', () => {
   it('is the pipe, idle once, an immediate window and no terminal: nothing else', () => {
     expect(freshMpvArgs('P', false)).toEqual(['--input-ipc-server=P', '--idle=once', '--force-window=immediate', '--no-terminal']);
-    expect(freshMpvArgs('P', true)).toEqual(['--input-ipc-server=P', '--idle=once', '--force-window=immediate', '--no-terminal',
-      '--fullscreen']);
-    expect(freshMpvArgs('P', false, true)).toEqual(['--input-ipc-server=P', '--idle=once', '--force-window=immediate',
-      '--no-terminal', '--pause', '--window-minimized=yes', '--script-opts-append=auto_start-start_paused=yes']);
+    expect(freshMpvArgs('P', true)).toEqual([
+      '--input-ipc-server=P',
+      '--idle=once',
+      '--force-window=immediate',
+      '--no-terminal',
+      '--fullscreen',
+    ]);
+    expect(freshMpvArgs('P', false, true)).toEqual([
+      '--input-ipc-server=P',
+      '--idle=once',
+      '--force-window=immediate',
+      '--no-terminal',
+      '--pause',
+      '--window-minimized=yes',
+      '--script-opts-append=auto_start-start_paused=yes',
+    ]);
   });
 });
 
@@ -187,8 +199,10 @@ describe('loadInto', () => {
       {command: ['get_property', 'pid']},
     ]);
     // An mpv without the script refuses the message: the stream went nowhere.
-    expect(await loadInto('https://cdn.test/v.m3u8', {}, false, async () => ({ok: true,
-      replies: [{request_id: 1, error: 'invalid parameter'}, {request_id: 2, error: 'success', data: 9}]}), true))
+    expect(await loadInto('https://cdn.test/v.m3u8', {}, false, async () => ({
+      ok: true,
+      replies: [{request_id: 1, error: 'invalid parameter'}, {request_id: 2, error: 'success', data: 9}],
+    }), true))
         .toEqual({ok: false, refused: true, error: 'invalid parameter'});
   });
 
@@ -287,7 +301,9 @@ describe('playMpv', () => {
     expect(io.record.started).toEqual([]);
     expect(io.record.focused).toEqual([4242]);
     expect(loadfiles(io.record)).toEqual([{pipe: basePipe, command: {
-      name: 'loadfile', url: target, flags: 'replace',
+      name: 'loadfile',
+      url: target,
+      flags: 'replace',
       options: {'http-header-fields': '', 'force-media-title': 'Show - Episode 3'},
     }}]);
   });
@@ -308,8 +324,10 @@ describe('playMpv', () => {
 
   it('gives the headers, the start and the title with the file (per-file options)', async () => {
     const io = stand({running: [basePipe]});
-    await playMpv('mpv.exe', play({start: '754.5',
-      headers: ['Referer: https://site.test/a?b=1,2', 'User-Agent: UA (x, y)']}), {ipcToken: token}, io);
+    await playMpv('mpv.exe', play({
+      start: '754.5',
+      headers: ['Referer: https://site.test/a?b=1,2', 'User-Agent: UA (x, y)'],
+    }), {ipcToken: token}, io);
     expect(loadfiles(io.record)[0].command.options).toEqual({
       'http-header-fields': 'Referer: https://site.test/a?b=1\\,2,User-Agent: UA (x\\, y)',
       'force-media-title': 'Show - Episode 3',
@@ -346,7 +364,9 @@ describe('playMpv', () => {
     expect(busy.record.started).toEqual([]);
 
     const refusing = stand({running: [basePipe], answer: (commands) => ({ok: true, replies: [
-      {request_id: commands.length - 1, error: 'invalid parameter'}, {request_id: commands.length, data: 1}]})});
+      {request_id: commands.length - 1, error: 'invalid parameter'},
+      {request_id: commands.length, data: 1},
+    ]})});
     expect(await playMpv('mpv.exe', play(), {ipcToken: token}, refusing))
         .toEqual({ok: false, window: '', error: 'the open mpv refused the stream (invalid parameter): close it and send again'});
     expect(refusing.record.started).toEqual([]);
@@ -354,12 +374,18 @@ describe('playMpv', () => {
 
   it('starts one with helper-fixed arguments only when none runs, then loads the stream over its pipe', async () => {
     const io = stand();
-    const message = play({start: '12', headers: ['Referer: https://site.test/'], fullscreen: false,
-      subtitles: [{label: 'English', srt: 'one'}]});
+    const message = play({
+      start: '12',
+      headers: ['Referer: https://site.test/'],
+      fullscreen: false,
+      subtitles: [{label: 'English', srt: 'one'}],
+    });
     expect(await playMpv('C:/mpv/mpv.exe', message, {ipcToken: token}, {...io, subtitleBase: scratch('fs-thin-subs-')}))
         .toStrictEqual({ok: true, window: '', focus: 'True', foreground: 'True'});
-    expect(io.record.started).toEqual([{mpvPath: 'C:/mpv/mpv.exe',
-      args: [`--input-ipc-server=${basePipe}`, '--idle=once', '--force-window=immediate', '--no-terminal']}]);
+    expect(io.record.started).toEqual([{
+      mpvPath: 'C:/mpv/mpv.exe',
+      args: [`--input-ipc-server=${basePipe}`, '--idle=once', '--force-window=immediate', '--no-terminal'],
+    }]);
     // Nothing the extension sent is on the command line (the pipe is the helper's own).
     const line = io.record.started[0].args.join(' ').split(basePipe).join('<pipe>');
     for (const part of ['cdn.test', 'fs-id', 'Show', 'site.test', 'Referer', '12', 'English', '.srt']) {
@@ -394,8 +420,11 @@ describe('playMpv', () => {
       };
       const ipcRequest = io.ipcRequest;
       io.ipcRequest = (commands, timeoutMs, replyTimeoutMs, pipe) => io.record.running ?
-        Promise.resolve({ok: true, replies: commands.map((c, i) => ({request_id: i + 1, error: 'success',
-          data: c.command[0] === 'get_property' ? 4242 : null}))}) :
+        Promise.resolve({ok: true, replies: commands.map((c, i) => ({
+          request_id: i + 1,
+          error: 'success',
+          data: c.command[0] === 'get_property' ? 4242 : null,
+        }))}) :
         ipcRequest(commands, timeoutMs, replyTimeoutMs, pipe);
       const result = await playMpv('mpv.exe', play(), {ipcToken: token}, io);
       expect(result.ok).toBe(true);
@@ -522,8 +551,10 @@ describe('playMpv', () => {
     const nameless = stand({pipeUpAfter: Infinity, start: {ok: true}});
     await playMpv('/usr/bin/mpv', play(), {ipcToken: token}, {...nameless, platform: 'linux'});
     expect(nameless.record.stopped).toEqual([]);
-    for (const answer of [() => ({ok: false, busy: true, error: 'mpv did not answer'}),
-      () => ({ok: true, replies: [{request_id: 1, error: 'unknown command'}, {request_id: 2, data: 4242}]})]) {
+    for (const answer of [
+      () => ({ok: false, busy: true, error: 'mpv did not answer'}),
+      () => ({ok: true, replies: [{request_id: 1, error: 'unknown command'}, {request_id: 2, data: 4242}]}),
+    ]) {
       const found = stand({running: [basePipe], answer});
       await playMpv('mpv.exe', play(), {ipcToken: token}, found);
       expect(found.record.stopped).toEqual([]);
@@ -555,9 +586,15 @@ describe('playMpv', () => {
     const io = stand();
     expect((await playMpv('mpv.exe', play({newWindow: true, paused: true}), {ipcToken: token},
         {...io, randomHex: () => id})).window).toBe(id);
-    expect(io.record.started[0].args).toEqual([`--input-ipc-server=${basePipe}-${id}`, '--idle=once',
-      '--force-window=immediate', '--no-terminal', '--pause', '--window-minimized=yes',
-      '--script-opts-append=auto_start-start_paused=yes']);
+    expect(io.record.started[0].args).toEqual([
+      `--input-ipc-server=${basePipe}-${id}`,
+      '--idle=once',
+      '--force-window=immediate',
+      '--no-terminal',
+      '--pause',
+      '--window-minimized=yes',
+      '--script-opts-append=auto_start-start_paused=yes',
+    ]);
     // Started without raising it (launchViaWmi's raise): it waits in the taskbar.
     expect(io.record.raised).toEqual([false]);
     const plain = stand();
@@ -572,8 +609,13 @@ describe('playMpv', () => {
     expect(await playMpv('mpv.exe', play({window: id, queue: true}), {ipcToken: token}, io))
         .toStrictEqual({ok: true, window: id, reused: true, focus: 'True', foreground: 'True'});
     expect(io.record.asks.map((ask) => ask.pipe)).toEqual([`${basePipe}-${id}`]);
-    expect(io.record.asks[0].commands[0]).toEqual(['script-message-to', QueueScript, 'add-stream', target,
-      JSON.stringify({'http-header-fields': '', 'force-media-title': 'Show - Episode 3'})]);
+    expect(io.record.asks[0].commands[0]).toEqual([
+      'script-message-to',
+      QueueScript,
+      'add-stream',
+      target,
+      JSON.stringify({'http-header-fields': '', 'force-media-title': 'Show - Episode 3'}),
+    ]);
     expect(loadfiles(io.record)).toEqual([]);
     expect(io.record.started).toEqual([]);
     // With no mpv on the helper's pipe there is nothing to queue behind: a fresh one plays it, by loadfile.
@@ -602,8 +644,11 @@ describe('playMpv', () => {
     const other = takeLaunchLock(lockFile);
     const base = scratch('fs-thin-subs-');
     const io = {...stand({running: [basePipe]}), lockFile, subtitleBase: base};
-    expect(await playMpv('mpv.exe', play({window: id, target: `${target}&fs-private=1`,
-      subtitles: [{label: 'English', srt: 'one'}]}), {ipcToken: token}, io))
+    expect(await playMpv('mpv.exe', play({
+      window: id,
+      target: `${target}&fs-private=1`,
+      subtitles: [{label: 'English', srt: 'one'}],
+    }), {ipcToken: token}, io))
         .toStrictEqual({ok: false, window: id, closed: true, error: 'that mpv window was closed'});
     expect(io.record.asks.map((ask) => ask.pipe)).toEqual([`${basePipe}-${id}`]);
     expect(io.record.started).toEqual([]);
@@ -612,8 +657,10 @@ describe('playMpv', () => {
     expect(fs.readdirSync(base)).toEqual([]);
     other.release();
 
-    const busy = stand({running: [`${basePipe}-${id}`],
-      answer: () => ({ok: false, busy: true, error: 'mpv did not answer'})});
+    const busy = stand({
+      running: [`${basePipe}-${id}`],
+      answer: () => ({ok: false, busy: true, error: 'mpv did not answer'}),
+    });
     expect(await playMpv('mpv.exe', play({window: id}), {ipcToken: token}, busy))
         .toEqual({ok: false, window: id, error: 'mpv is busy and did not answer: try again in a moment'});
     expect(busy.record.started).toEqual([]);
@@ -648,8 +695,12 @@ describe('playMpv', () => {
       expect(first.reused).toBeUndefined();
       expect(record.args[0]).toBe(`--input-ipc-server=${ipcPipeFor(config)}`);
       const loads = () => record.mpv.requests.filter((r) => r.command.name === 'loadfile');
-      expect(loads()).toEqual([{request_id: 1, command: {name: 'loadfile', url: target, flags: 'replace',
-        options: {'http-header-fields': '', 'force-media-title': 'Show - Episode 3'}}}]);
+      expect(loads()).toEqual([{request_id: 1, command: {
+        name: 'loadfile',
+        url: target,
+        flags: 'replace',
+        options: {'http-header-fields': '', 'force-media-title': 'Show - Episode 3'},
+      }}]);
 
       // The next play goes into this one: no second start.
       const fakeOne = record.mpv;
@@ -690,9 +741,15 @@ describe('runIpc', () => {
       pipe: 'P',
     });
     expect(sent).toEqual({pipe: 'P', commands: [
-      {command: ['get_property', 'path']}, {command: ['set_property', 'pause', true]}, {command: ['get_property', 'duration']}]});
+      {command: ['get_property', 'path']},
+      {command: ['set_property', 'pause', true]},
+      {command: ['get_property', 'duration']},
+    ]});
     expect(result).toEqual({ok: true, replies: [
-      {error: 'success', data: 'https://cdn.test/v.m3u8'}, {error: 'success', data: undefined}, {error: 'success', data: 1440.5}]});
+      {error: 'success', data: 'https://cdn.test/v.m3u8'},
+      {error: 'success', data: undefined},
+      {error: 'success', data: 1440.5},
+    ]});
   });
 
   it('refuses the whole message, sending nothing, when one command is not allowed', async () => {
@@ -754,10 +811,16 @@ describe('runIpc', () => {
   it('tells a reply too large for one message as such, and keeps the others', async () => {
     const big = 'x'.repeat(MaxRelayLineBytes);
     expect(await runIpc([['get_property', 'pid'], ['get_property', 'media-title'], ['get_property', 'duration']], {
-      ipcRequest: async () => ({ok: true, replies: [{request_id: 1, error: 'success', data: 5},
-        {request_id: 2, error: 'success', data: big}, {request_id: 3, error: 'success', data: 60}]}),
-    })).toEqual({ok: true, replies: [{error: 'success', data: 5}, {error: 'reply too large', data: undefined},
-      {error: 'success', data: 60}]});
+      ipcRequest: async () => ({ok: true, replies: [
+        {request_id: 1, error: 'success', data: 5},
+        {request_id: 2, error: 'success', data: big},
+        {request_id: 3, error: 'success', data: 60},
+      ]}),
+    })).toEqual({ok: true, replies: [
+      {error: 'success', data: 5},
+      {error: 'reply too large', data: undefined},
+      {error: 'success', data: 60},
+    ]});
   });
 });
 
@@ -768,7 +831,8 @@ describe('raiseMpv', () => {
   it('raises the window by its pid, asking only that window\'s pipe', async () => {
     const asked = [];
     const focused = [];
-    const result = await raiseMpv(id, {ipcToken: token}, {platform: 'win32',
+    const result = await raiseMpv(id, {ipcToken: token}, {
+      platform: 'win32',
       ipcRequest: async (commands, timeoutMs, replyTimeoutMs, pipe) => {
         asked.push({pipe, commands});
         return {ok: true, replies: [{request_id: 1, error: 'success', data: 4242}]};
@@ -776,7 +840,8 @@ describe('raiseMpv', () => {
       focus: async (pid) => {
         focused.push(pid);
         return 'FOCUS=True FGOK=True';
-      }});
+      },
+    });
     expect(result).toEqual({ok: true, focus: 'True', foreground: 'True'});
     expect(asked).toEqual([{pipe: ipcPipeFor({ipcToken: token}, 'win32', {}, id), commands: [{command: ['get_property', 'pid']}]}]);
     expect(focused).toEqual([4242]);
@@ -789,13 +854,19 @@ describe('raiseMpv', () => {
         };
         expect(await raiseMpv(id, {}, {platform: 'win32', focus, ipcRequest: async () => ({ok: false, error: 'no mpv ipc'})}))
             .toEqual({ok: false, closed: true, error: 'that mpv window was closed'});
-        expect(await raiseMpv('', {}, {platform: 'win32', focus,
-          ipcRequest: async () => ({ok: false, busy: true, error: 'mpv did not answer'})}))
+        expect(await raiseMpv('', {}, {
+          platform: 'win32',
+          focus,
+          ipcRequest: async () => ({ok: false, busy: true, error: 'mpv did not answer'}),
+        }))
             .toEqual({ok: false, busy: true, error: 'mpv is busy and did not answer: try again in a moment'});
         expect(await raiseMpv(id, {}, {platform: 'win32', focus, ipcRequest: async () => ({ok: false, error: 'mpv ipc timeout'})}))
             .toEqual({ok: false, busy: true, error: 'mpv is busy and did not answer: try again in a moment'});
-        expect(await raiseMpv(id, {}, {platform: 'linux', focus,
-          ipcRequest: async () => ({ok: true, replies: [{request_id: 1, error: 'success', data: 4242}]})}))
+        expect(await raiseMpv(id, {}, {
+          platform: 'linux',
+          focus,
+          ipcRequest: async () => ({ok: true, replies: [{request_id: 1, error: 'success', data: 4242}]}),
+        }))
             .toEqual({ok: true});
       });
 });

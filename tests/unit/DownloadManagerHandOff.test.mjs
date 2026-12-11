@@ -15,8 +15,11 @@ vi.mock('../../chrome/player/modules/FSBlob.mjs', () => ({
       this.blobStore = new Map();
       this.inRam = new Map();
       this.names = new Map();
-      this.opfsManager = {sessionName: `fsblob-${++this.constructor.sessions}-me`, fileName: (id) => this.names.get(id) ?? null,
-        readSessionFile: vi.fn(async (session, name) => new Blob([`from ${session}/${name}`]))};
+      this.opfsManager = {
+        sessionName: `fsblob-${++this.constructor.sessions}-me`,
+        fileName: (id) => this.names.get(id) ?? null,
+        readSessionFile: vi.fn(async (session, name) => new Blob([`from ${session}/${name}`])),
+      };
       this.adoptStoredFile = vi.fn(async (id, session, name) => {
         if (name === 'broken') return false;
         this.blobStore.set(id, new Blob([`from ${session}/${name}`]));
@@ -102,7 +105,9 @@ describe('BufferHandOff.handOff', () => {
     const {session, entries} = manager.bufferHandOff.handOff();
     expect(session).toBe(manager.blobStore.opfsManager.sessionName);
     expect(entries.map((e) => [e.url, e.blob ? 'ram' : e.file])).toEqual([
-      [seg(1), 'ram'], [seg(2), 'ram'], [seg(3), 'f7'],
+      [seg(1), 'ram'],
+      [seg(2), 'ram'],
+      [seg(3), 'f7'],
     ]);
     // Plain records: nothing of the entry itself (functions do not survive the message).
     expect(Object.keys(entries[0]).sort()).toEqual(['blob', 'dataSize', 'rangeEnd', 'rangeStart', 'responseType', 'url']);
@@ -192,7 +197,8 @@ describe('BufferHandOff.adopt', () => {
     const again = taker.bufferHandOff.handOff();
     expect(again.session).toBe(taker.blobStore.opfsManager.sessionName);
     expect(again.entries.map((e) => [e.url, e.blob ? 'ram' : e.file])).toEqual([
-      [seg(2), 'ram'], [seg(1, NEW_SIG), 'ram'],
+      [seg(2), 'ram'],
+      [seg(1, NEW_SIG), 'ram'],
       [seg(3), taker.blobStore.names.get(taker.getIdentifier({url: seg(3), responseType: 'arraybuffer'}))],
     ]);
     // In RAM once each: the budget counts what it holds, no more.
@@ -239,8 +245,14 @@ describe('BufferHandOff.adopt', () => {
 
   it('takes one file under two issues of the link once', async () => {
     // A FreshLink renewal downloaded segment 1 again under its new link; both were handed over.
-    const twin = {url: seg(1, 't=CCC&s=150&e=43200'), rangeStart: undefined, rangeEnd: undefined,
-      responseType: 'arraybuffer', dataSize: 3, blob: new Blob(['one'])};
+    const twin = {
+      url: seg(1, 't=CCC&s=150&e=43200'),
+      rangeStart: undefined,
+      rangeEnd: undefined,
+      responseType: 'arraybuffer',
+      dataSize: 3,
+      blob: new Blob(['one']),
+    };
     const manager = new DownloadManager(null);
     manager.downloaders = [];
     const {taken, onDisk} = manager.bufferHandOff.adopt({...handOff, entries: [...handOff.entries, twin]}, NEW);
@@ -269,8 +281,14 @@ describe('BufferHandOff.adopt', () => {
      * @param {string} from - The old link's place, e.g. 'https://cdn.test/hls/AAA/'.
      * @return {*}
      */
-    const issuedAt = (from) => ({...handOff, url: `${from}master.m3u8`,
-      entries: handOff.entries.map((entry) => ({...entry, url: entry.url.replace('https://cdn.test/hls/x/', from).split('?')[0]}))});
+    const issuedAt = (from) => ({
+      ...handOff,
+      url: `${from}master.m3u8`,
+      entries: handOff.entries.map((entry) => ({
+        ...entry,
+        url: entry.url.replace('https://cdn.test/hls/x/', from).split('?')[0],
+      })),
+    });
 
     /**
      * The new player downloads a part: its data comes, and the store keeps it (DownloadEntry's success).
@@ -326,12 +344,21 @@ describe('BufferHandOff.adopt', () => {
     it('a file whose whole link changed: its ranges under the new one', async () => {
       const OLD_FILE = 'https://n1.files.test/a8f3k2/movie~x1.mp4?token=1';
       const NEW_FILE = 'https://n4.files.test/q09zz1/movie~y7.mp4?token=2';
-      const part = (url, start, end, text) => ({url, rangeStart: start, rangeEnd: end, responseType: 'arraybuffer',
-        dataSize: text.length, blob: new Blob([text])});
+      const part = (url, start, end, text) => ({
+        url,
+        rangeStart: start,
+        rangeEnd: end,
+        responseType: 'arraybuffer',
+        dataSize: text.length,
+        blob: new Blob([text]),
+      });
       const manager = new DownloadManager(null);
       manager.downloaders = [];
-      const {checked} = manager.bufferHandOff.adopt({url: OLD_FILE, session: null,
-        entries: [part(OLD_FILE, 0, 99, 'head'), part(OLD_FILE, 100, 199, 'rest')]}, NEW_FILE);
+      const {checked} = manager.bufferHandOff.adopt({
+        url: OLD_FILE,
+        session: null,
+        entries: [part(OLD_FILE, 0, 99, 'head'), part(OLD_FILE, 100, 199, 'rest')],
+      }, NEW_FILE);
       const first = manager.getFile({url: NEW_FILE, rangeStart: 0, rangeEnd: 99, responseType: 'arraybuffer'}, {}, 0).entry;
       expect(first.status).not.toBe(DownloadStatus.DOWNLOAD_COMPLETE);
       first.status = DownloadStatus.DOWNLOAD_COMPLETE;
@@ -567,8 +594,12 @@ describe('BufferHandOff.adopt', () => {
   it('moves no file after the next source\'s storage went, and lets the old session go', async () => {
     // Each was moved and then deleted: thousands of disk moves for a long video, while the
     // next source started.
-    const onDiskFiles = Array.from({length: 20}, (_, n) => ({url: seg(100 + n), responseType: 'arraybuffer',
-      dataSize: 5, file: 'f' + n}));
+    const onDiskFiles = Array.from({length: 20}, (_, n) => ({
+      url: seg(100 + n),
+      responseType: 'arraybuffer',
+      dataSize: 5,
+      file: 'f' + n,
+    }));
     const manager = new DownloadManager(null);
     manager.downloaders = [];
     const {onDisk} = manager.bufferHandOff.adopt({...handOff, entries: onDiskFiles}, OLD);
@@ -620,9 +651,16 @@ describe('a player going', () => {
    */
   function goingPlayer(bufferKeep) {
     const manager = playerWithDownloads();
-    return {source: {identifier: OLD, url: OLD}, bufferPage: {page: 'https://site.test/watch', near: 'https://site.test/',
-      identifier: OLD}, options: {bufferKeep}, fragmentsStore: {}, state: {currentTime: 0},
-    getCurrentVideoLevelID: () => null, getCurrentAudioLevelID: () => null, downloadManager: manager};
+    return {
+      source: {identifier: OLD, url: OLD},
+      bufferPage: {page: 'https://site.test/watch', near: 'https://site.test/', identifier: OLD},
+      options: {bufferKeep},
+      fragmentsStore: {},
+      state: {currentTime: 0},
+      getCurrentVideoLevelID: () => null,
+      getCurrentAudioLevelID: () => null,
+      downloadManager: manager,
+    };
   }
 
   it('names the session its reset deletes, for the background to delete if the page goes first', async () => {
@@ -633,8 +671,10 @@ describe('a player going', () => {
     await Promise.resolve();
     handOffBuffer(client);
     tellSessionGone(client);
-    expect(sendMessage).toHaveBeenCalledExactlyOnceWith({type: 'SESSION_GONE',
-      session: client.downloadManager.blobStore.opfsManager.sessionName});
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith({
+      type: 'SESSION_GONE',
+      session: client.downloadManager.blobStore.opfsManager.sessionName,
+    });
   });
 
   it('names none it handed over: those files are the next player\'s', async () => {

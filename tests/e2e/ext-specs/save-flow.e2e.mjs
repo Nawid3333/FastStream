@@ -166,8 +166,12 @@ describe('an accelerated MP4 of many ranges (embedded iframe)', function() {
         const video = window.fastStream?.currentVideo;
         if (!video) return {};
         if (video.paused) video.play().catch(() => {});
-        return {currentTime: video.currentTime, readyState: video.readyState,
-          error: video.error?.message || null, failed: !!window.fastStream.interfaceController?.failed};
+        return {
+          currentTime: video.currentTime,
+          readyState: video.readyState,
+          error: video.error?.message || null,
+          failed: !!window.fastStream.interfaceController?.failed,
+        };
       });
       return (state.currentTime > 101 && state.readyState >= 2) || state.failed || !!state.error;
     }, {timeout: 45000, interval: 500}).catch(() => {});

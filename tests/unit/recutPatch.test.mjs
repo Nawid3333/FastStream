@@ -4,8 +4,18 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {describe, expect, it} from 'vitest';
 import {
-  applyHunks, applyHunksByContext, bumpPackageJson, checkJavaScript, dropDependabotIgnores, mergeText,
-  mergeWebpack, parseDiff, renamedCounterpart, renameHashedChunks, spliceOnto, splitWebpack,
+  applyHunks,
+  applyHunksByContext,
+  bumpPackageJson,
+  checkJavaScript,
+  dropDependabotIgnores,
+  mergeText,
+  mergeWebpack,
+  parseDiff,
+  renamedCounterpart,
+  renameHashedChunks,
+  spliceOnto,
+  splitWebpack,
 } from '../../tools/recut-patch.mjs';
 
 // tools/recut-patch.mjs moves a library's pnpm patch onto a new release. Each piece below

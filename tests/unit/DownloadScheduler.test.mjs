@@ -51,8 +51,15 @@ function playing({time = 0, ahead = 120, options = {}, downloaders = 6, count = 
     destroyed: false,
     source: {},
     duration: count * SEGMENT_S,
-    options: {downloadAll: false, maxSpeed: -1, ramBudget: -1, bufferToDisk: false, maxVideoSize: -1, bufferAhead: 300,
-      ...options},
+    options: {
+      downloadAll: false,
+      maxSpeed: -1,
+      ramBudget: -1,
+      bufferToDisk: false,
+      maxVideoSize: -1,
+      bufferAhead: 300,
+      ...options,
+    },
     state: {currentTime: time, playing: true, bufferAhead: options.bufferAhead ?? 300, bufferBehind: 20},
     storageAvailable: 1e12,
     peers: {visible: () => true, livePeers: () => []},
@@ -180,10 +187,13 @@ describe('DownloadScheduler, the downloads ahead', () => {
   });
 
   it('starts nothing while it yields, waits its turn, or its RAM share is used up', () => {
-    for (const hold of [(manager) => manager.setYield(true), (manager) => manager.setWaiting(true),
+    for (const hold of [
+      (manager) => manager.setYield(true),
+      (manager) => manager.setWaiting(true),
       (manager, scheduler) => {
         scheduler.memoryFull = true;
-      }]) {
+      },
+    ]) {
       const {scheduler, manager, client} = playing();
       hold(manager, scheduler);
       expect(scheduler.predownloadFragments()).toBe(false);

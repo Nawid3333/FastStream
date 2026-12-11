@@ -12,8 +12,20 @@ const {qualityLabel} = vm.runInContext('PageQualityControl', context);
 
 describe('page-quality-control.js, a menu entry\'s label', () => {
   it('reads the heights players write', () => {
-    const heights = ['360p', '720p60', '1080p HDR', '720p (2.5 Mbps)', '1080P', '480', '2160p · HDR10', '4K', 'Full HD',
-      'HD', 'SD', '1440p60 HDR']
+    const heights = [
+      '360p',
+      '720p60',
+      '1080p HDR',
+      '720p (2.5 Mbps)',
+      '1080P',
+      '480',
+      '2160p · HDR10',
+      '4K',
+      'Full HD',
+      'HD',
+      'SD',
+      '1440p60 HDR',
+    ]
         .map((text) => qualityLabel(text)?.height);
     expect(heights).toEqual([360, 720, 1080, 720, 1080, 480, 2160, 2160, 1080, 720, 480, 1440]);
   });

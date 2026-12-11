@@ -16,8 +16,14 @@ describe('BrokenMedia', () => {
     // first, and only a skip past it plays on (dash-broken-segment.e2e.mjs, hls-fmp4).
     expect(isDecodeError({target: {error: {code: 3, message: 'MediaResult mozilla::FFmpegAudioDecoder<60>::' +
       'DecodeUsingFFmpeg(AVPacket *, bool &, MediaRawData *, DecodedData &, bool *): FFmpeg audio error'}}})).toBe(true);
-    for (const reason of [{target: {error: {code: 2}}}, {target: {error: null}}, 'Segment 1 failed to load',
-      {type: 'mediaError', details: 'bufferAppendError'}, null, undefined]) {
+    for (const reason of [
+      {target: {error: {code: 2}}},
+      {target: {error: null}},
+      'Segment 1 failed to load',
+      {type: 'mediaError', details: 'bufferAppendError'},
+      null,
+      undefined,
+    ]) {
       expect(isDecodeError(reason)).toBe(false);
     }
     const throwing = {get target() {

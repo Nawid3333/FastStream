@@ -90,8 +90,12 @@ try {
   /** @param {string} pathname */
   const get = async (pathname) => {
     const response = await fetch(`http://127.0.0.1:${port}${pathname}`);
-    return {status: response.status, cors: response.headers.get('access-control-allow-origin'),
-      rateLimit: response.headers.get('ratelimit-policy'), body: Buffer.from(await response.arrayBuffer())};
+    return {
+      status: response.status,
+      cors: response.headers.get('access-control-allow-origin'),
+      rateLimit: response.headers.get('ratelimit-policy'),
+      body: Buffer.from(await response.arrayBuffer()),
+    };
   };
   /**
    * @param {string} pathname

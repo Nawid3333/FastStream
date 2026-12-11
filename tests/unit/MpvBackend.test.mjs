@@ -329,13 +329,24 @@ describe('the play message', () => {
     const backend = new MpvBackend();
     backend.mpvPath = 'D:/tools/mpv.exe';
     const result = await backend.openStream('https://cdn.test/a.m3u8', undefined,
-        [{name: 'Referer', value: 'https://site.test/'}, {name: 'Cookie', value: 'secret'},
-          {name: 'User-Agent', value: 'Mozilla/5.0 (X11; Linux x86_64)'}],
-        'anime', PAGE, '  Show - Episode 1 ', {startTime: 754.5, subtitles: [{label: 'English', srt: SRT}, {srt: ' '}],
-          qualities: [{url: 'https://cdn.test/1080.mp4', label: '1080p', height: 1080}, {url: 'https://cdn.test/720.mp4', label: '720p', height: 720}]});
+        [
+          {name: 'Referer', value: 'https://site.test/'},
+          {name: 'Cookie', value: 'secret'},
+          {name: 'User-Agent', value: 'Mozilla/5.0 (X11; Linux x86_64)'},
+        ],
+        'anime', PAGE, '  Show - Episode 1 ', {
+          startTime: 754.5,
+          subtitles: [{label: 'English', srt: SRT}, {srt: ' '}],
+          qualities: [
+            {url: 'https://cdn.test/1080.mp4', label: '1080p', height: 1080},
+            {url: 'https://cdn.test/720.mp4', label: '720p', height: 720},
+          ],
+        });
     expect(result).toEqual({ok: true});
-    const qualities = encodeURIComponent(JSON.stringify([{label: '1080p', height: 1080, url: 'https://cdn.test/1080.mp4'},
-      {label: '720p', height: 720, url: 'https://cdn.test/720.mp4'}]));
+    const qualities = encodeURIComponent(JSON.stringify([
+      {label: '1080p', height: 1080, url: 'https://cdn.test/1080.mp4'},
+      {label: '720p', height: 720, url: 'https://cdn.test/720.mp4'},
+    ]));
     // Exactly the protocol's fields: the options page's mpv path, no single-instance flag (one window is the default;
     // newWindow asks for another).
     expect(sent).toStrictEqual([{
@@ -506,7 +517,8 @@ describe('the play message', () => {
     const srtOf = (chars) => '1\n00:00:01,000 --> 00:00:02,000\n' + '\u4E2D'.repeat(chars);
     const big = srtOf(1000000);
     await new MpvBackend().openStream('https://cdn.test/a.m3u8', undefined, undefined, undefined, PAGE, 'Title', {subtitles: [
-      ...['one', 'two', 'three', 'four', 'five', 'six'].map((label) => ({label, srt: big})), {label: 'small', srt: srtOf(10)},
+      ...['one', 'two', 'three', 'four', 'five', 'six'].map((label) => ({label, srt: big})),
+      {label: 'small', srt: srtOf(10)},
     ]});
     expect(sent[0].subtitles.map((s) => s.label)).toEqual(['one', 'two', 'three', 'four', 'five', 'small']);
     expect(new TextEncoder().encode(JSON.stringify(sent[0])).length).toBeLessThanOrEqual(HostMaxMessageBytes);

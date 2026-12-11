@@ -68,9 +68,13 @@ describe('RequestUtils.request', () => {
     const fetchMock = answering('', {status: 200});
     vi.stubGlobal('fetch', fetchMock);
     await RequestUtils.request({
-      url: 'https://example.com/q', method: 'POST', body: 'payload', usePlusForSpaces: true,
+      url: 'https://example.com/q',
+      method: 'POST',
+      body: 'payload',
+      usePlusForSpaces: true,
       query: {q: 'two words', empty: '', none: null, n: 3},
-      range: {start: 0, end: 9}, headers: {'X-Api-Key': 'k'},
+      range: {start: 0, end: 9},
+      headers: {'X-Api-Key': 'k'},
     });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://example.com/q?q=two+words&n=3');

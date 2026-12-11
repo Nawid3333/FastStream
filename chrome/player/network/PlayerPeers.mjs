@@ -235,12 +235,17 @@ export class PlayerPeers {
     const short = this.couldUseMore(state) && state.ahead < SHORT_AFTER_SEEK_S;
     const speed = this.measure(state, (wantsAhead || short) && !this.waiting && !this.yieldingNow);
     return {
-      visible, playing: !!state.playing, needy: this.needy(state),
+      visible,
+      playing: !!state.playing,
+      needy: this.needy(state),
       ramBytes: Math.max(0, state.ramBytes || 0),
       wants: wantsAhead && !this.isStuck(),
-      speed: Math.round(speed), rate: Math.max(0, Math.round(Number(state.rate) || 0)),
-      seen: this.seenAt, born: this.born,
-      shared: state.shared !== false, host: typeof state.host === 'string' ? state.host : '',
+      speed: Math.round(speed),
+      rate: Math.max(0, Math.round(Number(state.rate) || 0)),
+      seen: this.seenAt,
+      born: this.born,
+      shared: state.shared !== false,
+      host: typeof state.host === 'string' ? state.host : '',
     };
   }
 
@@ -334,8 +339,14 @@ export class PlayerPeers {
     const state = this.readState();
     if (state.saving) return false;
     if (state.playing && state.ahead < HIDDEN_PLAYING_KEEP_S) return false;
-    const own = {id: this.id, visible: false, playing: !!state.playing, seen: this.seenAt, born: this.born,
-      host: typeof state.host === 'string' ? state.host : ''};
+    const own = {
+      id: this.id,
+      visible: false,
+      playing: !!state.playing,
+      seen: this.seenAt,
+      born: this.born,
+      host: typeof state.host === 'string' ? state.host : '',
+    };
     return mustWait(own, this.livePeers(), this.waiting);
   }
 }

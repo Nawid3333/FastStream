@@ -47,7 +47,11 @@ describe('PageListeners', () => {
     page.mutate();
     page.document.documentElement = {};
     page.mutate();
-    expect(page.added.slice(2)).toEqual(['window message false', 'document play true', 'window message false',
-      'document play true']);
+    expect(page.added.slice(2)).toEqual([
+      'window message false',
+      'document play true',
+      'window message false',
+      'document play true',
+    ]);
   });
 });

@@ -73,7 +73,9 @@ describe('waitForSigned', () => {
       if (answer instanceof Error) throw answer;
       return answer;
     }, {
-      deadline: budget, interval, now: () => clock,
+      deadline: budget,
+      interval,
+      now: () => clock,
       sleep: async (ms) => {
         clock += ms;
       },

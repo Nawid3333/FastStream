@@ -17,10 +17,24 @@ describe('elementHeaderCommands', () => {
   });
 
   it('leaves the range, the encoding and the connection to Firefox, in any case', () => {
-    expect(elementHeaderCommands({'Range': 'bytes=0-999999', 'if-range': 'x', 'Accept-Encoding': 'identity',
-      'HOST': 'a', 'Connection': 'close', 'Content-Length': '5', 'Transfer-Encoding': 'chunked', 'TE': 'trailers',
-      'Upgrade': 'h2c', 'Keep-Alive': '5', 'Expect': '100-continue', 'Trailer': 'x', 'Proxy-Authorization': 'x',
-      'Cookie': 'a=b'})).toEqual([{operation: 'set', header: 'Cookie', value: 'a=b'}]);
+    expect(elementHeaderCommands({
+      'Range': 'bytes=0-999999',
+      'if-range': 'x',
+      'Accept-Encoding': 'identity',
+      'HOST': 'a',
+      'Connection': 'close',
+      'Content-Length': '5',
+      'Transfer-Encoding': 'chunked',
+      'TE': 'trailers',
+      'Upgrade': 'h2c',
+      'Keep-Alive': '5',
+      'Expect': '100-continue',
+      'Trailer': 'x',
+      'Proxy-Authorization': 'x',
+      'Cookie': 'a=b',
+    })).toEqual([
+      {operation: 'set', header: 'Cookie', value: 'a=b'},
+    ]);
   });
 
   it('makes no commands without headers', () => {
@@ -79,8 +93,12 @@ describe('DirectVideoPlayer\'s header rule', () => {
 
   it('lives 60 s, and is renewed every 10 s while the player has the source', async () => {
     await player.setSource(source({Referer: 'https://site.test/watch'}));
-    expect(sent).toEqual([{type: 'SET_HEADERS', url: 'https://cdn.test/v/film', lifetimeMs: HEADER_RULE_LIFETIME_MS,
-      commands: [{operation: 'set', header: 'Referer', value: 'https://site.test/watch'}]}]);
+    expect(sent).toEqual([{
+      type: 'SET_HEADERS',
+      url: 'https://cdn.test/v/film',
+      lifetimeMs: HEADER_RULE_LIFETIME_MS,
+      commands: [{operation: 'set', header: 'Referer', value: 'https://site.test/watch'}],
+    }]);
     expect(HEADER_RULE_LIFETIME_MS).toBe(60000);
     expect(HEADER_RULE_LIFETIME_MS).toBeGreaterThanOrEqual(HEADER_RULE_RENEW_MS * 5);
     await vi.advanceTimersByTimeAsync(HEADER_RULE_RENEW_MS * 3);

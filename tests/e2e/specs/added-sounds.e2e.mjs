@@ -17,8 +17,28 @@ const DIR = path.join(fixturesDir, 'added-sounds');
 const CUT = ['-i', LONG_FIXTURE, '-t', '40'];
 const FILES = {
   'sound.m4a': [...CUT, '-vn', '-c:a', 'aac', '-b:a', '96k', 'sound.m4a'],
-  'two-sounds.mkv': [...CUT, '-map', '0:v', '-map', '0:a', '-map', '0:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '96k',
-    '-metadata:s:a:0', 'language=eng', '-metadata:s:a:1', 'language=deu', '-metadata:s:a:1', 'title=Dub', 'two-sounds.mkv'],
+  'two-sounds.mkv': [
+    ...CUT,
+    '-map',
+    '0:v',
+    '-map',
+    '0:a',
+    '-map',
+    '0:a',
+    '-c:v',
+    'copy',
+    '-c:a',
+    'aac',
+    '-b:a',
+    '96k',
+    '-metadata:s:a:0',
+    'language=eng',
+    '-metadata:s:a:1',
+    'language=deu',
+    '-metadata:s:a:1',
+    'title=Dub',
+    'two-sounds.mkv',
+  ],
   'dolby.mka': [...CUT, '-vn', '-c:a', 'eac3', 'dolby.mka'],
 };
 
@@ -66,8 +86,10 @@ function state() {
       activeLanguage: added.active()?.language || null,
       sounds: added.sounds.map((one) => ({name: one.file.name, codec: one.codec, language: one.language, playable: one.playable})),
       status: messages.get('added-sound')?.message || '',
-      rows: [...document.querySelectorAll('.added_sound_item')].map((row) => ({text: row.textContent,
-        unplayable: row.classList.contains('added_sound_unplayable')})),
+      rows: [...document.querySelectorAll('.added_sound_item')].map((row) => ({
+        text: row.textContent,
+        unplayable: row.classList.contains('added_sound_unplayable'),
+      })),
     };
   });
 }

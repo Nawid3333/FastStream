@@ -26,7 +26,11 @@ const isCapture = (options) => options === true || !!(options && typeof options 
  */
 function fakeEvent(type, target, props) {
   return {
-    type, target, currentTarget: target, defaultPrevented: false, propagationStopped: false,
+    type,
+    target,
+    currentTarget: target,
+    defaultPrevented: false,
+    propagationStopped: false,
     immediatePropagationStopped: false,
     preventDefault() {
       this.defaultPrevented = true;

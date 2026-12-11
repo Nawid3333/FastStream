@@ -163,8 +163,16 @@ async function clickBarEnd(what, pause) {
         bar.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, button: 0, clientX: x, clientY: y}));
         const sought = window.fastStream.currentTime;
         document.dispatchEvent(new MouseEvent('mouseup', {bubbles: true, button: 0, clientX: x, clientY: y}));
-        return {clicked: true, before, sought, time: window.fastStream.currentTime, duration: window.fastStream.duration,
-          barWidth: bar.clientWidth, frame, visibility: document.visibilityState};
+        return {
+          clicked: true,
+          before,
+          sought,
+          time: window.fastStream.currentTime,
+          duration: window.fastStream.duration,
+          barWidth: bar.clientWidth,
+          frame,
+          visibility: document.visibilityState,
+        };
       } catch (e) {
         return {clicked: false, error: String(e)};
       }
@@ -187,15 +195,23 @@ async function clickBarEnd(what, pause) {
  */
 async function pageFrames() {
   await browser.switchFrame(null);
-  return browser.execute(() => ({visibility: document.visibilityState, window: `${innerWidth}x${innerHeight}`,
+  return browser.execute(() => ({
+    visibility: document.visibilityState,
+    window: `${innerWidth}x${innerHeight}`,
     frames: Array.from(document.querySelectorAll('iframe'), (frame) => {
       const style = getComputedStyle(frame);
       const box = frame.getBoundingClientRect();
-      return {player: frame.src.includes('player/index.html'), connected: frame.isConnected, display: style.display,
-        visibility: style.visibility, position: style.position,
+      return {
+        player: frame.src.includes('player/index.html'),
+        connected: frame.isConnected,
+        display: style.display,
+        visibility: style.visibility,
+        position: style.position,
         box: [Math.round(box.left), Math.round(box.top), Math.round(box.width), Math.round(box.height)],
-        inline: (frame.getAttribute('style') || '').slice(0, 300)};
-    })}));
+        inline: (frame.getAttribute('style') || '').slice(0, 300),
+      };
+    }),
+  }));
 }
 
 /**
@@ -381,9 +397,19 @@ describe('Autoplay next, on to a page whose player waits for a click', function(
       const state = await browser.execute(() => {
         const keys = window.fastStream?.interfaceController?.toolManager?.mediaKeys;
         const video = window.fastStream?.player?.getVideo?.();
-        return {metadata: navigator.mediaSession.metadata && {title: navigator.mediaSession.metadata.title},
-          info: keys?.info, artwork: keys?.artwork, taken: window.fastStream?.artworkTaken, mediaInfo: window.fastStream?.mediaInfo,
-          video: video && {readyState: video.readyState, width: video.videoWidth, paused: video.paused, src: String(video.currentSrc).slice(0, 40)}};
+        return {
+          metadata: navigator.mediaSession.metadata && {title: navigator.mediaSession.metadata.title},
+          info: keys?.info,
+          artwork: keys?.artwork,
+          taken: window.fastStream?.artworkTaken,
+          mediaInfo: window.fastStream?.mediaInfo,
+          video: video && {
+            readyState: video.readyState,
+            width: video.videoWidth,
+            paused: video.paused,
+            src: String(video.currentSrc).slice(0, 40),
+          },
+        };
       });
       throw new Error(`the overlay never got a picture of the video: ${JSON.stringify(state)}`);
     }
@@ -455,8 +481,11 @@ describe('Autoplay next, on to a page whose player waits for a click', function(
             {timeout: 10000, timeoutMsg: `${page}: the video never played`});
         const at = await clickBarEnd(page, false);
         await browser.pause(1500);
-        const after = await browser.execute(() => ({player: window.fastStream.player.constructor.name,
-          time: window.fastStream.currentTime, duration: window.fastStream.duration}));
+        const after = await browser.execute(() => ({
+          player: window.fastStream.player.constructor.name,
+          time: window.fastStream.currentTime,
+          duration: window.fastStream.duration,
+        }));
         // the click's own state tells a click that did not seek from one started again
         console.log(`      ${page}, 1.5 s after the click: ${JSON.stringify({...after, click: at})}`);
         // Started again, it would be about 1.5 s in.

@@ -31,8 +31,12 @@ describe('An MP4 whose first keyframe stretch runs past the first range', functi
   before(async function() {
     const data = fs.readFileSync(FIXTURE);
     server = http.createServer((req, res) => {
-      const headers = {'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin',
-        'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes'};
+      const headers = {
+        'Access-Control-Allow-Origin': '*',
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+        'Content-Type': 'video/mp4',
+        'Accept-Ranges': 'bytes',
+      };
       if (!req.url.startsWith('/long.mp4')) {
         res.writeHead(404, headers);
         res.end();
@@ -45,8 +49,11 @@ describe('An MP4 whose first keyframe stretch runs past the first range', functi
       const send = () => {
         if (res.destroyed) return;
         if (start > 0) laterRangesServed++;
-        res.writeHead(range ? 206 : 200, {...headers, 'Content-Length': end - start + 1,
-          ...(range ? {'Content-Range': `bytes ${start}-${end}/${data.length}`} : {})});
+        res.writeHead(range ? 206 : 200, {
+          ...headers,
+          'Content-Length': end - start + 1,
+          ...(range ? {'Content-Range': `bytes ${start}-${end}/${data.length}`} : {}),
+        });
         res.end(data.subarray(start, end + 1));
       };
       // The first range at once, the rest only after the spec is over.
@@ -78,8 +85,11 @@ describe('An MP4 whose first keyframe stretch runs past the first range', functi
         if (!video) return null;
         if (video.paused && video.readyState >= 2) video.play().catch(() => {});
         const buffered = video.buffered;
-        return {time: video.currentTime, readyState: video.readyState,
-          bufferedEnd: buffered.length ? buffered.end(buffered.length - 1) : 0};
+        return {
+          time: video.currentTime,
+          readyState: video.readyState,
+          bufferedEnd: buffered.length ? buffered.end(buffered.length - 1) : 0,
+        };
       });
       return !!last && last.time > 1;
     }, {timeout: 12000, interval: 200}).catch(() => {

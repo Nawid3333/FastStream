@@ -86,8 +86,14 @@ describe('Subtitle resync tool', function() {
         // none held (a release it never heard).
         const held = {0: 1, 1: 4, 2: 2};
         const mouse = (target, type, clientX, button) => target.dispatchEvent(
-            new MouseEvent(type, {bubbles: true, cancelable: true, clientX, clientY: box.top + 60, button,
-              buttons: type === 'mouseup' ? 0 : held[button]}));
+            new MouseEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              clientX,
+              clientY: box.top + 60,
+              button,
+              buttons: type === 'mouseup' ? 0 : held[button],
+            }));
 
         // right button: no drag
         const beforeRight = track.cues[0].startTime;
@@ -136,8 +142,11 @@ describe('Subtitle resync tool', function() {
       if (!subtitles.activeTracks.includes(track)) subtitles.activateTrack(track);
       const press = () => document.dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyT', key: 't', bubbles: true, cancelable: true}));
       press();
-      const opened = {started: syncer.started, shown: syncer.trackToSync === subtitles.activeTracks[0],
-        strip: !!document.querySelector('.fluid_controls_timeline_syncer .timeline_track')};
+      const opened = {
+        started: syncer.started,
+        shown: syncer.trackToSync === subtitles.activeTracks[0],
+        strip: !!document.querySelector('.fluid_controls_timeline_syncer .timeline_track'),
+      };
       press();
       return {opened, closedAfter: !syncer.started};
     });

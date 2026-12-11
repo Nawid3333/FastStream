@@ -151,8 +151,11 @@ describe('SCRAPE_CAPTIONS', () => {
     }), {status: 200});
     // B: 1 MB, 1 MB when let go, then 4 MB when let go again: 66 MB with A's.
     const gates = [Promise.withResolvers(), Promise.withResolvers()];
-    const pieces = [() => [megabyte], async () => (await gates[0].promise, [megabyte]),
-      async () => (await gates[1].promise, [megabyte, megabyte, megabyte, megabyte])];
+    const pieces = [
+      () => [megabyte],
+      async () => (await gates[0].promise, [megabyte]),
+      async () => (await gates[1].promise, [megabyte, megabyte, megabyte, megabyte]),
+    ];
     const slow = () => new Response(new ReadableStream({
       async pull(controller) {
         const piece = pieces.shift();
@@ -396,25 +399,51 @@ describe('the redirect to the player', () => {
     const page = loadContentScript();
     page.document.fullscreenEnabled = false;
     page.window.location = {...page.window.location, href: 'about:srcdoc', protocol: 'about:', origin: 'null', pathname: 'srcdoc'};
-    expect(await page.send({type: 'OPEN_PLAYER', url: PLAYER_URL, frameId: 0, parentFrameId: -1,
-      attempt: 1, force: true})).toBe('replaceall');
+    expect(await page.send({
+      type: 'OPEN_PLAYER',
+      url: PLAYER_URL,
+      frameId: 0,
+      parentFrameId: -1,
+      attempt: 1,
+      force: true,
+    })).toBe('replaceall');
   });
 
   it('lays it over an about:blank frame the page wrote too, which document.open() gave the page\'s address', async () => {
-    const page = loadContentScript({inFrame: true,
-      location: {hostname: '', href: 'about:blank', protocol: 'about:', origin: 'null', pathname: 'blank', search: ''}});
+    const page = loadContentScript({
+      inFrame: true,
+      location: {hostname: '', href: 'about:blank', protocol: 'about:', origin: 'null', pathname: 'blank', search: ''},
+    });
     page.document.fullscreenEnabled = false;
-    page.window.location = {hostname: 'site.example', href: 'https://site.example/page', protocol: 'https:',
-      origin: 'https://site.example', pathname: '/page', search: ''};
-    expect(await page.send({type: 'OPEN_PLAYER', url: PLAYER_URL, frameId: 3, parentFrameId: 0,
-      attempt: 1, force: true})).toBe('replaceall');
+    page.window.location = {
+      hostname: 'site.example',
+      href: 'https://site.example/page',
+      protocol: 'https:',
+      origin: 'https://site.example',
+      pathname: '/page',
+      search: '',
+    };
+    expect(await page.send({
+      type: 'OPEN_PLAYER',
+      url: PLAYER_URL,
+      frameId: 3,
+      parentFrameId: 0,
+      attempt: 1,
+      force: true,
+    })).toBe('replaceall');
   });
 
   it('reports the page\'s next leave once it stayed after all', async () => {
     const page = loadContentScript();
     page.document.fullscreenEnabled = false;
-    expect(await page.send({type: 'OPEN_PLAYER', url: PLAYER_URL, frameId: 0, parentFrameId: -1,
-      attempt: 1, force: true})).toBe('redirect');
+    expect(await page.send({
+      type: 'OPEN_PLAYER',
+      url: PLAYER_URL,
+      frameId: 0,
+      parentFrameId: -1,
+      attempt: 1,
+      force: true,
+    })).toBe('redirect');
     const removed = () => page.sent.filter((message) => message.type === 'FRAME_REMOVED').length;
     page.dispatchWindow('beforeunload');
     expect(removed()).toBe(0);
@@ -431,8 +460,14 @@ describe('the redirect to the player', () => {
     page.dispatchWindow('beforeunload');
     page.advance(2000);
     expect(removed()).toBe(1);
-    expect(await page.send({type: 'OPEN_PLAYER', url: PLAYER_URL, frameId: 0, parentFrameId: -1,
-      attempt: 1, force: true})).toBe('redirect');
+    expect(await page.send({
+      type: 'OPEN_PLAYER',
+      url: PLAYER_URL,
+      frameId: 0,
+      parentFrameId: -1,
+      attempt: 1,
+      force: true,
+    })).toBe('redirect');
     page.dispatchWindow('beforeunload');
     page.advance(5000);
     page.dispatchWindow('pagehide', {persisted: false});
@@ -657,10 +692,9 @@ describe('a click on a link to another page of the site', () => {
    * @param {function(Object): void} [pageListener] - The page's own listener.
    */
   function click(page, a, pageListener) {
-    const event = {type: 'click', isTrusted: true, target: a, button: 0, defaultPrevented: false,
-      preventDefault() {
-        this.defaultPrevented = true;
-      }};
+    const event = {type: 'click', isTrusted: true, target: a, button: 0, defaultPrevented: false, preventDefault() {
+      this.defaultPrevented = true;
+    }};
     for (const {type, listener} of page.document.listeners) {
       if (type === 'click') listener(event);
     }
@@ -784,8 +818,14 @@ describe('TOGGLE_MINIPLAYER', () => {
 
   it('stays out when told to leave before it was ever entered', async () => {
     const {page, iframe} = await pageWithPlayer();
-    expect(await page.send({type: 'TOGGLE_MINIPLAYER', frameId: 5, playerFrameId: 5, force: false, size: 0.25,
-      styles: {bottom: '0px', right: '0px'}})).toBe('exit');
+    expect(await page.send({
+      type: 'TOGGLE_MINIPLAYER',
+      frameId: 5,
+      playerFrameId: 5,
+      force: false,
+      size: 0.25,
+      styles: {bottom: '0px', right: '0px'},
+    })).toBe('exit');
     expect(iframe.style.getPropertyValue('position')).not.toBe('fixed');
   });
 
@@ -998,8 +1038,10 @@ describe('REPORT_LOADED_MEDIA', () => {
     for (const [manifest, segment] of [
       ['https://cdn.example/film.m3u8', (i) => `https://cdn.example/seg${i}.ts`],
       // Through a proxy that names the stream in its query, segments as well.
-      ['https://proxy.example/get?url=https%3A%2F%2Fcdn.example%2Ffilm.m3u8',
-        (i) => `https://proxy.example/get?url=https%3A%2F%2Fcdn.example%2Fseg${i}.ts`],
+      [
+        'https://proxy.example/get?url=https%3A%2F%2Fcdn.example%2Ffilm.m3u8',
+        (i) => `https://proxy.example/get?url=https%3A%2F%2Fcdn.example%2Fseg${i}.ts`,
+      ],
     ]) {
       const entries = requests(300).slice(0, 300);
       entries.push({name: manifest, initiatorType: 'fetch', responseStatus: 200, startTime: 300});
@@ -1299,8 +1341,15 @@ describe('a player over the whole page', () => {
     const music = page.document.createElement('audio');
     root.appendChild(music);
     music.paused = false;
-    await page.send({type: 'OPEN_PLAYER', url: PLAYER_URL, noRedirect: true, frameId: 0, parentFrameId: -1,
-      attempt: 1, force: true});
+    await page.send({
+      type: 'OPEN_PLAYER',
+      url: PLAYER_URL,
+      noRedirect: true,
+      frameId: 0,
+      parentFrameId: -1,
+      attempt: 1,
+      force: true,
+    });
     expect(music.paused).toBe(true);
   });
 
@@ -1317,8 +1366,15 @@ describe('a player over the whole page', () => {
     film.paused = false;
     call.paused = false;
     // No video on the page: opened with force (the toolbar on a page with only a stream).
-    await page.send({type: 'OPEN_PLAYER', url: PLAYER_URL, noRedirect: true, frameId: 0, parentFrameId: -1,
-      attempt: 1, force: true});
+    await page.send({
+      type: 'OPEN_PLAYER',
+      url: PLAYER_URL,
+      noRedirect: true,
+      frameId: 0,
+      parentFrameId: -1,
+      attempt: 1,
+      force: true,
+    });
     expect(page.document.querySelectorAll('iframe')).toHaveLength(1);
     expect([film.paused, call.paused]).toEqual([true, false]);
 
@@ -1356,8 +1412,15 @@ describe('a player over the whole page', () => {
     page.document.documentElement.rect = {x: 0, y: 0, width: 1280, height: 720};
     page.document.body.rect = {x: 0, y: 0, width: 1280, height: 720};
     const media = addPlayingAudio(page.document.body, count);
-    await page.send({type: 'OPEN_PLAYER', url: PLAYER_URL, noRedirect: true, frameId: 0, parentFrameId: -1,
-      attempt: 1, force: true});
+    await page.send({
+      type: 'OPEN_PLAYER',
+      url: PLAYER_URL,
+      noRedirect: true,
+      frameId: 0,
+      parentFrameId: -1,
+      attempt: 1,
+      force: true,
+    });
     return {page, media};
   }
   const play = (medium) => {

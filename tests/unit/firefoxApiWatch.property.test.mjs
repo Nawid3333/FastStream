@@ -9,11 +9,50 @@ import {GitHubOwners, LinkHosts, md, recordsOf, safeUrl} from '../../tools/firef
 // watcher would read back as "already reported". Random text rarely holds those, so the
 // generator mixes in the pieces that make them.
 
-const Pieces = ['@', '@owner', '#', '#12', 'GH-7', '<', '>', '<!--', '-->', '<img src=x>', '[', ']', '(', ')', '![x](y)',
-  '[a](https://evil.example)', 'https://', 'http://x.y', 'www.', '&', '&#64;', '\\', '*', '_', '|', '~', '\n', String.fromCharCode(0x200b),
-  String.fromCharCode(0x2028), 'ffw-item bug:1', '<!-- ffw-item bug:12 -->', '<!-- firefox-api-watch:release 161 -->', 'deadbeef12', ' ',
+const Pieces = [
+  '@',
+  '@owner',
+  '#',
+  '#12',
+  'GH-7',
+  '<',
+  '>',
+  '<!--',
+  '-->',
+  '<img src=x>',
+  '[',
+  ']',
+  '(',
+  ')',
+  '![x](y)',
+  '[a](https://evil.example)',
+  'https://',
+  'http://x.y',
+  'www.',
+  '&',
+  '&#64;',
+  '\\',
+  '*',
+  '_',
+  '|',
+  '~',
+  '\n',
+  String.fromCharCode(0x200b),
+  String.fromCharCode(0x2028),
+  'ffw-item bug:1',
+  '<!-- ffw-item bug:12 -->',
+  '<!-- firefox-api-watch:release 161 -->',
+  'deadbeef12',
+  ' ',
   // Pieces that join into an opener or a closer once one is taken out of the middle.
-  '`', '<!<!--', '<!', '--', '--->', '->', '`<!<!---- ffw-item bug:7 --->->`'];
+  '`',
+  '<!<!--',
+  '<!',
+  '--',
+  '--->',
+  '->',
+  '`<!<!---- ffw-item bug:7 --->->`',
+];
 const piece = fc.oneof(fc.constantFrom(...Pieces), fc.string({maxLength: 6}));
 const adversarial = fc.array(piece, {maxLength: 40}).map((parts) => parts.join(''));
 const noBackticks = adversarial.map((s) => s.replace(/`/g, ''));

@@ -28,7 +28,10 @@ class ScriptWorker {
     this.listeners = {};
     const scope = {
       crypto: globalThis.crypto,
-      Uint8Array, ArrayBuffer, Error, String,
+      Uint8Array,
+      ArrayBuffer,
+      Error,
+      String,
       postMessage: (data) => queueMicrotask(() => this.dispatch('message', {data})),
     };
     vm.runInNewContext(workerSource, scope);
@@ -55,12 +58,18 @@ const IV_HEX = '000102030405060708090a0b0c0d0e0f';
  */
 function parse(key) {
   const text = [
-    '#EXTM3U', '#EXT-X-VERSION:7', '#EXT-X-TARGETDURATION:4', '#EXT-X-MEDIA-SEQUENCE:0',
+    '#EXTM3U',
+    '#EXT-X-VERSION:7',
+    '#EXT-X-TARGETDURATION:4',
+    '#EXT-X-MEDIA-SEQUENCE:0',
     `#EXT-X-KEY:${key}`,
     '#EXT-X-MAP:URI="init.mp4"',
-    '#EXTINF:4,', 'seg0.m4s',
-    '#EXTINF:4,', 'seg1.m4s',
-    '#EXT-X-ENDLIST', '',
+    '#EXTINF:4,',
+    'seg0.m4s',
+    '#EXTINF:4,',
+    'seg1.m4s',
+    '#EXT-X-ENDLIST',
+    '',
   ].join('\n');
   return M3U8Parser.parseLevelPlaylist(text, 'http://127.0.0.1/stream/index.m3u8', 0, 'main', 0, null).fragments;
 }
@@ -213,8 +222,15 @@ describe('StreamLength.hlsProtected, as the player decides', () => {
   function playlist(body) {
     let n = 0;
     const lines = body.flatMap((line) => line === 'seg' ? ['#EXTINF:4,', `seg${n++}.m4s`] : [`#EXT-X-${line}`]);
-    return ['#EXTM3U', '#EXT-X-VERSION:7', '#EXT-X-TARGETDURATION:4', '#EXT-X-MEDIA-SEQUENCE:0',
-      ...lines, '#EXT-X-ENDLIST', ''].join('\n');
+    return [
+      '#EXTM3U',
+      '#EXT-X-VERSION:7',
+      '#EXT-X-TARGETDURATION:4',
+      '#EXT-X-MEDIA-SEQUENCE:0',
+      ...lines,
+      '#EXT-X-ENDLIST',
+      '',
+    ].join('\n');
   }
 
   const cases = {

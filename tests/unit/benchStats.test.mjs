@@ -70,16 +70,29 @@ describe('A/B benchmark numbers', () => {
   });
 
   it('renders one table line per measure', () => {
-    const table = renderTable([{scenario: 'mp4', measure: 'first frame', unit: 'ms',
-      result: compare([200, 205, 210, 215, 220], [150, 155, 160, 165, 170])}], {A: 'main', B: 'branch'});
+    const table = renderTable([{
+      scenario: 'mp4',
+      measure: 'first frame',
+      unit: 'ms',
+      result: compare([200, 205, 210, 215, 220], [150, 155, 160, 165, 170]),
+    }], {
+      A: 'main',
+      B: 'branch',
+    });
     expect(table.split('\n')).toHaveLength(3);
     expect(table).toContain('| mp4 | first frame | 210 ms | 160 ms | -50 (-23.8 %) | 5 | 0.008 | 5/5 | better |');
   });
 
   it('renders a run\'s report again from its numbers', () => {
-    const report = renderReport({at: 'now', labels: {A: 'main', B: 'branch'}, line: {rateMbit: 12, ttfbMs: 150},
-      rounds: 5, warmup: 1, failures: ['hls branch round 2: timed out'],
-      results: {mp4: {A: {pausedWake: [41, 41, 41, 41, 41]}, B: {pausedWake: [9, 9, 9, 9, 9]}}}});
+    const report = renderReport({
+      at: 'now',
+      labels: {A: 'main', B: 'branch'},
+      line: {rateMbit: 12, ttfbMs: 150},
+      rounds: 5,
+      warmup: 1,
+      failures: ['hls branch round 2: timed out'],
+      results: {mp4: {A: {pausedWake: [41, 41, 41, 41, 41]}, B: {pausedWake: [9, 9, 9, 9, 9]}}},
+    });
     expect(report).toContain('# A/B benchmark now');
     expect(report).toContain('media: 12 Mbit/s shared line, 150 ms to first byte.');
     expect(report).toContain('| mp4 | wake-ups while paused | 41 /s | 9 /s | -32 (-78 %) | 0 | 0.008 | 5/5 | better |');
@@ -87,8 +100,14 @@ describe('A/B benchmark numbers', () => {
   });
 
   it('names HTTP/2 and the silent answers in the line', () => {
-    const report = renderReport({labels: {A: 'main', B: 'branch'}, rounds: 1, warmup: 1, failures: [], results: {},
-      line: {rateMbit: 6, ttfbMs: 100, dropPct: 5, hangPct: 10, http2: true}});
+    const report = renderReport({
+      labels: {A: 'main', B: 'branch'},
+      rounds: 1,
+      warmup: 1,
+      failures: [],
+      results: {},
+      line: {rateMbit: 6, ttfbMs: 100, dropPct: 5, hangPct: 10, http2: true},
+    });
     expect(report).toContain('media: HTTP/2, 6 Mbit/s shared line, 100 ms to first byte, 5 % of answers cut part-way, ' +
       '10 % of answers silent part-way, their connection left open.');
   });

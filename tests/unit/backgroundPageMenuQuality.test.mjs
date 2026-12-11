@@ -350,8 +350,14 @@ describe('FastStream\'s player and qualities only the page player\'s menu knows'
       await bg.navigated(n, page);
       await bg.frameAdded(n, 0, page, `page-${n}`);
       await bg.request({tabId: n, url: file(`${n}-360p`), type: 'media'}, MP4);
-      await bg.message({type: 'PLAYER_LOADED', url: `moz-extension://bg-test/player/index.html?opener=page-${n}`,
-        parentFrameId: 0}, {tabId: n, frameId: 5});
+      await bg.message({
+        type: 'PLAYER_LOADED',
+        url: `moz-extension://bg-test/player/index.html?opener=page-${n}`,
+        parentFrameId: 0,
+      }, {
+        tabId: n,
+        frameId: 5,
+      });
       const asked = Date.now();
       await bg.message({type: 'REQUEST_SOURCES'}, {tabId: n, frameId: 5});
       await bg.wait(8000);
@@ -400,8 +406,14 @@ describe('FastStream\'s player and qualities only the page player\'s menu knows'
     await bg.navigated(2, 'https://hoster.test/embed/2/');
     await bg.frameAdded(2, 0, 'https://hoster.test/embed/2/', 'page-2');
     await bg.request({tabId: 2, url: file('2-360p'), type: 'media'}, MP4);
-    await bg.message({type: 'PLAYER_LOADED', url: 'moz-extension://bg-test/player/index.html?opener=page-2',
-      parentFrameId: 0}, {tabId: 2, frameId: 5});
+    await bg.message({
+      type: 'PLAYER_LOADED',
+      url: 'moz-extension://bg-test/player/index.html?opener=page-2',
+      parentFrameId: 0,
+    }, {
+      tabId: 2,
+      frameId: 5,
+    });
     const asked = Date.now();
     await bg.message({type: 'REQUEST_SOURCES'}, {tabId: 2, frameId: 5});
     await bg.wait(8000);

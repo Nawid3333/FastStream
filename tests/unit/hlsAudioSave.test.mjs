@@ -62,10 +62,16 @@ afterEach(() => {
  * @return {string} A media playlist, 2 s a segment.
  */
 function playlist(segments, {map, live = false} = {}) {
-  return ['#EXTM3U', '#EXT-X-VERSION:6', '#EXT-X-TARGETDURATION:2', '#EXT-X-MEDIA-SEQUENCE:0',
+  return [
+    '#EXTM3U',
+    '#EXT-X-VERSION:6',
+    '#EXT-X-TARGETDURATION:2',
+    '#EXT-X-MEDIA-SEQUENCE:0',
     ...(map ? [`#EXT-X-MAP:URI="${map}"`] : []),
     ...segments.flatMap((segment) => ['#EXTINF:2.0,', segment]),
-    ...(live ? [] : ['#EXT-X-ENDLIST']), ''].join('\n');
+    ...(live ? [] : ['#EXT-X-ENDLIST']),
+    '',
+  ].join('\n');
 }
 
 /**
@@ -92,8 +98,12 @@ function tsSegment(start, withPicture = false) {
  * @param {Map<string, string|Uint8Array>} options.files
  * @return {Object}
  */
-function hlsPlayer({audioTracks, levels = [{details: {totalduration: 6, live: false}, audioCodec: 'mp4a.40.2', videoCodec: 'avc1.42c014'}],
-  audioTrack = 0, files}) {
+function hlsPlayer({
+  audioTracks,
+  levels = [{details: {totalduration: 6, live: false}, audioCodec: 'mp4a.40.2', videoCodec: 'avc1.42c014'}],
+  audioTrack = 0,
+  files,
+}) {
   const store = {};
   const entries = new Map();
   const asked = [];

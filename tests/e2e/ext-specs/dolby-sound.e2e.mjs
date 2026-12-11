@@ -15,8 +15,18 @@ const FILE = 'dolby-ac3-only.mp4';
 
 describe('Dolby sound in the extension', function() {
   before(function() {
-    const shape = ensureMp4Shape('ac3-only.mp4', ['-i', path.join(fixturesDir, 'long-av.mp4'), '-map', '0:v',
-      '-map', '0:a', '-c:v', 'copy', '-c:a', 'ac3']);
+    const shape = ensureMp4Shape('ac3-only.mp4', [
+      '-i',
+      path.join(fixturesDir, 'long-av.mp4'),
+      '-map',
+      '0:v',
+      '-map',
+      '0:a',
+      '-c:v',
+      'copy',
+      '-c:a',
+      'ac3',
+    ]);
     const served = path.join(fixturesDir, FILE);
     if (!fs.existsSync(served)) fs.copyFileSync(shape, served);
   });

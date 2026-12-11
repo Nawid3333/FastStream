@@ -179,8 +179,7 @@ describe('the extension in a private window', function() {
           const v = document.querySelector('video');
           return !!v && v.readyState >= 2;
         }),
-        {timeout: 60000, interval: 1000,
-          timeoutMsg: 'video never reached HAVE_CURRENT_DATA in a private window'});
+        {timeout: 60000, interval: 1000, timeoutMsg: 'video never reached HAVE_CURRENT_DATA in a private window'});
 
     const state = await browser.execute(() => {
       const v = document.querySelector('video');
@@ -264,8 +263,7 @@ describe('the extension in a private window', function() {
     await browser.waitUntil(
         async () => browser.execute(
             () => !!document.querySelector('.fs-dialog .fs-dialog-input')),
-        {timeout: 20000,
-          timeoutMsg: 'the filename prompt never appeared in a private window'});
+        {timeout: 20000, timeoutMsg: 'the filename prompt never appeared in a private window'});
 
     const suggested = await browser.execute(
         () => document.querySelector('.fs-dialog-input').value);
@@ -295,8 +293,7 @@ describe('the extension in a private window', function() {
     await browser.waitUntil(
         async () => browser.execute(
             () => !!document.querySelector('.fs-dialog .fs-dialog-input')),
-        {timeout: 20000,
-          timeoutMsg: 'the filename prompt never appeared for a subtitle track in a private window'});
+        {timeout: 20000, timeoutMsg: 'the filename prompt never appeared for a subtitle track in a private window'});
     const suggested = await browser.execute(
         () => document.querySelector('.fs-dialog-input').value);
     console.log('      suggested subtitle filename:', JSON.stringify(suggested));

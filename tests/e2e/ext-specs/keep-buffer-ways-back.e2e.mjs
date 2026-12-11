@@ -81,10 +81,15 @@ async function playerState() {
   const state = await browser.execute(() => {
     const client = window.fastStream;
     const video = client?.player?.getVideo?.();
-    return {player: true, url: client?.source?.url || '', readyState: video?.readyState || 0,
-      failed: !!client?.interfaceController?.failed, tookBack: client?.bufferTakenBack || null,
+    return {
+      player: true,
+      url: client?.source?.url || '',
+      readyState: video?.readyState || 0,
+      failed: !!client?.interfaceController?.failed,
+      tookBack: client?.bufferTakenBack || null,
       downloaded: [...(client?.fragments || [])].filter((f) => f?.status === 3)
-          .map((f) => new URL(f.getContext().url).searchParams.get('i')).filter((i) => i !== null)};
+          .map((f) => new URL(f.getContext().url).searchParams.get('i')).filter((i) => i !== null),
+    };
   });
   await browser.switchFrame(null);
   return state;

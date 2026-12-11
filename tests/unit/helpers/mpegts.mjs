@@ -93,7 +93,8 @@ export function adtsFrame(sampleRate, channels = 2) {
   const length = 7 + payload.length;
   const profile = 1; // AAC LC, written as the object type minus one
   return Uint8Array.from([
-    0xff, 0xf1,
+    0xff,
+    0xf1,
     (profile << 6) | (rateIndex << 2) | (channels >> 2),
     ((channels & 3) << 6) | (length >> 11),
     (length >> 3) & 0xff,
@@ -173,8 +174,14 @@ function crc32(bytes) {
 function section(tableId, idExtension, body) {
   const length = 5 + body.length + 4;
   const bytes = [
-    tableId, 0xb0 | (length >> 8), length & 0xff,
-    idExtension >> 8, idExtension & 0xff, 0xc1, 0x00, 0x00,
+    tableId,
+    0xb0 | (length >> 8),
+    length & 0xff,
+    idExtension >> 8,
+    idExtension & 0xff,
+    0xc1,
+    0x00,
+    0x00,
     ...body,
   ];
   const crc = crc32(bytes);
@@ -194,8 +201,10 @@ function timestamp(prefix, value) {
   const low = ts & 0x7fff;
   return [
     (prefix << 4) | (high << 1) | 1,
-    mid >> 7, ((mid & 0x7f) << 1) | 1,
-    low >> 7, ((low & 0x7f) << 1) | 1,
+    mid >> 7,
+    ((mid & 0x7f) << 1) | 1,
+    low >> 7,
+    ((low & 0x7f) << 1) | 1,
   ];
 }
 
@@ -210,9 +219,14 @@ function pes(streamId, {pts, dts, data}) {
   const header = [0x80, hasDts ? 0xc0 : 0x80, times.length, ...times];
   const length = header.length + data.length;
   return Uint8Array.from([
-    0x00, 0x00, 0x01, streamId,
-    length > 0xffff ? 0 : length >> 8, length > 0xffff ? 0 : length & 0xff,
-    ...header, ...data,
+    0x00,
+    0x00,
+    0x01,
+    streamId,
+    length > 0xffff ? 0 : length >> 8,
+length > 0xffff ? 0 : length & 0xff,
+...header,
+...data,
   ]);
 }
 

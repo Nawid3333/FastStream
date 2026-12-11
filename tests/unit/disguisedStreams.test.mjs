@@ -21,8 +21,14 @@ const MASTER = '#EXTM3U\n#EXT-X-INDEPENDENT-SEGMENTS\n#EXT-X-STREAM-INF:BANDWIDT
  * @return {Object}
  */
 function response(url, {statusCode = 200, method = 'GET', type = 'xmlhttprequest', contentType = 'text/plain; charset=utf-8'} = {}) {
-  return {url, requestId: '1', statusCode, method, type,
-    responseHeaders: contentType === null ? [] : [{name: 'Content-Type', value: contentType}]};
+  return {
+    url,
+    requestId: '1',
+    statusCode,
+    method,
+    type,
+    responseHeaders: contentType === null ? [] : [{name: 'Content-Type', value: contentType}],
+  };
 }
 
 describe('which responses are read for a manifest', () => {

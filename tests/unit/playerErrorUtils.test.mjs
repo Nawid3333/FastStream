@@ -8,9 +8,14 @@ import {describeLoadError, describePlayerError, isNetworkFailure} from '../../ch
 describe('isNetworkFailure', () => {
   // A player built again asks the same server for the same fragment: no rebuild for those.
   it('knows the players\' network failures', () => {
-    for (const reason of ['Range 5 failed to load', 'Range 2 failed to load (HTTP 403; through the page: The page did not answer)',
-      'Segment 0:12 failed to load', 'Failed first fragment',
-      'No content range', {type: 'networkError', details: 'fragLoadError', fatal: true}]) {
+    for (const reason of [
+      'Range 5 failed to load',
+      'Range 2 failed to load (HTTP 403; through the page: The page did not answer)',
+      'Segment 0:12 failed to load',
+      'Failed first fragment',
+      'No content range',
+      {type: 'networkError', details: 'fragLoadError', fatal: true},
+    ]) {
       expect(isNetworkFailure(reason)).toBe(true);
     }
   });
@@ -28,9 +33,15 @@ describe('isNetworkFailure', () => {
   });
 
   it('leaves what a new player can get past', () => {
-    for (const reason of ['Playback stuck at 302.1', 'The video could not be buffered: QuotaExceededError',
+    for (const reason of [
+      'Playback stuck at 302.1',
+      'The video could not be buffered: QuotaExceededError',
       {type: 'mediaError', details: 'bufferAppendError', fatal: true},
-      {type: 'error', target: {error: {code: 3, message: 'decode'}}}, undefined, null, {}]) {
+      {type: 'error', target: {error: {code: 3, message: 'decode'}}},
+      undefined,
+      null,
+      {},
+    ]) {
       expect(isNetworkFailure(reason)).toBe(false);
     }
   });

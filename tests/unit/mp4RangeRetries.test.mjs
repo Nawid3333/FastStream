@@ -60,9 +60,16 @@ describe('MP4Player.destroy', () => {
     own.references = [];
     own.addReference(ReferenceTypes.MP4PLAYER, true);
     const player = {
-      running: true, mediaSource: null, videoSourceBuffer: null, audioSourceBuffer: null,
-      mediaSourceURL: null, loader: null, currentFragments: [shared, own], loopTimeout: null,
-      video: {pause: vi.fn(), removeAttribute: vi.fn(), load: vi.fn()}, emit: vi.fn(),
+      running: true,
+      mediaSource: null,
+      videoSourceBuffer: null,
+      audioSourceBuffer: null,
+      mediaSourceURL: null,
+      loader: null,
+      currentFragments: [shared, own],
+      loopTimeout: null,
+      video: {pause: vi.fn(), removeAttribute: vi.fn(), load: vi.fn()},
+      emit: vi.fn(),
     };
     MP4Player.prototype.destroy.call(player);
     expect(own.canFree()).toBe(true);

@@ -141,8 +141,15 @@ describe('migrateStorage', () => {
     for (const value of odd) {
       for (const downloadAll of [true, false]) {
         for (const bufferToDisk of [true, false]) {
-          const options = migrated({bufferAhead: value, maxVideoSize: value, bufferBehind: value, maxSpeed: value, ramBudget: value,
-            downloadAll, bufferToDisk});
+          const options = migrated({
+            bufferAhead: value,
+            maxVideoSize: value,
+            bufferBehind: value,
+            maxSpeed: value,
+            ramBudget: value,
+            downloadAll,
+            bufferToDisk,
+          });
           expect(AheadSteps).toContain(options.bufferAhead);
           expect(MaxSizeSteps).toContain(options.maxVideoSize);
           expect(BehindSteps).toContain(options.bufferBehind);

@@ -332,8 +332,41 @@ describe('StreamLengths', () => {
 
   it('reads the length of a WebM file played directly', async () => {
     // EBML header, Segment of unknown size, Info with a Duration of 125.5 s.
-    const webm = new Uint8Array([0x1A, 0x45, 0xDF, 0xA3, 0x80, 0x18, 0x53, 0x80, 0x67, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-      0x15, 0x49, 0xA9, 0x66, 0x8B, 0x44, 0x89, 0x88, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const webm = new Uint8Array([
+      0x1A,
+      0x45,
+      0xDF,
+      0xA3,
+      0x80,
+      0x18,
+      0x53,
+      0x80,
+      0x67,
+      0x01,
+      0xFF,
+      0xFF,
+      0xFF,
+      0xFF,
+      0xFF,
+      0xFF,
+      0xFF,
+      0x15,
+      0x49,
+      0xA9,
+      0x66,
+      0x8B,
+      0x44,
+      0x89,
+      0x88,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ]);
     new DataView(webm.buffer).setFloat64(25, 125500);
     const {fetch} = server({'https://cdn.example/clip.webm': {body: webm}});
     const lengths = new StreamLengths({fetch});
@@ -363,8 +396,11 @@ describe('StreamLengths', () => {
     const lengths = new StreamLengths({fetch, setHeaders: async () => {
       throw new Error('Invalid rule');
     }});
-    expect(await lengths.probe({url: 'https://cdn.example/p.m3u8', mode: HLS,
-      headers: [{name: 'Referer', value: 'https://site.example/watch/1'}]})).toBe(60);
+    expect(await lengths.probe({
+      url: 'https://cdn.example/p.m3u8',
+      mode: HLS,
+      headers: [{name: 'Referer', value: 'https://site.example/watch/1'}],
+    })).toBe(60);
     expect(calls).toHaveLength(1);
   });
 
@@ -429,15 +465,20 @@ describe('StreamLengths', () => {
     const setHeaders = vi.fn(async () => {});
     const lengths = new StreamLengths({fetch, setHeaders});
     expect(await lengths.probe({url: 'https://cdn.example/m.m3u8', mode: HLS, headers: {
-      'Referer': 'https://site.example/', 'Cookie': 'session=abc', 'Authorization': 'Bearer t', 'X-Token': 'x',
+      'Referer': 'https://site.example/',
+      'Cookie': 'session=abc',
+      'Authorization': 'Bearer t',
+      'X-Token': 'x',
     }})).toBe(60);
     expect(calls.map((call) => call.init.headers)).toEqual([
       {'authorization': 'Bearer t', 'x-token': 'x'},
       {'x-token': 'x'},
     ]);
     expect(setHeaders.mock.calls).toEqual([
-      ['https://cdn.example/m.m3u8', [{operation: 'set', header: 'referer', value: 'https://site.example/'},
-        {operation: 'set', header: 'cookie', value: 'session=abc'}]],
+      ['https://cdn.example/m.m3u8', [
+        {operation: 'set', header: 'referer', value: 'https://site.example/'},
+        {operation: 'set', header: 'cookie', value: 'session=abc'},
+      ]],
       ['https://other.test/v.m3u8', [{operation: 'set', header: 'referer', value: 'https://site.example/'}]],
     ]);
   });
@@ -465,7 +506,8 @@ describe('StreamLengths', () => {
 
   it('takes no length from an error answer, whatever its body says', async () => {
     const {fetch} = server({'https://cdn.example/expired.m3u8': {
-      status: 403, body: '#EXTM3U\n#EXTINF:10,\ndenied.ts\n#EXT-X-ENDLIST\n',
+      status: 403,
+      body: '#EXTM3U\n#EXTINF:10,\ndenied.ts\n#EXT-X-ENDLIST\n',
     }});
     const lengths = new StreamLengths({fetch});
     expect(await lengths.probe({url: 'https://cdn.example/expired.m3u8', mode: HLS})).toBeNull();
@@ -515,9 +557,14 @@ describe('StreamLengths', () => {
       'https://proxy.example/get?id=11': {body: segment},
     });
     const lengths = new StreamLengths({fetch});
-    for (const url of ['https://cdn.example/v/p.m3u8', 'https://cdn.example/v/seg-14.mp4?t=1727',
-      'https://cdn.example/v/seg-16.mp4?t=1728', 'https://cdn.example/v/seg-19.mp4?t=1731',
-      'https://cdn.example/v/film.mp4', 'https://proxy.example/get?id=11']) {
+    for (const url of [
+      'https://cdn.example/v/p.m3u8',
+      'https://cdn.example/v/seg-14.mp4?t=1727',
+      'https://cdn.example/v/seg-16.mp4?t=1728',
+      'https://cdn.example/v/seg-19.mp4?t=1731',
+      'https://cdn.example/v/film.mp4',
+      'https://proxy.example/get?id=11',
+    ]) {
       await lengths.probe({url, mode: url.endsWith('.m3u8') ? HLS : MP4});
     }
 
@@ -537,8 +584,19 @@ describe('StreamLengths', () => {
       {url: 'https://proxy.example/get?id=11', mode: MP4},
       {url: 'https://proxy.example/get?id=12', mode: MP4},
       {url: 'https://proxy.example/get?id=13', mode: HLS},
-    ])).toEqual([60, PIECE_LENGTH, PIECE_LENGTH, PIECE_LENGTH, PIECE_LENGTH, 1400, null, undefined,
-      PIECE_LENGTH, PIECE_LENGTH, undefined]);
+    ])).toEqual([
+      60,
+      PIECE_LENGTH,
+      PIECE_LENGTH,
+      PIECE_LENGTH,
+      PIECE_LENGTH,
+      1400,
+      null,
+      undefined,
+      PIECE_LENGTH,
+      PIECE_LENGTH,
+      undefined,
+    ]);
 
     // With no piece read, none is guessed.
     expect(new StreamLengths({fetch}).lengthsOf([

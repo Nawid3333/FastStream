@@ -100,8 +100,11 @@ describe('A segment that does not decode', function() {
               const recover = client.recoverPlayer.bind(client);
               client.recoverPlayer = (player, reason) => {
                 const error = reason?.target?.error;
-                const entry = {at: Math.round(performance.now()), time: client.currentTime,
-                  reason: error ? `error ${error.code}: ${error.message}` : String(reason?.details || reason).slice(0, 200)};
+                const entry = {
+                  at: Math.round(performance.now()),
+                  time: client.currentTime,
+                  reason: error ? `error ${error.code}: ${error.message}` : String(reason?.details || reason).slice(0, 200),
+                };
                 entry.rebuilt = recover(player, reason);
                 log.push(entry);
                 return entry.rebuilt;
@@ -109,8 +112,12 @@ describe('A segment that does not decode', function() {
             }
             if (!video) return {time: 0, failed: false, rebuilds: 0};
             if (video.paused && !video.ended) video.play().catch(() => {});
-            return {time: video.currentTime, failed: !!client.interfaceController.failed,
-              rebuilds: client.recoveries.times.length, log: client.recoveryLog};
+            return {
+              time: video.currentTime,
+              failed: !!client.interfaceController.failed,
+              rebuilds: client.recoveries.times.length,
+              log: client.recoveryLog,
+            };
           });
           return state.time > BROKEN_END + 0.5 || state.failed;
         }, {timeout: 45000, interval: 250});

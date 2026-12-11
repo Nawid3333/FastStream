@@ -33,16 +33,31 @@ function fileWithTracksEndingApart(videoSeconds, audioSeconds, keyframeEvery = 1
  * @return {Object} The player and a way to give its mp4box a part of the file.
  */
 function playerOf(file) {
-  const idle = () => ({updating: false, sourceBuffer: {updating: false}, toDo: [],
-    appendBuffer: () => Promise.resolve(), dropQueuedMedia() {}});
+  const idle = () => ({
+    updating: false,
+    sourceBuffer: {updating: false},
+    toDo: [],
+    appendBuffer: () => Promise.resolve(),
+    dropQueuedMedia() {},
+  });
   const player = Object.create(MP4Player.prototype);
   Object.assign(player, {
-    isPreview: false, isAudioOnly: false, nothingToPreview: false, loader: null, pendingSeek: null, previewSeek: null,
-    currentVideoTrack: 0, currentAudioTrack: 0, fileLength: file.byteLength,
-    currentFragments: [], rangeRetries: new Map(), fedRanges: new Map(),
+    isPreview: false,
+    isAudioOnly: false,
+    nothingToPreview: false,
+    loader: null,
+    pendingSeek: null,
+    previewSeek: null,
+    currentVideoTrack: 0,
+    currentAudioTrack: 0,
+    fileLength: file.byteLength,
+    currentFragments: [],
+    rangeRetries: new Map(),
+    fedRanges: new Map(),
     video: {currentTime: 0, duration: 20},
     mediaSource: {readyState: 'open', endOfStream: vi.fn()},
-    videoSourceBuffer: idle(), audioSourceBuffer: idle(),
+    videoSourceBuffer: idle(),
+    audioSourceBuffer: idle(),
     segmentAppender: {append: vi.fn(), reloaded: vi.fn()},
     removeFromBuffers: vi.fn(),
     updateDuration: vi.fn(),

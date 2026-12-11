@@ -5,8 +5,15 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 // wrapped above the bar, for its reading time when it is new, and while the pointer is on it.
 
 const {elements, bubble} = vi.hoisted(() => ({
-  elements: [0, 1, 2].map(() => ({style: {}, textContent: '', className: '', onclick: null, scrollWidth: 0, clientWidth: 0,
-    removeAttribute() {}})),
+  elements: [0, 1, 2].map(() => ({
+    style: {},
+    textContent: '',
+    className: '',
+    onclick: null,
+    scrollWidth: 0,
+    clientWidth: 0,
+    removeAttribute() {},
+  })),
   bubble: {style: {display: 'none'}, textContent: '', className: ''},
 }));
 vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({DOMElements: {statusMessages: elements, statusFullText: bubble}}));

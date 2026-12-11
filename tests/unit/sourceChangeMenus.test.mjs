@@ -10,8 +10,13 @@ vi.stubGlobal('window', {});
 
 const el = () => doc.body.appendChild(doc.createElement('div'));
 const dom = {
-  playerContainer: el(), languageButton: el(), languageMenu: el(), audioTracksBtn: el(), audioSourceList: el(),
-  videoSource: el(), videoSourceList: el(),
+  playerContainer: el(),
+  languageButton: el(),
+  languageMenu: el(),
+  audioTracksBtn: el(),
+  audioSourceList: el(),
+  videoSource: el(),
+  videoSourceList: el(),
 };
 globalThis.__sourceChangeMenusDom = dom;
 
@@ -131,7 +136,9 @@ describe('the sound menu\'s added sounds', () => {
     const client = singleLevelClient();
     client.player = {};
     client.addedSounds = {
-      sounds, activeId, preparingId: null,
+      sounds,
+      activeId,
+      preparingId: null,
       active: () => sounds.find((sound) => sound.id === activeId) || null,
       activate: vi.fn(async () => true),
       remove: vi.fn(),
@@ -139,8 +146,15 @@ describe('the sound menu\'s added sounds', () => {
     return client;
   }
 
-  const sound = (id, playable = true) => ({id, playable, reason: playable ? null : 'player_audio_added_unplayable', codec: playable ? 'aac' : 'eac3',
-    name: null, language: 'de', file: {name: `${id}.mkv`}});
+  const sound = (id, playable = true) => ({
+    id,
+    playable,
+    reason: playable ? null : 'player_audio_added_unplayable',
+    codec: playable ? 'aac' : 'eac3',
+    name: null,
+    language: 'de',
+    file: {name: `${id}.mkv`},
+  });
   const rows = () => dom.audioSourceList.children;
   const text = (row) => row.children[0]?.textContent ?? row.textContent;
 
@@ -159,8 +173,13 @@ describe('the sound menu\'s added sounds', () => {
     const menu = new AudioQualityChanger();
     const client = clientWithSounds([sound('one'), sound('dolby', false)]);
     menu.updateQualityLevels(client);
-    expect(rows().map(text)).toEqual(['English -  @0 kbps player_quality_current', 'player_audio_added_header',
-      'one.mkv - de (aac)', 'dolby.mkv - de (Dolby Digital Plus (E-AC-3))', 'player_audio_add_file']);
+    expect(rows().map(text)).toEqual([
+      'English -  @0 kbps player_quality_current',
+      'player_audio_added_header',
+      'one.mkv - de (aac)',
+      'dolby.mkv - de (Dolby Digital Plus (E-AC-3))',
+      'player_audio_add_file',
+    ]);
     rows()[2].fire('click', {stopPropagation() {}});
     expect(client.addedSounds.activate).toHaveBeenCalledWith('one');
     const refused = vi.fn();
@@ -199,7 +218,10 @@ describe('the sound menu\'s downloads', () => {
     menu.updateQualityLevels(client);
     const rows = dom.audioSourceList.children;
     expect(rows.map((row) => row.children[0]?.textContent ?? row.textContent)).toEqual([
-      'English -  @0 kbps player_quality_current', 'English 5.1 - Dolby Digital Plus (E-AC-3)', 'player_audio_add_file']);
+      'English -  @0 kbps player_quality_current',
+      'English 5.1 - Dolby Digital Plus (E-AC-3)',
+      'player_audio_add_file',
+    ]);
     const saved = vi.fn();
     menu.on('saveTrack', saved);
     const download = (row) => row.children.find((child) => child.classList.contains('audio_download_tool'));

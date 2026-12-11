@@ -39,8 +39,11 @@ describe('BufferHandOff', () => {
         const store = {ownBlob: vi.fn(async () => true)};
         const {host, downloads} = hostOf(store);
         const buffer = new BufferHandOff(host);
-        const {taken, bytes, checked, check} = buffer.adopt({url: OLD, session: null,
-          entries: [{url: seg(1), responseType: 'arraybuffer', dataSize: 3, blob: new Blob(['one'])}]}, NEW);
+        const {taken, bytes, checked, check} = buffer.adopt({
+          url: OLD,
+          session: null,
+          entries: [{url: seg(1), responseType: 'arraybuffer', dataSize: 3, blob: new Blob(['one'])}],
+        }, NEW);
         expect([taken, bytes, check]).toEqual([1, 3, null]);
         expect(await checked).toBe(true);
         expect(host.add).toHaveBeenCalledTimes(1);
@@ -59,11 +62,19 @@ describe('BufferHandOff', () => {
 
   it('hands over its host\'s finished files: RAM ones in the order asked for up to the cap, then the disk\'s', () => {
     const ram = new Map([['a', new Blob(['aa'])], ['b', new Blob(['bb'])]]);
-    const store = {blobStore: new Map([...ram, ['c', new Blob(['on disk'])]]), isInRam: (id) => ram.has(id),
-      opfsManager: {sessionName: 'fsblob-1-1', fileName: (id) => (id === 'c' ? 'f0' : null)}};
+    const store = {
+      blobStore: new Map([...ram, ['c', new Blob(['on disk'])]]),
+      isInRam: (id) => ram.has(id),
+      opfsManager: {sessionName: 'fsblob-1-1', fileName: (id) => (id === 'c' ? 'f0' : null)},
+    };
     const {host, downloads} = hostOf(store);
-    const done = (url, responseType = 'arraybuffer') => ({url, responseType, status: DownloadStatus.DOWNLOAD_COMPLETE,
-      dataSize: 2, data: () => {}});
+    const done = (url, responseType = 'arraybuffer') => ({
+      url,
+      responseType,
+      status: DownloadStatus.DOWNLOAD_COMPLETE,
+      dataSize: 2,
+      data: () => {},
+    });
     downloads.set('a', done('https://cdn.test/a.ts'));
     downloads.set('b', done('https://cdn.test/b.ts'));
     downloads.set('c', done('https://cdn.test/c.ts'));
@@ -81,8 +92,11 @@ describe('BufferHandOff', () => {
   it('lets go of a buffer still waiting for its check when its downloads go (clear)', async () => {
     const {host} = hostOf({ownBlob: vi.fn()});
     const buffer = new BufferHandOff(host);
-    const {checked, check} = buffer.adopt({url: 'https://a.test/x/master.m3u8', session: null,
-      entries: [{url: 'https://a.test/x/seg-1.ts', responseType: 'arraybuffer', dataSize: 3, blob: new Blob(['one'])}]},
+    const {checked, check} = buffer.adopt({
+      url: 'https://a.test/x/master.m3u8',
+      session: null,
+      entries: [{url: 'https://a.test/x/seg-1.ts', responseType: 'arraybuffer', dataSize: 3, blob: new Blob(['one'])}],
+    },
     'https://b.test/x/master.m3u8');
     const details = {url: 'https://b.test/x/seg-1.ts', responseType: 'arraybuffer'};
     // Not used before its check: downloaded anew, and compared then.
@@ -124,8 +138,15 @@ describe('handOffBuffer and takeBackBuffer', () => {
     vi.stubGlobal('chrome', {runtime: {sendMessage}});
     const client = clientOf();
     handOffBuffer(client);
-    expect(sendMessage).toHaveBeenCalledExactlyOnceWith({type: MessageTypes.BUFFER_STASH, page: 'https://site.test/watch',
-      near: 'https://site.test/', identifier: OLD, url: OLD, session: 'fsblob-1-1', entries: [{url: seg(1), file: 'f0'}]});
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith({
+      type: MessageTypes.BUFFER_STASH,
+      page: 'https://site.test/watch',
+      near: 'https://site.test/',
+      identifier: OLD,
+      url: OLD,
+      session: 'fsblob-1-1',
+      entries: [{url: seg(1), file: 'f0'}],
+    });
     expect(client.downloadManager.keepStorageOnce).toHaveBeenCalledTimes(1);
 
     const off = clientOf();

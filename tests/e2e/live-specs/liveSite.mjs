@@ -32,8 +32,14 @@ export const pageVideos = () => browser.execute(() => {
   const out = [];
   const walk = (node, where) => {
     for (const video of node.querySelectorAll('video')) {
-      out.push({where, src: (video.currentSrc || video.src || '').slice(0, 80), readyState: video.readyState,
-        paused: video.paused, width: video.videoWidth, size: `${video.clientWidth}x${video.clientHeight}`});
+      out.push({
+        where,
+        src: (video.currentSrc || video.src || '').slice(0, 80),
+        readyState: video.readyState,
+        paused: video.paused,
+        width: video.videoWidth,
+        size: `${video.clientWidth}x${video.clientHeight}`,
+      });
     }
     for (const element of node.querySelectorAll('*')) {
       if (element.shadowRoot) walk(element.shadowRoot, `${where} > ${element.localName}::shadow`);

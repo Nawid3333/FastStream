@@ -28,9 +28,13 @@ describe('a play the user started', () => {
     const {p, video, plays, activation} = page();
     activation.isActive = true;
     p.dispatchDocument('play', {target: video});
-    expect(plays()).toEqual([{type: 'MPV_USER_PLAY', src: 'https://cdn.example/episode.mp4',
+    expect(plays()).toEqual([{
+      type: 'MPV_USER_PLAY',
+      src: 'https://cdn.example/episode.mp4',
       video: {src: 'https://cdn.example/episode.mp4', duration: 1400, playing: 'https://cdn.example/episode.mp4', time: 0},
-      page: 'https://site.example/page', pressedHere: true}]);
+      page: 'https://site.example/page',
+      pressedHere: true,
+    }]);
   });
 
   it('is reported when the click opened a pop-up first, which used up the activation', () => {
@@ -123,9 +127,16 @@ describe('a play nobody started', () => {
   // The MPV shortcut itself is one of these keys: switching MPV on must not make a preview a moment
   // later count as the user's.
   it('does not count a key that could be a shortcut, whatever it is bound to, nor Escape', () => {
-    for (const key of [{key: 'f', altKey: true}, {key: 'U', ctrlKey: true, shiftKey: true},
-      {key: 'k', metaKey: true}, {key: 'F9'}, {key: 'MediaPlayPause'}, {key: 'Escape'},
-      {key: 'Shift', shiftKey: true}, {key: 'AltGraph'}]) {
+    for (const key of [
+      {key: 'f', altKey: true},
+      {key: 'U', ctrlKey: true, shiftKey: true},
+      {key: 'k', metaKey: true},
+      {key: 'F9'},
+      {key: 'MediaPlayPause'},
+      {key: 'Escape'},
+      {key: 'Shift', shiftKey: true},
+      {key: 'AltGraph'},
+    ]) {
       const {p, video, plays} = page();
       p.dispatchWindow('keydown', key);
       p.dispatchDocument('play', {target: video});

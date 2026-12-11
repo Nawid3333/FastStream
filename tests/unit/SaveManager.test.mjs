@@ -343,8 +343,10 @@ describe('SaveManager.openInMpv', () => {
         subtitlesManager: {activeTracks: []},
       },
     };
-    globalThis.chrome = {runtime: {lastError: undefined,
-      sendMessage: (message, callback) => callback({ok: false, declined: true})}};
+    globalThis.chrome = {runtime: {
+      lastError: undefined,
+      sendMessage: (message, callback) => callback({ok: false, declined: true}),
+    }};
     await new SaveManager(client).openInMpv();
     expect(statuses.at(-1)).toEqual({message: 'player_mpv_declined', type: 'info'});
     expect(client.pause).not.toHaveBeenCalled();
@@ -496,8 +498,12 @@ describe('SaveManager.cycleMpvContentType', () => {
     const seen = [];
     for (let i = 0; i < 4; i++) {
       manager.cycleMpvContentType();
-      seen.push([manager.mpvContentType, DOMElements.mpvContentBanner.textContent,
-        DOMElements.mpvContentBanner.style.display, DOMElements.mpv.title]);
+      seen.push([
+        manager.mpvContentType,
+        DOMElements.mpvContentBanner.textContent,
+        DOMElements.mpvContentBanner.style.display,
+        DOMElements.mpv.title,
+      ]);
     }
     expect(seen).toEqual([
       ['anime', 'A', '', 'player_mpv_content_anime'],
@@ -544,7 +550,9 @@ describe('SaveManager.saveAudioTrack', () => {
     await manager.saveAudioTrack('1:1');
 
     expect(player.saveAudioTrack).toHaveBeenCalledWith('1:1', expect.objectContaining({
-      onProgress: expect.any(Function), registerCancel: expect.any(Function)}));
+      onProgress: expect.any(Function),
+      registerCancel: expect.any(Function),
+    }));
     expect(Utils.downloadURL).toHaveBeenCalledWith('blob:save-1', 'clip.audio.de.m4a');
     expect(statuses.map(([message]) => message)).toEqual(['player_savevideo_start', 'player_savevideo_complete']);
     // Not kept for the video's save button.

@@ -82,8 +82,12 @@ function pixelPicture(segment) {
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
   header.set([8, 2, 0, 0, 0], 8);
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), chunk('IHDR', header),
-    chunk('IDAT', zlib.deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+    chunk('IHDR', header),
+    chunk('IDAT', zlib.deflateSync(rows)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
 }
 
 /**
@@ -299,8 +303,13 @@ describe('Streams a page hides', function() {
       state = await browser.execute(() => {
         const client = window.fastStream;
         const video = client?.player?.getVideo?.();
-        return {mode: client?.source?.mode, url: client?.source?.url, readyState: video?.readyState ?? -1,
-          width: video?.videoWidth ?? 0, error: video?.error?.message ?? null};
+        return {
+          mode: client?.source?.mode,
+          url: client?.source?.url,
+          readyState: video?.readyState ?? -1,
+          width: video?.videoWidth ?? 0,
+          error: video?.error?.message ?? null,
+        };
       });
       return state.readyState >= 2 && state.width > 0;
     }, {timeout: 30000, interval: 500, timeoutMsg: `FastStream's player never showed ${what}: ${JSON.stringify(state)}`});

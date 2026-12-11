@@ -35,7 +35,9 @@ const stubApi = () => browser.execute(() => {
     const address = String(url);
     if (!address.startsWith('https://api.opensubtitles.com/')) return realFetch(url, init);
     window.__osRequests.push({
-      url: address, method: init.method || 'GET', body: typeof init.body === 'string' ? init.body : null,
+      url: address,
+      method: init.method || 'GET',
+      body: typeof init.body === 'string' ? init.body : null,
       auth: init.headers instanceof Headers ? init.headers.get('Authorization') : null,
     });
     const json = (body) => new Response(JSON.stringify(body), {status: 200, headers: {'Content-Type': 'application/json'}});
@@ -137,8 +139,11 @@ describe('the OpenSubtitles sign-in in the settings', () => {
     expect(await browser.execute(() => document.getElementById('osremember').checked)).toBe(true);
     await (await browser.$('#ossigninbutton')).click();
 
-    const expected = [await message('options_opensubtitles_signedin', ['e2e-user']), await message('options_opensubtitles_staying'),
-      await message('options_opensubtitles_left', ['19', '20'])].join(' ');
+    const expected = [
+      await message('options_opensubtitles_signedin', ['e2e-user']),
+      await message('options_opensubtitles_staying'),
+      await message('options_opensubtitles_left', ['19', '20']),
+    ].join(' ');
     await browser.waitUntil(async () => (await browser.execute(() => document.getElementById('osstatus').textContent)) === expected,
         {timeout: 10000, timeoutMsg: 'not signed in, or "Stays signed in" not shown'});
     expect((await stored())[ACCOUNT_KEY]).toEqual({username: 'e2e-user', token: 'e2e.token', host: 'api.opensubtitles.com', password: PASSWORD});

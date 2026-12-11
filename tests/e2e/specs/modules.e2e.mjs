@@ -165,8 +165,12 @@ describe('vendored encoding libraries', function() {
 
     const file = probeMp4(result.noVideo);
     const first = result.input[0].timestamp;
-    console.log('      no video:', JSON.stringify({streams: file.streams, packets: file.audio.length,
-      firstPts: file.audio[0]?.pts, inputFirst: first / 1e6}));
+    console.log('      no video:', JSON.stringify({
+      streams: file.streams,
+      packets: file.audio.length,
+      firstPts: file.audio[0]?.pts,
+      inputFirst: first / 1e6,
+    }));
     expect(file.decodeErrors).toBe('');
     expect(file.streams).toEqual(['audio']);
     expect(file.audio.length).toBe(result.input.length);
@@ -211,8 +215,11 @@ describe('vendored encoding libraries', function() {
       };
 
       const video = await open(['fmp4-bframes/init-stream0.m4s', 'fmp4-bframes/chunk-stream0-00002.m4s'], 'video');
-      const audio = await open(['dash-list/init-stream1.m4s', 'dash-list/chunk-stream1-00004.m4s',
-        'dash-list/chunk-stream1-00005.m4s'], 'audio');
+      const audio = await open([
+        'dash-list/init-stream1.m4s',
+        'dash-list/chunk-stream1-00004.m4s',
+        'dash-list/chunk-stream1-00005.m4s',
+      ], 'audio');
 
       const blobManager = new FSBlob();
       const writer = new MP4Writer(blobManager, {video: video.codec, audio: audio.codec}, 16 * 1024);
@@ -270,9 +277,15 @@ describe('vendored encoding libraries', function() {
     const file = probeMp4(result.bytes);
     const start = Math.min(result.video[0].timestamp, result.audio[0].timestamp);
     console.log('      mediabunny:', JSON.stringify({
-      size: result.size, pieces: result.pieces, onDisk: result.onDisk, played: result.played,
-      streams: file.streams, video: file.video.length, audio: file.audio.length,
-      videoStart: file.video[0]?.pts, audioStart: file.audio[0]?.pts,
+      size: result.size,
+      pieces: result.pieces,
+      onDisk: result.onDisk,
+      played: result.played,
+      streams: file.streams,
+      video: file.video.length,
+      audio: file.audio.length,
+      videoStart: file.video[0]?.pts,
+      audioStart: file.audio[0]?.pts,
     }));
 
     expect(file.decodeErrors).toBe('');
@@ -396,11 +409,20 @@ describe('the remuxer', function() {
     expect(result.error).toBe(undefined);
     const file = probeMp4(result.bytes);
     const start = Math.min(result.video[0].timestamp, result.audio[0].timestamp);
-    console.log('      remuxed:', JSON.stringify({type: result.type, streams: file.streams, codecs: file.codecs,
-      video: file.video.length, audio: file.audio.length, inputVideo: result.video.length,
-      inputAudio: result.audio.length, videoStart: file.video[0]?.pts, audioStart: file.audio[0]?.pts,
-      inputVideoStart: result.video[0].timestamp / 1e6, inputAudioStart: result.audio[0].timestamp / 1e6,
-      progress: result.progress.slice(-3)}));
+    console.log('      remuxed:', JSON.stringify({
+      type: result.type,
+      streams: file.streams,
+      codecs: file.codecs,
+      video: file.video.length,
+      audio: file.audio.length,
+      inputVideo: result.video.length,
+      inputAudio: result.audio.length,
+      videoStart: file.video[0]?.pts,
+      audioStart: file.audio[0]?.pts,
+      inputVideoStart: result.video[0].timestamp / 1e6,
+      inputAudioStart: result.audio[0].timestamp / 1e6,
+      progress: result.progress.slice(-3),
+    }));
 
     expect(result.type).toBe('video/mp4');
     expect(file.decodeErrors).toBe('');
@@ -495,7 +517,10 @@ describe('the colour picker', function() {
         colorAreaRole: colorArea?.getAttribute('role'),
         colorAreaAriaLabel: colorArea?.getAttribute('aria-label'),
         hueSliderAttrs: hueSlider && {
-          type: hueSlider.type, min: hueSlider.min, max: hueSlider.max, step: hueSlider.step,
+          type: hueSlider.type,
+          min: hueSlider.min,
+          max: hueSlider.max,
+          step: hueSlider.step,
         },
         // the patch renders into the configured parent; unpatched it is document.body
         parent: picker.parentElement.className,
@@ -583,8 +608,12 @@ describe('the colour picker', function() {
       return cues.map((parts) => {
         const text = parts[0] + '<i>' + parts[1] + '</i><b>' + parts[2] + '</b>';
         const tree = WebVTT.convertCueToDOMTree(window, text);
-        return {text, want: parts.map(decode).join(''), got: tree.textContent,
-          elements: [...tree.querySelectorAll('*')].map((element) => element.localName)};
+        return {
+          text,
+          want: parts.map(decode).join(''),
+          got: tree.textContent,
+          elements: [...tree.querySelectorAll('*')].map((element) => element.localName),
+        };
       });
     });
     for (const {text, want, got, elements} of result) {

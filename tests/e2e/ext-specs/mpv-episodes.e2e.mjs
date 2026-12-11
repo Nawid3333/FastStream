@@ -26,7 +26,8 @@ describe('MPV autoplay, end to end', function() {
 
   const mpvAsked = (file) => requests.some((r) => isMpvRequest(r) && r.url.startsWith(file));
   const waitForMpv = (file, timeout = 30000) => browser.waitUntil(async () => mpvAsked(file), {
-    timeout, interval: 500,
+    timeout,
+    interval: 500,
     timeoutMsg: `mpv never asked for ${file}; mpv asked for: ` +
       JSON.stringify(requests.filter(isMpvRequest).map((r) => r.url)),
   });
@@ -53,8 +54,12 @@ describe('MPV autoplay, end to end', function() {
         res.end();
         return;
       }
-      res.writeHead(200, {'Content-Type': 'video/mp4', 'Content-Length': String(clip.length),
-        'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*'});
+      res.writeHead(200, {
+        'Content-Type': 'video/mp4',
+        'Content-Length': String(clip.length),
+        'Accept-Ranges': 'bytes',
+        'Access-Control-Allow-Origin': '*',
+      });
       res.end(req.method === 'HEAD' ? undefined : clip);
     });
     for (const [server, origin] of [[site, SITE], [cdn, CDN]]) {

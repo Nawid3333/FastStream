@@ -42,8 +42,17 @@ export const Urls = {
 };
 
 /** Hosts a link in a post may point to; any other link is left out. */
-export const LinkHosts = new Set(['developer.mozilla.org', 'bugzilla.mozilla.org', 'bugzil.la', 'blog.mozilla.org',
-  'www.mozilla.org', 'www.firefox.com', 'github.com', 'whattrainisitnow.com', 'firefox-source-docs.mozilla.org']);
+export const LinkHosts = new Set([
+  'developer.mozilla.org',
+  'bugzilla.mozilla.org',
+  'bugzil.la',
+  'blog.mozilla.org',
+  'www.mozilla.org',
+  'www.firefox.com',
+  'github.com',
+  'whattrainisitnow.com',
+  'firefox-source-docs.mozilla.org',
+]);
 /** The most bugs asked of Bugzilla per query; an answer this long fails the run (cut short). */
 export const BugzillaLimit = 1000;
 /** Where Bugzilla files Firefox for Android's own WebExtensions bugs (1-2 a release, 2026-11-20). */
@@ -123,8 +132,13 @@ export class SourceError extends Error {
 /** @typedef {{fetchImpl?: typeof fetch, wait?: (ms: number) => Promise<void>}} FetchOptions */
 
 /** The only hosts the watcher asks anything of: the sources above, over https. */
-export const SourceHosts = new Set(['product-details.mozilla.org', 'raw.githubusercontent.com', 'registry.npmjs.org',
-  'bugzilla.mozilla.org', 'blog.mozilla.org']);
+export const SourceHosts = new Set([
+  'product-details.mozilla.org',
+  'raw.githubusercontent.com',
+  'registry.npmjs.org',
+  'bugzilla.mozilla.org',
+  'blog.mozilla.org',
+]);
 
 /**
  * A URL's body, asked up to three times on no answer, a 5xx, 408 or 429. A 404 is returned; another 4xx throws.
@@ -311,8 +325,19 @@ export function mdnInline(text) {
     const shown = args[1] && !/^#/.test(args[1]) && name !== 'htmlelement' ? args[1] : first;
     if (!first) return '';
     if (name === 'htmlelement') return '`<' + first + '>`';
-    if (['domxref', 'jsxref', 'webextapiref', 'cssxref', 'httpheader', 'httpmethod', 'httpstatus', 'svgelement', 'svgattr',
-      'htmlattrxref', 'glossary'].includes(name)) {
+    if ([
+      'domxref',
+      'jsxref',
+      'webextapiref',
+      'cssxref',
+      'httpheader',
+      'httpmethod',
+      'httpstatus',
+      'svgelement',
+      'svgattr',
+      'htmlattrxref',
+      'glossary',
+    ].includes(name)) {
       identifiers.push(first);
       return name === 'glossary' ? shown : '`' + shown + '`';
     }
@@ -401,9 +426,18 @@ export function parseMdnNotes(markdown, version) {
     const experimental = /experimental/i.test(section);
     const removal = /removal/i.test(section) || /\b(no longer (supported|available|dispatched)|(has|have) been removed|is removed|are removed|deprecated)\b/i.test(inline.text);
     items.push({
-      source: 'mdn', title, detail, section,
-      bugs: [...new Set(inline.bugs)], bcd: [], links: inline.links, identifiers: inline.identifiers,
-      textKey: 'mdn:' + hash(`${version}|${normalise(inline.text)}`), experimental, removal, flagged: false,
+      source: 'mdn',
+      title,
+      detail,
+      section,
+      bugs: [...new Set(inline.bugs)],
+      bcd: [],
+      links: inline.links,
+      identifiers: inline.identifiers,
+      textKey: 'mdn:' + hash(`${version}|${normalise(inline.text)}`),
+      experimental,
+      removal,
+      flagged: false,
     });
   };
   for (const line of body.split('\n')) {
@@ -501,10 +535,19 @@ export function bcdChanges(data, version, wanted) {
         for (const [change, onAndroid] of /** @type {const} */ ([[desktop, false], [android?.title === desktop?.title ? null : android, true]])) {
           if (!change) continue;
           items.push({
-            source: 'bcd', title: onAndroid ? `${change.title} on Android` : change.title, detail: '', section: at.split('.')[0],
-            bugs: change.bugs, bcd: [at], links: mdnUrl ? [{label: 'MDN', url: mdnUrl}] : [], identifiers: identifiersOfPath(at),
+            source: 'bcd',
+            title: onAndroid ? `${change.title} on Android` : change.title,
+            detail: '',
+            section: at.split('.')[0],
+            bugs: change.bugs,
+            bcd: [at],
+            links: mdnUrl ? [{label: 'MDN', url: mdnUrl}] : [],
+            identifiers: identifiersOfPath(at),
             textKey: `bcd:${hash(`${at}|${version}|${change.removal ? 'removed' : 'added'}${onAndroid ? '|android' : ''}`)}`,
-            experimental: false, removal: change.removal, flagged: false, ...(onAndroid ? {android: true} : {}),
+            experimental: false,
+            removal: change.removal,
+            flagged: false,
+            ...(onAndroid ? {android: true} : {}),
           });
         }
       } else if (!key.startsWith('__')) {
@@ -529,8 +572,13 @@ export function identifiersOfPath(at) {
   const parts = at.split('.');
   if (parts[0] === 'webextensions' && parts[1] === 'api') {
     const [ns, member, ...rest] = parts.slice(2);
-    return [member ? `${ns}.${member}` : ns, ...rest.filter((p) => !['details', 'options', 'connectInfo', 'InjectionTarget',
-      'InjectionResult'].includes(p))];
+    return [member ? `${ns}.${member}` : ns, ...rest.filter((p) => ![
+      'details',
+      'options',
+      'connectInfo',
+      'InjectionTarget',
+      'InjectionResult',
+    ].includes(p))];
   }
   if (parts[0] === 'webextensions' && parts[1] === 'manifest') return parts.slice(2);
   if (parts[0] === 'api') {
@@ -588,10 +636,18 @@ export function bugzillaItems(json, config, namespaces) {
     const ns = identifiers.map((n) => n.split('.')[0]).filter((n) => namespaces.has(n));
     items.push({
       // A Firefox component's name is what tells its topic: its summaries rarely name it.
-      source: 'bugzilla', title: `Bug ${id}: ${summary}`, detail: firefox ? `Firefox: ${component}` : '',
-      section: `${product}: ${component}`, bugs: [id],
-      bcd: [], links: [], identifiers, textKey: '', experimental: false,
-      removal: /^(remove|drop|deprecate)\b/i.test(summary), flagged: flagged || ns.length > 0,
+      source: 'bugzilla',
+      title: `Bug ${id}: ${summary}`,
+      detail: firefox ? `Firefox: ${component}` : '',
+      section: `${product}: ${component}`,
+      bugs: [id],
+      bcd: [],
+      links: [],
+      identifiers,
+      textKey: '',
+      experimental: false,
+      removal: /^(remove|drop|deprecate)\b/i.test(summary),
+      flagged: flagged || ns.length > 0,
       ...(android ? {android: true} : {}),
     });
   }
@@ -614,9 +670,18 @@ export function feedItems(xml, version) {
     if (!named.test(title)) continue;
     const url = safeUrl(link);
     items.push({
-      source: 'blog', title: `Add-ons blog: ${title}`, detail: '', section: 'Add-ons blog', bugs: [], bcd: [],
-      links: url ? [{label: 'Blog post', url}] : [], identifiers: [], textKey: 'blog:' + hash(link || title),
-      experimental: false, removal: false, flagged: true,
+      source: 'blog',
+      title: `Add-ons blog: ${title}`,
+      detail: '',
+      section: 'Add-ons blog',
+      bugs: [],
+      bcd: [],
+      links: url ? [{label: 'Blog post', url}] : [],
+      identifiers: [],
+      textKey: 'blog:' + hash(link || title),
+      experimental: false,
+      removal: false,
+      flagged: true,
     });
   }
   return items;
@@ -760,8 +825,13 @@ export function findUses(identifiers, files, stop, namespaces = new Set()) {
 }
 
 const Levels = /** @type {Level[]} */ (['low', 'medium', 'high']);
-const KindOrder = /** @type {Kind[]} */ (['Bug fix', 'New feature', 'Optimisation opportunity', 'Security change',
-  'Compatibility risk']);
+const KindOrder = /** @type {Kind[]} */ ([
+  'Bug fix',
+  'New feature',
+  'Optimisation opportunity',
+  'Security change',
+  'Compatibility risk',
+]);
 
 /** @param {Level} level @param {number} by */
 function shift(level, by) {
@@ -844,10 +914,22 @@ export function relevantFindings(items, config, index) {
       ...leaves.filter((l) => distinctive(l) && !stop.has(l)).map((l) => `leaf:${l.toLowerCase()}`),
     ];
     findings.push({
-      title: item.title, detail: item.detail, sources: [item.source], aliases, mergeKeys, areas: matched.map((t) => t.area),
-      kind, priority: finalPriority, confidence, files: uses.files, used: uses.used,
-      modules: [...new Set(matched.flatMap((t) => t.modules))], links: [...item.links, ...item.bugs.map((b) => ({label: `Bug ${b}`, url: `https://bugzil.la/${b}`}))],
-      experimental: item.experimental, members: [own.length > 0 ? own : aliases], ...(android ? {android: true} : {}),
+      title: item.title,
+      detail: item.detail,
+      sources: [item.source],
+      aliases,
+      mergeKeys,
+      areas: matched.map((t) => t.area),
+      kind,
+      priority: finalPriority,
+      confidence,
+      files: uses.files,
+      used: uses.used,
+      modules: [...new Set(matched.flatMap((t) => t.modules))],
+      links: [...item.links, ...item.bugs.map((b) => ({label: `Bug ${b}`, url: `https://bugzil.la/${b}`}))],
+      experimental: item.experimental,
+      members: [own.length > 0 ? own : aliases],
+      ...(android ? {android: true} : {}),
       ...(uncalled.length > 0 ? {uncalled} : {}),
     });
   }
@@ -886,8 +968,11 @@ export function webExtensionUse(item, index) {
   const words = [...index.known.namespaces, ...index.known.manifestKeys].filter((n) => /[A-Z_]/.test(n) &&
     new RegExp(`(?<![\\w.])${escapeRegExp(n).replace(/_/g, '[_ ]')}s?(?![\\w])`, 'i').test(text));
   const specific = [...firsts.filter((n) => index.known.namespaces.has(n)), ...spans.filter((s) => index.known.manifestKeys.has(s)), ...words];
-  const usedOnes = [...firsts.filter((n) => index.namespaces.has(n)), ...spans.filter((s) => index.manifestKeys.has(s)),
-    ...words.filter((w) => index.namespaces.has(w) || index.manifestKeys.has(w))];
+  const usedOnes = [
+    ...firsts.filter((n) => index.namespaces.has(n)),
+    ...spans.filter((s) => index.manifestKeys.has(s)),
+    ...words.filter((w) => index.namespaces.has(w) || index.manifestKeys.has(w)),
+  ];
   if (usedOnes.length === 0) return specific.length > 0 ? 'unused' : 'general';
   const parts = namedParts(item, index);
   // A type (`tabs.Tab`) is read through the objects the code is handed, never by its name.
@@ -1021,8 +1106,18 @@ export function safeUrl(url) {
 }
 
 /** Control and invisible characters: zero-width, bidirectional controls, line separators. */
-const Invisible = new RegExp('[' + [[0x00, 0x08], [0x0b, 0x1f], [0x7f, 0x7f], [0x200b, 0x200f], [0x2028, 0x202e],
-  [0x2060, 0x2064], [0xfeff, 0xfeff]].map(([a, b]) => String.fromCharCode(a) + '-' + String.fromCharCode(b)).join('') + ']', 'g');
+const Invisible = new RegExp('[' + [
+  [0x00, 0x08],
+  [0x0b, 0x1f],
+  [0x7f, 0x7f],
+  [0x200b, 0x200f],
+  [0x2028, 0x202e],
+  [0x2060, 0x2064],
+  [0xfeff, 0xfeff],
+].map(([
+  a,
+  b,
+]) => String.fromCharCode(a) + '-' + String.fromCharCode(b)).join('') + ']', 'g');
 
 /**
  * Outside text made safe for an issue: no HTML, mention, reference to this repository, chosen link or image,
@@ -1117,9 +1212,16 @@ export function renderSection(review, findings, {late, bcdVersion}) {
     bcdVersion ? `BCD ${md(bcdVersion, 20)}` : '',
   ].filter(Boolean).join(' · ');
   const counts = Levels.slice().reverse().map((l) => `${findings.filter((f) => f.priority === l).length} ${l}`).join(', ');
-  const intro = [`<!-- firefox-api-watch:release ${v} -->`, heading, '', meta, '',
+  const intro = [
+    `<!-- firefox-api-watch:release ${v} -->`,
+    heading,
+    '',
+    meta,
+    '',
     `${findings.length} finding(s): ${counts}.${review.wip ? ' MDN still marked these notes as a work in progress; what it adds later comes as a further section.' : ''}` +
-    `${review.noNotes ? ` MDN had no notes for developers ${GraceDays} days after the release: reviewed from the compatibility data, Bugzilla and the add-ons blog; notes MDN writes later come as a further section.` : ''}`, ''];
+    `${review.noNotes ? ` MDN had no notes for developers ${GraceDays} days after the release: reviewed from the compatibility data, Bugzilla and the add-ons blog; notes MDN writes later come as a further section.` : ''}`,
+    '',
+  ];
   const main = findings.filter((f) => f.priority !== 'low').map(renderFinding);
   const low = findings.filter((f) => f.priority === 'low').map(renderFinding);
   // Each part's blocks, and where the folded list of low ones starts and ends in them (the
@@ -1212,8 +1314,13 @@ export function ghClient(repo, gh = (args, input) => execFileSync('gh', args, {e
     return all;
   };
   /** @param {any} raw @return {Issue} */
-  const issueOf = (raw) => ({number: Number(raw.number), state: String(raw.state), title: String(raw.title ?? ''),
-    body: String(raw.body ?? ''), user: String(raw.user?.login ?? '')});
+  const issueOf = (raw) => ({
+    number: Number(raw.number),
+    state: String(raw.state),
+    title: String(raw.title ?? ''),
+    body: String(raw.body ?? ''),
+    user: String(raw.user?.login ?? ''),
+  });
   return {
     listIssues: async () => pages(`repos/${repo}/issues?state=all&creator=${encodeURIComponent(Bot)}`)
         .filter((raw) => !raw.pull_request).map(issueOf),
@@ -1246,8 +1353,15 @@ export function ghClient(repo, gh = (args, input) => execFileSync('gh', args, {e
  * @return {Promise<RunResult>}
  */
 export async function run(options = {}) {
-  const {dryRun = false, github = null, start = DefaultStart, lookback = DefaultLookback,
-    fetchImpl = fetch, wait = defaultWait, log = () => {}} = options;
+  const {
+    dryRun = false,
+    github = null,
+    start = DefaultStart,
+    lookback = DefaultLookback,
+    fetchImpl = fetch,
+    wait = defaultWait,
+    log = () => {},
+  } = options;
   const fetchOptions = {fetchImpl, wait};
   const today = options.today ?? new Date().toISOString().slice(0, 10);
   /** @type {string[]} */
@@ -1350,8 +1464,12 @@ export async function run(options = {}) {
       }
       if (mdnItems) {
         const bugs = await bugzillaFor(version, config, index.namespaces, fetchOptions);
-        const raw = [...mdnItems, ...bcdChanges(bcd.data, version, (at) => wantedPath(at, config, index)), ...bugs,
-          ...feedItems(feed, version)];
+        const raw = [
+          ...mdnItems,
+          ...bcdChanges(bcd.data, version, (at) => wantedPath(at, config, index)),
+          ...bugs,
+          ...feedItems(feed, version),
+        ];
         review.checked = raw.length;
         review.findings = relevantFindings(raw, config, index);
         review.complete = true;
@@ -1572,8 +1690,13 @@ async function main() {
   const fixtures = env.FFW_FIXTURES ? tempPath(env.FFW_FIXTURES, env) : '';
   const github = args.noGithub ? null : ghClient(String(env.GH_REPO ?? ''));
   const result = await run({
-    dryRun: args.dryRun, github, from: args.from, to: args.to, memo,
-    start: env.FFW_START ? Number(env.FFW_START) : DefaultStart, today: env.FFW_TODAY || undefined,
+    dryRun: args.dryRun,
+    github,
+    from: args.from,
+    to: args.to,
+    memo,
+    start: env.FFW_START ? Number(env.FFW_START) : DefaultStart,
+    today: env.FFW_TODAY || undefined,
     ...(fixtures ? {fixtures, fetchImpl: fixtureFetch(fixtures)} : {}),
     log: (body) => process.stdout.write(`${body}\n\n---\n\n`),
   });

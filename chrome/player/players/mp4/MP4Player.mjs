@@ -669,8 +669,14 @@ export default class MP4Player extends EventEmitter {
     if (!this.running || !this.video) return;
     // The pace: LoopPace.mjs.
     const video = this.video;
-    const delay = loopDelay({ended: video.ended, paused: video.paused, seeking: video.seeking,
-      readyState: this.readyState, needsInit: this.needsInit, sinceProgress: performance.now() - this.initProgressAt});
+    const delay = loopDelay({
+      ended: video.ended,
+      paused: video.paused,
+      seeking: video.seeking,
+      readyState: this.readyState,
+      needsInit: this.needsInit,
+      sinceProgress: performance.now() - this.initProgressAt,
+    });
     this.loopTimeout = setTimeout(this.boundMainLoop, delay);
   }
 

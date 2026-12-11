@@ -2,8 +2,17 @@ import fs from 'node:fs';
 
 import {describe, expect, it} from 'vitest';
 
-import {chooseTitles, describeSubtitle, nameMatch, normalizeTitle, poolTitles, rankTitles, titleQuery, titlesFromFeatures,
-  titlesFromSubtitles} from '../../chrome/player/ui/subtitles/SubtitleSearchTitles.mjs';
+import {
+  chooseTitles,
+  describeSubtitle,
+  nameMatch,
+  normalizeTitle,
+  poolTitles,
+  rankTitles,
+  titleQuery,
+  titlesFromFeatures,
+  titlesFromSubtitles,
+} from '../../chrome/player/ui/subtitles/SubtitleSearchTitles.mjs';
 
 // Which title a subtitle search means. The fixtures are the OpenSubtitles API's own answers,
 // trimmed to the fields read: a text search for subtitles (GET /subtitles?query=)
@@ -49,8 +58,11 @@ describe('the title a subtitle search means', () => {
   it('takes Dune: Part Two, which only the text search found', () => {
     expect(titlesFromFeatures(fixture('features-dune-part-two')).some((title) => title.year === 2024 && title.kind === 'movie')).toBe(false);
     for (const wanted of [{name: 'Dune Part Two', year: 2024}, {name: 'Dune: Part Two'}]) {
-      expect(pick('dune-part-two-de', 'features-dune-part-two', wanted, 'de')).toMatchObject({kind: 'movie', year: 2024,
-        title: expect.stringMatching(/^dune: part two$/i)});
+      expect(pick('dune-part-two-de', 'features-dune-part-two', wanted, 'de')).toMatchObject({
+        kind: 'movie',
+        year: 2024,
+        title: expect.stringMatching(/^dune: part two$/i),
+      });
     }
   });
 
@@ -114,16 +126,27 @@ describe('asking for one title\'s subtitles', () => {
     expect(titleQuery({kind: 'movie', imdbId: 15398776}, {language: 'de'}))
         .toEqual({imdb_id: '15398776', languages: 'de', order_by: 'download_count'});
     expect(titleQuery({kind: 'show', showId: 1385125}, {language: 'en', season: 2, episode: 3, page: 2}))
-        .toEqual({parent_feature_id: '1385125', season_number: '2', episode_number: '3', languages: 'en',
-          order_by: 'download_count', page: '2'});
+        .toEqual({
+          parent_feature_id: '1385125',
+          season_number: '2',
+          episode_number: '3',
+          languages: 'en',
+          order_by: 'download_count',
+          page: '2',
+        });
     expect(titleQuery({kind: 'movie', imdbId: 1}, {})).toEqual({imdb_id: '1', order_by: 'download_count'});
   });
 
   it('shows a subtitle by its release name, downloads and kind', () => {
     const [first] = fixture('oppenheimer-imdb-de');
     expect(describeSubtitle(first.attributes)).toEqual({
-      release: 'Oppenheimer.2023.German.DL.1080p.BluRay.x264.RERiP-DETAiLS', downloads: first.attributes.download_count,
-      language: 'de', uploader: first.attributes.uploader.name ?? '', fps: 23.976, hearingImpaired: false, machine: false,
+      release: 'Oppenheimer.2023.German.DL.1080p.BluRay.x264.RERiP-DETAiLS',
+      downloads: first.attributes.download_count,
+      language: 'de',
+      uploader: first.attributes.uploader.name ?? '',
+      fps: 23.976,
+      hearingImpaired: false,
+      machine: false,
       trusted: !!first.attributes.from_trusted,
     });
     expect(describeSubtitle({ai_translated: true, fps: 0, feature_details: {movie_name: 'X'}}))

@@ -70,8 +70,13 @@ async function playerState() {
   const state = await browser.execute(() => {
     const client = window.fastStream;
     const video = client?.player?.getVideo?.();
-    return {player: true, url: client?.source?.url || '', readyState: video?.readyState || 0,
-      failed: !!client?.interfaceController?.failed, tookBack: client?.bufferTakenBack || null};
+    return {
+      player: true,
+      url: client?.source?.url || '',
+      readyState: video?.readyState || 0,
+      failed: !!client?.interfaceController?.failed,
+      tookBack: client?.bufferTakenBack || null,
+    };
   });
   await browser.switchFrame(null);
   return state;

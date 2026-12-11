@@ -498,7 +498,9 @@ describe('a manifest made to hold the background', () => {
     // Tags before one URI share it; a tag after it has its own.
     expect(StreamLength.hlsVariants('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2\n#EXT-X-STREAM-INF:BANDWIDTH=1\n\nv.m3u8\n' +
       '#EXT-X-STREAM-INF:BANDWIDTH=3\nw.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=4\n').variants).toEqual([
-      {uri: 'v.m3u8', bandwidth: 2, height: 0}, {uri: 'v.m3u8', bandwidth: 1, height: 0}, {uri: 'w.m3u8', bandwidth: 3, height: 0},
+      {uri: 'v.m3u8', bandwidth: 2, height: 0},
+      {uri: 'v.m3u8', bandwidth: 1, height: 0},
+      {uri: 'w.m3u8', bandwidth: 3, height: 0},
     ]);
   });
 });
@@ -574,8 +576,13 @@ describe('StreamLength.longest', () => {
 
 describe('StreamLength.withoutStills', () => {
   it('drops the playlists of stills and keeps the rest in order', () => {
-    const sources = [{name: 'a', duration: 60}, {name: 'thumbnails', duration: STILLS_LENGTH},
-      {name: 'b'}, {name: 'c', duration: PIECE_LENGTH}, {name: 'd', duration: null}];
+    const sources = [
+      {name: 'a', duration: 60},
+      {name: 'thumbnails', duration: STILLS_LENGTH},
+      {name: 'b'},
+      {name: 'c', duration: PIECE_LENGTH},
+      {name: 'd', duration: null},
+    ];
     expect(StreamLength.withoutStills(sources).map((source) => source.name)).toEqual(['a', 'b', 'c', 'd']);
     expect(StreamLength.withoutStills([])).toEqual([]);
   });

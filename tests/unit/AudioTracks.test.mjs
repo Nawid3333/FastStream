@@ -65,8 +65,17 @@ describe('audioTrackLabel', () => {
   });
 
   it('drops the names muxers write by default', () => {
-    for (const name of ['SoundHandler', 'Sound Media Handler', 'Core Media Audio', 'GPAC ISO Audio Handler',
-      'L-SMASH Audio Handler', 'ISO Media file produced by Google Inc.', '', null, undefined]) {
+    for (const name of [
+      'SoundHandler',
+      'Sound Media Handler',
+      'Core Media Audio',
+      'GPAC ISO Audio Handler',
+      'L-SMASH Audio Handler',
+      'ISO Media file produced by Google Inc.',
+      '',
+      null,
+      undefined,
+    ]) {
       expect(audioTrackLabel(name)).toBe('');
     }
   });

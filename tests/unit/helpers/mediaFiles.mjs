@@ -12,8 +12,21 @@ const AC3_FRAME = 1536 / RATE;
 
 // avcC with the parameter sets the transport stream tests use.
 const {sps, pps} = ParameterSets.H264;
-const AVCC = Uint8Array.from([1, sps[1], sps[2], sps[3], 0xff, 0xe1, sps.length >> 8, sps.length & 0xff, ...sps,
-  1, pps.length >> 8, pps.length & 0xff, ...pps]);
+const AVCC = Uint8Array.from([
+  1,
+  sps[1],
+  sps[2],
+  sps[3],
+  0xff,
+  0xe1,
+  sps.length >> 8,
+  sps.length & 0xff,
+  ...sps,
+  1,
+  pps.length >> 8,
+  pps.length & 0xff,
+  ...pps,
+]);
 
 /**
  * @typedef {{codec: 'aac'|'ac3', language?: string, name?: string, seconds?: number, marker?: number, default?: boolean}} AudioSpec
@@ -103,8 +116,14 @@ export async function tracksOf(file) {
         packets.push(packet.data);
         times.push(packet.timestamp);
       }
-      out.push({type: track.type, codec: await track.getCodec(), language: await track.getLanguageCode(),
-        name: await track.getName(), packets, times});
+      out.push({
+        type: track.type,
+        codec: await track.getCodec(),
+        language: await track.getLanguageCode(),
+        name: await track.getName(),
+        packets,
+        times,
+      });
     }
     return out;
   } finally {

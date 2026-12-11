@@ -83,7 +83,13 @@ const CLICK_WATCH_MS = 3000;
 function probe(where) {
   const now = () => performance.now();
   const B = /** @type {any} */ (window).__bench = {
-    marks: {}, counting: false, wake: 0, mutations: 0, gaps: [], seek: null, sites: {},
+    marks: {},
+    counting: false,
+    wake: 0,
+    mutations: 0,
+    gaps: [],
+    seek: null,
+    sites: {},
     // The stall scenarios: playback waiting for media, not for a seek (runStall sets it).
     stall: null,
   };
@@ -306,10 +312,16 @@ async function waitFor(read, timeout, what, ...args) {
       for (let i = 0; video && i < video.buffered.length; i++) {
         ranges.push(`${video.buffered.start(i).toFixed(1)}-${video.buffered.end(i).toFixed(1)}`);
       }
-      return {time: video?.currentTime, readyState: video?.readyState, paused: video?.paused, seeking: video?.seeking,
-        error: video?.error?.message || video?.error?.code, buffered: ranges.join(' '),
+      return {
+        time: video?.currentTime,
+        readyState: video?.readyState,
+        paused: video?.paused,
+        seeking: video?.seeking,
+        error: video?.error?.message || video?.error?.code,
+        buffered: ranges.join(' '),
         status: Array.from(document.querySelectorAll('.status_message')).map((el) => el.textContent.trim()).filter(Boolean),
-        logs: /** @type {any} */ (window).__bench?.logs?.slice(-15)};
+        logs: /** @type {any} */ (window).__bench?.logs?.slice(-15),
+      };
     }).catch((e) => ({unreadable: String(e)}));
     throw new Error(`${error.message}; player: ${JSON.stringify(state)}`);
   }
@@ -412,8 +424,12 @@ async function runStall(result) {
     B.stall = null;
     return {count: stall.count, ms: stall.ms, time: B.video.currentTime, duration: B.video.duration, bytes: B.fetched()};
   });
-  Object.assign(result, {stallCount: played.count, stallMs: played.ms, stallPlayed: played.time - start.time,
-    stallMB: (played.bytes - start.bytes) / 1e6});
+  Object.assign(result, {
+    stallCount: played.count,
+    stallMs: played.ms,
+    stallPlayed: played.time - start.time,
+    stallMB: (played.bytes - start.bytes) / 1e6,
+  });
   const seeks = [];
   for (const part of STALL_SEEKS) {
     const to = Math.floor(played.duration * part);

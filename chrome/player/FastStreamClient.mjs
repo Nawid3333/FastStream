@@ -1482,8 +1482,12 @@ export class FastStreamClient extends EventEmitter {
     }
     again.defaultLevelInfo = {audioLevel: this.getCurrentAudioLevelID() ?? undefined};
     const wasPlaying = !!this.state.playing || !this.paused;
-    this.setSource(again, this.fallbacks.sources, {play: wasPlaying, keepStorage: true, rebuild: true,
-      skipRemembered: this.fallbacks.skipRemembered}).catch((e) => console.error(e));
+    this.setSource(again, this.fallbacks.sources, {
+      play: wasPlaying,
+      keepStorage: true,
+      rebuild: true,
+      skipRemembered: this.fallbacks.skipRemembered,
+    }).catch((e) => console.error(e));
     return true;
   }
 
@@ -1559,8 +1563,13 @@ export class FastStreamClient extends EventEmitter {
     };
 
     // Its reset keeps what was downloaded: the stored fragments answer the new player at once.
-    this.setSource(again, this.fallbacks.sources, {play: wasPlaying, keepStorage: true, keepChoice: true, rebuild: true,
-      skipRemembered: this.fallbacks.skipRemembered})
+    this.setSource(again, this.fallbacks.sources, {
+      play: wasPlaying,
+      keepStorage: true,
+      keepChoice: true,
+      rebuild: true,
+      skipRemembered: this.fallbacks.skipRemembered,
+    })
         .catch((e) => console.warn('Could not resume after building the player again', e));
     return true;
   }
@@ -1690,8 +1699,14 @@ export class FastStreamClient extends EventEmitter {
       audioLevel: this.getCurrentAudioLevelID() ?? undefined,
     };
     // What the old link downloaded is found under the new one (DownloadManager.relink).
-    await this.setSource(again, this.fallbacks.sources, {play: wasPlaying, keepStorage: true, keepChoice: true,
-      relink: {from: source.url, to: fresh}, rebuild: true, skipRemembered: this.fallbacks.skipRemembered});
+    await this.setSource(again, this.fallbacks.sources, {
+      play: wasPlaying,
+      keepStorage: true,
+      keepChoice: true,
+      relink: {from: source.url, to: fresh},
+      rebuild: true,
+      skipRemembered: this.fallbacks.skipRemembered,
+    });
     return true;
   }
 
@@ -2581,8 +2596,12 @@ export class FastStreamClient extends EventEmitter {
     /** @type {*} */
     let answer = null;
     try {
-      answer = await chrome.runtime.sendMessage({type: MessageTypes.PAGE_QUALITY_SELECT,
-        frameId: source.pageFrameId, id: entry.control.id, index: entry.control.index});
+      answer = await chrome.runtime.sendMessage({
+        type: MessageTypes.PAGE_QUALITY_SELECT,
+        frameId: source.pageFrameId,
+        id: entry.control.id,
+        index: entry.control.index,
+      });
     } finally {
       this.pageQualitySwitching = false;
     }

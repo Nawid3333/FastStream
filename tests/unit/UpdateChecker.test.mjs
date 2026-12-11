@@ -19,8 +19,13 @@ describe('UpdateChecker.getLatestVersion', () => {
   });
 
   it('knows of no update without an answer, with a bad one, or with no version in it', async () => {
-    for (const xhr of [undefined, {status: 404, responseText: ''}, {status: 200, responseText: '<html>'},
-      {status: 200, responseText: '{}'}, {status: 200, responseText: '{"version": 2}'}]) {
+    for (const xhr of [
+      undefined,
+      {status: 404, responseText: ''},
+      {status: 200, responseText: '<html>'},
+      {status: 200, responseText: '{}'},
+      {status: 200, responseText: '{"version": 2}'},
+    ]) {
       answer(xhr);
       expect(await UpdateChecker.getLatestVersion()).toBe(null);
     }
@@ -49,7 +54,9 @@ describe('UpdateChecker.refreshUpdateData', () => {
     latest('1.3.82.201');
     const data = {latestVersion: '1.3.82.200', lastUpdateCheck: now - 13 * HOUR, ignoreVersion: '1.3.82.200'};
     expect(await UpdateChecker.refreshUpdateData(data, now)).toEqual({
-      latestVersion: '1.3.82.201', lastUpdateCheck: now, ignoreVersion: '1.3.82.200',
+      latestVersion: '1.3.82.201',
+      lastUpdateCheck: now,
+      ignoreVersion: '1.3.82.200',
     });
   });
 

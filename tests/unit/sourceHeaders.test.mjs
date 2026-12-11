@@ -11,8 +11,12 @@ import {siteOfHost, sourceHeadersFor, VideoSource} from '../../chrome/player/Vid
 // go only to the source's own site; Referer and Origin, which CDNs check, go everywhere.
 
 const MASTER = 'https://video.site.test/hls/master.m3u8';
-const HEADERS = {cookie: 'session=secret', authorization: 'Bearer t', referer: 'https://site.test/watch/1',
-  origin: 'https://site.test'};
+const HEADERS = {
+  cookie: 'session=secret',
+  authorization: 'Bearer t',
+  referer: 'https://site.test/watch/1',
+  origin: 'https://site.test',
+};
 const PUBLIC = {referer: 'https://site.test/watch/1', origin: 'https://site.test'};
 
 describe('siteOfHost', () => {
@@ -68,8 +72,11 @@ describe('a segment and its key on another site', () => {
       ['https://video.site.test/seg0.ts', 'https://keys.site.test/k', [HEADERS, HEADERS]],
     ]) {
       const getFile = vi.fn(() => ({abort() {}}));
-      const player = {emit: vi.fn(), source: new VideoSource(MASTER, HEADERS, 'hls'),
-        getClient: () => ({downloadManager: {getFile}})};
+      const player = {
+        emit: vi.fn(),
+        source: new VideoSource(MASTER, HEADERS, 'hls'),
+        getClient: () => ({downloadManager: {getFile}}),
+      };
       const requester = new HLSFragmentRequester(player);
       requester.requestFragment({
         status: DownloadStatus.WAITING,
@@ -83,8 +90,11 @@ describe('a segment and its key on another site', () => {
 
   it('DASH: a segment on another site gets no login header', () => {
     const getFile = vi.fn(() => ({abort() {}}));
-    const player = {emit: vi.fn(), source: new VideoSource('https://video.site.test/manifest.mpd', HEADERS, 'dash'),
-      getClient: () => ({downloadManager: {getFile}})};
+    const player = {
+      emit: vi.fn(),
+      source: new VideoSource('https://video.site.test/manifest.mpd', HEADERS, 'dash'),
+      getClient: () => ({downloadManager: {getFile}}),
+    };
     new DashFragmentRequester(player).requestFragment({
       status: DownloadStatus.WAITING,
       getContext: () => ({url: 'https://evil.example/seg1.m4s', responseType: 'arraybuffer'}),

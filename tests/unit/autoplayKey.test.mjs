@@ -20,8 +20,18 @@ describe('the autoplay key', () => {
     });
     const keys = new KeybindManager(/** @type {any} */ (client));
     const shown = vi.spyOn(keys.osd, 'show').mockImplementation(() => {});
-    const press = () => keys.onKeyDown(/** @type {any} */ ({key: 'A', code: 'KeyA', shiftKey: true, ctrlKey: false,
-      altKey: false, metaKey: false, target: {}, getModifierState: () => false, preventDefault() {}, stopPropagation() {}}));
+    const press = () => keys.onKeyDown(/** @type {any} */ ({
+      key: 'A',
+      code: 'KeyA',
+      shiftKey: true,
+      ctrlKey: false,
+      altKey: false,
+      metaKey: false,
+      target: {},
+      getModifierState: () => false,
+      preventDefault() {},
+      stopPropagation() {},
+    }));
     press();
     expect(client.options.autoplayNext).toBe(true);
     expect(shown).toHaveBeenLastCalledWith('Autoplay: on');

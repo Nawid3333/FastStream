@@ -203,8 +203,13 @@ describe('PlayerPeers', () => {
     const channel = network();
     const clock = {now: 1000};
     const page = new EventTarget();
-    const cached = new PlayerPeers({state: () => ({playing: false, ahead: 100}), visible: () => false,
-      channel, now: () => clock.now, page});
+    const cached = new PlayerPeers({
+      state: () => ({playing: false, ahead: 100}),
+      visible: () => false,
+      channel,
+      now: () => clock.now,
+      page,
+    });
     cached.start();
     const other = player(channel, clock, {visible: true, playing: true, ahead: 2});
     cached.announce();

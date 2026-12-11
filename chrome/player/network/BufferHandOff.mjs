@@ -168,8 +168,13 @@ export class BufferHandOff {
         return;
       }
       const blobId = entry.blobId ?? identifier;
-      const record = {url: entry.url, rangeStart: entry.rangeStart, rangeEnd: entry.rangeEnd,
-        responseType: entry.responseType, dataSize: entry.dataSize};
+      const record = {
+        url: entry.url,
+        rangeStart: entry.rangeStart,
+        rangeEnd: entry.rangeEnd,
+        responseType: entry.responseType,
+        dataSize: entry.dataSize,
+      };
       const data = store.blobStore.get(blobId);
       if (store.isInRam(blobId) && data instanceof Blob) {
         inRam.push({entry, record: {...record, blob: data}});
@@ -246,8 +251,13 @@ export class BufferHandOff {
     const inRam = [];
     for (const record of handOff.entries) {
       if (typeof record?.url !== 'string' || record.responseType !== 'arraybuffer') continue;
-      const entry = new DownloadEntry({url: record.url, rangeStart: record.rangeStart, rangeEnd: record.rangeEnd,
-        responseType: record.responseType, headers: {}});
+      const entry = new DownloadEntry({
+        url: record.url,
+        rangeStart: record.rangeStart,
+        rangeEnd: record.rangeEnd,
+        responseType: record.responseType,
+        headers: {},
+      });
       const identifier = this.host.identify(entry);
       entry.status = DownloadStatus.DOWNLOAD_COMPLETE;
       entry.dataSize = record.dataSize || 0;
@@ -267,8 +277,15 @@ export class BufferHandOff {
         if (this.host.downloads().has(identifier)) continue;
         // Here at once, read once its file is moved: in its turn, or at once for a read that comes first.
         /** @type {AdoptedFile} */
-        const item = {entry, identifier, session: handOff.session, file: record.file, generation: this.storageGeneration,
-          moved: null, lent};
+        const item = {
+          entry,
+          identifier,
+          session: handOff.session,
+          file: record.file,
+          generation: this.storageGeneration,
+          moved: null,
+          lent,
+        };
         entry.data = async () => {
           try {
             if (item.lent) return await this.host.store()?.opfsManager?.readSessionFile(item.session, item.file);
@@ -535,8 +552,15 @@ export function handOffBuffer(client) {
   }
   // At once: the page is going. Sent in 1 ms (256 MB), but Firefox keeps the Blobs' bytes in its main process until
   // the next player copies them (BufferHandOff.handOff).
-  chrome.runtime.sendMessage({type: MessageTypes.BUFFER_STASH, page: client.bufferPage.page,
-    near: client.bufferPage.near, identifier: source.identifier, url: source.url, session, entries})
+  chrome.runtime.sendMessage({
+    type: MessageTypes.BUFFER_STASH,
+    page: client.bufferPage.page,
+    near: client.bufferPage.near,
+    identifier: source.identifier,
+    url: source.url,
+    session,
+    entries,
+  })
       .catch((e) => console.warn('Could not hand the buffer over', e));
   // Its disk files are the stash's now: this player's reset must not delete them.
   client.downloadManager.keepStorageOnce();
@@ -568,8 +592,11 @@ export async function takeBackBuffer(client, source) {
   /** @type {*} */
   let answer = null;
   try {
-    answer = await chrome.runtime.sendMessage({type: MessageTypes.BUFFER_TAKE, identifier: source.identifier,
-      url: source.url});
+    answer = await chrome.runtime.sendMessage({
+      type: MessageTypes.BUFFER_TAKE,
+      identifier: source.identifier,
+      url: source.url,
+    });
   } catch (e) {
     console.warn('Could not ask for a handed-over buffer', e);
     return;

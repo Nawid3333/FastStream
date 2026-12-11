@@ -165,7 +165,10 @@ describe('the options page\'s cloud copy', function() {
     expect(await savedSeekStep()).toBe(3);
 
     expect(await importAnswering('cloudreplace')).toEqual({
-      asked, focused: 'cloudreplace', result: await message('options_cloud_import_done'), open: false,
+      asked,
+      focused: 'cloudreplace',
+      result: await message('options_cloud_import_done'),
+      open: false,
     });
     await browser.waitUntil(async () => await savedSeekStep() === 7,
         {timeout: 10000, timeoutMsg: 'the imported seek step was never saved'});

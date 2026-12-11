@@ -122,9 +122,16 @@ async function probe(who) {
       const manager = client.downloadManager;
       own.failed ||= !!client.interfaceController?.failed;
       own.played = Math.max(own.played, client.player?.getVideo()?.currentTime || 0);
-      const state = {who, failed: own.failed, played: own.played, late: own.late, ram: manager.ramBytes(),
-        leaving: manager.spillingBytes(), left: client.fragments.filter((fragment) => !fragment || fragment.status !== 3).length,
-        session: manager.blobStore?.opfsManager?.sessionName || null};
+      const state = {
+        who,
+        failed: own.failed,
+        played: own.played,
+        late: own.late,
+        ram: manager.ramBytes(),
+        leaving: manager.spillingBytes(),
+        left: client.fragments.filter((fragment) => !fragment || fragment.status !== 3).length,
+        session: manager.blobStore?.opfsManager?.sessionName || null,
+      };
       take(state);
       channel.postMessage(state);
     }, 200);
@@ -196,8 +203,16 @@ describe('Players in four tabs at once', function() {
     try {
       // One budget for all, the rest on the disk, each downloading its whole video; a closed tab's files deleted at
       // once. storageVersion: kept as saved, a budget the options page does not offer.
-      await setOptions({ramBudget: BUDGET, bufferToDisk: true, downloadAll: true, maxVideoSize: -1, bufferAhead: 300,
-        storeProgress: false, bufferKeep: 0, storageVersion: 1});
+      await setOptions({
+        ramBudget: BUDGET,
+        bufferToDisk: true,
+        downloadAll: true,
+        maxVideoSize: -1,
+        bufferAhead: 300,
+        storeProgress: false,
+        bufferKeep: 0,
+        storageVersion: 1,
+      });
       // The last one opened stays in front; the first collects from the start.
       for (const who of ['b', 'c', 'd', 'a']) {
         handles[who] = await openPlayerTab(`${ORIGIN}/${who}/video.m3u8?run=${run}`);

@@ -4,10 +4,32 @@ import fs from 'node:fs';
 import * as yaml from 'js-yaml';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {
-  aboveHold as aboveHoldOf, addonVersion, applyAddon, applyImage, applyPlayers, getJson, holdProblem, imageFile, imagePin, IMAGES,
-  latestLtsMajor, MAJOR_HOLDS, MIN_AGE_DAYS, newestAddon as newestAddonOf, newestImage, newestOfMajor as newestOfMajorOf, newestTag,
-  pinCandidates as pinCandidatesOf, plan, PLAYER_LIBRARIES, playerState, playerTargets as playerTargetsOf, projectNodeMajor,
-  relation, TITLE_PREFIX, UBLOCK,
+  aboveHold as aboveHoldOf,
+  addonVersion,
+  applyAddon,
+  applyImage,
+  applyPlayers,
+  getJson,
+  holdProblem,
+  imageFile,
+  imagePin,
+  IMAGES,
+  latestLtsMajor,
+  MAJOR_HOLDS,
+  MIN_AGE_DAYS,
+  newestAddon as newestAddonOf,
+  newestImage,
+  newestOfMajor as newestOfMajorOf,
+  newestTag,
+  pinCandidates as pinCandidatesOf,
+  plan,
+  PLAYER_LIBRARIES,
+  playerState,
+  playerTargets as playerTargetsOf,
+  projectNodeMajor,
+  relation,
+  TITLE_PREFIX,
+  UBLOCK,
 } from '../../tools/check-toolchain.mjs';
 import {ADDONS} from '../../tools/setup-dev-profile.mjs';
 
@@ -219,8 +241,13 @@ describe('newestOfMajor', () => {
   const now = Date.parse('2026-09-29T12:00:00Z');
   const doc = {
     versions: {
-      '11.26.0': {}, '11.27.1': {}, '11.28.0': {}, '11.29.0': {}, '11.30.0-rc.1': {},
-      '11.27.2': {deprecated: 'broken'}, '12.6.0': {},
+      '11.26.0': {},
+      '11.27.1': {},
+      '11.28.0': {},
+      '11.29.0': {},
+      '11.30.0-rc.1': {},
+      '11.27.2': {deprecated: 'broken'},
+      '12.6.0': {},
     },
     time: {
       '11.26.0': new Date(now - 30 * day).toISOString(),
@@ -351,13 +378,20 @@ describe('uBlock Origin on AMO', () => {
   const now = Date.parse('2026-10-24T12:00:00Z');
   const hash = (c) => `sha256:${c.repeat(64)}`;
   const release = (version, daysOld, file = {}) => ({version, channel: 'listed', file: {
-    created: new Date(now - daysOld * day).toISOString(), status: 'public', hash: hash('a'),
-    url: `https://addons.mozilla.org/firefox/downloads/file/${version.replace(/\D/g, '')}/ublock_origin-${version}.xpi`, ...file}});
+    created: new Date(now - daysOld * day).toISOString(),
+    status: 'public',
+    hash: hash('a'),
+    url: `https://addons.mozilla.org/firefox/downloads/file/${version.replace(/\D/g, '')}/ublock_origin-${version}.xpi`,
+    ...file,
+  }});
 
   it('takes the newest public listed release that is WAIT old, with its file and SHA-256', () => {
     const page = {results: [release('1.77.0', 1), release('1.76.0', 4), release('1.75.0', 30)]};
-    expect(newestAddon(page, now)).toEqual({version: '1.76.0', sha256: 'a'.repeat(64),
-      url: 'https://addons.mozilla.org/firefox/downloads/file/1760/ublock_origin-1.76.0.xpi'});
+    expect(newestAddon(page, now)).toEqual({
+      version: '1.76.0',
+      sha256: 'a'.repeat(64),
+      url: 'https://addons.mozilla.org/firefox/downloads/file/1760/ublock_origin-1.76.0.xpi',
+    });
     expect(newestAddon(page, now + 2 * day).version).toBe('1.77.0');
   });
 
@@ -384,8 +418,11 @@ describe('uBlock Origin on AMO', () => {
 describe('uBlock Origin in tools/setup-dev-profile.mjs', () => {
   const text = fs.readFileSync('tools/setup-dev-profile.mjs', 'utf8');
   // A version no real pin reaches: the toolchain's own pull request moves the pin.
-  const next = {version: '99.0.0', url: 'https://addons.mozilla.org/firefox/downloads/file/5100000/ublock_origin-99.0.0.xpi',
-    sha256: 'b'.repeat(64)};
+  const next = {
+    version: '99.0.0',
+    url: 'https://addons.mozilla.org/firefox/downloads/file/5100000/ublock_origin-99.0.0.xpi',
+    sha256: 'b'.repeat(64),
+  };
 
   it('reads the version the profile installs', () => {
     expect(addonVersion(text, UBLOCK.id)).toBe(ADDONS.find((addon) => addon.id === UBLOCK.id)?.version);
@@ -565,11 +602,13 @@ describe('the images', () => {
     it('reads the newest tag across pages, and its digest, with an anonymous pull token', async () => {
       const fetch = registry({pages: [['1.30.1', 'latest'], ['1.32.0', '1.31.0'], ['1.29.0']]});
       await expect(newestImage(source, {wait})).resolves.toEqual({tag: '1.32.0', digest: D2});
-      expect(fetch.mock.calls.map(([url]) => url)).toEqual([source.token,
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+        source.token,
         'https://ghcr.io/v2/zizmorcore/zizmor/tags/list?n=1000',
         'https://ghcr.io/v2/zizmorcore/zizmor/tags/list?n=1000&last=latest',
         'https://ghcr.io/v2/zizmorcore/zizmor/tags/list?n=1000&last=1.31.0',
-        'https://ghcr.io/v2/zizmorcore/zizmor/manifests/1.32.0']);
+        'https://ghcr.io/v2/zizmorcore/zizmor/manifests/1.32.0',
+      ]);
     });
 
     it('asks for the next page by its last tag, encoded, never at the URL the answer names', async () => {

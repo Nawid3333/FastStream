@@ -16,8 +16,11 @@ function block(n) {
 }
 
 const LOOPS = new Set([
-  'ForStatement', 'ForInStatement', 'ForOfStatement',
-  'WhileStatement', 'DoWhileStatement',
+  'ForStatement',
+  'ForInStatement',
+  'ForOfStatement',
+  'WhileStatement',
+  'DoWhileStatement',
 ]);
 
 /**

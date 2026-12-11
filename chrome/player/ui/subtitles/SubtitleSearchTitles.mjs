@@ -85,11 +85,27 @@ export function titlesFromFeatures(features, language = '') {
     // Searched with a type, an entry has none of its own: the item's type says it.
     const type = a.feature_type || /** @type {Object<string, string>} */ ({tvshow: 'Tvshow', movie: 'Movie', episode: 'Episode'})[item.type];
     if (type === 'Tvshow' && a.feature_id) {
-      out.push({key: `show:${a.feature_id}`, kind: 'show', title: name, year, imdbId: null,
-        showId: Number(a.feature_id), subtitles, order: index});
+      out.push({
+        key: `show:${a.feature_id}`,
+        kind: 'show',
+        title: name,
+        year,
+        imdbId: null,
+        showId: Number(a.feature_id),
+        subtitles,
+        order: index,
+      });
     } else if (type === 'Movie' && a.imdb_id) {
-      out.push({key: `movie:${a.imdb_id}`, kind: 'movie', title: name, year, imdbId: Number(a.imdb_id),
-        showId: null, subtitles, order: index});
+      out.push({
+        key: `movie:${a.imdb_id}`,
+        kind: 'movie',
+        title: name,
+        year,
+        imdbId: Number(a.imdb_id),
+        showId: null,
+        subtitles,
+        order: index,
+      });
     }
   });
   return out;
@@ -109,11 +125,27 @@ export function titlesFromSubtitles(subtitles) {
     /** @type {TitleCandidate} */
     let candidate;
     if (f.feature_type === 'Episode' && f.parent_feature_id) {
-      candidate = {key: `show:${f.parent_feature_id}`, kind: 'show', title: f.parent_title || '', year: null,
-        imdbId: null, showId: Number(f.parent_feature_id), subtitles: 0, order: index};
+      candidate = {
+        key: `show:${f.parent_feature_id}`,
+        kind: 'show',
+        title: f.parent_title || '',
+        year: null,
+        imdbId: null,
+        showId: Number(f.parent_feature_id),
+        subtitles: 0,
+        order: index,
+      };
     } else if (f.feature_type !== 'Episode' && f.imdb_id) {
-      candidate = {key: `movie:${f.imdb_id}`, kind: 'movie', title: f.title || f.movie_name || '',
-        year: Number(f.year) || null, imdbId: Number(f.imdb_id), showId: null, subtitles: 0, order: index};
+      candidate = {
+        key: `movie:${f.imdb_id}`,
+        kind: 'movie',
+        title: f.title || f.movie_name || '',
+        year: Number(f.year) || null,
+        imdbId: Number(f.imdb_id),
+        showId: null,
+        subtitles: 0,
+        order: index,
+      };
     } else {
       return;
     }

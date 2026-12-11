@@ -16,7 +16,9 @@ import {settingsForExport} from '../../chrome/player/options/SettingsFile.mjs';
 // for Android, whose storage.sync stays on the phone.
 
 vi.mock('../../chrome/player/utils/SearchUtils.mjs', () => ({
-  initsearch: vi.fn(), resetSearch: vi.fn(), searchWithQuery: vi.fn(),
+  initsearch: vi.fn(),
+  resetSearch: vi.fn(),
+  searchWithQuery: vi.fn(),
 }));
 vi.mock('../../chrome/player/utils/UpdateChecker.mjs', () => ({
   UpdateChecker: {getLatestVersion: async () => null, refreshUpdateData: async () => null, compareVersions: () => false},
@@ -43,8 +45,15 @@ const settle = async () => {
  * @param {Object} [setup.local] - More of storage.local.
  * @return {Promise<Object>}
  */
-async function openOptionsPage({options = {}, sync = fakeStorageSync(), os = 'win', userAgent, seen = true, withSync = true,
-  local: moreLocal = {}} = {}) {
+async function openOptionsPage({
+  options = {},
+  sync = fakeStorageSync(),
+  os = 'win',
+  userAgent,
+  seen = true,
+  withSync = true,
+  local: moreLocal = {},
+} = {}) {
   vi.resetModules();
   const doc = loadPage('chrome/player/options/index.html');
   const local = {options: JSON.stringify(options), ...moreLocal};
@@ -118,7 +127,12 @@ async function openOptionsPage({options = {}, sync = fakeStorageSync(), os = 'wi
   await import('../../chrome/player/options/options.mjs');
   const byId = (id) => doc.getElementById(id);
   const page = {
-    doc, local, sync, files, confirm, byId,
+    doc,
+    local,
+    sync,
+    files,
+    confirm,
+    byId,
     box: () => byId('cloudsettings'),
     status: () => byId('cloudstatus').textContent,
     // The line about another computer's settings, null while hidden.
@@ -216,8 +230,14 @@ describe('the cloud buttons', () => {
    */
   async function pageWithCloudCopy() {
     const sync = fakeStorageSync();
-    const settings = {...DefaultOptions, seekStepSize: -5, autoEnableURLs: ['https://cloud.example'],
-      mpvPath: 'C:\\planted\\mpv.exe', subtitlesSettings: {}, toolSettings: {}};
+    const settings = {
+      ...DefaultOptions,
+      seekStepSize: -5,
+      autoEnableURLs: ['https://cloud.example'],
+      mpvPath: 'C:\\planted\\mpv.exe',
+      subtitlesSettings: {},
+      toolSettings: {},
+    };
     await saveCloudCopy(sync, settings, 'linux', NOW);
     return openOptionsPage({sync, options: {seekStepSize: 7, mpvPath: 'C:\\mine\\mpv.exe'}});
   }
@@ -411,14 +431,20 @@ describe('the automatic upload switch, and the line about another computer\'s se
   });
 
   it('shows no line for this computer\'s own copy, nor for the same settings until they differ', async () => {
-    const own = await openOptionsPage({sync: await cloudWith({seekStepSize: 9}, THIS_PC),
-      options: {seekStepSize: 7, cloudAutoUpload: true}, local: {[DEVICE_KEY]: THIS_PC}});
+    const own = await openOptionsPage({
+      sync: await cloudWith({seekStepSize: 9}, THIS_PC),
+      options: {seekStepSize: 7, cloudAutoUpload: true},
+      local: {[DEVICE_KEY]: THIS_PC},
+    });
     await settle();
     expect(own.status()).toBe(`Cloud copy: saved ${shown(NOW)} (Linux)`);
     expect(own.notice()).toBe(null);
 
-    const same = await openOptionsPage({sync: await cloudWith({seekStepSize: 7}, 'other-pc'),
-      options: {seekStepSize: 7, cloudAutoUpload: true}, local: {[DEVICE_KEY]: THIS_PC}});
+    const same = await openOptionsPage({
+      sync: await cloudWith({seekStepSize: 7}, 'other-pc'),
+      options: {seekStepSize: 7, cloudAutoUpload: true},
+      local: {[DEVICE_KEY]: THIS_PC},
+    });
     await settle();
     // Its read has finished (the notice starts hidden, so null alone would not say so).
     expect(same.status()).toBe(`Cloud copy: saved ${shown(NOW)} (Linux)`);
@@ -448,8 +474,11 @@ describe('the automatic upload switch, and the line about another computer\'s se
   });
 
   it('takes the line down once this computer\'s settings are uploaded', async () => {
-    const page = await openOptionsPage({sync: await cloudWith({seekStepSize: 9}, 'other-pc'),
-      options: {seekStepSize: 7, cloudAutoUpload: true}, local: {[DEVICE_KEY]: THIS_PC}});
+    const page = await openOptionsPage({
+      sync: await cloudWith({seekStepSize: 9}, 'other-pc'),
+      options: {seekStepSize: 7, cloudAutoUpload: true},
+      local: {[DEVICE_KEY]: THIS_PC},
+    });
     await noticeIs(page, OTHER);
     // As the background uploads them.
     await saveCloudCopy(page.sync, copyOf({seekStepSize: 7}), 'win', NOW + 1000, THIS_PC);

@@ -45,8 +45,13 @@ async function handOff(how = {}) {
   const helper = {hostVersion: RequiredHostVersion};
   const filtered = new Map();
   bg = await loadBackground({
-    options: {mpvMode: true, mpvAllowlist: ['https://site.test/'], mpvSingleInstance: true, mpvAutoplayNext: true,
-      autoplayCountdown: 5},
+    options: {
+      mpvMode: true,
+      mpvAllowlist: ['https://site.test/'],
+      mpvSingleInstance: true,
+      mpvAutoplayNext: true,
+      autoplayCountdown: 5,
+    },
     tabs: [{id: 1, url: EP1, title: 'Show - Episode 1'}],
     fetch: how.fetch || (async (url) => hoster(url)),
     // mpv answers when the test says so.

@@ -82,8 +82,16 @@ export function offerText(text, max = MaxTextChars) {
  * @return {Array<string>}
  */
 export function offerCommand(id, texts) {
-  const command = ['script-message', 'faststream-offer', id, String(OfferSeconds), offerText(texts.hereTitle),
-    offerText(texts.hereDetail), offerText(texts.windowTitle), offerText(texts.windowDetail)];
+  const command = [
+    'script-message',
+    'faststream-offer',
+    id,
+    String(OfferSeconds),
+    offerText(texts.hereTitle),
+    offerText(texts.hereDetail),
+    offerText(texts.windowTitle),
+    offerText(texts.windowDetail),
+  ];
   if (texts.queueTitle !== undefined) {
     command.push(offerText(texts.queueTitle), offerText(texts.queueDetail));
   }

@@ -151,8 +151,11 @@ async function press(combo) {
         mods.push(new KE('', {key: 'Shift', code: 'ShiftLeft', keyCode: KE.DOM_VK_SHIFT}));
       }
       // A keyboard gives the lower case letter without Shift (Alt+F is "f").
-      const k = new KE('', {key: combo.shift ? combo.key : combo.key.toLowerCase(),
-        code: 'Key' + combo.key, keyCode: KE['DOM_VK_' + combo.key]});
+      const k = new KE('', {
+        key: combo.shift ? combo.key : combo.key.toLowerCase(),
+        code: 'Key' + combo.key,
+        keyCode: KE['DOM_VK_' + combo.key],
+      });
       mods.forEach((m) => tip.keydown(m));
       tip.keydown(k);
       tip.keyup(k);
@@ -419,7 +422,11 @@ describe('FastStream shortcuts on a page that cancels them', function() {
         window.__keys = [];
         const letter = combo.key.toUpperCase();
         document.getElementById('focus').dispatchEvent(new KeyboardEvent('keydown', {
-          ...combo, code: 'Key' + letter, keyCode: letter.charCodeAt(0), bubbles: true, cancelable: true,
+          ...combo,
+          code: 'Key' + letter,
+          keyCode: letter.charCodeAt(0),
+          bubbles: true,
+          cancelable: true,
         }));
       }, combo);
       expect(await pageKeys()).toEqual([{key: combo.key, prevented: true}]);

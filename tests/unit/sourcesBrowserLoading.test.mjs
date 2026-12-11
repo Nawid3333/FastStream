@@ -21,8 +21,12 @@ function element() {
 
 it('keeps a source being set up marked as loading when the list is drawn again', () => {
   const browser = Object.create(SourcesBrowser.prototype);
-  const listed = (url, loading) => ({url, loading, equals: () => false,
-    sourceBrowserElements: {container: element(), setBtn: element()}});
+  const listed = (url, loading) => ({
+    url,
+    loading,
+    equals: () => false,
+    sourceBrowserElements: {container: element(), setBtn: element()},
+  });
   const loading = listed('https://cdn.test/a.m3u8', true);
   const other = listed('https://cdn.test/b.m3u8', false);
   loading.sourceBrowserElements.setBtn.classList.add('loading');

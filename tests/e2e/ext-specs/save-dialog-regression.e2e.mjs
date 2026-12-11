@@ -38,8 +38,7 @@ async function openEmbeddedPlayerWithMp4() {
         const v = document.querySelector('video');
         return !!v && v.readyState >= 2;
       }),
-      {timeout: 60000, interval: 1000,
-        timeoutMsg: 'video never reached HAVE_CURRENT_DATA'});
+      {timeout: 60000, interval: 1000, timeoutMsg: 'video never reached HAVE_CURRENT_DATA'});
 }
 
 describe('save dialog regression', function() {
@@ -70,7 +69,8 @@ describe('save dialog regression', function() {
       const w = window.innerWidth;
       const h = window.innerHeight;
       const describe = (el) => el ? {
-        tag: el.tagName, id: el.id || null,
+        tag: el.tagName,
+        id: el.id || null,
         cls: typeof el.className === 'string' ? el.className.slice(0, 60) : null,
       } : null;
       const containers = Array.from(

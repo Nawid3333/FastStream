@@ -35,8 +35,11 @@ describe('sampledDuration, a fragmented file without a mehd box', () => {
 
   it('ends where the last sample ends, for a file whose first moof starts later than 0', () => {
     // tfdt 10 s, two 1 s samples: the summed lengths said 2.
-    const late = {mdia: {mdhd: {timescale: 1000}}, samples_duration: 2000,
-      samples: [{dts: 10000, duration: 1000}, {dts: 11000, duration: 1000}]};
+    const late = {
+      mdia: {mdhd: {timescale: 1000}},
+      samples_duration: 2000,
+      samples: [{dts: 10000, duration: 1000}, {dts: 11000, duration: 1000}],
+    };
     expect(sampledDuration([late])).toBe(12);
     // The same with an edit list that starts at 10 s: Firefox plays it from 0 to 2.
     expect(sampledDuration([{...late, edts: {elst: {entries: [{media_time: 10000}]}}}])).toBe(2);

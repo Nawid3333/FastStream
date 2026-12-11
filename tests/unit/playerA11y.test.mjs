@@ -11,9 +11,23 @@ vi.stubGlobal('document', doc);
 vi.stubGlobal('window', {AudioContext: class {}, addEventListener() {}});
 const el = () => doc.body.appendChild(doc.createElement('div'));
 globalThis.__playerA11yDom = {
-  currentVolume: el(), muteBtn: el(), currentVolumeText: el(), volumeBanner: el(), volumeBlock: el(), volumeUnity: el(),
-  languageButton: el(), languageMenu: el(), audioTracksBtn: el(), audioSourceList: el(), videoSource: el(), videoSourceList: el(),
-  subtitles: el(), subtitlesMenu: el(), subtitlesView: el(), subtitlesOptionsTestButton: el(), subtitlesOptionsBackButton: el(),
+  currentVolume: el(),
+  muteBtn: el(),
+  currentVolumeText: el(),
+  volumeBanner: el(),
+  volumeBlock: el(),
+  volumeUnity: el(),
+  languageButton: el(),
+  languageMenu: el(),
+  audioTracksBtn: el(),
+  audioSourceList: el(),
+  videoSource: el(),
+  videoSourceList: el(),
+  subtitles: el(),
+  subtitlesMenu: el(),
+  subtitlesView: el(),
+  subtitlesOptionsTestButton: el(),
+  subtitlesOptionsBackButton: el(),
   playerContainer: el(),
 };
 vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({DOMElements: globalThis.__playerA11yDom}));
@@ -57,19 +71,33 @@ describe('a control the keyboard went to', () => {
    * @param {boolean} focusVisible
    */
   const control = (focusVisible) => {
-    const element = {tabIndex: -1, role: '', clicks: 0, listeners: /** @type {Record<string, Function>} */ ({}),
+    const element = {
+      tabIndex: -1,
+      role: '',
+      clicks: 0,
+      listeners: /** @type {Record<string, Function>} */ ({}),
       addEventListener(type, listener) {
         this.listeners[type] = listener;
       },
       click() {
         this.clicks++;
       },
-      matches: (selector) => selector === ':focus-visible' && focusVisible};
+      matches: (selector) => selector === ':focus-visible' && focusVisible,
+    };
     WebUtils.setupTabIndex(/** @type {any} */ (element));
     return element;
   };
-  const key = (name, extra = {}) => ({key: name, repeat: false, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false,
-    preventDefault: vi.fn(), stopPropagation: vi.fn(), ...extra});
+  const key = (name, extra = {}) => ({
+    key: name,
+    repeat: false,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    shiftKey: false,
+    preventDefault: vi.fn(),
+    stopPropagation: vi.fn(),
+    ...extra,
+  });
 
   it('is a button in the tab order, pressed by Enter and by Space as a <button> is', () => {
     const button = control(true);
@@ -130,14 +158,24 @@ describe('the menu buttons, from the keyboard', () => {
   const subtitles = Object.assign(Object.create(SubtitlesManager.prototype),
       {settingsManager: {closeUI() {}}, openSubtitlesSearch: {toggleUI: vi.fn()}, emit() {}});
   subtitles.setupUI();
-  const buttons = [['quality', quality, dom.videoSource], ['language', language, dom.languageButton],
-    ['subtitles', subtitles, dom.subtitles]];
+  const buttons = [
+    ['quality', quality, dom.videoSource],
+    ['language', language, dom.languageButton],
+    ['subtitles', subtitles, dom.subtitles],
+  ];
   // :focus-visible as Firefox has it: keyboard focus, not a click's.
   let focusVisible = true;
   for (const [, , button] of buttons) button.matches = (selector) => selector === ':focus-visible' && focusVisible;
   // A key press; the stand-in DOM calls one element's listeners in the order they were added.
-  const press = (button, key, extra = {}) => button.fire('keydown', {key, repeat: false, ctrlKey: false, altKey: false,
-    metaKey: false, shiftKey: false, ...extra});
+  const press = (button, key, extra = {}) => button.fire('keydown', {
+    key,
+    repeat: false,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    shiftKey: false,
+    ...extra,
+  });
 
   it('are pressed by Space where the keyboard went to them, and leave it to play/pause after a click', () => {
     for (const [name, menu, button] of buttons) {
@@ -217,8 +255,11 @@ describe('the menu buttons, from the keyboard', () => {
 describe('the menu buttons', () => {
   it('say whether their menu is open', () => {
     const dom = globalThis.__playerA11yDom;
-    const menus = [[new LanguageChanger(), dom.languageButton], [new AudioQualityChanger(), dom.audioTracksBtn],
-      [new VideoQualityChanger(), dom.videoSource]];
+    const menus = [
+      [new LanguageChanger(), dom.languageButton],
+      [new AudioQualityChanger(), dom.audioTracksBtn],
+      [new VideoQualityChanger(), dom.videoSource],
+    ];
     for (const [menu, button] of menus) {
       menu.openUI();
       expect(button.getAttribute('aria-haspopup')).toBe('true');
@@ -230,13 +271,22 @@ describe('the menu buttons', () => {
 
   it('start out closed, every one of them, in the page', () => {
     const html = fs.readFileSync(new URL('../../chrome/player/index.html', import.meta.url), 'utf8');
-    for (const label of ['player_audiotracks_label', 'player_subtitlesmenu_open_label', 'player_qualitymenu_label',
-      'player_languagemenu_label', 'player_playbackrate_label', 'player_loop_label']) {
+    for (const label of [
+      'player_audiotracks_label',
+      'player_subtitlesmenu_open_label',
+      'player_qualitymenu_label',
+      'player_languagemenu_label',
+      'player_playbackrate_label',
+      'player_loop_label',
+    ]) {
       expect(html).toContain(`aria-haspopup="true" aria-expanded="false" data-i18n-label="${label}"`);
     }
     // The other three say it in their openUI/closeUI too.
-    for (const [file, button] of [['menus/LoopMenu.mjs', 'loopButton'], ['menus/PlaybackRateChanger.mjs', 'playbackRate'],
-      ['subtitles/SubtitlesManager.mjs', 'subtitles']]) {
+    for (const [file, button] of [
+      ['menus/LoopMenu.mjs', 'loopButton'],
+      ['menus/PlaybackRateChanger.mjs', 'playbackRate'],
+      ['subtitles/SubtitlesManager.mjs', 'subtitles'],
+    ]) {
       const source = withoutCasts(fs.readFileSync(new URL(`../../chrome/player/ui/${file}`, import.meta.url), 'utf8'));
       expect(source).toContain(`WebUtils.setExpanded(DOMElements.${button}, true);`);
       expect(source).toContain(`WebUtils.setExpanded(DOMElements.${button}, false);`);
@@ -287,7 +337,9 @@ describe('the player\'s buttons', () => {
     expect(rule).not.toBe(null);
     const selectors = rule[1].replace(/\/\*[^]*?\*\//g, '').split(',').map((selector) => selector.trim());
     expect(selectors).toEqual(expect.arrayContaining([
-      '.fluid_button:focus-visible', '.next_video_button:focus-visible', '.fluid_control_playpause_big_circle:focus-visible',
+      '.fluid_button:focus-visible',
+      '.next_video_button:focus-visible',
+      '.fluid_control_playpause_big_circle:focus-visible',
     ]));
   });
 });
@@ -317,10 +369,13 @@ describe('the extension\'s pages', () => {
 
   it('finds motion however it is written', () => {
     expect(movingDeclarations('.a { transition: opacity .5s; }\n.b{animation:spin 1s}')).toEqual([
-      'transition: opacity .5s', 'animation:spin 1s',
+      'transition: opacity .5s',
+      'animation:spin 1s',
     ]);
     expect(movingDeclarations('.a {\n  transition-property: opacity; transition-duration: .5s;\n  animation-name: x;\n}')).toEqual([
-      'transition-property: opacity', 'transition-duration: .5s', 'animation-name: x',
+      'transition-property: opacity',
+      'transition-duration: .5s',
+      'animation-name: x',
     ]);
     // Still: none, a duration of 0, the parts that move nothing alone, a class named so, a comment.
     expect(movingDeclarations([

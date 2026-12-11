@@ -97,8 +97,10 @@ describe('DashPlayer, a decode error', () => {
     // The quality menu still lists the versions of a codec that failed: one picked there fails
     // to start again, and the pick of the load again takes the codec that plays.
     const {player, levelManager} = playing(decodeError(INIT_IPDL));
-    player.getVideoLevels = () => new Map([['video-6', {id: 'video-6', videoCodec: AV1}],
-      ['video-7', {id: 'video-7', videoCodec: 'avc1.64001F'}]]);
+    player.getVideoLevels = () => new Map([
+      ['video-6', {id: 'video-6', videoCodec: AV1}],
+      ['video-7', {id: 'video-7', videoCodec: 'avc1.64001F'}],
+    ]);
     levelManager.noteVideoDecodeFailure(AV1, true);
     DashPlayer.prototype.onVideoError.call(player);
     expect(player.dash.updateSettings).not.toHaveBeenCalled();

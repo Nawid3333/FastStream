@@ -81,9 +81,18 @@ describe('the streams a player tab lists from other tabs', () => {
   it('leave out a local-network address a public page reports, but not one a local page does', async () => {
     // Streams from a page's own report (recoverFrameSources) are not read when they name a local
     // address (a public page).
-    const local = ['http://192.168.1.1/a.m3u8', 'http://10.0.0.2/b.m3u8', 'http://172.20.0.3/c.m3u8',
-      'http://127.0.0.1:8080/d.m3u8', 'http://localhost/e.m3u8', 'http://[::1]/f.m3u8', 'http://nas/g.m3u8',
-      'http://media.local/h.m3u8', 'http://169.254.0.9/i.m3u8', 'http://[fd00::5]/j.m3u8'];
+    const local = [
+      'http://192.168.1.1/a.m3u8',
+      'http://10.0.0.2/b.m3u8',
+      'http://172.20.0.3/c.m3u8',
+      'http://127.0.0.1:8080/d.m3u8',
+      'http://localhost/e.m3u8',
+      'http://[::1]/f.m3u8',
+      'http://nas/g.m3u8',
+      'http://media.local/h.m3u8',
+      'http://169.254.0.9/i.m3u8',
+      'http://[fd00::5]/j.m3u8',
+    ];
     bg = await loadBackground({tabs: [{id: 1, url: PAGE}, {id: 2, url: PLAYER}]});
     await openPlayerTab(2);
     await bg.message({type: 'LOADED_MEDIA', url: PAGE, resources: [
@@ -256,7 +265,8 @@ describe('a page whose own player fetches a stream\'s pieces', () => {
   async function onPage(setup = {}) {
     const fetched = [];
     bg = await loadBackground({
-      options: {autoEnableURLs: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}],
+      options: {autoEnableURLs: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
       fetch: async (url) => {
         fetched.push(url);
         return url === MANIFEST ? response('<MPD type="static" mediaPresentationDuration="PT20M"></MPD>') :
@@ -327,7 +337,8 @@ describe('a page whose own player fetches a stream\'s pieces', () => {
     view.setUint32(16 + 16, 600 * 1000);
     const lesson = (n) => `https://cdn.test/course/lesson-${n}.mp4`;
     bg = await loadBackground({
-      options: {autoEnableURLs: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}],
+      options: {autoEnableURLs: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
       fetch: async () => response(film, 206, 'video/mp4'),
     });
     await bg.navigated(1, PAGE);
@@ -502,10 +513,14 @@ describe('a stream fetched with a header of the page\'s own', () => {
     bg = await loadBackground({tabs: [{id: 1, url: PAGE}]});
     await bg.frameAdded(1, 0, PAGE, 'page-1');
     await bg.request({tabId: 1, url, method: 'OPTIONS', requestHeaders: [
-      {name: 'Access-Control-Request-Method', value: 'GET'}, {name: 'Access-Control-Request-Headers', value: 'x-token'}]});
+      {name: 'Access-Control-Request-Method', value: 'GET'},
+      {name: 'Access-Control-Request-Headers', value: 'x-token'},
+    ]});
     await bg.request({tabId: 1, url, method: 'HEAD', requestHeaders: [{name: 'Referer', value: 'https://site.test/'}]});
     await bg.request({tabId: 1, url, method: 'GET', requestHeaders: [
-      {name: 'Referer', value: 'https://site.test/'}, {name: 'X-Token', value: 'abc'}]});
+      {name: 'Referer', value: 'https://site.test/'},
+      {name: 'X-Token', value: 'abc'},
+    ]});
     const sources = await sourcesForPlayer();
     expect(sources.map((s) => s.url)).toEqual([url]);
     expect(sources[0].headers).toEqual([{name: 'Referer', value: 'https://site.test/'}, {name: 'X-Token', value: 'abc'}]);
@@ -531,7 +546,8 @@ describe('a copy-protected video', () => {
    */
   async function page(network, streams, delayMs = 0) {
     bg = await loadBackground({
-      options: {autoEnableURLs: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}],
+      options: {autoEnableURLs: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
       fetch: (url) => new Promise((resolve) => setTimeout(() =>
         resolve(network[url] === undefined ? response('', 404) : response(network[url])), delayMs)),
     });
@@ -556,15 +572,18 @@ describe('a copy-protected video', () => {
     // Left out of the pick, the copy-protected film let the ad win it, and the ad played.
     await page({
       [AD]: hlsPlaylist(30),
-      [FILM]: master('film'), 'https://cdn.test/film/1080.m3u8': drm(1400),
+      [FILM]: master('film'),
+      'https://cdn.test/film/1080.m3u8': drm(1400),
     }, [AD, FILM]);
     expect(bg.sent('OPEN_PLAYER')).toEqual([]);
   });
 
   it('is a copy-protected trailer beside a clear film, which opens', async () => {
     await page({
-      [TRAILER]: master('trailer'), 'https://cdn.test/trailer/1080.m3u8': drm(120),
-      [FILM]: master('film'), 'https://cdn.test/film/1080.m3u8': hlsPlaylist(1400),
+      [TRAILER]: master('trailer'),
+      'https://cdn.test/trailer/1080.m3u8': drm(120),
+      [FILM]: master('film'),
+      'https://cdn.test/film/1080.m3u8': hlsPlaylist(1400),
     }, [TRAILER, FILM]);
     expect(bg.sent('OPEN_PLAYER')).toHaveLength(1);
     expect(bg.badges.get(1)).toBe('On');
@@ -591,8 +610,10 @@ describe('a copy-protected video', () => {
     // A frame with a player takes no more streams (onHeadersReceived), another frame does: an
     // embed's copy-protected trailer gets no player, and no "DRM" over the film FastStream plays.
     await page({
-      [FILM]: master('film'), 'https://cdn.test/film/1080.m3u8': hlsPlaylist(1400),
-      [TRAILER]: master('trailer'), 'https://cdn.test/trailer/1080.m3u8': drm(3000),
+      [FILM]: master('film'),
+      'https://cdn.test/film/1080.m3u8': hlsPlaylist(1400),
+      [TRAILER]: master('trailer'),
+      'https://cdn.test/trailer/1080.m3u8': drm(3000),
     }, [FILM]);
     expect(bg.sent('OPEN_PLAYER')).toHaveLength(1);
     await bg.message({type: 'PLAYER_LOADED', url: PLAYER_IN_PAGE, parentFrameId: 0}, {tabId: 1, frameId: 5});
@@ -606,10 +627,15 @@ describe('a copy-protected video', () => {
 
   it('says nothing either when another frame\'s clear video opens a player', async () => {
     bg = await loadBackground({
-      options: {autoEnableURLs: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}],
+      options: {autoEnableURLs: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
       fetch: async (url) => {
-        const network = {[FILM]: master('film'), 'https://cdn.test/film/1080.m3u8': drm(1400),
-          [TRAILER]: master('trailer'), 'https://cdn.test/trailer/1080.m3u8': hlsPlaylist(1400)};
+        const network = {
+          [FILM]: master('film'),
+          'https://cdn.test/film/1080.m3u8': drm(1400),
+          [TRAILER]: master('trailer'),
+          'https://cdn.test/trailer/1080.m3u8': hlsPlaylist(1400),
+        };
         return network[url] === undefined ? response('', 404) : response(network[url]);
       },
     });

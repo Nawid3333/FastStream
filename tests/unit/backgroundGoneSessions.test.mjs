@@ -74,8 +74,11 @@ async function withDisk() {
  */
 function playerSession(fsblob) {
   const name = `fsblob-${Date.now() - 60000}-123456`;
-  fsblob.items.set(name, directory({'_meta.json': file(JSON.stringify({updated_time: Date.now()})), 'f0': file('video'),
-    'f1': file('video')}));
+  fsblob.items.set(name, directory({
+    '_meta.json': file(JSON.stringify({updated_time: Date.now()})),
+    'f0': file('video'),
+    'f1': file('video'),
+  }));
   return name;
 }
 
@@ -134,8 +137,14 @@ describe('the files of a player whose page went before its reset deleted them', 
     await bg.message({type: 'PLAYER_LOADED', url: PLAYER, parentFrameId: 0}, player);
     await bg.message({type: 'BUFFER_TAKE', identifier: SOURCE}, player);
     await bg.navigated(1, PAGE);
-    await bg.message({type: 'BUFFER_STASH', page: PAGE, identifier: SOURCE, url: SOURCE, session: stashed,
-      entries: [{url: SOURCE.replace('master.m3u8', 'seg-1.ts'), responseType: 'arraybuffer', dataSize: 5, file: 'f0'}]},
+    await bg.message({
+      type: 'BUFFER_STASH',
+      page: PAGE,
+      identifier: SOURCE,
+      url: SOURCE,
+      session: stashed,
+      entries: [{url: SOURCE.replace('master.m3u8', 'seg-1.ts'), responseType: 'arraybuffer', dataSize: 5, file: 'f0'}],
+    },
     player);
     await gone(onDisk, player);
     await gone(stashed, player);

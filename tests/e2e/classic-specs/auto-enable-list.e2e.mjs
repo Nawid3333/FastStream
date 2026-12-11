@@ -104,8 +104,10 @@ describe('The Auto-enable URLs list', function() {
     expect(navigations).not.toContain('/control.m3u8');
 
     await openInSiteTab(`${EXCLUDED}/excluded.m3u8`);
-    await browser.waitUntil(async () => navigations.includes('/excluded.m3u8'), {timeout: 15000,
-      timeoutMsg: 'the manifest link on the excluded site never reached the server: it was redirected'});
+    await browser.waitUntil(async () => navigations.includes('/excluded.m3u8'), {
+      timeout: 15000,
+      timeoutMsg: 'the manifest link on the excluded site never reached the server: it was redirected',
+    });
     await browser.pause(1000);
     expect(await browser.getUrl()).not.toMatch(new RegExp('^' + ORIGIN));
   });

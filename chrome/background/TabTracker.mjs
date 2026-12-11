@@ -544,10 +544,30 @@ export class TabHolder {
 const TabStateKeyPrefix = 'tabState:';
 
 // Persisted in storage.session, as Firefox unloads the idle event page; why each: docs/notes/mpv.md.
-const PersistedTabFields = ['url', 'isOn', 'isMpv', 'mpvOnPlay', 'regexMatched', 'mpvMatched', 'mpvAutoOpened',
-  'mpvError', 'mpvHostOutdated', 'protectedVideo', 'mpvDecoder', 'mpvPlayPendingUntil', 'mpvPlayedVideo', 'mpvLastPlaySend',
-  'mpvTurnedOff', 'windowStateBefore', 'carriedFullscreenFrameId', 'carryAwaited', 'playerPageFrames', 'playerNotice',
-  'mpvPage', 'mpvStandInPage'];
+const PersistedTabFields = [
+  'url',
+  'isOn',
+  'isMpv',
+  'mpvOnPlay',
+  'regexMatched',
+  'mpvMatched',
+  'mpvAutoOpened',
+  'mpvError',
+  'mpvHostOutdated',
+  'protectedVideo',
+  'mpvDecoder',
+  'mpvPlayPendingUntil',
+  'mpvPlayedVideo',
+  'mpvLastPlaySend',
+  'mpvTurnedOff',
+  'windowStateBefore',
+  'carriedFullscreenFrameId',
+  'carryAwaited',
+  'playerPageFrames',
+  'playerNotice',
+  'mpvPage',
+  'mpvStandInPage',
+];
 
 export class TabTracker {
   constructor() {

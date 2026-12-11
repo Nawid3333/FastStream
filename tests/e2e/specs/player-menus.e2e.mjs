@@ -255,8 +255,10 @@ describe('Player menus', function() {
         getLevelManager: () => ({getCurrentVideoLevelID: () => 'v-en', getCurrentAudioLevelID: () => 'a-en'}),
       });
       const reopened = {};
-      for (const [name, menu, selector] of [['quality', ui.videoQualityChanger, '.mainplayer .fluid_control_video_source'],
-        ['language', ui.languageChanger, '.mainplayer .fluid_control_language']]) {
+      for (const [name, menu, selector] of [
+        ['quality', ui.videoQualityChanger, '.mainplayer .fluid_control_video_source'],
+        ['language', ui.languageChanger, '.mainplayer .fluid_control_language'],
+      ]) {
         const button = document.querySelector(selector);
         button.click();
         button.click();
@@ -413,8 +415,14 @@ describe('Player menus', function() {
       input.value = value;
       input.dispatchEvent(new Event('input', {bubbles: true}));
       const loop = window.fastStream.interfaceController.loopControls;
-      return {enabled: loop.loopEnabled, valid: loop.loopRangeValid, invalidMark: input.classList.contains('invalid'),
-        videoLoop: window.fastStream.player.getVideo().loop, start: loop.loopStart, end: loop.loopEnd};
+      return {
+        enabled: loop.loopEnabled,
+        valid: loop.loopRangeValid,
+        invalidMark: input.classList.contains('invalid'),
+        videoLoop: window.fastStream.player.getVideo().loop,
+        start: loop.loopStart,
+        end: loop.loopEnd,
+      };
     }, name, value);
     // An empty end is the end of the video, and says so.
     expect(await browser.execute(() => document.querySelector('.mainplayer input[name="end"]').placeholder))
@@ -558,8 +566,11 @@ describe('Player menus', function() {
       }).catch((e) => done({error: String(e)}));
     }));
     console.log('      fields:', JSON.stringify(shown));
-    expect(shown).toEqual({season: de.player_opensubtitles_seasonnum.message, episode: de.player_opensubtitles_episodenum.message,
-      year: de.player_opensubtitles_year.message});
+    expect(shown).toEqual({
+      season: de.player_opensubtitles_seasonnum.message,
+      episode: de.player_opensubtitles_episodenum.message,
+      year: de.player_opensubtitles_year.message,
+    });
     expect(shown.season).not.toBe('Season #');
   });
 });

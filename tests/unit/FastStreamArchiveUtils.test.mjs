@@ -88,8 +88,13 @@ describe('parseFSA', () => {
   it('reads no login headers from an archive someone else made', async () => {
     // A crafted file could have the player send credentials of its choosing, as a crafted
     // link can not.
-    const header = new TextEncoder().encode(JSON.stringify({number_of_entries: 0,
-      source: {url: 'https://site.example/a.m3u8', headers: {'Cookie': 'session=1', 'Referer': 'https://site.example/'}}}));
+    const header = new TextEncoder().encode(JSON.stringify({
+      number_of_entries: 0,
+      source: {
+        url: 'https://site.example/a.m3u8',
+        headers: {'Cookie': 'session=1', 'Referer': 'https://site.example/'},
+      },
+    }));
     const size = header.length;
     const archive = await bufferOf([size >>> 24, (size >>> 16) & 255, (size >>> 8) & 255, size & 255, ...header]);
     const {source} = await FastStreamArchiveUtils.parseFSA(archive);
@@ -103,8 +108,12 @@ describe('parseFSA', () => {
       chunks.push(...chunk);
     }});
     const player = {
-      getSource: () => ({url: 'https://cdn.example/a.m3u8', identifier: 'a', mode: 'hls',
-        headers: {'Cookie': 'session=1', 'authorization': 'Bearer x', 'Referer': 'https://site.example/'}}),
+      getSource: () => ({
+        url: 'https://cdn.example/a.m3u8',
+        identifier: 'a',
+        mode: 'hls',
+        headers: {'Cookie': 'session=1', 'authorization': 'Bearer x', 'Referer': 'https://site.example/'},
+      }),
       getCurrentVideoLevelID: () => 0,
       getCurrentAudioLevelID: () => null,
     };

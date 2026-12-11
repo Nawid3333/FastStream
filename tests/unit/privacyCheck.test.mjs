@@ -103,8 +103,10 @@ describe('addedLines and checkAdded', () => {
   it('checks an added line that starts with "++ "', () => {
     const tricky = [...diff.split('\n'), `+++ mail ${MAIL}`, '+after'].join('\n');
     expect(addedLines(tricky)).toEqual([
-      {file: 'docs/a.md', line: 4, text: 'fine'}, {file: 'docs/a.md', line: 5, text: `mail ${MAIL}`},
-      {file: 'docs/a.md', line: 6, text: `++ mail ${MAIL}`}, {file: 'docs/a.md', line: 7, text: 'after'},
+      {file: 'docs/a.md', line: 4, text: 'fine'},
+      {file: 'docs/a.md', line: 5, text: `mail ${MAIL}`},
+      {file: 'docs/a.md', line: 6, text: `++ mail ${MAIL}`},
+      {file: 'docs/a.md', line: 7, text: 'after'},
     ]);
     const second = [tricky, 'diff --git a/b.md b/b.md', '--- /dev/null', '+++ b/b.md', '@@ -0,0 +1 @@', '+b'].join('\n');
     expect(addedLines(second).at(-1)).toEqual({file: 'b.md', line: 1, text: 'b'});

@@ -35,8 +35,15 @@ let requests = [];
  * @return {string}
  */
 function playlist(prefix, tags = []) {
-  const lines = ['#EXTM3U', '#EXT-X-VERSION:3', '#EXT-X-TARGETDURATION:2', '#EXT-X-PLAYLIST-TYPE:VOD',
-    '#EXT-X-MEDIA-SEQUENCE:0', `#EXT-X-PROGRAM-DATE-TIME:${START}`, ...tags];
+  const lines = [
+    '#EXTM3U',
+    '#EXT-X-VERSION:3',
+    '#EXT-X-TARGETDURATION:2',
+    '#EXT-X-PLAYLIST-TYPE:VOD',
+    '#EXT-X-MEDIA-SEQUENCE:0',
+    `#EXT-X-PROGRAM-DATE-TIME:${START}`,
+    ...tags,
+  ];
   DURATIONS.forEach((d, i) => lines.push(`#EXTINF:${d.toFixed(6)},`, `${ORIGIN}/${prefix}/seg-${String(i).padStart(3, '0')}.ts`));
   lines.push('#EXT-X-ENDLIST');
   return lines.join('\n') + '\n';
@@ -78,7 +85,10 @@ async function playThrough(name) {
       if (!video) return null;
       if (video.paused && !video.ended) video.play().catch(() => {});
       return {
-        time: video.currentTime, at: performance.now() / 1000, ended: video.ended, duration: video.duration,
+        time: video.currentTime,
+        at: performance.now() / 1000,
+        ended: video.ended,
+        duration: video.duration,
         error: client.interfaceController?.statusManager?.statusMessages?.get('error')?.message || null,
       };
     });
@@ -134,7 +144,9 @@ describe('An HLS stream with an interstitial (an ad break)', function() {
       // Never back, and never further on than the page's clock went (a jump), with a second
       // to spare for a frame that lands between two samples.
       const jumps = samples.slice(1).map((s, i) => ({
-        from: samples[i].time, to: s.time, ahead: (s.time - samples[i].time) - (s.at - samples[i].at),
+        from: samples[i].time,
+        to: s.time,
+        ahead: (s.time - samples[i].time) - (s.at - samples[i].at),
       })).filter((step) => step.to < step.from - 0.05 || step.ahead > 1);
       expect(jumps).toEqual([]);
       expect(requests.filter((p) => p.startsWith('/ad'))).toEqual([]);

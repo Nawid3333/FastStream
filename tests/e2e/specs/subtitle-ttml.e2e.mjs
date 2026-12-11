@@ -108,8 +108,11 @@ const cuesOf = (text) => browser.execute((text) => new Promise((done) => {
   import('/player/SubtitleTrack.mjs').then(({SubtitleTrack}) => {
     const track = new SubtitleTrack('t', 'en');
     track.loadText(text);
-    done(track.cues.map((cue) => ({start: Math.round(cue.startTime * 1000) / 1000,
-      end: Math.round(cue.endTime * 1000) / 1000, text: cue.text})));
+    done(track.cues.map((cue) => ({
+      start: Math.round(cue.startTime * 1000) / 1000,
+      end: Math.round(cue.endTime * 1000) / 1000,
+      text: cue.text,
+    })));
   }).catch((e) => done(String(e)));
 }), text);
 

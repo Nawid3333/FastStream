@@ -49,9 +49,11 @@ describe('the toolbar button in MPV mode', () => {
   it('shows "!" and what to run after a send refused for an outdated host', () => {
     BackgroundUtils.updateTabIcon({tabId: 7, isOn: true, isMpv: true, mpvError: outdated, mpvHostOutdated: true});
     expect(calls.badge).toEqual({text: '!', tabId: 7});
-    expect(calls.title).toEqual({title: 'FastStream - MPV - the mpv helper on this computer is out of date: ' +
+    expect(calls.title).toEqual({
+      title: 'FastStream - MPV - the mpv helper on this computer is out of date: ' +
       'run "Update mpv" from the Start menu (in a FastStream checkout: update-local.cmd or native-host\\install.ps1)',
-    tabId: 7});
+      tabId: 7,
+    });
   });
 
   // On Linux and macOS there is no Start menu entry: the manifest names the host file.
@@ -60,8 +62,7 @@ describe('the toolbar button in MPV mode', () => {
     BackgroundUtils.updateTabIcon({tabId: 7, isOn: true, isMpv: true, mpvError: outdated, mpvHostOutdated: true});
     expect(calls.title).toEqual({title: 'FastStream - MPV - the mpv helper on this computer is out of date: ' +
       'update the faststream-mpv-host.mjs that your native messaging manifest points to ' +
-      '(git pull in your FastStream checkout; see native-host/README.md)',
-    tabId: 7});
+      '(git pull in your FastStream checkout; see native-host/README.md)', tabId: 7});
   });
 
   // Firefox's word (EnvUtils.os) over navigator.platform, which says "Win32" on every system
@@ -78,8 +79,13 @@ describe('the toolbar button in MPV mode', () => {
   });
 
   it('says nothing of an outdated host once a send failed for another reason, or none failed', () => {
-    BackgroundUtils.updateTabIcon({tabId: 7, isOn: true, isMpv: true, mpvError: 'mpv executable not found',
-      mpvHostOutdated: false});
+    BackgroundUtils.updateTabIcon({
+      tabId: 7,
+      isOn: true,
+      isMpv: true,
+      mpvError: 'mpv executable not found',
+      mpvHostOutdated: false,
+    });
     expect(calls.badge).toEqual({text: '!', tabId: 7});
     expect(calls.title).toEqual({title: 'FastStream - MPV - the stream did not open: mpv executable not found', tabId: 7});
     // A tab state kept from before (an outdated helper used to play the stream).

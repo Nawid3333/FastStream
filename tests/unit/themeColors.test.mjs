@@ -64,9 +64,17 @@ describe('theme colours', () => {
     // His request: an OLED screen's pixels stay off behind the video, the bar's
     // end, the menus and the windows.
     const oled = themes().get('oled');
-    for (const name of ['--mainplayer-background-color', '--menu-background-color', '--popwindow-background-color',
-      '--seek-preview-background-color', '--popbutton-background-color', '--input-background-color',
-      '--popwindow-dropdown-item-background-color', '--initial-play-background-color', '--playback-rate-menu-background']) {
+    for (const name of [
+      '--mainplayer-background-color',
+      '--menu-background-color',
+      '--popwindow-background-color',
+      '--seek-preview-background-color',
+      '--popbutton-background-color',
+      '--input-background-color',
+      '--popwindow-dropdown-item-background-color',
+      '--initial-play-background-color',
+      '--playback-rate-menu-background',
+    ]) {
       expect(oled.get(name), name).toBe('#000000');
     }
     expect(oled.get('--controls-background')).toMatch(/#000000 100%\)$/);

@@ -309,12 +309,15 @@ async function enterFullscreenWithButton(frame, button, what) {
     await browser.pause(1000);
   }
   const player = await browser.execute(() => ({
-    enabled: document.fullscreenEnabled, focus: document.hasFocus(), errors: window.__fullscreenErrors,
+    enabled: document.fullscreenEnabled,
+    focus: document.hasFocus(),
+    errors: window.__fullscreenErrors,
     visibility: document.visibilityState,
   }));
   await browser.switchFrame(null);
   const page = await browser.execute(() => ({
-    fullscreen: !!document.fullscreenElement, focus: document.hasFocus(),
+    fullscreen: !!document.fullscreenElement,
+    focus: document.hasFocus(),
     allow: document.querySelector('iframe[src*="player/index.html"]')?.getAttribute('allow'),
     allowfullscreen: document.querySelector('iframe[src*="player/index.html"]')?.hasAttribute('allowfullscreen'),
   }));
@@ -661,12 +664,16 @@ describe('A site\'s overlays around an in-page player', function() {
           const controls = document.querySelector('.mainplayer .fluid_controls_container');
           const active = document.activeElement;
           return {
-            focusingControls: ic.focusingControls, mouseOverControls: ic.mouseOverControls,
-            hover: controls.matches(':hover'), bigPlay: ic.isBigPlayButtonVisible(),
-            playing: ic.state.playing, toolsCanHide: ic.toolManager.canHideControls(),
+            focusingControls: ic.focusingControls,
+            mouseOverControls: ic.mouseOverControls,
+            hover: controls.matches(':hover'),
+            bigPlay: ic.isBigPlayButtonVisible(),
+            playing: ic.state.playing,
+            toolsCanHide: ic.toolManager.canHideControls(),
             windowOpen: ['options_container', 'subui_container', 'linkui_container']
                 .filter((name) => document.querySelector(`.mainplayer .${name}`)?.style.display !== 'none'),
-            hideQueued: !!ic.hideControlBarTimeout, fullscreen: !!document.fullscreenElement,
+            hideQueued: !!ic.hideControlBarTimeout,
+            fullscreen: !!document.fullscreenElement,
             active: active ? `${active.tagName}.${active.className}` : null,
             video: (({paused, ended, currentTime}) => ({paused, ended, currentTime}))(window.fastStream.player?.getVideo?.() ?? {}),
             pauses: window.__pauses,

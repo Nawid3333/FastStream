@@ -101,8 +101,11 @@ describe('copyText', () => {
       vi.stubGlobal('navigator', navigator);
       await WebUtils.copyText('https://example.com/v.mp4', container);
       expect(calls).toEqual([
-        ['append', 'https://example.com/v.mp4'], 'focus', 'select',
-        ['exec', 'copy', 'https://example.com/v.mp4'], ['remove', 'https://example.com/v.mp4'],
+        ['append', 'https://example.com/v.mp4'],
+        'focus',
+        'select',
+        ['exec', 'copy', 'https://example.com/v.mp4'],
+        ['remove', 'https://example.com/v.mp4'],
       ]);
     }
   });

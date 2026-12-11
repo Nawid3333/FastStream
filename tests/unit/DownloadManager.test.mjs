@@ -541,11 +541,14 @@ describe('DownloadManager', () => {
   // The speed test starts with three downloaders and decides per sample; a 429 or 503 gets half.
   describe('a fast start that backs off when a server asks', () => {
     const client = (maximumDownloaders = 6) => ({
-      options: {maximumDownloaders}, resetFailed: vi.fn(),
+      options: {maximumDownloaders},
+      resetFailed: vi.fn(),
     });
     /** A downloader that finished a download, failed with an HTTP status or not. */
     const finished = (code, retryAfter) => Object.assign(idleDownloader(), {
-      getSpeed: () => 1e6, abort: vi.fn(), resetSpeed: vi.fn(),
+      getSpeed: () => 1e6,
+      abort: vi.fn(),
+      resetSpeed: vi.fn(),
       stats: code ? {error: {code, text: '', ...(retryAfter !== undefined ? {retryAfter} : {})}} : {},
     });
     const failedEntry = {status: DownloadStatus.DOWNLOAD_FAILED};
@@ -908,7 +911,8 @@ describe('DownloadManager', () => {
 
   describe('backing off and coming back', () => {
     const client = (maximumDownloaders = 6) => ({
-      options: {maximumDownloaders}, resetFailed: vi.fn(),
+      options: {maximumDownloaders},
+      resetFailed: vi.fn(),
     });
     /** A downloader that is not downloading anything. slowDown() retires the ones it cuts. */
     const idleDownloader = () => ({
@@ -966,7 +970,10 @@ describe('DownloadManager', () => {
       const entry = {
         priority: 1,
         getRequest: () => new Promise(() => {}), // the loader is still fetching
-        onAbort: vi.fn(), onFail: vi.fn(), onSuccess: vi.fn(), onProgress: vi.fn(),
+        onAbort: vi.fn(),
+        onFail: vi.fn(),
+        onSuccess: vi.fn(),
+        onProgress: vi.fn(),
       };
       cut.run(entry);
       expect(cut.entry).toBe(entry);
@@ -1019,7 +1026,9 @@ describe('DownloadManager', () => {
             finish = resolve;
           });
         },
-        onAbort: vi.fn(), onFail: vi.fn(), onProgress: vi.fn(),
+        onAbort: vi.fn(),
+        onFail: vi.fn(),
+        onProgress: vi.fn(),
       };
       const onSuccess = vi.spyOn(entry, 'onSuccess');
       delivering.run(entry);
@@ -1052,7 +1061,9 @@ describe('DownloadManager', () => {
       const entry = {
         getRequest: () => new Promise(() => {}),
         onSuccess: () => new Promise(() => {}), // still delivering
-        onAbort: vi.fn(), onFail: vi.fn(), onProgress: vi.fn(),
+        onAbort: vi.fn(),
+        onFail: vi.fn(),
+        onProgress: vi.fn(),
       };
       delivering.run(entry);
       delivering.onSuccess(new Response(''), {loaded: 1, loading: {start: 0}}, entry, null);
@@ -1177,7 +1188,9 @@ describe('DownloadManager', () => {
       globalThis.self = globalThis;
       const fetchMock = vi.fn()
           .mockResolvedValueOnce(new Response('', {
-            status: 429, statusText: 'Too Many Requests', headers: {'Retry-After': '4'},
+            status: 429,
+            statusText: 'Too Many Requests',
+            headers: {'Retry-After': '4'},
           }))
           .mockResolvedValueOnce(new Response('small body', {status: 200, headers: {'Content-Type': 'text/plain'}}));
       // only this test's own fetches count (a retry another test left running could land here)
@@ -1482,8 +1495,13 @@ describe('DownloadManager, a download that fills the RAM share', () => {
       fragment.getContext = () => ({url: `https://cdn.test/${sn}.ts`});
       fragments.push(fragment);
     }
-    const client = {options: {ramBudget: 10e6, bufferToDisk: true}, state: {currentTime: 0, playing: false},
-      peers: {visible: () => false, livePeers: () => []}, fragmentsStore: {'0:0': fragments}, updatePeers: vi.fn()};
+    const client = {
+      options: {ramBudget: 10e6, bufferToDisk: true},
+      state: {currentTime: 0, playing: false},
+      peers: {visible: () => false, livePeers: () => []},
+      fragmentsStore: {'0:0': fragments},
+      updatePeers: vi.fn(),
+    };
     const scheduler = new DownloadScheduler(client);
     scheduler.predownloadFragments = vi.fn();
     const manager = new DownloadManager(client, scheduler);
@@ -1515,8 +1533,11 @@ describe('DownloadManager, a download that fills the RAM share', () => {
     arrive(8);
     arrive(9);
     manager.onDownloaderFinished(downloader, done);
-    expect(manager.spill.mock.calls.map(([{url}]) => url)).toEqual(['https://cdn.test/9.ts', 'https://cdn.test/8.ts',
-      'https://cdn.test/7.ts']);
+    expect(manager.spill.mock.calls.map(([{url}]) => url)).toEqual([
+      'https://cdn.test/9.ts',
+      'https://cdn.test/8.ts',
+      'https://cdn.test/7.ts',
+    ]);
     // Downloads ahead are held on the tick: a share smaller than the next seconds would be full at every download.
     expect(scheduler.memoryFull).toBe(false);
     expect(scheduler.predownloadFragments).toHaveBeenCalledTimes(2);
@@ -1534,9 +1555,14 @@ describe('DownloadManager, a download that fills the RAM share', () => {
       fragment.status = DownloadStatus.DOWNLOAD_COMPLETE;
       fragments.push(fragment);
     }
-    const client = {options: {ramBudget: 10e6, bufferToDisk: false}, state: {currentTime: 0, playing: false},
-      peers: {visible: () => false, livePeers: () => []}, fragmentsStore: {'0:0': fragments}, updatePeers: vi.fn(),
-      freeFragment: vi.fn()};
+    const client = {
+      options: {ramBudget: 10e6, bufferToDisk: false},
+      state: {currentTime: 0, playing: false},
+      peers: {visible: () => false, livePeers: () => []},
+      fragmentsStore: {'0:0': fragments},
+      updatePeers: vi.fn(),
+      freeFragment: vi.fn(),
+    };
     const scheduler = new DownloadScheduler(client);
     scheduler.predownloadFragments = vi.fn();
     const manager = new DownloadManager(client, scheduler);

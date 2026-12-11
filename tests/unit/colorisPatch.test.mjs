@@ -44,8 +44,15 @@ function runColoris(...calls) {
   }
   const win = {matchMedia: () => ({matches: true})};
   vm.runInNewContext(source, {
-    window: win, document: doc, Math, NodeList: class {}, HTMLElement: FakeElement, Element,
-    CustomEvent: class {}, DOMParser, setTimeout,
+    window: win,
+    document: doc,
+    Math,
+    NodeList: class {},
+    HTMLElement: FakeElement,
+    Element,
+    CustomEvent: class {},
+    DOMParser,
+    setTimeout,
   });
   const coloris = win.Coloris; // a plain function, despite the capital
   for (const options of calls) coloris(options);

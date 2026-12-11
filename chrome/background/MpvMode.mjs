@@ -7,8 +7,16 @@ import {SHORT_S} from '../player/utils/StreamPick.mjs';
 import {BackgroundUtils} from './BackgroundUtils.mjs';
 import {MpvBackend} from './MpvBackend.mjs';
 import {hlsPackage} from './MpvHlsPackage.mjs';
-import {MaxTitleChars, WindowAskMs, WindowQuestions, answerOffer, endOffer, offerStream, offerText,
-  readWindow} from './MpvOffer.mjs';
+import {
+  MaxTitleChars,
+  WindowAskMs,
+  WindowQuestions,
+  answerOffer,
+  endOffer,
+  offerStream,
+  offerText,
+  readWindow,
+} from './MpvOffer.mjs';
 import {awaitMenuChoice, menuChoiceFor, onPageMenuFile, pageMenuSwitching} from './PageMenuQuality.mjs';
 import {MAX_TRACKS} from './MpvSubtitles.mjs';
 import {isMpvContentType, streamTitle} from './MpvTarget.mjs';
@@ -630,10 +638,28 @@ export function watchMpvFor(tab, url, qualities = null, local = null, window = '
     return;
   }
   /** @type {MpvWatch} */
-  const state = {window, tabId: tab.tabId, url, qualities, local, usedAt: Date.now(), offer: null,
-    placing: Promise.resolve(), queued: [], mpvQueued: 0, heldEnd: false, alive: true, going: false, countdown: null, countdownAsks: 0, stalled: null,
+  const state = {
+    window,
+    tabId: tab.tabId,
+    url,
+    qualities,
+    local,
+    usedAt: Date.now(),
+    offer: null,
+    placing: Promise.resolve(),
+    queued: [],
+    mpvQueued: 0,
+    heldEnd: false,
+    alive: true,
+    going: false,
+    countdown: null,
+    countdownAsks: 0,
+    stalled: null,
     links: null,
-    closedTab: null, site: siteOf(tab.url), watcher: null};
+    closedTab: null,
+    site: siteOf(tab.url),
+    watcher: null,
+  };
   mpvWindows.add(state);
   state.watcher = Mpv.watch((event) => onMpvWatchEvent(state, event), window);
   rememberEpisodeLinks(state, tab);
@@ -1081,8 +1107,12 @@ export async function goToEpisodeInNewTab(state, direction, title) {
   /** @type {?chrome.tabs.Tab} */
   let created = null;
   try {
-    created = await chrome.tabs.create({url, active: false, windowId: closed.windowId,
-      ...(closed.links.cookieStoreId ? {cookieStoreId: closed.links.cookieStoreId} : {})});
+    created = await chrome.tabs.create({
+      url,
+      active: false,
+      windowId: closed.windowId,
+      ...(closed.links.cookieStoreId ? {cookieStoreId: closed.links.cookieStoreId} : {}),
+    });
   } catch (e) {
     console.error('Opening the next episode\'s tab failed', e);
   } finally {

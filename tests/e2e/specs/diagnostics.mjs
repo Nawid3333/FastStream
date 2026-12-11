@@ -14,8 +14,11 @@ export async function pageState() {
     const video = document.querySelector('video');
     const state = {
       video: video ? {
-        readyState: video.readyState, networkState: video.networkState, paused: video.paused,
-        currentTime: video.currentTime, duration: video.duration,
+        readyState: video.readyState,
+        networkState: video.networkState,
+        paused: video.paused,
+        currentTime: video.currentTime,
+        duration: video.duration,
         buffered: Array.from({length: video.buffered.length},
             (_, i) => [video.buffered.start(i), video.buffered.end(i)]),
         error: video.error?.message ?? null,
@@ -23,7 +26,8 @@ export async function pageState() {
     };
     import('/player/network/OPFSManager.mjs').then(({OPFSManager}) => {
       state.opfs = [...OPFSManager.live].map((manager) => ({
-        session: manager.sessionName, pending: manager.pendingCalls(),
+        session: manager.sessionName,
+        pending: manager.pendingCalls(),
       }));
     }, (e) => {
       state.opfs = 'unreadable: ' + e.message;
