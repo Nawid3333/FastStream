@@ -23,7 +23,7 @@ const CORS = {
 };
 
 let server;
-let pages = 0;
+const sig = 'stable';
 /** @type {Array<{sig: ?string, place: ?string}>} */
 let segments = [];
 
@@ -84,25 +84,23 @@ async function playerState() {
 
 /**
  * The segments the server sent for a signature.
- * @param {string} sig
+ * @param {number} [from] - Index in the request log at the start of a navigation.
  * @return {Set<string>} Their places.
  */
-const placesFor = (sig) => new Set(segments.filter((s) => s.sig === sig).map((s) => s.place));
+const placesFor = (from = 0) => new Set(segments.slice(from).filter((s) => s.sig === sig).map((s) => s.place));
 
 /**
  * Waits until the page's player plays its link and has downloaded `ahead` segments of it.
  * @param {number} ahead
- * @return {Promise<string>} The signature this load of the page issued.
+ * @return {Promise<void>}
  */
 async function buffered(ahead) {
-  const sig = `s${pages}`;
   await browser.waitUntil(async () => {
     const state = await playerState();
     return state.player && state.readyState >= 2 && state.url.includes(`sig=${sig}&`);
   }, {timeout: 30000, timeoutMsg: `the player never played the page's link (${sig})`});
-  await browser.waitUntil(async () => placesFor(sig).size >= ahead,
+  await browser.waitUntil(async () => placesFor().size >= ahead,
       {timeout: 30000, timeoutMsg: `fewer than ${ahead} segments were downloaded ahead`});
-  return sig;
 }
 
 describe('A buffer kept for minutes', function() {
@@ -114,8 +112,6 @@ describe('A buffer kept for minutes', function() {
         return res.end();
       }
       if (url.pathname === '/watch') {
-        pages++;
-        const sig = `s${pages}`;
         res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
         return res.end(`<!doctype html><title>watch</title>
           <video muted style="width: 640px; height: 360px"></video>
@@ -128,7 +124,7 @@ describe('A buffer kept for minutes', function() {
       }
       if (url.pathname.startsWith('/v/seg/')) {
         segments.push({sig: url.searchParams.get('sig'), place: url.searchParams.get('i')});
-        res.writeHead(200, {...CORS, 'Content-Type': 'video/mp2t'});
+        res.writeHead(200, {...CORS, 'Content-Type': 'video/mp2t', 'Cache-Control': 'no-store'});
         return res.end(fs.readFileSync(path.join(SEGMENTS, path.basename(url.pathname))));
       }
       res.writeHead(404);
@@ -155,8 +151,8 @@ describe('A buffer kept for minutes', function() {
     await setOptions({autoEnableURLs: [SITE + '/'], bufferKeep: 300});
     segments = [];
     await browser.url(`${SITE}/watch`);
-    const first = await buffered(8);
-    const kept = placesFor(first);
+    await buffered(8);
+    const kept = placesFor();
     // Its tab closes; another stays open.
     const watching = await browser.getWindowHandle();
     await browser.newWindow('about:blank');
@@ -175,15 +171,15 @@ describe('A buffer kept for minutes', function() {
     // Past the 20 s the RAM kept it before.
     await browser.pause(Math.max(0, closedAt + 25000 - Date.now()));
 
+    const before = segments.length;
     await browser.url(`${SITE}/watch`);
-    const second = `s${pages}`;
     let tookBack = null;
     await browser.waitUntil(async () => {
       tookBack = (await playerState()).tookBack;
       return !!tookBack && tookBack.taken === tookBack.of;
     }, {timeout: 20000, interval: 300}).catch(() => {});
     await buffered(1);
-    const again = [...placesFor(second)].filter((place) => kept.has(place));
+    const again = [...placesFor(before)].filter((place) => kept.has(place));
     console.log(`      buffered ${kept.size} before the tab closed; took back ${JSON.stringify(tookBack)};`,
         `asked for again: ${again.length}`);
     expect(tookBack?.of).toBeGreaterThan(0);

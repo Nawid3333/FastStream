@@ -10,7 +10,6 @@ vi.mock('../../chrome/player/utils/EnvUtils.mjs', () => ({EnvUtils: {isExtension
 const {BufferHandOff, handOffBuffer, takeBackBuffer} = await import('../../chrome/player/network/BufferHandOff.mjs');
 
 const OLD = 'https://cdn.test/hls/x/master.m3u8?t=AAA&s=1';
-const NEW = 'https://cdn.test/hls/x/master.m3u8?t=BBB&s=2';
 const seg = (n, sig = 't=AAA&s=1') => `https://cdn.test/hls/x/seg-${n}.ts?${sig}`;
 
 /**
@@ -34,31 +33,22 @@ afterEach(() => {
 });
 
 describe('BufferHandOff', () => {
-  it('takes RAM files back through its host, and a request under the new signature finds them under its own key',
-      async () => {
-        const store = {ownBlob: vi.fn(async () => true)};
-        const {host, downloads} = hostOf(store);
-        const buffer = new BufferHandOff(host);
-        const {taken, bytes, checked, check} = buffer.adopt({
-          url: OLD,
-          session: null,
-          entries: [{url: seg(1), responseType: 'arraybuffer', dataSize: 3, blob: new Blob(['one'])}],
-        }, NEW);
-        expect([taken, bytes, check]).toEqual([1, 3, null]);
-        expect(await checked).toBe(true);
-        expect(host.add).toHaveBeenCalledTimes(1);
-
-        const details = {url: seg(1, 't=BBB&s=2'), responseType: 'arraybuffer'};
-        const key = host.identify(details);
-        const found = buffer.find(details, key);
-        const oldKey = host.identify({url: seg(1), responseType: 'arraybuffer'});
-        expect(found).toMatchObject({url: details.url, blobId: oldKey, status: DownloadStatus.DOWNLOAD_COMPLETE});
-        expect(host.keepUnder).toHaveBeenCalledWith(found, key);
-        expect([...downloads.keys()]).toEqual([key]);
-        expect(buffer.find({url: seg(2, 't=BBB&s=2'), responseType: 'arraybuffer'}, 'other')).toBeUndefined();
-        // Copied into this page, as Firefox's main process holds a Blob handed over.
-        await vi.waitFor(() => expect(store.ownBlob).toHaveBeenCalledWith(oldKey));
-      });
+  it('takes RAM files back through its host under their exact request key', async () => {
+    const store = {ownBlob: vi.fn(async () => true)};
+    const {host, downloads} = hostOf(store);
+    const buffer = new BufferHandOff(host);
+    const details = {url: seg(1), responseType: 'arraybuffer'};
+    const {taken, bytes} = buffer.adopt({
+      url: OLD,
+      session: null,
+      entries: [{...details, dataSize: 3, blob: new Blob(['one'])}],
+    }, OLD);
+    const key = host.identify(details);
+    expect([taken, bytes]).toEqual([1, 3]);
+    expect(downloads.get(key)).toMatchObject({url: seg(1), blobId: key, status: DownloadStatus.DOWNLOAD_COMPLETE});
+    expect(host.keepUnder).not.toHaveBeenCalled();
+    expect(store.ownBlob).toHaveBeenCalledWith(key);
+  });
 
   it('hands over its host\'s finished files: RAM ones in the order asked for up to the cap, then the disk\'s', () => {
     const ram = new Map([['a', new Blob(['aa'])], ['b', new Blob(['bb'])]]);
@@ -88,26 +78,6 @@ describe('BufferHandOff', () => {
     expect(entries[0].blob).toBe(ram.get('b'));
     expect(entries[1].file).toBe('f0');
   });
-
-  it('lets go of a buffer still waiting for its check when its downloads go (clear)', async () => {
-    const {host} = hostOf({ownBlob: vi.fn()});
-    const buffer = new BufferHandOff(host);
-    const {checked, check} = buffer.adopt({
-      url: 'https://a.test/x/master.m3u8',
-      session: null,
-      entries: [{url: 'https://a.test/x/seg-1.ts', responseType: 'arraybuffer', dataSize: 3, blob: new Blob(['one'])}],
-    },
-    'https://b.test/x/master.m3u8');
-    const details = {url: 'https://b.test/x/seg-1.ts', responseType: 'arraybuffer'};
-    // Not used before its check: downloaded anew, and compared then.
-    expect(buffer.find(details, host.identify(details))).toBeUndefined();
-    expect(check.candidates.size).toBe(1);
-
-    buffer.clear();
-    expect(await checked).toBe(false);
-    expect(check.state).toBe('other');
-    expect(buffer.find(details, host.identify(details))).toBeUndefined();
-  });
 });
 
 describe('handOffBuffer and takeBackBuffer', () => {
@@ -116,8 +86,7 @@ describe('handOffBuffer and takeBackBuffer', () => {
     const bufferHandOff = {
       handOff: vi.fn(() => ({session: 'fsblob-1-1', entries: [{url: seg(1), file: 'f0'}]})),
       looseIdentifier: vi.fn((context) => context.url),
-      adopt: vi.fn(() => ({taken: 1, bytes: 5, onDisk: Promise.resolve(2), checked: Promise.resolve(true), check: 'its check'})),
-      confirmLent: vi.fn((check, taken) => taken),
+      adopt: vi.fn(() => ({taken: 1, bytes: 5, onDisk: Promise.resolve(2)})),
     };
     return {
       source: {identifier: OLD, url: OLD},
@@ -156,20 +125,17 @@ describe('handOffBuffer and takeBackBuffer', () => {
     expect(sendMessage).toHaveBeenCalledTimes(1);
   });
 
-  it('takes back a lent buffer, tells the stash the check\'s word, and says what it reused', async () => {
+  it('takes back an unchanged buffer and says what it reused', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const handOff = {url: OLD, session: null, entries: [{url: seg(1)}, {url: seg(2)}]};
-    const sendMessage = vi.fn(async (message) => (message.type === MessageTypes.BUFFER_LENT ? true :
-      {page: 'https://site.test/watch', near: 'https://site.test/', lent: 7, handOff}));
+    const sendMessage = vi.fn(async () => ({page: 'https://site.test/watch', near: 'https://site.test/', handOff}));
     vi.stubGlobal('chrome', {runtime: {sendMessage}});
     const client = clientOf();
     await takeBackBuffer(client, client.source);
 
     expect(client.bufferPage).toEqual({page: 'https://site.test/watch', near: 'https://site.test/', identifier: OLD});
-    expect(client.downloadManager.bufferHandOff.adopt).toHaveBeenCalledWith(handOff, OLD, {lent: true});
+    expect(client.downloadManager.bufferHandOff.adopt).toHaveBeenCalledWith(handOff, OLD);
     await vi.waitFor(() => expect(client.bufferTakenBack).toEqual({taken: 3, of: 2, checked: true}));
-    expect(sendMessage).toHaveBeenCalledWith({type: MessageTypes.BUFFER_LENT, lent: 7, same: true});
-    expect(client.downloadManager.bufferHandOff.confirmLent).toHaveBeenCalledWith('its check', true);
     expect(client.interfaceController.showBufferKept).toHaveBeenCalledWith(5, expect.any(Function));
   });
 });

@@ -48,7 +48,7 @@ async function playerOn(tabId, page, tab) {
   return from;
 }
 
-const ask = (from) => bg.message({type: 'BUFFER_TAKE', identifier: SOURCE}, from);
+const ask = (from) => bg.message({type: 'BUFFER_TAKE', identifier: SOURCE, url: handOff.url}, from);
 // What the player takes back.
 const take = async (from) => (await ask(from))?.handOff ?? null;
 
@@ -80,42 +80,15 @@ describe('a player\'s buffer handed over as it goes', () => {
     expect((await take(await playerOn(2, PAGE)))?.entries).toHaveLength(1);
   });
 
-  it('is found by the tab\'s page when the stream came under another link (a new token in its path)', async () => {
-    bg = await loadBackground({tabs: [{id: 1, url: PAGE}, {id: 2, url: 'https://site.test/watch/2'}]});
-    const player = await playerOn(1, PAGE);
-    const told = await ask(player);
-    await bg.navigated(1, PAGE);
-    await bg.message({...handOff, near: told.near}, player);
-    const NEW = 'https://cdn.test/hls/t2/master.m3u8';
-    // Another tab page finds none.
-    const elsewhere = await playerOn(2, 'https://site.test/watch/2');
-    expect((await bg.message({type: 'BUFFER_TAKE', identifier: NEW, url: NEW}, elsewhere))?.handOff).toBeNull();
-    // Its own key finds none (another identifier): the tab's page does, lent until the player says whose it is.
-    const next = await playerOn(1, PAGE);
-    const lent = await bg.message({type: 'BUFFER_TAKE', identifier: NEW, url: NEW}, next);
-    expect(lent?.handOff?.url).toBe(SOURCE + '?t=A');
-    expect(lent?.lent).toEqual(expect.any(Number));
-    expect((await bg.message({type: 'BUFFER_TAKE', identifier: NEW, url: NEW}, next))?.handOff).toBeNull();
-    // Only that player says; another video's: back for its own.
-    expect(await bg.message({type: 'BUFFER_LENT', lent: lent.lent, same: false}, elsewhere)).toBe(false);
-    expect(await bg.message({type: 'BUFFER_LENT', lent: lent.lent, same: false}, next)).toBe(false);
-    const own = await take(await playerOn(1, PAGE));
-    expect(own?.url).toBe(SOURCE + '?t=A');
-  });
-
-  it('lent and found to be the new player\'s video: its for good', async () => {
+  it('does not consume a buffer for a changed source, even when the page and identifier match', async () => {
     bg = await loadBackground({tabs: [{id: 1, url: PAGE}]});
     const player = await playerOn(1, PAGE);
-    const told = await ask(player);
-    await bg.navigated(1, PAGE);
-    await bg.message({...handOff, near: told.near}, player);
-    const NEW = 'https://cdn.test/hls/t2/master.m3u8';
+    await bg.message({...handOff, near: PAGE}, player);
     const next = await playerOn(1, PAGE);
-    const {lent} = await bg.message({type: 'BUFFER_TAKE', identifier: NEW, url: NEW}, next);
-    expect(await bg.message({type: 'BUFFER_LENT', lent, same: true}, next)).toBe(true);
-    // No longer lent: a later word brings nothing back.
-    expect(await bg.message({type: 'BUFFER_LENT', lent, same: false}, next)).toBe(false);
-    expect(await take(await playerOn(1, PAGE))).toBeNull();
+    for (const url of [SOURCE + '?t=B', SOURCE.replace('/x/', '/y/'), SOURCE.replace('cdn.test', 'next.cdn.test')]) {
+      expect((await bg.message({type: 'BUFFER_TAKE', identifier: SOURCE, url}, next)).handOff).toBeNull();
+    }
+    expect((await take(next)).url).toBe(handOff.url);
   });
 
   it('comes from FastStream\'s player alone', async () => {

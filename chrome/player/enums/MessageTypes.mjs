@@ -46,7 +46,6 @@ export const MessageTypes = {
   // A player going away hands its buffer over, and the next one takes it back (BufferStash).
   BUFFER_STASH: 'BUFFER_STASH',
   BUFFER_TAKE: 'BUFFER_TAKE',
-  BUFFER_LENT: 'BUFFER_LENT',
   // A player going names the disk session its reset deletes, for the background to delete if the page goes first.
   SESSION_GONE: 'SESSION_GONE',
   DOWNLOAD: 'DOWNLOAD',

@@ -665,7 +665,15 @@ against an idle baseline of the same length:
   typically 600 TBW); 10 GB of spilled video a day is ~9 TB a year with the overhead, about 1.5 %
   of that. The budget is what decides how much is written: the overflow beyond it.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:3f587ff21ee5a1ee0764264f8b9db011fd83f18edb9adb0c5e019cf07334620e -->
+
 ## A reload keeps the buffer (20 s, or the time the user picks)
+
+**Current hand-off rule.** A retained buffer is returned only for the exact stream URL, including its query. The tab-page fallback still handles a moved frame when the stream URL is unchanged. Entries answer only their original request keys (URL, range and response type). A changed URL downloads its own media; one matching part cannot verify the rest. An in-player FreshLink refresh still keeps downloads made by that player, but drops files inherited from an earlier player. The measurements below describe the old hand-off behavior where they mention changed URLs.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 His wish: a reload of the page must not throw away what was buffered; what nobody takes back is let
 go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e2e.mjs`. Since

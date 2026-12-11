@@ -14,15 +14,8 @@ const AdoptAtOnce = 8;
 /** @typedef {import('../VideoSource.mjs').VideoSource} VideoSource */
 
 /**
- * @typedef {{state: 'pending'|'confirming'|'same'|'other', candidates: Map<string, DownloadEntry>,
- *   settle: (same: boolean) => void, lent: boolean, confirm: (taken: boolean) => void, session: ?string}} AdoptCheck -
- *   candidates: the kept twin of each part downloaded anew meanwhile, by the new part's key. lent: the stash keeps it
- *   until its verdict (confirmLent), so nothing of it is moved or deleted before; session: its files' there.
- */
-
-/**
  * @typedef {{entry: DownloadEntry, identifier: string, session: string, file: string, generation: number,
- *   moved: ?Promise<boolean>, lent: boolean}} AdoptedFile - lent: still the stash's, read where it is.
+ *   moved: ?Promise<boolean>}} AdoptedFile
  */
 
 /**
@@ -36,50 +29,29 @@ const AdoptAtOnce = 8;
  */
 
 /**
- * @param {ArrayBuffer} a
- * @param {ArrayBuffer} b
- * @return {boolean}
- */
-function sameBytes(a, b) {
-  if (!(a instanceof ArrayBuffer) || !(b instanceof ArrayBuffer) || a.byteLength !== b.byteLength || !a.byteLength) {
-    return false;
-  }
-  const x = new Uint8Array(a);
-  const y = new Uint8Array(b);
-  for (let i = 0; i < x.length; i++) {
-    if (x[i] !== y[i]) return false;
-  }
-  return true;
-}
-
-/**
  * A download manager's buffer handed over as its player goes and taken back by the next player of the video
  * (docs/notes/storage.md, "A reload keeps the buffer"), and the downloads it keeps for a new link (relink).
  */
 export class BufferHandOff {
-  /** A lent buffer's check gives up after this: before the stash has it back (BufferStash's LendMs, 60 s). */
-  static LentCheckMs = 50000;
   /** The most of its RAM a going player hands over (handOff): what is in RAM beyond it is downloaded again. */
   static HandOffRamBytes = 500e6;
 
   /** @param {HandOffHost} host */
   constructor(host) {
     this.host = host;
-    // Handed over by an earlier player (adopt), by address without what the link issued anew (looseLink).
+    // Downloads from this player available under a refreshed link (relink).
     /** @type {?Map<string, DownloadEntry>} */
     this.adopted = null;
     /** @type {?import('./LinkSignature.mjs').LinkChange} */
     this.adoptedLink = null;
-    // Taken from another place than its own (another host, a token in the path): nothing of it is used until one part
-    // downloaded anew is the same, byte for byte (checkAdopted).
-    /** @type {?AdoptCheck} */
-    this.adoptCheck = null;
+    // Downloads handed over by an earlier player are tied to the exact source URL.
+    this.retained = new WeakSet();
     // Counts clear(): a handed-over file moved after its downloads went is not kept.
     this.storageGeneration = 0;
   }
 
   /**
-   * A handed-over download a request under the link's new signature finds, kept under this one from now on.
+   * A download a request under the link's new signature finds, kept under this one from now on.
    * @param {DownloadRequest} details
    * @param {string} key - The request's identifier, under which none is kept.
    * @return {DownloadEntry|undefined}
@@ -91,11 +63,6 @@ export class BufferHandOff {
     const loose = this.looseIdentifier(details, false);
     const adopted = this.adopted.get(loose);
     if (!adopted || this.host.downloads().get(this.host.identify(adopted)) !== adopted) {
-      return undefined;
-    }
-    if (this.adoptCheck && this.adoptCheck.state !== 'same') {
-      // Downloaded anew, and compared once done (watch).
-      if (this.adoptCheck.state === 'pending') this.adoptCheck.candidates.set(key, adopted);
       return undefined;
     }
     this.adopted.delete(loose);
@@ -129,10 +96,16 @@ export class BufferHandOff {
       return;
     }
     this.adoptedLink = change;
-    this.#endAdoptCheck(false);
     this.adopted = new Map();
     const adopted = /** @type {Map<string, DownloadEntry>} */ (this.adopted);
-    this.host.downloads().forEach((entry) => {
+    this.host.downloads().forEach((entry, identifier) => {
+      if (this.retained.has(entry)) {
+        // A refreshed URL cannot inherit downloads from an earlier player through an exact key or an alias.
+        this.host.downloads().delete(identifier);
+        this.host.store()?.deleteBlob(entry.blobId ?? identifier);
+        entry.status = DownloadStatus.DOWNLOAD_FAILED;
+        return;
+      }
       const loose = this.looseIdentifier(entry, true);
       // The first of twins (one file under two issues of the link) stands for both.
       if (entry.status === DownloadStatus.DOWNLOAD_COMPLETE && !entry.storeRaw && entry.responseType === 'arraybuffer' &&
@@ -160,11 +133,9 @@ export class BufferHandOff {
     const inRam = [];
     const store = this.host.store();
     const opfs = store?.opfsManager;
-    // A buffer still checked is another player's: the stash has it back (a lent one) or it goes.
-    const unchecked = this.adoptCheck && this.adoptCheck.state !== 'same' ? new Set(this.adopted?.values()) : null;
     this.host.downloads()?.forEach((entry, identifier) => {
       if (entry.status !== DownloadStatus.DOWNLOAD_COMPLETE || entry.storeRaw || entry.responseType !== 'arraybuffer' ||
-          typeof entry.data !== 'function' || unchecked?.has(entry)) {
+          typeof entry.data !== 'function') {
         return;
       }
       const blobId = entry.blobId ?? identifier;
@@ -186,7 +157,7 @@ export class BufferHandOff {
       }
     });
     const rank = new Map(ramOrder.map((identifier, i) => [identifier, i]));
-    // One still under the link before a new one (adopt, relink) is named as that link's.
+    // One still under the link before a new one (relink) is named as that link's.
     const rankOf = (/** @type {DownloadEntry} */ entry) =>
       rank.get(this.looseIdentifier(entry, false)) ?? rank.get(this.looseIdentifier(entry, true)) ?? ramOrder.length;
     inRam.sort((a, b) => rankOf(a.entry) - rankOf(b.entry));
@@ -204,49 +175,17 @@ export class BufferHandOff {
    * Takes back what an earlier player of this video handed over; its disk files are moved meanwhile.
    * @param {{url: string, session: ?string, entries: HandedEntry[]}} handOff
    * @param {string} url
-   * @param {{lent?: boolean}} [how] - lent: found by the tab's page alone (BufferStash.lendNear), so checked whatever
-   *   its link, and still the stash's until confirmLent: its disk files are moved only then.
-   * @return {{taken: number, bytes: number, onDisk: Promise<number>, checked: Promise<boolean>, check: ?AdoptCheck}}
-   *   Taken at once (RAM), the size of all taken (RAM and disk), how many of the disk's once moved, whether it is used:
-   *   at once for the same place (only the query changed), else once a part downloaded anew is the same
-   *   (checkAdopted); and its check, for confirmLent.
+   * @return {{taken: number, bytes: number, onDisk: Promise<number>}}
    */
-  adopt(handOff, url, {lent = false} = {}) {
-    const change = linkChange(handOff.url, url);
-    if (change === null || !this.host.store()) {
-      return {taken: 0, bytes: 0, onDisk: Promise.resolve(0), checked: Promise.resolve(false), check: null};
+  adopt(handOff, url) {
+    // A matching part cannot establish the identity of any other part. Changed links download again.
+    if (handOff.url !== url || !/^https?:\/\//i.test(url) || !this.host.store()) {
+      return {taken: 0, bytes: 0, onDisk: Promise.resolve(0)};
     }
-    this.#endAdoptCheck(false);
-    this.adoptedLink = change;
-    const verify = lent || !change.samePlace;
-    /** @type {(same: boolean) => void} */
-    let settle = () => {};
-    const checked = verify ? new Promise((resolve) => {
-      settle = resolve;
-    }) : Promise.resolve(true);
-    /** @type {(taken: boolean) => void} */
-    let confirm = () => {};
-    /** @type {Promise<boolean>} */
-    const confirmed = lent ? new Promise((resolve) => {
-      confirm = resolve;
-    }) : Promise.resolve(true);
-    const check = this.adoptCheck = verify ?
-      {state: 'pending', candidates: new Map(), settle, lent, confirm, session: handOff.session} : null;
-    if (check && lent) {
-      // No part of it asked for, or none readable (its files gone with the stash's time): none of it is used.
-      setTimeout(() => {
-        if (this.adoptCheck !== check || check.state !== 'pending') return;
-        this.#dropAdopted(check);
-        check.settle(false);
-      }, BufferHandOff.LentCheckMs);
-    }
-    this.adopted = new Map();
     let taken = 0;
     let bytes = 0;
     /** @type {AdoptedFile[]} */
     const disk = [];
-    /** @type {Set<string>} */
-    const seen = new Set();
     /** @type {string[]} */
     const inRam = [];
     for (const record of handOff.entries) {
@@ -262,19 +201,15 @@ export class BufferHandOff {
       entry.status = DownloadStatus.DOWNLOAD_COMPLETE;
       entry.dataSize = record.dataSize || 0;
       entry.blobId = identifier;
-      // One file under two issues of the link: taken once.
-      const loose = this.looseIdentifier(entry, true);
-      if (seen.has(loose)) continue;
-      seen.add(loose);
+      if (this.host.downloads().has(identifier)) continue;
       if (record.blob instanceof Blob) {
-        if (this.host.downloads().has(identifier)) continue;
         entry.data = record.blob;
-        this.#keepAdopted(entry);
+        this.retained.add(entry);
+        this.host.add(entry);
         inRam.push(identifier);
         taken++;
         bytes += entry.dataSize;
       } else if (typeof record.file === 'string' && handOff.session) {
-        if (this.host.downloads().has(identifier)) continue;
         // Here at once, read once its file is moved: in its turn, or at once for a read that comes first.
         /** @type {AdoptedFile} */
         const item = {
@@ -284,32 +219,23 @@ export class BufferHandOff {
           file: record.file,
           generation: this.storageGeneration,
           moved: null,
-          lent,
         };
         entry.data = async () => {
           try {
-            if (item.lent) return await this.host.store()?.opfsManager?.readSessionFile(item.session, item.file);
             return await this.#adoptOne(item) ? await this.host.store().getBlob(identifier) : undefined;
           } catch (e) {
             return undefined;
           }
         };
-        this.#keepAdopted(entry);
+        this.retained.add(entry);
+        this.host.add(entry);
         disk.push(item);
         bytes += entry.dataSize;
       }
     }
-    const session = handOff.session;
-    const onDisk = !lent ? this.#adoptDiskFiles(disk, session) : confirmed.then((taken) => {
-      if (!taken) return 0;
-      disk.forEach((item) => {
-        item.lent = false;
-      });
-      return this.#adoptDiskFiles(disk, session);
-    });
-    Promise.all([checked, confirmed]).then(([used, kept]) => used && kept && this.#ownAdopted(inRam))
-        .catch((e) => console.warn('Could not copy a handed-over buffer', e));
-    return {taken, bytes, onDisk, checked, check};
+    const onDisk = this.#adoptDiskFiles(disk, handOff.session);
+    this.#ownAdopted(inRam).catch((e) => console.warn('Could not copy a handed-over buffer', e));
+    return {taken, bytes, onDisk};
   }
 
   /**
@@ -379,126 +305,6 @@ export class BufferHandOff {
     return false;
   }
 
-  /** @param {DownloadEntry} entry */
-  #keepAdopted(entry) {
-    this.host.add(entry);
-    const change = this.adoptedLink;
-    if (change && (!change.samePlace || change.params.size)) {
-      /** @type {Map<string, DownloadEntry>} */ (this.adopted).set(this.looseIdentifier(entry, true), entry);
-    }
-  }
-
-  /**
-   * A part downloaded anew while the handed-over buffer waits for its check: compared with the kept one once done.
-   * @param {string} key
-   * @param {DownloadEntry} entry
-   */
-  watch(key, entry) {
-    const check = this.adoptCheck;
-    const kept = check?.state === 'pending' ? check.candidates.get(key) : null;
-    if (!check || !kept) return;
-    const transfer = entry.transferFile;
-    entry.setTransferFunction((done) => {
-      Promise.resolve(transfer?.(done)).then(() => this.#checkAdopted(check, key, done, kept))
-          .catch((e) => console.warn('Could not compare a handed-over download', e));
-    });
-  }
-
-  /**
-   * The same bytes: the handed-over buffer is this video's, and plays. Others: it is another video's, and goes.
-   * @param {AdoptCheck} check
-   * @param {string} key
-   * @param {DownloadEntry} fresh
-   * @param {DownloadEntry} kept
-   * @return {Promise<void>}
-   */
-  async #checkAdopted(check, key, fresh, kept) {
-    if (check.state !== 'pending') return;
-    check.candidates.delete(key);
-    let same = null;
-    try {
-      const [a, b] = await Promise.all([fresh.getDataFromBlob('arraybuffer'), kept.getDataFromBlob('arraybuffer')]);
-      same = sameBytes(/** @type {ArrayBuffer} */ (a), /** @type {ArrayBuffer} */ (b));
-    } catch (e) {
-      // Not readable: the next part decides.
-    }
-    if (this.adoptCheck !== check || check.state !== 'pending' || same === null) return;
-    if (same) {
-      // The parts downloaded anew meanwhile have their kept twins.
-      this.#forgetAdopted(kept);
-      check.candidates.forEach((twin) => this.#forgetAdopted(twin));
-      check.candidates.clear();
-      // A lent one plays once the stash let it go (confirmLent).
-      check.state = check.lent ? 'confirming' : 'same';
-    } else {
-      console.warn('A handed-over buffer was another video\'s: it is not used');
-      this.#dropAdopted(check);
-    }
-    check.settle(same);
-  }
-
-  /**
-   * The stash's answer for a lent buffer found to be this video's: let go of to this player (it plays, its disk files
-   * are moved), or no longer there (its time up, the background restarted): not used.
-   * @param {?AdoptCheck} check - adopt's: an answer for a check that ended meanwhile (a new source) changes nothing.
-   * @param {boolean} taken
-   * @return {boolean} Whether it is used.
-   */
-  confirmLent(check, taken) {
-    if (!check?.lent) return false;
-    if (this.adoptCheck !== check || check.state !== 'confirming') {
-      // Let go of to this player, which no longer uses it: its files would stay with nobody to delete them.
-      if (taken && check.session) this.host.store()?.dropSession(check.session);
-      return false;
-    }
-    if (!taken) {
-      this.#dropAdopted(check);
-      return false;
-    }
-    check.state = 'same';
-    check.confirm(true);
-    return true;
-  }
-
-  /**
-   * None of a handed-over buffer is used: what this player holds of it goes. A lent one's files stay the stash's.
-   * @param {AdoptCheck} check
-   */
-  #dropAdopted(check) {
-    this.adopted?.forEach((entry) => this.#forgetAdopted(entry));
-    this.adopted = null;
-    check.state = 'other';
-    check.confirm(false);
-  }
-
-  /**
-   * Lets go of a handed-over download: its data, and its disk file once moved (adoptOne keeps none that failed).
-   * @param {DownloadEntry} entry
-   */
-  #forgetAdopted(entry) {
-    this.adopted?.delete(this.looseIdentifier(entry, true));
-    const identifier = this.host.identify(entry);
-    const downloads = this.host.downloads();
-    if (downloads?.get(identifier) === entry) {
-      downloads.delete(identifier);
-      this.host.store()?.deleteBlob(entry.blobId ?? identifier);
-    }
-    entry.status = DownloadStatus.DOWNLOAD_FAILED;
-  }
-
-  /**
-   * @param {boolean} same - What a check still waiting is told.
-   */
-  #endAdoptCheck(same) {
-    const check = this.adoptCheck;
-    if (check?.state === 'pending' || check?.state === 'confirming') {
-      // Unchecked, it is no download of this video's: a new link (relink) would take it for one.
-      this.#dropAdopted(check);
-      check.settle(same);
-    }
-    this.adoptCheck = null;
-  }
-
   /**
    * The downloads went (a new source): nothing handed over is used, nor moved here later.
    */
@@ -506,7 +312,7 @@ export class BufferHandOff {
     this.storageGeneration++;
     this.adopted = null;
     this.adoptedLink = null;
-    this.#endAdoptCheck(false);
+    this.retained = new WeakSet();
   }
 
   /**
@@ -610,28 +416,15 @@ export async function takeBackBuffer(client, source) {
   if (!Array.isArray(answer?.handOff?.entries) || answer.handOff.entries.length === 0) {
     return;
   }
+  if (answer.handOff.url !== source.url) return;
   // Into this realm: Blobs from another realm are not `instanceof Blob` here; their data is shared, not copied.
   const handOff = structuredClone(answer.handOff);
-  // The RAM's at once; the disk's while the player starts.
-  // Under another link than its own (another host, a token in the path), its data is checked before it plays; one
-  // found by the tab's page alone is lent, and told the check's verdict.
-  const lent = typeof answer.lent === 'number' ? answer.lent : null;
-  const {taken, bytes, onDisk, checked, check} = client.downloadManager.bufferHandOff.adopt(handOff, source.url,
-      {lent: lent !== null});
-  /** @type {{taken: number, of: number, checked?: boolean}} */
-  const record = client.bufferTakenBack = {taken, of: handOff.entries.length};
-  checked.then(async (same) => {
-    if (lent !== null) {
-      // Another source meanwhile: the stash has it back.
-      same = same && client.source === source;
-      const kept = await chrome.runtime.sendMessage({type: MessageTypes.BUFFER_LENT, lent, same}).catch(() => false);
-      same = client.downloadManager.bufferHandOff.confirmLent(check, same && kept === true);
-    }
-    record.checked = same;
-    if (!same || !(bytes > 0) || client.source !== source) return;
+  const {taken, bytes, onDisk} = client.downloadManager.bufferHandOff.adopt(handOff, source.url);
+  const record = client.bufferTakenBack = {taken, of: handOff.entries.length, checked: bytes > 0};
+  if (bytes > 0) {
     // A reload to mend a load that went wrong keeps what it downloaded: one click starts over without it.
     client.interfaceController.showBufferKept(bytes, () => client.source === source && client.downloadAgain());
-  }).catch((e) => console.warn('Could not check a handed-over buffer', e));
+  }
   onDisk.then((fromDisk) => {
     record.taken += fromDisk;
     console.log(`Took back ${record.taken} of the ${record.of} downloads a player of this video had`);

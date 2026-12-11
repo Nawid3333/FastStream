@@ -7,9 +7,6 @@ import {BufferKeepMaxMs, BufferKeepRamOnlySeconds} from '../player/options/Buffe
  */
 
 export const BufferKeepMs = BufferKeepRamOnlySeconds * 1000;
-// How long a buffer lent to a player under another link waits for its word (lendNear): its first part downloaded
-// anew and compared takes seconds.
-export const LendMs = 60 * 1000;
 // The record of a buffer on the disk is written again after this much of its RAM was written there: what an event page
 // that went meanwhile wrote and had not recorded is downloaded again.
 const RecordEveryBytes = 64 * 1024 * 1024;
@@ -118,30 +115,12 @@ function validRecord(record, browser, now) {
 }
 
 /**
- * The tab's page, window kind and container: where a buffer is looked for when its own key finds none, because the
- * hoster's frame or the stream's link came anew in another form (another host, a token in the path).
+ * The tab's page, window kind and container: where a buffer is looked for if the hoster's frame address changes.
  * @param {{topUrl: string, incognito: boolean, cookieStoreId?: ?string}} where
  * @return {string}
  */
 export function nearKey({topUrl, incognito, cookieStoreId}) {
   return JSON.stringify([incognito ? 1 : 0, cookieStoreId || '', topUrl]);
-}
-
-/**
- * What a stream's link looks like apart from what a hoster issues anew: its scheme, how deep its path is, its
- * file's extension.
- * @param {string} url
- * @return {string}
- */
-function linkShape(url) {
-  try {
-    const parsed = new URL(url);
-    const parts = parsed.pathname.split('/');
-    const extension = (parts[parts.length - 1].match(/\.\w+$/) || [''])[0].toLowerCase();
-    return [parsed.protocol, parts.length, extension].join(' ');
-  } catch (e) {
-    return '';
-  }
 }
 
 export class BufferStash {
@@ -157,9 +136,6 @@ export class BufferStash {
     this.disk = disk;
     /** @type {Map<string, Kept>} */
     this.kept = new Map();
-    /** @type {Map<number, {key: string, kept: Kept, to: string, timer: ReturnType<typeof setTimeout>}>} */
-    this.lent = new Map();
-    this.lends = 0;
     // What an unloaded event page kept on the disk: take() and expire() wait for it.
     this.ready = disk ? this.restore().catch((e) => console.warn('Could not read the buffers kept on the disk', e)) :
       Promise.resolve();
@@ -203,12 +179,13 @@ export class BufferStash {
 
   /**
    * @param {string} key
+   * @param {string} [url] - Refuse a different stream without removing it from the stash.
    * @return {Promise<?BufferHandOff>}
    */
-  async take(key) {
+  async take(key, url) {
     await this.ready;
     const kept = this.kept.get(key);
-    if (!kept) return null;
+    if (!kept || (url !== undefined && kept.handOff.url !== url)) return null;
     clearTimeout(kept.timer);
     this.kept.delete(key);
     this.taken(kept);
@@ -232,69 +209,19 @@ export class BufferStash {
   }
 
   /**
-   * A buffer handed over in the same tab page when the video's own key finds none: first one from the same hoster's
-   * page (its link issued anew), then one whose link looks like this one's, the newest of them. Under this very link it
-   * is taken; under another it is lent, as it may be another video's (a hoster's other language on the same page):
-   * the taker checks its data (BufferHandOff.adopt) and says so (endLend); until then it is out of the stash, its
-   * files where they are.
-   * @param {string} near - nearKey.
-   * @param {string} url - The new player's stream.
-   * @param {string} to - Who it is lent to: only they end the lend.
-   * @param {string} [own] - The new player's bufferKey, whose hoster's page goes first.
-   * @return {Promise<?{handOff: BufferHandOff, lent: ?number}>}
+   * A frame's address can change without changing the stream. Find only the exact stream URL in the same tab page.
+   * @param {string} near
+   * @param {string} url
+   * @param {string} own
+   * @return {Promise<?BufferHandOff>}
    */
-  async lendNear(near, url, to, own = '') {
+  async takeNear(near, url, own) {
     await this.ready;
-    const shape = linkShape(url);
     const page = pageOf(own);
-    /** @type {(entry: [string, Kept]) => number} */
-    const rank = ([key, kept]) => (page !== null && pageOf(key) === page ? 2 : 0) + (linkShape(kept.handOff.url) === shape ? 1 : 0);
-    const found = [...this.kept].filter(([, kept]) => kept.near === near)
-        .sort((a, b) => rank(b) - rank(a) || b[1].since - a[1].since);
-    if (!found.length) return null;
-    const [key, kept] = found[0];
-    if (kept.handOff.url === url) {
-      const handOff = await this.take(key);
-      return handOff ? {handOff, lent: null} : null;
-    }
-    clearTimeout(kept.timer);
-    this.kept.delete(key);
-    const id = ++this.lends;
-    // A taker gone without a word: it is back after LendMs.
-    const timer = setTimeout(() => this.endLend(id, false, to), LendMs);
-    this.lent.set(id, {key, kept, to, timer});
-    return {handOff: kept.handOff, lent: id};
-  }
-
-  /**
-   * The taker's word on a lent buffer: its video's, it has it for good (as take); another's, it is back under its own
-   * key for the rest of its time, unless a newer one of that video is there now.
-   * @param {number} id
-   * @param {boolean} same
-   * @param {string} from
-   * @return {boolean} Whether the taker has it.
-   */
-  endLend(id, same, from) {
-    const lent = this.lent.get(id);
-    if (!lent || lent.to !== from) return false;
-    clearTimeout(lent.timer);
-    this.lent.delete(id);
-    const {key, kept} = lent;
-    if (same) {
-      this.taken(kept);
-      return true;
-    }
-    const left = kept.until - Date.now();
-    const newer = this.kept.get(key);
-    if (newer || !(left > 0)) {
-      if (kept.handOff.session !== newer?.handOff.session) this.drop(kept.handOff.session, kept.busy);
-      if (kept.onDisk) this.schedule();
-      return false;
-    }
-    kept.timer = this.timerFor(key, left);
-    this.kept.set(key, kept);
-    if (kept.onDisk) this.schedule();
-    return false;
+    const rank = (/** @type {string} */ key) => page !== null && pageOf(key) === page ? 1 : 0;
+    const found = [...this.kept].filter(([, kept]) => kept.near === near && kept.handOff.url === url)
+        .sort(([a, first], [b, second]) => rank(b) - rank(a) || second.since - first.since);
+    return found.length ? this.take(found[0][0], url) : null;
   }
 
   /**
@@ -341,11 +268,11 @@ export class BufferStash {
 
   /**
    * @param {string} session
-   * @return {Promise<boolean>} Whether a buffer kept or lent out has its files there.
+   * @return {Promise<boolean>} Whether a kept buffer has its files there.
    */
   async holds(session) {
     await this.ready;
-    return [...this.kept.values(), ...[...this.lent.values()].map((lent) => lent.kept)]
+    return [...this.kept.values()]
         .some((kept) => kept.handOff.session === session);
   }
 
@@ -390,8 +317,7 @@ export class BufferStash {
       kept.timer = this.timerFor(key, ms);
       return;
     }
-    // A lent one is on the disk still.
-    let total = kept.bytes + [...this.lent.values()].reduce((sum, lent) => sum + (lent.kept.onDisk ? lent.kept.bytes : 0), 0);
+    let total = kept.bytes;
     const others = [...this.kept].filter(([, other]) => other.onDisk).sort(([, a], [, b]) => b.since - a.since);
     for (const [otherKey, other] of others) {
       if (total + other.bytes > limit) {

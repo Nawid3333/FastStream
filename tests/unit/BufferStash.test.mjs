@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {BufferKeepMs, BufferStash, LendMs, bufferKey, nearKey} from '../../chrome/background/BufferStash.mjs';
+import {BufferKeepMs, BufferStash, bufferKey, nearKey} from '../../chrome/background/BufferStash.mjs';
 
 // A player that goes away hands its buffer to the background for the next player of the same video;
 // unclaimed after 20 s it is flushed.
@@ -89,111 +89,37 @@ describe('BufferStash', () => {
   });
 });
 
-// The hoster's frame or the stream's link came anew in another form: its own key finds nothing, and the tab's page
-// does. Under another link it is only lent: the taker checks the data (BufferHandOff.adopt) and says whose it is.
-describe('BufferStash.lendNear', () => {
+describe('BufferStash.takeNear', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
   const top = {topUrl: 'https://series.example/show/episode-1', incognito: false, cookieStoreId: null};
-  const TO = '1/5';
+  const next = bufferKey({...where, pageUrl: 'https://hoster.example/e/1?t=2'});
 
-  it('lends a buffer handed over in the same tab page; the taker\'s "same video" gives it away for good', async () => {
+  it('finds an exact URL even with a newer unrelated buffer on the same tab page', async () => {
     const stash = new BufferStash();
     const kept = handOff();
     stash.put(bufferKey(where), kept, 60000, {near: nearKey(top)});
-    expect(await stash.take(bufferKey({...where, pageUrl: 'https://hoster.example/e/1?t=2'}))).toBeNull();
-    const lent = await stash.lendNear(nearKey(top), 'https://cdn.test/v2/master.m3u8', TO);
-    expect(lent.handOff).toBe(kept);
-    expect(lent.lent).toEqual(expect.any(Number));
-    // Out of the stash while lent.
-    expect(await stash.lendNear(nearKey(top), 'https://cdn.test/v2/master.m3u8', TO)).toBeNull();
-    expect(await stash.take(bufferKey(where))).toBeNull();
-    // Only its taker ends the lend.
-    expect(stash.endLend(lent.lent, true, '2/5')).toBe(false);
-    expect(stash.endLend(lent.lent, true, TO)).toBe(true);
-    expect(stash.endLend(lent.lent, false, TO)).toBe(false);
-    vi.advanceTimersByTime(120000);
-    expect(await stash.take(bufferKey(where))).toBeNull();
-  });
-
-  it('has it back for its own video when the taker found another\'s, for the rest of its time', async () => {
-    const dropSession = vi.fn();
-    const stash = new BufferStash({dropSession});
-    const kept = handOff();
-    stash.put(bufferKey(where), kept, 60000, {near: nearKey(top)});
-    const {lent} = await stash.lendNear(nearKey(top), 'https://cdn.test/v2/master.m3u8', TO);
-    vi.advanceTimersByTime(10000);
-    expect(stash.endLend(lent, false, TO)).toBe(false);
-    vi.advanceTimersByTime(5000);
-    expect(await stash.take(bufferKey(where))).toBe(kept);
-    expect(dropSession).not.toHaveBeenCalled();
-  });
-
-  it('lets it go when its time ends while lent, its taker never saying', async () => {
-    const dropSession = vi.fn();
-    const stash = new BufferStash({dropSession});
-    stash.put(bufferKey(where), handOff('fsblob-7-7'), 60000, {near: nearKey(top)});
-    await stash.lendNear(nearKey(top), 'https://cdn.test/v2/master.m3u8', TO);
-    vi.advanceTimersByTime(LendMs);
-    expect(await stash.take(bufferKey(where))).toBeNull();
-    await vi.runAllTimersAsync();
-    expect(dropSession).toHaveBeenCalledExactlyOnceWith('fsblob-7-7');
-  });
-
-  it('lets the lent one go when a newer one of its video came meanwhile', async () => {
-    const dropSession = vi.fn();
-    const stash = new BufferStash({dropSession});
-    stash.put(bufferKey(where), handOff('fsblob-1-1'), 60000, {near: nearKey(top)});
-    const {lent} = await stash.lendNear(nearKey(top), 'https://cdn.test/v2/master.m3u8', TO);
-    const newer = handOff('fsblob-2-2');
-    stash.put(bufferKey(where), newer, 60000, {near: nearKey(top)});
-    stash.endLend(lent, false, TO);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(dropSession).toHaveBeenCalledExactlyOnceWith('fsblob-1-1');
-    expect(await stash.take(bufferKey(where))).toBe(newer);
-  });
-
-  it('gives one under the very link away at once: no check', async () => {
-    const stash = new BufferStash();
-    const kept = handOff();
-    stash.put(bufferKey(where), kept, 60000, {near: nearKey(top)});
-    expect(await stash.lendNear(nearKey(top), kept.url, TO)).toEqual({handOff: kept, lent: null});
-    expect(await stash.take(bufferKey(where))).toBeNull();
-  });
-
-  it('not from another page, window kind or container', async () => {
-    const stash = new BufferStash();
-    stash.put(bufferKey(where), handOff(), 60000, {near: nearKey(top)});
-    stash.put(bufferKey({...where, identifier: 'b'}), handOff('fsblob-2-1'), 60000);
-    expect(await stash.lendNear(nearKey({...top, topUrl: 'https://series.example/show/episode-2'}), 'https://cdn.test/v/m.m3u8', TO))
-        .toBeNull();
-    expect(await stash.lendNear(nearKey({...top, incognito: true}), 'https://cdn.test/v/m.m3u8', TO)).toBeNull();
-    expect(await stash.lendNear(nearKey({...top, cookieStoreId: 'firefox-container-1'}), 'https://cdn.test/v/m.m3u8', TO))
-        .toBeNull();
-  });
-
-  it('first one from the same hoster page: back on the first language after another\'s, its own', async () => {
-    const stash = new BufferStash();
-    const first = {url: 'https://cdn.test/v/t1/master.m3u8', session: 'fsblob-1-1', entries: [{url: 'x'}]};
-    const second = {url: 'https://cdn.test/v/t2/master.m3u8', session: 'fsblob-2-1', entries: [{url: 'y'}]};
-    const pageA = {...where, pageUrl: 'https://hoster.example/e/sub', identifier: 'https://cdn.test/v/t1/master.m3u8'};
-    const pageB = {...where, pageUrl: 'https://hoster.example/e/dub', identifier: 'https://cdn.test/v/t2/master.m3u8'};
-    stash.put(bufferKey(pageA), first, 60000, {near: nearKey(top)});
     vi.advanceTimersByTime(1000);
-    stash.put(bufferKey(pageB), second, 60000, {near: nearKey(top)});
-    const again = bufferKey({...pageA, identifier: 'https://cdn.test/v/t3/master.m3u8'});
-    expect((await stash.lendNear(nearKey(top), 'https://cdn.test/v/t3/master.m3u8', TO, again)).handOff).toBe(first);
+    const newer = {...handOff('fsblob-2-1'), url: 'https://cdn.test/v2/master.m3u8'};
+    stash.put(bufferKey({...where, identifier: 'b'}), newer, 60000, {near: nearKey(top)});
+    expect(await stash.takeNear(nearKey(top), kept.url + '?different', next)).toBeNull();
+    expect(await stash.takeNear(nearKey(top), kept.url, next)).toBe(kept);
+    expect(await stash.takeNear(nearKey(top), kept.url, next)).toBeNull();
+    expect(await stash.takeNear(nearKey(top), newer.url, next)).toBe(newer);
   });
 
-  it('of two, one whose link looks like the new one first, else the newest', async () => {
+  it('does not take from another page, window kind or container', async () => {
     const stash = new BufferStash();
-    const file = {url: 'https://files.example/aaa/movie.mp4', session: 'fsblob-1-1', entries: [{url: 'x'}]};
-    const hls = {url: 'https://cdn.test/v/t1/master.m3u8', session: 'fsblob-2-1', entries: [{url: 'y'}]};
-    stash.put(bufferKey({...where, identifier: 'file'}), file, 60000, {near: nearKey(top)});
-    vi.advanceTimersByTime(1000);
-    stash.put(bufferKey({...where, identifier: 'hls'}), hls, 60000, {near: nearKey(top)});
-    expect((await stash.lendNear(nearKey(top), 'https://files.example/bbb/movie.mp4', TO)).handOff).toBe(file);
-    expect((await stash.lendNear(nearKey(top), 'https://other.example/x.mp4', TO)).handOff).toBe(hls);
+    const kept = handOff();
+    stash.put(bufferKey(where), kept, 60000, {near: nearKey(top)});
+    for (const context of [
+      {...top, topUrl: 'https://series.example/show/episode-2'},
+      {...top, incognito: true},
+      {...top, cookieStoreId: 'firefox-container-1'},
+    ]) {
+      expect(await stash.takeNear(nearKey(context), kept.url, next)).toBeNull();
+    }
+    expect(await stash.takeNear(nearKey(top), kept.url, next)).toBe(kept);
   });
 });

@@ -278,7 +278,6 @@ export class DownloadManager {
     if (!storedEntry || storedEntry.status === DownloadStatus.DOWNLOAD_FAILED) {
       storedEntry = new DownloadEntry(details);
       this.setEntry(storedEntry);
-      this.bufferHandOff.watch(key, storedEntry);
     }
 
     if (storedEntry.status === DownloadStatus.DOWNLOAD_COMPLETE) {
