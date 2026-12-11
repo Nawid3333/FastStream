@@ -3,7 +3,7 @@
   "classic-specs/autoplay-background-tab.e2e.mjs": 17,
   "classic-specs/content-cleanup.e2e.mjs": 127,
   "classic-specs/content-overlays.e2e.mjs": 22,
-  "classic-specs/firefox-vpn-paused.e2e.mjs": 25,
+  "classic-specs/firefox-vpn-own-code.e2e.mjs": 45,
   "classic-specs/mpv-shortcut.e2e.mjs": 69,
   "classic-specs/mpv-suspend.e2e.mjs": 3,
   "classic-specs/page-media-hold.e2e.mjs": 12,

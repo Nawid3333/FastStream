@@ -1039,8 +1039,8 @@ export class FastStreamClient extends EventEmitter {
       this.state.autoPlayTriggered = keptPause;
       // Only once the last player is torn down: its failure is not this source's.
       this.fallbacks = fallbacks;
-      // Through Firefox VPN, which leaves FastStream's requests out? (VpnPrompt.mjs)
-      this.vpnPrompt?.check(source);
+      // Its Firefox VPN offer is for this source's failure only (VpnPrompt.mjs).
+      this.vpnPrompt?.setSource(source);
 
       if (source.defaultLevelInfo?.level !== undefined) {
         this.getLevelManager().setCurrentVideoLevelID(source.defaultLevelInfo.level);

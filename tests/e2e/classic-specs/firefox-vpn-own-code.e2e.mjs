@@ -1,13 +1,18 @@
-// Issue #950: Firefox VPN pauses mid-video when its monthly data runs out. Firefox's own VPN
-// code, without an account: a test sign-in hands out tokens (then refuses one, as at the data
-// limit), and Firefox's server list names this test's server, which is also the site and its
-// video host (network.dns.localDomains sends both names to it). The site is reachable through
-// the VPN and directly, the video host only through the VPN while `ipBound` (a stream bound to
-// the address that asked for it, why VpnProxyMirror.mjs exists). Once paused, the server
-// refuses the VPN's old token. The video host also serves https (a throwaway certificate):
-// through the VPN that is a CONNECT tunnel, refused with 401 as Mozilla's proxies refuse a
-// token (IPPProxyManager: "Envoy returns a 401"), which Firefox reports as the request's error
-// NS_ERROR_PROXY_UNAUTHORIZED; over http the refusal is the answer's 407.
+// Firefox's own VPN code, without an account: a test sign-in hands out tokens (then refuses one,
+// as at the data limit), and Firefox's server list names this test's server, which is also the
+// site and its video host (network.dns.localDomains sends both names to it). The site is
+// reachable through the VPN and directly, the video host only through the VPN while `ipBound` (a
+// stream bound to the address that asked for it). The video host also serves https (a throwaway
+// certificate): through the VPN that is a CONNECT tunnel.
+//
+// Without the "proxy" permission FastStream's own requests go direct; a refused one is asked
+// through the page (page-fetch.js), which the VPN carries, and the button offering the
+// permission shows only when that fails too.
+//
+// Issue #950, with the permission: Firefox VPN pauses mid-video when its monthly data runs out.
+// Once paused, the server refuses the VPN's old token: a tunnel with 401 as Mozilla's proxies
+// refuse a token (IPPProxyManager: "Envoy returns a 401"), which Firefox reports as the request's
+// error NS_ERROR_PROXY_UNAUTHORIZED; over http the refusal is the answer's 407.
 
 import fs from 'node:fs';
 import http from 'node:http';
@@ -41,6 +46,8 @@ const server = {
   log: [],
   refuseVpn: false,
   ipBound: true,
+  // The video host's CORS answer: '*' (any site, without cookies), as video hosts answer, or none.
+  cors: '*',
 };
 let httpServer;
 let tlsServer;
@@ -73,13 +80,15 @@ function serve(req, res) {
       return;
     }
     res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
-    const stream = STREAM[url.searchParams.get('cdn') === 'https' ? 'https' : 'http'];
+    // A test's own stream address (t): a page loaded again at one address keeps FastStream's player.
+    const tag = url.searchParams.get('t');
+    const stream = STREAM[url.searchParams.get('cdn') === 'https' ? 'https' : 'http'] + (tag ? `?t=${tag}` : '');
     res.end(`<!doctype html><title>VPN site</title>
       <video muted style="width: 640px; height: 360px"></video>
       <script>fetch(${JSON.stringify(stream)});</script>`);
     return;
   }
-  const cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*'};
+  const cors = server.cors === '*' ? {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*'} : {};
   if (url.hostname !== CDN_HOST || (server.ipBound && via === 'direct')) {
     entry.status = 403;
     res.writeHead(403, cors);
@@ -210,17 +219,37 @@ const served = (entries, via) => entries.filter((e) => isSegment(e) && e.via ===
 const pageLoads = () => server.log.filter((e) => e.host === SITE_HOST && e.path === '/watch').length;
 
 /**
- * The site's page, its player playing through the VPN.
+ * The site's page, its player playing.
  * @param {'http'|'https'} cdn - The video host's.
+ * @param {{via?: 'vpn'|'direct', tag?: string}} [how] - The way the segments must come, and the test's own addresses.
  */
-async function openVideo(cdn) {
+async function openVideo(cdn, {via = 'vpn', tag = ''} = {}) {
   server.log.length = 0;
-  await browser.url(`${SITE}/watch?cdn=${cdn}`);
+  await browser.url(`${SITE}/watch?cdn=${cdn}${tag ? `&t=${tag}` : ''}`);
   await enterPlayer();
   await browser.execute(() => window.fastStream.play());
-  await browser.waitUntil(() => served(server.log, 'vpn') >= 3,
-      {timeout: 30000, timeoutMsg: 'the player\'s segments never came through the VPN'});
+  await browser.waitUntil(() => served(server.log, via) >= 3,
+      {timeout: 30000, timeoutMsg: `the player's segments never came ${via === 'vpn' ? 'through the VPN' : 'directly'}`});
 }
+
+/**
+ * The VPN button and the controls it must not cover. The page only: the player failed.
+ * @return {Promise<{shown: ?boolean, text: ?string, failed: boolean, button: ?{top: number, bottom: number}, controls: ?{top: number, bottom: number}}>}
+ */
+const offerState = () => browser.execute(() => {
+  const button = /** @type {?HTMLElement} */ (document.querySelector('.mainplayer .vpn_button'));
+  const box = (/** @type {?Element} */ element) => {
+    const rect = element?.getBoundingClientRect();
+    return rect ? {top: rect.top, bottom: rect.bottom} : null;
+  };
+  return {
+    shown: button ? button.style.display !== 'none' : null,
+    text: button ? button.textContent : null,
+    failed: !!window.fastStream?.interfaceController?.failed,
+    button: box(button),
+    controls: box(document.querySelector('.mainplayer .fluid_controls_bottom_container')),
+  };
+});
 
 /** The data limit, and the user's "Continue without VPN" in Firefox's dialog. */
 async function pauseVpn() {
@@ -236,7 +265,7 @@ const seekAhead = () => browser.execute(() => {
   window.fastStream.currentTime = 300;
 });
 
-describe('Firefox VPN paused at its data limit (#950, its own code, a test sign-in)', function() {
+describe('Firefox VPN, its own code with a test sign-in', function() {
   before(async function() {
     httpServer = http.createServer(serve);
     httpServer.on('connect', (req, socket, head) => {
@@ -298,11 +327,11 @@ describe('Firefox VPN paused at its data limit (#950, its own code, a test sign-
       });
     }, SITE);
     expect(await fakeVpn('start')).toBe('active');
-    expect(await grantProxy()).toBe(true);
   });
 
   beforeEach(async function() {
     server.refuseVpn = false;
+    server.cors = '*';
     expect(await fakeVpn('resume')).toBe('active');
   });
 
@@ -319,58 +348,103 @@ describe('Firefox VPN paused at its data limit (#950, its own code, a test sign-
     }
   });
 
-  it('sends FastStream\'s requests direct once the VPN refuses their tunnel, and plays on', async function() {
-    server.ipBound = false;
-    await openVideo('https');
-    await pauseVpn();
-    const from = server.log.length;
-    await seekAhead();
-    await browser.waitUntil(async () => {
-      const state = await playerState();
-      return state.time > 303 && state.readyState >= 3;
-    }, {timeout: 40000, timeoutMsg: 'the video did not play on without the VPN'});
-    const after = server.log.slice(from);
-    expect(served(after, 'direct')).toBeGreaterThanOrEqual(2);
-    expect(served(after, 'vpn')).toBe(0);
-    // The refused proxy is not asked again while the video plays on.
-    const refusals = () => server.log.filter((e) => e.status === 401 || e.status === 407).length;
-    const refused = refusals();
-    await browser.pause(3000);
-    expect(refusals()).toBe(refused);
-    expect((await playerState()).button).toBe(false);
+  describe('without the proxy permission', function() {
+    it('plays a stream bound to the VPN\'s address through the page, which the VPN carries', async function() {
+      server.ipBound = true;
+      await openVideo('https', {tag: 'bound'});
+      expect(served(server.log, 'direct')).toBe(0);
+      await browser.waitUntil(async () => (await playerState()).time > 1,
+          {timeout: 20000, timeoutMsg: 'playback did not advance'});
+      // Nothing to offer: it plays.
+      expect((await playerState()).button).toBe(false);
+    });
+
+    it('plays a stream not bound to its address directly, and offers nothing', async function() {
+      server.ipBound = false;
+      await openVideo('http', {via: 'direct', tag: 'free'});
+      expect(served(server.log, 'vpn')).toBe(0);
+      await browser.pause(1000);
+      expect((await playerState()).button).toBe(false);
+    });
+
+    it('offers the permission once the page cannot load it either, in its own place', async function() {
+      // No CORS answer: the page may not read it, only FastStream with the permission could.
+      server.ipBound = true;
+      server.cors = 'none';
+      server.log.length = 0;
+      await browser.url(`${SITE}/watch?cdn=https&t=closed`);
+      await browser.switchFrame(null);
+      const frame = await browser.$('iframe[src*="player/index.html"]');
+      await frame.waitForExist({timeout: 30000, timeoutMsg: 'FastStream never opened its player'});
+      await browser.switchFrame(frame);
+      let state;
+      await browser.waitUntil(async () => (state = await offerState()).shown,
+          {timeout: 40000, timeoutMsg: 'the player never offered to follow the VPN'});
+      expect(state.failed).toBe(true);
+      expect(state.text).toBe('Play through Firefox VPN');
+      // Above the control bar, not over its play button.
+      expect(state.button.bottom).toBeLessThanOrEqual(state.controls.top);
+    });
   });
 
-  it('offers to load the page again when its stream needs the VPN\'s address', async function() {
-    server.ipBound = true;
-    await openVideo('http');
-    await pauseVpn();
-    await seekAhead();
-    await browser.waitUntil(async () => (await playerState()).button,
-        {timeout: 40000, timeoutMsg: 'the player never offered to load the page again'});
-    const state = await playerState();
-    expect(state.buttonText).toBe('Firefox VPN stopped: reload page');
-    expect(state.stopped).toBe(true);
-
-    // The site's new page hands out a link for the address it now sees.
-    server.ipBound = false;
-    const loads = pageLoads();
-    await browser.execute(() => {
-      window.beforeReload = true;
+  describe('paused at its data limit (#950), with the permission', function() {
+    before(async function() {
+      expect(await grantProxy()).toBe(true);
     });
-    await (await browser.$('.mainplayer .vpn_button')).click();
-    await browser.waitUntil(() => pageLoads() > loads,
-        {timeout: 15000, timeoutMsg: 'the button did not load the page again'});
-    await browser.waitUntil(async () => {
-      await enterPlayer().catch(() => {});
-      return !(await playerState().catch(() => ({old: true}))).old;
-    }, {timeout: 30000, timeoutMsg: 'the new page opened no player'});
-    await browser.execute(() => window.fastStream.play());
-    await browser.waitUntil(async () => {
+
+    it('sends FastStream\'s requests direct once the VPN refuses their tunnel, and plays on', async function() {
+      server.ipBound = false;
+      await openVideo('https');
+      await pauseVpn();
+      const from = server.log.length;
+      await seekAhead();
+      await browser.waitUntil(async () => {
+        const state = await playerState();
+        return state.time > 303 && state.readyState >= 3;
+      }, {timeout: 40000, timeoutMsg: 'the video did not play on without the VPN'});
+      const after = server.log.slice(from);
+      expect(served(after, 'direct')).toBeGreaterThanOrEqual(2);
+      expect(served(after, 'vpn')).toBe(0);
+      // The refused proxy is not asked again while the video plays on.
+      const refusals = () => server.log.filter((e) => e.status === 401 || e.status === 407).length;
+      const refused = refusals();
+      await browser.pause(3000);
+      expect(refusals()).toBe(refused);
+      expect((await playerState()).button).toBe(false);
+    });
+
+    it('offers to load the page again when its stream needs the VPN\'s address', async function() {
+      server.ipBound = true;
+      await openVideo('http');
+      await pauseVpn();
+      await seekAhead();
+      await browser.waitUntil(async () => (await playerState()).button,
+          {timeout: 40000, timeoutMsg: 'the player never offered to load the page again'});
+      const state = await playerState();
+      expect(state.buttonText).toBe('Firefox VPN stopped: reload page');
+      expect(state.stopped).toBe(true);
+
+      // The site's new page hands out a link for the address it now sees.
+      server.ipBound = false;
+      const loads = pageLoads();
+      await browser.execute(() => {
+        window.beforeReload = true;
+      });
+      await (await browser.$('.mainplayer .vpn_button')).click();
+      await browser.waitUntil(() => pageLoads() > loads,
+          {timeout: 15000, timeoutMsg: 'the button did not load the page again'});
+      await browser.waitUntil(async () => {
+        await enterPlayer().catch(() => {});
+        return !(await playerState().catch(() => ({old: true}))).old;
+      }, {timeout: 30000, timeoutMsg: 'the new page opened no player'});
+      await browser.execute(() => window.fastStream.play());
+      await browser.waitUntil(async () => {
+        const now = await playerState();
+        return now.time > 1 && now.readyState >= 3;
+      }, {timeout: 30000, timeoutMsg: 'the new page\'s video did not play'});
       const now = await playerState();
-      return now.time > 1 && now.readyState >= 3;
-    }, {timeout: 30000, timeoutMsg: 'the new page\'s video did not play'});
-    const now = await playerState();
-    expect(now.button).toBe(false);
-    expect(now.stopped).toBe(false);
+      expect(now.button).toBe(false);
+      expect(now.stopped).toBe(false);
+    });
   });
 });

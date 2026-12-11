@@ -15,6 +15,39 @@
     return response.url && response.url !== url.split('#')[0] ? response.url : url;
   }
 
+  /**
+   * Other sites whose answer Firefox refused to a request with the page's cookies: one that allows
+   * every site (Access-Control-Allow-Origin: *) allows none with credentials. Asked without them
+   * from then on, as the page's own player asks them.
+   * @type {Set<string>}
+   */
+  const withoutCookies = new Set();
+
+  /**
+   * @param {string} url
+   * @param {RequestInit} init
+   * @return {Promise<Response>}
+   */
+  async function pageFetch(url, init) {
+    const origin = new URL(url).origin;
+    const sameSite = origin === location.origin;
+    if (sameSite || !withoutCookies.has(origin)) {
+      try {
+        return await fetch(url, {...init, credentials: 'include'});
+      } catch (e) {
+        if (sameSite || init.signal?.aborted) throw e;
+      }
+    }
+    const response = await fetch(url, {...init, credentials: 'same-origin'});
+    if (response.ok) {
+      withoutCookies.add(origin);
+    } else if (response.status === 401 || response.status === 403) {
+      // A part of that site that needs the cookies after all: its next request asks with them first.
+      withoutCookies.delete(origin);
+    }
+    return response;
+  }
+
   chrome.runtime.onConnect.addListener((port) => {
     if (port.name !== PORT_NAME) return;
     // Only this extension can open this port: no web page can call tabs.connect.
@@ -82,9 +115,8 @@
      */
     async function load(id, url, headers, priority, signal) {
       try {
-        const response = await fetch(url, {
+        const response = await pageFetch(url, {
           headers,
-          credentials: 'include',
           // FastStream keeps what it loads itself (FetchLoader's reason for no-store).
           cache: 'no-store',
           priority: priority === 'high' || priority === 'low' ? priority : 'auto',

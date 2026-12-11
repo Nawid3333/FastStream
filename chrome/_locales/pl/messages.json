@@ -1515,7 +1515,7 @@
         "message": "Proxy (opcjonalnie)"
     },
     "perms_page_breakdown_perm9d": {
-        "message": "Używane tylko z Firefox VPN. Firefox wymienia je jako kontrolę ustawień proxy przeglądarki, ale FastStream nie zmienia żadnych ustawień: wysyła własne żądania dotyczące wideo w taki sam sposób, w jaki przechodziły żądania samej strony, przez VPN. Bez tego witryna, która wiąże swoje wideo z adresem VPN, odrzuca FastStream. Odtwarzacz prosi o nie, gdy jest potrzebne po raz pierwszy."
+        "message": "Używane tylko z Firefox VPN. Firefox wymienia je jako kontrolę ustawień proxy przeglądarki, ale FastStream nie zmienia żadnych ustawień: wysyła własne żądania dotyczące wideo w taki sam sposób, w jaki przechodziły żądania samej strony, przez VPN. Bez tego FastStream wczytuje wideo, które witryna wiąże z adresem VPN, przez stronę, której żądania również przechodzą przez VPN. Odtwarzacz prosi o nie tylko wtedy, gdy wideo i tak się nie wczyta."
     },
     "player_mpv_no_host": {
         "message": "host mpv FastStream nie odpowiada - czy jest zainstalowany?"

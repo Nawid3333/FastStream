@@ -1515,7 +1515,7 @@
         "message": "Proxy (isteğe bağlı)"
     },
     "perms_page_breakdown_perm9d": {
-        "message": "Yalnızca Firefox VPN ile kullanılır. Firefox bunu tarayıcının proxy ayarlarının denetimi olarak listeler, ancak FastStream hiçbir ayarı değiştirmez: bir video için kendi isteklerini, sayfanın kendi isteklerinin izlediği yolla, VPN üzerinden gönderir. Bu olmadan, videosunu VPN'nin adresine bağlayan bir site FastStream'i reddeder. Oynatıcı, ilk gerektiğinde bunu ister."
+        "message": "Yalnızca Firefox VPN ile kullanılır. Firefox bunu tarayıcının proxy ayarlarının denetimi olarak listeler, ancak FastStream hiçbir ayarı değiştirmez: bir video için kendi isteklerini, sayfanın kendi isteklerinin izlediği yolla, VPN üzerinden gönderir. Bu olmadan FastStream, bir sitenin VPN'nin adresine bağladığı videoyu, istekleri de VPN üzerinden giden sayfa aracılığıyla yükler. Oynatıcı bunu yalnızca video yine de yüklenemezse ister."
     },
     "player_mpv_no_host": {
         "message": "FastStream mpv yardımcısı yanıt vermedi - kurulu mu?"
