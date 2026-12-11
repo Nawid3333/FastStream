@@ -103,6 +103,22 @@ describe('Header rules for a stream URL', function() {
     expect(page).toEqual([{status: 200, cookie: COOKIE}, {status: 200, cookie: ''}]);
   });
 
+  it('sends a credential for a URL with a #fragment, and for a long signed URL', async function() {
+    // The URL the player asks for can carry a fragment, and a CDN token can run to thousands of characters.
+    const urls = [SITE + '/stream/seg.ts?id=credential#t=10', SITE + '/stream/seg2.ts?id=credential&token=' + 'Ab9_-~'.repeat(700)];
+    const page = await inExtensionPage((args, done) => {
+      Promise.all(args.urls.map((url) => chrome.runtime.sendMessage({
+        type: 'SET_HEADERS',
+        url,
+        commands: [{operation: 'set', header: 'Cookie', value: args.cookie}],
+      }).then(() => fetch(url, {cache: 'no-store'})).then(async (response) => ({
+        status: response.status,
+        cookie: await response.text(),
+      })))).then(done).catch((e) => done({error: String(e)}));
+    }, {urls, cookie: COOKIE});
+    expect(page).toEqual([{status: 200, cookie: COOKIE}, {status: 200, cookie: COOKIE}]);
+  });
+
   it('answers when Firefox refuses the header rule, so the load does not wait on it', async function() {
     // "Referer:" left empty in the source's header box: Firefox refuses a set with no value
     // ("value is required"), and the background never answered, so the request failed.

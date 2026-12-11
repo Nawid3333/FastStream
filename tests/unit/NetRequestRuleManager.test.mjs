@@ -82,6 +82,17 @@ describe('RuleManager.addHeaderRule', () => {
     expect(action.requestHeaders).toEqual(commands);
   });
 
+  it('binds a credential to a CDN host with an underscore, and to an IPv6 host without requestDomains', async () => {
+    const manager = new RuleManager();
+    const commands = [{operation: 'set', header: 'Cookie', value: 'synthetic=1'}];
+    await manager.addHeaderRule('https://edge_7.cdn.test/seg.ts', 7, commands);
+    await manager.addHeaderRule('http://[::1]:8080/seg.ts', 7, commands);
+    expect(added[0].condition.requestDomains).toEqual(['edge_7.cdn.test']);
+    expect(new RegExp(added[0].condition.regexFilter).test('https://edge_7.cdn.test/seg.ts')).toBe(true);
+    expect(added[1].condition).not.toHaveProperty('requestDomains');
+    expect(new RegExp(added[1].condition.regexFilter).test('http://[::1]:8080/seg.ts')).toBe(true);
+  });
+
   it.each(['https://*.cdn.test/key', 'not a URL', 'data:text/plain,key'])('refuses a credential rule for %s', async (url) => {
     const manager = new RuleManager();
     await expect(manager.addHeaderRule(url, 7, [{operation: 'set', header: 'cookie', value: 'synthetic=1'}])).rejects.toThrow();

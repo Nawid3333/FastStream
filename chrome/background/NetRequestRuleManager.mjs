@@ -22,14 +22,16 @@ const credentialHeaders = ['cookie', 'authorization', 'proxy-authorization'];
 function destinationCondition(url, commands) {
   if (commands.some(({header, operation}) => operation !== 'remove' && credentialHeaders.includes(header.toLowerCase()))) {
     const {href, hostname, protocol} = new URL(url);
-    // URL parses IP addresses and canonicalizes IDNs, but can accept non-hostname text such as '*'.
-    const validHost = hostname.startsWith('[') || /^(?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)*[a-z\d](?:[a-z\d-]*[a-z\d])?\.?$/.test(hostname);
+    // URL parses IP addresses and canonicalizes IDNs, but can accept non-hostname text such as '*'. CDN hosts can
+    // have an underscore.
+    const ipv6 = hostname.startsWith('[');
+    const validHost = ipv6 || /^(?:[a-z\d_](?:[a-z\d_-]*[a-z\d_])?\.)*[a-z\d_](?:[a-z\d_-]*[a-z\d_])?\.?$/.test(hostname);
     if (!/^https?:$/.test(protocol) || !validHost) throw new Error('Invalid destination for a credential header rule');
     // The rule must match the same destination the caller approved, including scheme, port and path.
     return {
       regexFilter: '^' + href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$',
       isUrlFilterCaseSensitive: true,
-      requestDomains: [hostname],
+      ...(ipv6 ? {} : {requestDomains: [hostname]}),
     };
   }
   // urlFilter has no escape character; keep its matching behavior for rules without credentials.
