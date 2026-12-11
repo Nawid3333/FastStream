@@ -1,4 +1,4 @@
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -188,5 +188,35 @@ describe('the commit guard in a clone', () => {
     const result = push('v2');
     expect(result.code).toBe(1);
     expect(result.err).toContain('a pushed tag: its message holds a private word');
+  });
+
+  it('checks inner tag messages and taggers once when outgoing refs share a chain', () => {
+    const {dir, git} = clone();
+    fs.mkdirSync(path.join(dir, '.githooks'));
+    const hook = path.join(dir, '.githooks', 'pre-push');
+    fs.copyFileSync(path.resolve('.githooks/pre-push'), hook);
+    fs.chmodSync(hook, 0o755);
+    git('config', 'core.hooksPath', '.githooks');
+    git('init', '-q', '--bare', 'remote.git');
+    git('remote', 'add', 'origin', './remote.git');
+    git('commit', '-q', '--allow-empty', '--no-verify', '-m', 'clean');
+
+    git('tag', '-a', 'inner-clean', '-m', 'clean');
+    git('-c', 'advice.nestedTag=false', 'tag', '-a', 'outer-clean', 'inner-clean', '-m', 'clean');
+    git('push', '-q', 'origin', 'refs/tags/outer-clean');
+    const inner = git('rev-parse', 'refs/tags/inner-clean').trim();
+    expect(git('--git-dir=remote.git', 'cat-file', '-t', inner).trim()).toBe('tag');
+
+    git('-c', `user.email=${MAIL}`, 'tag', '-a', 'inner-private', '-m', 'Secret Show');
+    for (const [tag, target] of [['middle', 'inner-private'], ['outer-one', 'middle'], ['outer-two', 'middle']]) {
+      git('-c', 'advice.nestedTag=false', 'tag', '-a', tag, target, '-m', 'clean');
+    }
+    const result = spawnSync('git', ['push', '-q', 'origin', 'refs/tags/outer-one', 'refs/tags/outer-two'],
+        {cwd: dir, encoding: 'utf8'});
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Push refused');
+    expect(result.stderr.match(/a pushed tag: its message holds a private word/g)).toHaveLength(1);
+    expect(result.stderr.match(/a pushed tag: the tagger is not a public identity/g)).toHaveLength(1);
+    expect(git('--git-dir=remote.git', 'tag', '--list').trim()).toBe('outer-clean');
   });
 });

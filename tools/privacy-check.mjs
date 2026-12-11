@@ -184,13 +184,12 @@ function checkCommit(sha, words, quote) {
 
 /**
  * Checks an annotated tag object: its tagger and its message.
- * @param {string} sha
+ * @param {string} text - the raw tag object
  * @param {string[]} words
  * @return {string[]}
  */
-function checkTag(sha, words) {
+function checkTag(text, words) {
   const out = [];
-  const text = git(['cat-file', 'tag', sha]);
   const split = text.indexOf('\n\n');
   const head = split < 0 ? text : text.slice(0, split);
   const tagger = /^tagger (.*?>)/m.exec(head);
@@ -238,12 +237,21 @@ function push(remote, refs) {
   const words = cloneWords();
   const zero = /^0+$/;
   const out = [];
+  const checkedTags = new Set();
   for (const row of refs.split('\n').filter(Boolean)) {
     const [, local, remoteRef, remoteSha] = row.split(' ');
     if (!local || zero.test(local)) continue; // a deletion
     for (const found of findings(remoteRef, words)) out.push(`a pushed branch or tag: its name holds ${found.rule}`);
-    // An annotated tag is an object of its own: its message and tagger are in no commit.
-    if (git(['cat-file', '-t', local]).trim() === 'tag') out.push(...checkTag(local, words));
+    // Git sends referenced tag objects too; rev-list below only lists the commits.
+    let sha = local;
+    while (!checkedTags.has(sha) && git(['--no-replace-objects', 'cat-file', '-t', sha]).trim() === 'tag') {
+      checkedTags.add(sha);
+      const tag = git(['--no-replace-objects', 'cat-file', 'tag', sha]);
+      out.push(...checkTag(tag, words));
+      const target = /^object ([0-9a-f]{40}|[0-9a-f]{64})\n/.exec(tag);
+      if (!target) throw new Error(`Cannot read the target of tag ${sha}`);
+      sha = target[1];
+    }
     // A branch new to the remote (zeros, never handed to git) or whose remote commit is not here: all it lacks.
     let range = null;
     if (!zero.test(remoteSha)) {
