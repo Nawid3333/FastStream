@@ -1639,8 +1639,8 @@ export function parseArgs(argv) {
 }
 
 /**
- * A path from the command line or the environment, which must lie in a temporary folder (RUNNER_TEMP or the
- * system's), so none can make the watcher read or write elsewhere.
+ * Lexical check for paths from the command line or environment. Memo and workflow files also
+ * go through openTempFile to check the filesystem before use.
  * @param {string} dir
  * @param {NodeJS.ProcessEnv} [env]
  * @return {string} The path, resolved.
@@ -1653,6 +1653,67 @@ export function tempPath(dir, env = process.env) {
     if (resolved.startsWith(base)) return resolved;
   }
   throw new Error(`${dir.slice(0, 200)} is not in a temporary folder (RUNNER_TEMP or ${os.tmpdir()})`);
+}
+
+/**
+ * Open a memo or workflow file without trusting links or directories controlled by other users.
+ * @param {string} file - Absolute path checked by tempPath (or the memo file within that directory).
+ * @param {'read' | 'write' | 'append'} operation
+ * @return {number | undefined} File descriptor, or undefined for a missing memo on read.
+ */
+function openTempFile(file, operation) {
+  const uid = process.geteuid?.();
+  const {O_NOFOLLOW, O_RDONLY, O_WRONLY, O_APPEND, O_CREAT, O_EXCL} = fs.constants;
+  if (uid === undefined || !O_NOFOLLOW) throw new Error('Temporary files require POSIX ownership and no-follow opens');
+
+  // Walk from the filesystem root, so even a configured temp root can't hide an unsafe ancestor.
+  // In a trusted sticky directory such as /tmp, other users can't replace entries we own.
+  const parent = path.dirname(file);
+  const base = path.parse(parent).root;
+  let dir = base;
+  for (const part of ['', ...parent.slice(base.length).split(path.sep).filter(Boolean)]) {
+    dir = path.join(dir, part);
+    let stat = fs.lstatSync(dir, {throwIfNoEntry: false});
+    if (!stat && operation === 'read') return undefined;
+    if (!stat && operation === 'write') {
+      fs.mkdirSync(dir, {mode: 0o700});
+      stat = fs.lstatSync(dir);
+    }
+    if (!stat?.isDirectory() || (stat.uid !== uid && stat.uid !== 0) || ((stat.mode & 0o022) && !(stat.mode & 0o1000))) {
+      throw new Error(`Unsafe temporary directory: ${dir}`);
+    }
+  }
+
+  /** @param {fs.Stats} stat */
+  const checkFile = (stat) => {
+    if (!stat.isFile() || stat.uid !== uid || stat.nlink !== 1 || (stat.mode & 0o022)) {
+      throw new Error(`Unsafe temporary file: ${file}`);
+    }
+  };
+  const existing = fs.lstatSync(file, {throwIfNoEntry: false});
+  if (existing) checkFile(existing);
+  else if (operation === 'read') return undefined;
+  const flags = operation === 'read' ? O_RDONLY : O_WRONLY | (operation === 'append' ? O_APPEND : 0);
+  const fd = fs.openSync(file, flags | O_NOFOLLOW | (existing ? 0 : O_CREAT | O_EXCL), 0o600);
+  try {
+    checkFile(fs.fstatSync(fd));
+    return fd;
+  } catch (error) {
+    fs.closeSync(fd);
+    throw error;
+  }
+}
+
+/** @param {string} file @param {string} content @param {'write' | 'append'} operation */
+function writeTempFile(file, content, operation) {
+  const fd = /** @type {number} */ (openTempFile(file, operation));
+  try {
+    // Truncate only after validating the open file.
+    if (operation === 'write') fs.ftruncateSync(fd);
+    fs.writeFileSync(fd, content);
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 /**
@@ -1686,7 +1747,17 @@ async function main() {
   const env = process.env;
   const memoDir = args.memoDir ? tempPath(args.memoDir, env) : '';
   const memoFile = memoDir ? path.join(memoDir, 'reviewed') : '';
-  const memo = memoFile && fs.existsSync(memoFile) ? fs.readFileSync(memoFile, 'utf8').trim() : '';
+  let memo = '';
+  if (memoFile) {
+    const fd = openTempFile(memoFile, 'read');
+    if (fd !== undefined) {
+      try {
+        memo = fs.readFileSync(fd, 'utf8').trim();
+      } finally {
+        fs.closeSync(fd);
+      }
+    }
+  }
   const fixtures = env.FFW_FIXTURES ? tempPath(env.FFW_FIXTURES, env) : '';
   const github = args.noGithub ? null : ghClient(String(env.GH_REPO ?? ''));
   const result = await run({
@@ -1701,14 +1772,13 @@ async function main() {
     log: (body) => process.stdout.write(`${body}\n\n---\n\n`),
   });
   const lines = ['## Firefox API watch', '', ...result.summary.map((s) => `- ${s}`), ...result.failures.map((f) => `- **Failed:** ${f}`), ''];
-  if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(tempPath(env.GITHUB_STEP_SUMMARY, env), lines.join('\n') + '\n');
+  if (env.GITHUB_STEP_SUMMARY) writeTempFile(tempPath(env.GITHUB_STEP_SUMMARY, env), lines.join('\n') + '\n', 'append');
   process.stderr.write(lines.join('\n') + '\n');
   if (memoFile && result.memo && result.memo !== memo && !args.dryRun) {
-    fs.mkdirSync(memoDir, {recursive: true});
-    fs.writeFileSync(memoFile, result.memo + '\n');
+    writeTempFile(memoFile, result.memo + '\n', 'write');
   }
   if (env.GITHUB_OUTPUT) {
-    fs.appendFileSync(tempPath(env.GITHUB_OUTPUT, env), `memo=${result.memo}\nmemo_changed=${!args.dryRun && result.memo !== '' && result.memo !== memo}\n`);
+    writeTempFile(tempPath(env.GITHUB_OUTPUT, env), `memo=${result.memo}\nmemo_changed=${!args.dryRun && result.memo !== '' && result.memo !== memo}\n`, 'append');
   }
   if (result.failures.length > 0) process.exitCode = 1;
 }
