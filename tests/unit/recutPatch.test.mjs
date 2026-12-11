@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {parseExpressionAt} from 'acorn';
 import {describe, expect, it} from 'vitest';
 import {
   applyHunks,
@@ -234,6 +235,36 @@ describe('renameHashedChunks', () => {
       // Two candidates for a counterpart: no rename, the name stays and a look tells why.
       expect(text).toBe('[\'styp-9TIZZDLN.mjs\']');
       expect(renamed).toEqual([]);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+
+  it('ignores a lookalike release filename with punctuation in the hash', () => {
+    const original = `['rolldown-runtime-w6R9maHv.mjs']`;
+    const dir = dist({'rolldown-runtime-not\'a-hash.mjs': ''});
+    try {
+      expect(renameHashedChunks(original, dir, [])).toEqual({text: original, renamed: []});
+      fs.writeFileSync(path.join(dir, 'rolldown-runtime-Nw2xQ9st.mjs'), '');
+      expect(renameHashedChunks(original, dir, []).text).toBe(`['rolldown-runtime-Nw2xQ9st.mjs']`);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+
+  it('round trips a recorded rename as data in either quote style', () => {
+    const from = 'styp-9TIZZDLN.mjs';
+    const to = `styp-single'double"back\\slash.mjs`;
+    const dir = dist({});
+    try {
+      const known = [{from: `dist/${from}`, to: `dist/${to}`}];
+      const {text, renamed} = renameHashedChunks(`['${from}', "${from}"]`, dir, known);
+      expect(parseExpressionAt(text, 0, {ecmaVersion: 'latest'})).toMatchObject({
+        type: 'ArrayExpression',
+        end: text.length,
+        elements: [{type: 'Literal', value: to}, {type: 'Literal', value: to}],
+      });
+      expect(renamed).toEqual(known);
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
