@@ -39,7 +39,12 @@
       }
     }
     const response = await fetch(url, {...init, credentials: 'same-origin'});
-    if (response.ok) withoutCookies.add(origin);
+    if (response.ok) {
+      withoutCookies.add(origin);
+    } else if (response.status === 401 || response.status === 403) {
+      // A part of that site that needs the cookies after all: its next request asks with them first.
+      withoutCookies.delete(origin);
+    }
     return response;
   }
 

@@ -1946,3 +1946,13 @@ button still waits for a failure). The others were settled by the code: the `.vp
 the control bar, and the test's stream address has no query of its own. Accepted as is: a host that fails for
 another reason (DNS, a reset) is asked twice per request until an answer without cookies is ok; fetch tells a CORS
 refusal from a network failure by nothing.
+
+DeepSeek V4.1 Flash read the same change. Two of its points were real: a failure check still waiting when the
+same source is set again (`onAllowed` reloads it) passed the "same source" test and could show the button the
+permission had just hidden (**fixed**: a count of `setSource` calls; `tests/unit/VpnPrompt.test.mjs` fails
+without it), and a site gone without cookies after one ok answer kept going without them where a part of it needs
+them (**fixed**: a 401 or 403 without cookies sends its next request with them first; a unit test fails without
+it). Rejected: "the new-source question and a failure check race" (the background answers `VPN_STATUS` in order and
+each answer registers the host itself), and "an abort after a refusal is reported as an error" (as before the
+change; the player drops a request it aborted and reads nothing more of it). Its test gap "the button is never
+clicked" is `ext-specs/firefox-vpn.e2e.mjs`'s second test.

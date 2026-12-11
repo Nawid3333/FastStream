@@ -146,6 +146,27 @@ describe('page-fetch.js', () => {
     expect(page.fetch.mock.calls.map(([, init]) => init.credentials)).toEqual(['same-origin']);
   });
 
+  it('asks a site gone without cookies with them first again once it refuses a request without them', async () => {
+    // Its video files answer anyone, one part of it wants the page's cookies (credentialed CORS).
+    const page = loadPageFetch({fetch: async (url, init) => {
+      const locked = url.includes('/locked/');
+      if (init.credentials === 'include') {
+        if (!locked) throw new TypeError('NetworkError when attempting to fetch resource.');
+        return new Response(new Uint8Array([1]), {status: 200});
+      }
+      return new Response(locked ? '' : new Uint8Array([2]), {status: locked ? 403 : 200});
+    }});
+    const port = page.connect();
+    port.send({id: 1, url: 'https://cdn.example/open/1.ts'});
+    await finished(port, 1);
+    port.send({id: 2, url: 'https://cdn.example/locked/1.ts'});
+    expect((await finished(port, 2))[0]).toMatchObject({status: 403});
+    page.fetch.mockClear();
+    port.send({id: 3, url: 'https://cdn.example/locked/1.ts'});
+    expect((await finished(port, 3))[0]).toMatchObject({status: 200});
+    expect(page.fetch.mock.calls.map(([, init]) => init.credentials)).toEqual(['include']);
+  });
+
   it('asks its own site only with the page\'s cookies, and remembers no site whose answer without them failed', async () => {
     const page = loadPageFetch({fetch: async (url, init) => {
       if (init.credentials === 'include') throw new TypeError('NetworkError when attempting to fetch resource.');

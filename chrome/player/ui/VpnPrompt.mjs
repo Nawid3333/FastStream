@@ -27,6 +27,8 @@ export class VpnPrompt {
   constructor(client) {
     this.client = client;
     this.source = null;
+    // Counts setSource calls: the same source set again (onAllowed) drops a check still waiting.
+    this.generation = 0;
     this.stopped = false;
     this.lastCheck = 0;
     /** @type {?ReturnType<typeof setTimeout>} */
@@ -58,6 +60,7 @@ export class VpnPrompt {
   setSource(source) {
     this.hide();
     this.source = source;
+    this.generation++;
     this.stopped = false;
     this.lastCheck = 0;
     if (this.checkTimer !== null) clearTimeout(this.checkTimer);
@@ -85,8 +88,9 @@ export class VpnPrompt {
       return;
     }
     this.lastCheck = Date.now();
+    const generation = this.generation;
     const status = await this.status(source);
-    if (this.source !== source || this.stopped || !status) return;
+    if (this.generation !== generation || this.stopped || !status) return;
     if (status.stopped) {
       this.stopped = true;
       this.label('player_vpn_stopped');
