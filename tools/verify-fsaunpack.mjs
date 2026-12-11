@@ -21,7 +21,7 @@ const expressVersion = JSON.parse(
 
 // An archive as unpack.mjs writes it: header.json, then <i>.json and <i>.txt or <i>.bin.
 const entries = [
-  {url: 'https://cdn.example/v/master.m3u8', responseType: 'text', data: '#EXTM3U\n'},
+  {url: 'https://cdn.example/v/master.m3u8?token=fixture', responseType: 'text', data: '#EXTM3U\n'},
   {url: 'https://cdn.example/seg(1)*:2.ts', responseType: 'arraybuffer', data: Buffer.from([0x47, 0x40, 0x11, 0x10])},
   // A second recording of the first URL: the first one is served.
   {url: 'https://cdn.example/v/master.m3u8?retry=1', responseType: 'text', data: 'the second recording\n'},
@@ -69,9 +69,10 @@ const port = await new Promise((resolve, reject) => {
   });
 });
 
+const playbackOrigin = 'https://player.example';
 const server = spawn(process.execPath, [path.join(dir, 'testserver.mjs')], {
   cwd: work,
-  env: {...process.env, PORT: String(port)},
+  env: {...process.env, PORT: String(port), REPLAY_ORIGIN: playbackOrigin},
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let log = '';
@@ -83,16 +84,28 @@ try {
   await /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('the server did not start within 20 s')), 20000);
     server.once('exit', (code) => reject(new Error(`the server exited with code ${code}`)));
-    const check = () => /Listening on port/.test(log) ? (clearTimeout(timer), resolve()) : setTimeout(check, 100);
+    const check = () => /^Private replay base URL: .+\r?$/m.test(log) ? (clearTimeout(timer), resolve()) : setTimeout(check, 100);
     check();
   }));
 
-  /** @param {string} pathname */
-  const get = async (pathname) => {
-    const response = await fetch(`http://127.0.0.1:${port}${pathname}`);
+  const host = `http://127.0.0.1:${port}`;
+  const base = log.match(/^Private replay base URL: (\S+)\r?$/m)?.[1];
+  if (!base || new URL(base).origin !== host || !/^\/[a-f0-9]{64}\/$/.test(new URL(base).pathname)) {
+    throw new Error('Missing or invalid private replay base URL');
+  }
+
+  /**
+   * @param {string} pathname - Resolved against the replay base by default.
+   * @param {RequestInit} [options]
+   * @param {string} [requestBase]
+   */
+  const get = async (pathname, options, requestBase = base) => {
+    const response = await fetch(new URL(pathname, requestBase), options);
     return {
       status: response.status,
       cors: response.headers.get('access-control-allow-origin'),
+      vary: response.headers.get('vary'),
+      cacheControl: response.headers.get('cache-control'),
       rateLimit: response.headers.get('ratelimit-policy'),
       body: Buffer.from(await response.arrayBuffer()),
     };
@@ -100,22 +113,42 @@ try {
   /**
    * @param {string} pathname
    * @param {number} status
-   * @param {string|Buffer} [body] - Left out when only the status is checked.
+   * @param {{body?: string|Buffer, cors?: string|null, request?: RequestInit, base?: string}} [options]
    */
-  const expect = async (pathname, status, body) => {
-    const got = await get(pathname);
+  const expect = async (pathname, status, {body, cors = null, request, base: requestBase} = {}) => {
+    const got = await get(pathname, request, requestBase);
     if (got.status !== status) failures.push(`${pathname}: HTTP ${got.status}, expected ${status}`);
-    if (body === undefined) return;
-    if (!got.body.equals(Buffer.from(body))) failures.push(`${pathname}: served ${JSON.stringify(got.body.toString())}`);
-    if (got.cors !== '*') failures.push(`${pathname}: Access-Control-Allow-Origin is ${got.cors}, expected *`);
+    if (body !== undefined && !got.body.equals(Buffer.from(body))) failures.push(`${pathname}: unexpected body`);
+    if (got.cors !== cors) failures.push(`${pathname}: Access-Control-Allow-Origin is ${got.cors}, expected ${cors}`);
+    return got;
   };
-  await expect('/v/master.m3u8', 200, entries[0].data);
-  await expect('/seg(1)*:2.ts', 200, entries[1].data);
-  await expect('/not-recorded.ts', 404);
+  const trusted = {headers: {Origin: playbackOrigin}};
+  const untrusted = {headers: {Origin: 'https://player.example.invalid'}};
+  const manifest = 'v/master.m3u8';
+  await expect(manifest, 404, {body: 'Not Found', base: host, request: trusted});
+  await expect(manifest, 404, {body: 'Not Found', base: `${host}/${'0'.repeat(64)}/`});
+  await expect(manifest, 403, {body: 'Forbidden', request: untrusted});
+  await expect(manifest, 403, {body: 'Forbidden', request: {headers: {Origin: 'null'}}});
+  await expect(manifest, 200, {body: entries[0].data});
+  const served = await expect(`${manifest}?retry=1`, 200, {body: entries[0].data, cors: playbackOrigin, request: trusted});
+  if (served.vary !== 'Origin' || served.cacheControl !== 'no-store') {
+    failures.push('expected Vary: Origin and Cache-Control: no-store');
+  }
+  const segment = '../seg(1)*:2.ts';
+  const manifestUrl = new URL(manifest, base).href;
+  await expect(segment, 200, {body: entries[1].data, base: manifestUrl});
+  await expect(segment, 206, {
+    body: Buffer.from(entries[1].data).subarray(0, 2),
+    request: {headers: {Origin: playbackOrigin, Range: 'bytes=0-1'}},
+    cors: playbackOrigin,
+    base: manifestUrl,
+  });
+  await expect(manifest, 200, {body: '', request: {method: 'HEAD'}});
+  await expect(manifest, 404, {body: '', base: host, request: {method: 'HEAD'}});
+  await expect('not-recorded.ts', 404);
 
   // Every request goes through the rate limiter (CodeQL's js/missing-rate-limiting).
-  const limited = await get('/v/master.m3u8');
-  if (!limited.rateLimit) failures.push('/v/master.m3u8: no RateLimit-Policy header, so no rate limiter');
+  if (!served.rateLimit) failures.push('no RateLimit-Policy header, so no rate limiter');
 
   // Only this machine reaches it: an archive's manifests can hold a CDN's tokens.
   const outside = notLoopbackAddress();
@@ -133,7 +166,8 @@ try {
 }
 
 if (failures.length) {
-  console.error(`fsaunpack, express ${expressVersion}:\n  ${failures.join('\n  ')}\nserver output:\n${log}`);
+  const details = `${failures.join('\n  ')}\nserver output:\n${log}`.replace(/\/[a-f0-9]{64}\//g, '/[redacted]/');
+  console.error(`fsaunpack, express ${expressVersion}:\n  ${details}`);
   process.exit(1);
 }
 console.log(`fsaunpack, express ${expressVersion}: the test server serves a recorded archive.`);
