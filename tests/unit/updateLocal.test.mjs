@@ -86,6 +86,23 @@ describe('newestPackage', () => {
     expect(newestPackage(doc, now)).toBe('11.9.0');
   });
 
+  it('scans the published versions once across missing majors and respects the latest major', () => {
+    let scans = 0;
+    const versions = new Proxy({...doc.versions, '15.0.0': {}, '17.0.0': {}}, {
+      ownKeys(target) {
+        scans++;
+        return Reflect.ownKeys(target);
+      },
+    });
+    const sparse = {
+      'dist-tags': {latest: '16.0.0'},
+      versions,
+      'time': {...doc.time, '15.0.0': daysAgo(1), '17.0.0': daysAgo(10)},
+    };
+    expect(newestPackage(sparse, now)).toBe('11.9.0');
+    expect(scans).toBe(1);
+  });
+
   it('takes the latest major once its release is 3 days old', () => {
     expect(newestPackage(doc, now + 2 * 24 * 60 * 60 * 1000)).toBe('12.0.0');
     expect(newestPackage(doc, now + 47 * 60 * 60 * 1000)).toBe('11.9.0');
