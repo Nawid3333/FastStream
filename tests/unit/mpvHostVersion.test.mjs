@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import {createRequire} from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import * as url from 'node:url';
 import {spawn} from 'node:child_process';
+import {ESLint} from 'eslint';
 import {afterEach, describe, expect, it} from 'vitest';
 import {MpvBackend, RequiredHostVersion} from '../../chrome/background/MpvBackend.mjs';
 import {EnvUtils} from '../../chrome/player/utils/EnvUtils.mjs';
@@ -62,12 +62,12 @@ describe('the mpv host\'s version', () => {
     expect(Number.isInteger(HostVersion) && HostVersion >= 1).toBe(true);
   });
 
-  it('takes list-style with its next version', () => {
+  it('takes list-style with its next version', async () => {
     // eslint.config.js leaves @stylistic/list-style off for the host while its text has to stay
     // version 33's. With a new version: remove that block, and run eslint --fix on the host.
-    const config = createRequire(import.meta.url)('../../eslint.config.js');
-    const exempt = config.some((block) => block.files?.includes('native-host/faststream-mpv-host.mjs') &&
-      block.rules?.['@stylistic/list-style'] === 0);
+    const config = await new ESLint({cwd: root}).calculateConfigForFile(hostFile);
+    const rule = config.rules['@stylistic/list-style'];
+    const exempt = [0, 'off'].includes(Array.isArray(rule) ? rule[0] : rule);
     expect(exempt ? HostVersion : 33).toBe(33);
   });
 
