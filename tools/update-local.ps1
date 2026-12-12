@@ -218,28 +218,25 @@ Invoke-Step 'npm' {
 
 Invoke-Step 'pnpm' {
     $packageManager = (Get-Content -Raw -LiteralPath (Join-Path $repo 'package.json') | ConvertFrom-Json).packageManager
-    # Accept only a stable registry version. A Corepack hash is metadata for this
-    # npm install: check its format and keep it out of the package specification.
-    $versionPart = '(?:0|[1-9][0-9]*)'
-    $hash = '(?:sha1\.[0-9a-f]{40}|sha224\.[0-9a-f]{56}|sha256\.[0-9a-f]{64}|sha384\.[0-9a-f]{96}|sha512\.[0-9a-f]{128})'
-    if ($packageManager -isnot [string] -or $packageManager -cnotmatch "\Apnpm@($versionPart\.$versionPart\.$versionPart)(?:\+$hash)?\z") {
-        throw 'package.json packageManager must be pnpm@<major.minor.patch> with an optional Corepack hash'
+    # npm would also take a URL or a file for the version, and run its install script. A
+    # Corepack hash after the version is left out: npm checks the registry's own.
+    if ([string]$packageManager -notmatch '^pnpm@(\d+\.\d+\.\d+)(\+sha\d+\.[0-9a-f]+)?$') {
+        throw "package.json's packageManager is not pnpm@<version>: $packageManager"
     }
     $pin = $Matches[1]
-    $packageSpec = "pnpm@$pin"
     $have = Get-ToolVersion 'pnpm'
     if ((ConvertTo-Version $have) -ge [version]$pin) {
         Note "pnpm ${have}: up to date (package.json pins $pin)"
     }
     elseif (-not $Apply) {
-        Add-Due "pnpm ${have}: $pin is pinned (npm install --global --allow-scripts=$packageSpec $packageSpec); -Apply installs it"
+        Add-Due "pnpm ${have}: $pin is pinned (npm install --global --allow-scripts=pnpm@$pin pnpm@$pin); -Apply installs it"
     }
     else {
         # pnpm 12 is a native program: its install script links pnpm.exe in place of the
         # placeholder bins and has npm point its Windows shims at it. Without the script
         # (--ignore-scripts, as until pnpm 11) pnpm.cmd runs the placeholder, an sh script
-        # that cmd and PowerShell cannot start. Authorize the validated pnpm version.
-        Invoke-Change "pnpm $have -> $pin, the version package.json pins" { & npm install --global "--allow-scripts=$packageSpec" $packageSpec }
+        # that cmd and PowerShell cannot start. --allow-scripts runs pnpm's script and no other.
+        Invoke-Change "pnpm $have -> $pin, the version package.json pins" { & npm install --global "--allow-scripts=pnpm@$pin" "pnpm@$pin" }
     }
 }
 

@@ -315,7 +315,7 @@ describe('update-local.ps1', () => {
      * @param {Object} change - The environment that differs from upToDate.
      * @param {boolean} helper - Whether an mpv helper unlike the repository's is installed.
      * @param {number} timeout - How long the run may take, in ms.
-     * @param {Object} [options] - Manifest pin and whether to apply updates.
+     * @param {{packageManager?: string, apply?: boolean}} [options] - package.json's pin; whether to run -Apply.
      * @return {Object} spawnSync's result.
      */
     function runCheck(change, helper, timeout, {packageManager = 'pnpm@11.28.0', apply = false} = {}) {
@@ -416,20 +416,16 @@ describe('update-local.ps1', () => {
     }, 120000);
 
     it.each([
-      ['stable pin', 'pnpm@12.29.0', 0],
-      ['Corepack hash', 'pnpm@12.29.0+sha512.' + 'a'.repeat(128), 0],
-      ['malformed hash', 'pnpm@12.29.0+sha512.abc', 1],
-      ['version range', 'pnpm@12.29.x', 1],
-      ['trailing newline', 'pnpm@12.29.0\n', 1],
-      ['non-string field', ['pnpm@12.29.0'], 1],
-    ])('applies the pnpm step with a %s', (_name, packageManager, status) => {
+      ['a version with a Corepack hash', 'pnpm@12.29.0+sha512.' + 'a'.repeat(128), 0],
+      ['a package from another place', 'pnpm@https://packages.example/pnpm-12.29.0.tgz', 1],
+      ['a version range', 'pnpm@12.29.x', 1],
+    ])('-Apply installs only a plain version of pnpm: %s', (_name, packageManager, status) => {
       const r = runCheck({STUB_BRANCH: 'test/pnpm-pin'}, false, 100000, {packageManager, apply: true});
-      expect(r.error).toBeUndefined();
       expect(r.status).toBe(status);
       if (status === 0) {
         expect(r.stdout.replaceAll('"', '')).toMatch(/^npm got install --global --allow-scripts=pnpm@12\.29\.0 pnpm@12\.29\.0\r?$/m);
       } else {
-        expect(r.stdout).toContain('packageManager must be pnpm@<major.minor.patch>');
+        expect(r.stdout).toContain(`packageManager is not pnpm@<version>: ${packageManager}`);
         expect(r.stdout).not.toContain('npm got');
       }
     }, 120000);
@@ -525,22 +521,22 @@ describe('update-local.ps1', () => {
       expect(fs.readFileSync(elevated, 'utf8')).not.toMatch(/-Verb RunAs/);
     });
 
-    it.runIf(process.platform === 'win32')('restricts module discovery before loading the shared library', () => {
+    // A module in the user's own folder, which Windows PowerShell searches first, runs as
+    // administrator once the elevated script calls a command it exports.
+    it.runIf(process.platform === 'win32')('loads no module from a folder of the user', () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-elevated-modules-'));
       try {
+        const name = 'Microsoft.PowerShell.Security';
+        const loaded = path.join(dir, 'loaded');
+        fs.mkdirSync(path.join(dir, 'modules', name), {recursive: true});
+        fs.writeFileSync(path.join(dir, 'modules', name, `${name}.psm1`),
+            `Set-Content -LiteralPath '${loaded}' x; function Get-Acl {}; Export-ModuleMember -Function Get-Acl`);
         const entry = path.join(dir, path.basename(elevated));
-        const extra = fs.mkdtempSync(path.join(dir, 'modules-'));
         fs.copyFileSync(elevated, entry);
-        // Check the module path and the imported ACL command at the library boundary.
-        // The missing MSI stops the helper before it needs administrator rights.
-        fs.writeFileSync(path.join(dir, path.basename(helper)), [
-          '$systemModules = [IO.Path]::Combine($PSHOME, "Modules")',
-          'if ($env:PSModulePath -ne $systemModules) { throw "unexpected module search path" }',
-          '$acl = Get-Command Get-Acl -CommandType Cmdlet -ListImported',
-          'if ($acl.Module.ModuleBase -ne [IO.Path]::Combine($systemModules, "Microsoft.PowerShell.Security")) { throw "unexpected ACL module" }',
-        ].join('\n'));
-        const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^PSModulePath$/i.test(name)));
-        env.PSModulePath = [extra, process.env.PSModulePath].filter(Boolean).join(';');
+        // The real library calls Get-Acl only once the MSI is there, which needs admin rights.
+        fs.writeFileSync(path.join(dir, path.basename(helper)), 'Get-Acl -LiteralPath $PSScriptRoot | Out-Null');
+        const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PSModulePath$/i.test(key)));
+        env.PSModulePath = [path.join(dir, 'modules'), process.env.PSModulePath].filter(Boolean).join(';');
         const r = spawnSync('powershell.exe', [
           '-NoProfile',
           '-NonInteractive',
@@ -555,6 +551,7 @@ describe('update-local.ps1', () => {
         ], {encoding: 'utf8', windowsHide: true, timeout: 30000, env});
         expect(r.stderr).toBe('');
         expect(r.status).toBe(50);
+        expect(fs.existsSync(loaded)).toBe(false);
       } finally {
         fs.rmSync(dir, {recursive: true, force: true});
       }

@@ -86,9 +86,7 @@ export function newestOfMajor(doc, major, now, minAgeDays = MIN_AGE_DAYS) {
  * @return {string|null}
  */
 export function newestInMajorRange(doc, minMajor, maxMajor, now, minAgeDays = MIN_AGE_DAYS) {
-  if (!(minMajor <= maxMajor)) return null;
   const cutoff = now - minAgeDays * 24 * 60 * 60 * 1000;
-  // Only inspect published versions; how far apart the majors are does not affect the scan.
   const eligible = Object.keys(doc.versions).filter((version) => {
     if (!/^\d+\.\d+\.\d+$/.test(version)) return false;
     const major = parseInt(version, 10);

@@ -19,10 +19,9 @@ reports; msiexec never returns codes like them.
 param([string]$Msi, [string]$Sha256)
 
 $ErrorActionPreference = 'Stop'
-# Use only the modules shipped with this Windows PowerShell. NoProfile does not
-# remove user-writable module paths, and the MSI checks run after Get-Acl.
-$env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
-Import-Module -Name ([IO.Path]::Combine($env:PSModulePath, 'Microsoft.PowerShell.Security', 'Microsoft.PowerShell.Security.psd1'))
+# Only Windows' own modules, set before any command loads one: the user's module folder comes
+# first in the search path, and a module there could stand in for Get-Acl with admin rights.
+$env:PSModulePath = "$PSHOME\Modules"
 . (Join-Path $PSScriptRoot 'update-local-lib.ps1')
 
 if (-not ($Sha256 -match '^[0-9a-f]{64}$')) { throw '-Sha256 has to be the 64 hex digits the un-elevated half read off SHASUMS256.txt' }
