@@ -106,6 +106,16 @@ describe('loading the page again for the player', () => {
     expect(bg.reloaded).toEqual([1, 1, 1]);
   });
 
+  it('leaves it to a click with another player in the tab, which may play or save its video', async () => {
+    await watching();
+    await bg.frameAdded(1, 7, 'https://embed.test/e/2', 'page-2');
+    await bg.message({type: 'PLAYER_LOADED', url: 'moz-extension://bg-test/player/index.html?opener=page-2', parentFrameId: 7}, {tabId: 1, frameId: 8});
+    expect(await reload()).toBe(false);
+    expect(bg.reloaded).toEqual([]);
+    expect(await reload({byItself: false})).toBe(true);
+    expect(bg.reloaded).toEqual([1]);
+  });
+
   it('takes the request from its own pages only', async () => {
     await watching();
     await bg.message({type: 'RELOAD_PAGE'}, {tabId: 1, frameId: 0, url: PAGE});

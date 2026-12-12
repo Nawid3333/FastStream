@@ -139,6 +139,19 @@ describe('LinkRecovery after Firefox VPN was switched', () => {
     expect(asked()).toHaveLength(1);
   });
 
+  it('leaves the page alone when the user paused while it was asked for a new link', async () => {
+    const {client, recovery} = watching();
+    client.renewSourceLink.mockImplementation(async () => {
+      client.paused = true;
+      client.state.playing = false;
+      recovery.tick();
+      return false;
+    });
+    recovery.note(MOVED);
+    expect(await recovery.afterSwitch(true)).toBe(true);
+    expect(asked()).toEqual([]);
+  });
+
   it('says it in red while a save runs, or right after the last reload, and a click loads the page again', async () => {
     const saving = watching();
     saving.client.interfaceController.saveManager.makingDownload = true;
@@ -249,6 +262,18 @@ describe('LinkRecovery with no switch known', () => {
     client.downloadManager.failingHostWorkedSince.mockReturnValue(true);
     recovery.tick();
     expect(said()).toEqual([['player_error_link_refused', 'error'], [null, 'error']]);
+  });
+
+  it('says it for a later refusal too, after files came again', () => {
+    const {client, recovery, said} = watching();
+    recovery.lost();
+    client.downloadManager.failingHostWorkedSince.mockReturnValue(true);
+    recovery.tick();
+    expect(recovery.lost()).toBe(true);
+    client.downloadManager.failingHostWorkedSince.mockReturnValue(false);
+    client.state.buffering = true;
+    recovery.tellIfDead();
+    expect(said()).toEqual(inRed('player_error_link_refused'));
   });
 
   it('leaves a video that never played to its own load error', () => {

@@ -56,9 +56,11 @@ export class LinkRecovery {
     if (this.switchedAt && performance.now() - this.switchedAt > SwitchMattersMs && client.downloadManager.cameSince(this.switchedAt)) {
       this.switchedAt = 0;
     }
-    if (this.told && client.downloadManager.failingHostWorkedSince(this.lostAt || this.switchedAt)) {
+    if ((this.told || this.lostAt) && client.downloadManager.failingHostWorkedSince(this.lostAt || this.switchedAt)) {
+      if (this.told) client.interfaceController.setStatusMessage(StatusTypes.ERROR, null, 'error');
       this.told = false;
-      client.interfaceController.setStatusMessage(StatusTypes.ERROR, null, 'error');
+      // One refused part of many, or over: the next refusal starts anew.
+      this.lostAt = 0;
     }
     // Nothing else to see: the bar stays up with what to do about it.
     if (this.told && client.state.buffering) client.interfaceController.showControlBarTemporarily(BarMs);
@@ -108,8 +110,7 @@ export class LinkRecovery {
     const {client} = this;
     const source = client.source;
     if (this.busy || client.linkRenewals.asking || !source) return false;
-    const rests = this.rests();
-    if (rests && this.lostAt) return true;
+    if (this.lostAt && this.rests()) return true;
     // A page loading while Firefox holds its requests shows nothing until it lets them go.
     if (!sure) {
       this.unsure++;
@@ -124,11 +125,13 @@ export class LinkRecovery {
       // Another video meanwhile, or on its way in.
       if (client.source !== source || client.sourceRequests !== request) return false;
       this.lost();
-      if (!rests) await this.reloadPage(true);
+      // Paused, perhaps while the page was asked.
+      if (this.rests()) return true;
+      await this.reloadPage(true);
     } finally {
       this.busy = false;
     }
-    return rests;
+    return false;
   }
 
   /**

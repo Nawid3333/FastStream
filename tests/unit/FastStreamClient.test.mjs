@@ -75,6 +75,7 @@ const {LevelManager} = await import('../../chrome/player/players/LevelManager.mj
 const {DroppedFrameWatch} = await import('../../chrome/player/players/DroppedFrameWatch.mjs');
 const {Localize} = await import('../../chrome/player/modules/Localize.mjs');
 const {StringUtils} = await import('../../chrome/player/utils/StringUtils.mjs');
+const {URLUtils} = await import('../../chrome/player/utils/URLUtils.mjs');
 
 /** A player as the player loader makes one, with what the client reads and sets on it. */
 class FakePlayer extends EventEmitter {
@@ -3009,18 +3010,37 @@ describe('FastStreamClient, a link the server refuses', () => {
     first.paused = false;
     client.state.playing = true;
     const set = vi.spyOn(client, 'setSource').mockImplementation(async (source) => {
-      // The new player: at 0, paused.
+      // The new player: at 0, paused, its time not applied yet.
       client.source = source;
+      client.startTime = Number(/=(\d+)$/.exec(source.url)?.[1]);
       first._currentTime = 0;
       first.paused = true;
       client.state.playing = false;
     });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    chrome.runtime.sendMessage.mockResolvedValueOnce(NEW).mockResolvedValueOnce(NEW + '1');
+    chrome.runtime.sendMessage.mockResolvedValueOnce(NEW).mockResolvedValueOnce(NEW + '1').mockResolvedValueOnce(NEW + '2');
     expect(await client.renewSourceLink('HTTP 403')).toBe(true);
     client.source.identifier = client.linkRenewals.identifier;
     expect(await client.renewSourceLink('HTTP 403')).toBe(true);
     expect(set.mock.calls.map(([source, , options]) => [/=300$/.test(source.url), options.play])).toEqual([[true, true], [true, true]]);
+    // The user sought meanwhile: there, not where it was before.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 400000);
+    first._currentTime = 600;
+    client.source.identifier = client.linkRenewals.identifier;
+    expect(await client.renewSourceLink('HTTP 403')).toBe(true);
+    expect(set.mock.calls[2][0].url).toMatch(/=600$/);
+  });
+
+  it('keeps the time a source was to start at when its link is refused before it loaded', async () => {
+    const client = withRenewals(makeClient());
+    await setSource(client, makeSource(URLUtils.withTimestamp(OLD, 300)));
+    client.playedSource = null;
+    client.player._currentTime = 0;
+    const set = vi.spyOn(client, 'setSource').mockResolvedValue(undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    chrome.runtime.sendMessage.mockResolvedValueOnce(NEW);
+    expect(await client.renewSourceLink('HTTP 403')).toBe(true);
+    expect(set.mock.calls[0][0].url).toMatch(/=300$/);
   });
 
   it('tells the VPN prompt once the page had no new link, not while one is asked for', async () => {

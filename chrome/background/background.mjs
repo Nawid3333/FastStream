@@ -63,27 +63,12 @@ export const VpnMirror = new VpnProxyMirror({
     save: (state) => chrome.storage.session.set({[VpnWaysKey]: state}),
   },
 });
-const VpnWay = new VpnWayCheck({connectTab: (tabId, info) => chrome.tabs.connect(tabId, info)});
-chrome.webRequest.onBeforeRequest.addListener((details) => {
-  VpnMirror.noteWay(details);
-  VpnWay.seen(details);
-  return {cancel: true};
-}, {urls: WayCheckUrls}, ['blocking']);
-
-/**
- * How a player's source comes, its page asked for the way it goes now.
- * @param {string} url
- * @param {chrome.tabs.Tab|undefined} tab - The player's.
- * @return {Promise<ReturnType<VpnProxyMirror['status']> & {moved: boolean, sure: boolean}>} moved: the VPN went on or
- *     off since the page got the link. sure: the page answered.
- */
-async function vpnStatus(url, tab) {
-  await VpnKnown;
-  // Before the page is asked: its link was made for the way known so far.
-  const page = VpnMirror.notePlayer(url, tab?.id);
-  const sure = !!page && VpnMirror.mayMatter() && await VpnWay.ask(page.home, page.frameId);
-  return {...VpnMirror.status(url, !!tab?.incognito, tab?.id), moved: !!page && VpnMirror.hasMoved(url, page), sure};
-}
+const VpnWay = new VpnWayCheck({
+  mirror: VpnMirror,
+  ready: () => VpnKnown,
+  connectTab: (tabId, info) => chrome.tabs.connect(tabId, info),
+});
+chrome.webRequest.onBeforeRequest.addListener((details) => VpnWay.seen(details), {urls: WayCheckUrls}, ['blocking']);
 
 /** @type {Set<() => void>} */
 const ActivePageFetchRelays = new Set();
@@ -760,7 +745,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return;
   } else if (msg.type === MessageTypes.VPN_STATUS) {
     // Own pages only: the answer adds the URL's host to those that follow the VPN.
-    vpnStatus(String(msg.url || ''), sender.tab).then(sendResponse).catch((e) => console.error(e));
+    VpnWay.status(String(msg.url || ''), sender.tab, playersPageFrame(sender)).then(sendResponse).catch((e) => console.error(e));
     return true;
   } else if (msg.type === MessageTypes.VPN_OPEN_PERMISSION) {
     // A player in a page has no permissions API: the permissions page asks, in a tab of its own.
@@ -776,7 +761,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   } else if (msg.type === MessageTypes.RELOAD_PAGE) {
     // A stream tied to the address the VPN gave the page, or the user's own, works again only from a new page.
     const tab = sender.tab?.id === undefined ? null : Tabs.getTabOrCreate(sender.tab.id);
-    if (!tab || (msg.byItself && Date.now() - tab.vpnReloadAt < VpnReloadAgainMs)) {
+    // Nor by itself with another player in the tab: it may play, or save its video.
+    if (!tab || (msg.byItself && (tab.playerCount > 1 || Date.now() - tab.vpnReloadAt < VpnReloadAgainMs))) {
       sendResponse(false);
       return;
     }
@@ -1060,8 +1046,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return;
     }
     const pages = freshLinkPages(tab, frame, msg.url);
-    vpnStatus(msg.url, senderTab).then(async () => {
-      const noteFresh = VpnMirror.followPages(pages, msg.url, senderTab.id);
+    const pageFrameId = playersPageFrame(sender);
+    VpnWay.status(msg.url, senderTab, pageFrameId).then(async () => {
+      const noteFresh = VpnMirror.followPages(pages, msg.url, senderTab.id, pageFrameId);
       const fresh = await fetchFreshLink(pages, msg.url);
       if (fresh) noteFresh(fresh);
       sendResponse(fresh);
@@ -1465,6 +1452,15 @@ function noteContinuationPage(tab, documentKey) {
     return;
   }
   endContinuation(tab);
+}
+
+/**
+ * @param {chrome.runtime.MessageSender} sender - A player.
+ * @return {number|undefined} The frame it is in, whose way its requests go.
+ */
+function playersPageFrame({tab, frameId}) {
+  const frame = tab?.id === undefined || frameId === undefined ? null : Tabs.getFrame(tab.id, frameId);
+  return frame?.parent?.frameId ?? frame?.pageFrame?.frameId;
 }
 
 /**

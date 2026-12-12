@@ -52,9 +52,9 @@ While Firefox runs, the add-on also keeps each tab's address and on/off
 state in `browser.storage.session`, so that its background page, which Firefox
 unloads when idle, finds them again; in MPV mode also the address of the last
 stream the tab sent to mpv, so that a second click does not open it twice.
-For a page with a video it keeps the streams' addresses and whether they
-came through Firefox's VPN, with the VPN server's name, never the VPN's
-access token.
+For a page with a video it keeps the video hosts and whether they were
+reached through Firefox's VPN, with the VPN server's name, never the videos'
+links (only a hash of each, to recognise it) nor the VPN's access token.
 Firefox holds that in memory only and clears it when it closes; a tab's entry
 goes when the tab closes.
 
@@ -98,7 +98,8 @@ receiving any part of it.
   Mozilla's proxy, but not an add-on's. When a page's requests went that way
   and you allow the optional `proxy` permission, the add-on sends its own
   requests for that page's video through the same proxy, so the site sees
-  the same address it saw from the page. No other request is affected. To
+  the same address it saw from the page. While that page uses the VPN, the
+  player's other requests, such as a subtitle search, go through it too. To
   notice the VPN going on or off under a video, it has the page start a
   request to a made-up address every few seconds and cancels it inside
   Firefox: it is never sent.

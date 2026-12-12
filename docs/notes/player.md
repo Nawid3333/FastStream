@@ -2042,8 +2042,9 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
      link with a script. The next player goes on at the same time, playing or paused, as after
      "next episode" (`continuationOptions.resume`; the same path, or the same length where the
      new link names another server).
-  5. *Else a red message* whose click loads the page again: while a save runs, within 10 s of the
-     last reload by itself, or when the page does not say its way three times in a row. A player in
+  5. *Else a red message* whose click loads the page again: while a save runs, with another
+     FastStream player in the tab (it may play, or save its video), within 10 s of the last reload
+     by itself, or when the page does not say its way three times in a row. A player in
      a tab of its own says to open the video from its page again.
      The message brings the control bar up, which hides while a video plays, for 10 s, and for as
      long as the video stands still. Every error with a click is a red box, its whole text above
@@ -2052,7 +2053,8 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   A paused video's page is not loaded again until the user plays on: they may be writing a comment
   there. Switched back, the old link works again and the failed parts are asked for anew. The
   player knows that a link is stale because the background keeps the way each link was first asked
-  for (`SourceFrames.links`, 32 a page). Without the permission only a link made through the VPN
+  for (`SourceFrames.links`, 32 a page; a hash of the link, since what is kept outlives the
+  background and a link may open its video to whoever has it). Without the permission only a link made through the VPN
   can go stale. A refusal with no switch behind it (another VPN program, a link that ran out)
   gives no such sign: once nothing is left to play, the red message says that the site refuses the
   link, and nothing loads by itself. `classic-specs/firefox-vpn-switched.e2e.mjs` runs both

@@ -52,7 +52,7 @@ const MaxSourceFrames = 32;
  * @property {Map<number, string>} ways - The way each frame's loads go: a Firefox VPN proxy's key, '' for any other.
  * @property {Map<string, number>} hosts - A stream's host, and the frame it last came from.
  * @property {number} newest - The frame of the newest stream.
- * @property {Map<string, string>} links - A stream's address, and the way it was asked for first: its site may tie it to that way.
+ * @property {Map<string, string>} links - A stream's link (linkKey), and the way it was asked for first: its site may tie it to that way.
  */
 
 /**
@@ -90,6 +90,24 @@ function hostOf(url) {
   } catch (e) {
     return '';
   }
+}
+
+/**
+ * A link may open its video to whoever has it, and what is kept outlives the background: only a hash of it is kept.
+ * @param {string} url
+ * @return {string} 53 bits (cyrb53).
+ */
+function linkKey(url) {
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let i = 0; i < url.length; i++) {
+    const code = url.charCodeAt(i);
+    a = Math.imul(a ^ code, 2654435761);
+    b = Math.imul(b ^ code, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
 
 export class VpnProxyMirror {
@@ -159,10 +177,11 @@ export class VpnProxyMirror {
 
   /**
    * @param {?ProxyInfo|undefined} info
-   * @return {?string}
+   * @return {?string} None for the token the VPN refused: FastStream's requests go direct until the page has the next.
    */
   rememberProxy(info) {
     if (!info || !info.type || info.type === 'direct') return null;
+    if (this.refusedToken && info.proxyAuthorizationHeader === this.refusedToken) return null;
     /** @type {SeenProxy} */
     const seen = {
       type: String(info.type),
@@ -326,9 +345,10 @@ export class VpnProxyMirror {
    */
   noteLink(tabId, url, way) {
     const links = tabId === undefined ? undefined : this.sources.get(tabId)?.links;
-    if (!links || links.has(url)) return;
+    const key = linkKey(url);
+    if (!links || links.has(key)) return;
     this.saveSoon();
-    links.set(url, way);
+    links.set(key, way);
     while (links.size > MaxSourceFrames) links.delete(/** @type {string} */ (links.keys().next().value));
   }
 
@@ -387,16 +407,17 @@ export class VpnProxyMirror {
    * hosts known. Noted when the player asks about its source (VPN_STATUS).
    * @param {string} url
    * @param {number|undefined} tabId - The player's.
+   * @param {number} [pageFrameId] - The frame it is in: two of a page may have a video from one host.
    * @return {?PlayerTab} Where its link is from, when known.
    */
-  notePlayer(url, tabId) {
+  notePlayer(url, tabId, pageFrameId) {
     // Not a file of the user's own, which has no host.
     if (tabId === undefined || tabId < 0 || !hostOf(url)) return null;
     let home = this.sources.has(tabId) ? tabId : undefined;
-    for (const [id, tab] of home === undefined ? this.sources : []) if (tab.links.has(url)) home = id;
+    for (const [id, tab] of home === undefined ? this.sources : []) if (tab.links.has(linkKey(url))) home = id;
     if (home === undefined) return null;
     const tab = /** @type {SourceFrames} */ (this.sources.get(home));
-    const player = {home, frameId: VpnProxyMirror.frameOf(tab, {host: hostOf(url)})};
+    const player = {home, frameId: VpnProxyMirror.frameOf(tab, {frameId: home === tabId ? pageFrameId : undefined, host: hostOf(url)})};
     // Not seen asked for (a quality's file the page named): made for the way the page goes now.
     this.noteLink(home, url, tab.ways.get(player.frameId) ?? '');
     const known = this.players.get(tabId);
@@ -422,8 +443,7 @@ export class VpnProxyMirror {
    */
   noteWay({tabId, frameId = 0, incognito, proxyInfo}) {
     const key = this.rememberProxy(proxyInfo);
-    const token = proxyInfo?.proxyAuthorizationHeader;
-    const way = key && token && token !== this.refusedToken ? key : '';
+    const way = key && proxyInfo?.proxyAuthorizationHeader ? key : '';
     this.saveSoon();
     if (frameId === 0) {
       this.newer?.tops.add(tabId);
@@ -462,10 +482,11 @@ export class VpnProxyMirror {
    * @param {string[]} pages
    * @param {string} url - The refused link.
    * @param {number|undefined} tabId - The player's.
+   * @param {number} [pageFrameId] - The frame it is in.
    * @return {(fresh: string) => void} Notes the new link with that way.
    */
-  followPages(pages, url, tabId) {
-    const player = this.notePlayer(url, tabId);
+  followPages(pages, url, tabId, pageFrameId) {
+    const player = this.notePlayer(url, tabId, pageFrameId);
     if (!player) return () => {};
     const way = this.permitted ? this.sources.get(player.home)?.ways.get(player.frameId) ?? '' : '';
     for (const page of pages) {
@@ -605,7 +626,7 @@ export class VpnProxyMirror {
    */
   hasMoved(url, player) {
     const home = this.sources.get(player.home);
-    const made = home?.links.get(url);
+    const made = home?.links.get(linkKey(url));
     if (!home || made === undefined) return false;
     const now = home.ways.get(player.frameId) ?? '';
     // Without the permission FastStream always goes direct.

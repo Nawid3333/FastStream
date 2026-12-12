@@ -32,6 +32,8 @@ export class VpnTestServer {
     this.log = [];
     /** The local ports of the tunnels' connections to the https server. */
     this.tunnels = new Set();
+    /** The proxy's connections: Node's closeAllConnections leaves out those a CONNECT took over. */
+    this.connects = new Set();
     const answer = (req, res) => this.answer(req, res, serve);
     this.http = http.createServer(answer);
     this.http.on('connect', (req, socket, head) => this.connect(req, socket, head));
@@ -54,6 +56,8 @@ export class VpnTestServer {
   }
 
   connect(req, socket, head) {
+    this.connects.add(socket);
+    socket.on('close', () => this.connects.delete(socket));
     const [host, port] = req.url.split(':');
     this.log.push({via: 'tunnel', host, path: '', status: this.refuseVpn ? 401 : 200});
     if (this.refuseVpn) {
@@ -92,6 +96,7 @@ export class VpnTestServer {
   }
 
   async close() {
+    for (const socket of this.connects) socket.destroy();
     for (const closing of [this.http, this.tls]) {
       closing.closeAllConnections();
       await new Promise((resolve) => closing.close(resolve));

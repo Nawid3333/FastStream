@@ -173,16 +173,17 @@ async function recieveSources(request, sendResponse) {
    * the user's quality setting, not the page's default.
    * @param {SentSource} s
    * @param {boolean} played
+   * @param {boolean} [resumes] - Goes on where the page's video was before it was loaded again.
    * @return {VideoSource}
    */
-  const toVideoSource = (s, played) => {
+  const toVideoSource = (s, played, resumes = played) => {
     let url = s.url;
     if (played && s.qualities) {
       const best = pickQuality(s.qualities, desiredHeight(/** @type {FastStreamWindow} */ (window).fastStream.options.defaultQuality));
       // A menu's entry has no file but the one playing (PageMenuQuality.mjs).
       if (best?.url) url = best.url;
     }
-    if (played && resumesIn(continuationOptions.resume, s)) {
+    if (resumes && resumesIn(continuationOptions.resume, s)) {
       url = URLUtils.withTimestamp(url, Math.floor(/** @type {{time: number}} */ (continuationOptions.resume).time));
     }
     const source = new VideoSource(url, sourceHeadersFor(s, url), s.mode);
@@ -194,7 +195,7 @@ async function recieveSources(request, sendResponse) {
   // Should the stream picked fail before it shows anything, the next of those it was
   // picked from plays in its place.
   const fallbacks = autoSetSource ? StreamPick.fallbacks(candidates, autoSetSource).map((s) => {
-    return toVideoSource(s, false);
+    return toVideoSource(s, false, true);
   }) : [];
 
   sources.forEach((s) => {

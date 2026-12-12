@@ -86,6 +86,27 @@ describe('the player page and the background', () => {
     expect(whileMpvAsks).toHaveBeenCalledTimes(1);
     expect(sendResponse).toHaveBeenCalledWith('ok');
   });
+
+  it('goes on at the second the page loaded again names, in the stream picked and in the next should it fail', async () => {
+    const {client} = await loadPlayerPage(0);
+    Object.assign(client, {source: null, options: {}, addSource: vi.fn(), clearSubtitles: vi.fn(), setAutoPlay: vi.fn()});
+    const listener = chrome.runtime.onMessage.addListener.mock.calls[0][0];
+    const film = (url, duration = 1440) => ({url, mode: 'accelerated_hls', duration, frameId: 0});
+    listener({
+      type: 'SOURCES',
+      sources: [film('https://a.test/film.m3u8?sig=2'), film('https://b.test/copy.m3u8'), film('https://ads.test/ad.m3u8', 30)],
+      autoSetSource: true,
+      continuationOptions: {resume: {url: 'https://a.test/film.m3u8?sig=1', time: 300.7, duration: 1440}},
+    }, {}, vi.fn());
+    await vi.waitFor(() => expect(client.addSource).toHaveBeenCalledTimes(3));
+    const [played, , fallbacks] = client.addSource.mock.calls.find(([, set]) => set);
+    const goesOn = (url) => /faststream-timestamp=300$/.test(url);
+    expect(goesOn(played.url)).toBe(true);
+    expect(fallbacks.filter(({url}) => !url.includes('ads.test')).map(({url}) => goesOn(url))).toEqual([true]);
+    expect(fallbacks.filter(({url}) => url.includes('ads.test')).some(({url}) => goesOn(url))).toBe(false);
+    // Picked by hand from the list later, the others start as any source does.
+    expect(client.addSource.mock.calls.filter(([, set]) => !set).some(([{url}]) => goesOn(url))).toBe(false);
+  });
 });
 
 describe('the player page at beforeunload', () => {

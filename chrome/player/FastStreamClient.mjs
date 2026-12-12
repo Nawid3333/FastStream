@@ -288,7 +288,7 @@ export class FastStreamClient extends EventEmitter {
     this.playedSource = null;
     /** @type {{url: ?string, times: number[]}} */
     this.recoveries = {url: null, times: []};
-    /** @type {{identifier: ?string, times: number[], asking: boolean, playing?: boolean, time?: number}} */
+    /** @type {{identifier: ?string, times: number[], asking: boolean, playing?: boolean}} */
     this.linkRenewals = {identifier: null, times: [], asking: false};
     /** @type {?{page: string, near: string, identifier: string}} */
     this.bufferPage = null;
@@ -311,6 +311,8 @@ export class FastStreamClient extends EventEmitter {
     this.playedDirectly = null;
     // The source whose own start time is still to be applied: nothing plays before it is.
     this.startPending = null;
+    // The second the source was to start at; 0: its beginning, or its remembered time.
+    this.startTime = 0;
     this.mainloop();
   }
 
@@ -1029,6 +1031,7 @@ export class FastStreamClient extends EventEmitter {
       // A start time the source came with is armed here, before the awaits: nothing plays before it is applied,
       // or a canplay meanwhile autoplays from 0 and the time jumps later.
       const startTime = timeFromURL || 0;
+      this.startTime = startTime;
       // The same video built again (another quality, a recovery) after it had started, by autoplay or by the user:
       // paused since, it stays paused. One that never started (autoplay blocked, nobody pressed play) still autoplays.
       const keptPause = start.play === false && this.state.autoPlayTriggered;
@@ -1688,11 +1691,10 @@ export class FastStreamClient extends EventEmitter {
     if (this.source !== source || this.sourceRequests !== request || typeof fresh !== 'string') {
       return false;
     }
-    // What the user wants, not what the element says; a relink refused before showing anything keeps the earlier wish
-    // and place.
+    // What the user wants, not what the element says; a link refused before it showed anything keeps the earlier wish,
+    // and the time it was to start at unless the user sought since.
     const unseen = this.playedSource !== source;
-    const time = (unseen && renewals.time) || this.currentTime;
-    renewals.time = time;
+    const time = this.currentTime || (unseen ? this.startTime : 0);
     const wasPlaying = !!this.state.playing || !this.paused || (unseen && !!renewals.playing);
     renewals.playing = wasPlaying;
     console.warn('Playing on with the page\'s new link at ' + time);

@@ -2227,5 +2227,22 @@ Rejected:
   direct as soon as the VPN refuses the old token.
 - **A player's page stays its page when the next address is none a page named.** The last page is the best guess left.
 
+CodeRabbit (#1050). Fixed: the way check's own request told the mirror the refused token again (`rememberProxy`); two
+frames with videos from one host mixed up their ways (`notePlayer`); a seek before the new link loaded was lost, and so
+was the time of a page loaded again whose first link is refused (`startTime`); a fallback stream started at 0:00; a
+later refusal was not told once files had come after the first; the page loaded again though the user paused while it
+was asked; an advert at the film's address could take the film's time (`resumesIn`); the whole links were kept in
+`storage.session` (now a hash); the page loaded again by itself beside another player, which may be saving; an open
+tunnel could hang the e2e's end. Rejected:
+
+- **A new link's page may be fetched another way than noted**, when two players of one site whose tabs go different
+  ways ask at the same moment. A site's pages go one way; only Firefox's "Continue without VPN" differs by tab. The
+  link is then refused once more, and the page loads again.
+- **The page's own request to the check's address is taken for the check.** It tells the same: the way that frame's
+  requests go, from Firefox and not from the page.
+- **The first player that asks goes on with the video, whichever it is.** As after "next episode". With two players
+  nothing loads by itself, and the time goes only to the same video (`resumesIn`).
+- **A reload that fails is answered as done.** `tabs.reload` fails only for a tab that is gone, and its player with it.
+
 Found on the way: the red message stood in the control bar, which hides while a video plays, so nobody saw it
 (a screenshot; the test had only read its text); a click on the whole text above the bar paused the video under it.

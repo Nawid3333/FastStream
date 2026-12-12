@@ -580,8 +580,12 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
     const parts = watching();
     parts.mirror.notePlayer(CDN, 3);
     parts.mirror.noteAnswer(failed());
-    parts.mirror.noteWay(pageRequest('https://way-check.example/', vpn(), {type: 'image'}));
+    const shown = pageRequest('https://way-check.example/', vpn(), {type: 'image'});
+    // Firefox tells every listener of it: the page's ordinary requests say the same.
+    parts.mirror.noteWay(shown);
+    parts.mirror.noteRequest(shown);
     expect(follows(parts)).toBe(false);
+    expect(parts.mirror.proxyFor(ownRequest(SEGMENT))).toBeUndefined();
     parts.mirror.noteWay(pageRequest('https://way-check.example/', vpn('Bearer two'), {type: 'image'}));
     expect(parts.mirror.proxyFor(ownRequest(SEGMENT))).toMatchObject({proxyAuthorizationHeader: 'Bearer two'});
   });
@@ -704,6 +708,23 @@ describe('VpnProxyMirror, Firefox VPN switched under a video', () => {
     expect(mirror.notePlayer(CDN, 9)).toBeNull();
   });
 
+  it('goes by the frame the player is in when two frames of the page have a video from one host', () => {
+    const {mirror} = watching(vpn());
+    const other = CDN + '&frame=6';
+    mirror.noteSource(pageRequest(CDN, vpn(), {frameId: 5}));
+    mirror.noteSource(pageRequest(other, null, {frameId: 6}));
+    expect(mirror.notePlayer(CDN, 3, 5)).toEqual({home: 3, frameId: 5});
+    expect(mirror.notePlayer(other, 3, 6)).toEqual({home: 3, frameId: 6});
+    // Not for a player in a tab of its own: its frame is none of the page's.
+    expect(mirror.notePlayer(other, 9, 0)).toEqual({home: 3, frameId: 6});
+  });
+
+  it('keeps no link itself, only what tells it again', () => {
+    const {mirror} = watching(vpn());
+    expect(JSON.stringify(mirror.state())).not.toContain('master.m3u8');
+    expect(mirror.state().sources[0].links).toEqual([[expect.stringMatching(/^[0-9a-z]{6,11}$/), 'https://muc139.m1.fastly-masque.net:2499']]);
+  });
+
   it('names no page for the user\'s own file, or a link no page has', () => {
     const {mirror} = watching(vpn());
     expect(mirror.notePlayer('blob:https://video.example/1', 3)).toBeNull();
@@ -740,7 +761,7 @@ describe('VpnProxyMirror, Firefox VPN switched under a video', () => {
     const {mirror} = watching(vpn(), {permitted: false});
     const noteFresh = mirror.followPages([PAGE], CDN, 3);
     noteFresh(CDN + '&new=1');
-    expect(mirror.sources.get(3).links.get(CDN + '&new=1')).toBe('');
+    expect([...mirror.sources.get(3).links.values()].at(-1)).toBe('');
   });
 
   it('remembers a bounded number of links', () => {
@@ -856,7 +877,7 @@ describe('VpnProxyMirror, the background unloaded since', () => {
       ways: [[7, '']],
       hosts: [[new URL(CDN).hostname, 7]],
       newest: 7,
-      links: [[CDN, 'https://muc139.m1.fastly-masque.net:2499']],
+      links: [[expect.any(String), 'https://muc139.m1.fastly-masque.net:2499']],
     }]);
   });
 

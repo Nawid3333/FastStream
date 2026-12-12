@@ -13,12 +13,33 @@ const AnswerWaitMs = 3000;
 export class VpnWayCheck {
   /**
    * @param {Object} env
+   * @param {import('./VpnProxyMirror.mjs').VpnProxyMirror} env.mirror
+   * @param {() => Promise<*>} env.ready - The mirror knows the permission, and what it knew before the background went.
    * @param {(tabId: number, info: {frameId: number, name: string}) => chrome.runtime.Port} env.connectTab
    */
-  constructor({connectTab}) {
+  constructor({mirror, ready, connectTab}) {
+    this.mirror = mirror;
+    this.ready = ready;
     this.connectTab = connectTab;
     /** @type {Map<string, {asked: Promise<boolean>, end: (seen: boolean) => void}>} */
     this.running = new Map();
+  }
+
+  /**
+   * How a player's source comes, its page asked for the way it goes now.
+   * @param {string} url
+   * @param {{id?: number, incognito?: boolean}|undefined} tab - The player's.
+   * @param {number} [pageFrameId] - The frame the player is in.
+   * @return {Promise<ReturnType<import('./VpnProxyMirror.mjs').VpnProxyMirror['status']> & {moved: boolean, sure: boolean}>}
+   *     moved: the VPN went on or off since the page got the link. sure: the page answered.
+   */
+  async status(url, tab, pageFrameId) {
+    const {mirror} = this;
+    await this.ready();
+    // Before the page is asked: its link was made for the way known so far.
+    const page = mirror.notePlayer(url, tab?.id, pageFrameId);
+    const sure = !!page && mirror.mayMatter() && await this.ask(page.home, page.frameId);
+    return {...mirror.status(url, !!tab?.incognito, tab?.id, pageFrameId), moved: !!page && mirror.hasMoved(url, page), sure};
   }
 
   /**
@@ -62,8 +83,14 @@ export class VpnWayCheck {
     return promise;
   }
 
-  /** @param {{tabId: number, frameId: number}} details - The request asked for. */
+  /**
+   * @param {{tabId: number, frameId: number, incognito?: boolean, proxyInfo?: *}} details - The request asked for. One
+   *     that Firefox let go only after the wait tells the way all the same.
+   * @return {{cancel: true}}
+   */
   seen(details) {
+    this.mirror.noteWay(details);
     this.running.get(`${details.tabId}:${details.frameId}`)?.end(true);
+    return {cancel: true};
   }
 }
