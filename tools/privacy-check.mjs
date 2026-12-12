@@ -151,7 +151,7 @@ export function checkAdded(lines, names, words, quote) {
     for (const found of findings(text, words)) out.push(`${file}:${line}: ${found.rule}${quote ? `: ${found.text}` : ''}`);
   }
   for (const name of names) {
-    for (const found of findings(name, words)) out.push(`the file name ${quote ? JSON.stringify(name) : '(not shown)'}: ${found.rule}`);
+    for (const found of findings(name, words)) out.push(`the file name ${quote ? name : '(not shown)'}: ${found.rule}`);
   }
   return out;
 }
@@ -184,12 +184,13 @@ function checkCommit(sha, words, quote) {
 
 /**
  * Checks an annotated tag object: its tagger and its message.
- * @param {string} text - the raw tag object
+ * @param {string} sha
  * @param {string[]} words
  * @return {string[]}
  */
-function checkTag(text, words) {
+function checkTag(sha, words) {
   const out = [];
+  const text = git(['cat-file', 'tag', sha]);
   const split = text.indexOf('\n\n');
   const head = split < 0 ? text : text.slice(0, split);
   const tagger = /^tagger (.*?>)/m.exec(head);
@@ -212,19 +213,17 @@ function staged() {
         ' git config user.email <id>+<login>@users.noreply.github.com');
     }
   }
+  // -z: without it git writes a name like "\303\244.md" for one with an umlaut, which no word matches.
   const names = git(['diff', '--cached', '--name-only', '-z', '--no-renames', '--diff-filter=AMT']).split('\0').filter(Boolean);
   if (names.length) {
     let ignored = '';
     try {
-      // The prefix keeps a leading colon from being parsed as pathspec magic.
-      ignored = git(['check-ignore', '--no-index', '-z', '--stdin'], names.map((name) => `./${name}\0`).join(''));
+      ignored = git(['check-ignore', '--no-index', '-z', '--stdin'], names.join('\0'));
     } catch (error) {
       // exit 1: none of them is ignored; anything else is a failure
       if (/** @type {{status?: number}} */ (error).status !== 1) throw error;
     }
-    for (const name of ignored.split('\0').filter(Boolean)) {
-      out.push(`${JSON.stringify(name.slice(2))}: .gitignore keeps it out of git (private or generated)`);
-    }
+    for (const name of ignored.split('\0').filter(Boolean)) out.push(`${name}: .gitignore keeps it out of git (private or generated)`);
   }
   const diff = git(['diff', '--cached', '--no-color', '--no-ext-diff', '-U0']);
   out.push(...checkAdded(addedLines(diff), names, words, true));
@@ -240,20 +239,14 @@ function push(remote, refs) {
   const words = cloneWords();
   const zero = /^0+$/;
   const out = [];
-  const checkedTags = new Set();
   for (const row of refs.split('\n').filter(Boolean)) {
     const [, local, remoteRef, remoteSha] = row.split(' ');
     if (!local || zero.test(local)) continue; // a deletion
     for (const found of findings(remoteRef, words)) out.push(`a pushed branch or tag: its name holds ${found.rule}`);
-    // Git sends referenced tag objects too; rev-list below only lists the commits.
-    let sha = local;
-    while (!checkedTags.has(sha) && git(['--no-replace-objects', 'cat-file', '-t', sha]).trim() === 'tag') {
-      checkedTags.add(sha);
-      const tag = git(['--no-replace-objects', 'cat-file', 'tag', sha]);
-      out.push(...checkTag(tag, words));
-      const target = /^object ([0-9a-f]{40}|[0-9a-f]{64})\n/.exec(tag);
-      if (!target) throw new Error(`Cannot read the target of tag ${sha}`);
-      sha = target[1];
+    // An annotated tag is an object of its own, as is a tag it points to: their messages and taggers are in no commit.
+    for (let sha = local; git(['cat-file', '-t', sha]).trim() === 'tag';) {
+      out.push(...checkTag(sha, words));
+      sha = git(['cat-file', 'tag', sha]).split('\n')[0].slice('object '.length);
     }
     // A branch new to the remote (zeros, never handed to git) or whose remote commit is not here: all it lacks.
     let range = null;
