@@ -58,14 +58,14 @@ export function withoutCredentials(headers) {
 
 /**
  * The site a host belongs to: its registrable domain by the public suffix list, whose private part tells a shared
- * host's tenants apart (a.github.io, b.github.io); the host itself where the list knows none (an IP address).
+ * host's tenants apart (a.github.io, b.github.io); its last two labels where the list has no rule
+ * (nas.home.lan), as browsers do; the host itself where there is none (an IP address).
  * @param {string} host
  * @return {string}
  */
 export function siteOfHost(host) {
   host = host.toLowerCase().replace(/\.$/, '');
-  const {domain, isIcann, isPrivate} = parseDomain(host, {allowPrivateDomains: true});
-  return domain && (isIcann || isPrivate) ? domain : host;
+  return parseDomain(host, {allowPrivateDomains: true}).domain || host;
 }
 
 /**

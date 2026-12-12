@@ -20,14 +20,15 @@ const HEADERS = {
 const PUBLIC = {referer: 'https://site.test/watch/1', origin: 'https://site.test'};
 
 describe('siteOfHost', () => {
-  it('uses registrable domains for known suffixes and keeps IPs and local names as hosts', () => {
+  it('is the registrable domain; an IP address or a one-label name is itself', () => {
     expect(siteOfHost('cdn.video.example.com')).toBe('example.com');
     expect(siteOfHost('example.com')).toBe('example.com');
     expect(siteOfHost('www.example.co.uk')).toBe('example.co.uk');
     expect(siteOfHost('media.example.com.au')).toBe('example.com.au');
     expect(siteOfHost('192.168.1.10')).toBe('192.168.1.10');
     expect(siteOfHost('localhost')).toBe('localhost');
-    expect(siteOfHost('video.site.internal')).toBe('video.site.internal');
+    // Not in the list: the last two labels, as browsers take it.
+    expect(siteOfHost('video.nas.internal')).toBe('nas.internal');
   });
 });
 
