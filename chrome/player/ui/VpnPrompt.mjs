@@ -96,6 +96,12 @@ export class VpnPrompt {
     return this.throughVpn;
   }
 
+  /** A load error is shown, and nothing says yet that it is a failed request's. */
+  loadFailed() {
+    this.refused = false;
+    this.checkFailure();
+  }
+
   /** The load error shown is a failed request's: where the permission is offered, the error names it. */
   explainFailure() {
     this.refused = true;

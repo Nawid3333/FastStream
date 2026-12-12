@@ -97,11 +97,11 @@ export class VpnProxyMirror {
     /** @type {?ReturnType<typeof setTimeout>} */
     this.saveTimer = null;
     /**
-     * Until restore() is done, what was seen meanwhile and is newer: tabs with a new page (or closed), and tabs whose
-     * top page's way was seen.
-     * @type {?{pages: Set<number>, tops: Set<number>}}
+     * Until restore() is done, what was seen meanwhile and is newer: tabs with a new page (or closed), tabs whose
+     * top page's way was seen, and the ways of tabs' frames.
+     * @type {?{pages: Set<number>, tops: Set<number>, ways: Map<number, Map<number, string>>}}
      */
-    this.newer = store ? {pages: new Set(), tops: new Set()} : null;
+    this.newer = store ? {pages: new Set(), tops: new Set(), ways: new Map()} : null;
     /** @type {Map<string, HostEntry>} */
     this.hosts = new Map();
     /** @type {Map<number, string>} */
@@ -257,12 +257,20 @@ export class VpnProxyMirror {
       this.clearRefused(details.tabId);
       return;
     }
-    const ways = this.sources.get(details.tabId)?.ways;
+    const known = this.sources.get(details.tabId)?.ways;
     const frameId = details.frameId ?? 0;
-    if (!ways?.has(frameId) || details.type === 'sub_frame') return;
+    if ((!known?.has(frameId) && !this.newer) || details.type === 'sub_frame') return;
     // Firefox VPN's never carries a content script's fetch, and a content script's may go direct or through a PAC file's.
-    if (key && details.proxyInfo?.proxyAuthorizationHeader) ways.set(frameId, key);
-    else if (FrameLoadTypes.includes(details.type || '')) ways.set(frameId, '');
+    const carried = key && details.proxyInfo?.proxyAuthorizationHeader;
+    if (!carried && !FrameLoadTypes.includes(details.type || '')) return;
+    const way = carried ? key : '';
+    if (known?.has(frameId)) {
+      known.set(frameId, way);
+    } else if (this.newer) {
+      // Perhaps a stream's frame, which only the store knows yet.
+      const {ways} = this.newer;
+      ways.set(details.tabId, (ways.get(details.tabId) || new Map()).set(frameId, way));
+    }
   }
 
   /**
@@ -546,7 +554,11 @@ export class VpnProxyMirror {
       const text = JSON.stringify(state);
       if (text === this.saved) return;
       this.saved = text;
-      this.store?.save(state).catch((e) => console.warn('Could not keep what Firefox VPN carries', e));
+      this.store?.save(state).catch((e) => {
+        // Written with the next request, unless something newer was.
+        if (this.saved === text) this.saved = '';
+        console.warn('Could not keep what Firefox VPN carries', e);
+      });
     }, SaveDelayMs);
   }
 
@@ -581,7 +593,12 @@ export class VpnProxyMirror {
       }
       for (const {tabId, ways, hosts, newest} of state?.sources || []) {
         if (!newer.pages.has(tabId) && !this.sources.has(tabId)) {
-          this.sources.set(tabId, {ways: new Map(ways), hosts: new Map(hosts), newest});
+          const seen = newer.ways.get(tabId);
+          this.sources.set(tabId, {
+            ways: new Map(ways.map((/** @type {[number, string]} */ [frameId, way]) => [frameId, seen?.get(frameId) ?? way])),
+            hosts: new Map(hosts),
+            newest,
+          });
         }
       }
     } catch (e) {

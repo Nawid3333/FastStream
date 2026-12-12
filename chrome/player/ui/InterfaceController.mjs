@@ -306,7 +306,7 @@ export class InterfaceController {
    */
   failedToLoad(reason, onClick = null) {
     this.failed = true;
-    this.client.vpnPrompt?.checkFailure();
+    this.client.vpnPrompt?.loadFailed();
     // The picture does not play either.
     this.setStatusMessage(StatusTypes.AUDIO_UNPLAYABLE, null, 'warning');
     this.setStatusMessage('error', reason, 'error', 0, onClick);

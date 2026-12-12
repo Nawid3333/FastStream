@@ -709,6 +709,34 @@ describe('VpnProxyMirror, the background unloaded since', () => {
     expect(mirror.status(CDN, false, 3).proxied).toBe(false);
   });
 
+  it('takes what a stream\'s frame loaded before the old ways were read over its old way', async () => {
+    const {store, start} = await watched();
+    // The VPN off for the frame's site meanwhile.
+    const {mirror} = start();
+    mirror.noteRequest(pageRequest('https://player.example/a.js', null, {...FRAME, type: 'script'}));
+    // A frame no stream came from says nothing.
+    mirror.noteRequest(pageRequest('https://ads.example/a.js', vpn(), {frameId: 9, type: 'script'}));
+    await mirror.restore();
+    expect(mirror.status(CDN, false, 3).proxied).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store.state.sources).toEqual([{tabId: 3, ways: [[7, '']], hosts: [[new URL(CDN).hostname, 7]], newest: 7}]);
+  });
+
+  it('writes again what a failed write lost', async () => {
+    const {store, start} = session();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const {mirror} = start();
+    await mirror.restore();
+    store.save.mockRejectedValueOnce(new Error('no storage'));
+    mirror.noteSource(pageRequest(CDN, vpn(), FRAME));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store.state).toBeUndefined();
+    mirror.noteSource(pageRequest(CDN, vpn(), FRAME));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store.state.sources).toHaveLength(1);
+    warn.mockRestore();
+  });
+
   it('writes only what changed, and does without a store that fails', async () => {
     const {store, start} = await watched();
     expect(store.save).toHaveBeenCalledTimes(1);

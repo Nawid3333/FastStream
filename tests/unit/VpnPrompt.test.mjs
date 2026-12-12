@@ -140,6 +140,17 @@ describe('VpnPrompt', () => {
       }
     });
 
+    it('gives way to a later failure of another kind, such as DRM', async () => {
+      const {prompt, setStatusMessage} = failing();
+      prompt.loadFailed();
+      prompt.explainFailure();
+      prompt.loadFailed();
+      answers[1]({...THROUGH_VPN, vpn: true});
+      await settle();
+      expect(shown()).toBe(true);
+      expect(setStatusMessage).not.toHaveBeenCalled();
+    });
+
     it('is the next source\'s own', async () => {
       const {prompt, setStatusMessage} = failing();
       prompt.explainFailure();
