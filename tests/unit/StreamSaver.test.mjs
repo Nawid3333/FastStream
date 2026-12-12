@@ -129,9 +129,10 @@ it.each([
   state.opfs = false;
   const writer = streamSaver.createWriteStream('video.webm').getWriter();
   const chunk = {byteLength: 1024 * 1024 * 1024};
+  await writer.write(chunk);
   const store = state.stores[0];
   store.ramBytes = vi.fn(() => Math.min(ram, store.blobs.size * chunk.byteLength));
-  for (let i = 0; i < 4; i++) await writer.write(chunk);
+  for (let i = 1; i < 4; i++) await writer.write(chunk);
   // Not asked before the save could be over: that adds up every chunk.
   expect(store.ramBytes).not.toHaveBeenCalled();
   if (verb === 'takes') {
