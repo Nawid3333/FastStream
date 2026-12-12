@@ -837,6 +837,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sender.tab && sender.tab.title, {
           startTime: msg.startTime,
           subtitles: msg.subtitles,
+          // Known here whatever becomes of the tab.
+          private: sender.tab?.incognito,
           // Given either way, so openInMpv sends the one the player plays.
           qualities: Array.isArray(msg.qualities) ? msg.qualities : null,
           whileAsked: pausePlayerWhileAsked(sender),

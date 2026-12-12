@@ -1412,8 +1412,8 @@ export async function openInMpv(tabId, url, ...rest) {
   const menu = tabId !== undefined && tabId >= 0 && !(rest[5] && 'qualities' in rest[5]) ?
     menuChoiceFor(Tabs.getTab(tabId), url, desiredHeight(Options.defaultQuality)) : null;
   if (menu && typeof rest[5]?.onPageSwitch === 'function') onPageMenuFile(menu, rest[5].onPageSwitch);
-  let incognito;
-  if (tabId !== undefined && tabId >= 0) {
+  let incognito = rest[5]?.private;
+  if (incognito === undefined && tabId !== undefined && tabId >= 0) {
     try {
       incognito = !!(await chrome.tabs.get(tabId))?.incognito;
     } catch (e) {
@@ -1524,8 +1524,8 @@ export async function openInMpv(tabId, url, ...rest) {
       rest[5] = {...(rest[5] || {}), subtitles};
     }
   }
-  if (incognito) {
-    // A private window's: mpv keeps no resume position (fs-private).
+  if (incognito !== false) {
+    // A private window's, or perhaps one: mpv keeps no resume position (fs-private).
     rest[5] = {...(rest[5] || {}), private: true};
   }
   const wanted = rest[5]?.wanted;
