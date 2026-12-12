@@ -57,6 +57,24 @@ describe('findFreshLink', () => {
     expect(findFreshLink('<html></html>', OLD)).toBeNull();
     expect(findFreshLink(page(NEW), 'not a url')).toBeNull();
   });
+
+  it('counts repeated matching pairs, ignores the timestamp, and treats escaped copies as one link', () => {
+    const base = 'https://cdn.test/video.m3u8';
+    const old = base + '?id=x+y&id=alt&faststream-timestamp=2';
+    const fresh = base + '?id=x%20y&id=x+y';
+    const other = base + '?id=alt&faststream-timestamp=2';
+    expect(findFreshLink([other, fresh, fresh.replaceAll('&', '&amp;'), fresh].join(' '), old)).toBe(fresh);
+  });
+
+  it('finds the link among thousands with hundreds of parameters, and after a long run of dots, at once', () => {
+    const many = Array.from({length: 400}, (_, i) => `&p=${i}`).join('');
+    const links = Array.from({length: 2000}, (_, i) => `${NEW}&n=${i}${many}`);
+    const started = performance.now();
+    expect(findFreshLink([...links, `${NEW}&n=best${many}&kept=1`].join(' '), OLD + many + '&kept=1')).toBe(`${NEW}&n=best${many}&kept=1`);
+    expect(findFreshLink(`https://h.test/${'.'.repeat(200000)}x ${NEW}`, OLD)).toBe(NEW);
+    // Seconds with a list read per parameter, or minutes with a regex for the dots.
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
 });
 
 describe('fetchFreshLink', () => {
