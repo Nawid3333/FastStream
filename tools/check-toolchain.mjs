@@ -73,12 +73,28 @@ export function projectNodeMajor(texts) {
  * @return {string|null}
  */
 export function newestOfMajor(doc, major, now, minAgeDays = MIN_AGE_DAYS) {
+  return newestInMajorRange(doc, major, major, now, minAgeDays);
+}
+
+/**
+ * The newest eligible release between the given majors, inclusive.
+ * @param {{versions: Object<string, {deprecated?: string}>, time: Object<string, string>}} doc
+ * @param {number} minMajor
+ * @param {number} maxMajor
+ * @param {number} now
+ * @param {number} [minAgeDays]
+ * @return {string|null}
+ */
+export function newestInMajorRange(doc, minMajor, maxMajor, now, minAgeDays = MIN_AGE_DAYS) {
+  if (!(minMajor <= maxMajor)) return null;
   const cutoff = now - minAgeDays * 24 * 60 * 60 * 1000;
-  const eligible = Object.keys(doc.versions).filter((version) =>
-    /^\d+\.\d+\.\d+$/.test(version) &&
-    parseInt(version, 10) === major &&
-    !doc.versions[version].deprecated &&
-    Date.parse(doc.time[version]) <= cutoff);
+  // Only inspect published versions; how far apart the majors are does not affect the scan.
+  const eligible = Object.keys(doc.versions).filter((version) => {
+    if (!/^\d+\.\d+\.\d+$/.test(version)) return false;
+    const major = parseInt(version, 10);
+    return major >= minMajor && major <= maxMajor &&
+      !doc.versions[version].deprecated && Date.parse(doc.time[version]) <= cutoff;
+  });
   return eligible.sort(compareVersions).pop() || null;
 }
 
