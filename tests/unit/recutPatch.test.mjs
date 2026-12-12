@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {parseExpressionAt} from 'acorn';
 import {describe, expect, it} from 'vitest';
 import {
   applyHunks,
@@ -298,22 +297,9 @@ describe('renameHashedChunks', () => {
     }
   });
 
-  it('round trips a recorded rename as data in either quote style', () => {
-    const from = 'styp-9TIZZDLN.mjs';
-    const to = `styp-single'double"back\\slash.mjs`;
-    const dir = dist({});
-    try {
-      const known = [{from: `dist/${from}`, to: `dist/${to}`}];
-      const {text, renamed} = renameHashedChunks(`['${from}', "${from}"]`, dir, known);
-      expect(parseExpressionAt(text, 0, {ecmaVersion: 'latest'})).toMatchObject({
-        type: 'ArrayExpression',
-        end: text.length,
-        elements: [{type: 'Literal', value: to}, {type: 'Literal', value: to}],
-      });
-      expect(renamed).toEqual(known);
-    } finally {
-      fs.rmSync(dir, {recursive: true, force: true});
-    }
+  it.each([`styp-a'+evil()+'b.mjs`, 'styp-a"b.mjs', 'styp-a\\b.mjs', 'styp-a\nb.mjs'])('refuses to write a recorded rename to %j into the script', (name) => {
+    const known = [{from: 'dist/styp-9TIZZDLN.mjs', to: `dist/${name}`}];
+    expect(() => renameHashedChunks(chunkLine, os.tmpdir(), known)).toThrow(/unsafe chunk name/);
   });
 
   it('keeps a name that is already the current one in the release', () => {
