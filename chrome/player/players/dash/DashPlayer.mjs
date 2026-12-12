@@ -507,7 +507,8 @@ export default class DashPlayer extends EventEmitter {
   canSave() {
     let frags = this.client.fragments;
     const soundMissing = this.getCurrentAudioLevelID() !== null && !this.client.audioFragments?.length;
-    if (!frags?.length || soundMissing || this.dash.getStreamController().getStreams().length > 1) {
+    const unlisted = this.listedSegments >= MAX_LISTED_SEGMENTS;
+    if (!frags?.length || soundMissing || unlisted || this.dash.getStreamController().getStreams().length > 1) {
       return {
         canSave: false,
         isComplete: false,

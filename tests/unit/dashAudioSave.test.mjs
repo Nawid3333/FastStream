@@ -242,6 +242,14 @@ describe('DASH: the segments of every representation listed into the store', () 
     expect(store['audio-en']).toHaveLength(0);
     expect(player.canSave()).toEqual({canSave: false, isComplete: false});
   });
+
+  it('saves no video whose list ended at the limit: the file would end there too', () => {
+    const {player} = listed();
+    player.extractAllFragments();
+    expect(player.canSave().canSave).toBe(true);
+    player.listedSegments = 500000;
+    expect(player.canSave().canSave).toBe(false);
+  });
 });
 
 describe('DASH: another language\'s adaptation set, never played', () => {

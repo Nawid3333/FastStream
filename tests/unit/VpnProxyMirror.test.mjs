@@ -296,6 +296,14 @@ describe('VpnProxyMirror', () => {
     expect(mirror.throughBrowserVpn('https://private.example/a.m3u8')).toBe(true);
   });
 
+  it('goes by the tab\'s own frame for a host another tab reached through Firefox VPN', () => {
+    const {mirror} = setup();
+    mirror.noteSource(pageRequest(CDN, vpn()));
+    mirror.noteSource(pageRequest(CDN, null, {tabId: 4}));
+    expect(mirror.throughBrowserVpn(CDN, false, 4)).toBe(false);
+    expect(mirror.throughBrowserVpn(CDN, false, 3)).toBe(true);
+  });
+
   it('marks the tab only from its top frame\'s requests', () => {
     const {mirror} = setup();
     mirror.noteRequest(pageRequest('https://embed.example/player', vpn(), {type: 'sub_frame', frameId: 5}));

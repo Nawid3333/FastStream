@@ -515,7 +515,7 @@ export class VpnProxyMirror {
     const source = tabId === undefined ? undefined : this.sources.get(tabId);
     const frameId = source?.hosts.get(host);
     const sourceKey = frameId === undefined ? undefined : source?.ways.get(frameId);
-    if (sourceKey && isFirefoxVpn(this.proxies.get(sourceKey))) return true;
+    if (sourceKey !== undefined) return isFirefoxVpn(this.proxies.get(sourceKey));
     return (incognito === undefined ? [false, true] : [incognito]).some((incognito) => {
       const entry = this.hosts.get(VpnProxyMirror.hostKey(incognito, host));
       return isFirefoxVpn(entry ? this.proxies.get(entry.key) : null);
