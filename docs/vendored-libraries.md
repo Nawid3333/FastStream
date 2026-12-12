@@ -448,7 +448,7 @@ what can actually change behaviour.
 | coloris (CSS) | 0.25.0 | none - `dist/coloris.css` as published; only `normaliseText` | **generated since 2026-10-03** (was upstream's re-minified 0.21.x copy) |
 | jswebm | 0.1.2 | - | **removed 2026-09-30** with the re-encoder: Mediabunny reads WebM |
 | vtt.js | dash.js contrib | **proven** - AST-identical to dash.js's bundle plus its listed changes (`tools/verify-vtt.mjs`) | **verified** |
-| mp4box | 2.6.0 | patch: `samples_stored` and `getSampleList`, both FastStream's additions, and an incomplete padding box skipped as an mdat is (`docs/notes/player.md`, "An MP4 with a padding box before its media") | **migrated; 2.4.1 since 2026-09-25** |
+| mp4box | 2.6.0 | patch: `samples_stored` and `getSampleList`, both FastStream's additions, and an incomplete padding box skipped as an mdat is (`docs/notes/player.md`, "An MP4 with a padding box before its media"), and at most 5 million samples that a table counts without a size for each (an `stsz` of one size, a `trun` of defaults): 4 bytes could ask for 4 billion objects | **migrated; 2.4.1 since 2026-09-25** |
 | libsamplerate-js | none published | - | **removed 2026-09-30** with the re-encoder |
 | knob | `jherrm/knobs@b8a39650` | was verified by `pnpm run verify:knob` | **removed 2026-10-10** with the audio settings window |
 

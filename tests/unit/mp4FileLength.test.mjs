@@ -9,6 +9,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 const {default: MP4Player} = await import('../../chrome/player/players/mp4/MP4Player.mjs');
 const {MP4Fragment} = await import('../../chrome/player/players/mp4/MP4Fragment.mjs');
 const {DefaultPlayerEvents} = await import('../../chrome/player/enums/DefaultPlayerEvents.mjs');
+const {BoxParser, DataStream, createFile} = await import('../../chrome/player/modules/mp4box/mp4box.all.mjs');
 
 // More than the ranges of the longest file loaded in ranges (RangeAnswers.MAX_FILE_LENGTH):
 // the store refuses to grow past it, so an unbounded loop fails at once instead of hanging.
@@ -79,6 +80,47 @@ function firstRange() {
   data.fileStart = 0;
   return data;
 }
+
+describe('MP4Player: a file that counts more samples than mp4box makes objects for', () => {
+  it.each(['progressive', 'completed range'])('is played directly, %s input', (path) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const {player, made} = firstRangePlayer();
+    const stream = new DataStream();
+    const {ftyp: FileTypeBox, stsz: SampleSizeBox} = BoxParser.box;
+    const ftyp = new FileTypeBox();
+    ftyp.major_brand = 'isom';
+    ftyp.minor_version = 0;
+    ftyp.compatible_brands = ['isom'];
+    ftyp.write(stream);
+    const sizes = new SampleSizeBox();
+    sizes.sample_size = 32;
+    sizes.sample_sizes = [32, 32];
+    sizes.write(stream);
+    const data = stream.buffer;
+    // Both samples of one size, so the box ends with its size and their count.
+    const table = new DataView(data, data.byteLength - 8);
+    expect([table.getUint32(0), table.getUint32(4)]).toEqual([32, 2]);
+    table.setUint32(4, 0xffffffff);
+    const contentRange = `bytes 0-${data.byteLength - 1}/${data.byteLength}`;
+    const entry = {responseStatus: 206, responseHeaders: {'content-range': contentRange}};
+
+    player.mp4box = createFile(false);
+    const append = vi.spyOn(player.mp4box, 'appendBuffer');
+    player.runLoad();
+    const {onChunk, onSuccess} = made.request.callbacks;
+    if (path === 'progressive') {
+      const answer = {status: 206, contentRange, headers: entry.responseHeaders};
+      onChunk(new Uint8Array(data, 0, 8), 0, answer);
+      expect(player.emit).not.toHaveBeenCalled();
+      onChunk(new Uint8Array(data, 8), 8, answer);
+    }
+    onSuccess(entry, data);
+    expect(append).toHaveBeenCalledTimes(path === 'progressive' ? 2 : 1);
+    expect(player.emit).toHaveBeenCalledExactlyOnceWith(DefaultPlayerEvents.PLAY_DIRECTLY,
+        expect.stringMatching(/Too many samples/));
+    expect(player.running).toBe(false);
+  });
+});
 
 describe('MP4Player, a file longer than it loads in ranges', () => {
   it('hands a Content-Range of 2^53 bytes to Firefox\'s own player, making no ranges', () => {

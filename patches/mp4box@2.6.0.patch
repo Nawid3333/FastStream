@@ -1,8 +1,38 @@
 diff --git a/dist/styp-BbiO7KT1.mjs b/dist/styp-BbiO7KT1.mjs
-index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..d6f1d00d0db4dc9fa3120b453294c835bd99a6a9 100644
+index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..175777b40ac2e9413814581b0e29160840fe9a2f 100644
 --- a/dist/styp-BbiO7KT1.mjs
 +++ b/dist/styp-BbiO7KT1.mjs
-@@ -6903,6 +6903,7 @@ var ISOFile = class ISOFile {
+@@ -2122,6 +2122,13 @@ var FullBox = class extends Box {
+ 		this.flags = 0;
+ 		this.version = 0;
+ 	}
++	// Samples a box counts without bytes for each: a count of 4 bytes could ask for 4 billion objects.
++	claimSamples(stream, count) {
++		const file = stream.isofile;
++		const claimed = (file?.claimedSamples ?? 0) + count;
++		if (claimed > 5e6) throw Object.assign(/* @__PURE__ */ new RangeError("Too many samples without a size of their own"), { code: "ERR_MP4_SAMPLES" });
++		if (file) file.claimedSamples = claimed;
++	}
+ 	/** @bundle box-write.js */
+ 	writeHeader(stream) {
+ 		this.size += 4;
+@@ -5662,6 +5669,7 @@ var stszBox = class extends FullBox {
+ 		if (this.version === 0) {
+ 			this.sample_size = stream.readUint32();
+ 			this.sample_count = stream.readUint32();
++			if (this.sample_size !== 0) this.claimSamples(stream, this.sample_count);
+ 			for (let i = 0; i < this.sample_count; i++) if (this.sample_size === 0) this.sample_sizes.push(stream.readUint32());
+ 			else this.sample_sizes[i] = this.sample_size;
+ 		}
+@@ -5956,6 +5964,7 @@ var trunBox = class extends FullBox {
+ 		this.sample_size = [];
+ 		this.sample_flags = [];
+ 		this.sample_composition_time_offset = [];
++		if (!(this.flags & 3840) || this.size - this.hdr_size <= readBytes) this.claimSamples(stream, this.sample_count);
+ 		if (this.size - this.hdr_size > readBytes) for (let i = 0; i < this.sample_count; i++) {
+ 			if (this.flags & 256) this.sample_duration[i] = stream.readUint32();
+ 			if (this.flags & 512) this.sample_size[i] = stream.readUint32();
+@@ -6903,6 +6912,7 @@ var ISOFile = class ISOFile {
  		let offset_in_chunk;
  		let last_sample_in_chunk;
  		trak.samples = [];
@@ -10,7 +40,7 @@ index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..d6f1d00d0db4dc9fa3120b453294c835
  		trak.samples_duration = 0;
  		trak.samples_size = 0;
  		const stco = trak.mdia.minf.stbl.stco || trak.mdia.minf.stbl.co64;
-@@ -7127,6 +7128,7 @@ var ISOFile = class ISOFile {
+@@ -7127,6 +7137,7 @@ var ISOFile = class ISOFile {
  		if (!sample.data) {
  			sample.data = new Uint8Array(sample.size);
  			sample.alreadyRead = 0;
@@ -18,7 +48,7 @@ index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..d6f1d00d0db4dc9fa3120b453294c835
  			this.samplesDataSize += sample.size;
  			Log.debug("ISOFile", "Allocating sample #" + sampleNum + " on track #" + trak.tkhd.track_id + " of size " + sample.size + " (total: " + this.samplesDataSize + ")");
  		} else if (sample.alreadyRead === sample.size) return sample;
-@@ -7172,6 +7174,100 @@ var ISOFile = class ISOFile {
+@@ -7172,6 +7183,100 @@ var ISOFile = class ISOFile {
  		}
  	}
  	/**
@@ -119,7 +149,7 @@ index 4d475b7970359dfaa796e78ac7eacf35c45cfcb7..d6f1d00d0db4dc9fa3120b453294c835
  	* Release the memory used to store the data of the sample
  	*
  	* @bundle isofile-sample-processing.js
-@@ -7432,6 +7528,13 @@ var ISOFile = class ISOFile {
+@@ -7432,6 +7537,13 @@ var ISOFile = class ISOFile {
  				else this.nextParsePosition = this.stream.findEndContiguousBuf();
  				return false;
  			}
