@@ -26,16 +26,3 @@ export function resumedMessage(seconds, keybinds) {
   const key = keyFor(keybinds, 'GoToStart');
   return key ? Localize.getMessage('player_resumed_key', [time, key]) : Localize.getMessage('player_resumed', [time]);
 }
-
-/**
- * Said when the page's subtitle tracks were loaded and none was turned on ("Automatically enable best found subtitle
- * track" is off by default, or none is in the subtitle language).
- * @param {number} count
- * @param {?Map<string, string>|undefined} keybinds
- * @return {string}
- */
-export function subtitlesMessage(count, keybinds) {
-  const key = keyFor(keybinds, 'ToggleSubtitles');
-  return key ? Localize.getMessage('player_subtitles_available_key', [String(count), key]) :
-    Localize.getMessage('player_subtitles_available', [String(count)]);
-}

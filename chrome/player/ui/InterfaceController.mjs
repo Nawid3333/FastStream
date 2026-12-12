@@ -280,7 +280,6 @@ export class InterfaceController {
     this.setStatusMessage(StatusTypes.AUDIO_UNPLAYABLE, null, 'warning');
     this.bufferKept.hide();
     this.setStatusMessage(StatusTypes.WAIT, null, 'info');
-    this.setStatusMessage(StatusTypes.SUBTITLES_HINT, null, 'info');
     // And its "all buffered" was the next one's: one buffered from the start never said so.
     this.shownDownloadComplete = false;
     // The next video may never have fragments to count, and then nothing else hides it.

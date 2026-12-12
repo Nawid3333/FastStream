@@ -39,6 +39,12 @@ async function openPlayer() {
   expect(error).toBe(null);
 }
 
+// The number on the subtitles button as it is seen, null without one, and the button's tooltip.
+const button = () => browser.execute(() => {
+  const banner = document.querySelector('.mainplayer .subtitles_banner');
+  return {count: banner.getClientRects().length ? banner.textContent : null, title: banner.parentElement.title};
+});
+
 const state = () => browser.execute(() => ({
   tracks: window.fastStream.interfaceController.subtitlesManager.tracks.map((track) => track.label),
   toasts: window.__toasts,
@@ -120,5 +126,17 @@ describe('Adding a subtitle file', function() {
     await pickFile('real.vtt', VTT);
     await addUrl(VTT);
     expect((await state()).tracks).toEqual(['real.vtt']);
+  });
+
+  it('shows how many are listed on the subtitles button, and nothing without one', async function() {
+    expect(await button()).toEqual({count: null, title: 'Open subtitles menu'});
+    await pickFile('real.vtt', VTT);
+    expect(await button()).toEqual({count: '1', title: 'Open subtitles menu (1)'});
+    await addUrl(VTT.replace('Hello', 'Other'));
+    expect(await button()).toEqual({count: '2', title: 'Open subtitles menu (2)'});
+    await browser.execute(() => document.querySelector('.subtitle-remove-tool').click());
+    expect(await button()).toEqual({count: '1', title: 'Open subtitles menu (1)'});
+    await browser.execute(() => window.fastStream.clearSubtitles());
+    expect(await button()).toEqual({count: null, title: 'Open subtitles menu'});
   });
 });

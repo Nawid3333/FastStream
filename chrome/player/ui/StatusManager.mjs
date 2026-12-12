@@ -6,7 +6,6 @@ export const StatusTypes = {
   DOWNLOAD: 'download',
   // Notices about the video: over its download line, under the rest.
   WAIT: 'wait',
-  SUBTITLES_HINT: 'subtitles-hint',
   RESUMED: 'resumed',
   // A buffer an earlier player of the video handed over, taken back (BufferHandOff.takeBackBuffer): one click starts over.
   REQINTERACTION: 'reqinteraction',
@@ -86,7 +85,6 @@ export class StatusManager {
     this.registerStatusLevel(StatusTypes.DOWNLOAD);
     // A level each: on one level, a notice ended another's time. A later level shows over an earlier one.
     this.registerStatusLevel(StatusTypes.WAIT);
-    this.registerStatusLevel(StatusTypes.SUBTITLES_HINT);
     this.registerStatusLevel(StatusTypes.RESUMED);
     this.registerStatusLevel(StatusTypes.REQINTERACTION);
     this.registerStatusLevel(StatusTypes.INFO);
