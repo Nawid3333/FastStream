@@ -39,7 +39,7 @@ they belong in the Phase 7 npm migration rather than being removed:
 
 | File | What it is | npm |
 |---|---|---|
-| `remux/mediabunny.mjs` | **Mediabunny 1.60.0**, MPL-2.0 (file-level: shipped unmodified, its licence header kept) | `mediabunny@1.60.0` |
+| `remux/mediabunny.mjs` | **Mediabunny 1.66.5**, MPL-2.0 (file-level: shipped unmodified, its licence header kept) | `mediabunny@1.66.5` |
 | `remux/mediabunny-ac3.mjs`, `remux/mediabunny-ac3.worker.js` | **@mediabunny/ac3**, MPL-2.0, shipped unmodified (the module's import of `mediabunny` pointed at the copy beside it); the worker holds FFmpeg's AC-3/E-AC-3 decoder in WebAssembly, LGPL-2.1+, its text in `remux/mediabunny-ac3.ffmpeg-LGPL-2.1.txt` and LICENSE.md | `@mediabunny/ac3@1.66.5` (since 2026-12-04, player.md "Dolby sound converted") |
 
 Until 2026-10-10 the table also had ONNX Runtime Web (`vad/ort.wasm.mjs` and its wasm)
