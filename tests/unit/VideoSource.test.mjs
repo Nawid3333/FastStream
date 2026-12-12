@@ -24,6 +24,9 @@ describe('what a video\'s time is remembered by', () => {
     const first = source(list('a')[0], list('a'));
     expect(source(list('b')[1], list('b')).identifier).toBe(first.identifier);
     expect(first.copy().identifier).toBe(first.identifier);
+    const turned = source(list('c')[0], list('c').reverse());
+    expect(turned.identifier).toBe(first.identifier);
+    expect(turned.qualities.map((quality) => quality.url)).toEqual(list('c').reverse());
   });
 
   it('a list that names another video\'s file beside the page\'s own is not that video', () => {

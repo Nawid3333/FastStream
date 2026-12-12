@@ -411,8 +411,9 @@ describe('a page\'s stream that comes before the page\'s name', () => {
     expect(bg.sent('OPEN_PLAYER')).toEqual([]);
   });
 
-  it('keeps the page\'s subtitle file too', async () => {
+  it('keeps the page\'s subtitle file too, not one the page before got', async () => {
     const started = await woken();
+    await bg.request({tabId: 1, url: 'https://cdn.test/old/en.vtt'}, {timeStamp: started - 10});
     await bg.request({tabId: 1, url: 'https://cdn.test/v/en.vtt'});
     await bg.request({tabId: 1, url: STREAM});
     await bg.frameAdded(1, 0, PAGE, 'page-1', started);

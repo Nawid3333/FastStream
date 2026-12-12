@@ -172,7 +172,8 @@ export class VideoSource {
       return kept;
     });
     const files = this.qualities.map((entry) => entry.url ? URLUtils.mediaIdentifier(entry.url) : null);
-    if (files.every(Boolean)) this.identifier = files.join('\n');
+    // In no order of the page's: it may list them differently at the next visit.
+    if (files.every(Boolean)) this.identifier = files.sort().join('\n');
   }
 
   /**

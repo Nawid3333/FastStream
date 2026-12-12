@@ -1977,8 +1977,9 @@ async function loadCustomPatternsFile(matcher, fileStr) {
  * @param {string} url
  * @param {FrameHolder} frame
  * @param {*} headers
+ * @param {number} [time]
  */
-function handleSubtitles(url, frame, headers) {
+function handleSubtitles(url, frame, headers, time = Date.now()) {
   const subtitles = frame.getSubtitles();
   if (subtitles.find((a) => {
     return a.source === url;
@@ -1991,7 +1992,7 @@ function handleSubtitles(url, frame, headers) {
     source: url,
     headers: headers,
     label: u.split('.')[0],
-    time: Date.now(),
+    time,
   });
 }
 
@@ -3468,7 +3469,7 @@ chrome.webRequest.onHeadersReceived.addListener(
       const found = classifyResponse(details, tab.redirectOrigin(details.requestId), CustomSourcePatternsMatcher);
       if (found.kind === 'subtitles') {
         VpnMirror.noteSource(details, {stream: false});
-        handleSubtitles(details.url, frame, tab.requestHeaders.get(details.requestId));
+        handleSubtitles(details.url, frame, tab.requestHeaders.get(details.requestId), details.timeStamp);
       } else if (found.kind === 'source') {
         VpnMirror.noteSource(details);
         onSourceRecieved(details, frame, found.mode);
