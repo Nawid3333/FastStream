@@ -4427,6 +4427,24 @@
     "zh_CN": "请用工具栏按钮关闭 FastStream，然后在网站自带的播放器中观看。",
     "zh_TW": "請用工具列上的按鈕關閉 FastStream，改用網站本身的播放器觀看。"
   },
+  "player_error_vpn": {
+    "en": "Failed to load video! FastStream needs your permission to play it through Firefox VPN: click here to allow it.",
+    "de": "Laden des Videos fehlgeschlagen! FastStream braucht deine Erlaubnis, um es über Firefox VPN abzuspielen: klicke hier, um sie zu erteilen.",
+    "es": "¡Error al cargar el video! FastStream necesita tu permiso para reproducirlo mediante Firefox VPN: haz clic aquí para permitirlo.",
+    "fr": "Impossible de charger la vidéo ! FastStream a besoin de votre autorisation pour la lire via Firefox VPN : cliquez ici pour l'autoriser.",
+    "id": "Gagal memuat video! FastStream memerlukan izin Anda untuk memutarnya melalui Firefox VPN: klik di sini untuk mengizinkannya.",
+    "it": "Caricamento del video fallito! FastStream ha bisogno del tuo permesso per riprodurlo tramite Firefox VPN: clicca qui per consentirlo.",
+    "ja": "動画の読み込みに失敗しました! Firefox VPN 経由で再生するには、FastStream に許可が必要です：ここをクリックして許可してください。",
+    "ko": "비디오 로드 실패! Firefox VPN으로 재생하려면 FastStream에 권한이 필요합니다: 여기를 클릭하여 허용하세요.",
+    "ms": "Gagal memuatkan video! FastStream memerlukan kebenaran anda untuk memainkannya melalui Firefox VPN: klik di sini untuk membenarkannya.",
+    "nl": "Video laden mislukt! FastStream heeft je toestemming nodig om de video via Firefox VPN af te spelen: klik hier om dit toe te staan.",
+    "pl": "Nie udało się załadować wideo! FastStream potrzebuje Twojej zgody, aby odtworzyć je przez Firefox VPN: kliknij tutaj, aby zezwolić.",
+    "pt_BR": "Falha ao carregar o vídeo! O FastStream precisa da sua permissão para reproduzi-lo via Firefox VPN: clique aqui para permitir.",
+    "ru": "Не удалось загрузить видео! FastStream нужно ваше разрешение, чтобы воспроизвести его через Firefox VPN: нажмите здесь, чтобы разрешить.",
+    "tr": "Video yüklenemedi! FastStream'in videoyu Firefox VPN üzerinden oynatmak için izninize ihtiyacı var: izin vermek için buraya tıklayın.",
+    "zh_CN": "视频加载失败！FastStream 需要获得许可才能通过 Firefox VPN 播放：点击此处以允许。",
+    "zh_TW": "影片載入失敗！FastStream 需要取得許可才能透過 Firefox VPN 播放：點擊此處以允許。"
+  },
   "player_error_turn_off_android": {
     "en": "Turn FastStream off in Firefox's menu, under Extensions, to watch it in the site's own player.",
     "de": "Deaktiviere FastStream im Firefox-Menü unter „Erweiterungen“, um es im Player der Website anzusehen.",
@@ -9028,7 +9046,7 @@
     "ko": "이 페이지는 Firefox VPN을 통해 비디오를 가져오지만, FastStream의 요청은 VPN을 거치지 않아 사이트가 이를 거부할 수 있습니다. 클릭하여 FastStream도 Firefox VPN을 사용하도록 허용하세요: 열리는 FastStream의 권한 페이지에서 한 번만 허용하면 됩니다.",
     "ms": "Halaman ini mendapatkan videonya melalui Firefox VPN, tetapi permintaan FastStream sendiri tidak melaluinya, dan tapak mungkin menolaknya. Klik untuk membenarkan FastStream juga menggunakan Firefox VPN: anda membenarkannya sekali, pada halaman kebenaran FastStream, yang akan dibuka.",
     "nl": "Deze pagina krijgt zijn video via Firefox VPN, maar de verzoeken van FastStream zelf gaan er niet doorheen, en de site kan ze weigeren. Klik om FastStream ook Firefox VPN te laten gebruiken: je staat dit één keer toe, op de machtigingenpagina van FastStream die dan opent.",
-    "pl": "Ta strona otrzymuje swoje wideo przez Firefox VPN, ale żądania FastStream nie przechodzą przez niego, a witryna może je odrzucić. Kliknij, aby FastStream też mógł korzystać z Firefox VPN: zezwalaasz na to jednorazowo, na stronie uprawnień FastStream, która się otworzy.",
+    "pl": "Ta strona otrzymuje swoje wideo przez Firefox VPN, ale żądania FastStream nie przechodzą przez niego, a witryna może je odrzucić. Kliknij, aby FastStream też mógł korzystać z Firefox VPN: zezwalasz na to jednorazowo, na stronie uprawnień FastStream, która się otworzy.",
     "pt_BR": "O vídeo desta página vem pelo Firefox VPN, mas as solicitações do próprio FastStream não passam por ele, e o site pode recusá-las. Clique para permitir que o FastStream também use o Firefox VPN: você o autoriza apenas uma vez, na página de permissões do FastStream, que será aberta.",
     "ru": "Эта страница получает видео через Firefox VPN, но собственные запросы FastStream не проходят через него, и сайт может их отклонить. Нажмите, чтобы разрешить FastStream тоже использовать Firefox VPN: достаточно разрешить один раз на странице разрешений FastStream, которая откроется.",
     "tr": "Bu sayfa, videosunu Firefox VPN üzerinden alıyor ama FastStream'in kendi istekleri bunun üzerinden geçmiyor ve site bunları reddedebilir. FastStream'in de Firefox VPN'i kullanmasına izin vermek için tıklayın; izni bir kez, açılacak olan FastStream izinler sayfasında verirsiniz.",

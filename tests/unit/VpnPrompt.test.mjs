@@ -115,4 +115,105 @@ describe('VpnPrompt', () => {
     await check;
     expect(shown()).toBe(false);
   });
+
+  describe('the load error\'s text', () => {
+    const failing = () => {
+      const setStatusMessage = vi.fn();
+      const prompt = new VpnPrompt(/** @type {*} */ ({interfaceController: {setStatusMessage}}));
+      prompt.setSource({url: 'https://cdn.example/v.m3u8'});
+      return {prompt, setStatusMessage};
+    };
+
+    it('names the missing permission for a failed request, and a click on it opens the permission', async () => {
+      const {prompt, setStatusMessage} = failing();
+      const check = prompt.checkFailure();
+      prompt.explainFailure();
+      expect(setStatusMessage).not.toHaveBeenCalled();
+      answers[1]({...THROUGH_VPN, vpn: true});
+      await check;
+      expect(setStatusMessage).toHaveBeenCalledTimes(1);
+      const [level, text, type, expiry, onClick] = setStatusMessage.mock.calls[0];
+      expect([level, text, type, expiry]).toEqual(['error', 'player_error_vpn', 'error', 0]);
+      onClick();
+      expect(chrome.runtime.sendMessage).toHaveBeenLastCalledWith({type: 'VPN_OPEN_PERMISSION'});
+    });
+
+    it('is explained at once when failed fragments showed the button before', async () => {
+      const {prompt, setStatusMessage} = failing();
+      const check = prompt.checkFailure();
+      answers[1]({...THROUGH_VPN, vpn: true});
+      await check;
+      expect(shown()).toBe(true);
+      expect(setStatusMessage).not.toHaveBeenCalled();
+      prompt.explainFailure();
+      expect(setStatusMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays as it is where the permission changes nothing', async () => {
+      for (const status of [{...THROUGH_VPN, vpn: true, permitted: true}, {...THROUGH_VPN, proxied: false}, {...THROUGH_VPN, vpn: true, stopped: true}, null]) {
+        answers = [];
+        const {prompt, setStatusMessage} = failing();
+        const check = prompt.checkFailure();
+        prompt.explainFailure();
+        answers[1](status);
+        await check;
+        expect(setStatusMessage).not.toHaveBeenCalled();
+      }
+    });
+
+    it('is the next source\'s own', async () => {
+      const {prompt, setStatusMessage} = failing();
+      prompt.explainFailure();
+      prompt.setSource({url: 'https://cdn.example/next.m3u8'});
+      const check = prompt.checkFailure();
+      answers[2]({...THROUGH_VPN, vpn: true});
+      await check;
+      expect(shown()).toBe(true);
+      expect(setStatusMessage).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('whether the downloads go through Firefox VPN', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('is true only with the permission, through Firefox VPN\'s proxy', async () => {
+      const through = {...THROUGH_VPN, vpn: true, permitted: true};
+      for (const [status, expected] of [
+        [through, true],
+        [{...through, permitted: false}, false],
+        // A proxy of the network settings, and one FastStream cannot copy.
+        [{...through, vpn: false}, false],
+        [{...through, copyable: false}, false],
+        [null, false],
+      ]) {
+        answers = [];
+        const prompt = new VpnPrompt(/** @type {*} */ ({}));
+        prompt.setSource({url: 'https://cdn.example/v.m3u8'});
+        expect(prompt.downloadsThroughVpn()).toBe(false);
+        answers[0](status);
+        await settle();
+        expect(prompt.downloadsThroughVpn()).toBe(expected);
+      }
+    });
+
+    it('is asked again every few seconds: the permission may go mid-video', async () => {
+      const prompt = new VpnPrompt(/** @type {*} */ ({}));
+      prompt.setSource({url: 'https://cdn.example/v.m3u8'});
+      answers[0]({...THROUGH_VPN, vpn: true, permitted: true});
+      await settle();
+      for (let i = 0; i < 10; i++) prompt.downloadsThroughVpn();
+      expect(answers).toHaveLength(1);
+      vi.advanceTimersByTime(5000);
+      expect(prompt.downloadsThroughVpn()).toBe(true);
+      expect(answers).toHaveLength(2);
+      answers[1]({...THROUGH_VPN, vpn: true});
+      await settle();
+      expect(prompt.downloadsThroughVpn()).toBe(false);
+    });
+  });
 });

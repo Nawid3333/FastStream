@@ -22,8 +22,8 @@ import path from 'node:path';
 
 import {browser, expect} from '@wdio/globals';
 
-import {inChrome} from '../classic-helpers.mjs';
-import {inExtensionPage} from '../extension-page.mjs';
+import {clickToolbar, inChrome, suspendBackground} from '../classic-helpers.mjs';
+import {setOptions} from '../extension-page.mjs';
 import {selfSignedCert} from '../bench/selfSignedCert.mjs';
 import {loopedPlaylist} from '../loopedPlaylist.mjs';
 import {EXTENSION_ID, XPI} from '../wdio.extension.conf.mjs';
@@ -243,7 +243,7 @@ async function openVideo(cdn, {via = 'vpn', tag = ''} = {}) {
 
 /**
  * The VPN button and the controls it must not cover. The page only: the player failed.
- * @return {Promise<{shown: ?boolean, text: ?string, failed: boolean, button: ?{top: number, bottom: number}, controls: ?{top: number, bottom: number}}>}
+ * @return {Promise<{shown: ?boolean, text: ?string, message: ?string, failed: boolean, button: ?{top: number, bottom: number}, controls: ?{top: number, bottom: number}}>}
  */
 const offerState = () => browser.execute(() => {
   const button = /** @type {?HTMLElement} */ (document.querySelector('.mainplayer .vpn_button'));
@@ -254,11 +254,39 @@ const offerState = () => browser.execute(() => {
   return {
     shown: button ? button.style.display !== 'none' : null,
     text: button ? button.textContent : null,
+    message: window.fastStream?.interfaceController?.statusManager.statusMessages.get('error').message || null,
     failed: !!window.fastStream?.interfaceController?.failed,
     button: box(button),
     controls: box(document.querySelector('.mainplayer .fluid_controls_bottom_container')),
   };
 });
+
+/**
+ * The player failed and offers the permission.
+ * @return {ReturnType<typeof offerState>}
+ */
+async function offered() {
+  await browser.switchFrame(null);
+  const frame = await browser.$('iframe[src*="player/index.html"]');
+  await frame.waitForExist({timeout: 30000, timeoutMsg: 'FastStream never opened its player'});
+  await browser.switchFrame(frame);
+  let state;
+  await browser.waitUntil(async () => (state = await offerState()).shown,
+      {timeout: 40000, timeoutMsg: 'the player never offered to follow the VPN'});
+  expect(state.failed).toBe(true);
+  return state;
+}
+
+/** FastStream's requests went direct, none through the page. */
+function expectOnlyThePageThroughVpn() {
+  const playlists = server.log.filter((e) => e.host === CDN_HOST && e.path === '/v/index.m3u8');
+  expect(playlists.filter((e) => e.via === 'vpn').length).toBe(1);
+  expect(playlists.some((e) => e.via === 'direct')).toBe(true);
+  expect(served(server.log, 'vpn')).toBe(0);
+}
+
+const downloadLine = () => browser.execute(() =>
+  window.fastStream.interfaceController.statusManager.statusMessages.get('download').message || '');
 
 /** The data limit, and the user's "Continue without VPN" in Firefox's dialog. */
 async function pauseVpn() {
@@ -327,14 +355,7 @@ describe('Firefox VPN, its own code with a test sign-in', function() {
     caps.acceptInsecureCerts = true;
     await browser.reloadSession(caps);
     await browser.installAddOn(fs.readFileSync(XPI).toString('base64'), true);
-    await inExtensionPage((site, done) => {
-      chrome.storage.local.set({options: JSON.stringify({autoEnableURLs: [site + '/']})}, () => {
-        chrome.runtime.sendMessage({type: 'LOAD_OPTIONS'}, () => {
-          void chrome.runtime.lastError;
-          setTimeout(() => done(true), 500);
-        });
-      });
-    }, SITE);
+    await setOptions({autoEnableURLs: [SITE + '/']});
     expect(await fakeVpn('start')).toBe('active');
   });
 
@@ -361,22 +382,29 @@ describe('Firefox VPN, its own code with a test sign-in', function() {
       server.ipBound = true;
       server.log.length = 0;
       await browser.url(`${SITE}/watch?cdn=https&t=bound`);
-      await browser.switchFrame(null);
-      const frame = await browser.$('iframe[src*="player/index.html"]');
-      await frame.waitForExist({timeout: 30000, timeoutMsg: 'FastStream never opened its player'});
-      await browser.switchFrame(frame);
-      let state;
-      await browser.waitUntil(async () => (state = await offerState()).shown,
-          {timeout: 40000, timeoutMsg: 'the player never offered to follow the VPN'});
-      expect(state.failed).toBe(true);
+      const state = await offered();
       expect(state.text).toBe('Play through Firefox VPN');
+      expect(state.message).toBe('Failed to load video! FastStream needs your permission to play it through Firefox VPN: click here to allow it.');
       // Above the control bar, not over its play button.
       expect(state.button.bottom).toBeLessThanOrEqual(state.controls.top);
-      // Through the VPN only the site's own request: FastStream's went direct, none through the page.
-      const playlists = server.log.filter((e) => e.host === CDN_HOST && e.path === '/v/index.m3u8');
-      expect(playlists.filter((e) => e.via === 'vpn').length).toBe(1);
-      expect(playlists.some((e) => e.via === 'direct')).toBe(true);
-      expect(served(server.log, 'vpn')).toBe(0);
+      expectOnlyThePageThroughVpn();
+    });
+
+    it('does the same when Firefox unloaded the background before FastStream was switched on', async function() {
+      await setOptions({autoEnableURLs: []});
+      server.ipBound = true;
+      server.log.length = 0;
+      await browser.url(`${SITE}/watch?cdn=https&t=unloaded`);
+      await browser.waitUntil(() => server.log.some((e) => e.host === CDN_HOST && e.path === '/v/index.m3u8'),
+          {timeout: 10000, timeoutMsg: 'the page never asked for its stream'});
+      await browser.pause(1500);
+      await suspendBackground();
+      await browser.pause(1000);
+      await clickToolbar(await browser.getWindowHandle());
+      const state = await offered();
+      expect(state.message).toContain('needs your permission');
+      expectOnlyThePageThroughVpn();
+      await setOptions({autoEnableURLs: [SITE + '/']});
     });
 
     it('plays a stream not bound to its address directly, and offers nothing', async function() {
@@ -385,6 +413,8 @@ describe('Firefox VPN, its own code with a test sign-in', function() {
       expect(served(server.log, 'vpn')).toBe(0);
       await browser.pause(1000);
       expect((await playerState()).button).toBe(false);
+      expect(await downloadLine()).toMatch(/Mbit\/s/);
+      expect(await downloadLine()).not.toContain('Firefox VPN');
     });
   });
 
@@ -396,6 +426,7 @@ describe('Firefox VPN, its own code with a test sign-in', function() {
     it('sends FastStream\'s requests direct once the VPN refuses their tunnel, and plays on', async function() {
       server.ipBound = false;
       await openVideo('https');
+      expect(await downloadLine()).toMatch(/Mbit\/s .+ · Firefox VPN$/);
       await pauseVpn();
       const from = server.log.length;
       await seekAhead();
@@ -412,6 +443,8 @@ describe('Firefox VPN, its own code with a test sign-in', function() {
       await browser.pause(3000);
       expect(refusals()).toBe(refused);
       expect((await playerState()).button).toBe(false);
+      await browser.waitUntil(async () => /Mbit\/s/.test(await downloadLine()) && !(await downloadLine()).includes('Firefox VPN'),
+          {timeout: 10000, timeoutMsg: 'the download line still names the VPN that no longer carries it'});
     });
 
     it('offers to load the page again when its stream needs the VPN\'s address', async function() {

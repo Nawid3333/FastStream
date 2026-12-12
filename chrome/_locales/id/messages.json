@@ -737,6 +737,9 @@
     "player_error_turn_off": {
         "message": "Matikan FastStream dengan tombol bilah alatnya untuk menontonnya di pemutar situs."
     },
+    "player_error_vpn": {
+        "message": "Gagal memuat video! FastStream memerlukan izin Anda untuk memutarnya melalui Firefox VPN: klik di sini untuk mengizinkannya."
+    },
     "player_error_turn_off_android": {
         "message": "Matikan FastStream dari menu Firefox, di bagian Ekstensi, untuk menontonnya di pemutar situs."
     },

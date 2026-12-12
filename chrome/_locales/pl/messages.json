@@ -737,6 +737,9 @@
     "player_error_turn_off": {
         "message": "Wyłącz FastStream przyciskiem na pasku narzędzi, aby obejrzeć je w odtwarzaczu strony."
     },
+    "player_error_vpn": {
+        "message": "Nie udało się załadować wideo! FastStream potrzebuje Twojej zgody, aby odtworzyć je przez Firefox VPN: kliknij tutaj, aby zezwolić."
+    },
     "player_error_turn_off_android": {
         "message": "Wyłącz FastStream w menu Firefoksa, w sekcji Rozszerzenia, aby obejrzeć je w odtwarzaczu strony."
     },
@@ -1503,7 +1506,7 @@
         "message": "Odtwarzaj przez Firefox VPN"
     },
     "player_vpn_allow_tooltip": {
-        "message": "Ta strona otrzymuje swoje wideo przez Firefox VPN, ale żądania FastStream nie przechodzą przez niego, a witryna może je odrzucić. Kliknij, aby FastStream też mógł korzystać z Firefox VPN: zezwalaasz na to jednorazowo, na stronie uprawnień FastStream, która się otworzy."
+        "message": "Ta strona otrzymuje swoje wideo przez Firefox VPN, ale żądania FastStream nie przechodzą przez niego, a witryna może je odrzucić. Kliknij, aby FastStream też mógł korzystać z Firefox VPN: zezwalasz na to jednorazowo, na stronie uprawnień FastStream, która się otworzy."
     },
     "player_vpn_stopped": {
         "message": "Firefox VPN zatrzymany: odśwież stronę"

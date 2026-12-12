@@ -53,9 +53,14 @@ const RedirectRuleRemoved = 'removed';
 
 // `-domain` excludes a whole site, from the redirect of manifest links too.
 export const AutoEnableList = new UrlMatchList({domainEntriesExclude: true});
+const VpnWaysKey = 'vpnWays';
 export const VpnMirror = new VpnProxyMirror({
   origin: chrome.runtime.getURL(''),
   getProxyApi: () => /** @type {any} */ (chrome).proxy || null,
+  store: {
+    load: async () => (await chrome.storage.session.get(VpnWaysKey))[VpnWaysKey],
+    save: (state) => chrome.storage.session.set({[VpnWaysKey]: state}),
+  },
 });
 
 /** @return {Promise<boolean>} */
@@ -71,7 +76,7 @@ async function refreshProxyPermission() {
   VpnMirror.setPermitted(permitted);
   return permitted;
 }
-refreshProxyPermission();
+const VpnKnown = Promise.all([refreshProxyPermission(), VpnMirror.restore()]);
 chrome.permissions.onAdded.addListener(async (added) => {
   if (!added.permissions?.includes(/** @type {any} */ ('proxy'))) return;
   const permitted = await refreshProxyPermission();
@@ -711,8 +716,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return;
   } else if (msg.type === MessageTypes.VPN_STATUS) {
     // Own pages only: the answer adds the URL's host to those that follow the VPN.
-    sendResponse(VpnMirror.status(String(msg.url || ''), !!sender.tab?.incognito, sender.tab?.id));
-    return;
+    VpnKnown.then(() => sendResponse(VpnMirror.status(String(msg.url || ''), !!sender.tab?.incognito, sender.tab?.id)))
+        .catch((e) => console.error(e));
+    return true;
   } else if (msg.type === MessageTypes.VPN_OPEN_PERMISSION) {
     // A player in a page has no permissions API: the permissions page asks, in a tab of its own.
     /** @type {chrome.tabs.CreateProperties} */

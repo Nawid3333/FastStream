@@ -34,3 +34,27 @@ describe('the page a player is told it may load through', () => {
     expect(answer).toMatchObject({tabId: -1, pageFrameId: -1});
   });
 });
+
+describe('the player asking whether Firefox VPN carries its page', () => {
+  it('is told so by a background that was unloaded since the page asked for its stream', async () => {
+    const page = 'https://site.test/watch/1';
+    const url = 'https://cdn.test/hls/master.m3u8';
+    const tabs = [{id: 1, url: page}];
+    bg = await loadBackground({tabs});
+    await bg.navigated(1, page);
+    await bg.request({tabId: 1, frameId: 7, parentFrameId: 0, url, proxyInfo: {
+      type: 'https',
+      host: 'vpn.test',
+      port: 2499,
+      proxyAuthorizationHeader: 'Bearer token',
+      connectionIsolationKey: 'iso',
+    }});
+    await bg.wait(1000);
+    const {session} = bg;
+    expect(JSON.stringify(session)).not.toContain('Bearer');
+    bg.unload();
+
+    bg = await loadBackground({tabs, session});
+    expect(await bg.message({type: 'VPN_STATUS', url}, {tabId: 1, frameId: 8})).toMatchObject({proxied: true, vpn: true, permitted: true});
+  });
+});

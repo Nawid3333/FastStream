@@ -3120,6 +3120,22 @@ describe('FastStreamClient, a video its player cannot read', () => {
     expect(client.interfaceController.failedToLoad).toHaveBeenCalledTimes(1);
   });
 
+  it('lets the Firefox VPN permission explain a failed request, not a video Firefox cannot play', async () => {
+    quiet();
+    for (const [reason, explained] of [
+      [{type: 'networkError', details: 'manifestLoadError', response: {code: 404}}, 1],
+      [{type: 'mediaError', details: 'bufferAppendError'}, 0],
+    ]) {
+      const client = makeClient();
+      const player = await setSource(client, makeSource('https://cdn.example/a.m3u8'));
+      client.vpnPrompt = /** @type {*} */ ({setSource() {}, explainFailure: vi.fn()});
+      player.emit(DefaultPlayerEvents.ERROR, reason);
+      await settle();
+      expect(client.interfaceController.failedToLoad).toHaveBeenCalledTimes(1);
+      expect(client.vpnPrompt.explainFailure).toHaveBeenCalledTimes(explained);
+    }
+  });
+
   it('rebuilds a video that showed a picture first, and plays it in Firefox\'s own player when that is no way out', async () => {
     quiet();
     const client = makeClient();

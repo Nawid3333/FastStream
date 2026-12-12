@@ -5,9 +5,12 @@ import {PageFetch} from '../network/PageFetch.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {WebUtils} from '../utils/WebUtils.mjs';
 import {DOMElements} from './DOMElements.mjs';
+import {StatusTypes} from './StatusManager.mjs';
 
 /** How often a failing video asks how its source came. */
 const FailureCheckMs = 5000;
+/** How often a downloading video asks whether it goes through the VPN: the permission or the VPN may go meanwhile. */
+const WayCheckMs = 5000;
 
 /**
  * Firefox VPN carries a page's requests but not FastStream's (background VpnProxyMirror.mjs). The
@@ -33,6 +36,9 @@ export class VpnPrompt {
     // Counts setSource calls: the same source set again (onAllowed) drops a check still waiting.
     this.generation = 0;
     this.stopped = false;
+    this.refused = false;
+    this.throughVpn = false;
+    this.lastWayCheck = 0;
     this.lastCheck = 0;
     /** @type {?ReturnType<typeof setTimeout>} */
     this.checkTimer = null;
@@ -65,12 +71,41 @@ export class VpnPrompt {
     this.source = source;
     this.generation++;
     this.stopped = false;
+    this.refused = false;
+    this.throughVpn = false;
     this.lastCheck = 0;
     if (this.checkTimer !== null) clearTimeout(this.checkTimer);
     this.checkTimer = null;
     this.label('player_vpn_allow');
     // Asked at once all the same: the answer puts the source's host among those that follow the VPN.
-    this.status(source);
+    this.checkWay();
+  }
+
+  /** @return {Promise<void>} */
+  async checkWay() {
+    const generation = this.generation;
+    this.lastWayCheck = Date.now();
+    const status = await this.status(this.source);
+    if (this.generation === generation) this.throughVpn = !!(status?.vpn && status.copyable && status.permitted);
+  }
+
+  /**
+   * Whether the source's downloads go through Firefox VPN, for the download line.
+   * @return {boolean}
+   */
+  downloadsThroughVpn() {
+    if (Date.now() - this.lastWayCheck >= WayCheckMs) this.checkWay();
+    return this.throughVpn;
+  }
+
+  /** The load error shown is a failed request's: where the permission is offered, the error names it. */
+  explainFailure() {
+    this.refused = true;
+    if (this.isShown() && !this.stopped) this.showPermissionError();
+  }
+
+  showPermissionError() {
+    this.client.interfaceController.setStatusMessage(StatusTypes.ERROR, Localize.getMessage('player_error_vpn'), 'error', 0, () => this.allow());
   }
 
   /**
@@ -101,11 +136,12 @@ export class VpnPrompt {
     } else if (status.proxied && (status.copyable || status.vpn) && !status.permitted) {
       // Firefox VPN's proxy even when it cannot be copied (MASQUE): the permission also opens the page to a refused file.
       this.show();
+      if (this.refused) this.showPermissionError();
     }
   }
 
   /**
-   * @param {Object} source
+   * @param {?Object} source
    * @return {Promise<?{proxied: boolean, vpn: boolean, copyable: boolean, permitted: boolean, stopped: boolean}>}
    */
   async status(source) {

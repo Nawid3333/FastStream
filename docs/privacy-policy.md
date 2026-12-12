@@ -52,6 +52,8 @@ While Firefox runs, the add-on also keeps each tab's address and on/off
 state in `browser.storage.session`, so that its background page, which Firefox
 unloads when idle, finds them again; in MPV mode also the address of the last
 stream the tab sent to mpv, so that a second click does not open it twice.
+For a tab whose requests go through Firefox's VPN it keeps that fact, the
+VPN server's name and the video hosts, never the VPN's access token.
 Firefox holds that in memory only and clears it when it closes; a tab's entry
 goes when the tab closes.
 

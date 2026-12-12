@@ -737,6 +737,9 @@
     "player_error_turn_off": {
         "message": "請用工具列上的按鈕關閉 FastStream，改用網站本身的播放器觀看。"
     },
+    "player_error_vpn": {
+        "message": "影片載入失敗！FastStream 需要取得許可才能透過 Firefox VPN 播放：點擊此處以允許。"
+    },
     "player_error_turn_off_android": {
         "message": "請在 Firefox 選單的「擴充套件」中關閉 FastStream，改用網站本身的播放器觀看。"
     },

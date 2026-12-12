@@ -737,6 +737,9 @@
     "player_error_turn_off": {
         "message": "Turn FastStream off with its toolbar button to watch it in the site's own player."
     },
+    "player_error_vpn": {
+        "message": "Failed to load video! FastStream needs your permission to play it through Firefox VPN: click here to allow it."
+    },
     "player_error_turn_off_android": {
         "message": "Turn FastStream off in Firefox's menu, under Extensions, to watch it in the site's own player."
     },

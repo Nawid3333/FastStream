@@ -737,6 +737,9 @@
     "player_error_turn_off": {
         "message": "Zet FastStream uit met de knop in de werkbalk om de video in de eigen speler van de site te bekijken."
     },
+    "player_error_vpn": {
+        "message": "Video laden mislukt! FastStream heeft je toestemming nodig om de video via Firefox VPN af te spelen: klik hier om dit toe te staan."
+    },
     "player_error_turn_off_android": {
         "message": "Zet FastStream uit via het Firefox-menu, onder Extensies, om de video in de eigen speler van de site te bekijken."
     },
