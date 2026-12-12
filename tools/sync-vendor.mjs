@@ -34,7 +34,7 @@ const VENDOR = [
     patched: true,
   },
   {
-    // hls.js's own worker bundle, for HLSPlayer's workerPath; unpatched: the patch only widens hls.mjs's exports.
+    // hls.js's own worker bundle, for HLSPlayer's workerPath; playlist parsing runs in hls.mjs.
     name: 'hls.js',
     from: 'node_modules/hls.js/dist/hls.worker.js',
     to: 'chrome/player/modules/hls.worker.js',
