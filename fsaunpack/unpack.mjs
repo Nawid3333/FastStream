@@ -1,21 +1,15 @@
 import fs from 'fs';
+import path from 'path';
 
-const inputFile = process.argv[2];
-// output in /output/ by default
-const outputDir = process.argv[3] || 'output';
-
-
-// check if input file exists
-if (!fs.existsSync(inputFile)) {
-  console.error('Input file does not exist');
-  process.exit(1);
+// Run in the archive's folder: node <here>/unpack.mjs recording.fsa. testserver.mjs, run in the same folder, serves it.
+const outputDir = 'output';
+const folder = process.cwd().replace(/[\\/]$/, '') + path.sep;
+const inputFile = path.resolve(process.argv[2] ?? '');
+if (!inputFile.startsWith(folder)) {
+  throw new Error('Name an archive in the folder this runs in');
 }
 
-// check if output directory exists
-if (!fs.existsSync(outputDir)) {
-  // create output directory
-  fs.mkdirSync(outputDir);
-}
+fs.mkdirSync(outputDir, {recursive: true});
 
 console.log(`Unpacking ${inputFile} to ${outputDir}...`);
 

@@ -253,6 +253,13 @@ describe('OPEN_PLAYER', () => {
     expect(iframe.id).toBe('wrap');
   });
 
+  it('puts no player into a sandboxed frame, where it would get no extension APIs', async () => {
+    const {page, wrap} = pageWithVideo();
+    page.window.origin = 'null';
+    expect(await openPlayer(page)).toEqual({answer: 'no_video', iframe: undefined});
+    expect(wrap.style.width).not.toBe('0px');
+  });
+
   it('keeps the player at the measured size when it takes over the element\'s border', async () => {
     const {page} = pageWithVideo();
     const {iframe} = await openPlayer(page);
@@ -1623,10 +1630,13 @@ describe('a page that leaves', () => {
     return page.sent.filter((m) => m.type === 'FRAME_ADDED' || m.type === 'FRAME_REMOVED').slice(1);
   }
 
+  // The message can reach a background that was asleep after what came later.
+  const time = expect.any(Number);
+
   it('says so at beforeunload, under its name', () => {
     const page = loadContentScript();
     page.dispatchWindow('beforeunload');
-    expect(told(page)).toEqual([{type: 'FRAME_REMOVED', document: pageName(page)}]);
+    expect(told(page)).toEqual([{type: 'FRAME_REMOVED', document: pageName(page), time}]);
   });
 
   it('names itself again when it is still there a moment later, and then reports its leaving on pagehide', () => {
@@ -1635,12 +1645,12 @@ describe('a page that leaves', () => {
     page.advance(2000);
     const name = {url: 'https://site.example/page', document: pageName(page)};
     expect(told(page)).toEqual([
-      {type: 'FRAME_REMOVED', document: name.document},
-      {type: 'FRAME_ADDED', ...name},
+      {type: 'FRAME_REMOVED', document: name.document, time},
+      {type: 'FRAME_ADDED', ...name, time},
     ]);
     // It leaves without a beforeunload (the page took its iframe out), or really leaves.
     page.dispatchWindow('pagehide', {persisted: false});
-    expect(told(page).at(-1)).toEqual({type: 'FRAME_REMOVED', document: name.document});
+    expect(told(page).at(-1)).toEqual({type: 'FRAME_REMOVED', document: name.document, time});
   });
 
   it('reports a real leave once, at beforeunload, after it named itself again', () => {

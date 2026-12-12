@@ -53,7 +53,15 @@ const failures = [];
 function unpack(...parts) {
   fs.rmSync(output, {recursive: true, force: true});
   fs.writeFileSync(archivePath, Buffer.concat(parts));
-  return spawnSync(process.execPath, [path.join(dir, 'unpack.mjs'), archivePath, output], {encoding: 'utf8', timeout: 5000});
+  return unpackFile(path.basename(archivePath));
+}
+
+/**
+ * @param {string} file
+ * @return {import('node:child_process').SpawnSyncReturns<string>}
+ */
+function unpackFile(file) {
+  return spawnSync(process.execPath, [path.join(dir, 'unpack.mjs'), file], {cwd: work, encoding: 'utf8', timeout: 5000});
 }
 
 const one = headerBytes({number_of_entries: 1});
@@ -70,6 +78,11 @@ const damaged = [
 for (const [what, error, parts] of damaged) {
   const {status, stderr} = unpack(...parts);
   if (status !== 1 || !error.test(stderr)) failures.push(`an archive with ${what}: exit ${status}, ${stderr}`);
+}
+
+for (const file of [path.join('..', 'recording.fsa'), path.join(dir, 'package.json'), '']) {
+  const {status, stderr} = unpackFile(file);
+  if (status !== 1 || !/Name an archive in the folder/.test(stderr)) failures.push(`an archive elsewhere (${file}): exit ${status}, ${stderr}`);
 }
 
 const unpacked = unpack(headerBytes({version: 1, number_of_entries: entries.length}), ...entries.flatMap(({data, ...entry}) => {

@@ -161,15 +161,42 @@ export class FrameHolder {
     return this.tab.getFrame(this.frameId) === this;
   }
 
-  resetSelfAndChildren() {
+  /**
+   * @param {number} time
+   * @return {{sources: Array<TrackedSource>, subtitles: Array<TrackedSubtitle>}} What was asked for in it after that.
+   */
+  foundAfter(time) {
+    return {
+      sources: this.getSources().filter((source) => source.time > time),
+      subtitles: this.getSubtitles().filter((subtitle) => 'time' in subtitle && subtitle.time > time),
+    };
+  }
+
+  /**
+   * @param {number} time
+   * @return {boolean} Whether something was asked for in it, or in a frame inside it, after that.
+   */
+  usedAfter(time) {
+    const {sources, subtitles} = this.foundAfter(time);
+    return sources.length > 0 || subtitles.length > 0 || [...this.children].some((child) => child.usedAfter(time));
+  }
+
+  /**
+   * @param {number} [since] - When the page now in it started: what was asked for after that is that page's, and stays.
+   * @return {number} The players gone with it.
+   */
+  resetSelfAndChildren(since = Infinity) {
     let count = this.isPlayer ? 1 : 0;
+    const {sources, subtitles} = this.foundAfter(since);
     this.reset();
-    this.children.forEach((child) => {
+    this.trackedSources = sources;
+    this.trackedSubtitles = subtitles;
+    for (const child of [...this.children]) {
+      if (child.usedAfter(since)) continue;
       count += child.resetSelfAndChildren();
-      child.parent = null;
+      this.removeChildFrame(child);
       if (child.isTracked()) this.tab.removeFrame(child.frameId);
-    });
-    this.children.clear();
+    }
     return count;
   }
 }
@@ -499,15 +526,20 @@ export class TabHolder {
   }
 
   /**
-   * Can come after the next page there named itself: a known name that is not the frame's is that late one.
+   * Can come after the next page there named itself: a known name that is not the frame's is that late one. Without a
+   * name (a background just woken), what was found since the page left is the next one's.
    * @param {FrameHolder|undefined} frame
    * @param {*} documentKey
+   * @param {number} [time] - When the page left.
    */
-  forgetRemovedFrame(frame, documentKey) {
+  forgetRemovedFrame(frame, documentKey, time = Infinity) {
     if (!frame) {
       return;
     }
     if (frame.documentKey && typeof documentKey === 'string' && frame.documentKey !== documentKey) {
+      return;
+    }
+    if (!frame.documentKey && frame.usedAfter(time)) {
       return;
     }
     this.markDocumentGone(frame);

@@ -925,20 +925,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     acceptPlayer(tab, frame, sender, sendResponse);
     return true;
   } else if (msg.type === MessageTypes.FRAME_ADDED) {
-    // Sources this frame already has for its new URL (Vimeo, via onHeadersReceived) survive the reset.
-    const preservedSources = frame.getSources().filter((s) => s.url === msg.url);
+    // A stream at the page's own address (Vimeo, via onHeadersReceived), asked for before the page started.
+    const ownSource = frame.getSources().find((s) => s.url === msg.url);
     const documentKey = typeof msg.document === 'string' ? msg.document : null;
 
     // The page the frame showed is gone, whether or not its FRAME_REMOVED came first.
     tab.noteDocumentReplaced(frame, documentKey);
 
-    const playerCount = frame.resetSelfAndChildren();
+    // A background just woken can hear of the page's streams before this, its name.
+    const playerCount = frame.resetSelfAndChildren(msg.time);
     frame.url = msg.url;
     frame.documentKey = documentKey;
 
-    preservedSources.forEach((s) => {
-      frame.getSources().push(s);
-    });
+    if (ownSource && !frame.getSources().includes(ownSource)) {
+      frame.getSources().unshift(ownSource);
+    }
     // A page back from the back-forward cache fetches nothing: what it had detected is kept for it, and nothing opens.
     tab.restoreGoneDocument(frame);
 
@@ -966,7 +967,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     // The players among them whose page stays (read now: forgetting a frame empties it).
     const lonePlayers = going.filter((gone) => gone.isPlayer && gone.parent && !going.includes(gone.parent))
         .map((player) => ({player, page: /** @type {FrameHolder} */ (player.parent)}));
-    tab.forgetRemovedFrame(removed, msg.document);
+    tab.forgetRemovedFrame(removed, msg.document, msg.time);
     // A player gone while its page stays: a play the user starts there opens it again.
     for (const {player, page} of lonePlayers) {
       if (tab.getFrame(player.frameId) !== player && tab.getFrame(page.frameId) === page && !page.hasPlayer()) {
@@ -1976,8 +1977,9 @@ async function loadCustomPatternsFile(matcher, fileStr) {
  * @param {string} url
  * @param {FrameHolder} frame
  * @param {*} headers
+ * @param {number} [time]
  */
-function handleSubtitles(url, frame, headers) {
+function handleSubtitles(url, frame, headers, time = Date.now()) {
   const subtitles = frame.getSubtitles();
   if (subtitles.find((a) => {
     return a.source === url;
@@ -1990,7 +1992,7 @@ function handleSubtitles(url, frame, headers) {
     source: url,
     headers: headers,
     label: u.split('.')[0],
-    time: Date.now(),
+    time,
   });
 }
 
@@ -2824,7 +2826,7 @@ async function sendSourcesToMainFramePlayers(frame) {
 }
 
 /**
- * @param {{url: string, requestId: string|number, customHeaders?: *, time?: number,
+ * @param {{url: string, requestId: string|number, customHeaders?: *, time?: number, timeStamp?: number,
  *   responseHeaders?: Array<{name: string, value?: string}>}} details
  * @param {FrameHolder & FrameExtras} frame
  * @param {string} mode
@@ -2845,7 +2847,7 @@ async function onSourceRecieved(details, frame, mode) {
   // A recovered stream keeps when the page asked for it; a redirected one, its first address.
   // Served as the type it is: mpv opens it by its address (MpvHlsPackage).
   const typed = !!details.responseHeaders && modeFromContentType(details.responseHeaders) === mode;
-  addSource(frame, url, mode, customHeaders, details.time,
+  addSource(frame, url, mode, customHeaders, details.time ?? details.timeStamp,
       details.requestId !== undefined ? frame.tab.redirectOrigin(details.requestId) : null, typed);
 
   await ensureOptions();
@@ -3467,7 +3469,7 @@ chrome.webRequest.onHeadersReceived.addListener(
       const found = classifyResponse(details, tab.redirectOrigin(details.requestId), CustomSourcePatternsMatcher);
       if (found.kind === 'subtitles') {
         VpnMirror.noteSource(details, {stream: false});
-        handleSubtitles(details.url, frame, tab.requestHeaders.get(details.requestId));
+        handleSubtitles(details.url, frame, tab.requestHeaders.get(details.requestId), details.timeStamp);
       } else if (found.kind === 'source') {
         VpnMirror.noteSource(details);
         onSourceRecieved(details, frame, found.mode);

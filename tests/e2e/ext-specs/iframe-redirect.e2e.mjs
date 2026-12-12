@@ -82,7 +82,7 @@ describe('A video that fills an iframe without allowfullscreen', function() {
       }
       res.end(`<!doctype html><title>article</title>
         <h1>An article with a video</h1>
-        <iframe src="${EMBED}/embed" style="width: 800px; height: 450px; border: 0"></iframe>`);
+        <iframe ${req.url === '/sandboxed' ? 'sandbox="allow-scripts"' : ''} src="${EMBED}/embed" style="width: 800px; height: 450px; border: 0"></iframe>`);
     });
     await new Promise((resolve, reject) => {
       siteServer.on('error', reject);
@@ -147,5 +147,24 @@ describe('A video that fills an iframe without allowfullscreen', function() {
       console.log('      player:', JSON.stringify(state));
     }
     expect(state.source.startsWith(globalThis.__EXT_FIXTURE_MP4__)).toBe(true);
+  });
+
+  it('leaves a sandboxed frame its own video: the player would be empty there', async function() {
+    await browser.url(`${SITE}/sandboxed`);
+    const frame = await browser.$('iframe');
+    await browser.switchFrame(frame);
+    await browser.waitUntil(() => browser.execute(() => document.querySelector('video')?.readyState >= 2),
+        {timeout: 15000, timeoutMsg: 'the frame\'s own video never loaded'});
+    // Past the opening delay and the search for a visible video.
+    await browser.pause(3000);
+    await browser.switchFrame(null);
+    await browser.switchFrame(frame);
+    const shown = await browser.execute(() => ({
+      href: location.href,
+      video: !!document.querySelector('video'),
+      player: !!document.querySelector('iframe'),
+    }));
+    await browser.switchFrame(null);
+    expect(shown).toEqual({href: `${EMBED}/embed`, video: true, player: false});
   });
 });

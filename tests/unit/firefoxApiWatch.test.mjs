@@ -286,19 +286,20 @@ describe('reading the sources', () => {
     }
   });
 
-  it('follows links before it takes a path for a temporary one', () => {
+  it('takes no path through a link', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ffw-'));
     const runner = path.join(dir, 'runner');
-    const link = (target, name) => fs.symlinkSync(target, path.join(runner, name), 'junction');
+    const link = (target, name) => fs.symlinkSync(target, path.join(runner, 'memo', name), 'junction');
     try {
       fs.mkdirSync(path.join(runner, 'memo'), {recursive: true});
-      link(path.join(runner, 'memo'), 'inside');
       link(path.parse(root).root, 'outside');
       link(path.join(dir, 'gone'), 'dangling');
       const env = {RUNNER_TEMP: runner};
-      expect(tempPath(path.join(runner, 'inside', 'reviewed'), env)).toBe(path.join(runner, 'inside', 'reviewed'));
-      expect(() => tempPath(path.join(runner, 'outside', 'reviewed'), env)).toThrow(/not in a temporary folder/);
-      expect(() => tempPath(path.join(runner, 'dangling', 'reviewed'), env)).toThrow(/ENOENT/);
+      expect(tempPath(path.join(runner, 'memo', 'reviewed'), env)).toBe(path.join(runner, 'memo', 'reviewed'));
+      for (const name of ['outside', 'dangling']) {
+        expect(() => tempPath(path.join(runner, 'memo', name), env)).toThrow(/is a link/);
+        expect(() => tempPath(path.join(runner, 'memo', name, 'below', 'reviewed'), env)).toThrow(/is a link/);
+      }
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }

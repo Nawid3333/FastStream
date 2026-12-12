@@ -399,9 +399,10 @@ video's `loadedmetadata`, and the CDN's address) and played the CDN's.
   height). The quality menu lists them (`FastStreamClient.getMenuVideoLevels`, ids
   `page-quality:<i>`); the player's own levels stay as they were, for the analyzers, the
   downloads and the embed API. A pick plays the file from the same time, nothing of its start
-  first (`playPageQuality`, the start-time path of #465). The remembered time goes by the list's
-  first file (`VideoSource.setQualities`): it went by the URL played, and the CDN's
-  `remote_control.php` was the same for every film on its node.
+  first (`playPageQuality`, the start-time path of #465). The remembered time goes by all the
+  list's files (`VideoSource.setQualities`): it went by the URL played, and the CDN's
+  `remote_control.php` was the same for every film on its node. Until 2026-12-12 it went by the first file, so a
+  page with a file of its own on the same CDN could name another video first and see where its player jumped to.
 - **MPV mode** (`openInMpv`): the same pick, asked of the page at the hand-off; the list goes in
   the host message as `qualities` (`MpvBackend.relayQualities`). Host 11 ignores the field; mpv
   offering the list is the next step (docs/notes/mpv.md). The player's own mpv button is not
@@ -2102,7 +2103,11 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   page's streams (`recoverSources`), but the mirror had forgotten the VPN: without the permission a
   refused stream was asked through the page, so through the VPN, against the switch, and one the page
   could not load either failed without the button (both reproduced in Firefox 162 with
-  `suspendBackground`; the reporter saw no button, whether for this reason is not known). The tabs'
+  `suspendBackground`; the reporter saw no button, whether for this reason is not known: the
+  reporter's setup, FastStream starting by itself on a series page left out of the VPN whose video
+  another site embeds, showed it in 1.3.82.282 too, on 2026-12-12, in every way tried: a redirected
+  or nested stream, files from the cache after it, a service worker, a reload. The message now
+  stands where the reporter looked, so the help no longer hangs on the button alone). The tabs'
   and frames' ways and their proxies are now kept in `storage.session` (key `vpnWays`, written at most
   every 200 ms and only when changed) and read at the start (`restore`); `VPN_STATUS` waits for that and
   for the permission. The token is not kept: a restored proxy counts as Firefox VPN's but is not copied
@@ -2519,6 +2524,9 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
 - **`content.js` `handlePlayerOpen`** - The video is found by its visibility, which can take a
   second (a background tab's IntersectionObserver); `PlayersEpoch` stops a player going in when
   `removePlayers` ran meanwhile (the page went to another address and was given back).
+- **`content.js` `handlePlayerOpen` in a sandboxed frame** - Without `allow-same-origin` the player
+  page inside has an origin of its own and no `chrome` (measured in Firefox 162): it stayed empty, in
+  place of the site's video. Such a frame keeps its own player (2026-12-12).
 - **`content.js` `RedirectingToPlayer`** - The frame sent to the player is not going away: the
   player loads in it and asks for the sources detected there, so the redirect's
   `beforeunload` sends no `FRAME_REMOVED`. It is a state, not a timer: an unload slower than
@@ -2530,7 +2538,12 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   reload. A page still there `LeaveSettledMs` later names itself again and from then on reports
   its leave on `pagehide` too. The first report stays at `beforeunload`: the next page's own
   load can be its stream, detected before the old page's `pagehide`, and a frame still holding a
-  player dropped it. A page the back-forward cache gives back names itself again (`pageshow`),
+  player dropped it. Both messages carry the time they were sent: a background Firefox had unloaded
+  gets the requests it missed first and the pages' messages after them (measured in Firefox 162 for
+  #1043: a stream 9 ms before its page's name), and the reset at the name threw the new page's stream
+  away, so a server picked after the background slept got no player. What was asked for after the
+  page started stays (`FrameHolder.resetSelfAndChildren`).
+  A page the back-forward cache gives back names itself again (`pageshow`),
   which gets back what the background had detected on it, and drops a page-media hold that may
   have ended while it was cached.
 - **`content.js` `handleCaptionsScrape` / `httpRequest`** - The background opens the player only

@@ -369,6 +369,63 @@ describe('a page whose own player fetches a stream\'s pieces', () => {
   });
 });
 
+// Firefox hands a background it had unloaded the requests it missed first, then the pages' messages: a page's stream
+// comes before the page's name, and before the leave of the page it replaced.
+describe('a page\'s stream that comes before the page\'s name', () => {
+  const EMBED = 'https://embed.test/e/2';
+  const STREAM = 'https://cdn.test/v/master.m3u8';
+
+  /** @return {Promise<number>} When the page in the frame started: a second before its stream was asked for. */
+  async function woken() {
+    bg = await loadBackground({options: {autoEnableURLs: ['https://site.test/']}, tabs: [{id: 1, url: PAGE}]});
+    await bg.navigated(1, PAGE);
+    const started = Date.now();
+    await bg.wait(1000);
+    return started;
+  }
+
+  it('opens the player in the frame that changed its page', async () => {
+    const started = await woken();
+    await bg.request({tabId: 1, frameId: 3, parentFrameId: 0, url: STREAM});
+    await bg.message({type: 'FRAME_REMOVED', document: 'embed-1', time: started - 10}, {tabId: 1, frameId: 3});
+    await bg.frameAdded(1, 3, EMBED, 'embed-2', started);
+    await bg.wait(2000);
+    expect(bg.sent('OPEN_PLAYER').map((m) => m.frameId)).toEqual([3]);
+  });
+
+  it('opens the player in a frame whose whole page was loaded again', async () => {
+    const started = await woken();
+    await bg.request({tabId: 1, frameId: 3, parentFrameId: 0, url: STREAM});
+    await bg.frameAdded(1, 0, PAGE, 'page-1', started);
+    await bg.frameAdded(1, 3, EMBED, 'embed-1', started + 500);
+    await bg.wait(2000);
+    expect(bg.sent('OPEN_PLAYER').map((m) => m.frameId)).toEqual([3]);
+  });
+
+  it('opens none for a stream of the page before', async () => {
+    await woken();
+    await bg.request({tabId: 1, frameId: 3, parentFrameId: 0, url: STREAM});
+    await bg.wait(100);
+    await bg.frameAdded(1, 3, EMBED, 'embed-2');
+    await bg.wait(2000);
+    expect(bg.sent('OPEN_PLAYER')).toEqual([]);
+  });
+
+  it('keeps the page\'s subtitle file too, not one the page before got', async () => {
+    const started = await woken();
+    await bg.request({tabId: 1, url: 'https://cdn.test/old/en.vtt'}, {timeStamp: started - 10});
+    await bg.request({tabId: 1, url: 'https://cdn.test/v/en.vtt'});
+    await bg.request({tabId: 1, url: STREAM});
+    await bg.frameAdded(1, 0, PAGE, 'page-1', started);
+    await bg.message({type: 'PLAYER_LOADED', url: PLAYER_IN_PAGE, parentFrameId: 0}, {tabId: 1, frameId: 5});
+    await bg.message({type: 'REQUEST_SOURCES'}, {tabId: 1, frameId: 5});
+    await bg.wait(3000);
+    const {message} = bg.sent('SOURCES').filter((m) => m.frameId === 5).at(-1);
+    expect(message.sources.map((s) => s.url)).toEqual([STREAM]);
+    expect(message.subtitles.map((s) => s.source)).toEqual(['https://cdn.test/v/en.vtt']);
+  });
+});
+
 describe('request headers', () => {
   it('keeps those of a request the page sent before it named itself', async () => {
     // A preload's response after the page's FRAME_ADDED keeps its headers (Referer) for the player.
