@@ -27,9 +27,8 @@ afterEach(() => {
   bg = null;
 });
 
-/** The page with its stream, and the player in its frame 5. */
-async function watching(setup = {}) {
-  bg = await loadBackground({tabs: [{id: 1, url: PAGE}], ...setup});
+/** Its frames load what the way check asks them to. */
+function pagesAnswer() {
   bg.chrome.tabs.connect = (tabId, {frameId}) => {
     const port = {
       postMessage: () => {
@@ -42,6 +41,12 @@ async function watching(setup = {}) {
     };
     return port;
   };
+}
+
+/** The page with its stream, and the player in its frame 5. */
+async function watching(setup = {}) {
+  bg = await loadBackground({tabs: [{id: 1, url: PAGE}], ...setup});
+  pagesAnswer();
   await bg.navigated(1, PAGE);
   await bg.frameAdded(1, 0, PAGE, 'page-1');
   await bg.request({tabId: 1, url: LINK, proxyInfo: way});
@@ -131,13 +136,14 @@ describe('loading the page again for the player', () => {
     expect(await reload()).toBe(true);
   });
 
-  /** The event page gone, the next thing that happens wakes one that reads its kept state slowly. */
+  /** The event page gone, the next thing that happens wakes one that reads the tabs' kept state slowly. */
   async function wakeSlowly(session) {
     bg.unload();
     bg = await loadBackground({tabs: [{id: 1, url: PAGE}], session, beforeImport: (chrome) => {
       const get = chrome.storage.session.get;
-      chrome.storage.session.get = (...args) => new Promise((resolve) => setTimeout(() => resolve(get(...args)), 50));
+      chrome.storage.session.get = (keys) => new Promise((resolve) => setTimeout(() => resolve(get(keys)), keys === null ? 50 : 0));
     }});
+    pagesAnswer();
   }
 
   it.each([
@@ -152,6 +158,20 @@ describe('loading the page again for the player', () => {
     await bg.message(message, sender);
     await bg.wait(100);
     expect(await reload()).toBe(true);
+  });
+
+  it('tells a player how its stream comes only once it knows the tab\'s players: it may ask for the reload next', async () => {
+    const session = {};
+    await watching({session});
+    await wakeSlowly(session);
+    const {Tabs} = await import('../../chrome/background/background.mjs');
+    let players;
+    const answer = bg.message({type: 'VPN_STATUS', url: LINK}, {...FROM_PLAYER, onAnswer: () => {
+      players = Object.keys(Tabs.getTabOrCreate(1).playerPageFrames);
+    }});
+    await bg.wait(100);
+    await answer;
+    expect(players).toEqual(['5']);
   });
 
   it('leaves the user\'s next page alone: the one that asked went while the event page woke', async () => {

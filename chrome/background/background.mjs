@@ -65,7 +65,9 @@ export const VpnMirror = new VpnProxyMirror({
 });
 const VpnWay = new VpnWayCheck({
   mirror: VpnMirror,
-  ready: () => VpnKnown,
+  // The tab state too: a player asks for its page to be loaded again right after this answer, and nothing that comes
+  // between may change what RELOAD_PAGE goes by.
+  ready: () => Promise.all([VpnKnown, ensureOptions()]),
   connectTab: (tabId, info) => chrome.tabs.connect(tabId, info),
 });
 chrome.webRequest.onBeforeRequest.addListener((details) => VpnWay.seen(details), {urls: WayCheckUrls}, ['blocking']);

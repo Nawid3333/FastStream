@@ -1694,7 +1694,7 @@ export class FastStreamClient extends EventEmitter {
     // What the user wants, not what the element says; a link refused before it showed anything keeps the earlier wish,
     // and the time it was to start at unless the user sought since.
     const unseen = this.playedSource !== source;
-    const time = this.currentTime || (unseen ? this.startTime : 0);
+    const time = this.currentTime || (unseen && this.pastSeeks.length === 0 ? this.startTime : 0);
     const wasPlaying = !!this.state.playing || !this.paused || (unseen && !!renewals.playing);
     renewals.playing = wasPlaying;
     console.warn('Playing on with the page\'s new link at ' + time);

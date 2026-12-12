@@ -38,6 +38,7 @@ function watching() {
     paused: false,
     currentTime: 100,
     startTime: 0,
+    pastSeeks: [],
     duration: 1440,
     state: {playing: true, buffering: false},
     linkRenewals: {asking: false, times: []},
@@ -123,6 +124,10 @@ describe('LinkRecovery after Firefox VPN was switched', () => {
     Object.assign(client, {currentTime: 0, startTime: 600});
     recovery.tick();
     expect(recovery.continuation().resume).toEqual({url: LINK, time: 600, duration: 1440});
+    // The user sought to the start meanwhile.
+    client.pastSeeks = [600];
+    expect(recovery.continuation().resume).toBeUndefined();
+    client.pastSeeks = [];
     // No player, no length: the address alone tells the video then.
     client.duration = 0;
     const {resume} = recovery.continuation();
@@ -160,9 +165,9 @@ describe('LinkRecovery after Firefox VPN was switched', () => {
   it('leaves the page alone when the user paused while it was asked for a new link', async () => {
     const {client, recovery} = watching();
     client.renewSourceLink.mockImplementation(async () => {
+      // Less than a second before the answer: no tick saw it.
       client.paused = true;
       client.state.playing = false;
-      recovery.tick();
       return false;
     });
     recovery.note(MOVED);
@@ -185,6 +190,23 @@ describe('LinkRecovery after Firefox VPN was switched', () => {
       expect(asked()).toMatchObject([{type: 'RELOAD_PAGE', byItself: false}]);
       reloads = false;
     }
+  });
+
+  it('asks for the reload again when it was too soon after the last one, saying it once; not after a save', async () => {
+    const {client, recovery, said} = watching();
+    reloads = false;
+    recovery.note(MOVED);
+    expect(await recovery.afterSwitch(true)).toBe(true);
+    expect(await recovery.afterSwitch(true)).toBe(true);
+    expect(said()).toEqual(inRed('player_error_vpn_reload'));
+    // A save's file is still being written as the save ends: a click decides.
+    client.interfaceController.saveManager.makingDownload = true;
+    expect(await recovery.afterSwitch(true)).toBe(false);
+    client.interfaceController.saveManager.makingDownload = false;
+    reloads = true;
+    expect(await recovery.afterSwitch(true)).toBe(false);
+    expect(asked()).toHaveLength(3);
+    expect(said().at(-1)).toEqual(['player_reloading_page', 'warning']);
   });
 
   it('says it in red when the page does not tell its way, after a few tries', async () => {
@@ -217,8 +239,18 @@ describe('LinkRecovery after Firefox VPN was switched', () => {
     vi.advanceTimersByTime(60000);
     recovery.note(MOVED);
     recovery.failsForSwitch();
-    expect(client.downloadManager.failingHostWorkedSince).toHaveBeenLastCalledWith(performance.now());
+    expect(client.downloadManager.failingHostWorkedSince).toHaveBeenLastCalledWith(performance.now() + 1000);
     expect(recovery.lost()).toBe(true);
+  });
+
+  it('is the cause though a file asked for as it was switched still came the old way', () => {
+    const {client, recovery} = watching();
+    let asked = performance.now() + 500;
+    client.downloadManager.failingHostWorkedSince.mockImplementation((time) => asked > time);
+    recovery.note(MOVED);
+    expect(recovery.failsForSwitch()).toBe(true);
+    asked += 1000;
+    expect(recovery.failsForSwitch()).toBe(false);
   });
 
   it('is not the cause of what fails after files came for two minutes', () => {
@@ -228,7 +260,7 @@ describe('LinkRecovery after Firefox VPN was switched', () => {
     vi.advanceTimersByTime(119000);
     recovery.tick();
     expect(recovery.failsForSwitch()).toBe(true);
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(3000);
     recovery.tick();
     expect(recovery.failsForSwitch()).toBe(false);
     // Still the link made for the other way: no new switch.
@@ -239,7 +271,7 @@ describe('LinkRecovery after Firefox VPN was switched', () => {
   it('starts over with another video', () => {
     const {client, recovery} = watching();
     recovery.note(MOVED);
-    client.source = {url: 'https://cdn.example/next.m3u8', identifier: 'next'};
+    Object.assign(client, {source: {url: 'https://cdn.example/next.m3u8', identifier: 'next'}, player: null, currentTime: 0});
     recovery.setSource(client.source);
     expect(recovery.failsForSwitch()).toBe(false);
     expect(recovery.continuation()).toEqual({autoPlay: false, fullscreenState: 'none'});
@@ -296,7 +328,7 @@ describe('LinkRecovery with no switch known', () => {
 
   it('leaves a video that never played to its own load error', () => {
     const {client, recovery, said} = watching();
-    client.source = {url: 'https://cdn.example/next.m3u8', identifier: 'next'};
+    Object.assign(client, {source: {url: 'https://cdn.example/next.m3u8', identifier: 'next'}, player: null, currentTime: 0});
     recovery.setSource(client.source);
     recovery.lost();
     client.interfaceController.failed = true;

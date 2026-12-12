@@ -774,13 +774,29 @@ describe('VpnProxyMirror, Firefox VPN switched under a video', () => {
     mirror.noteSource(pageRequest(CDN + '&frame=5', vpn(), {frameId: 5}));
     mirror.noteOwnRequest({tabId: 3, parentFrameId: 5}, 'embed.example');
     expect(mirror.proxyFor(ofBackground)).toBeDefined();
-    // Of a frame never seen asking, nothing tells: as the player's.
-    expect(mirror.followPages(pages, CDN, 3, 0).pages).toEqual([PAGE, 'https://third.example/']);
+    // Nor that of a frame never seen asking (its stream told by the page, LOADED_MEDIA), but the player's own.
+    expect(mirror.followPages(pages, CDN, 3, 0).pages).toEqual([PAGE]);
     expect(mirror.proxyFor(ofBackground)).toBeDefined();
-    expect(mirror.followPages(pages, CDN + '&frame=5', 3, 5).pages).toEqual([FRAME, 'https://third.example/']);
+    expect(mirror.followPages(pages, CDN + '&frame=5', 3, 5).pages).toEqual([FRAME]);
+    expect(mirror.followPages(pages, CDN, 3, 6).pages).toContain('https://third.example/');
     // Without the permission nothing goes through the VPN, whatever the pages do.
     mirror.permitted = false;
     expect(mirror.followPages(pages, CDN, 3, 0).pages).toHaveLength(3);
+  });
+
+  it('asks every page while no Firefox VPN was seen', () => {
+    const {mirror} = watching(null);
+    const pages = [{url: PAGE, frameId: 0}, {url: 'https://embed.example/e/1', frameId: 5}];
+    expect(mirror.followPages(pages, CDN, 3, 0).pages).toHaveLength(2);
+  });
+
+  it('notes a new link that comes after its page went for none of the next one\'s', () => {
+    const {mirror} = watching(null);
+    const {noteFresh} = mirror.followPages([{url: PAGE, frameId: 0}], CDN, 3);
+    mirror.noteRequest(pageRequest(PAGE, vpn(), {type: 'main_frame'}));
+    mirror.noteSource(pageRequest(CDN + '&next', vpn()));
+    noteFresh(CDN + '&new=1');
+    expect(mirror.sources.get(3).links.size).toBe(1);
   });
 
   it('asks for it directly without the permission', () => {

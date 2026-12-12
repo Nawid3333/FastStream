@@ -435,7 +435,12 @@ export class VpnProxyMirror {
    * @return {boolean}
    */
   mayMatter() {
-    return this.permitted || Array.from(this.proxies.values()).some(isFirefoxVpn);
+    return this.permitted || this.vpnSeen();
+  }
+
+  /** @return {boolean} */
+  vpnSeen() {
+    return Array.from(this.proxies.values()).some(isFirefoxVpn);
   }
 
   /**
@@ -480,8 +485,8 @@ export class VpnProxyMirror {
 
   /**
    * The pages a refused stream's link is asked for anew from (FreshLink.mjs) are fetched the way its requests go: the
-   * new link is made for the address that asks. Not the page of a frame that goes another way: its site would see the
-   * address the VPN hides from it, for a link made for the wrong one.
+   * new link is made for the address that asks. Not the page of a frame that goes another way, or one not known: its
+   * site would see the address the VPN hides from it, for a link made for the wrong one.
    * @param {Array<{url: string, frameId: number}>} pages - The player's tab's.
    * @param {string} url - The refused link.
    * @param {number} tabId - The player's.
@@ -493,8 +498,10 @@ export class VpnProxyMirror {
     const player = this.notePlayer(url, tabId, pageFrameId);
     if (!player) return {pages: pages.map((page) => page.url), noteFresh: () => {}};
     const way = this.permitted ? this.sources.get(player.home)?.ways.get(player.frameId) ?? '' : '';
-    const ways = this.permitted ? this.sources.get(tabId)?.ways : undefined;
-    const asked = pages.filter(({frameId}) => (ways?.get(frameId) ?? way) === way).map((page) => page.url);
+    const home = this.sources.get(player.home);
+    const ways = this.sources.get(tabId)?.ways;
+    const goesAlong = (/** @type {number} */ frameId) => frameId === pageFrameId || ways?.get(frameId) === way;
+    const asked = pages.filter(({frameId}) => !this.permitted || !this.vpnSeen() || goesAlong(frameId)).map((page) => page.url);
     for (const page of asked) {
       const hostKey = VpnProxyMirror.hostKey(false, hostOf(page));
       // Another tab's entry would carry this page's fetch too, which is of no tab.
@@ -503,7 +510,10 @@ export class VpnProxyMirror {
       else if (entry && isFirefoxVpn(this.proxies.get(entry.key))) this.hosts.delete(hostKey);
     }
     this.updateListener();
-    return {pages: asked, noteFresh: (fresh) => this.noteLink(player.home, fresh, way)};
+    return {pages: asked, noteFresh: (fresh) => {
+      // Not for the tab's next page.
+      if (this.sources.get(player.home) === home) this.noteLink(player.home, fresh, way);
+    }};
   }
 
   /**

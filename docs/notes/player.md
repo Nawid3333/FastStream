@@ -2037,7 +2037,9 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   2. *FastStream's requests follow at once*, the background's own too. A stream tied to no address
      plays on; nothing else happens.
   3. *Refused, the page is asked for a new link* (FreshLink), through the page's new way
-     (`followPages`): no reload, the same second, the downloads kept.
+     (`followPages`): no reload, the same second, the downloads kept. A page in a frame that goes
+     another way than the player's, or an unknown one, is not asked: the background would show its
+     site the address the VPN hides from it.
   4. *Else the page loads again by itself* (`RELOAD_PAGE`; `LinkRecovery.mjs`): many sites make the
      link with a script. The next player goes on at the same time, playing or paused, as after
      "next episode" (`continuationOptions.resume`; the same path, or the same length where the
@@ -2045,7 +2047,10 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   5. *Else a red message* whose click loads the page again: while a save runs, with another
      FastStream player in the tab (it may play, or save its video), within 10 s of the last reload
      by itself, or when the page does not say its way three times in a row. A player in
-     a tab of its own says to open the video from its page again.
+     a tab of its own says to open the video from its page again. Too soon, or with another
+     player there, the page is asked for again every 5 s: what is downloaded plays on without
+     another refusal, and nothing else would ask. Not after a save, whose file is still being
+     written as it ends.
      The message brings the control bar up, which hides while a video plays, for 10 s, and for as
      long as the video stands still. Every error with a click is a red box, its whole text above
      the bar clickable too.
@@ -2055,7 +2060,8 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   player knows that a link is stale because the background keeps the way each link was first asked
   for (`SourceFrames.links`, 32 a page; a hash of the link, since what is kept outlives the
   background and a link may open its video to whoever has it). Without the permission only a link made through the VPN
-  can go stale. A refusal with no switch behind it (another VPN program, a link that ran out)
+  can go stale. A request made within the first second after the switch may still go the old way,
+  and come: it is no sign that the link works (`SwitchSettlesMs`). A refusal with no switch behind it (another VPN program, a link that ran out)
   gives no such sign: once nothing is left to play, the red message says that the site refuses the
   link, and nothing loads by itself. `classic-specs/firefox-vpn-switched.e2e.mjs` runs both
   directions for HLS and MP4 on a page with a strict policy.

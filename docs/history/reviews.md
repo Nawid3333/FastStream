@@ -2240,7 +2240,10 @@ played the same video later (`notePlayer`). Third round: a frame's page was aske
 where the frame goes another, so its site could see the address the VPN hid (`followPages` leaves it out); a player's
 page could be told any address to load as an image (`page-fetch.js` knows the one); a page the user had gone on to was
 loaded again for the last one's player, and a player whose end woke the event page still counted (`FRAME_REMOVED`).
-Rejected:
+Fourth round: the page of a frame whose way is unknown was asked all the same (`followPages`); a new link was noted for
+the tab's next page; between the question for the way and the reload the tab's state could still change (`VPN_STATUS`
+waits for it now); a pause less than a second before the answer was missed (`LinkRecovery.look`); a seek to 0:00 before
+anything showed gave way to the start time. Rejected:
 
 - **A new link's page may be fetched another way than noted**, when two players of one site whose tabs go different
   ways ask at the same moment. A site's pages go one way; only Firefox's "Continue without VPN" differs by tab. The
@@ -2253,6 +2256,11 @@ Rejected:
 - **With the tab state unreadable, another player in the tab is not known.** `storage.session` must fail just as the
   event page starts again, with a second player saving: never seen, and the toolbar's states would be lost with it.
 - **A reload that fails is answered as done.** `tabs.reload` fails only for a tab that is gone, and its player with it.
+
+Found by looping an e2e case that had failed once in five runs: a reload refused for coming within ten seconds of the
+last was not asked for again, as the downloaded parts played on without another refusal; and a part asked for in the
+moment of the switch came the old way and counted as proof that the link works (both in `LinkRecovery.mjs`; 2 failures
+in about 10 pairs of switches before, none in 10 after).
 
 Found on the way: the red message stood in the control bar, which hides while a video plays, so nobody saw it
 (a screenshot; the test had only read its text); a click on the whole text above the bar paused the video under it.

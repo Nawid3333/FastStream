@@ -3038,9 +3038,14 @@ describe('FastStreamClient, a link the server refuses', () => {
     client.player._currentTime = 0;
     const set = vi.spyOn(client, 'setSource').mockResolvedValue(undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    chrome.runtime.sendMessage.mockResolvedValueOnce(NEW);
+    chrome.runtime.sendMessage.mockResolvedValueOnce(NEW).mockResolvedValueOnce(NEW + '1');
     expect(await client.renewSourceLink('HTTP 403')).toBe(true);
     expect(set.mock.calls[0][0].url).toMatch(/=300$/);
+    // Not over the user's seek to the start.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 400000);
+    client.currentTime = 0;
+    expect(await client.renewSourceLink('HTTP 403')).toBe(true);
+    expect(set.mock.calls[1][0].url).not.toContain('timestamp');
   });
 
   it('tells the VPN prompt once the page had no new link, not while one is asked for', async () => {

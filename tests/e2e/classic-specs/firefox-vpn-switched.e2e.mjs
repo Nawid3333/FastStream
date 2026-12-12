@@ -276,8 +276,7 @@ describe('Firefox VPN switched under a playing video', function() {
       await browser.execute(() => {
         window.markedPlayer = true;
       });
-      // Not twice within ten seconds.
-      await browser.pause(10000);
+      // Not twice within ten seconds: in red until then, and by itself after them.
       await fakeVpn('stop');
       await seekAhead(400);
       await playsOnPast(400, {reloaded: true});
