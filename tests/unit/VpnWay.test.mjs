@@ -33,7 +33,7 @@ describe('VpnWayCheck', () => {
     const asked = check.ask(3, 7);
     expect(ports[0]).toMatchObject({tabId: 3, info: {frameId: 7, name: 'faststream-page-fetch'}});
     const [{way}] = ports[0].postMessage.mock.calls[0];
-    expect(way.startsWith(WayCheckUrls[0].replace('*', ''))).toBe(true);
+    expect([`${new URL(way).origin}/*`]).toEqual(WayCheckUrls);
     check.seen({tabId: 3, frameId: 0});
     check.seen({tabId: 3, frameId: 7});
     expect(await asked).toBe(true);
