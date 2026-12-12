@@ -42,12 +42,14 @@ import {apiRequest, noteDownloadsReset, readAccount, sendSignedIn, userAgent} fr
  */
 
 /**
- * A subtitle in the API's answer (GET /subtitles), with what a click keeps on it.
+ * A subtitle in the API's answer (GET /subtitles).
  * @typedef {Object} SubtitleItem
  * @property {SubtitleAttributes} attributes
- * @property {boolean} [downloading] - Its download is running (download()).
- * @property {?string} [cached_download_link] - The link POST /download gave for it.
  */
+
+// Keep download state separate from fields supplied by the search API.
+/** @type {WeakMap<SubtitleItem, {downloading: boolean, link?: string}>} */
+const downloadStates = new WeakMap();
 
 /**
  * The API's answer to GET /subtitles: one page of subtitles.
@@ -612,17 +614,19 @@ export class OpenSubtitlesSearch extends EventEmitter {
   async download(item) {
     const details = item.attributes.feature_details || {};
     let body;
-    if (item.downloading) {
+    const state = downloadStates.get(item) ?? {downloading: false};
+    if (state.downloading) {
       return;
     }
 
-    item.downloading = true;
+    state.downloading = true;
+    downloadStates.set(item, state);
     const generation = this.downloadGeneration;
 
     AlertPolyfill.toast('info', Localize.getMessage('player_subtitles_addtrack_downloading'));
 
     try {
-      let link = item.cached_download_link;
+      let link = state.link;
       if (!link) {
         // A sign-in that ended is renewed ("Stay signed in"), else this subtitle comes without it.
         const {result: answer, account, ended} = await sendSignedIn(await readAccount(), this.version,
@@ -636,7 +640,7 @@ export class OpenSubtitlesSearch extends EventEmitter {
         noteDownloadsReset(data.reset_time_utc).catch(() => {});
 
         if (!data.link && data.remaining !== undefined && data.remaining !== null && Number(data.remaining) <= 0) {
-          item.downloading = false;
+          state.downloading = false;
           const quota = Localize.getMessage('player_opensubtitles_quota', [data.reset_time]);
           await AlertPolyfill.alert(account ? quota : quota + ' ' + Localize.getMessage('player_opensubtitles_quota_signin'), 'warning');
           await OpenSubtitlesSearch.offerResultPage(item);
@@ -647,16 +651,14 @@ export class OpenSubtitlesSearch extends EventEmitter {
           throw new Error('No link');
         }
 
-        // Fetched below with the extension's host permissions: any scheme and host the
-        // answer named was.
-        if (!SubtitleUtils.isOpenSubtitlesDownloadLink(data.link)) {
-          throw new Error('Not an OpenSubtitles download link');
-        }
-
-        item.cached_download_link = data.link;
         link = data.link;
       }
 
+      // This request uses the extension's host permissions, even on a cache hit.
+      if (typeof link !== 'string' || !SubtitleUtils.isOpenSubtitlesDownloadLink(link)) {
+        throw new Error('Not an OpenSubtitles download link');
+      }
+      state.link = link;
       body = (await RequestUtils.request({
         url: link,
         responseType: 'arraybuffer',
@@ -666,7 +668,7 @@ export class OpenSubtitlesSearch extends EventEmitter {
       if (body.status < 200 || body.status >= 300) {
         // OpenSubtitles' download links expire: a dead one was kept and tried again on every
         // click. The next click asks for a new one.
-        item.cached_download_link = null;
+        delete state.link;
         throw new Error('Bad status code');
       }
 
@@ -679,14 +681,14 @@ export class OpenSubtitlesSearch extends EventEmitter {
       console.log(e);
       // Before the check below: with the search closed during the download, the result
       // stayed "downloading" and ignored every click after.
-      item.downloading = false;
+      state.downloading = false;
       if (DOMElements.subuiContainer.style.display === 'none') return;
       await AlertPolyfill.alert(Localize.getMessage('player_opensubtitles_down_alert'), 'error');
       await OpenSubtitlesSearch.offerResultPage(item);
       return;
     }
 
-    item.downloading = false;
+    state.downloading = false;
     // The subtitles were cleared for another video meanwhile: these were for the one
     // before, and were added to the new one, and turned on.
     if (generation !== this.downloadGeneration) {
