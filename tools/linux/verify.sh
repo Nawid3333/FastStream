@@ -30,9 +30,10 @@ mkdir -p "$dst"
 # worktree's .git is a file naming a Windows folder). They come before the .gitignore merge,
 # which names node_modules too (the first match counts). The vendored modules go with the
 # rest, as CI has none until build:keep makes them.
+# + mp4box.all.d.mts: rsync takes .gitignore's "!" line for no exception.
 rsync -a --delete-after --delete-excluded --filter='P .git/' --filter='P node_modules/' \
   --filter='P tests/e2e/fixtures/' --exclude=.git --exclude=node_modules --exclude=tests/e2e/fixtures \
-  --filter=':- .gitignore' "$src/" "$dst/"
+  --filter='+ mp4box.all.d.mts' --filter=':- .gitignore' "$src/" "$dst/"
 cd "$dst"
 mkdir -p tests/e2e/fixtures
 find tests/e2e/fixtures -mindepth 1 -maxdepth 1 ! -name sample.mp4 -exec rm -rf {} +
