@@ -351,6 +351,17 @@ describe('BufferHandOff.adopt', () => {
       expect(urls(manager)).toEqual(['seg-1.ts', 'seg-2.ts']);
     });
 
+    it('gone with the rest once a signed part shows that the buffer is another video\'s', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const manager = new DownloadManager(null);
+      manager.downloaders = [];
+      const {checked} = manager.bufferHandOff.adopt(
+          {...plain, entries: [...plain.entries, part('alt-1.ts?t=AAA&s=100&e=43200', PROOF)]}, NEW);
+      await download(manager, 'https://cdn.test/hls/x/alt-1.ts?' + NEW_SIG, PROOF.replace('z', 'Z'));
+      expect(await checked).toBe(false);
+      expect(urls(manager)).toEqual(['alt-1.ts?' + NEW_SIG]);
+    });
+
     it('kept through a fresh link while signed parts still wait for their check', async () => {
       const manager = new DownloadManager(null);
       manager.downloaders = [];

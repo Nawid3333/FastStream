@@ -15,9 +15,11 @@ const AdoptAtOnce = 8;
 
 /**
  * @typedef {{state: 'pending'|'confirming'|'same'|'other', candidates: Map<string, DownloadEntry>,
- *   settle: (same: boolean) => void, lent: boolean, confirm: (taken: boolean) => void, session: ?string}} AdoptCheck -
- *   candidates: the kept twin of each part downloaded anew meanwhile, by the new part's key. lent: the stash keeps it
- *   until its verdict (confirmLent), so nothing of it is moved or deleted before; session: its files' there.
+ *   plain: DownloadEntry[], settle: (same: boolean) => void, lent: boolean, confirm: (taken: boolean) => void,
+ *   session: ?string}} AdoptCheck - candidates: the kept twin of each part downloaded anew meanwhile, by the new
+ *   part's key. plain: the parts that keep their address, used unchecked, but gone with another video's. lent: the
+ *   stash keeps it until its verdict (confirmLent), so nothing of it is moved or deleted before; session: its files'
+ *   there.
  */
 
 /**
@@ -238,7 +240,7 @@ export class BufferHandOff {
       confirm = resolve;
     }) : Promise.resolve(true);
     const check = this.adoptCheck = verify ?
-      {state: 'pending', candidates: new Map(), settle, lent, confirm, session: handOff.session} : null;
+      {state: 'pending', candidates: new Map(), plain: [], settle, lent, confirm, session: handOff.session} : null;
     if (check && lent) {
       // No part of it asked for, or none readable (its files gone with the stash's time): none of it is used.
       setTimeout(() => {
@@ -392,6 +394,8 @@ export class BufferHandOff {
     const change = this.adoptedLink;
     if (change && (this.adoptCheck?.lent || changesWithLink(entry.url, change))) {
       /** @type {Map<string, DownloadEntry>} */ (this.adopted).set(this.looseIdentifier(entry, true), entry);
+    } else {
+      this.adoptCheck?.plain.push(entry);
     }
   }
 
@@ -443,6 +447,7 @@ export class BufferHandOff {
       check.state = check.lent ? 'confirming' : 'same';
     } else {
       console.warn('A handed-over buffer was another video\'s: it is not used');
+      check.plain.forEach((entry) => this.#forgetAdopted(entry));
       this.#dropAdopted(check);
     }
     check.settle(same);
