@@ -35,8 +35,8 @@ name: Security alerts
 # closes an open rolling pull request with the fate of each of its alerts (the states are
 # recorded by check; publish has no alerts scope to fetch them itself). Closing the pull
 # request by hand without merging declines its alerts (they are raised as issues); a close
-# by this workflow marks the body <!-- security-overrides: closed-by-run --> so the next run
-# does not read it as a decline.
+# by this workflow adds a standalone <!-- security-overrides: closed-by-run --> line so
+# the next run does not read it as a decline.
 #
 # The second job, "watch" (daily and by hand, not on a push), looks after the open update
 # pull requests: it opens "Update pull requests piling up" when a Dependabot entry nears its
@@ -189,14 +189,14 @@ jobs:
           # Dependabot PR that had superseded it later dies.)
           jq -c '[
             .[] | select(.state == "closed" and .merged_at == null and .author == "github-actions[bot]"
-                 and ((.body | contains("<!-- security-overrides: closed-by-run -->")) | not))
+                 and (.body | split("\n") | index("<!-- security-overrides: closed-by-run -->") == null))
             | (.body | scan("<!-- alerts: ([0-9 ]+) -->") | .[0]) as $ns
             | $ns | splits(" +") | select(. != "")
             | {alert: (tonumber),
                reason: "the owner closed the override pull request without merging, so this one is yours to fix by hand"}
           ] | unique_by(.alert)' "$T/override-prs.json" > "$T/declined-owner.json"
           jq -r '.[] | select(.state == "closed" and .merged_at == null and .author == "github-actions[bot]"
-                 and ((.body | contains("<!-- security-overrides: closed-by-run -->")) | not)
+                 and (.body | split("\n") | index("<!-- security-overrides: closed-by-run -->") == null)
                  and ((.body | contains("<!-- alerts: ")) | not)) | .number' "$T/override-prs.json" |
             while read -r n; do
               echo "::warning::#$n was closed without merging, but its text lost its alerts marker: its alerts are not handed back as issues."
@@ -749,7 +749,7 @@ jobs:
             if ! lstate=$(gh pr view "$num" --json state --jq .state); then lstate=GONE; fi
             if [ "$lstate" = OPEN ]; then
               gh pr view "$num" --json body --jq .body > "$T/pr-body.md"
-              if ! grep -q 'security-overrides: closed-by-run' "$T/pr-body.md"; then
+              if ! grep -Fqx '<!-- security-overrides: closed-by-run -->' "$T/pr-body.md"; then
                 printf '\n<!-- security-overrides: closed-by-run -->\n' >> "$T/pr-body.md"
                 gh pr edit "$num" --body-file "$T/pr-body.md" > /dev/null
               fi
@@ -795,7 +795,7 @@ jobs:
             if [ -s "$T/fates.md" ]; then cat "$T/fates.md"; else printf '(its body no longer lists alerts)\n'; fi
           } > "$T/comment.md"
           gh pr view "$num" --json body --jq .body > "$T/pr-body.md"
-          if ! grep -q 'security-overrides: closed-by-run' "$T/pr-body.md"; then
+          if ! grep -Fqx '<!-- security-overrides: closed-by-run -->' "$T/pr-body.md"; then
             printf '\n<!-- security-overrides: closed-by-run -->\n' >> "$T/pr-body.md"
             gh pr edit "$num" --body-file "$T/pr-body.md" > /dev/null
           fi
