@@ -20,12 +20,11 @@
 //   --clean             removes the worktrees and builds made for earlier runs, and stops
 //   --render <report>   prints the report of an earlier run again from its .json in logs/bench
 //                       (its name; the verdicts as they are now)
-// A git ref is built once per commit in a worktree of its own (under the temp folder, or --trees),
+// A git ref is built once per commit in a worktree of its own (under the Git directory, or a private POSIX --trees path),
 // this checkout's node_modules linked in: both need the same pnpm-lock.yaml. Without --b, B is this checkout.
 // The numbers go to logs/bench/ab-<time>.md and .json (method: docs/notes/player.md).
 import {execFileSync, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {parseArgs} from 'node:util';
 
@@ -46,7 +45,7 @@ const {values: args} = parseArgs({options: {
   'hang': {type: 'string', default: '0'},
   'http2': {type: 'boolean', default: false},
   'stall-ms': {type: 'string', default: '60000'},
-  'trees': {type: 'string', default: path.join(os.tmpdir(), 'faststream-bench')},
+  'trees': {type: 'string'},
   'clean': {type: 'boolean', default: false},
   'where': {type: 'boolean', default: false},
   'label-a': {type: 'string'},
@@ -72,6 +71,69 @@ function git(gitArgs, cwd = root) {
   return execFileSync('git', gitArgs, {cwd, encoding: 'utf8'}).trim();
 }
 
+/** @return {string} The canonical Git directory shared by this repository's worktrees. */
+function commonDir() {
+  return fs.realpathSync(git(['rev-parse', '--path-format=absolute', '--git-common-dir']));
+}
+
+/**
+ * @param {boolean} create
+ * @return {string | undefined}
+ */
+function cacheDir(create) {
+  const uid = process.geteuid?.();
+  if (args.trees && uid === undefined) {
+    throw new Error('--trees needs POSIX ownership checks; omit it to use the repository cache');
+  }
+  const requested = args.trees ? path.resolve(args.trees) : path.join(commonDir(), 'faststream-bench');
+  const parent = fs.realpathSync(path.dirname(requested));
+  const dir = path.join(parent, path.basename(requested));
+  if (uid !== undefined) {
+    // A private leaf is insufficient if another user can replace any of its parents.
+    // Sticky directories (such as /tmp) protect entries owned by us or root.
+    const parents = [];
+    for (let at = parent; ; at = path.dirname(at)) {
+      parents.unshift(at);
+      if (at === path.dirname(at)) break;
+    }
+    for (const at of parents) {
+      const st = fs.lstatSync(at);
+      if (!st.isDirectory() || (st.uid !== uid && st.uid !== 0) ||
+          ((st.mode & 0o022) && !(st.mode & 0o1000))) {
+        throw new Error(`Unsafe benchmark cache parent: ${at}`);
+      }
+    }
+  }
+  if (create) {
+    try {
+      fs.mkdirSync(dir, {mode: 0o700});
+    } catch (error) {
+      if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'EEXIST') throw error;
+    }
+  }
+  const st = fs.lstatSync(dir, {throwIfNoEntry: false});
+  if (!st && !create) return;
+  if (!st?.isDirectory() || (uid !== undefined && (st.uid !== uid || (st.mode & 0o077)))) {
+    throw new Error(`Unsafe benchmark cache: ${dir}; choose a new private --trees directory`);
+  }
+  return dir;
+}
+
+/**
+ * @param {string} tree
+ * @return {string | undefined} The registered HEAD of this worktree.
+ */
+function benchWorktreeHead(tree) {
+  if (!fs.lstatSync(tree, {throwIfNoEntry: false})?.isDirectory()) return;
+  for (const entry of git(['worktree', 'list', '--porcelain', '-z']).split('\0\0')) {
+    const [worktree, head] = entry.split('\0');
+    if (worktree.startsWith('worktree ') && path.normalize(worktree.slice(9)) === tree &&
+        head?.startsWith('HEAD ')) {
+      return head.slice(5);
+    }
+  }
+}
+
 /**
  * The build:keep steps run with node: pnpm in a worktree whose node_modules is a link would install into it.
  * @param {string} dir
@@ -88,35 +150,32 @@ function build(dir) {
  * @return {{dir: string, label: string}} Its web build.
  */
 function buildRef(ref) {
-  const sha = git(['rev-parse', '--verify', `${ref}^{commit}`]);
+  const sha = git(['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`]);
   const label = `${ref} (${sha.slice(0, 8)})`;
   const lockHere = fs.readFileSync(path.join(root, 'pnpm-lock.yaml'), 'utf8');
   const lockThere = git(['show', `${sha}:pnpm-lock.yaml`]);
   if (lockHere.replace(/\r\n/g, '\n').trim() !== lockThere.replace(/\r\n/g, '\n').trim()) {
     throw new Error(`${label} has another pnpm-lock.yaml than this checkout: build it in a checkout of its own and pass --a-dir/--b-dir`);
   }
-  const tree = path.join(args.trees, sha);
+  const cache = cacheDir(true);
+  if (!cache) throw new Error('Could not create benchmark cache');
+  const tree = path.join(cache, sha);
   const web = path.join(tree, 'built', 'web');
   const stamp = path.join(tree, '.bench-built');
-  // The stamp names the commit its build was made from.
-  let stamped = '';
-  try {
-    stamped = fs.readFileSync(stamp, 'utf8').trim();
-  } catch {
-    // never built here
-  }
-  if (stamped === sha && fs.existsSync(path.join(web, 'player', 'index.html'))) {
+  if (fs.lstatSync(tree, {throwIfNoEntry: false})) {
+    if (benchWorktreeHead(tree) !== sha ||
+        !fs.lstatSync(stamp, {throwIfNoEntry: false})?.isFile() ||
+        fs.readFileSync(stamp, 'utf8').trim() !== sha ||
+        !fs.existsSync(path.join(web, 'player', 'index.html'))) {
+      throw new Error(`Invalid or incomplete benchmark build: ${tree}; use --clean or a new cache`);
+    }
     console.log(`${label}: using its build from before (${web})`);
     return {dir: web, label};
   }
-  if (!fs.existsSync(tree)) {
-    fs.mkdirSync(args.trees, {recursive: true});
-    git(['worktree', 'add', '--detach', tree, sha]);
-  }
-  const modules = path.join(tree, 'node_modules');
-  if (!fs.existsSync(modules)) {
-    fs.symlinkSync(path.join(root, 'node_modules'), modules, process.platform === 'win32' ? 'junction' : 'dir');
-  }
+  // Never run build scripts from an existing tree, even after an interrupted build.
+  git(['worktree', 'add', '--detach', tree, sha]);
+  fs.symlinkSync(path.join(root, 'node_modules'), path.join(tree, 'node_modules'),
+      process.platform === 'win32' ? 'junction' : 'dir');
   console.log(`${label}: building in ${tree}`);
   build(tree);
   fs.writeFileSync(stamp, sha + '\n');
@@ -140,17 +199,19 @@ function side(side) {
   return {dir: path.join(root, 'built', 'web'), label: `this checkout (${head}${dirty})`};
 }
 
-/** The node_modules link goes first, so removing the tree cannot reach this checkout's node_modules. */
+/** Remove only benchmark worktrees in the validated cache. */
 function clean() {
-  if (!fs.existsSync(args.trees)) return;
-  for (const name of fs.readdirSync(args.trees)) {
-    const tree = path.join(args.trees, name);
-    const modules = path.join(tree, 'node_modules');
-    if (fs.lstatSync(modules, {throwIfNoEntry: false})) fs.unlinkSync(modules);
+  const cache = cacheDir(false);
+  if (!cache) return;
+  for (const name of fs.readdirSync(cache)) {
+    const tree = path.join(cache, name);
+    if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(name) || !benchWorktreeHead(tree)) {
+      throw new Error(`Unexpected benchmark cache entry: ${tree}`);
+    }
     git(['worktree', 'remove', '--force', tree]);
     console.log(`removed ${tree}`);
   }
-  fs.rmdirSync(args.trees);
+  fs.rmdirSync(cache);
 }
 
 if (args.clean) {
