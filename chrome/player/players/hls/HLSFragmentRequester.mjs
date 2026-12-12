@@ -81,10 +81,10 @@ export class HLSFragmentRequester {
   /**
    * The postProcessor that decrypts a taken-over segment; HLSLoader's own download of one needs it too.
    * @param {HlsFragment} frag
-   * @param {Object<string, string>} headers - For the key's download too.
+   * @param {Object<string, string>} [loaderHeaders] - Loader headers before adding any source headers.
    * @return {?((entry: DownloadEntry, response: LoaderResponse) => Promise<LoaderResponse>)}
    */
-  decryptionFor(frag, headers) {
+  decryptionFor(frag, loaderHeaders) {
     const decryptdata = frag?.fs_oldcryptdata;
     if (!decryptdata) {
       return null;
@@ -97,7 +97,11 @@ export class HLSFragmentRequester {
         rangeEnd: 0,
         responseType: 'arraybuffer',
         storeRaw: true,
-        headers,
+        headers: {
+          ...loaderHeaders,
+          // The key can be on a different site from the segment.
+          ...sourceHeadersFor(/** @type {import('../../VideoSource.mjs').VideoSource} */ (this.player.source), decryptdata.uri),
+        },
       }, {
         /** @param {DownloadEntry} entry */
         onSuccess: async (entry) => {
@@ -154,10 +158,10 @@ export class HLSFragmentRequester {
     const source = /** @type {import('../../VideoSource.mjs').VideoSource} */ (this.player.source);
     const headers = {
       ...config.headers,
-      // Login headers only to the source's own site (VideoSource.headersFor), for segment and key.
+      // Login headers only to the source's own site (VideoSource.headersFor).
       ...sourceHeadersFor(source, context.url),
     };
-    const decrypt = this.decryptionFor(frag, {...config.headers, ...sourceHeadersFor(source, frag?.fs_oldcryptdata?.uri ?? '')});
+    const decrypt = this.decryptionFor(frag, config.headers);
 
     return this.player.getClient().downloadManager.getFile({
       ...context,
