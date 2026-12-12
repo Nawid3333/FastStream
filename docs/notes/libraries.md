@@ -89,6 +89,15 @@ press opens (a real WebDriver press, held until the mode shows), and checks the 
   every spec that opens it fails. Not caught: a break only in Firefox's own turning of mouse
   moves into drag events, or only in the dragovers of a long pointer path.
 
+## tldts (the public suffix list)
+
+`siteOfHost` (`VideoSource.mjs`) decides which hosts are one site, and so which requests carry a source's Cookie
+and Authorization. Its rule of thumb (the last two labels, three under `co.uk` and the like) took the tenants of a
+shared host (`a.pages.dev`, `b.pages.dev`, `*.cloudfront.net`) for one site. tldts ships the list with its private
+section: 139 KB (50 KB zipped), 6 ms to load, under a microsecond per host (measured 2026-12-12 in Node 26).
+Firefox has the list itself (`browser.publicSuffix`, since 153), but not for the player: in a page's frame it gets
+only the APIs a content script gets.
+
 ## Tools: reasons behind the code
 
 ### tools/sync-vendor.mjs

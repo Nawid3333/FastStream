@@ -82,8 +82,9 @@ receiving any part of it.
   headers, the page's cookies among them, on its own requests for the video.
   The cookies and any `Authorization` header go only to the site that
   request went to (its domain and subdomains, such as `www.example.com` and
-  `cdn.example.com`); a request to any other site gets the headers without
-  them.
+  `cdn.example.com`), never from https to plain http; a request to any other
+  site gets the headers without them. On a shared hosting domain
+  (`*.github.io`) each account is a site of its own.
 - **The clock of a live DASH stream.** A live DASH stream's manifest may
   name time servers, and the DASH library asks them for the time. Its
   built-in fallback (`time.akamai.com`), which it asked when a manifest named

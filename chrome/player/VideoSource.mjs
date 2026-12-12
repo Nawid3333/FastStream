@@ -1,4 +1,5 @@
 // @ts-check
+import {parse as parseDomain} from './modules/tldts.mjs';
 import {PlayerModes} from './enums/PlayerModes.mjs';
 import {URLUtils} from './utils/URLUtils.mjs';
 
@@ -55,23 +56,16 @@ export function withoutCredentials(headers) {
 }
 
 
-// Public second levels under a country code (co.uk); Firefox's public suffix list is not open to extensions.
-const PublicSecondLevel = /^(ac|co|com|edu|gov|go|ne|net|or|org)$/;
-
 /**
- * The site a host belongs to, without the public suffix list: its last two labels (three under a public
- * second level); an IP address or a one-label host as it is.
+ * The site a host belongs to: its registrable domain by the public suffix list, whose private part tells a shared
+ * host's tenants apart (a.github.io, b.github.io); the host itself where the list knows none (an IP address).
  * @param {string} host
  * @return {string}
  */
 export function siteOfHost(host) {
-  // A trailing dot (the root) names the same host.
-  host = host.replace(/\.$/, '');
-  const labels = host.toLowerCase().split('.');
-  if (labels.length <= 2 || /^\d+$/.test(labels[labels.length - 1]) || host.includes(':')) return host.toLowerCase();
-  const second = labels[labels.length - 2];
-  const count = labels[labels.length - 1].length === 2 && PublicSecondLevel.test(second) ? 3 : 2;
-  return labels.slice(-count).join('.');
+  host = host.toLowerCase().replace(/\.$/, '');
+  const {domain, isIcann, isPrivate} = parseDomain(host, {allowPrivateDomains: true});
+  return domain && (isIcann || isPrivate) ? domain : host;
 }
 
 /**
@@ -152,7 +146,7 @@ export class VideoSource {
 
   /**
    * The headers a request of this source's sends: all of them to the source's own site, without the login
-   * ones to another site, as the browser does with cookies. Referer and Origin go everywhere: CDNs check them.
+   * ones to another site. Referer and Origin go everywhere: CDNs check them.
    * @param {string} url
    * @return {Object<string, string>}
    */
