@@ -737,6 +737,9 @@
     "player_error_turn_off": {
         "message": "Disattiva FastStream con il pulsante nella barra degli strumenti per guardarlo nel lettore del sito web."
     },
+    "player_error_vpn": {
+        "message": "Caricamento del video fallito! FastStream ha bisogno del tuo permesso per riprodurlo tramite Firefox VPN: clicca qui per consentirlo."
+    },
     "player_error_turn_off_android": {
         "message": "Disattiva FastStream dal menu di Firefox, in «Estensioni», per guardarlo nel lettore del sito web."
     },
@@ -1337,9 +1340,6 @@
     "options_mpv_allowlist_hint": {
         "message": "I siti in questo elenco aprono gli stream rilevati in mpv. Un URL per riga; anche le pagine che iniziano con quell'URL corrispondono (https:// e www. possono essere omessi: crunchyroll.com @anime). Usa ~ per le espressioni regolari e ! per escludere. I siti senza etichetta usano Film come predefinito per la scelta degli shader di mpv – aggiungi @anime alla fine della riga per i siti anime. Anche @movie è accettato, se lo vuoi scritto per esteso. Il pulsante mpv del lettore può ignorare questa impostazione per singolo video. Con @native, mpv riproduce i video di un sito senza alcun upscaler."
     },
-    "options_mpv_path": {
-        "message": "Percorso di mpv (opzionale: solo se il programma di supporto mpv non riesce a trovare mpv da solo)"
-    },
     "options_mpv_fullscreen": {
         "message": "Apri mpv a schermo intero"
     },
@@ -1358,11 +1358,8 @@
     "options_mpv_test_ok_at": {
         "message": "mpv trovato: $1"
     },
-    "options_mpv_test_otherpath": {
-        "message": "mpv trovato: $1 (il percorso indicato sopra non è stato trovato, quindi il programma di supporto mpv usa questo)"
-    },
     "options_mpv_test_nompv": {
-        "message": "Il programma di supporto mpv funziona, ma non ha trovato mpv: installa mpv oppure inserisci il suo percorso in \"Percorso di mpv\" qui sopra."
+        "message": "Il programma di supporto mpv funziona, ma non ha trovato mpv: installa mpv oppure configura il programma con il suo percorso (link qui sopra)."
     },
     "options_mpv_test_fail": {
         "message": "Il programma di supporto mpv non ha risposto: è installato? Vedi i link di installazione all'inizio di questa sezione."

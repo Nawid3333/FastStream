@@ -12,9 +12,9 @@ const PNG_PICTURE_CHUNKS = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND']);
 const EXIF_HEADER = 'Exif\0\0';
 // A media segment is a few MB (10 s of 4K, about 20 MB); a gzip or picture that unpacks to more is not one.
 const MAX_UNPACKED = 32 * 1024 * 1024;
-// What one segment may cost in all, whatever it holds: bytes unpacked, gzip streams unpacked (a stream with no
+// What one segment may cost in all, whatever it holds: bytes unpacked, streams tried (a gzip with no
 // length is tried at up to 11), and media with its length before it checked whole (each check reads it all).
-const SEGMENT_BUDGET = {unpacked: 2 * MAX_UNPACKED, gzipTries: 24, framedChecks: 64};
+const SEGMENT_BUDGET = {unpacked: 2 * MAX_UNPACKED, unpackTries: 24, framedChecks: 64};
 // Packets a transport stream's PAT may come after: ffmpeg writes the SDT first.
 const PAT_PACKETS = 8;
 // Lengths tried for a gzip stream followed by filler: its last bytes may equal the filler's.
@@ -37,6 +37,9 @@ const u32 = (bytes, at) => ((bytes[at] << 24) | (bytes[at + 1] << 16) | (bytes[a
 
 /** @typedef {typeof SEGMENT_BUDGET} Budget What a segment may still cost. */
 
+/** @param {Budget} budget */
+const canUnpack = (budget) => budget.unpacked > 0 && budget.unpackTries > 0;
+
 /**
  * Unpacks with the browser's DecompressionStream, which gives nothing when bytes follow the stream's end.
  * @param {Uint8Array} bytes
@@ -45,6 +48,8 @@ const u32 = (bytes, at) => ((bytes[at] << 24) | (bytes[at + 1] << 16) | (bytes[a
  * @return {Promise<Uint8Array|null>} Null when the bytes are not one whole stream, or unpack to too much.
  */
 async function unpack(bytes, format, budget) {
+  if (!canUnpack(budget)) return null;
+  budget.unpackTries--;
   const input = /** @type {Uint8Array<ArrayBuffer>} */ (bytes);
   const reader = new Blob([input]).stream()
       .pipeThrough(new DecompressionStream(format)).getReader();
@@ -132,7 +137,7 @@ function textOf(type, data) {
  *     interlaced.
  */
 async function pngPixels(header, idat, budget) {
-  if (header.length < 13) return null;
+  if (!canUnpack(budget) || header.length < 13) return null;
   const width = u32(header, 0);
   const height = u32(header, 4);
   const depth = header[8];
@@ -227,6 +232,7 @@ async function mediaIn(part, budget) {
  * @return {Promise<Uint8Array|null>}
  */
 async function gzippedMedia(part, budget) {
+  if (!canUnpack(budget)) return null;
   let filler = part.length - 1;
   while (filler > 0 && part[filler - 1] === part[part.length - 1]) filler--;
   for (let at = part.indexOf(0x1F); at >= 0 && at + 18 <= part.length; at = part.indexOf(0x1F, at + 1)) {
@@ -238,7 +244,7 @@ async function gzippedMedia(part, budget) {
       for (let end = filler; end <= Math.min(filler + GZIP_TRAILER, part.length - 1); end++) ends.add(end);
     }
     for (const end of ends) {
-      if (--budget.gzipTries < 0 || budget.unpacked <= 0) return null;
+      if (!canUnpack(budget)) return null;
       const unpacked = await unpack(part.subarray(at, end), 'gzip', budget);
       if (!unpacked) continue;
       const run = mediaRun(unpacked, 0);
@@ -287,6 +293,7 @@ export async function unwrapSegment(bytes) {
   if (run) return bytes.subarray(run.start, run.end);
   const budget = {...SEGMENT_BUDGET};
   for (const chunk of png?.chunks ?? riff) {
+    if (chunk.zlib && !canUnpack(budget)) continue;
     const part = chunk.zlib ? await unpack(chunk.data, 'deflate', budget) : chunk.data;
     const media = part && await mediaIn(part, budget);
     if (media) return media;

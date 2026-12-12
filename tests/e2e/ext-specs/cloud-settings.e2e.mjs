@@ -150,7 +150,7 @@ describe('the options page\'s cloud copy', function() {
     expect(hash).toBe(meta.sha256);
     const settings = JSON.parse(copy);
     expect(settings.seekStepSize).toBe(7);
-    expect(settings).not.toHaveProperty('mpvPath');
+    expect(settings).not.toHaveProperty('cloudAutoUpload');
     expect(settings).toHaveProperty('subtitlesSettings');
     expect(settings).toHaveProperty('toolSettings');
     const osName = {win: 'Windows', mac: 'macOS', linux: 'Linux'}[os] ?? os;

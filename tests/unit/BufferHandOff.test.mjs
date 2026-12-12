@@ -36,17 +36,29 @@ afterEach(() => {
 describe('BufferHandOff', () => {
   it('takes RAM files back through its host, and a request under the new signature finds them under its own key',
       async () => {
-        const store = {ownBlob: vi.fn(async () => true)};
+        const store = {ownBlob: vi.fn(async () => true), deleteBlob: vi.fn()};
         const {host, downloads} = hostOf(store);
         const buffer = new BufferHandOff(host);
-        const {taken, bytes, checked, check} = buffer.adopt({
+        const proof = new Uint8Array(BufferHandOff.ProofBytes).buffer;
+        const {taken, bytes, checked} = buffer.adopt({
           url: OLD,
           session: null,
-          entries: [{url: seg(1), responseType: 'arraybuffer', dataSize: 3, blob: new Blob(['one'])}],
+          entries: [
+            {url: seg(0), responseType: 'arraybuffer', dataSize: proof.byteLength, blob: new Blob([proof])},
+            {url: seg(1), responseType: 'arraybuffer', dataSize: 3, blob: new Blob(['one'])},
+          ],
         }, NEW);
-        expect([taken, bytes, check]).toEqual([1, 3, null]);
+        expect([taken, bytes]).toEqual([2, proof.byteLength + 3]);
+        expect(host.add).toHaveBeenCalledTimes(2);
+        // One part downloaded anew under the new link is the same: the rest is this video's.
+        const fresh = /** @type {*} */ ({
+          dataSize: proof.byteLength,
+          getDataFromBlob: async () => proof,
+          setTransferFunction: (transfer) => transfer(fresh),
+        });
+        expect(buffer.find({url: seg(0, 't=BBB&s=2'), responseType: 'arraybuffer'}, 'fresh')).toBeUndefined();
+        buffer.watch('fresh', fresh);
         expect(await checked).toBe(true);
-        expect(host.add).toHaveBeenCalledTimes(1);
 
         const details = {url: seg(1, 't=BBB&s=2'), responseType: 'arraybuffer'};
         const key = host.identify(details);
@@ -95,7 +107,7 @@ describe('BufferHandOff', () => {
     const {checked, check} = buffer.adopt({
       url: 'https://a.test/x/master.m3u8',
       session: null,
-      entries: [{url: 'https://a.test/x/seg-1.ts', responseType: 'arraybuffer', dataSize: 3, blob: new Blob(['one'])}],
+      entries: [{url: 'https://a.test/x/seg-1.ts', responseType: 'arraybuffer', dataSize: BufferHandOff.ProofBytes, blob: new Blob(['one'])}],
     },
     'https://b.test/x/master.m3u8');
     const details = {url: 'https://b.test/x/seg-1.ts', responseType: 'arraybuffer'};

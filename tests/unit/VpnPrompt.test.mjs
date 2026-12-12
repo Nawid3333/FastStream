@@ -1,5 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Localize} from '../../chrome/player/modules/Localize.mjs';
+import {PageFetch} from '../../chrome/player/network/PageFetch.mjs';
 import {EnvUtils} from '../../chrome/player/utils/EnvUtils.mjs';
 import {WebUtils} from '../../chrome/player/utils/WebUtils.mjs';
 
@@ -34,27 +35,6 @@ const settle = async () => {
 };
 
 describe('VpnPrompt', () => {
-  it('keeps a refused file off a page Firefox VPN carries unless FastStream may use the VPN', async () => {
-    const {PageFetch} = await import('../../chrome/player/network/PageFetch.mjs');
-    const prompt = new VpnPrompt(/** @type {*} */ ({}));
-    expect(PageFetch.gate).not.toBeNull();
-    // The switch off and Firefox VPN's page: closed. The switch on, a proxy of the network settings
-    // (no token), or no answer: open.
-    for (const [status, open] of [
-      [{...THROUGH_VPN, vpn: true}, false],
-      [{...THROUGH_VPN, vpn: true, permitted: true}, true],
-      [{...THROUGH_VPN, vpn: false}, true],
-      [null, true],
-    ]) {
-      answers = [];
-      const answer = prompt.mayLoadThroughPage('https://cdn.example/seg-1.ts');
-      expect(chrome.runtime.sendMessage).toHaveBeenLastCalledWith({type: 'VPN_STATUS', url: 'https://cdn.example/seg-1.ts'});
-      answers[0](status);
-      expect(await answer).toBe(open);
-    }
-    PageFetch.setGate(null);
-  });
-
   it('asks about a new source at once, which registers its host, and shows nothing for it', async () => {
     const prompt = new VpnPrompt(/** @type {*} */ ({}));
     prompt.setSource({url: 'https://cdn.example/v.m3u8'});
@@ -114,5 +94,129 @@ describe('VpnPrompt', () => {
     answers[1](THROUGH_VPN);
     await check;
     expect(shown()).toBe(false);
+  });
+
+  describe('the load error\'s text', () => {
+    const failing = () => {
+      const setStatusMessage = vi.fn();
+      const prompt = new VpnPrompt(/** @type {*} */ ({interfaceController: {setStatusMessage}}));
+      prompt.setSource({url: 'https://cdn.example/v.m3u8'});
+      return {prompt, setStatusMessage};
+    };
+
+    it('names the missing permission for a failed request, and a click on it opens the permission', async () => {
+      const {prompt, setStatusMessage} = failing();
+      const check = prompt.checkFailure();
+      prompt.explainFailure();
+      expect(setStatusMessage).not.toHaveBeenCalled();
+      answers[1]({...THROUGH_VPN, vpn: true});
+      await check;
+      expect(setStatusMessage).toHaveBeenCalledTimes(1);
+      const [level, text, type, expiry, onClick] = setStatusMessage.mock.calls[0];
+      expect([level, text, type, expiry]).toEqual(['error', 'player_error_vpn', 'error', 0]);
+      onClick();
+      expect(chrome.runtime.sendMessage).toHaveBeenLastCalledWith({type: 'VPN_OPEN_PERMISSION'});
+    });
+
+    it('is explained at once when failed fragments showed the button before', async () => {
+      const {prompt, setStatusMessage} = failing();
+      const check = prompt.checkFailure();
+      answers[1]({...THROUGH_VPN, vpn: true});
+      await check;
+      expect(shown()).toBe(true);
+      expect(setStatusMessage).not.toHaveBeenCalled();
+      prompt.explainFailure();
+      expect(setStatusMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays as it is where the permission changes nothing', async () => {
+      for (const status of [{...THROUGH_VPN, vpn: true, permitted: true}, {...THROUGH_VPN, proxied: false}, {...THROUGH_VPN, vpn: true, stopped: true}, null]) {
+        answers = [];
+        const {prompt, setStatusMessage} = failing();
+        const check = prompt.checkFailure();
+        prompt.explainFailure();
+        answers[1](status);
+        await check;
+        expect(setStatusMessage).not.toHaveBeenCalled();
+      }
+    });
+
+    it('gives way to a later failure of another kind, such as DRM', async () => {
+      const {prompt, setStatusMessage} = failing();
+      prompt.loadFailed();
+      prompt.explainFailure();
+      prompt.loadFailed();
+      answers[1]({...THROUGH_VPN, vpn: true});
+      await settle();
+      expect(shown()).toBe(true);
+      expect(setStatusMessage).not.toHaveBeenCalled();
+    });
+
+    it('is the next source\'s own', async () => {
+      const {prompt, setStatusMessage} = failing();
+      prompt.explainFailure();
+      prompt.setSource({url: 'https://cdn.example/next.m3u8'});
+      const check = prompt.checkFailure();
+      answers[2]({...THROUGH_VPN, vpn: true});
+      await check;
+      expect(shown()).toBe(true);
+      expect(setStatusMessage).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('whether the downloads go through Firefox VPN', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('is true only with the permission, through Firefox VPN\'s proxy', async () => {
+      const through = {...THROUGH_VPN, vpn: true, permitted: true};
+      for (const [status, expected] of [
+        [through, true],
+        [{...through, permitted: false}, false],
+        // A proxy of the network settings, and one FastStream cannot copy.
+        [{...through, vpn: false}, false],
+        [{...through, copyable: false}, false],
+        [null, false],
+      ]) {
+        answers = [];
+        const prompt = new VpnPrompt(/** @type {*} */ ({}));
+        prompt.setSource({url: 'https://cdn.example/v.m3u8'});
+        expect(prompt.downloadsThroughVpn()).toBe(false);
+        answers[0](status);
+        await settle();
+        expect(prompt.downloadsThroughVpn()).toBe(expected);
+      }
+    });
+
+    it('is true for a proxy FastStream cannot copy once the downloads go through the page', async () => {
+      for (const routed of [true, false]) {
+        answers = [];
+        vi.spyOn(PageFetch, 'routes').mockReturnValue(routed);
+        const prompt = new VpnPrompt(/** @type {*} */ ({}));
+        prompt.setSource({url: 'https://cdn.example/v.m3u8'});
+        answers[0]({...THROUGH_VPN, vpn: true, copyable: false, permitted: true});
+        await settle();
+        expect(prompt.downloadsThroughVpn()).toBe(routed);
+      }
+    });
+
+    it('is asked again every few seconds: the permission may go mid-video', async () => {
+      const prompt = new VpnPrompt(/** @type {*} */ ({}));
+      prompt.setSource({url: 'https://cdn.example/v.m3u8'});
+      answers[0]({...THROUGH_VPN, vpn: true, permitted: true});
+      await settle();
+      for (let i = 0; i < 10; i++) prompt.downloadsThroughVpn();
+      expect(answers).toHaveLength(1);
+      vi.advanceTimersByTime(5000);
+      expect(prompt.downloadsThroughVpn()).toBe(true);
+      expect(answers).toHaveLength(2);
+      answers[1]({...THROUGH_VPN, vpn: true});
+      await settle();
+      expect(prompt.downloadsThroughVpn()).toBe(false);
+    });
   });
 });

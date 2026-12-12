@@ -100,6 +100,17 @@ afterEach(() => {
 });
 
 describe('StreamLengths', () => {
+  it('reads no variant a master of the internet puts in the local network, one of a local master yes', async () => {
+    const local = 'http://192.168.1.5/lo.m3u8';
+    const {fetch, calls} = server(Object.fromEntries(['https://cdn.example/a.m3u8', 'http://192.168.1.5/b.m3u8']
+        .map((url) => [url, {body: `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\n${local}\n`}])
+        .concat([[local, {body: '#EXTM3U\n#EXTINF:6,\n1.ts\n#EXT-X-ENDLIST\n'}]])));
+    const lengths = new StreamLengths({fetch});
+    expect(await lengths.probe({url: 'https://cdn.example/a.m3u8', mode: HLS})).toBeNull();
+    expect(calls.map((call) => call.url)).toEqual(['https://cdn.example/a.m3u8']);
+    expect(await lengths.probe({url: 'http://192.168.1.5/b.m3u8', mode: HLS})).toBe(6);
+  });
+
   it('reads an HLS stream\'s length from its first variant, relative to where the master came from', async () => {
     const {fetch, calls} = server({
       'https://cdn.example/v/master.m3u8': {
@@ -140,6 +151,53 @@ describe('StreamLengths', () => {
     // The page's player loads a variant after the master: it has the same list.
     expect(lengths.hlsQualities('https://edge.example/v/720/index.m3u8')).toEqual({master: 'https://cdn.example/v/master.m3u8', list});
     expect(lengths.hlsQualities('https://edge.example/v/other.m3u8')).toBeNull();
+  });
+
+  it('keeps a real master with many long signed links, and drops the oldest masters over the limit', async () => {
+    /**
+     * @param {string} name
+     * @param {number} entries
+     * @param {number} signature - Its length.
+     */
+    const masterOf = (name, entries, signature) => {
+      const query = 'a'.repeat(signature);
+      const media = Array.from({length: entries}, (_, i) =>
+        `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="${i}",URI="${name}-audio${i}.m3u8?token=${query}"\n`).join('');
+      return '#EXTM3U\n' + media + `#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"\n${name}-video.m3u8\n`;
+    };
+    const url = (name) => `https://cdn.example/${name}.m3u8`;
+    const answers = {};
+    for (const name of ['real', 'big1', 'big2']) {
+      answers[url(name + '-video')] = {body: '#EXTM3U\n#EXTINF:60,\na.ts\n#EXT-X-ENDLIST\n'};
+    }
+    answers[url('real')] = {body: masterOf('real', 400, 2000)};
+    answers[url('big1')] = {body: masterOf('big1', 3700, 1000)};
+    answers[url('big2')] = {body: masterOf('big2', 3700, 1000)};
+    const {fetch} = server(answers);
+    const lengths = new StreamLengths({fetch});
+    expect(await lengths.probe({url: url('real'), mode: HLS})).toBe(60);
+    const audio = url('real-audio299') + '?token=' + 'a'.repeat(2000);
+    expect(lengths.isRendition(audio)).toBe(true);
+    expect(await lengths.probe({url: url('big1'), mode: HLS})).toBe(60);
+    expect(lengths.isRendition(audio)).toBe(true);
+    expect(await lengths.probe({url: url('big2'), mode: HLS})).toBe(60);
+    expect([...lengths.masters.keys()]).toEqual([url('big1'), url('big2')]);
+    expect(lengths.isRendition(audio)).toBe(false);
+  });
+
+  it('forgets a master whose links alone are over the limit, its length known all the same', async () => {
+    const master = 'https://cdn.example/' + 'd'.repeat(8000) + '/master.m3u8';
+    const variant = 'https://cdn.example/video.m3u8';
+    const media = Array.from({length: 2000}, (_, i) => `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="${i}",URI="${i}"\n`).join('');
+    const {fetch} = server({
+      [master]: {body: '#EXTM3U\n' + media + `#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"\n${variant}\n`},
+      [variant]: {body: '#EXTM3U\n#EXTINF:60,\na.ts\n#EXT-X-ENDLIST\n'},
+    });
+    const lengths = new StreamLengths({fetch});
+    expect(await lengths.probe({url: master, mode: HLS})).toBe(60);
+    expect(lengths.masters.size).toBe(0);
+    expect(lengths.masterOf.size).toBe(0);
+    expect(lengths.mastersUrlLength).toBe(0);
   });
 
   it('gives a master with audio or subtitles of their own, or with one height, no list', async () => {
@@ -459,12 +517,12 @@ describe('StreamLengths', () => {
 
   it('sends the login headers only to the master\'s own site, as the player does', async () => {
     const {fetch, calls} = server({
-      'https://cdn.example/m.m3u8': {body: '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttps://other.test/v.m3u8\n'},
-      'https://other.test/v.m3u8': {body: '#EXTM3U\n#EXTINF:60,\na.ts\n#EXT-X-ENDLIST\n'},
+      'https://media-a.pages.dev/m.m3u8': {body: '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttps://media-b.pages.dev/v.m3u8\n'},
+      'https://media-b.pages.dev/v.m3u8': {body: '#EXTM3U\n#EXTINF:60,\na.ts\n#EXT-X-ENDLIST\n'},
     });
     const setHeaders = vi.fn(async () => {});
     const lengths = new StreamLengths({fetch, setHeaders});
-    expect(await lengths.probe({url: 'https://cdn.example/m.m3u8', mode: HLS, headers: {
+    expect(await lengths.probe({url: 'https://media-a.pages.dev/m.m3u8', mode: HLS, headers: {
       'Referer': 'https://site.example/',
       'Cookie': 'session=abc',
       'Authorization': 'Bearer t',
@@ -475,11 +533,11 @@ describe('StreamLengths', () => {
       {'x-token': 'x'},
     ]);
     expect(setHeaders.mock.calls).toEqual([
-      ['https://cdn.example/m.m3u8', [
+      ['https://media-a.pages.dev/m.m3u8', [
         {operation: 'set', header: 'referer', value: 'https://site.example/'},
         {operation: 'set', header: 'cookie', value: 'session=abc'},
       ]],
-      ['https://other.test/v.m3u8', [{operation: 'set', header: 'referer', value: 'https://site.example/'}]],
+      ['https://media-b.pages.dev/v.m3u8', [{operation: 'set', header: 'referer', value: 'https://site.example/'}]],
     ]);
   });
 

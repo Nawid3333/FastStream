@@ -2156,6 +2156,23 @@ describe('FastStreamClient, the qualities a page\'s player offers its file in', 
     expect(client.getMenuVideoLevelID()).toBe('page-quality:1');
   });
 
+  it.each([
+    ['https://h.test:443/other.mp4', true],
+    ['http://h.test/other.mp4', false],
+    ['https://alias.test/other.mp4', false],
+  ])('scopes login headers when playing %s', async (url, sameSite) => {
+    const {client} = await playing(QUALITIES[2].url);
+    client.source.headers = {cookie: 'test=1', authorization: 'test', referer: 'https://h.test/'};
+    client.source.qualities[0].url = url;
+
+    client.setCurrentVideoLevelID('page-quality:0');
+    await client.sourceChange;
+
+    expect(client.source.url).toBe(url);
+    expect(client.source.headers).toEqual(sameSite ?
+      {cookie: 'test=1', authorization: 'test', referer: 'https://h.test/'} : {referer: 'https://h.test/'});
+  });
+
   it('does nothing for the one playing', async () => {
     const {client} = await playing(QUALITIES[2].url);
     const setSource = vi.spyOn(client, 'setSource');
@@ -2962,6 +2979,26 @@ describe('FastStreamClient, a link the server refuses', () => {
     expect(plays).toEqual([300]);
   });
 
+  it('checks inherited headers against the original source before accepting a new URL', async () => {
+    const client = withRenewals(makeClient());
+    const headers = {cookie: 'session=test', authorization: 'Bearer test', referer: 'https://page.test/'};
+    const source = makeSource(OLD, {headers});
+    await setSource(client, source);
+    const set = vi.spyOn(client, 'setSource').mockResolvedValue(undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    // The real background excludes a different host. Check the player's header policy independently.
+    const otherSite = 'https://other.test/v.m3u8?sig=new';
+    chrome.runtime.sendMessage.mockResolvedValueOnce(otherSite).mockResolvedValueOnce(NEW);
+    expect(await client.renewSourceLink(403)).toBe(true);
+    expect(set.mock.calls[0][0].url).toBe(otherSite);
+    expect(set.mock.calls[0][0].headers).toEqual({referer: headers.referer});
+
+    expect(await client.renewSourceLink(403)).toBe(true);
+    expect(set.mock.calls[1][0]).toMatchObject({url: NEW, headers});
+    expect(source.headers).toEqual({cookie: 'session=test', authorization: 'Bearer test', referer: 'https://page.test/'});
+  });
+
   it('changes nothing without a new link, and asks at most twice in five minutes', async () => {
     const client = withRenewals(makeClient());
     await setSource(client, makeSource(OLD), (made) => {
@@ -3118,6 +3155,22 @@ describe('FastStreamClient, a video its player cannot read', () => {
 
     expect(set).not.toHaveBeenCalled();
     expect(client.interfaceController.failedToLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the Firefox VPN permission explain a failed request, not a video Firefox cannot play', async () => {
+    quiet();
+    for (const [reason, explained] of [
+      [{type: 'networkError', details: 'manifestLoadError', response: {code: 404}}, 1],
+      [{type: 'mediaError', details: 'bufferAppendError'}, 0],
+    ]) {
+      const client = makeClient();
+      const player = await setSource(client, makeSource('https://cdn.example/a.m3u8'));
+      client.vpnPrompt = /** @type {*} */ ({setSource() {}, explainFailure: vi.fn()});
+      player.emit(DefaultPlayerEvents.ERROR, reason);
+      await settle();
+      expect(client.interfaceController.failedToLoad).toHaveBeenCalledTimes(1);
+      expect(client.vpnPrompt.explainFailure).toHaveBeenCalledTimes(explained);
+    }
   });
 
   it('rebuilds a video that showed a picture first, and plays it in Firefox\'s own player when that is no way out', async () => {

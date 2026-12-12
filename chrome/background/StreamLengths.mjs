@@ -1,5 +1,6 @@
 // @ts-check
 import {PlayerModes} from '../player/enums/PlayerModes.mjs';
+import {isLocalDetour} from '../player/utils/LocalAddress.mjs';
 import {RequestUtils} from '../player/utils/RequestUtils.mjs';
 import {PIECE_LENGTH, StreamLength} from '../player/utils/StreamLength.mjs';
 import {VideoSource, sourceHeadersFor} from '../player/VideoSource.mjs';
@@ -16,10 +17,12 @@ const TIMEOUT_MS = 8000;
 // Streams read at once; a page of previews detects dozens.
 const MAX_ACTIVE = 4;
 const MAX_KNOWN = 300;
+// The masters' URLs together: real ones have a few dozen, a crafted one could name hundreds of thousands.
+const MAX_MASTERS_URL_LENGTH = 8 * 1024 * 1024;
 
 /**
  * @typedef {{variants: Array<{url: string, bandwidth: number, height: number}>, renditions: boolean,
- *   media: Array<string>, audioAndSubtitles: Set<string>}} MasterInfo
+ *   urls: Set<string>, urlLength: number, audioAndSubtitles: Set<string>}} MasterInfo
  */
 
 /** Each detected stream's length, read from its manifest or its file's start, with the page's request headers. */
@@ -42,6 +45,7 @@ export class StreamLengths {
     this.masters = new Map();
     /** @type {Map<string, string>} */
     this.masterOf = new Map();
+    this.mastersUrlLength = 0;
     this.active = 0;
     /** @type {Array<() => void>} */
     this.waiting = [];
@@ -86,40 +90,60 @@ export class StreamLengths {
     if (!parsed) {
       return;
     }
+    /** @type {Set<string>} */
+    const urls = new Set();
+    let urlLength = 0;
+    /**
+     * @param {string} uri
+     * @return {?string} Null for no URL, which is left out, and once there are too many.
+     */
+    const resolve = (uri) => {
+      if (urlLength > MAX_MASTERS_URL_LENGTH) return null;
+      try {
+        const url = new URL(uri, base).href;
+        if (!urls.has(url)) {
+          urls.add(url);
+          urlLength += url.length;
+        }
+        return url;
+      } catch (e) {
+        return null;
+      }
+    };
     const variants = [];
-    for (const variant of parsed.variants) {
-      try {
-        variants.push({url: new URL(variant.uri, base).href, bandwidth: variant.bandwidth, height: variant.height});
-      } catch (e) {
-        // No URL: left out.
-      }
+    for (const {uri, bandwidth, height} of parsed.variants) {
+      const url = resolve(uri);
+      if (url) variants.push({url, bandwidth, height});
     }
-    const media = [];
-    for (const uri of parsed.media) {
-      try {
-        media.push(new URL(uri, base).href);
-      } catch (e) {
-        // No URL: left out.
-      }
-    }
+    parsed.media.forEach(resolve);
+    /** @type {Set<string>} */
     const audioAndSubtitles = new Set();
     for (const uri of parsed.audioAndSubtitles) {
-      try {
-        audioAndSubtitles.add(new URL(uri, base).href);
-      } catch (e) {
-        // No URL: left out.
-      }
+      const url = resolve(uri);
+      if (url) audioAndSubtitles.add(url);
     }
-    this.masters.set(master, {variants, renditions: parsed.renditions, media, audioAndSubtitles});
-    for (const url of [...variants.map((variant) => variant.url), ...media]) {
+    this.forgetMaster(master);
+    if (urlLength > MAX_MASTERS_URL_LENGTH) return;
+    this.masters.set(master, {variants, renditions: parsed.renditions, urls, urlLength, audioAndSubtitles});
+    this.mastersUrlLength += urlLength;
+    for (const url of urls) {
       this.masterOf.set(url, master);
     }
-    if (this.masters.size > MAX_KNOWN) {
-      const [oldest, info] = /** @type {[string, MasterInfo]} */ (this.masters.entries().next().value);
-      this.masters.delete(oldest);
-      for (const url of [...info.variants.map((variant) => variant.url), ...info.media]) {
-        if (this.masterOf.get(url) === oldest) this.masterOf.delete(url);
-      }
+    // The oldest go first.
+    for (const oldest of this.masters.keys()) {
+      if (this.masters.size <= MAX_KNOWN && this.mastersUrlLength <= MAX_MASTERS_URL_LENGTH) break;
+      this.forgetMaster(oldest);
+    }
+  }
+
+  /** @param {string} master */
+  forgetMaster(master) {
+    const info = this.masters.get(master);
+    if (!info) return;
+    this.masters.delete(master);
+    this.mastersUrlLength -= info.urlLength;
+    for (const url of info.urls) {
+      if (this.masterOf.get(url) === master) this.masterOf.delete(url);
     }
   }
 
@@ -346,12 +370,14 @@ export class StreamLengths {
         delete headers[name];
       }
     }
-    const request = RequestUtils.splitSpecialHeaders(headers);
 
     if (source.mode === PlayerModes.ACCELERATED_HLS) {
       let url = source.url;
       for (let read = 0; read < MAX_PLAYLIST_READS; read++) {
-        const response = await this.get(url, RequestUtils.splitSpecialHeaders(sourceHeadersFor({url: source.url, headers}, url)), null);
+        if (isLocalDetour(source.url, url)) return null;
+        // Resolve every variant's credentials against the source, before building fetch headers and rules.
+        const request = RequestUtils.splitSpecialHeaders(sourceHeadersFor({url: source.url, headers}, url));
+        const response = await this.get(url, request, null);
         if (!response) {
           return null;
         }
@@ -373,6 +399,7 @@ export class StreamLengths {
       return null;
     }
 
+    const request = RequestUtils.splitSpecialHeaders(headers);
     if (source.mode === PlayerModes.ACCELERATED_DASH) {
       const response = await this.get(source.url, request, null);
       if (!response) {

@@ -7,7 +7,7 @@ export class HLSFragment extends Fragment {
    * @param {HlsJsFragment} frag
    * @param {number} start
    * @param {number} end
-   * @param {number|string} [index] - Its place in the level's store; hls.js's sn for an init segment.
+   * @param {number|string} [index] - Its sequence relative to the level's first; hls.js's sn for an init segment.
    */
   constructor(frag, start, end, index = frag.sn) {
     // An init segment has no levelIdentifier and the sn 'initSegment' (the client keeps -1): neither is read.

@@ -56,6 +56,7 @@ import {closerTo, menuQualities, playableSwitch, sizeClass} from './utils/PageQu
 import {desiredHeight, pickQuality} from './utils/PageQualityPick.mjs';
 import {showUnplayableAudio, unplayableAudioFailure} from './ui/UnplayableAudio.mjs';
 import {UnplayableAudioError} from './players/AudioCodecSupport.mjs';
+import {sourceHeadersFor} from './VideoSource.mjs';
 
 
 const SET_VOLUME_USING_NODE = EnvUtils.isWebAudioSupported();
@@ -1689,6 +1690,7 @@ export class FastStreamClient extends EventEmitter {
     renewals.playing = wasPlaying;
     console.warn('Playing on with the page\'s new link at ' + time);
     const again = source.copy();
+    again.headers = {...sourceHeadersFor(source, fresh)};
     again.url = fresh;
     // The time as recoverPlayer gives it; not for a live stream, which joins at its edge.
     if (!this.isLive() && time >= 1) {
@@ -2057,6 +2059,7 @@ export class FastStreamClient extends EventEmitter {
         return;
       }
       this.failedToLoad(this.loadErrorMessage(detail));
+      if (isNetworkFailure(reason)) this.vpnPrompt?.explainFailure();
     });
 
     this.context.on(DefaultPlayerEvents.AUDIO_UNPLAYABLE, (/** @type {string[]} */ codecs) => {
@@ -2540,6 +2543,7 @@ export class FastStreamClient extends EventEmitter {
     }
     const wasPlaying = !!this.state.playing || !this.paused;
     const next = source.copy();
+    next.headers = {...sourceHeadersFor(source, entry.url)};
     next.url = entry.url;
     const time = Math.floor(this.currentTime);
     if (time >= 1 && !this.isLive()) {
@@ -2927,7 +2931,7 @@ export class FastStreamClient extends EventEmitter {
 
   /**
    * @param {string|number|null} level - null finds none.
-   * @return {Array<Fragment>|undefined} The level's Fragments by sn; none for a level with none yet.
+   * @return {(Array<Fragment> & {snBase?: number})|undefined} The level's fragments in sequence order.
    */
   getFragments(level) {
     return this.fragmentsStore[/** @type {string} */ (level)];

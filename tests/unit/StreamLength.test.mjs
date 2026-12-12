@@ -490,15 +490,12 @@ describe('a manifest made to hold the background', () => {
     expect(quickly(() => StreamLength.hlsAttributes('A'.repeat(MB) + ',METHOD=AES-128'))).toEqual({METHOD: 'AES-128'});
   });
 
-  it('reads thousands of variant tags before one URI at once, each for that URI', () => {
+  it('reads consecutive variant tags in one pass and gives each URI to one declaration', () => {
     const tags = repeat('#EXT-X-STREAM-INF:BANDWIDTH=1\n');
     const master = quickly(() => StreamLength.hlsVariants('#EXTM3U\n' + tags + 'v.m3u8\n'));
-    expect(master.variants).toHaveLength(tags.split('\n').length - 1);
-    expect(master.variants.every((variant) => variant.uri === 'v.m3u8')).toBe(true);
-    // Tags before one URI share it; a tag after it has its own.
+    expect(master.variants).toEqual([{uri: 'v.m3u8', bandwidth: 1, height: 0}]);
     expect(StreamLength.hlsVariants('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2\n#EXT-X-STREAM-INF:BANDWIDTH=1\n\nv.m3u8\n' +
       '#EXT-X-STREAM-INF:BANDWIDTH=3\nw.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=4\n').variants).toEqual([
-      {uri: 'v.m3u8', bandwidth: 2, height: 0},
       {uri: 'v.m3u8', bandwidth: 1, height: 0},
       {uri: 'w.m3u8', bandwidth: 3, height: 0},
     ]);

@@ -36,16 +36,17 @@ function relayed(name = RELAY_PORT_PREFIX + '2', sender = PLAYER) {
   const player = fakePort(name, sender);
   let page = null;
   const connectTab = vi.fn((tabId, info) => (page = fakePort(info.name, {id: 'fs-id'})));
-  const taken = relayPageFetch(player, {...ENV, connectTab});
+  const taken = relayPageFetch(player, {...ENV, connectTab, active: new Set(), known: Promise.resolve(), mayForward: () => true});
   return {player, page, connectTab, taken};
 }
 
 describe('relayPageFetch', () => {
-  it('joins the player to the named frame of its own tab, both ways', () => {
+  it('joins the player to the named frame of its own tab, both ways', async () => {
     const {player, page, connectTab, taken} = relayed();
     expect(taken).toBe(true);
     expect(connectTab).toHaveBeenCalledWith(4, {frameId: 2, name: PAGE_PORT_NAME});
     player.receive({id: 1, url: 'https://cdn.example/v.mp4'});
+    await Promise.resolve();
     expect(page.posted).toEqual([{id: 1, url: 'https://cdn.example/v.mp4'}]);
     const chunk = new Uint8Array([1, 2]);
     page.receive({id: 1, chunk});
@@ -89,7 +90,7 @@ describe('relayPageFetch', () => {
 
   it('closes the player\'s port when the frame cannot be reached', () => {
     const player = fakePort(RELAY_PORT_PREFIX + '2', PLAYER);
-    relayPageFetch(player, {...ENV, connectTab: () => {
+    relayPageFetch(player, {...ENV, active: new Set(), mayForward: () => true, connectTab: () => {
       throw new Error('Invalid tab ID');
     }});
     expect(player.disconnected).toBe(true);

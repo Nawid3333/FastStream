@@ -30,11 +30,17 @@ describe('the download line', () => {
     expect(withDownloaded('100% Buffered', 1.4e9)).toMatch(/^100% Buffered · 1[.,]4\s?GB$/);
   });
 
+  it('names Firefox VPN last while the downloads go through it', () => {
+    expect(downloadStatusText(3, 1.2e6, 50, 0, true)).toBe('3C ↓9.6 Mbit/s 50% · Firefox VPN');
+    expect(downloadStatusText(3, 1.2e6, 50, 850e6, true)).toMatch(/^3C ↓9\.6 Mbit\/s 50% · 850\s?MB · Firefox VPN$/);
+  });
+
   it('is what the player shows, with the downloads running now and their amount', () => {
     // InterfaceController touches the DOM when it is imported: its source is read.
     const source = fs.readFileSync(new URL('../../chrome/player/ui/InterfaceController.mjs', import.meta.url), 'utf8');
     expect(source).toContain('const downloaded = this.client.downloadManager.downloaded();');
-    expect(source).toContain('downloadStatusText(this.client.downloadManager.runningCount(), this.lastSpeed, percentDone, downloaded)');
+    expect(source).toContain('downloadStatusText(this.client.downloadManager.runningCount(), this.lastSpeed, percentDone, downloaded,');
+    expect(source).toContain('this.client.vpnPrompt?.downloadsThroughVpn()), \'success\');');
     expect(source).toContain('withDownloaded(Localize.getMessage(\'player_fragment_allbuffered\'), downloaded)');
   });
 

@@ -55,6 +55,10 @@ every attempt. A resume counts as one
 retry. `FetchLoader.test.mjs` ("a download cut on the way"), `cut-answer.e2e.mjs` (a server
 offering ranges is asked for the second half only).
 
+**An answer without an end.** The store counts a download only once it is complete, so one answer may hold at most
+1 GB of media or 64 MB of text (`readBody`); past that it fails like a 413, without a retry. The limits are far above
+real ones on purpose: ten seconds of 60 Mbit/s video are 75 MB, and some playlists name a whole film as one segment.
+
 `chrome/player/modules/FSBlob.mjs` gained an OPFS backend
 (`chrome/player/network/OPFSManager.mjs` + a dedicated module worker,
 `opfs-worker.mjs`, since `FileSystemSyncAccessHandle` only exists inside a
@@ -816,10 +820,19 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
     depth), and `looseLink` leaves them out of the old parts' links and the new requests' alike;
     the stream's own link stands for itself, so a single file whose whole link changed keeps its
     ranges.
-  - Beyond the query, and for every lent one (its query alone changed too: on another hoster page
-    a query may name another video, `?id=`), nothing of it is used until one part downloaded anew
-    is the same, byte for byte (`BufferHandOff.checkAdopted`): the parts asked for meanwhile
-    download anew, and the first one done decides. Other bytes: another video's, none of it used,
+  - Under any link but the very same, and for every lent one, no part whose address changed with the link
+    (`changesWithLink`: the signature, token or host is in it) is used until one downloaded anew is the
+    same, byte for byte (`BufferHandOff.checkAdopted`): the parts asked for meanwhile download anew, and
+    the first one done decides. A part that kept its address (a signed playlist's plain segments) is asked
+    for under it, so it is the same file: it counted as waiting for a check that never came, and a second
+    reload or a new link lost it (found before that went out). With no changed part large enough to prove
+    anything there is no check, and those few are downloaded again. Until 2026-12-12 a link whose query alone
+    changed was believed at once (nothing downloaded again), but a query can name another video
+    (`?id=1`, `?id=2` in a page that keeps its address), whose parts then played. With the check a reload
+    under a new signature asks again for 1-2 parts of 33-100, 9 of 61 at most (`reload-keeps-buffer`,
+    `keep-buffer-long`, `keep-buffer-ways-back`, Firefox 162). A part under 8 KB proves nothing
+    (`ProofBytes`): two videos from one encoder can share their init segment. FreshLink's link is not
+    checked: the page gave it for this video's own address. Other bytes: another video's, none of it used,
     nothing of it goes on in this player's own hand-off. A check ended before its word (a new
     source, a new link) leaves none of it behind. The notice of a buffer taken back waits for that
     (`checked`).

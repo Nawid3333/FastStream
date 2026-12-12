@@ -125,9 +125,10 @@ export async function readSoundTracks(file, nextId) {
  * @return {Promise<{blob: Blob, start: number}>}
  */
 export async function copySoundTrack(file, trackIndex, store, onProgress, cancelled) {
-  const [{ALL_FORMATS, BlobSource, EncodedPacketSink, Input}, {MP4Writer}] = await Promise.all([
+  const [{ALL_FORMATS, BlobSource, EncodedPacketSink, Input}, {MP4Writer}, {packetBudget}] = await Promise.all([
     import('../../modules/remux/mediabunny.mjs'),
     import('../../modules/remux/mp4-writer.mjs'),
+    import('../../modules/remux/packet-budget.mjs'),
   ]);
   const input = new Input({source: new BlobSource(file), formats: ALL_FORMATS});
   /** @type {?import('../../modules/remux/mp4-writer.mjs').MP4Writer} */
@@ -147,9 +148,11 @@ export async function copySoundTrack(file, trackIndex, store, onProgress, cancel
     /** @type {?number} */
     let start = null;
     let count = 0;
+    const take = packetBudget(file.size);
     let lastShown = 0;
     for await (const packet of new EncodedPacketSink(track).packets()) {
       if (cancelled()) throw new Error('Cancelled');
+      take(packet);
       if (start === null) start = packet.timestamp;
       const added = writer.add('audio', packet, count === 0 ? {decoderConfig} : undefined);
       count++;

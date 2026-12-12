@@ -17,7 +17,7 @@ import {BufferKeepAlarm, keptBufferDisk} from './KeptBufferDisk.mjs';
 import {fsblobRoot, GoneSessions} from './GoneSessions.mjs';
 import {bufferKeepMs} from '../player/options/BufferKeep.mjs';
 import {pruneSessions, STALE_MS} from '../player/network/SessionPrune.mjs';
-import {isLocalAddress} from './LocalAddress.mjs';
+import {isLocalAddress} from '../player/utils/LocalAddress.mjs';
 import {createMenus, linkTarget, MenuIds, updateMenus} from './ContextMenu.mjs';
 import {parseCustomSourcePatterns} from './CustomSourcePatterns.mjs';
 import {sanitizeDownloadFilename} from './DownloadFilename.mjs';
@@ -53,27 +53,38 @@ const RedirectRuleRemoved = 'removed';
 
 // `-domain` excludes a whole site, from the redirect of manifest links too.
 export const AutoEnableList = new UrlMatchList({domainEntriesExclude: true});
+const VpnWaysKey = 'vpnWays';
 export const VpnMirror = new VpnProxyMirror({
   origin: chrome.runtime.getURL(''),
   getProxyApi: () => /** @type {any} */ (chrome).proxy || null,
+  store: {
+    load: async () => (await chrome.storage.session.get(VpnWaysKey))[VpnWaysKey],
+    save: (state) => chrome.storage.session.set({[VpnWaysKey]: state}),
+  },
 });
+
+/** @type {Set<() => void>} */
+const ActivePageFetchRelays = new Set();
+let ProxyPermissionRevision = 0;
+// Not in @types/chrome's list of permissions; Firefox has it (an optional one).
+const ProxyPermission = /** @type {any} */ ('proxy');
 
 /** @return {Promise<boolean>} */
 async function refreshProxyPermission() {
+  const revision = ++ProxyPermissionRevision;
   let permitted = false;
-  // Not in @types/chrome's list of permissions; Firefox has it (an optional one).
-  const proxy = /** @type {any} */ ('proxy');
   try {
-    permitted = await chrome.permissions.contains({permissions: [proxy]});
+    permitted = await chrome.permissions.contains({permissions: [ProxyPermission]});
   } catch (e) {
     console.warn('Could not read the proxy permission', e);
   }
+  if (revision !== ProxyPermissionRevision) return false;
   VpnMirror.setPermitted(permitted);
   return permitted;
 }
-refreshProxyPermission();
+const VpnKnown = Promise.all([refreshProxyPermission(), VpnMirror.restore()]);
 chrome.permissions.onAdded.addListener(async (added) => {
-  if (!added.permissions?.includes(/** @type {any} */ ('proxy'))) return;
+  if (!added.permissions?.includes(ProxyPermission)) return;
   const permitted = await refreshProxyPermission();
   if (!permitted) return;
   // A player that offered to follow the VPN loads its source again, now through it.
@@ -84,7 +95,13 @@ chrome.permissions.onAdded.addListener(async (added) => {
     });
   }
 });
-chrome.permissions.onRemoved.addListener(() => refreshProxyPermission());
+chrome.permissions.onRemoved.addListener((removed) => {
+  if (!removed.permissions?.includes(ProxyPermission)) return;
+  ++ProxyPermissionRevision;
+  VpnMirror.setPermitted(false);
+  // A page port owns its requests. Closing it cancels any current response or pending fetch.
+  for (const close of ActivePageFetchRelays) close();
+});
 watchOpenSubtitlesConsent();
 watchSettingsForCloud();
 
@@ -132,11 +149,12 @@ export const PageSubtitles = new MpvSubtitles({
   setHeaders: (url, commands) => ruleManager.addHeaderRule(url, chrome.tabs.TAB_ID_NONE, commands),
 });
 /**
- * @param {?Array<{name: string, value: string}>} [headers] - The stream's request headers.
+ * @param {string} stream - Its address, as detected.
+ * @param {?Array<{name: string, value: string}>} [headers] - Its request headers.
  * @return {import('./MpvHlsPackage.mjs').PackageIo}
  */
-export function hlsPackageIo(headers) {
-  return pageFetchIo({headers, setHeaders: (url, commands) => ruleManager.addHeaderRule(url, chrome.tabs.TAB_ID_NONE, commands)});
+export function hlsPackageIo(stream, headers) {
+  return pageFetchIo({stream, headers, setHeaders: (url, commands) => ruleManager.addHeaderRule(url, chrome.tabs.TAB_ID_NONE, commands)});
 }
 // Content scripts share the page's event loop: a busy page would hold mpv back.
 export const CaptionScrapeWaitMs = 1000;
@@ -151,6 +169,13 @@ chrome.runtime.onConnect.addListener((port) => {
   relayPageFetch(port, {
     extensionId: chrome.runtime.id,
     extensionUrl: chrome.runtime.getURL(''),
+    active: ActivePageFetchRelays,
+    known: VpnKnown,
+    // The page's requests go through Firefox VPN where it carries the page: not without the permission.
+    mayForward: (url, tabId, frameId, incognito) => {
+      const {vpn, permitted} = VpnMirror.status(url, incognito, tabId, frameId);
+      return permitted || !vpn;
+    },
     connectTab: (tabId, info) => chrome.tabs.connect(tabId, info),
   });
 });
@@ -711,8 +736,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return;
   } else if (msg.type === MessageTypes.VPN_STATUS) {
     // Own pages only: the answer adds the URL's host to those that follow the VPN.
-    sendResponse(VpnMirror.status(String(msg.url || ''), !!sender.tab?.incognito, sender.tab?.id));
-    return;
+    VpnKnown.then(() => sendResponse(VpnMirror.status(String(msg.url || ''), !!sender.tab?.incognito, sender.tab?.id)))
+        .catch((e) => console.error(e));
+    return true;
   } else if (msg.type === MessageTypes.VPN_OPEN_PERMISSION) {
     // A player in a page has no permissions API: the permissions page asks, in a tab of its own.
     /** @type {chrome.tabs.CreateProperties} */
@@ -773,7 +799,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     sendOptionsToTabs(msg.time);
     return true;
   } else if (msg.type === MessageTypes.MPV_TEST) {
-    // Once the options are read: the ping went without the user's mpv path.
     ensureOptions().then(() => Mpv.testConnection()).then(async (result) => {
       // And, when an mpv this host started is open, which decoder it plays with.
       if (result.ok && result.mpv) {
@@ -812,6 +837,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sender.tab && sender.tab.title, {
           startTime: msg.startTime,
           subtitles: msg.subtitles,
+          // Known here whatever becomes of the tab.
+          private: sender.tab?.incognito,
           // Given either way, so openInMpv sends the one the player plays.
           qualities: Array.isArray(msg.qualities) ? msg.qualities : null,
           whileAsked: pausePlayerWhileAsked(sender),
@@ -1183,11 +1210,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   } else if (msg.type === MessageTypes.REQUEST_WINDOWED_FULLSCREEN) {
     return handleWindowedFullscreenRequest(frame, msg, sendResponse);
   } else if (msg.type === MessageTypes.REQUEST_KEYBOARD) {
-    // Unless the user types in the page or looks elsewhere (content.js PAGE_TYPING).
-    chrome.tabs.sendMessage(frame.tab.tabId, {type: MessageTypes.PAGE_TYPING}, {frameId: 0}, (typing) => {
-      void chrome.runtime.lastError;
-      sendResponse(typing === false);
-    });
+    // Unless the user types in the page or in a frame the player is in (a hoster's embed, which the page sees only as
+    // the frame), or looks elsewhere (content.js PAGE_TYPING). The page must answer; a frame between without
+    // content.js cannot.
+    const frameIds = [0];
+    for (let at = frame.parent; at && at.frameId !== 0; at = at.parent) frameIds.push(at.frameId);
+    Promise.all(frameIds.map((frameId) => new Promise((resolve) => {
+      chrome.tabs.sendMessage(frame.tab.tabId, {type: MessageTypes.PAGE_TYPING}, {frameId}, (typing) => {
+        void chrome.runtime.lastError;
+        resolve(typing);
+      });
+    }))).then(([page, ...between]) => sendResponse(page === false && !between.includes(true)), () => sendResponse(false));
     return true;
   } else if (msg.type === MessageTypes.REQUEST_WINDOW_FULLSCREEN) {
     setCarriedFullscreen(frame, !!msg.force).then(sendResponse, (e) => {
@@ -1813,7 +1846,6 @@ async function loadOptions(newOptions) {
   AutoEnableList.setEntries(Options.autoEnableURLs);
 
   MpvAllowlist.setEntries(Options.mpvAllowlist);
-  Mpv.mpvPath = Options.mpvPath || '';
   Mpv.fullscreen = !!Options.mpvFullscreen;
   Mpv.singleInstance = !!Options.mpvSingleInstance;
 
@@ -2372,7 +2404,7 @@ async function sendSources(frame) {
     frame.tab.playerNotice = null;
     Tabs.saveTabState(frame.tab);
   }
-  const send = /** @param {Array<Object>} subtitles @param {Array<Object>} sources @param {?Object} video */ (subtitles, sources, video) => {
+  const send = /** @param {Array<Object>} subtitles @param {Array<Object>} sources @param {?Object} video @param {boolean} [userStarted] */ (subtitles, sources, video, userStarted = false) => {
     chrome.tabs.sendMessage(frame.tab.tabId, {
       type: MessageTypes.SOURCES,
       subtitles: subtitles,
@@ -2380,6 +2412,7 @@ async function sendSources(frame) {
       video,
       autoSetSource: true,
       continuationOptions: continuationOptions,
+      ...(userStarted ? {userStarted: true} : {}),
       ...(notice ? {notice} : {}),
     }, {
       frameId: frame.frameId,
@@ -2399,6 +2432,11 @@ async function sendSources(frame) {
   /** @type {?{src: string, duration: ?number}} */
   let video = null;
   const detected = collectSources(frame).sources;
+  // Asked while the sources are collected, and only with some to send (the page answers once): a player that took
+  // over a video the user started plays on and takes the keyboard (content.js USER_STARTED_PLAYER).
+  const userStarted = frame.parent && detected.length ? askFrame(frame.tab.tabId,
+      {type: MessageTypes.USER_STARTED_PLAYER, frameId: frame.frameId}, {frameId: frame.parent.frameId},
+      'user_started_player', PlayedVideoWaitMs) : Promise.resolve(false);
   const several = detected.length > 1;
   if (several || detected.some((source) => source.mode === PlayerModes.ACCELERATED_HLS)) {
     await Lengths.settle(() => collectSources(frame).sources, SourceLengthWaitMs);
@@ -2422,7 +2460,7 @@ async function sendSources(frame) {
   if (frame.parent && sources.length) {
     frame.parent.noteHandedToPlayer(frame.frameId, {subtitles, sources, video});
   }
-  send(subtitles, sources, video);
+  send(subtitles, sources, video, await userStarted === true);
 }
 
 /** @param {FrameHolder} frame */

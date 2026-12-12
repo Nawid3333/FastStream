@@ -13,6 +13,7 @@ import {
   videoUnits,
 } from './helpers/mpegts.mjs';
 import {find, readBoxes, readDuration, readMp4, readSampleEntry} from './helpers/mp4boxes.mjs';
+import {fragment as fmp4Fragment, initSegment, videoTrack} from './helpers/fmp4.mjs';
 
 // The HLS save (HLS2MP4) on transport streams through the real (patched) hls.js, read back box by
 // box.
@@ -440,6 +441,53 @@ describe('HLS2MP4: sample entries', () => {
    */
   const contains = (haystack, needle) => Buffer.from(haystack).indexOf(Buffer.from(needle)) !== -1;
 
+  // Exercise the collector with metadata returned after the real TS remuxer runs.
+  function avcFragments(...parameterSets) {
+    const converter = new HLS2MP4();
+    const setup = converter.setup.bind(converter);
+    vi.spyOn(converter, 'setup').mockImplementation((...args) => {
+      setup(...args);
+      const pushData = converter.transmuxer.pushData.bind(converter.transmuxer);
+      let index = 0;
+      vi.spyOn(converter.transmuxer, 'pushData').mockImplementation((...args) => {
+        const result = pushData(...args);
+        return {...result, videoTrack: {...result.videoTrack, ...parameterSets[index++]}};
+      });
+    });
+    const fragments = parameterSets.map((_, sn) => fragment(0, {sn, cc: sn, start: sn}, muxSegment({
+      video: {
+        type: StreamTypes.H264,
+        units: videoUnits({start: ticks(1.4 + sn), count: 25, frame: FRAME, picture: h264AccessUnit}),
+      },
+    })));
+    return save(fragments, {converter});
+  }
+
+  it('writes distinct AVC parameter sets once, in encounter order', async () => {
+    const {sps, pps} = ParameterSets.H264;
+    const nextPps = Uint8Array.of(0x68, 0x51, 0x19, 0x40);
+    const {tracks} = await avcFragments({pps: [pps]}, {pps: [nextPps, pps]}, {pps: [nextPps]});
+    const {entry} = readSampleEntry(find(tracks.vide.trak.children, 'mdia/minf/stbl/stsd'));
+    const {body} = find(readBoxes(entry, 86), 'avcC');
+    expect(new Uint8Array(body.buffer, body.byteOffset, body.byteLength)).toEqual(Uint8Array.of(
+        1, ...sps.subarray(1, 4), 0xff, 0xe1, 0, sps.length, ...sps,
+        2, 0, pps.length, ...pps, 0, nextPps.length, ...nextPps,
+    ));
+  });
+
+  it('saves a stream with more parameter sets than the sample entry counts, or one too long, with the first', async () => {
+    const {sps, pps} = ParameterSets.H264;
+    const manySps = Array.from({length: 40}, (_, i) => Uint8Array.of(...sps, i));
+    const manyPps = Array.from({length: 300}, (_, i) => Uint8Array.of(...pps, i >> 8, i & 0xff));
+    const {tracks} = await avcFragments({sps: manySps, pps: [new Uint8Array(0x10000), ...manyPps]});
+    const {entry} = readSampleEntry(find(tracks.vide.trak.children, 'mdia/minf/stbl/stsd'));
+    const {body} = find(readBoxes(entry, 86), 'avcC');
+    expect(body.getUint8(5) & 0x1f).toBe(31);
+    const ppsAt = 6 + 31 * (2 + sps.length + 1);
+    expect(body.getUint8(ppsAt)).toBe(255);
+    expect(body.byteLength).toBe(ppsAt + 1 + 255 * (2 + pps.length + 2));
+  });
+
   it('describes HEVC video as hvc1 with its VPS, SPS and PPS', async () => {
     // hls.js demuxes HEVC from a transport stream; the save wrote it under an avc1 entry
     // with an avcC made of HEVC parameter sets, which nothing decodes.
@@ -686,6 +734,19 @@ describe('HLS2MP4: a save written to disk as it goes', () => {
 // HLS2MP4 hands the transmuxer each fragment as a Uint8Array, and the transmuxer copied it
 // before demuxing: a 458 MB save copied 458 MB more, a fragment at a time.
 describe('Transmuxer: the fragment it is given', () => {
+  it.each([false, true])('rejects fMP4 in the transport stream save (init data: %s)', async (hasInit) => {
+    const track = videoTrack({timescale: 90000});
+    const media = await fmp4Fragment(track, 1, 0, [{duration: FRAME, cts: 0, key: true}]).arrayBuffer();
+    const init = hasInit ? new Uint8Array(initSegment(track)) : null;
+    const converter = new HLS2MP4();
+    const level = {details: {totalduration: 1}, videoCodec: 'avc1.42c014'};
+
+    await expect(converter.convert(level, init, undefined, null, [
+      fragment(0, {sn: 0, cc: 0, start: 0}, new Uint8Array(media)),
+    ])).rejects.toThrow('Failed to find demuxer by probing fragment data');
+    expect(stores.at(-1).closed).toBe(true);
+  });
+
   it('demuxes the bytes it is given, not a copy of them', async () => {
     const {default: Transmuxer} = await import('../../chrome/player/modules/hls2mp4/transmuxer.mjs');
     const transmuxer = new Transmuxer({audioCodec: 'mp4a.40.2', videoCodec: 'avc1.42c014', initSegmentData: [], duration: 10, defaultInitPts: 0});

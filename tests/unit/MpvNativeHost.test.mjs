@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
   MaxLogBytes,
   PrivateSubtitleDirPrefix,
@@ -10,6 +10,10 @@ import {
   debugFromEnvironment,
   debugLog,
   ipcPipeFor,
+  noteWindow,
+  openPipeFor,
+  privateFolder,
+  removeOldWindowRecords,
   launchDirect,
   loadInto,
   loggedMessage,
@@ -249,16 +253,16 @@ describe('mpvIpcRequest', () => {
 // 'mpv executable not found' left a user who had typed a path in the options wondering what
 // was wrong with it, and one who had none what to do.
 describe('mpvNotFoundError', () => {
-  it('names the path the options gave', () => {
+  it('names the path from local configuration', () => {
     expect(mpvNotFoundError('D:\\Tools\\mpv-x.exe', 'win32')).toBe('mpv was not found at "D:\\Tools\\mpv-x.exe" ' +
-      '(the mpv path in FastStream\'s options): give the full path of mpv.exe, or of the folder it is in');
+      '(mpvPath in the mpv helper\'s config.json): give the full path of mpv.exe, or of the folder it is in');
     expect(mpvNotFoundError('/opt/mpv', 'linux')).toContain('give the full path of mpv, or of the folder');
   });
 
   it('says what to do without one', () => {
     for (const path of [undefined, '', '  ', 'mpv']) {
       expect(mpvNotFoundError(path, 'win32')).toBe(
-          'mpv was not found: install mpv, or give its path in FastStream\'s options (MPV section)');
+          'mpv was not found: install mpv, or set mpvPath in the mpv helper\'s config.json');
     }
   });
 });
@@ -379,6 +383,97 @@ describe('start and subtitles from the player', () => {
   });
 });
 
+// Every account of a Windows PC sees its pipes' names: once an mpv closed, another account could make a pipe of that
+// name and be sent the next stream's address.
+describe('openPipeFor', () => {
+  const config = {ipcToken: 'fedcba9876543210fedcba9876543210'};
+  const id = '0123456789abcdef';
+  const gone = 2 ** 31 - 4;
+  let records;
+  beforeEach(() => {
+    records = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-mpv-records-'));
+  });
+  afterEach(() => {
+    fs.rmSync(records, {recursive: true, force: true});
+  });
+
+  it('names the pipe of a window whose mpv runs', async () => {
+    await noteWindow(records, '', id, process.pid);
+    expect(openPipeFor(config, '', records, 'win32')).toBe(ipcPipeFor(config, 'win32', {}, id));
+    await noteWindow(records, id, id, process.pid);
+    expect(openPipeFor(config, id, records, 'win32')).toBe(ipcPipeFor(config, 'win32', {}, id));
+  });
+
+  it('names a pipe nobody has, a new one each time, for a window not open, its mpv gone, or a broken record', async () => {
+    const asked = [openPipeFor(config, '', records, 'win32')];
+    await noteWindow(records, '', id, gone);
+    asked.push(openPipeFor(config, '', records, 'win32'));
+    for (const text of ['', '{"id":"..\\\\x","pid":' + process.pid + '}', `{"id":"${id}","pid":0}`, 'null']) {
+      fs.writeFileSync(path.join(records, 'faststream-mpv-window-main.json'), text);
+      asked.push(openPipeFor(config, '', records, 'win32'));
+    }
+    expect(new Set(asked).size).toBe(6);
+    for (const pipe of asked) {
+      expect(pipe).toMatch(/^\\\\\.\\pipe\\faststream-mpv-[0-9a-f]{32}-[0-9a-f]{16}$/);
+      expect(pipe).not.toContain(id);
+    }
+  });
+
+  it('is written down although another program has the old record open for a moment (Windows)', async () => {
+    await noteWindow(records, '', id, gone);
+    const reader = fs.openSync(path.join(records, 'faststream-mpv-window-main.json'), 'r');
+    setTimeout(() => fs.closeSync(reader), 50);
+    await noteWindow(records, '', id, process.pid);
+    expect(openPipeFor(config, '', records, 'win32')).toBe(ipcPipeFor(config, 'win32', {}, id));
+    expect(fs.readdirSync(records)).toEqual(['faststream-mpv-window-main.json']);
+  });
+
+  it('leaves no half record behind where it cannot be written', async () => {
+    fs.mkdirSync(path.join(records, 'faststream-mpv-window-main.json'));
+    await expect(noteWindow(records, '', id, process.pid)).rejects.toThrow();
+    expect(fs.readdirSync(records)).toEqual(['faststream-mpv-window-main.json']);
+  });
+
+  it('loses the records of closed windows, and only those', async () => {
+    const open = 'fedcba9876543210';
+    await noteWindow(records, open, open, process.pid);
+    await noteWindow(records, id, id, gone);
+    // Another helper may be writing the main window's anew.
+    await noteWindow(records, '', id, gone);
+    fs.writeFileSync(path.join(records, 'config.json'), '{}');
+    removeOldWindowRecords(records);
+    expect(fs.readdirSync(records).sort())
+        .toEqual(['config.json', `faststream-mpv-window-${open}.json`, 'faststream-mpv-window-main.json']);
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('privateFolder', () => {
+  let base;
+  beforeEach(() => {
+    base = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-mpv-private-'));
+  });
+  afterEach(() => {
+    fs.rmSync(base, {recursive: true, force: true});
+  });
+
+  it('makes a folder of the user\'s alone, and takes it again', () => {
+    const folder = path.join(base, 'a');
+    privateFolder(folder);
+    expect(fs.statSync(folder).mode & 0o777).toBe(0o700);
+    expect(() => privateFolder(folder)).not.toThrow();
+  });
+
+  it('refuses one others may open, and a link', () => {
+    const open = path.join(base, 'open');
+    fs.mkdirSync(open);
+    fs.chmodSync(open, 0o777);
+    expect(() => privateFolder(open)).toThrow(/not a folder of this user alone/);
+    privateFolder(path.join(base, 'real'));
+    fs.symlinkSync(path.join(base, 'real'), path.join(base, 'link'));
+    expect(() => privateFolder(path.join(base, 'link'))).toThrow(/not a folder of this user alone/);
+  });
+});
+
 describe('ipcPipeFor', () => {
   const token = 'fedcba9876543210fedcba9876543210';
 
@@ -393,18 +488,18 @@ describe('ipcPipeFor', () => {
   });
 
   it('is a socket in the user\'s runtime folder elsewhere, not a Windows name (#153)', () => {
-    expect(ipcPipeFor({}, 'linux', {XDG_RUNTIME_DIR: '/run/user/1000'})).toMatch(/^\/run\/user\/1000\/faststream-mpv-\d+\.sock$/);
+    expect(ipcPipeFor({}, 'linux', {XDG_RUNTIME_DIR: '/run/user/1000'})).toMatch(/^\/run\/user\/1000\/faststream-mpv-\d+\/mpv\.sock$/);
     expect(ipcPipeFor({}, 'darwin', {}).startsWith(os.tmpdir())).toBe(true);
     expect(ipcPipeFor({ipcToken: token}, 'linux', {})).not.toContain('pipe');
   });
 
   it('fits a Unix socket path in macOS\'s long temp folder', () => {
-    // /var/folders/xx/.../T/ with the name and its token came to about 106 bytes, over a
-    // socket path's 103: mpv could not make its socket, and nothing reached it again.
+    // /var/folders/xx/.../T/ with the name and its token is over a socket path's 103 bytes: mpv could not make
+    // its socket, and nothing reached it again.
     const macTemp = '/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000gn/T/';
     const socket = ipcPipeFor({ipcToken: token}, 'darwin', {TMPDIR: macTemp});
     expect(Buffer.byteLength(socket)).toBeLessThanOrEqual(103);
-    expect(socket).toMatch(new RegExp(`^/tmp/faststream-mpv-\\d+-${token}\\.sock$`));
+    expect(socket).toMatch(new RegExp(`^/tmp/faststream-mpv-\\d+/${token}\\.sock$`));
     // A short temp folder stays where it is.
     expect(ipcPipeFor({ipcToken: token}, 'darwin', {TMPDIR: '/tmp/x'}).startsWith('/tmp/x/')).toBe(true);
   });
@@ -413,7 +508,7 @@ describe('ipcPipeFor', () => {
     const id = '0123456789abcdef';
     expect(ipcPipeFor({ipcToken: token}, 'win32', {}, id)).toBe(`\\\\.\\pipe\\faststream-mpv-${token}-${id}`);
     expect(ipcPipeFor({ipcToken: token}, 'linux', {XDG_RUNTIME_DIR: '/run/user/1000'}, id))
-        .toMatch(new RegExp(`^/run/user/1000/faststream-mpv-\\d+-${token}-${id}\\.sock$`));
+        .toMatch(new RegExp(`^/run/user/1000/faststream-mpv-\\d+/${token}-${id}\\.sock$`));
     expect(ipcPipeFor({ipcToken: token}, 'win32', {}, '')).toBe(ipcPipeFor({ipcToken: token}, 'win32'));
     const macTemp = '/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000gn/T/';
     expect(Buffer.byteLength(ipcPipeFor({ipcToken: token}, 'darwin', {TMPDIR: macTemp}, id))).toBeLessThanOrEqual(103);
@@ -423,8 +518,8 @@ describe('ipcPipeFor', () => {
   });
 
   it('carries the token elsewhere too when there is one: the temp folder can be shared (glm\'s review)', () => {
-    expect(ipcPipeFor({ipcToken: token}, 'linux', {})).toMatch(new RegExp(`/faststream-mpv-\\d+-${token}\\.sock$`));
-    expect(ipcPipeFor({ipcToken: 'short'}, 'linux', {XDG_RUNTIME_DIR: '/run/user/1000'})).toMatch(/^\/run\/user\/1000\/faststream-mpv-\d+\.sock$/);
+    expect(ipcPipeFor({ipcToken: token}, 'linux', {})).toMatch(new RegExp(`/faststream-mpv-\\d+/${token}\\.sock$`));
+    expect(ipcPipeFor({ipcToken: 'short'}, 'linux', {XDG_RUNTIME_DIR: '/run/user/1000'})).toMatch(/^\/run\/user\/1000\/faststream-mpv-\d+\/mpv\.sock$/);
   });
 });
 

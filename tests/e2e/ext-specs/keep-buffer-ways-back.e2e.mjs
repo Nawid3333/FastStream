@@ -324,11 +324,9 @@ describe('Every way back to a video', function() {
       expect(result.buffered).toBeGreaterThan(0);
       expect(result.tookBack?.of).toBeGreaterThan(0);
       expect(result.tookBack.checked).toBe(true);
-      // Its own link changed only in its query: used at once. Found by the tab's page (another path, host or frame
-      // address), the kept data is used once a part downloaded anew is the same: the parts asked for before that come
-      // again (1 to 23 measured on this fast local server, of 35 to 100), never all.
-      if (mode === 'query') expect(result.again).toBe(0);
-      else expect(result.again).toBeLessThan(result.buffered / 2);
+      // The kept data is used once a part downloaded anew is the same: the parts asked for before that come again
+      // (1 to 23 measured on this fast local server, of 35 to 100), never all.
+      expect(result.again).toBeLessThan(result.buffered / 2);
       expect(result.failed).toBe(false);
     });
   }

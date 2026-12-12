@@ -238,23 +238,24 @@ export function HLSLoaderFactory(player) {
 
     loadNonFragmentInternal() {
       // A playlist, not a key or a fragment: hls.js loads one again to see what is new.
-      const isPlaylist = /** @type {HlsLoadContext} */ (this.context).frag === undefined;
+      const requestContext = /** @type {HlsLoadContext} */ (this.context);
+      const isPlaylist = requestContext.frag === undefined;
       const downloadManager = player.getClient().downloadManager;
       /**
        * @type {HlsLoadContext & {config: ?import('../../modules/hls.mjs').LoaderConfiguration,
        *   headers: Object<string, string>, postProcessor?: (entry: DownloadEntry, response: import('../../network/FetchLoader.mjs').LoaderResponse) => Promise<import('../../network/FetchLoader.mjs').LoaderResponse>}}
        */
       const details = {
-        .../** @type {HlsLoadContext} */(this.context),
+        ...requestContext,
         config: this.config,
         headers: {
-          .../** @type {HlsLoadContext} */(this.context).headers,
+          ...requestContext.headers,
           // Login headers only to the source's own site (VideoSource.headersFor).
-          ...sourceHeadersFor(/** @type {import('../../VideoSource.mjs').VideoSource} */ (player.source), /** @type {HlsLoadContext} */ (this.context).url),
+          ...sourceHeadersFor(/** @type {import('../../VideoSource.mjs').VideoSource} */ (player.source), requestContext.url),
         },
       };
       // A segment the store has no place for: decrypted here when taken over (hls.js decrypts none), and cut to its media.
-      const decrypt = isPlaylist ? null : player.fragmentRequester?.decryptionFor(/** @type {import('../../modules/hls.mjs').KeyLoaderContext|FragmentLoaderContext} */ (this.context).frag, details.headers);
+      const decrypt = isPlaylist ? null : player.fragmentRequester?.decryptionFor(/** @type {HlsFragment} */ (requestContext.frag), requestContext.headers);
       if (!isPlaylist && !details.keyInfo) {
         details.postProcessor = segmentProcessor(decrypt ?? null);
       } else if (decrypt) {

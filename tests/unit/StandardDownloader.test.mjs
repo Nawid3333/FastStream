@@ -63,6 +63,35 @@ describe('StandardDownloader', () => {
     }
   });
 
+  it('fails at once, without a request, for a local address a stream of the internet names', async () => {
+    const fetch = vi.fn(() => new Promise(() => {}));
+    vi.stubGlobal('fetch', fetch);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const download = async (source) => {
+        const manager = {onDownloaderFinished: vi.fn(), countDownloaded: vi.fn(), client: {source: {url: source}}};
+        const entry = {
+          url: 'http://192.168.1.1/1.ts',
+          onFail: vi.fn(),
+          onAbort: vi.fn(),
+          getRequest: async () => ({url: 'http://192.168.1.1/1.ts', responseType: 'arraybuffer'}),
+        };
+        const downloader = new StandardDownloader(manager);
+        downloader.run(entry);
+        await new Promise((resolve) => setTimeout(resolve));
+        downloader.destroy();
+        return entry.onFail.mock.calls.length;
+      };
+      expect(await download('https://cdn.example/a.m3u8')).toBe(1);
+      expect(fetch).not.toHaveBeenCalled();
+      expect(await download('http://192.168.1.1/a.m3u8')).toBe(0);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
   it('is free again after a download whose entry failed to take the response', async () => {
     const manager = {onDownloaderFinished: vi.fn(), countDownloaded: vi.fn()};
     const downloader = new StandardDownloader(manager);

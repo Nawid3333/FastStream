@@ -737,6 +737,9 @@
     "player_error_turn_off": {
         "message": "Desactiva FastStream con el botón de la barra de herramientas para verlo en el reproductor del sitio."
     },
+    "player_error_vpn": {
+        "message": "¡Error al cargar el video! FastStream necesita tu permiso para reproducirlo mediante Firefox VPN: haz clic aquí para permitirlo."
+    },
     "player_error_turn_off_android": {
         "message": "Desactiva FastStream desde el menú de Firefox, en «Extensiones», para verlo en el reproductor del sitio."
     },
@@ -1337,9 +1340,6 @@
     "options_mpv_allowlist_hint": {
         "message": "Los sitios de esta lista abren las transmisiones detectadas en mpv. Una URL por línea; las páginas que empiezan por esa URL también coinciden (se pueden omitir https:// y www.: crunchyroll.com @anime). Usa ~ para las expresiones regulares y ! para excluir. Los sitios sin etiqueta usan Película por defecto para la selección de shaders de mpv – añade @anime al final de la línea para los sitios de anime. También se acepta @movie, si lo quieres escribir completo. El botón mpv del reproductor puede anular esto para cada video. Con @native, mpv reproduce los vídeos de un sitio sin ningún escalador."
     },
-    "options_mpv_path": {
-        "message": "Ruta de mpv (opcional: solo si el programa de conexión no encuentra mpv por sí solo)"
-    },
     "options_mpv_fullscreen": {
         "message": "Abrir mpv en pantalla completa"
     },
@@ -1358,11 +1358,8 @@
     "options_mpv_test_ok_at": {
         "message": "mpv encontrado: $1"
     },
-    "options_mpv_test_otherpath": {
-        "message": "mpv encontrado: $1 (no se encontró la ruta indicada arriba, así que el programa de conexión usa esta)"
-    },
     "options_mpv_test_nompv": {
-        "message": "El programa de conexión funciona, pero no encontró mpv: instala mpv o escribe su ruta en «Ruta de mpv» arriba."
+        "message": "El programa de conexión funciona, pero no encontró mpv: instala mpv o configura el programa con su ruta (enlaces de arriba)."
     },
     "options_mpv_test_fail": {
         "message": "El programa de conexión de mpv no responde: ¿está instalado? Consulta los enlaces de instalación al principio de esta sección."

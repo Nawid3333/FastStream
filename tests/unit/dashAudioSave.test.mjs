@@ -66,7 +66,9 @@ function representation(id, type, {segmentBase = false} = {}) {
     range: segmentBase ? null : 'listed',
     presentationTimeOffset: 0,
     adaptation: {type, period: {start: 0}},
-    hasInitialization: () => rep.range !== null,
+    hasInitialization() {
+      return this.range !== null;
+    },
     hasSegments: () => !segmentBase,
   };
   return rep;
@@ -118,7 +120,7 @@ function dashPlayer({audio, video, files, listings, live = false, periods = 1}) 
         return rep;
       },
       updateSegmentData: async (rep) => ({segments: listings[rep.id].index.map(([start, end], i) => ({
-        media: listings[rep.id].init,
+        media: null,
         mediaRange: `${start}-${end - 1}`,
         startTime: i * 96000,
         duration: 96000,
@@ -127,7 +129,13 @@ function dashPlayer({audio, video, files, listings, live = false, periods = 1}) 
     }),
     getDashHandler: () => ({
       getInitRequest: (info, rep) => ({url: listings[rep.id].init, range: rep.range === 'listed' ? null : rep.range}),
-      _getRequestForSegment: (info, segment) => ({url: segment.media, range: null, startTime: segment.index * 2, duration: 2, index: segment.index}),
+      _getRequestForSegment: (info, segment) => ({
+        url: segment.media ?? listings[segment.representation.id].init,
+        range: segment.mediaRange ?? null,
+        startTime: segment.presentationStartTime ?? segment.index * 2,
+        duration: segment.duration ?? 2,
+        index: segment.index,
+      }),
     }),
   });
   const stream = {getStreamProcessors: () => [processor(video), ...(audio.length ? [processor(audio[0])] : [])]};
@@ -146,6 +154,8 @@ function dashPlayer({audio, video, files, listings, live = false, periods = 1}) 
     client,
     source: {url: `${SITE}/manifest.mpd`, headers: {}},
     representationDetails: new Map(),
+    listedSegments: 0,
+    savedRepresentations: new WeakSet(),
     dash: {
       getStreamController: () => ({getStreams: () => Array(periods).fill(stream), getActiveStream: () => stream}),
       getTracksFor: (type) => type === 'audio' ? audio : [video],
@@ -201,6 +211,47 @@ function served(base, file) {
 
 const options = () => ({onProgress: () => {}, registerCancel: () => {}});
 
+describe('DASH: the segments of every representation listed into the store', () => {
+  /** A player of one video and one audio representation, two segments each. */
+  const listed = () => {
+    const video = Object.assign(mediaInfo('video', '', []), {representations: [representation('v1', 'video')]});
+    const audio = Object.assign(mediaInfo('audio', 'en', []), {representations: [representation('en', 'audio')]});
+    const {player, store} = dashPlayer({audio: [audio], video, files: new Map(), listings: {
+      v1: {init: `${SITE}/v/init.mp4`, segments: [`${SITE}/v/1.m4s`, `${SITE}/v/2.m4s`]},
+      en: {init: `${SITE}/a/init.mp4`, segments: [`${SITE}/a/1.m4s`, `${SITE}/a/2.m4s`]},
+    }});
+    Object.defineProperties(player.client, {
+      fragments: {get: () => store['video-v1']},
+      audioFragments: {get: () => store['audio-en']},
+    });
+    return {player, store};
+  };
+
+  it('counts a live stream\'s segments once, however often its manifest is read again', () => {
+    const {player, store} = listed();
+    for (let i = 0; i < 1000; i++) player.extractAllFragments();
+    expect(player.listedSegments).toBe(4);
+    expect(store['audio-en']).toHaveLength(2);
+  });
+
+  it('lists no more past the limit, and saves no video without its sound', () => {
+    const {player, store} = listed();
+    player.listedSegments = 499999;
+    player.extractAllFragments();
+    expect(store['video-v1']).toHaveLength(2);
+    expect(store['audio-en']).toHaveLength(0);
+    expect(player.canSave()).toEqual({canSave: false, isComplete: false});
+  });
+
+  it('saves no video whose list ended at the limit: the file would end there too', () => {
+    const {player} = listed();
+    player.extractAllFragments();
+    expect(player.canSave().canSave).toBe(true);
+    player.listedSegments = 500000;
+    expect(player.canSave().canSave).toBe(false);
+  });
+});
+
 describe('DASH: another language\'s adaptation set, never played', () => {
   it('lists its segments from the manifest, stores them under its level and saves them', async () => {
     const english = mediaInfo('audio', 'en', [representation('en', 'audio')]);
@@ -255,6 +306,38 @@ describe('DASH: another language\'s adaptation set, never played', () => {
     expect(store['audio-de'].map((fragment) => fragment.start)).toEqual(index.map((_, i) => i * 2));
     const saved = await tracksOf(result.blob);
     expect(saved[0].packets).toEqual((await tracksOf(file))[0].packets);
+  });
+
+  it('can cancel while initialization discovery is still pending', async () => {
+    const germanRep = representation('de', 'audio', {segmentBase: true});
+    const german = mediaInfo('audio', 'de', [germanRep]);
+    german.representations = [germanRep];
+    const {player, store} = dashPlayer({
+      audio: [german],
+      video: Object.assign(mediaInfo('video', '', []), {representations: [representation('v1', 'video')]}),
+      files: new Map(),
+      listings: {},
+    });
+    const {promise, resolve} = Promise.withResolvers();
+    const updateInitData = vi.fn(() => promise);
+    const stream = player.dash.getStreamController().getActiveStream();
+    const processor = stream.getStreamProcessors().find((candidate) => candidate.getType() === 'audio');
+    processor.getSegmentsController = () => ({updateInitData});
+    stream.getStreamProcessors = () => [processor];
+
+    const registerCancel = vi.fn();
+    const save = player.saveAudioTrack('audio-de', {...options(), registerCancel});
+    expect(updateInitData).toHaveBeenCalledOnce();
+    expect(registerCancel).toHaveBeenCalledOnce();
+    registerCancel.mock.calls[0][0]();
+    await expect(save).rejects.toThrow('Cancelled');
+
+    // An answer after that neither lists into the store, by then maybe the next video's, nor changes the track that plays.
+    updateInitData.mock.calls[0][0].range = '0-10';
+    resolve();
+    await promise;
+    expect(store['audio-de']).toBeUndefined();
+    expect(germanRep.range).toBeNull();
   });
 
   it('refuses one of a live stream, and a stream of several periods', () => {

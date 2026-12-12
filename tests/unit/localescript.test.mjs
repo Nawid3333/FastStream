@@ -73,3 +73,24 @@ describe('localescript.mjs --whitelist', () => {
     expect(combined.hello).toEqual({en: 'Hello'});
   });
 });
+
+describe('localescript.mjs --split', () => {
+  const split = (locale) => {
+    fs.writeFileSync(path.join(tmp, 'combined-locales.json'), JSON.stringify({hello: {en: 'Changed', [locale]: 'Olá'}}));
+    return run('--split');
+  };
+  const messages = (locale) => JSON.parse(fs.readFileSync(path.join(tmp, 'chrome', '_locales', locale, 'messages.json'), 'utf8'));
+
+  it('writes a new locale', () => {
+    expect(split('pt_BR').status).toBe(0);
+    expect(messages('pt_BR')).toEqual({hello: {message: 'Olá'}});
+  });
+
+  it('refuses a locale whose name leads out of _locales, before it writes any', () => {
+    const {status, out} = split('../../outside');
+    expect(status).toBe(1);
+    expect(out).toContain('Not a locale name: "../../outside"');
+    expect(fs.existsSync(path.join(tmp, 'outside'))).toBe(false);
+    expect(messages('en').hello.message).toBe('Hello');
+  });
+});

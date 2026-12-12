@@ -14,6 +14,9 @@ import fs from 'node:fs';
 
 import {fingerprint} from './ast-compare.mjs';
 
+// More than any library vendored here takes.
+const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
+
 const args = process.argv.slice(2);
 /** @type {string[]} */
 const positional = [];
@@ -97,6 +100,22 @@ async function candidates() {
   return out;
 }
 
+/**
+ * A candidate's text. Counted as it is decompressed: a small answer can unpack to any size.
+ * @param {Response} res
+ * @return {Promise<string>}
+ */
+async function readSource(res) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of /** @type {ReadableStream<Uint8Array>} */ (res.body)) {
+    size += chunk.length;
+    if (size > MAX_SOURCE_BYTES) throw new Error(`larger than ${MAX_SOURCE_BYTES} bytes`);
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString();
+}
+
 const target = fingerprint(fs.readFileSync(localPath, 'utf8'));
 console.log(`${localPath}: normalised AST is ${target.length} chars\n`);
 
@@ -114,12 +133,11 @@ for (const c of list) {
     rows.push({label: c.label, note: `unavailable (${res.status})`});
     continue;
   }
-  const src = await res.text();
   let fp;
   try {
-    fp = fingerprint(src);
+    fp = fingerprint(await readSource(res));
   } catch (e) {
-    rows.push({label: c.label, note: `unparseable: ${/** @type {Error} */ (e).message}`});
+    rows.push({label: c.label, note: `unreadable: ${/** @type {Error} */ (e).message}`});
     continue;
   }
   let i = 0;

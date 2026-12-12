@@ -44,6 +44,31 @@ describe('elementHeaderCommands', () => {
   });
 });
 
+describe('DirectVideoPlayer save failures', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('aborts the fetch and preserves the write error', async () => {
+    const writeError = new Error('Save exceeds the memory limit');
+    const read = vi.fn().mockResolvedValueOnce({done: false, value: new Uint8Array([1])});
+    let signal;
+    vi.stubGlobal('fetch', async (_url, options) => {
+      signal = options.signal;
+      return {ok: true, headers: new Headers(), body: {getReader: () => ({read})}};
+    });
+    const filestream = new WritableStream({write() {
+      throw writeError;
+    }});
+    const player = {
+      source: {url: 'https://cdn.test/video.webm'},
+      sourceFetchHeaders: async () => ({}),
+    };
+
+    await expect(DirectVideoPlayer.prototype.saveVideo.call(player, {filestream})).rejects.toBe(writeError);
+    expect(signal.aborted).toBe(true);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+});
+
 // A URL without an extension was saved as .webm, one ending in .php as .php: most direct
 // videos are MP4.
 describe('saveExtension', () => {

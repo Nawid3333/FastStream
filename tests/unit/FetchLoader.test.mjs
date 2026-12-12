@@ -503,6 +503,37 @@ describe('FetchLoader', () => {
     expect(new Uint8Array(response.data)).toEqual(new Uint8Array([1, 2, 3]));
   });
 
+  it.each([
+    ['arraybuffer', 64, 17],
+    ['text', 4, 17],
+  ])('ends an answer that never does, without a retry (%s)', async (responseType, megabytes, pieces) => {
+    // One piece over and over: the test holds no more than that.
+    const piece = new Uint8Array(megabytes * 1024 * 1024);
+    let sent = 0;
+    const cancel = vi.fn();
+    const fetch = vi.fn(async () => new Response(new ReadableStream({
+      pull(controller) {
+        if (++sent > 40) controller.close();
+        else controller.enqueue(piece);
+      },
+      cancel,
+    }, {highWaterMark: 0}), {status: 200}));
+    vi.stubGlobal('fetch', fetch);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const loader = new FetchLoader();
+    const recorder = makeCallbackRecorder();
+    loader.addCallbacks(recorder);
+    loader.load(makeRequest({responseType}), makeConfig({maxRetry: 6}));
+    await vi.runAllTimersAsync();
+
+    expect(recorder.calls.map((c) => c.type)).toEqual(['onError']);
+    expect(loader.stats.error.code).toBe(413);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(sent).toBe(pieces);
+    expect(cancel).toHaveBeenCalled();
+  });
+
   it('waits firstByteTimeout for an answer\'s body to start, and timeout between its pieces', async () => {
     // A server slow to begin (12 s to its first byte, as some do) against one that stops part-way.
     const times = [];
@@ -1429,7 +1460,6 @@ describe('FetchLoader through the page', () => {
 
   afterEach(() => {
     PageFetch.configure(null);
-    PageFetch.setGate(null);
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -1482,26 +1512,6 @@ describe('FetchLoader through the page', () => {
     expect(recorder.calls[0].args[0].error.code).toBe(403);
     expect(recorder.calls[0].args[0].error.page).toBe('HTTP 403');
     expect(PageFetch.routes('https://example.com/fragment.ts')).toBe(false);
-  });
-
-  it('asks no page the gate closes (Firefox VPN carries it, and FastStream may not use the VPN)', async () => {
-    const page = pageAnswering([[206, {'content-range': 'bytes 0-2/10', 'content-type': 'video/mp4'}, [7, 8, 9]]]);
-    PageFetch.configure({tabId: 1, frameId: 0}, page.connect);
-    const gate = vi.fn(async () => false);
-    PageFetch.setGate(gate);
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('Forbidden', {status: 403})));
-    const recorder = await load(makeRequest({rangeStart: 0, rangeEnd: 3}));
-    expect(recorder.calls.map((c) => c.type)).toEqual(['onError']);
-    expect(recorder.calls[0].args[0].error.code).toBe(403);
-    expect(page.seen).toEqual([]);
-    expect(gate).toHaveBeenCalledWith('https://example.com/fragment.ts');
-
-    // Open: the same file comes through the page.
-    gate.mockResolvedValue(true);
-    PageFetch.configure({tabId: 1, frameId: 0}, page.connect);
-    const opened = await load(makeRequest({rangeStart: 0, rangeEnd: 3}));
-    expect(opened.calls.map((c) => c.type)).toEqual(['onProgress', 'onSuccess']);
-    expect(page.seen).toHaveLength(1);
   });
 
   it('says why the page failed in the final error', async () => {

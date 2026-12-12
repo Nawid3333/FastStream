@@ -6,11 +6,10 @@
 
 ## Vendored libraries
 
-hls.js is the npm release, **1.7.4**, plus `patches/hls.js@1.7.4.patch` (the extra
-demuxer exports, `outputSamples` on the remux result and the VTT part-loading guard, all in
-`dist/hls.mjs`), which pnpm applies at install; the playback worker is hls.js's own
+hls.js is the npm release, **1.7.5**, plus `patches/hls.js@1.7.5.patch` (the extra
+demuxer exports and a limit on `EXT-X-SKIP`, both in `dist/hls.mjs`), which pnpm applies at install; the playback worker is hls.js's own
 `dist/hls.worker.js`, unpatched (2026-10-22); dash.js is `dashjs@5.3.0` with its patch the same way
-(the versions as of 2026-11-13: package.json and pnpm-workspace.yaml's patchedDependencies). The
+(the versions as of 2026-12-12: package.json and pnpm-workspace.yaml's patchedDependencies). The
 in-tree hls.js they replaced was 1.6.9 with 466 lines of divergence across 22 hunks (1.3%),
 not a fork; that diff is kept as `docs/hls.js-1.6.9-faststream.patch`. See
 [docs/vendored-libraries.md](docs/vendored-libraries.md) for the hunk classification.
@@ -39,7 +38,7 @@ they belong in the Phase 7 npm migration rather than being removed:
 
 | File | What it is | npm |
 |---|---|---|
-| `remux/mediabunny.mjs` | **Mediabunny 1.60.0**, MPL-2.0 (file-level: shipped unmodified, its licence header kept) | `mediabunny@1.60.0` |
+| `remux/mediabunny.mjs` | **Mediabunny 1.66.5**, MPL-2.0 (file-level: shipped unmodified, its licence header kept) | `mediabunny@1.66.5` |
 | `remux/mediabunny-ac3.mjs`, `remux/mediabunny-ac3.worker.js` | **@mediabunny/ac3**, MPL-2.0, shipped unmodified (the module's import of `mediabunny` pointed at the copy beside it); the worker holds FFmpeg's AC-3/E-AC-3 decoder in WebAssembly, LGPL-2.1+, its text in `remux/mediabunny-ac3.ffmpeg-LGPL-2.1.txt` and LICENSE.md | `@mediabunny/ac3@1.66.5` (since 2026-12-04, player.md "Dolby sound converted") |
 
 Until 2026-10-10 the table also had ONNX Runtime Web (`vad/ort.wasm.mjs` and its wasm)
@@ -88,6 +87,15 @@ press opens (a real WebDriver press, held until the mode shows), and checks the 
   (main.mjs reaches ToolManager.mjs through FastStreamClient and InterfaceController), and
   every spec that opens it fails. Not caught: a break only in Firefox's own turning of mouse
   moves into drag events, or only in the dragovers of a long pointer path.
+
+## tldts (the public suffix list)
+
+`siteOfHost` (`VideoSource.mjs`) decides which hosts are one site, and so which requests carry a source's Cookie
+and Authorization. Its rule of thumb (the last two labels, three under `co.uk` and the like) took the tenants of a
+shared host (`a.pages.dev`, `b.pages.dev`, `*.cloudfront.net`) for one site. tldts ships the list with its private
+section: 139 KB (50 KB zipped), 6 ms to load, under a microsecond per host (measured 2026-12-12 in Node 26).
+Firefox has the list itself (`browser.publicSuffix`, since 153), but not for the player: in a page's frame it gets
+only the APIs a content script gets.
 
 ## Tools: reasons behind the code
 

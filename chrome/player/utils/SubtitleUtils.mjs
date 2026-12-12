@@ -176,23 +176,36 @@ export class SubtitleUtils {
   static xml2vtt(data) {
     const parser = new DOMParser();
     const xml = parser.parseFromString(data, 'text/xml');
-    const cues = xml.getElementsByTagName('text');
+    const cues = Array.from(xml.getElementsByTagName('text'));
     const result = ['WEBVTT'];
-    // No start: left out; no duration: until the next one starts (2 s for the last).
-    const starts = Array.from(cues, (cue) => parseFloat(/** @type {string} */ (cue.getAttribute('start'))));
+    const starts = cues.map((cue) => {
+      // The format has none, and each one inside another would copy that one's text again.
+      if (cue.getElementsByTagName('text').item(0)) {
+        throw new Error('Nested text cues are not supported in timed-text XML');
+      }
+      return parseFloat(/** @type {string} */ (cue.getAttribute('start')));
+    });
+    /** @type {Array<number|undefined>} */
+    const nextStarts = [];
+    // The starts after this one, each greater than the one pushed after it: a nearer start hides those it reaches.
+    /** @type {number[]} */
+    const later = [];
+    for (let i = starts.length - 1; i >= 0; i--) {
+      const start = starts[i];
+      if (!Number.isFinite(start)) continue;
+      while (later.length && later[later.length - 1] <= start) {
+        later.pop();
+      }
+      nextStarts[i] = later.at(-1);
+      later.push(start);
+    }
+
+    // No start: left out; no duration: until the next cue that starts later (2 s without one).
     for (let i = 0; i < cues.length; i++) {
       const start = starts[i];
       if (!Number.isFinite(start)) continue;
       const dur = parseFloat(/** @type {string} */ (cues[i].getAttribute('dur')));
-      let next;
-      if (!Number.isFinite(dur)) {
-        for (let j = i + 1; j < starts.length; j++) {
-          if (Number.isFinite(starts[j]) && starts[j] > start) {
-            next = starts[j];
-            break;
-          }
-        }
-      }
+      const next = nextStarts[i];
       const end = start + (Number.isFinite(dur) ? dur : (next !== undefined ? next - start : 2));
       const text = this.translateXMLEntities(cues[i].textContent);
       result.push(result.length + '\n' + this.vttTimeFormat(start) + ' --> ' + this.vttTimeFormat(end) + '\n' + text);
@@ -367,7 +380,8 @@ export class SubtitleUtils {
     if (cueText) {
       // Not after the last '>': [^>]* from every "<br" there would be quadratic.
       const end = cueText.lastIndexOf('>') + 1;
-      const text = cueText.substring(0, end).replace(/<\s*\/?\s*br\b[^>]*>/gi, '\n') + cueText.substring(end);
+      // Only scan a second run of whitespace if a slash separates the two.
+      const text = cueText.substring(0, end).replace(/<\s*(?:\/\s*)?br\b[^>]*>/gi, '\n') + cueText.substring(end);
       // A blank line ends a WebVTT cue: a <br> beside a line end, or first, makes none.
       cue += text.replace(/\n{2,}/g, '\n').replace(/^\n/, '');
     }

@@ -737,6 +737,9 @@
     "player_error_turn_off": {
         "message": "Desative o FastStream pelo botão dele na barra de ferramentas para assisti-lo no reprodutor do próprio site."
     },
+    "player_error_vpn": {
+        "message": "Falha ao carregar o vídeo! O FastStream precisa da sua permissão para reproduzi-lo via Firefox VPN: clique aqui para permitir."
+    },
     "player_error_turn_off_android": {
         "message": "Desative o FastStream no menu do Firefox, em Extensões, para assisti-lo no reprodutor do próprio site."
     },
@@ -1337,9 +1340,6 @@
     "options_mpv_allowlist_hint": {
         "message": "Sites nesta lista abrem streams detectados no mpv. Uma URL por linha; páginas que começam com essa URL também correspondem (https:// e www. podem ser omitidos: crunchyroll.com @anime). Use ~ para regex e ! para excluir. Sites sem etiqueta usam Filme por padrão na escolha de shaders do mpv – adicione @anime ao final da linha para sites de anime. @movie também é aceito, se você quiser escrever por extenso. O botão mpv do reprodutor pode substituir isso para cada vídeo. Com @native, o mpv reproduz os vídeos de um site sem nenhum upscaler."
     },
-    "options_mpv_path": {
-        "message": "Caminho do mpv (opcional: apenas se o auxiliar do mpv não encontrar o mpv por conta própria)"
-    },
     "options_mpv_fullscreen": {
         "message": "Abrir o mpv em tela cheia"
     },
@@ -1358,11 +1358,8 @@
     "options_mpv_test_ok_at": {
         "message": "mpv encontrado: $1"
     },
-    "options_mpv_test_otherpath": {
-        "message": "mpv encontrado: $1 (o caminho definido acima não foi encontrado, então o auxiliar do mpv usa este)"
-    },
     "options_mpv_test_nompv": {
-        "message": "O auxiliar do mpv funciona, mas não encontrou o mpv: instale o mpv, ou informe o caminho dele em “Caminho do mpv” acima."
+        "message": "O auxiliar do mpv funciona, mas não encontrou o mpv: instale o mpv, ou configure o auxiliar com o caminho dele (links acima)."
     },
     "options_mpv_test_fail": {
         "message": "O auxiliar do mpv não respondeu – ele está instalado? Veja os links de instalação no início desta seção."

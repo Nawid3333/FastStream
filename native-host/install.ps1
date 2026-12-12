@@ -89,11 +89,10 @@ if (-not (Test-Path -LiteralPath $MpvPath)) {
     Write-Warning "mpv not found at '$MpvPath' - the host will fall back to 'mpv' on PATH."
 }
 
-# 1. Copy the host and write config
+# 1. Write config and copy the host, in this order: update-local.ps1 takes a host that is there as installed.
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-Copy-Item -LiteralPath $HostScript -Destination (Join-Path $InstallDir 'faststream-mpv-host.mjs') -Force
-
 Write-Utf8File $configPath ($config | ConvertTo-Json)
+Copy-Item -LiteralPath $HostScript -Destination (Join-Path $InstallDir 'faststream-mpv-host.mjs') -Force
 
 # 2. .bat wrapper - Windows won't start a .mjs as a program, so the manifest
 #    points at this, which runs it with node and hands on Firefox's arguments.

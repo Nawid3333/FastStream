@@ -365,7 +365,7 @@
                     var line;
                     if (self.state === "INITIAL") {
                         // We can't start parsing until we have the first line.
-                        if (!/\r\n|\n/.test(self.buffer)) {
+                        if (!/\n|\r[^]/.test(self.buffer)) {
                             return this;
                         }
 
@@ -382,7 +382,7 @@
                     var alreadyCollectedLine = false;
                     while (self.buffer) {
                         // We can't parse a line until we have the full line.
-                        if (!/\r\n|\n/.test(self.buffer)) {
+                        if (!alreadyCollectedLine && !/\n|\r[^]/.test(self.buffer)) {
                             return this;
                         }
 

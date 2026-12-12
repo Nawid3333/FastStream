@@ -25,10 +25,10 @@ overrides:
 
 patchedDependencies:
   Coloris@0.26.0: 3e23c83685a9bb75e2543e541a25c6b953b745ef1e317797be8fb8c27eebb51e
-  dashjs@5.3.0: 9196221c14d86812d6c44b40d5db5d090141bc3c62a897008775f370f23e719b
+  dashjs@5.3.0: 25dc80b9db14f7e28e9016ca49cfa06519cf42b49eb6acf69a495cad617471fd
   gif.js@0.2.0: 7f90135cc94c36690ec1e9725f81b9ec0386d2b62e08e8e6defbd864d58cc1ae
-  hls.js@1.7.5: df8ed20b0b3d468b6e4468f6ecce46e261681840e63e89d0199ceec45d066852
-  mp4box@2.6.0: 27da12d709f53e438ca735b4241a0531194b904481ba0bca69cc601b5be8a5b8
+  hls.js@1.7.5: f3503d212be5fa4406b4577a5c0757df889a030a5adb3cfa2519e8c85ccd3840
+  mp4box@2.6.0: 1e8e732a2be85e74b3f108086fcff7be41616a4e5a04b07ac163a2e09775e401
 
 importers:
 
@@ -73,7 +73,7 @@ importers:
         version: 8.19.0
       dashjs:
         specifier: 5.3.0
-        version: 5.3.0(patch_hash=9196221c14d86812d6c44b40d5db5d090141bc3c62a897008775f370f23e719b)(@svta/cml-cta@1.0.9(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1))(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1)
+        version: 5.3.0(patch_hash=25dc80b9db14f7e28e9016ca49cfa06519cf42b49eb6acf69a495cad617471fd)(@svta/cml-cta@1.0.9(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1))(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1)
       eslint:
         specifier: ^10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@8.1.1)
@@ -100,7 +100,7 @@ importers:
         version: 17.15.0
       hls.js:
         specifier: 1.7.5
-        version: 1.7.5(patch_hash=df8ed20b0b3d468b6e4468f6ecce46e261681840e63e89d0199ceec45d066852)
+        version: 1.7.5(patch_hash=f3503d212be5fa4406b4577a5c0757df889a030a5adb3cfa2519e8c85ccd3840)
       js-yaml:
         specifier: ^5.5.1
         version: 5.5.1
@@ -109,10 +109,13 @@ importers:
         version: 1.66.5
       mp4box:
         specifier: 2.6.0
-        version: 2.6.0(patch_hash=27da12d709f53e438ca735b4241a0531194b904481ba0bca69cc601b5be8a5b8)
+        version: 2.6.0(patch_hash=1e8e732a2be85e74b3f108086fcff7be41616a4e5a04b07ac163a2e09775e401)
       sortablejs:
         specifier: 1.15.7
         version: 1.15.7
+      tldts:
+        specifier: 7.6.7
+        version: 7.6.7
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -2943,6 +2946,13 @@ packages:
     resolution: {integrity: sha512-LgO3D9yZJjApUiuUfl9iFAwrtaX4+lok3wJIqttGoKCHlWUqHqbQpnxCf82L8FjgKsh4iGo78hqJwgL8F6To2A==}
     engines: {node: '>=14.0.0'}
 
+  tldts-core@7.6.7:
+    resolution: {integrity: sha512-XKwBJNIoQbr1fSjG8c5XMlmRX4MEuSRSqKfwf/F7sfhRVAWR/azbpUdPJCnKo2c3T9bemDgCKPqAAH30Lr9k2A==}
+
+  tldts@7.6.7:
+    resolution: {integrity: sha512-NXpO45vQGNakb48p6aosE8msUBe6DxBZQd3bRObCe5EXCYwRRrQLWQ26/cwaQbvMHvh6dsZn/c2QEzeBjPDRhw==}
+    hasBin: true
+
   tmp@0.2.7:
     resolution: {integrity: sha512-e0votIpp4Uo2AJYSzVHV6xCcawuiez3DzqDAbrTc3YxBkplN6e+dM13ZeIcZnDg/QpSuU2zfZ3rzwY8ukEnaXw==}
     engines: {node: '>=14.14'}
@@ -4573,7 +4583,7 @@ snapshots:
 
   css-what@8.1.0: {}
 
-  dashjs@5.3.0(patch_hash=9196221c14d86812d6c44b40d5db5d090141bc3c62a897008775f370f23e719b)(@svta/cml-cta@1.0.9(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1))(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1):
+  dashjs@5.3.0(patch_hash=25dc80b9db14f7e28e9016ca49cfa06519cf42b49eb6acf69a495cad617471fd)(@svta/cml-cta@1.0.9(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1))(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1):
     dependencies:
       '@svta/cml-608': 1.1.0
       '@svta/cml-cmcd': 2.8.2(@svta/cml-structured-field-values@1.1.6(@svta/cml-utils@1.6.1))(@svta/cml-utils@1.6.1)
@@ -5058,7 +5068,7 @@ snapshots:
     dependencies:
       hookified: 1.15.1
 
-  hls.js@1.7.5(patch_hash=df8ed20b0b3d468b6e4468f6ecce46e261681840e63e89d0199ceec45d066852): {}
+  hls.js@1.7.5(patch_hash=f3503d212be5fa4406b4577a5c0757df889a030a5adb3cfa2519e8c85ccd3840): {}
 
   hookified@1.15.1: {}
 
@@ -5497,7 +5507,7 @@ snapshots:
 
   modern-tar@0.8.5: {}
 
-  mp4box@2.6.0(patch_hash=27da12d709f53e438ca735b4241a0531194b904481ba0bca69cc601b5be8a5b8): {}
+  mp4box@2.6.0(patch_hash=1e8e732a2be85e74b3f108086fcff7be41616a4e5a04b07ac163a2e09775e401): {}
 
   ms@2.1.3: {}
 
@@ -5995,6 +6005,12 @@ snapshots:
       picomatch: 4.0.7
 
   tinyrainbow@3.2.0: {}
+
+  tldts-core@7.6.7: {}
+
+  tldts@7.6.7:
+    dependencies:
+      tldts-core: 7.6.7
 
   tmp@0.2.7: {}
 

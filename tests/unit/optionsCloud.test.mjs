@@ -197,10 +197,9 @@ describe('the cloud buttons', () => {
   });
 
   it('export the object the file export writes, and show when and where it was saved', async () => {
-    const page = await openOptionsPage({options: {mpvPath: 'C:\\Programs\\mpv\\mpv.exe', seekStepSize: 7}});
+    const page = await openOptionsPage({options: {seekStepSize: 7}});
     await page.click('export');
     const file = JSON.parse(page.files.at(-1));
-    expect(file.mpvPath).toBeUndefined();
     expect(file.seekStepSize).toBe(7);
 
     vi.spyOn(Date, 'now').mockReturnValue(NOW);
@@ -225,8 +224,8 @@ describe('the cloud buttons', () => {
   });
 
   /**
-   * A page with another computer's copy in the cloud: numbers out of their fields' limits and
-   * an mpv path, against the page's own seek step 7 and mpv path.
+   * A page with another computer's copy in the cloud, its numbers out of their fields' limits, against the page's
+   * own seek step 7.
    */
   async function pageWithCloudCopy() {
     const sync = fakeStorageSync();
@@ -234,12 +233,11 @@ describe('the cloud buttons', () => {
       ...DefaultOptions,
       seekStepSize: -5,
       autoEnableURLs: ['https://cloud.example'],
-      mpvPath: 'C:\\planted\\mpv.exe',
       subtitlesSettings: {},
       toolSettings: {},
     };
     await saveCloudCopy(sync, settings, 'linux', NOW);
-    return openOptionsPage({sync, options: {seekStepSize: 7, mpvPath: 'C:\\mine\\mpv.exe'}});
+    return openOptionsPage({sync, options: {seekStepSize: 7}});
   }
 
   it('import the cloud copy only on Replace, through the file import\'s checks', async () => {
@@ -265,7 +263,6 @@ describe('the cloud buttons', () => {
     expect(page.byId('autoEnableURLs').value).toBe('https://cloud.example');
     expect(page.savedOptions().autoEnableURLs).toEqual(['https://cloud.example']);
     expect(page.savedOptions().seekStepSize).toBe(0.1);
-    expect(page.savedOptions().mpvPath).toBe('C:\\mine\\mpv.exe');
     expect(page.confirm).not.toHaveBeenCalled();
   });
 

@@ -151,6 +151,8 @@ function createOPFSSink(filename, blobManager) {
 }
 
 const MEMORY_SINK_PENDING = 8;
+// What a save may hold in RAM: a film fits, an answer without an end does not.
+const MEMORY_SINK_MAX_RAM = 4 * 1024 * 1024 * 1024;
 
 /**
  * Memory-fallback sink, for environments without OPFS (a Firefox private
@@ -169,8 +171,25 @@ function createMemorySink(filename, blobManager) {
   // them; it now waits once MEMORY_SINK_PENDING are on their way.
   /** @type {Promise<unknown>[]} */
   const pending = [];
+  let written = 0;
+  const discard = async () => {
+    blobs.length = 0;
+    pending.length = 0;
+    await blobManager.clear().catch(() => {});
+    blobManager.close();
+  };
   return {
     async write(chunk) {
+      written += chunk.byteLength;
+      // The store is asked only once it could be over: it adds up every chunk.
+      const full = () => written > MEMORY_SINK_MAX_RAM && blobManager.ramBytes() + chunk.byteLength > MEMORY_SINK_MAX_RAM;
+      // What is still on its way to the disk leaves the RAM first.
+      if (full()) await Promise.all(pending.splice(0));
+      if (full()) {
+        // The stream calls no abort() after a write that failed.
+        await discard();
+        throw new Error('The save does not fit in memory');
+      }
       const identifier = blobManager.createBlob(chunk);
       blobs.push(identifier);
       pending.push(blobManager.whenStored(identifier));
@@ -198,17 +217,12 @@ function createMemorySink(filename, blobManager) {
         if (url) {
           URL.revokeObjectURL(url);
         }
-        await blobManager.clear().catch(() => {});
-        blobManager.close();
+        await discard();
         throw e;
       }
       closeWhenDownloaded(blobManager, url, download);
     },
-    async abort() {
-      blobs.length = 0;
-      await blobManager.clear();
-      blobManager.close();
-    },
+    abort: discard,
   };
 }
 

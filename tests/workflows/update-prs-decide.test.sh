@@ -1931,6 +1931,7 @@ new_release_is_ready() {
 migration_opened() {
   setup
   export CONCLUSION=failure RUN_ATTEMPT=2
+  printf 'Lint, test and build\tUnit tests\t2026-09-29T10:00:03Z <!-- migration-pr: 40 -->\n' >> "$STATE/failed.log"
   run_step
   check 'exit 0' test "$rc" -eq 0
   check 'labelled hold' grep -qx hold "$STATE/labels"
@@ -1947,6 +1948,7 @@ migration_opened() {
   check 'how to run CI again' grep -qF '`@dependabot rebase` on #42 runs its CI again' <(issue_of 700 body)
   check 'how to park it' grep -qF '`@dependabot ignore this major version` on #42 parks it' <(issue_of 700 body)
   check 'its marker' grep -qx '<!-- migration-pr: 42 -->' <(issue_of 700 body)
+  check 'and none that the log printed' grep -qx '<! -- migration-pr: 40 -->' <(issue_of 700 body)
   check 'the comment links it' grep -qF 'this pull request is labelled `hold`, and #700 says what to do' <(last_comment)
   check 'one comment' test "$(comments_n)" -eq 1
 }

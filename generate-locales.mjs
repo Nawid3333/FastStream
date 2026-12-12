@@ -8,6 +8,9 @@ import * as url from 'url';
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
+// Far more than a batch of UI strings takes.
+const MAX_RESPONSE_CHARS = 1024 * 1024;
+
 // A language code is 2-3 letters or 2-3 letters, a script tag of 4 and a region of 2-4, as
 // chrome/_locales names them (fr, pt_BR, zh_CN): anything else (a key like __proto__, or one
 // with a path) never writes into the locales (CodeQL js/remote-property-injection).
@@ -75,7 +78,7 @@ Options:
   --dry-run              Do not write files; print proposed changes
   --batch <n>            Number of keys per request (default: 25)
   --threads <n>          Number of concurrent batches (default: 10)
-  --timeout <seconds>    Give up on a request with no answer after this long, and retry (default: 300)
+  --timeout <seconds>    Give up on a request without a whole answer after this long, and retry (default: 300)
 
 Environment:
   OPENAI_API_KEY         Your OpenAI API key
@@ -131,8 +134,10 @@ function callOpenAI({model, messages, timeoutSeconds}) {
   });
 
   const urlObj = new URL('/v1/chat/completions', baseUrl);
+  const deadline = AbortSignal.timeout(timeoutSeconds * 1000);
   const options = {
     method: 'POST',
+    signal: deadline,
     headers: {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${apiKey}`,
@@ -140,11 +145,14 @@ function callOpenAI({model, messages, timeoutSeconds}) {
   };
 
   return new Promise((resolve, reject) => {
+    const fail = (error) => reject(deadline.aborted ? new Error(`no answer from ${urlObj.origin} in ${timeoutSeconds} s`) : error);
     const req = https.request(urlObj, options, (res) => {
       let data = '';
       res.setEncoding('utf8');
+      res.on('error', fail);
       res.on('data', (chunk) => {
         data += chunk;
+        if (data.length > MAX_RESPONSE_CHARS) res.destroy(new Error(`the answer from ${urlObj.origin} is too long`));
       });
       res.on('end', () => {
         if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
@@ -160,11 +168,7 @@ function callOpenAI({model, messages, timeoutSeconds}) {
         }
       });
     });
-    req.on('error', reject);
-    // A request that never got an answer used to wait forever (#246).
-    req.setTimeout(timeoutSeconds * 1000, () => {
-      req.destroy(new Error(`no answer from ${urlObj.origin} in ${timeoutSeconds} s`));
-    });
+    req.on('error', fail);
     req.write(payload);
     req.end();
   });
@@ -394,6 +398,7 @@ async function run() {
 }
 
 run().catch((err) => {
-  console.error('Error:', err.message);
+  // It may hold text of the API's answer: quoted, so on one line and without control characters.
+  console.error('Error:', JSON.stringify(String(err.message)));
   process.exit(1);
 });

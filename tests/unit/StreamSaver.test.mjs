@@ -121,3 +121,46 @@ it('fails a save to the memory sink whose chunk the store lost, and downloads no
   expect(Utils.downloadURL).not.toHaveBeenCalled();
   expect(state.stores[0].close).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  ['refuses', 'a save that fills the memory and discards its chunks', Infinity],
+  ['takes', 'one whose chunks went to disk', 0],
+])('%s %s', async (verb, what, ram) => {
+  state.opfs = false;
+  const writer = streamSaver.createWriteStream('video.webm').getWriter();
+  const chunk = {byteLength: 1024 * 1024 * 1024};
+  await writer.write(chunk);
+  const store = state.stores[0];
+  store.ramBytes = vi.fn(() => Math.min(ram, store.blobs.size * chunk.byteLength));
+  for (let i = 1; i < 4; i++) await writer.write(chunk);
+  // Not asked before the save could be over: that adds up every chunk.
+  expect(store.ramBytes).not.toHaveBeenCalled();
+  if (verb === 'takes') {
+    await writer.write(chunk);
+    await writer.write(chunk);
+    expect(store.blobs.size).toBe(6);
+    return;
+  }
+  await expect(writer.write(chunk)).rejects.toThrow('does not fit in memory');
+  expect(store.blobs.size).toBe(0);
+  expect(store.close).toHaveBeenCalledTimes(1);
+  expect(Utils.downloadURL).not.toHaveBeenCalled();
+});
+
+it('waits for the chunks on their way to the disk before it refuses a save', async () => {
+  state.opfs = false;
+  const writer = streamSaver.createWriteStream('video.webm').getWriter();
+  const chunk = {byteLength: 1024 * 1024 * 1024};
+  await writer.write(chunk);
+  const store = state.stores[0];
+  const moves = [];
+  store.whenStored = () => new Promise((resolve) => moves.push(resolve));
+  store.ramBytes = () => moves.length * chunk.byteLength;
+  for (let i = 1; i < 5; i++) await writer.write(chunk);
+  // Four wait for the disk: one more is over, until they are there.
+  const sixth = writer.write(chunk);
+  await vi.advanceTimersByTimeAsync(0);
+  moves.splice(0).forEach((resolve) => resolve());
+  await sixth;
+  expect(store.blobs.size).toBe(6);
+});

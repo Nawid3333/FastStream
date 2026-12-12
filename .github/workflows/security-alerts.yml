@@ -749,7 +749,7 @@ jobs:
             if ! lstate=$(gh pr view "$num" --json state --jq .state); then lstate=GONE; fi
             if [ "$lstate" = OPEN ]; then
               gh pr view "$num" --json body --jq .body > "$T/pr-body.md"
-              if ! grep -q 'security-overrides: closed-by-run' "$T/pr-body.md"; then
+              if ! grep -qF '<!-- security-overrides: closed-by-run -->' "$T/pr-body.md"; then
                 printf '\n<!-- security-overrides: closed-by-run -->\n' >> "$T/pr-body.md"
                 gh pr edit "$num" --body-file "$T/pr-body.md" > /dev/null
               fi
@@ -795,7 +795,7 @@ jobs:
             if [ -s "$T/fates.md" ]; then cat "$T/fates.md"; else printf '(its body no longer lists alerts)\n'; fi
           } > "$T/comment.md"
           gh pr view "$num" --json body --jq .body > "$T/pr-body.md"
-          if ! grep -q 'security-overrides: closed-by-run' "$T/pr-body.md"; then
+          if ! grep -qF '<!-- security-overrides: closed-by-run -->' "$T/pr-body.md"; then
             printf '\n<!-- security-overrides: closed-by-run -->\n' >> "$T/pr-body.md"
             gh pr edit "$num" --body-file "$T/pr-body.md" > /dev/null
           fi

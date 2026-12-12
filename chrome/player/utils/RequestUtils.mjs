@@ -67,21 +67,30 @@ export class RequestResult {
 
 /**
  * @param {Response} response
- * @param {(progress: {loaded: number, total: number, lengthComputable: boolean}) => void} onProgress
+ * @param {((progress: {loaded: number, total: number, lengthComputable: boolean}) => void)|undefined} onProgress
+ * @param {number} maxBytes - Of the decoded body.
  * @return {Promise<Response>} The whole body, readable as text, ArrayBuffer or Blob again.
  */
-async function readWithProgress(response, onProgress) {
+async function readBody(response, onProgress, maxBytes) {
   const total = Number(response.headers.get('Content-Length')) || 0;
   const reader = /** @type {ReadableStream<Uint8Array>} */ (response.body).getReader();
   /** @type {BlobPart[]} */
   const chunks = [];
   let loaded = 0;
-  for (;;) {
-    const {done, value} = await reader.read();
-    if (done) break;
-    chunks.push(/** @type {Uint8Array<ArrayBuffer>} */ (value));
-    loaded += value.byteLength;
-    onProgress({loaded, total, lengthComputable: total > 0});
+  try {
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      loaded += value.byteLength;
+      if (loaded > maxBytes) throw new RangeError('Response exceeds the byte limit');
+      chunks.push(/** @type {Uint8Array<ArrayBuffer>} */ (value));
+      onProgress?.({loaded, total, lengthComputable: total > 0});
+    }
+  } catch (e) {
+    void reader.cancel().catch(() => {});
+    throw e;
+  } finally {
+    reader.releaseLock();
   }
   return new Response(new Blob(chunks), {headers: response.headers});
 }
@@ -122,6 +131,8 @@ export class RequestUtils {
    * @param {string} [options.responseType] - '' or 'text', 'json', 'arraybuffer' or 'blob'.
    * @param {{start: number, end: number}} [options.range]
    * @param {(progress: {loaded: number, total: number, lengthComputable: boolean}) => void} [options.onProgress]
+   * @param {number} [options.maxResponseBytes] - A body over it fails, as a network failure does.
+   * @param {AbortSignal} [options.signal]
    * @param {boolean} [options.usePlusForSpaces]
    * @param {any} [options.data]
    * @param {any} [options.body] - Alias for data.
@@ -170,6 +181,7 @@ export class RequestUtils {
       const response = await fetch(options.url + query, {
         method,
         headers,
+        signal: options.signal,
         // fetch() refuses a body for GET and HEAD.
         body: /^(GET|HEAD)$/i.test(method) ? undefined : (options.data || options.body),
       });
@@ -177,7 +189,8 @@ export class RequestUtils {
       result.statusText = response.statusText;
       result.responseURL = response.url;
       result.headers = response.headers;
-      const body = options.onProgress && response.body ? await readWithProgress(response, options.onProgress) : response;
+      const body = response.body && (options.onProgress || options.maxResponseBytes !== undefined) ?
+        await readBody(response, options.onProgress, options.maxResponseBytes ?? Infinity) : response;
       if (responseType === 'arraybuffer') {
         result.response = await body.arrayBuffer();
       } else if (responseType === 'blob') {
@@ -201,7 +214,7 @@ export class RequestUtils {
     return result;
   }
   /**
-   * @param {{url: string, method?: string, type?: string, headers?: Object<string, string>, query?: QueryParams, responseType?: string, range?: {start: number, end: number}, onProgress?: (progress: {loaded: number, total: number, lengthComputable: boolean}) => void, usePlusForSpaces?: boolean, data?: *, body?: *, header_commands?: Array<Object>}|string} details - Request details or URL string.
+   * @param {Parameters<typeof RequestUtils.request>[0]|string} details - Request details or URL string.
    * @param {Function} [callback] - callback(error, xhr, body).
    * @return {Promise<RequestResult|undefined>} Undefined when request() threw.
    */

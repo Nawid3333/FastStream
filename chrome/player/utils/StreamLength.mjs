@@ -111,8 +111,9 @@ export class StreamLength {
     /** @type {Array<string>} */
     const audioAndSubtitles = [];
     let renditions = false;
-    // Tags before the same URI share one search for it: a crafted playlist must not be quadratic.
-    let uriLine = -1;
+    // A variant's tag, until its URI; of several before one URI, the last is its.
+    /** @type {?string} */
+    let variantTag = null;
     for (let i = first + 1; i < lines.length; i++) {
       const line = lines[i];
       const mediaAttributes = line.startsWith('#EXT-X-MEDIA:') ? line.slice('#EXT-X-MEDIA:'.length) : null;
@@ -122,18 +123,13 @@ export class StreamLength {
         if (uri) media.push(uri);
         if (uri && /(?:^|,)\s*TYPE\s*=\s*(AUDIO|SUBTITLES)\s*(?:,|$)/i.test(mediaAttributes)) audioAndSubtitles.push(uri);
       } else if (line.startsWith('#EXT-X-STREAM-INF:')) {
-        if (uriLine <= i) {
-          uriLine = i + 1;
-          while (uriLine < lines.length && (lines[uriLine] === '' || lines[uriLine].startsWith('#'))) {
-            uriLine++;
-          }
-        }
-        const uri = lines[uriLine];
-        if (!uri) continue;
-        const attributes = line.slice('#EXT-X-STREAM-INF:'.length);
+        variantTag = line;
+      } else if (variantTag !== null && line !== '' && !line.startsWith('#')) {
+        const attributes = variantTag.slice('#EXT-X-STREAM-INF:'.length);
+        variantTag = null;
         const bandwidth = Number(/(?:^|,)\s*BANDWIDTH\s*=\s*(\d+)/i.exec(attributes)?.[1]) || 0;
         const height = Number(/(?:^|,)\s*RESOLUTION\s*=\s*\d+x(\d+)/i.exec(attributes)?.[1]) || 0;
-        variants.push({uri, bandwidth, height});
+        variants.push({uri: line, bandwidth, height});
       }
     }
     return variants.length > 0 ? {variants, renditions, media, audioAndSubtitles} : null;

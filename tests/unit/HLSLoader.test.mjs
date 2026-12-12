@@ -6,12 +6,17 @@ import {HLSLoaderFactory as hlsLoaderFactory} from '../../chrome/player/players/
 
 /**
  * A player with just what HLSLoader reaches.
- * @param {Object} [stored] - What client.getFragment answers.
+ * @param {Object|null} [stored] - The only fragment in the client's store.
  * @return {Object} The player and its spies.
  */
 function makePlayer(stored = null) {
   const getFile = vi.fn(() => ({abort() {}}));
   const requestFragment = vi.fn(() => ({abort() {}}));
+  const fragments = [];
+  if (stored) {
+    const hlsFrag = {sn: 5, ...stored.getFrag()};
+    fragments[hlsFrag.sn === 'initSegment' ? -1 : 0] = {...stored, hlsFrag};
+  }
   const player = {
     source: {headers: {}},
     activeRequests: [],
@@ -20,8 +25,7 @@ function makePlayer(stored = null) {
     withPlayableAudio: (text) => text,
     checkSegmentAudio: () => {},
     getIdentifier: (trackID, level) => `${trackID}:${level}`,
-    // A level stored from sequence number 0 (HLSFragmentStore), when anything is stored.
-    client: {getFragment: vi.fn(() => stored), getFragments: () => (stored ? Object.assign([], {snBase: 0}) : undefined)},
+    client: {getFragment: (level, index) => fragments[index], getFragments: () => (stored ? fragments : undefined)},
     getClient: () => ({downloadManager: {getFile, getIdentifier: (details) => details.url, forgetCompletedFile: vi.fn()}}),
     // decryptionFor: null for a segment FastStream does not decrypt itself
     fragmentRequester: {requestFragment, decryptionFor: () => null},
@@ -281,11 +285,15 @@ describe('HLSLoader, init segments', () => {
     // The playlist's EXT-X-MAP moved to another address after the level's init was stored.
     const {player, getFile, requestFragment} = makePlayer(storedInit(INIT));
     const other = {...INIT, url: 'http://127.0.0.1/init-b.mp4'};
-    new (hlsLoaderFactory(player))().load({url: other.url, frag: other}, {}, fragmentCallbacks());
+    player.source = {url: 'http://127.0.0.1/index.m3u8', headers: {Cookie: 'session=test'}};
+    player.fragmentRequester.decryptionFor = vi.fn(() => null);
+    const headers = {Accept: 'application/octet-stream'};
+    new (hlsLoaderFactory(player))().load({url: other.url, frag: other, headers}, {}, fragmentCallbacks());
 
     expect(requestFragment).not.toHaveBeenCalled();
     expect(getFile).toHaveBeenCalledTimes(1);
-    expect(getFile.mock.calls[0][0].url).toBe(other.url);
+    expect(getFile.mock.calls[0][0]).toMatchObject({url: other.url, headers: {...headers, Cookie: 'session=test'}});
+    expect(player.fragmentRequester.decryptionFor).toHaveBeenCalledWith(other, headers);
   });
 
   it('fails a load it could not start, rather than leaving hls.js waiting for it', () => {

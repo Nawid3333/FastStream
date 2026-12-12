@@ -8,6 +8,7 @@ import {defineConfig} from 'vitest/config';
 // update (31 failures in hls2mp4 until a build).
 const root = import.meta.dirname;
 const VENDORED = new Map([
+  ['chrome/player/modules/tldts.mjs', 'node_modules/tldts/dist/index.esm.min.js'],
   ['chrome/player/modules/hls.mjs', 'node_modules/hls.js/dist/hls.mjs'],
   ['chrome/player/modules/mp4box/mp4box.all.mjs', 'node_modules/mp4box/dist/mp4box.all.mjs'],
   // Line endings aside (normaliseText).

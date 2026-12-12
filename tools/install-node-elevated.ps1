@@ -19,6 +19,9 @@ reports; msiexec never returns codes like them.
 param([string]$Msi, [string]$Sha256)
 
 $ErrorActionPreference = 'Stop'
+# Only Windows' own modules, set before any command loads one: the user's module folder comes
+# first in the search path, and a module there could stand in for Get-Acl with admin rights.
+$env:PSModulePath = "$PSHOME\Modules"
 . (Join-Path $PSScriptRoot 'update-local-lib.ps1')
 
 if (-not ($Sha256 -match '^[0-9a-f]{64}$')) { throw '-Sha256 has to be the 64 hex digits the un-elevated half read off SHASUMS256.txt' }

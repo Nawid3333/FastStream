@@ -217,8 +217,8 @@ them.
 5. Put your mpv path into `config.json` next to the host script
    (`{"mpvPath": "C:\\Program Files\\mpv\\mpv.exe"}`), or rely on the
    lookups in [Configuration](#configuration). On a PC with other accounts,
-   add `"ipcToken"` with 32 random hex digits (see step 2 above); without it
-   the pipe has a fixed name.
+   add `"ipcToken"` with 32 random hex digits (see step 2 above): it is part
+   of the pipe's name.
 
 On **Linux and macOS**:
 
@@ -238,16 +238,15 @@ Restart Firefox afterwards. In FastStream's options page, use
 
 The host takes the first mpv it finds, in this order:
 
-1. The options page's **mpv path** (sent with each message).
-2. `mpvPath` in `config.json` next to the host script.
-3. `C:\Program Files\mpv\mpv.exe`, then `C:\Program Files (x86)\mpv\mpv.exe`.
-4. `mpv` on `PATH` (`mpv.exe` on Windows).
+1. `mpvPath` in `config.json` next to the host script. To change it on Windows, run
+   `install.ps1 -MpvPath "D:\Apps\mpv\mpv.exe"` again.
+2. `C:\Program Files\mpv\mpv.exe`, then `C:\Program Files (x86)\mpv\mpv.exe`.
+3. `mpv` on `PATH` (`mpv.exe` on Windows).
 
-(The `FASTSTREAM_MPV_PATH` environment variable is no longer read: use `mpvPath`.)
+The extension cannot name one, so a path set in FastStream's options before helper 34 counts no
+longer: give it to `install.ps1`. Keep mpv out of the browser's download folder.
 
-A folder works too: the host looks for `mpv.exe` in it. So a path in the
-options page wins over `config.json`, which matters when an old one there
-seems to be ignored.
+A folder works too: the host looks for `mpv.exe` in it.
 
 A path to `mpv.com`, mpv's console wrapper, starts the `mpv.exe` beside it
 when there is one (`mpv-x86_64.com` the `mpv-x86_64.exe`): the wrapper starts

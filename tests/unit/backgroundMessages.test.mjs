@@ -87,8 +87,7 @@ describe('Who may send the background a message', () => {
 
   it('ignores a content script that asks for the mpv test, which tells the mpv path', async () => {
     bg = await loadBackground({
-      options: {mpvMode: true, mpvPath: 'C:/mpv/mpv.exe'},
-      onNative: (m) => ({ok: true, mpv: true, path: m.mpvPath}),
+      onNative: () => ({ok: true, mpv: true, path: 'C:/mpv/mpv.exe'}),
     });
     expect(await bg.message({type: 'MPV_TEST'}, {tabId: 1, url: PAGE})).toBe(undefined);
     await bg.wait(500);

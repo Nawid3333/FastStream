@@ -10,6 +10,9 @@ import {allDownloaded} from '../AudioTrackSave.mjs';
 // MP4Player's level ids: '<track kind>:<index>', 1 its audio tracks.
 const AUDIO_TRACK = 1;
 
+// Above any real sample or sample table; a crafted size would allocate up to the file's length, which the server names.
+const MAX_READ_BYTES = 64 * 1024 * 1024;
+
 /**
  * Reads byte ranges of a file out of its stored ranges (MP4Player's fragments, one every `size` bytes), each fetched
  * when first needed. A track's samples are read in file order, so the last few ranges are kept.
@@ -53,6 +56,7 @@ export class StoredFileReader {
    * @return {Promise<Uint8Array>}
    */
   async read(start, end) {
+    if (end - start > MAX_READ_BYTES) throw new RangeError(`A read of ${end - start} bytes at once`);
     const out = new Uint8Array(end - start);
     for (let index = Math.floor(start / this.size); index * this.size < end; index++) {
       const bytes = await this.range(index);

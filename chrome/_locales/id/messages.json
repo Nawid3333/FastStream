@@ -737,6 +737,9 @@
     "player_error_turn_off": {
         "message": "Matikan FastStream dengan tombol bilah alatnya untuk menontonnya di pemutar situs."
     },
+    "player_error_vpn": {
+        "message": "Gagal memuat video! FastStream memerlukan izin Anda untuk memutarnya melalui Firefox VPN: klik di sini untuk mengizinkannya."
+    },
     "player_error_turn_off_android": {
         "message": "Matikan FastStream dari menu Firefox, di bagian Ekstensi, untuk menontonnya di pemutar situs."
     },
@@ -1337,9 +1340,6 @@
     "options_mpv_allowlist_hint": {
         "message": "Situs dalam daftar ini membuka stream yang terdeteksi di mpv. Satu URL per baris; halaman yang diawali dengan URL tersebut juga cocok (https:// dan www. bisa dihilangkan: crunchyroll.com @anime). Gunakan ~ untuk regex dan ! untuk mengecualikan. Situs tanpa tag memakai Film secara bawaan untuk pemilihan shader mpv – tambahkan @anime di akhir baris untuk situs anime. @movie juga diterima, jika Anda ingin menuliskannya secara utuh. Tombol mpv di pemutar dapat menimpanya untuk setiap video. Dengan @native, mpv memutar video situs tanpa upscaler apa pun."
     },
-    "options_mpv_path": {
-        "message": "Jalur mpv (opsional: hanya jika program penghubung mpv tidak menemukan mpv secara otomatis)"
-    },
     "options_mpv_fullscreen": {
         "message": "Buka mpv dalam layar penuh"
     },
@@ -1358,11 +1358,8 @@
     "options_mpv_test_ok_at": {
         "message": "mpv ditemukan: $1"
     },
-    "options_mpv_test_otherpath": {
-        "message": "mpv ditemukan: $1 (jalur di atas tidak ditemukan, jadi program penghubung mpv memakai jalur ini)"
-    },
     "options_mpv_test_nompv": {
-        "message": "Program penghubung mpv berfungsi, tetapi tidak menemukan mpv: instal mpv, atau masukkan jalurnya di \"Jalur mpv\" di atas."
+        "message": "Program penghubung mpv berfungsi, tetapi tidak menemukan mpv: instal mpv, atau siapkan program penghubung dengan jalurnya (tautan di atas)."
     },
     "options_mpv_test_fail": {
         "message": "Program penghubung mpv tidak merespons – apakah sudah terpasang? Lihat tautan penyiapan di awal bagian ini."

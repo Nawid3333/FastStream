@@ -220,23 +220,19 @@ describe('PageFetch (the player\'s routes)', () => {
     expect(PageFetch.routes('https://cdn.example/a.mp4')).toBe(false);
   });
 
-  it('asks its gate once per origin and source, and lets everything through without one or when it throws', async () => {
-    expect(await PageFetch.allows('https://cdn.example/a.ts')).toBe(true);
-    const gate = vi.fn(async (url) => !url.includes('vpn.example'));
-    PageFetch.setGate(gate);
-    expect(await PageFetch.allows('https://vpn.example/a.ts')).toBe(false);
-    expect(await PageFetch.allows('https://vpn.example/b.ts')).toBe(false);
-    expect(await PageFetch.allows('https://cdn.example/a.ts')).toBe(true);
-    expect(gate).toHaveBeenCalledTimes(2);
-    // A new source asks again (the permission may have been given meanwhile).
-    PageFetch.configure({tabId: 1, frameId: 0}, () => fakePort());
-    await PageFetch.allows('https://vpn.example/c.ts');
-    expect(gate).toHaveBeenCalledTimes(3);
-    PageFetch.setGate(async () => {
-      throw new Error('no answer');
-    });
-    expect(await PageFetch.allows('https://vpn.example/d.ts')).toBe(true);
-    PageFetch.setGate(null);
+  it('forgets its remembered route and fails a streaming response when the relay disconnects', async () => {
+    const port = fakePort();
+    PageFetch.configure({tabId: 1, frameId: 0}, () => port);
+    const url = 'https://cdn.example/a.mp4';
+    const pending = PageFetch.fetch(url);
+    port.answer({id: 1, status: 200, headers: {}});
+    const response = await pending;
+    PageFetch.route(url);
+
+    port.gone();
+
+    expect(PageFetch.routes(url)).toBe(false);
+    await expect(response.arrayBuffer()).rejects.toThrow('The page is gone');
   });
 
   it('takes no page for a tab or frame that is none', () => {

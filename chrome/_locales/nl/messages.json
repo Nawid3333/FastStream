@@ -737,6 +737,9 @@
     "player_error_turn_off": {
         "message": "Zet FastStream uit met de knop in de werkbalk om de video in de eigen speler van de site te bekijken."
     },
+    "player_error_vpn": {
+        "message": "Video laden mislukt! FastStream heeft je toestemming nodig om de video via Firefox VPN af te spelen: klik hier om dit toe te staan."
+    },
     "player_error_turn_off_android": {
         "message": "Zet FastStream uit via het Firefox-menu, onder Extensies, om de video in de eigen speler van de site te bekijken."
     },
@@ -1337,9 +1340,6 @@
     "options_mpv_allowlist_hint": {
         "message": "Sites op deze lijst openen gedetecteerde streams in mpv. Eén URL per regel; pagina's die met die URL beginnen, komen ook overeen (https:// en www. mogen worden weggelaten: crunchyroll.com @anime). Gebruik ~ voor regex en ! om uit te sluiten. Sites zonder label gebruiken standaard Film voor de shaderkeuze van mpv – voeg @anime toe aan het einde van een regel voor anime-sites. @movie wordt ook geaccepteerd, als je het voluit wilt schrijven. De mpv-knop van de speler kan dit per video overschrijven. Met @native speelt mpv de video's van een site af zonder upscaler."
     },
-    "options_mpv_path": {
-        "message": "mpv-pad (optioneel: alleen als het mpv-hulpje mpv niet zelf vindt)"
-    },
     "options_mpv_fullscreen": {
         "message": "mpv op volledig scherm openen"
     },
@@ -1358,11 +1358,8 @@
     "options_mpv_test_ok_at": {
         "message": "mpv gevonden: $1"
     },
-    "options_mpv_test_otherpath": {
-        "message": "mpv gevonden: $1 (het pad hierboven is niet gevonden, dus het mpv-hulpje gebruikt dit)"
-    },
     "options_mpv_test_nompv": {
-        "message": "Het mpv-hulpje werkt, maar vond mpv niet: installeer mpv, of vul het pad in bij ‘mpv-pad’ hierboven."
+        "message": "Het mpv-hulpje werkt, maar vond mpv niet: installeer mpv, of stel het hulpje in met het pad (links hierboven)."
     },
     "options_mpv_test_fail": {
         "message": "Het mpv-hulpje reageerde niet – is het geïnstalleerd? Zie de installatielinks bovenaan deze sectie."

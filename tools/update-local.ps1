@@ -217,9 +217,15 @@ Invoke-Step 'npm' {
 }
 
 Invoke-Step 'pnpm' {
-    $pin = ((Get-Content -Raw -LiteralPath (Join-Path $repo 'package.json') | ConvertFrom-Json).packageManager) -replace '^pnpm@', '' -replace '\+.*$', ''
+    $packageManager = (Get-Content -Raw -LiteralPath (Join-Path $repo 'package.json') | ConvertFrom-Json).packageManager
+    # npm would also take a URL or a file for the version, and run its install script. A
+    # Corepack hash after the version is left out: npm checks the registry's own.
+    if ([string]$packageManager -notmatch '^pnpm@(\d+\.\d+\.\d+)(\+sha\d+\.[0-9a-f]+)?$') {
+        throw "package.json's packageManager is not pnpm@<version>: $packageManager"
+    }
+    $pin = $Matches[1]
     $have = Get-ToolVersion 'pnpm'
-    if ((ConvertTo-Version $have) -ge (ConvertTo-Version $pin)) {
+    if ((ConvertTo-Version $have) -ge [version]$pin) {
         Note "pnpm ${have}: up to date (package.json pins $pin)"
     }
     elseif (-not $Apply) {

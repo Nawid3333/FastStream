@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {linkChange, looseLink, signatureParams, withoutSignature} from '../../chrome/player/network/LinkSignature.mjs';
+import {changesWithLink, linkChange, looseLink, signatureParams, withoutSignature} from '../../chrome/player/network/LinkSignature.mjs';
 
 // A link issued anew (a reload, a fresh link) carries a new signature, and so does every file
 // of the video: the same file is found under either issue with the signature left out.
@@ -92,5 +92,29 @@ describe('linkChange and looseLink', () => {
     const change = /** @type {*} */ (linkChange('https://cdn.test/hls/x/m.m3u8?t=AAA&s=1&e=9', 'https://cdn.test/hls/x/m.m3u8?t=BBB&s=2&e=9'));
     const url = 'https://cdn.test/hls/x/seg-7.ts?t=AAA&s=1&e=9#frag';
     expect(looseLink(url, change, true)).toBe(withoutSignature(url, change.params));
+  });
+});
+
+describe('changesWithLink', () => {
+  /**
+   * @param {string} part
+   * @param {string} oldStream
+   * @param {string} newStream
+   * @return {boolean}
+   */
+  const changes = (part, oldStream, newStream) => changesWithLink(part, /** @type {*} */ (linkChange(oldStream, newStream)));
+  const signed = 'https://cdn.test/hls/AAA/m.m3u8?t=1';
+
+  it('a part with the old signature, token or host in it, and the stream\'s own file', () => {
+    expect(changes('https://cdn.test/hls/AAA/1.ts?t=1', signed, signed.replace('t=1', 't=2'))).toBe(true);
+    expect(changes('https://cdn.test/hls/AAA/1.ts', signed, signed.replace('AAA', 'BBB'))).toBe(true);
+    expect(changes('https://cdn.test/other/1.ts', signed, signed.replace('cdn', 'cdn2'))).toBe(true);
+    expect(changes(signed, signed, 'https://cdn.test/another/depth/hls/m.m3u8')).toBe(true);
+  });
+
+  it('no part without them, however its address is written, and none under the same link', () => {
+    expect(changes('https://cdn.test/hls/AAA/a b%20c.ts?q=x%20y', signed, signed.replace('t=1', 't=2'))).toBe(false);
+    expect(changes('https://img.test/hls/1.ts', signed, signed.replace('cdn', 'cdn2'))).toBe(false);
+    expect(changes(signed, signed, signed + '#x')).toBe(false);
   });
 });

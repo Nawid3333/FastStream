@@ -737,6 +737,9 @@
     "player_error_turn_off": {
         "message": "Wyłącz FastStream przyciskiem na pasku narzędzi, aby obejrzeć je w odtwarzaczu strony."
     },
+    "player_error_vpn": {
+        "message": "Nie udało się załadować wideo! FastStream potrzebuje Twojej zgody, aby odtworzyć je przez Firefox VPN: kliknij tutaj, aby zezwolić."
+    },
     "player_error_turn_off_android": {
         "message": "Wyłącz FastStream w menu Firefoksa, w sekcji Rozszerzenia, aby obejrzeć je w odtwarzaczu strony."
     },
@@ -1337,9 +1340,6 @@
     "options_mpv_allowlist_hint": {
         "message": "Witryny z tej listy otwierają wykryte strumienie w mpv. Jeden adres URL na wiersz; strony zaczynające się od tego adresu też pasują (https:// i www. można pominąć: crunchyroll.com @anime). Użyj ~ dla wyrażeń regularnych i ! do wykluczania. Witryny bez znacznika domyślnie używają Filmu do wyboru shaderów mpv - dodaj @anime na końcu wiersza dla witryn anime. @movie też jest akceptowany, jeśli chcesz to zapisać wprost. Przycisk mpv w odtwarzaczu może to nadpisać dla każdego wideo. Z @native mpv odtwarza filmy z witryny bez żadnego upscalera."
     },
-    "options_mpv_path": {
-        "message": "Ścieżka do mpv (opcjonalna: tylko jeśli host mpv sam nie znajdzie mpv)"
-    },
     "options_mpv_fullscreen": {
         "message": "Otwieraj mpv na pełnym ekranie"
     },
@@ -1358,11 +1358,8 @@
     "options_mpv_test_ok_at": {
         "message": "Znaleziono mpv: $1"
     },
-    "options_mpv_test_otherpath": {
-        "message": "Znaleziono mpv: $1 (nie znaleziono ścieżki podanej wyżej, więc host mpv używa tej)"
-    },
     "options_mpv_test_nompv": {
-        "message": "Host mpv działa, ale nie znalazł mpv: zainstaluj mpv albo wpisz jego ścieżkę w „Ścieżka do mpv” wyżej."
+        "message": "Host mpv działa, ale nie znalazł mpv: zainstaluj mpv albo skonfiguruj hosta z jego ścieżką (linki wyżej)."
     },
     "options_mpv_test_fail": {
         "message": "Host mpv nie odpowiada - czy jest zainstalowany? Zobacz linki instalacyjne na początku tej sekcji."
@@ -1503,7 +1500,7 @@
         "message": "Odtwarzaj przez Firefox VPN"
     },
     "player_vpn_allow_tooltip": {
-        "message": "Ta strona otrzymuje swoje wideo przez Firefox VPN, ale żądania FastStream nie przechodzą przez niego, a witryna może je odrzucić. Kliknij, aby FastStream też mógł korzystać z Firefox VPN: zezwalaasz na to jednorazowo, na stronie uprawnień FastStream, która się otworzy."
+        "message": "Ta strona otrzymuje swoje wideo przez Firefox VPN, ale żądania FastStream nie przechodzą przez niego, a witryna może je odrzucić. Kliknij, aby FastStream też mógł korzystać z Firefox VPN: zezwalasz na to jednorazowo, na stronie uprawnień FastStream, która się otworzy."
     },
     "player_vpn_stopped": {
         "message": "Firefox VPN zatrzymany: odśwież stronę"

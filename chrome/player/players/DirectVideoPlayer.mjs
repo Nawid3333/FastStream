@@ -356,8 +356,11 @@ export default class DirectVideoPlayer extends EventEmitter {
       }
       await writer.close();
     } catch (e) {
-      await writer.abort();
-      if (controller.signal.aborted) {
+      const cancelled = controller.signal.aborted;
+      // A failed write stops the read loop, but the response can still be open.
+      controller.abort();
+      await writer.abort(e).catch(() => {});
+      if (cancelled) {
         throw new Error('Cancelled');
       }
       throw e;

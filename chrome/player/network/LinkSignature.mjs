@@ -61,7 +61,7 @@ export function withoutSignature(url, signature) {
  * @property {Set<string>} oldTokens - The old link's path segments that changed.
  * @property {Set<string>} newTokens
  * @property {Set<string>} params - The query parameters whose values changed.
- * @property {boolean} samePlace - The same host and path: only the query changed, which says it is the same file.
+ * @property {boolean} samePlace - The same host and path: only the query may have changed.
  */
 
 /**
@@ -108,6 +108,27 @@ export function linkChange(oldUrl, newUrl) {
     params,
     samePlace: before.origin === after.origin && before.pathname === after.pathname,
   };
+}
+
+/**
+ * Whether a part's address goes with the stream's old link: its signature, token or host is in it. Any other part (a
+ * signed playlist's plain segments) keeps its address under the new link.
+ * @param {string} url - One of the old stream's.
+ * @param {LinkChange} change
+ * @return {boolean}
+ */
+export function changesWithLink(url, change) {
+  if (change.samePlace && !change.params.size) return false;
+  if (url.split('#')[0] === change.oldStream) return true;
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch (e) {
+    return false;
+  }
+  return (change.oldOrigin !== change.newOrigin && parsed.origin === change.oldOrigin) ||
+    parsed.pathname.split('/').some((part) => change.oldTokens.has(part)) ||
+    [...change.params].some((name) => parsed.searchParams.has(name));
 }
 
 /**

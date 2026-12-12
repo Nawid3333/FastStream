@@ -8,6 +8,7 @@ import {
   applyHunksByContext,
   bumpPackageJson,
   checkJavaScript,
+  checkedPath,
   dropDependabotIgnores,
   mergeText,
   mergeWebpack,
@@ -25,6 +26,51 @@ import {
 // dash.js 5.2.1 upgrade.
 
 const hunksOf = (diff) => parseDiff(diff)[0].hunks;
+
+describe('patch path safety', () => {
+  it.each([
+    '../file',
+    'dist/../file',
+    '/file',
+    'C:relative',
+    'C:/file',
+    'dist\\file',
+    'dist//file',
+    'dist/file:stream',
+    'dist/NUL.txt',
+    'dist/file.',
+  ])('rejects %j in a patch header', (file) => {
+    expect(() => parseDiff(`diff --git a/${file} b/${file}\r\n`)).toThrow(/unsafe patch path/);
+  });
+
+  it('accepts a nested package file and a missing output path', () => {
+    const file = 'dist/.internal/output.mjs';
+    expect(parseDiff(`diff --git a/${file} b/${file}\r\n`)).toEqual([{file, hunks: []}]);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'recut-path-'));
+    try {
+      expect(checkedPath(dir, file)).toBe(path.join(dir, file));
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+
+  it.skipIf(process.platform === 'win32')('refuses linked roots, directories and dangling file links', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'recut-links-'));
+    try {
+      const release = path.join(dir, 'release');
+      const other = path.join(dir, 'other');
+      fs.mkdirSync(release);
+      fs.mkdirSync(other);
+      fs.symlinkSync(other, path.join(release, 'dist'), 'dir');
+      fs.symlinkSync(path.join(other, 'missing'), path.join(release, 'file.mjs'), 'file');
+      expect(() => checkedPath(release, 'dist/output.mjs')).toThrow(/symbolic link/);
+      expect(() => checkedPath(release, 'file.mjs')).toThrow(/symbolic link/);
+      expect(() => checkedPath(path.join(release, 'dist'), 'output.mjs')).toThrow(/symbolic link/);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+});
 
 describe('applyHunks', () => {
   it('applies a pnpm patch that drops the last line of a file without a final newline, as pnpm does', () => {
@@ -237,6 +283,23 @@ describe('renameHashedChunks', () => {
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
+  });
+
+  it('ignores a lookalike release filename with punctuation in the hash', () => {
+    const original = `['rolldown-runtime-w6R9maHv.mjs']`;
+    const dir = dist({'rolldown-runtime-not\'a-hash.mjs': ''});
+    try {
+      expect(renameHashedChunks(original, dir, [])).toEqual({text: original, renamed: []});
+      fs.writeFileSync(path.join(dir, 'rolldown-runtime-Nw2xQ9st.mjs'), '');
+      expect(renameHashedChunks(original, dir, []).text).toBe(`['rolldown-runtime-Nw2xQ9st.mjs']`);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+
+  it.each([`styp-a'+evil()+'b.mjs`, 'styp-a"b.mjs', 'styp-a\\b.mjs', 'styp-a\nb.mjs'])('refuses to write a recorded rename to %j into the script', (name) => {
+    const known = [{from: 'dist/styp-9TIZZDLN.mjs', to: `dist/${name}`}];
+    expect(() => renameHashedChunks(chunkLine, os.tmpdir(), known)).toThrow(/unsafe chunk name/);
   });
 
   it('keeps a name that is already the current one in the release', () => {

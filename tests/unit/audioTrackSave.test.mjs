@@ -196,6 +196,12 @@ describe('StoredFileReader', () => {
   it('fails for bytes past the last stored range\'s end', async () => {
     await expect(reader([]).read(20, 26)).rejects.toThrow('ends at 25');
   });
+
+  it('rejects oversized reads before asking for any stored range', async () => {
+    const asked = [];
+    await expect(reader(asked).read(0, 65 * 1024 * 1024)).rejects.toThrow('A read of 68157440 bytes at once');
+    expect(asked).toEqual([]);
+  });
 });
 
 /**
@@ -341,5 +347,17 @@ describe('DirectVideoPlayer: the audio track saved', () => {
     expect(player(null).canSaveAudio(null).canSave).toBe(false);
     await expect(player({url: 'https://media.example/film.mp4'}).saveAudioTrack('1:0', saveOptions().options))
         .rejects.toThrow('no such audio track');
+  });
+
+  it('rejects playlist bytes served as a direct file', async () => {
+    const url = 'https://media.example/film.mp4';
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      new Response('#EXTM3U\n', {headers: {'Content-Length': '8'}}));
+
+    await expect(player({url, headers: {Authorization: 'Bearer test-token'}}).saveAudioTrack(null, saveOptions().options))
+        .rejects.toThrow(mb.UnsupportedInputFormatError);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][0]).toBe(url);
+    expect(new Headers(fetch.mock.calls[0][1]?.headers).get('Authorization')).toBe('Bearer test-token');
   });
 });

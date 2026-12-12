@@ -9,14 +9,14 @@ it.
 Method: fetch every candidate npm release, diff each against the in-tree
 copy, and take the smallest diff as the base version. Reproduce with
 `docs/hls.js-1.6.9-faststream.patch` - that reproduces the original 1.6.9
-measurement. Today's patch is `patches/hls.js@1.7.4.patch`, applied by pnpm
+measurement. Today's patch is `patches/hls.js@1.7.5.patch`, applied by pnpm
 (`pnpm-workspace.yaml`, `patchedDependencies`).
 
 ## hls.js
 
-**Base version: 1.7.4** (2026-10-29, from 1.7.3, bumped 2026-09-11 from 1.7.2, which was
-itself upgraded 2026-09-06 from 1.6.9). Now **1 hunk, the export list in `dist/hls.mjs`, an
-11-line patch** (2026-10-29; 4 hunks and 40 lines before, 6 and 62 before 2026-10-22) — down
+**Base version: 1.7.5** (2026-12-09, from 1.7.4; 1.7.3 bumped 2026-09-11 from 1.7.2, which was
+itself upgraded 2026-09-06 from 1.6.9). Now **2 hunks in `dist/hls.mjs`: the export list
+and `EXT-X-SKIP`** (2026-12-12; 1 from 2026-10-29; 4 hunks and 40 lines before, 6 and 62 before 2026-10-22) — down
 from the original 22 hunks / 466 lines against 1.6.9. The reduction plan below (originally
 written against a 1.7.1 target) was carried out one version further at the
 1.7.2 step, re-verifying every claim against the actual 1.7.2 npm release
@@ -25,15 +25,17 @@ rather than trusting the old table.
 ### What's still patched
 
 **Extra exports (1 hunk).** The export list is widened to include
-`AACDemuxer`, `MP3Demuxer`, `MP4Demuxer`, `TSDemuxer`, `MP4Remuxer` and
-`PassThroughRemuxer` — exactly the six names
+`AACDemuxer`, `MP3Demuxer`, `TSDemuxer` and `MP4Remuxer` — exactly the four names
 `chrome/player/modules/hls2mp4/transmuxer.mjs:1` imports to convert HLS to
 MP4 for the save-to-disk feature (the original patch's list also included
 `AvcVideoParser` and `ExpGolomb`, which nothing in this tree imports, so
-those two were dropped). Confirmed still absent from 1.7.4's export
+those two were dropped; `MP4Demuxer` and `PassThroughRemuxer` went on 2026-12-12: fMP4 is saved
+by the merger, and hls.js's pass-through gives no separate media data, so that path only ever threw). Confirmed still absent from 1.7.5's export
 statement, and the package's `exports` map still only exposes `.`,
 `./light` and `./dist/*`, so there is still no deep-import escape hatch.
-Since 2026-11-07 also `MP4`, hls.js's MP4 writer (below).
+Since 2026-11-07 also `MP4`, hls.js's MP4 writer (below). Since 2026-12-12 the patch also bounds
+`EXT-X-SKIP`: hls.js makes one placeholder per segment the playlist says it skips, and a negative or
+huge count (or the tag repeated) filled the memory. A real window may skip days: the limit is a million.
 
 ### The save's MP4 writer and hls.js's (2026-11-07)
 
@@ -416,7 +418,9 @@ context. Since 2026-10-27 the dash.js patch (`patches/dashjs@<version>.patch`) h
 makes it `return this || globalThis;`: one boilerplate line a reviewer reads at a
 glance, which takes the bundle's only eval-like construct out and the warning
 with it. The patch re-cut (`tools/recut-patch.mjs`) carries it to each dash.js
-release; the line has been the same in every webpack 5 bundle.
+release; the line has been the same in every webpack 5 bundle. Since 2026-12-12 it also ends
+the search for an MP4's header or index with the file, or after half a megabyte, 5000 ranges or 200,000
+references (`docs/notes/player.md`, the DASH audio save).
 
 ## The smaller libraries
 
@@ -446,7 +450,7 @@ what can actually change behaviour.
 | coloris (CSS) | 0.25.0 | none - `dist/coloris.css` as published; only `normaliseText` | **generated since 2026-10-03** (was upstream's re-minified 0.21.x copy) |
 | jswebm | 0.1.2 | - | **removed 2026-09-30** with the re-encoder: Mediabunny reads WebM |
 | vtt.js | dash.js contrib | **proven** - AST-identical to dash.js's bundle plus its listed changes (`tools/verify-vtt.mjs`) | **verified** |
-| mp4box | 2.6.0 | patch: `samples_stored` and `getSampleList`, both FastStream's additions, and an incomplete padding box skipped as an mdat is (`docs/notes/player.md`, "An MP4 with a padding box before its media") | **migrated; 2.4.1 since 2026-09-25** |
+| mp4box | 2.6.0 | patch: `samples_stored` and `getSampleList`, both FastStream's additions, and an incomplete padding box skipped as an mdat is (`docs/notes/player.md`, "An MP4 with a padding box before its media"), and at most 5 million samples that a table counts without a size for each (an `stsz` of one size, a `trun` of defaults): 4 bytes could ask for 4 billion objects | **migrated; 2.4.1 since 2026-09-25** |
 | libsamplerate-js | none published | - | **removed 2026-09-30** with the re-encoder |
 | knob | `jherrm/knobs@b8a39650` | was verified by `pnpm run verify:knob` | **removed 2026-10-10** with the audio settings window |
 
@@ -640,6 +644,8 @@ through v5.2.1 (`tools/verify-vtt.mjs` pins v5.2.1).
 | `unescape` decodes with DOMParser, not a textarea's `innerHTML` | the last addons-linter warning in the file (2026-10-27); the same text, checked in Firefox by `modules.e2e.mjs` |
 | ... as `unescapeAll`, all of a cue's texts in one parse (`toDecode`, three edits) | a parse per text let a cue of many short texts parse a document for every one (2026-11-17) |
 | `TEXTAREA_ELEMENT` removed | unused since the DOMParser change |
+| a CR alone ends the first line, and the lines after it (two edits) | `collectNextLine` reads it so, but the search for an LF read the rest of the file again for each line: 500,000 CRs took over 99 s (2026-12-12) |
+| a timing line already read counts (`!alreadyCollectedLine &&`, in the second of those) | the last cue was lost when its text had no line end after it and no blank line came before it (2026-12-12) |
 | `regionList` a `Map` by id (three edits) | a cue's region was found by a scan of every region: regions x cues steps for a hostile file (2026-11-17) |
 
 plus `export const WebVTT = window.WebVTT;` appended so a bundle that assigns

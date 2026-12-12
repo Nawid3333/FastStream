@@ -37,6 +37,16 @@ export function isLocalAddress(url) {
 }
 
 /**
+ * Whether a stream of the internet names a file of the local network: the extension may read there, its page may not.
+ * @param {string|undefined} stream - A data: address is a manifest the page wrote; a blob: one, a file the user opened.
+ * @param {string} url
+ * @return {boolean}
+ */
+export function isLocalDetour(stream, url) {
+  return /^(https?|data):/i.test(stream ?? '') && !isLocalAddress(/** @type {string} */ (stream)) && isLocalAddress(url);
+}
+
+/**
  * @param {number[]} parts
  * @return {boolean}
  */

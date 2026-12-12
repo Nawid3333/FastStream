@@ -313,7 +313,11 @@ jobs:
           set -euo pipefail
           code=0
           node tools/check-update-path.mjs "$GITHUB_REPOSITORY" "$TAG" > "$RUNNER_TEMP/path.txt" 2>&1 || code=$?
+          # It quotes the release's files, whose text must not be taken for a workflow command.
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
           cat "$RUNNER_TEMP/path.txt"
+          echo "::$token::"
           if [ "$code" = 2 ]; then
             echo "::notice::The network stopped the update path check; the next run makes it again."
             echo "state=unchecked" >> "$GITHUB_OUTPUT"

@@ -1123,16 +1123,16 @@ describe('a message that wakes the background', () => {
     };
   }
 
-  it('tests the connection with the mpv path from the options', async () => {
+  it('reports the host path even when a legacy path is saved in options', async () => {
     bg = await loadBackground({
       options: {mpvMode: true, mpvPath: MPV_PATH},
       beforeImport: slowStorage,
-      onNative: (m) => ({ok: true, mpv: !!m.mpvPath, path: m.mpvPath, hostVersion: RequiredHostVersion}),
+      onNative: () => ({ok: true, mpv: true, path: 'D:/installed/mpv.exe', hostVersion: RequiredHostVersion}),
     });
     const answer = bg.message({type: 'MPV_TEST'}, {tabId: 5});
     await bg.wait(500);
-    expect(await answer).toMatchObject({ok: true, mpv: true, path: MPV_PATH});
-    expect(bg.native[0]).toEqual({type: 'ping', mpvPath: MPV_PATH});
+    expect(await answer).toMatchObject({ok: true, mpv: true, path: 'D:/installed/mpv.exe'});
+    expect(bg.native[0]).toEqual({type: 'ping'});
   });
 
   it('answers a repeat click of the player\'s mpv button with the first one\'s answer, when it comes', async () => {
@@ -1167,7 +1167,7 @@ describe('a message that wakes the background', () => {
     expect(bg.played().length).toBe(2);
   });
 
-  it('sends the player\'s stream with the mpv path from the options (the player\'s mpv button)', async () => {
+  it('sends the player\'s stream without a legacy mpv path from storage', async () => {
     bg = await loadBackground({
       options: {mpvMode: true, mpvPath: MPV_PATH},
       tabs: [{id: 1, url: PAGE}],
@@ -1176,7 +1176,8 @@ describe('a message that wakes the background', () => {
     const answer = bg.message({type: 'MPV_OPEN', url: EPISODE, headers: []}, {tabId: 1, frameId: 0, url: 'moz-extension://bg-test/player/index.html'});
     await bg.wait(500);
     expect(await answer).toMatchObject({ok: true});
-    expect(bg.played()[0]).toMatchObject({url: EPISODE, mpvPath: MPV_PATH});
+    expect(bg.played()[0]).toMatchObject({url: EPISODE});
+    expect(bg.played()[0]).not.toHaveProperty('mpvPath');
   });
 });
 
@@ -1528,6 +1529,22 @@ describe('a stream that came through Firefox VPN', () => {
     await bg.frameAdded(1, 0, PAGE, 'episode');
     await playWithShortcutMpv(600);
     await bg.request({tabId: 1, url: EPISODE, proxyInfo: VPN});
+    await bg.wait(2000);
+    expect(bg.toMpv()).toEqual([]);
+    expect(bg.titles.get(1)).toContain('Firefox VPN');
+  });
+
+  it('keeps a protected source in Firefox when only its frame route is cached', async () => {
+    bg = await loadBackground({options: {mpvMode: true}, tabs: [{id: 1, url: PAGE}]});
+    await bg.navigated(1, PAGE);
+    await bg.frameAdded(1, 5, PAGE, 'episode');
+    await bg.command('toggle_mpv', 1);
+    await bg.request({tabId: 1, frameId: 5, parentFrameId: 0, url: EPISODE, proxyInfo: VPN});
+
+    const {VpnMirror} = await import('../../chrome/background/background.mjs');
+    VpnMirror.hosts.clear();
+
+    await bg.message({type: 'MPV_USER_PLAY', src: EPISODE}, {tabId: 1, frameId: 5});
     await bg.wait(2000);
     expect(bg.toMpv()).toEqual([]);
     expect(bg.titles.get(1)).toContain('Firefox VPN');

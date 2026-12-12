@@ -14,7 +14,7 @@ import {loadSubtitles} from './utils/SubtitleFetch.mjs';
 import {desiredHeight, pickQuality} from './utils/PageQualityPick.mjs';
 import {URLUtils} from './utils/URLUtils.mjs';
 import {Utils} from './utils/Utils.mjs';
-import {VideoSource} from './VideoSource.mjs';
+import {sourceHeadersFor, VideoSource} from './VideoSource.mjs';
 
 // The notices the background may send with the sources, by message key.
 const PlayerNotices = ['player_mpv_page_only'];
@@ -111,7 +111,7 @@ if (EnvUtils.isExtension()) {
 /**
  * @param {{sources: SentSource[], video?: ?{src?: string, duration?: number|null},
  *   subtitles?: Array<import('./utils/SubtitleFetch.mjs').SentSubtitle>, autoSetSource?: boolean, forceAutoplay?: boolean,
- *   notice?: string,
+ *   notice?: string, userStarted?: boolean,
  *   continuationOptions: {autoPlay?: boolean,
  *   disableLoadProgress?: boolean, fullscreenState?: string}}} request
  * @param {(response: *) => void} sendResponse
@@ -121,7 +121,10 @@ async function recieveSources(request, sendResponse) {
   console.log('Recieved sources', (request.sources || []).map((s) => s.url), request.continuationOptions);
 
   const continuationOptions = /** @type {{autoPlay?: boolean, disableLoadProgress?: boolean, fullscreenState?: string}} */ (request.continuationOptions || {});
-  if (continuationOptions.autoPlay) {
+  // This player took over a video the user's own press started (content.js USER_STARTED_PLAYER): it plays on, as an
+  // automatic continuation does, and gets the keyboard the page's player had.
+  const goesOn = !!continuationOptions.autoPlay || request.userStarted === true;
+  if (goesOn) {
     request.forceAutoplay = true;
   }
 
@@ -180,7 +183,7 @@ async function recieveSources(request, sendResponse) {
       // A menu's entry has no file but the one playing (PageMenuQuality.mjs).
       if (best?.url) url = best.url;
     }
-    const source = new VideoSource(url, s.headers, s.mode);
+    const source = new VideoSource(url, sourceHeadersFor(s, url), s.mode);
     source.setQualities(s.qualities);
     if (Number.isInteger(s.frameId)) source.pageFrameId = /** @type {number} */ (s.frameId);
     return source;
@@ -207,9 +210,9 @@ async function recieveSources(request, sendResponse) {
     /** @type {FastStreamWindow} */ (window).fastStream.interfaceController.toggleWindowedFullscreen(true);
   }
 
-  // After an automatic continuation the keyboard comes to this player,
-  // not while the user types in the page or looks at another tab (PAGE_TYPING).
-  if (continuationOptions.autoPlay && EnvUtils.isExtension()) {
+  // After an automatic continuation, or a takeover of what the user started that set this source, the keyboard
+  // comes to this player, not while the user types in the page or looks at another tab (PAGE_TYPING).
+  if ((continuationOptions.autoPlay || (goesOn && !!autoSetSource)) && EnvUtils.isExtension()) {
     chrome.runtime.sendMessage({type: MessageTypes.REQUEST_KEYBOARD}, (mayTake) => {
       void chrome.runtime.lastError;
       if (mayTake === true) window.focus();
@@ -220,7 +223,8 @@ async function recieveSources(request, sendResponse) {
   if (subs) {
     // Cleared while they were fetched (the next video set, or the user's "clear"): they are the video before's.
     const generation = /** @type {FastStreamWindow} */ (window).fastStream.subtitlesGeneration;
-    subs = await loadSubtitles(subs);
+    const {subtitleDownloadController} = /** @type {FastStreamWindow} */ (window).fastStream.interfaceController.subtitlesManager;
+    subs = await loadSubtitles(subs, subtitleDownloadController.signal);
     const sorted = await sortSubtitles(/** @type {SubtitleData[]} */ (subs));
     subs = generation === /** @type {FastStreamWindow} */ (window).fastStream.subtitlesGeneration ? sorted : /** @type {SubtitleData[]} */ ([]);
 

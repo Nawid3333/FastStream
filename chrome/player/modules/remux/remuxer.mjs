@@ -1,10 +1,14 @@
 // @ts-check
 import {EventEmitter} from '../eventemitter.mjs';
 import {FSBlob} from '../FSBlob.mjs';
-import {ALL_FORMATS, BlobSource, EncodedPacketSink, Input, Mp4OutputFormat} from './mediabunny.mjs';
+import {ALL_FORMATS, BlobSource, EncodedPacketSink, HLS, Input, Mp4OutputFormat} from './mediabunny.mjs';
 import {MP4Writer} from './mp4-writer.mjs';
+import {packetBudget} from './packet-budget.mjs';
 
 /** @typedef {import('./mediabunny.mjs').InputAudioTrack} InputAudioTrack */
+
+// No playlist: a UrlSource would send the file's headers to every address the playlist names.
+const FILE_FORMATS = ALL_FORMATS.filter((format) => format !== HLS);
 
 /**
  * The file a sound track is copied into: MP4 (.m4a) takes every compressed codec, MOV the PCM
@@ -74,7 +78,7 @@ export class Remuxer extends EventEmitter {
   makeInput(source) {
     const input = new Input({
       source,
-      formats: ALL_FORMATS,
+      formats: FILE_FORMATS,
     });
     // Disposed in destroy(), which every way out of convert() reaches.
     this.inputs.push(input);
@@ -133,8 +137,11 @@ export class Remuxer extends EventEmitter {
         (fragment.track === 0 ? videoParts : audioParts).push(blob);
       }
 
-      const videoInput = videoParts.length ? this.makeInput(new BlobSource(new Blob(videoParts))) : null;
-      const audioInput = separateAudio ? this.makeInput(new BlobSource(new Blob(audioParts))) : null;
+      const videoFile = new Blob(videoParts);
+      const audioFile = new Blob(audioParts);
+      const take = packetBudget(videoFile.size + audioFile.size);
+      const videoInput = videoParts.length ? this.makeInput(new BlobSource(videoFile)) : null;
+      const audioInput = separateAudio ? this.makeInput(new BlobSource(audioFile)) : null;
       const videoTrack = videoInput ? await videoInput.getPrimaryVideoTrack() : null;
       // Without a separate audio stream, the audio the video stream carries, if any.
       const audioTrack = audioInput ? await audioInput.getPrimaryAudioTrack() :
@@ -179,6 +186,7 @@ export class Remuxer extends EventEmitter {
         const takeVideo = !videoHead.done && (audioHead.done || videoHead.value.timestamp <= audioHead.value.timestamp);
         // The one taken is not done: the loop runs while one is not, and takeVideo picks it.
         const packet = /** @type {import('./mediabunny.mjs').EncodedPacket} */ (takeVideo ? videoHead.value : audioHead.value);
+        take(packet);
 
         // Waits until the file has taken it: reading runs no further ahead than writing.
         if (takeVideo) {
@@ -239,8 +247,10 @@ export class Remuxer extends EventEmitter {
       let meta = {decoderConfig: /** @type {AudioDecoderConfig} */ (decoderConfig)};
       let first = Infinity;
       let lastPercent = 0;
+      const take = packetBudget(await source.getSizeOrNull());
       for await (const packet of new EncodedPacketSink(track).packets()) {
         this.checkCancelled();
+        take(packet);
         // Waits until the file has taken it: reading runs no further ahead than writing.
         await this.writer.add('audio', packet, meta);
         meta = undefined;

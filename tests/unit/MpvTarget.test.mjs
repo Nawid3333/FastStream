@@ -437,7 +437,7 @@ describe('the play message for a stream', () => {
   /**
    * Sends one stream through a fresh backend to a fake current helper, and returns the play message it got.
    * @param {Array<*>} args - openStream's arguments.
-   * @param {Object} [settings] - fullscreen, singleInstance, mpvPath.
+   * @param {Object} [settings] - fullscreen, singleInstance.
    * @return {Promise<Object>} The message.
    */
   async function sent(args, settings = {}) {
@@ -512,7 +512,7 @@ describe('the play message for a stream', () => {
   it('passes the helper\'s checks for any of them', async () => {
     // The helper refuses the whole message past one.
     for (const args of CASES) {
-      for (const settings of [{}, {fullscreen: true, singleInstance: false, mpvPath: 'D:/mpv/mpv.exe'}]) {
+      for (const settings of [{}, {fullscreen: true, singleInstance: false}]) {
         const play = await sent(args, settings);
         expect(Host.checkPlayMessage(play)).toMatchObject({ok: true});
         expect(play.target.length).toBeLessThanOrEqual(MaxPlayTargetChars);
@@ -520,8 +520,7 @@ describe('the play message for a stream', () => {
         expect(play.title).not.toMatch(CONTROLS);
         // nothing the protocol does not name
         expect(Object.keys(play).filter((key) =>
-          !['type', 'target', 'title', 'start', 'headers', 'subtitles', 'mpvPath', 'fullscreen', 'newWindow'].includes(key))).toEqual([]);
-        if (settings.mpvPath) expect(play.mpvPath).toBe(settings.mpvPath);
+          !['type', 'target', 'title', 'start', 'headers', 'subtitles', 'fullscreen', 'newWindow'].includes(key))).toEqual([]);
       }
     }
   });

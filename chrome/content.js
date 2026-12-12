@@ -37,6 +37,7 @@
     PLAYER_OPEN_GONE: 'PLAYER_OPEN_GONE',
     IS_PLAYER_OPENER: 'IS_PLAYER_OPENER',
     HOLD_PAGE_MEDIA: 'HOLD_PAGE_MEDIA',
+    USER_STARTED_PLAYER: 'USER_STARTED_PLAYER',
   };
 
   /** @typedef {{src: string, duration: ?number, playing: string, time: number}} PlayedVideo */
@@ -52,6 +53,12 @@
   // Players laid over the whole page (a video that fills it), with their pause watchers.
   /** @type {Array<{iframe: HTMLIFrameElement, watcher: PauseWatcher, hidden: *}>} */
   const overlayPlayers = [];
+  // Player iframes that took over a video the user's own press started and that still played: the player plays
+  // on and takes the keyboard (USER_STARTED_PLAYER). The latest one answers for a player not linked up yet.
+  /** @type {WeakSet<HTMLIFrameElement>} */
+  const userStartedPlayers = new WeakSet();
+  /** @type {?HTMLIFrameElement} */
+  let lastOpenedPlayer = null;
   // A Map: looked up per element. A hidden element gets back only its display.
   const elementsChangedByFillscreen = new Map();
   const linkRequests = new Map();
@@ -180,6 +187,14 @@
       // Before the player linked up, the latest replaced (one player opens per frame at a time).
       const linked = iframeMap.get(request.frameId);
       sendResponse(replacedVideo(linked ? linked.replacedData : replacedPlayerQueue[replacedPlayerQueue.length - 1]));
+    } else if (request.type === MessageTypes.USER_STARTED_PLAYER) {
+      // Once: the same player loaded again neither starts by itself nor takes the keyboard again.
+      const linked = iframeMap.get(request.frameId);
+      // Not linked up yet: the latest player put in, while it is in the page and no other player's.
+      const latest = lastOpenedPlayer?.isConnected &&
+        ![...iframeMap.values()].some((iframeObj) => iframeObj.iframe === lastOpenedPlayer) ? lastOpenedPlayer : null;
+      const iframe = linked ? linked.iframe : latest;
+      sendResponse(!!iframe && userStartedPlayers.delete(iframe));
     } else if (request.type === MessageTypes.REPORT_LOADED_MEDIA) {
       // Each answers in a message of its own, which tells the background its frame.
       try {
@@ -572,6 +587,8 @@
         return;
       }
 
+      // Before anything is paused.
+      const userPlays = !!video && userStartedTakeover(video);
       const playerFillsScreen = video?.highest?.tagName === 'BODY';
       const newURL = new URL(request.url);
       newURL.searchParams.set('opener', DocumentKey);
@@ -589,6 +606,7 @@
           iframe.src = newURL.href;
           iframe.allowFullscreen = true;
           iframe.allow = 'autoplay; fullscreen; picture-in-picture; speaker-selection';
+          noteOpenedPlayer(iframe, userPlays);
           const watcher = pauseAllWithin(document.body);
           document.body.appendChild(iframe);
           const hidden = fillScreenIframe(iframe);
@@ -604,6 +622,7 @@
         iframe.style.display = 'none';
         newURL.searchParams.set('parent_frame_id', request.frameId);
         iframe.src = newURL.href;
+        noteOpenedPlayer(iframe, userPlays);
 
         if (softReplace) {
           /** @type {ParentNode} */ (video.highest.parentNode).insertBefore(iframe, video.highest);
@@ -661,6 +680,16 @@
       sendResponse('error');
     });
     return true;
+  }
+
+  /**
+   * A player iframe just put in: the latest, and whether it took over a video the user started (USER_STARTED_PLAYER).
+   * @param {HTMLIFrameElement} iframe
+   * @param {boolean} userPlays
+   */
+  function noteOpenedPlayer(iframe, userPlays) {
+    lastOpenedPlayer = iframe;
+    if (userPlays) userStartedPlayers.add(iframe);
   }
 
   /**
@@ -2796,6 +2825,10 @@
 
   // The videos the user started: MPV by its shortcut takes only those, not an autoplay.
   const userStartedVideos = new WeakSet();
+  // The press that started each of them, as onUserGesture keeps it (none: Firefox's activation from a press in
+  // another frame).
+  /** @type {WeakMap<HTMLVideoElement, Element[]>} */
+  const userStartPresses = new WeakMap();
 
   // How long Firefox counts a press as the user's (dom.user_activation.transient.timeout).
   const UserActivationMs = 5000;
@@ -2803,6 +2836,10 @@
   let lastUserGestureAt = -Infinity;
   // When this frame last saw a key press that could be an extension's shortcut (onUserGesture).
   let lastShortcutKeyAt = -Infinity;
+  // Where that press went: the innermost element, in a shadow root too, then the ones above it then (the page may
+  // take a play button out as it starts the video).
+  /** @type {Element[]} */
+  let lastPress = [];
 
   /**
    * Whether a play now follows the user's own press, not a shortcut's key (docs/notes/mpv.md).
@@ -2814,6 +2851,32 @@
     if (!navigator.userActivation || !navigator.userActivation.isActive) return false;
     // Active with no press here: a shortcut's key, or a press in another frame.
     return now - lastShortcutKeyAt > UserActivationMs;
+  }
+
+  /**
+   * Whether the user started the video a player takes over: their press started it and it plays, or they pressed in
+   * its player moments ago and it has not played and stopped since. Many players call play() only once their file
+   * loaded (Video.js), after FastStream took that file over.
+   * @param {{video: HTMLVideoElement, highest: HTMLElement}} found - getVideo's.
+   * @return {boolean}
+   */
+  function userStartedTakeover(found) {
+    const video = found.video;
+    if (video.ended) return false;
+    /** @param {Element[]} press @return {boolean} A key typed in a field: it starts nothing. */
+    const typedIn = (press) => !!press[0] && (/** @type {HTMLElement} */ (press[0]).isContentEditable === true ||
+      /^(INPUT|TEXTAREA|SELECT)$/.test(press[0].tagName));
+    /** @param {Element[]} press @return {boolean} In the player when pressed, or now. */
+    const inPlayer = (press) => press.length > 0 && !typedIn(press) &&
+      (press.includes(found.highest) || flatTreeParents(press[0]).includes(found.highest));
+    const pressedIn = performance.now() - lastUserGestureAt <= UserActivationMs && inPlayer(lastPress);
+    if (userStartedVideos.has(video) && !video.paused) {
+      const start = userStartPresses.get(video) ?? [];
+      // Not one a key typed in a field let start; a muted one only from a press in its player, then or now (a
+      // muted preview a cookie banner's button let start is no video the user started).
+      if (!typedIn(start) && (!video.muted || inPlayer(start) || pressedIn)) return true;
+    }
+    return pressedIn && (!video.paused || video.played.length === 0);
   }
 
   /**
@@ -2851,6 +2914,7 @@
     if (!video || video.tagName !== 'VIDEO') return;
     if (playFollowsUserPress()) {
       userStartedVideos.add(video);
+      userStartPresses.set(video, performance.now() - lastUserGestureAt <= UserActivationMs ? lastPress : []);
       reportUserPlay(video);
     } else if (window !== window.top) {
       // A player frame the click above created has no press and no activation of its own (docs/notes/mpv.md).
@@ -2934,6 +2998,9 @@
       (ModifierKeys.includes(e.key) || e.key === 'Escape' || couldBeExtensionShortcut(e));
     if (!noPress) {
       lastUserGestureAt = performance.now();
+      const path = /** @type {Node[]} */ (e.composedPath());
+      lastPress = path[0]?.nodeType === Node.ELEMENT_NODE ?
+        /** @type {Element[]} */ (path.filter((node) => node.nodeType === Node.ELEMENT_NODE)) : [];
     } else if (!ModifierKeys.includes(e.key) && e.key !== 'Escape' && !/^Media/.test(e.key)) {
       // A media key is a play control, not a shortcut: its play stays the user's.
       lastShortcutKeyAt = performance.now();

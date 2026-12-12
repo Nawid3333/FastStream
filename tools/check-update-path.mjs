@@ -16,6 +16,15 @@ import zlib from 'node:zlib';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
+ * A message on one line, so that text from the release cannot start a line of the log or of the issue.
+ * @param {string} message
+ * @return {string}
+ */
+function oneLine(message) {
+  return message.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ');
+}
+
+/**
  * The files of a zip (an xpi): the central directory, entries inflated on demand; no ZIP64, no encryption.
  * @param {Buffer} buffer
  * @return {Map<string, () => Buffer>} Each file's name, and a function returning its contents.
@@ -81,7 +90,9 @@ export function checkUpdatesJson(json, {id, version, repo, tag}) {
   }
   const problems = [];
   const releaseFiles = `https://github.com/${repo}/releases/download/${tag}/`;
-  if (typeof entry.update_link !== 'string' || !entry.update_link.startsWith(releaseFiles)) {
+  const link = typeof entry.update_link === 'string' ? entry.update_link : '';
+  // A plain file name: "..", also written %2e%2e, would lead to another release.
+  if (!link.startsWith(releaseFiles) || !/^[\w.-]+\.xpi$/.test(link.slice(releaseFiles.length))) {
     problems.push(`update_link ${entry.update_link} is not a file of ${tag}`);
   }
   if (!/^sha256:[0-9a-f]{64}$/.test(entry.update_hash || '')) {
@@ -111,7 +122,8 @@ export function checkXpi(xpi, {id, version, hash, minVersion}) {
   } catch (e) {
     return [...problems, `the xpi is not a readable zip: ${/** @type {Error} */ (e).message}`];
   }
-  // AMO signs with both: the PKCS#7 signature and the COSE one newer Firefox checks.
+  // AMO signs with both: the PKCS#7 signature and the COSE one newer Firefox checks. Only that they are
+  // there is checked: Firefox verifies them, and installs nothing Mozilla did not sign.
   for (const signature of ['META-INF/mozilla.rsa', 'META-INF/cose.sig']) {
     if (!files.has(signature)) {
       problems.push(`the xpi has no ${signature}: it is not signed by Mozilla, and Firefox will not install it`);
@@ -216,7 +228,8 @@ async function main() {
     } catch (e) {
       problems.push(`updates.json is not JSON: ${/** @type {Error} */ (e).message}`);
     }
-    if (json) {
+    // JSON.parse never gives undefined: null, false, 0 and "" are checked like any other answer.
+    if (json !== undefined) {
       const checked = checkUpdatesJson(json, {id, version, repo, tag});
       problems.push(...checked.problems);
       if (checked.entry && checked.problems.length === 0) {
@@ -237,16 +250,16 @@ async function main() {
 
   if (problems.length > 0) {
     console.log(`The update path of ${tag} is broken:`);
-    problems.forEach((problem) => console.log(`  - ${problem}`));
+    problems.forEach((problem) => console.log(`  - ${oneLine(problem)}`));
     process.exitCode = 1;
   } else {
-    console.log(`The update path of ${tag} holds: ${updateUrl} -> ${id} ${version}, hash and Mozilla signature OK.`);
+    console.log(`The update path of ${tag} holds: ${updateUrl} -> ${id} ${version}, hash OK, signature files there.`);
   }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((error) => {
-    console.error(error.message);
+    console.error(oneLine(error.message));
     process.exit(error instanceof Unreachable ? 2 : 1);
   });
 }

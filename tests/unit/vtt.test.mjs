@@ -193,6 +193,39 @@ describe('convertCueToDOMTree: the tag regex', () => {
   });
 });
 
+describe('Parser: line endings', () => {
+  it('reads cues whose lines end in a CR alone', () => {
+    const cues = [];
+    // eslint-disable-next-line new-cap
+    const parser = new WebVTT.Parser(window, WebVTT.StringDecoder());
+    parser.oncue = (cue) => cues.push(cue);
+    parser.parse('WEBVTT\r\r00:00.000 --> 00:01.000\rFirst line\rSecond line\r\r');
+    parser.flush();
+    expect(cues.map((cue) => cue.text)).toEqual(['First line\nSecond line']);
+  });
+
+  it('reads a long file of such lines once, not once for each line', () => {
+    const cues = [];
+    // eslint-disable-next-line new-cap
+    const parser = new WebVTT.Parser(window, WebVTT.StringDecoder());
+    parser.oncue = (cue) => cues.push(cue);
+    parser.parse('WEBVTT\n' + '\r'.repeat(500000) + '00:00.000 --> 00:01.000\nThe end\n');
+    parser.flush();
+    expect(cues.map((cue) => cue.text)).toEqual(['The end']);
+  });
+
+  it('reads mixed line ends, cues without a line between them, and a last line without an end', () => {
+    const cues = [];
+    // eslint-disable-next-line new-cap
+    const parser = new WebVTT.Parser(window, WebVTT.StringDecoder());
+    parser.oncue = (cue) => cues.push(cue);
+    parser.parse('WEBVTT\r\n\r\n00:00.000 --> 00:01.000\r\nFirst\rline\n' +
+      '00:01.000 --> 00:02.000\r\nLast line');
+    parser.flush();
+    expect(cues.map((cue) => cue.text)).toEqual(['First\nline', 'Last line']);
+  });
+});
+
 describe('Parser: cue text', () => {
   it('keeps the letters "u2029" in cue text and breaks the line at U+2029', () => {
     // The upstream code replaced /u2029/g, the five characters, not the separator.

@@ -131,6 +131,27 @@ describe('HLSDecrypter', () => {
 });
 
 describe('HLSFragmentRequester, an encrypted segment', () => {
+  it.each([
+    ['https://keys.source.example/key', {Cookie: 'session=test', Authorization: 'Bearer test'}],
+    ['https://keys.other.example/key', {}],
+  ])('uses the key destination to select source headers for %s', (uri, credentials) => {
+    const getFile = vi.fn();
+    const source = {
+      url: 'https://video.source.example/index.m3u8',
+      headers: {Cookie: 'session=test', Authorization: 'Bearer test', Referer: 'https://video.source.example/'},
+    };
+    const requester = new HLSFragmentRequester({source, getClient: () => ({downloadManager: {getFile}})});
+    requester.decryptionFor({fs_oldcryptdata: {uri}}, {Accept: 'application/octet-stream'});
+
+    expect(getFile).toHaveBeenCalledTimes(1);
+    expect(getFile.mock.calls[0][0].url).toBe(uri);
+    expect(getFile.mock.calls[0][0].headers).toEqual({
+      Accept: 'application/octet-stream',
+      Referer: 'https://video.source.example/',
+      ...credentials,
+    });
+  });
+
   /**
    * Requests an encrypted segment and answers its key's download.
    * @param {?ArrayBuffer} key - The key's bytes, or null for none.

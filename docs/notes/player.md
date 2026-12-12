@@ -515,6 +515,18 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   address the player had taken the teaser for it. Three runs each: the player set up once (no
   second start), its first picture the 480p file 1.23 to 1.53 s after the page was asked for.
   Before (1.3.82.245): the 240p file at 1.0 s, then the switch, 480p at 3.75 s.
+- **Never another control of the player (2026-12-11).** On vinovo.to (Video.js with a captions track and no
+  quality menu) switching FastStream on opened Video.js's caption settings dialog in the page: the probe found no
+  list, then pressed the hidden "captions settings" item of the captions menu (its text over 40 characters, so it
+  went by its class `vjs-texttrack-settings`, a settings key), and Escape does not close that dialog. An opener is
+  now never an item of a menu (in a `[role=menu]` or `[role=listbox]`, across shadow roots, or a `menuitem`/`option`
+  itself outside a menubar; the control a label is in counts too: pressed unopened, an item acts on its own), and a
+  control whose name or class or id (underscores as spaces: `caption_settings`) name another thing (captions, subs,
+  cc, text track, audio, speed...) is skipped even when it also says "settings", unless it names quality. Not by
+  data-*: it holds states too (`data-state="pause"` on a Settings button; CodeRabbit). The players' own settings and quality
+  buttons (Video.js quality selector, Plyr, JW, DPlayer, ArtPlayer, xgplayer, Shaka, Clappr, MediaElement) still
+  pass. `user-started-takeover.e2e.mjs` (Video.js 8 with a captions track: the dialog stays shut; a player of its
+  own: only its Settings is opened).
 - **Plays during a switch** (DeepSeek review, 2026-11-27): a play the page reports in the tab while
   a switch is still out waits for it (`pageMenuSwitching`, 10 s at most), any video of the tab: the
   file the page loads is unknown until the switch answers, so it cannot be told apart from another
@@ -569,10 +581,11 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   from hls.js's own MP4 writer, so hls.js's changes to it come with hls.js. It is made here and
   handed to MP4Generator as `codecBuffer`, not made inside MP4Generator: a DASH save would then
   load hls.js.
-- **`HLSFragmentStore`** - A level's segments are stored from its first one, at `sn - snBase`. A
-  live stream may start its media sequence numbers anywhere (millions, a timestamp), and the
-  client walks each level's array every second (freeing, the next download, the buffer bar):
-  indexed by sn, every hole below it was walked each time (52 ms a walk at 2 million in Node).
+- **`HLSFragmentStore`** - A level's array holds its stored segments only, in order: the client walks it every
+  second (freeing, the next download, the buffer bar). Media sequence numbers may start anywhere (millions, a
+  timestamp) and jump while a stream plays; with a slot per number, every hole was walked each time (52 ms a walk
+  at 2 million in Node), and a jump of a billion froze the tab. `fragment.sn` stays `sn - snBase`, so a gap still
+  shows to the save; `storeIndex` finds a segment's place by its sequence number.
 - **`SegmentAppender`** - A SourceBuffer refuses an append by throwing (QuotaExceededError when
   full, InvalidStateError when its MediaSource is gone). MP4Player releases a segment's samples
   from mp4box as soon as it is queued, so a refused segment is gone: the player loads again from
@@ -1072,8 +1085,13 @@ extension is known only then).
   StreamProcessor's segment controller and DashHandler (template, timeline, list), or, for a single file with
   an index (SegmentBase), by `updateSegmentData`, which reads its sidx through the loader (its init range
   through `updateInitData`); the requests are made from the sidx entries here, as dash.js's own
-  `getTimeBasedSegment` is not exported. A stream without audio of its own: its sound is copied out of the
-  video's fragments by the remuxer.
+  `getTimeBasedSegment` is not exported, through DashHandler: an MP4 index names no URL. They are read on a copy
+  of the representation, so a failure there is the save's, not playback's. A crafted file made both searches go on
+  without end (a file without a moov, an index whose references have a size of 0); the dash.js patch ends them at
+  the file's end or after half a megabyte, and after 5000 ranges or 200,000 references. dash.js asks once for each
+  range of such a search and hears of no abort, so `DashLoader` ends it at the first failure (`isIndexSearch`): the
+  save stayed at 0 %, and a video whose index was refused loaded for ever. A stream without audio of
+  its own: its sound is copied out of the video's fragments by the remuxer.
 - **MP4Player** (`mp4/MP4AudioSave.mjs`): Mediabunny reads the file through a `CustomSource` over the
   player's stored 1 MB ranges (`StoredFileReader`), each fetched when first needed, and copies the track's
   packets. Mediabunny reads across a gap under 128 KiB between two reads (its `ReadOrchestrator`'s
@@ -1082,7 +1100,8 @@ extension is known only then).
   savable, Dolby and DTS too (`getSavableAudioLevels`; `getAudioLevels` lists only those Firefox plays).
 - **DirectVideoPlayer**: Mediabunny's `UrlSource` with the headers the video's save sends, three tries a
   range (Mediabunny's own default retries for ever), and the track marked default, else the first: the one
-  Firefox's player plays, the only choice it offers.
+  Firefox's player plays, the only choice it offers. The remuxer opens no playlist (`FILE_FORMATS`): `UrlSource`
+  would send the file's headers, its Cookie included, to every address one names.
 - **The file**: a packet copy, nothing decoded, so Dolby and DTS save too. The remuxer's (MP4 player, direct,
   muxed fMP4) is a fragmented MP4 from `MP4Writer`, or a MOV for PCM an MP4 has no sample entry for (8-bit,
   A-law, mu-law; `audioContainer`); the merger's and HLS2MP4's are MP4s with the moov in front.
@@ -1725,7 +1744,7 @@ Only where its bytes come from changes, and only after FastStream's own request 
   network error, refusal, or a web page where media was asked for. A refusal then goes on to
   the link's renewal as before. With no page (a player on its own tab, the web build), nothing
   changes. Nor while Firefox VPN carries the page and the "proxy" permission is off
-  (`PageFetch.allows`, "Firefox VPN" below): the page's request would go through the VPN. A server error, 429, 416 or a playlist answered as `text/html` is no refusal.
+  (`PageFetchRelay`, "Firefox VPN" below): the page's request would go through the VPN. A server error, 429, 416 or a playlist answered as `text/html` is no refusal.
   (glm's review found the route-on-playlist, the routes kept across sources, and the head
   timeout that did not tell the page to stop.) A download that fails both ways keeps both
   causes (`stats.error.page`), and a range's error names them:
@@ -2005,13 +2024,15 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   VPN would carry it as it carries the page. (An earlier version of this note said a content
   script's fetch always went direct, which was wrong.) From #962 until this change that route did
   carry such a stream without the permission, counted against the VPN's data, so switching the
-  permission off changed almost nothing. `FetchLoader` asks `PageFetch.allows` first: a gate
-  that `VpnPrompt.mayLoadThroughPage` sets, closed when the background's status says `vpn` (the
-  page's way carries Firefox VPN's bearer token) and not `permitted`. A proxy of the network
-  settings or a PAC file has no token, so the page route stays open there, as it does where the
-  page goes direct (the VPN paused, or off for the site). The gate is asked once per origin and
-  source, so turning the permission off mid-video leaves an origin already answered for that
-  video. A stream not tied to the address plays directly and counts against nothing. Not
+  permission off changed almost nothing. The background relay checks every request before sending
+  it to the page, including remembered media routes. It blocks the request when the current
+  status says the frame or host uses Firefox VPN and the permission is off. A proxy of the
+  network settings or a PAC file has no VPN token, so the page route stays open there, as it
+  does where the page goes direct. Removing the proxy permission closes existing relays: the
+  page aborts its requests and the player forgets remembered routes. Direct page relays can
+  reopen and continue without the permission. `backgroundPageFetch.test.mjs` checks revocation,
+  a stale permission reply, and a fresh request; `PageFetch.test.mjs` checks the player's cleanup.
+  A stream not tied to the address plays directly and counts against nothing. Not
   gated: the subtitle files a page names in its `<track>` elements, which `content.js` reads
   with the page's own request (a few KB, as the site's own player loads them).
   `classic-specs/firefox-vpn-own-code.e2e.mjs` ran with Firefox 162's own VPN code: the stream
@@ -2029,6 +2050,20 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   player in a page has no `chrome.permissions` (undefined there, measured), so the button opens
   `perms.html#proxy`; once granted, the page closes itself and the background sends
   `VPN_ALLOWED` to the tabs, and the player loads the source again.
+- **The load error names the permission** (2026-12-12, #1043). It read "Failed to load video!
+  (manifestLoadError (HTTP 404)) Turn FastStream off...", and the reporter took the missing
+  permission for a bug, the button above it or not. Where the button is offered and the failure is a
+  request's (`isNetworkFailure`), the error now says that FastStream needs the permission, and a
+  click on it does what the button does (`VpnPrompt.explainFailure`). Not for a video Firefox
+  cannot play (DRM, its sound, a decode error): the permission changes nothing there. The code
+  (HTTP 404) stays in the console.
+- **The download line ends in "Firefox VPN"** while the downloads go through it (2026-12-12, the
+  owner's wish): "4C ↓17.7 Mbit/s 2.6% · 5 MB · Firefox VPN", so a user with limited VPN data sees
+  when a video uses it (`VpnPrompt.downloadsThroughVpn`: the permission on, and the background
+  would copy Firefox VPN's proxy for the source's host). Asked again every 5 s while the line
+  updates, since the permission or the VPN may go mid-video. Only Firefox's own VPN: another add-on's
+  proxy has no such token, and a VPN of the system is invisible to an extension. Nothing shows once
+  the video is buffered whole, or in direct mode, which has no download line.
 - **When the VPN pauses** (#950, 2026-12-10; read and run in Firefox 162). At its monthly
   limit `IPPProxyManager` gets no new token (`QUOTA_EXCEEDED`), goes `paused` and asks in a
   dialog: "Continue without VPN" (pages go direct) or "Close all tabs". While paused, its
@@ -2038,12 +2073,14 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   latest when it expires. Refused, they were asked again about once a second while the video
   played on from its buffer only. Now `noteAnswer` (onHeadersReceived and onErrorOccurred, on
   FastStream's own request through a proxy with a token, the one it holds) drops that proxy,
-  its hosts and ways on the proxy's own refusal: a 407 answer, or a tunnel's 401, 403 or 407
+  its hosts and ways when Firefox reports a proxy tunnel refusal (401, 403 or 407)
   (`NS_ERROR_PROXY_UNAUTHORIZED`, `_FORBIDDEN`, `_AUTHENTICATION_FAILED`: Firefox's
   `HttpProxyResponseToErrorCode`; Mozilla's proxies answer a refused token with 401,
   `IPPProxyManager`). Not 502 or 504: the VPN works, the site did not answer it (the
-  subagent's review; the first version took every `NS_ERROR_PROXY_*`). A tunnel's 407 reaches
-  webRequest as the answer's status (Firefox reads it for a proxy sign-in). The next requests
+  subagent's review; the first version took every `NS_ERROR_PROXY_*`). A 407 response alone
+  leaves the route in place: proxy metadata says which route Firefox used, but a forwarded
+  response can come from the site. A plain HTTP stream may therefore stall until Firefox
+  observes its page using a direct route. After a reported tunnel refusal, the next requests
   go direct: a stream not tied to the VPN's address plays on. One that is answers a direct
   request from a host the VPN carried for that page with a 4xx, which marks the tab `stopped`
   (another host's 404, a subtitle's, does not; a player in a tab of its own is never marked:
@@ -2058,13 +2095,22 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   a test sign-in (`IPProtectionActivator.setAuthProvider`) and a server list naming a local
   server (`browser.ipProtection.override.serverlist`, read at startup); its site's names reach
   127.0.0.1 through `network.dns.localDomains` and are carried (the loopback rule reads the
-  host name). One test has an https video host behind a refused tunnel (401), the other an
-  http one (407). Without `noteAnswer` both fail; without `NS_ERROR_PROXY_UNAUTHORIZED` the
-  https one does.
-- **Limits.** The mirror lives in the background's memory. An open player keeps the event
-  page running (measured 2026-09-28), but a background that is terminated or crashes while a
-  video plays starts with nothing, and the player's requests go direct until the page asks
-  again. A plain http proxy gets no `Proxy-Authorization` from Firefox (only https proxies
+  host name). The tests cover a refused https tunnel (401), with playback going on directly or the offer to load the
+  page again, and an http 407 that leaves the route as it is.
+- **The ways outlive the background** (2026-12-12, #1043). Firefox unloads the idle event page after
+  about 30 s, and a page asks for its stream once. FastStream switched on later recovers the
+  page's streams (`recoverSources`), but the mirror had forgotten the VPN: without the permission a
+  refused stream was asked through the page, so through the VPN, against the switch, and one the page
+  could not load either failed without the button (both reproduced in Firefox 162 with
+  `suspendBackground`; the reporter saw no button, whether for this reason is not known). The tabs'
+  and frames' ways and their proxies are now kept in `storage.session` (key `vpnWays`, written at most
+  every 200 ms and only when changed) and read at the start (`restore`); `VPN_STATUS` waits for that and
+  for the permission. The token is not kept: a restored proxy counts as Firefox VPN's but is not copied
+  until the page's next request brings the token. What is seen before the old ways are read wins.
+- **Limits.** The proxy to copy lives in the background's memory. An open player keeps the event
+  page running (measured 2026-09-28), but with the permission on, after an unload or a crash
+  FastStream's requests go direct until the page asks again, and a refused one goes
+  through the page. A plain http proxy gets no `Proxy-Authorization` from Firefox (only https proxies
   do, measured), which is why the e2e stand-in has no token.
 - **mpv** cannot use Firefox VPN at all: it runs outside Firefox (confirmed by the user on
   1.3.82.67). So a stream whose page request went through the VPN - a proxy with a bearer
@@ -2134,6 +2180,12 @@ readyState 0 behind "This video is copy-protected (DRM)…", where Vimeo's own p
 - **`LocalAddress.mjs`** - Local is told by the host alone, with no DNS lookup (that needs the
   `dns` permission), so a public name that resolves to a local address (`192.168.1.1.nip.io`)
   counts as public. 100.64/10 (carrier-grade NAT, Tailscale) counts as local.
+  **A stream of the internet reads nothing in the local network** (`isLocalDetour`, 2026-12-12): a playlist, key,
+  segment or XLink its manifest puts there fails without a request, in the player (`StandardDownloader.run`, and
+  dash.js's own loader of low-latency segments), in the length reads (`StreamLengths`) and in mpv's playlists
+  (`pageFetchIo`). The stream's own address decides, so a home server's stream plays as before, and so does a
+  playlist the user opened from a file. Redirects are still followed, as CDNs send segments on with them: a page
+  can send a request on to a local address the same way, and neither can read the answer.
 - **`ManifestTypes.mjs`** - Many servers name a manifest only by its Content-Type, with no
   extension in the URL. Only manifest types are listed: a segment's type (`video/mp4`,
   `video/mp2t`) taken for the stream opens the player on a few seconds of it.
@@ -2164,11 +2216,17 @@ readyState 0 behind "This video is copy-protected (DRM)…", where Vimeo's own p
   hoster's "expired" page.
 - **`NetRequestRuleManager.addHeaderRule`** - `urlFilter` has no escape character: a `\` is a
   literal character to match (Firefox's CompiledUrlFilter), so escaping a `*` made the rule
-  demand a backslash no URL has (an Akamai `acl=/*` token got no Referer). The URL goes in
-  unescaped: a `*`, `^` or `|` from it can only widen the match, and the rule is held to one
-  tab and a few seconds. A `|` at the very end would anchor the end, so a `*` follows it. Rules
-  whose removal failed three times are removed again in the same call that adds a new one, as
-  the browser may still hold their ids.
+  demand a backslash no URL has (an Akamai `acl=/*` token got no Referer). For headers such as
+  the Referer the URL goes in unescaped: a `*`, `^` or `|` from it can only widen the match,
+  and the rule is held to one tab, the extension's own requests and a few seconds. A `|` at the
+  very end would anchor the end, so a `*` follows it. A Cookie or Authorization goes to that
+  exact URL only (CodeRabbit's security scan, 2026-12-12): a `*` in a key's host name passes the
+  URL parser and widened the rule to other sites. Its rule is an escaped, anchored,
+  case-sensitive `regexFilter`, and a host that is no host name gets no rule (an underscore is
+  allowed, as CDNs use it). Measured in Firefox 162: a 4 KB signed URL, a `#fragment` and a
+  `^`/`|` in the query still get the cookie (`header-rules.e2e.mjs`). Rules whose removal
+  failed three times are removed again in the same call that adds a new one, as the browser may
+  still hold their ids.
 - **`TabTracker.trimTracked`** - A page that is never left grew its frame's source and subtitle
   lists without end: an HLS or DASH player's pieces are detected one by one, thousands in an
   evening, and each went to every player tab. A list keeps at most `SameShapeLimit` files of
@@ -2359,6 +2417,28 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
 
 ## Content scripts: reasons behind the code
 
+- **A video the user started plays on in FastStream's player, which takes the keyboard (2026-12-11).** His report
+  (vinovo.to, a Video.js embed that fills its page): after his click on the page's play button FastStream took over,
+  but its player stood paused at 0 and F did nothing until a click in it; the page kept the focus (`BODY`), so every
+  key went to the page, whose player was hidden. Only an automatic continuation played on and took the keyboard
+  (#449). `content.js` `userStartedTakeover` decides at the takeover, before anything is paused: the video was started
+  by the user's press and plays, or the user pressed in its player (anywhere, for one that fills the page; not a key
+  typed in a field) within Firefox's 5 s activation and it has not played and stopped since. Where the press that
+  started a video went is kept (`userStartPresses`): a video a key typed in a field let start never counts, and a
+  muted one (a preview a cookie banner's button let start) only when that press, or one now, was in its player
+  (CodeRabbit). A press is kept with the elements above it at the press (`lastPress`, from `composedPath()`): a play
+  button the page takes out on the press was still pressed in its player (CodeRabbit). Measured on vinovo: press at
+  18 ms, FastStream's frame in at 643 ms, the page's `play()` only at 823 ms (Video.js plays once the file loaded), so
+  "it plays" alone missed it. The background asks the player's page (`USER_STARTED_PLAYER`, once per player, while it
+  collects the sources, only with sources to send) and sends `userStarted` with the first sources that frame gets: if
+  the page loaded the frame again before they came, the player that gets them is the one showing that video, and it
+  plays on. The player plays and, when it set that source, asks for the keyboard as a continuation does
+  (`REQUEST_KEYBOARD`: not while the user types in the page, or in a frame the player is in, or the tab is hidden;
+  the page sees a hoster's embed only as its frame, so each frame between the page and the player is asked too). A
+  muted preview nobody pressed still opens paused. Not covered: a frame that may not go fullscreen, where the player takes the frame's place
+  (`redirect`), still opens paused (DeepSeek review): no flag survives the navigation that a page could not forge, and
+  F cannot go fullscreen there anyway. `user-started-takeover.e2e.mjs`, `backgroundUserStarted.test.mjs`,
+  `contentUserStartedTakeover.test.mjs`.
 - **`custom/bilibili_content.js` `loadDashTracks`** - Bilibili lists one quality in up to three
   codecs (H.264, HEVC, AV1) under one id (32 for 480p). Put in one AdaptationSet, the player saw
   one level per id, all of the set's first codec; where Firefox could not start that codec's
@@ -2768,9 +2848,8 @@ tell neither: a write succeeds without an account and stays on the computer, so 
 the buttons is always shown.
 
 - **The same object as the file, the same way in.** The copy is what the file export writes
-  (`settingsToExport` in options.mjs: the mpv path left out), and an import goes through the
-  file import's code (`applyImportedSettings`: the migrations, numbers and menus held to the
-  fields, the mpv path kept from this computer), and only after "Replace".
+  (`settingsToExport` in options.mjs), and an import goes through the file import's code
+  (`applyImportedSettings`: the migrations, numbers and menus held to the fields), and only after "Replace".
 - **Asked on the page, not with `window.confirm`.** The options page is embedded in about:addons
   (`open_in_tab: false`) and is a frame in the player, which sits in web pages; whether a
   dialog shows there is not known, and a `confirm()` that returned false at once would make the
@@ -2808,7 +2887,7 @@ the buttons is always shown.
   (`OptionsStore.set`, the subtitle and tool settings): `storage.onChanged` for `options`,
   `subtitlesSettings` and `toolSettings` in `storage.local` hears every save. A save counts only
   when the copy would change (old and new value compared as `settingsToExport` makes them, so a
-  save of the same values, of the mpv path or of the switch is none); changes in a row are
+  save of the same values or of the switch is none); changes in a row are
   uploaded once, 2 s after the last, one upload at a time; the write is skipped when the meta's
   length and SHA-256 already match these settings, so an import (whose settings then equal the
   copy) uploads nothing back, and unchanged settings cost no sync writes. A failed upload (quota,
@@ -2821,7 +2900,7 @@ the buttons is always shown.
     "keeps a whole copy when two writers save at once" test fails without the lock). `deviceId()`
     takes its own lock, so the page and the background asking for the first time get one id.
   - **The switch and the id are this computer's own.** `cloudAutoUpload` is in `SettingsFile.mjs`'s
-    `LOCAL_ONLY` with the mpv path: never exported, and an import keeps this computer's value
+    `LOCAL_ONLY`: never exported, and an import keeps this computer's value
     (`keepLocalOnly`). The id (`cloudDeviceId` in `storage.local`, outside the options, a
     `crypto.randomUUID()` made on first use) goes into the meta on every write, the manual export's
     too.
@@ -2993,8 +3072,9 @@ in the settings' Subtitles section signs in (`OpenSubtitlesSignIn.mjs` for the r
 ## Measuring two builds: tools/bench-ab.mjs
 
 The by-turns comparisons above were each made with a harness thrown away afterwards. This one
-stays: `node tools/bench-ab.mjs --a main` builds main in a worktree of its own (outside the
-checkout, node_modules linked; both need the same lockfile), builds this checkout, and runs
+stays: `node tools/bench-ab.mjs --a main` builds main in a worktree of its own (in
+`.git/faststream-bench`, not a shared temp folder, as a later run uses its build unchecked;
+node_modules linked; both need the same lockfile), builds this checkout, and runs
 `tests/e2e/wdio.bench.conf.mjs`: one server per build on its own port, the same fixtures, both in
 one e2e Firefox, ABBA order per round, one warm-up round thrown away. `--rate`/`--ttfb` put the
 media (not the player's own files) on one shared slow line. A probe added before the page's

@@ -4,7 +4,7 @@ import {MessageTypes} from '../enums/MessageTypes.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {DownloadEntry} from './DownloadEntry.mjs';
 import {handOffOrder} from './HandOffOrder.mjs';
-import {linkChange, looseLink} from './LinkSignature.mjs';
+import {changesWithLink, linkChange, looseLink} from './LinkSignature.mjs';
 
 const AdoptAtOnce = 8;
 
@@ -15,9 +15,11 @@ const AdoptAtOnce = 8;
 
 /**
  * @typedef {{state: 'pending'|'confirming'|'same'|'other', candidates: Map<string, DownloadEntry>,
- *   settle: (same: boolean) => void, lent: boolean, confirm: (taken: boolean) => void, session: ?string}} AdoptCheck -
- *   candidates: the kept twin of each part downloaded anew meanwhile, by the new part's key. lent: the stash keeps it
- *   until its verdict (confirmLent), so nothing of it is moved or deleted before; session: its files' there.
+ *   plain: DownloadEntry[], settle: (same: boolean) => void, lent: boolean, confirm: (taken: boolean) => void,
+ *   session: ?string}} AdoptCheck - candidates: the kept twin of each part downloaded anew meanwhile, by the new
+ *   part's key. plain: the parts that keep their address, used unchecked, but gone with another video's. lent: the
+ *   stash keeps it until its verdict (confirmLent), so nothing of it is moved or deleted before; session: its files'
+ *   there.
  */
 
 /**
@@ -57,6 +59,8 @@ function sameBytes(a, b) {
  * (docs/notes/storage.md, "A reload keeps the buffer"), and the downloads it keeps for a new link (relink).
  */
 export class BufferHandOff {
+  /** A part smaller than this proves nothing: two videos of one encoder can have the same init segment. */
+  static ProofBytes = 8192;
   /** A lent buffer's check gives up after this: before the stash has it back (BufferStash's LendMs, 60 s). */
   static LentCheckMs = 50000;
   /** The most of its RAM a going player hands over (handOff): what is in RAM beyond it is downloaded again. */
@@ -70,8 +74,8 @@ export class BufferHandOff {
     this.adopted = null;
     /** @type {?import('./LinkSignature.mjs').LinkChange} */
     this.adoptedLink = null;
-    // Taken from another place than its own (another host, a token in the path): nothing of it is used until one part
-    // downloaded anew is the same, byte for byte (checkAdopted).
+    // Taken under another link than its own (?id= may name another video): no part whose address changes with the
+    // link is used until one downloaded anew is the same, byte for byte (checkAdopted).
     /** @type {?AdoptCheck} */
     this.adoptCheck = null;
     // Counts clear(): a handed-over file moved after its downloads went is not kept.
@@ -208,8 +212,8 @@ export class BufferHandOff {
    *   its link, and still the stash's until confirmLent: its disk files are moved only then.
    * @return {{taken: number, bytes: number, onDisk: Promise<number>, checked: Promise<boolean>, check: ?AdoptCheck}}
    *   Taken at once (RAM), the size of all taken (RAM and disk), how many of the disk's once moved, whether it is used:
-   *   at once for the same place (only the query changed), else once a part downloaded anew is the same
-   *   (checkAdopted); and its check, for confirmLent.
+   *   at once under the same link, else once a part downloaded anew is the same (checkAdopted); and its check, for
+   *   confirmLent.
    */
   adopt(handOff, url, {lent = false} = {}) {
     const change = linkChange(handOff.url, url);
@@ -218,7 +222,12 @@ export class BufferHandOff {
     }
     this.#endAdoptCheck(false);
     this.adoptedLink = change;
-    const verify = lent || !change.samePlace;
+    // A part that keeps its address is asked for under it, so it is the same file. The others need one of them large
+    // enough to prove them all.
+    const named = new Set(lent ? handOff.entries : handOff.entries.filter((record) =>
+      typeof record?.url === 'string' && changesWithLink(record.url, change)));
+    const verify = lent || [...named].some((record) => (record.dataSize || 0) >= BufferHandOff.ProofBytes);
+    const entries = verify ? handOff.entries : handOff.entries.filter((record) => !named.has(record));
     /** @type {(same: boolean) => void} */
     let settle = () => {};
     const checked = verify ? new Promise((resolve) => {
@@ -231,7 +240,7 @@ export class BufferHandOff {
       confirm = resolve;
     }) : Promise.resolve(true);
     const check = this.adoptCheck = verify ?
-      {state: 'pending', candidates: new Map(), settle, lent, confirm, session: handOff.session} : null;
+      {state: 'pending', candidates: new Map(), plain: [], settle, lent, confirm, session: handOff.session} : null;
     if (check && lent) {
       // No part of it asked for, or none readable (its files gone with the stash's time): none of it is used.
       setTimeout(() => {
@@ -249,7 +258,9 @@ export class BufferHandOff {
     const seen = new Set();
     /** @type {string[]} */
     const inRam = [];
-    for (const record of handOff.entries) {
+    /** @type {string[]} Used without the check. */
+    const plainInRam = [];
+    for (const record of entries) {
       if (typeof record?.url !== 'string' || record.responseType !== 'arraybuffer') continue;
       const entry = new DownloadEntry({
         url: record.url,
@@ -270,7 +281,7 @@ export class BufferHandOff {
         if (this.host.downloads().has(identifier)) continue;
         entry.data = record.blob;
         this.#keepAdopted(entry);
-        inRam.push(identifier);
+        (named.has(record) ? inRam : plainInRam).push(identifier);
         taken++;
         bytes += entry.dataSize;
       } else if (typeof record.file === 'string' && handOff.session) {
@@ -307,7 +318,9 @@ export class BufferHandOff {
       });
       return this.#adoptDiskFiles(disk, session);
     });
-    Promise.all([checked, confirmed]).then(([used, kept]) => used && kept && this.#ownAdopted(inRam))
+    this.#ownAdopted(plainInRam)
+        .then(() => Promise.all([checked, confirmed]))
+        .then(([used, kept]) => used && kept && this.#ownAdopted(inRam))
         .catch((e) => console.warn('Could not copy a handed-over buffer', e));
     return {taken, bytes, onDisk, checked, check};
   }
@@ -383,8 +396,10 @@ export class BufferHandOff {
   #keepAdopted(entry) {
     this.host.add(entry);
     const change = this.adoptedLink;
-    if (change && (!change.samePlace || change.params.size)) {
+    if (change && (this.adoptCheck?.lent || changesWithLink(entry.url, change))) {
       /** @type {Map<string, DownloadEntry>} */ (this.adopted).set(this.looseIdentifier(entry, true), entry);
+    } else {
+      this.adoptCheck?.plain.push(entry);
     }
   }
 
@@ -423,6 +438,10 @@ export class BufferHandOff {
       // Not readable: the next part decides.
     }
     if (this.adoptCheck !== check || check.state !== 'pending' || same === null) return;
+    if (same && fresh.dataSize < BufferHandOff.ProofBytes) {
+      this.#forgetAdopted(kept);
+      return;
+    }
     if (same) {
       // The parts downloaded anew meanwhile have their kept twins.
       this.#forgetAdopted(kept);
@@ -432,6 +451,7 @@ export class BufferHandOff {
       check.state = check.lent ? 'confirming' : 'same';
     } else {
       console.warn('A handed-over buffer was another video\'s: it is not used');
+      check.plain.forEach((entry) => this.#forgetAdopted(entry));
       this.#dropAdopted(check);
     }
     check.settle(same);
@@ -613,8 +633,8 @@ export async function takeBackBuffer(client, source) {
   // Into this realm: Blobs from another realm are not `instanceof Blob` here; their data is shared, not copied.
   const handOff = structuredClone(answer.handOff);
   // The RAM's at once; the disk's while the player starts.
-  // Under another link than its own (another host, a token in the path), its data is checked before it plays; one
-  // found by the tab's page alone is lent, and told the check's verdict.
+  // Under another link than its own, its data is checked before it plays; one found by the tab's page alone is lent,
+  // and told the check's verdict.
   const lent = typeof answer.lent === 'number' ? answer.lent : null;
   const {taken, bytes, onDisk, checked, check} = client.downloadManager.bufferHandOff.adopt(handOff, source.url,
       {lent: lent !== null});

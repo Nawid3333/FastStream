@@ -85,6 +85,16 @@ describe('parseFSA', () => {
     await expect(FastStreamArchiveUtils.parseFSA(archive)).rejects.toThrow(/out of range/);
   });
 
+  it.each(['0', null, undefined, -1, 0.5, Number.MAX_SAFE_INTEGER + 1])(
+      'rejects an invalid entry count (%j) before reading entries', async (count) => {
+        const header = new TextEncoder().encode(JSON.stringify({number_of_entries: count}));
+        const size = new Uint8Array(4);
+        new DataView(size.buffer).setUint32(0, header.length);
+        const file = new Blob([size, header]);
+
+        await expect(FastStreamArchiveUtils.parseFSAFile(file)).rejects.toThrow('Invalid archive entry count');
+      });
+
   it('reads no login headers from an archive someone else made', async () => {
     // A crafted file could have the player send credentials of its choosing, as a crafted
     // link can not.

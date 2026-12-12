@@ -1,4 +1,4 @@
-import {describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {VpnProxyMirror} from '../../chrome/background/VpnProxyMirror.mjs';
 
@@ -296,6 +296,14 @@ describe('VpnProxyMirror', () => {
     expect(mirror.throughBrowserVpn('https://private.example/a.m3u8')).toBe(true);
   });
 
+  it('goes by the tab\'s own frame for a host another tab reached through Firefox VPN', () => {
+    const {mirror} = setup();
+    mirror.noteSource(pageRequest(CDN, vpn()));
+    mirror.noteSource(pageRequest(CDN, null, {tabId: 4}));
+    expect(mirror.throughBrowserVpn(CDN, false, 4)).toBe(false);
+    expect(mirror.throughBrowserVpn(CDN, false, 3)).toBe(true);
+  });
+
   it('marks the tab only from its top frame\'s requests', () => {
     const {mirror} = setup();
     mirror.noteRequest(pageRequest('https://embed.example/player', vpn(), {type: 'sub_frame', frameId: 5}));
@@ -494,6 +502,7 @@ describe('VpnProxyMirror, the proxies it remembers', () => {
 
 describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data limit, #950)', () => {
   const SEGMENT = 'https://cdn.example/hls/seg-1.ts';
+  const HTTP_SEGMENT = 'http://cdn.example/hls/seg-1.ts';
   /** A page whose stream came through the VPN, and the player's first request following it. */
   function watching() {
     const parts = setup();
@@ -503,16 +512,24 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
     expect(parts.current().listener(ownRequest(SEGMENT))).toMatchObject({proxyAuthorizationHeader: 'Bearer one'});
     return parts;
   }
-  const refused = (extra = {}) => ownRequest(SEGMENT, {statusCode: 407, proxyInfo: vpn(), ...extra});
-  const failed = (error) => ownRequest(SEGMENT, {proxyInfo: vpn(), error});
+  const failed = (error = 'NS_ERROR_PROXY_UNAUTHORIZED', extra = {}) => ownRequest(SEGMENT, {proxyInfo: vpn(), error, ...extra});
   const direct = (statusCode, extra = {}) => ownRequest(SEGMENT, {statusCode, proxyInfo: null, ...extra});
   const follows = ({current}) => current()?.listener(ownRequest(SEGMENT)) !== undefined;
 
-  it('drops a proxy that refuses FastStream, so its requests go direct', () => {
-    const parts = watching();
-    parts.mirror.noteAnswer(refused());
-    expect(follows(parts)).toBe(false);
-    expect(parts.mirror.status(CDN, false, 3)).toEqual({proxied: false, vpn: false, copyable: false, permitted: true, stopped: false});
+  it('keeps routes sharing a proxy after an HTTP 407 with the current token', () => {
+    const {mirror, current} = watching();
+    const other = 'https://other.example/stream.m3u8';
+    mirror.noteSource(pageRequest(other, vpn(), {tabId: 4}));
+
+    mirror.noteAnswer(ownRequest(HTTP_SEGMENT, {statusCode: 407, proxyInfo: vpn()}));
+    expect(current()?.listener(ownRequest(HTTP_SEGMENT))).toMatchObject({proxyAuthorizationHeader: 'Bearer one'});
+    expect(current()?.listener(ownRequest(other, {tabId: 4}))).toMatchObject({proxyAuthorizationHeader: 'Bearer one'});
+
+    // A browser observation of the page using a direct route still updates that page's route.
+    mirror.noteRequest(pageRequest(PAGE, null, {type: 'main_frame'}));
+    mirror.noteRequest(pageRequest(HTTP_SEGMENT, null, {type: 'media'}));
+    expect(current()?.listener(ownRequest(HTTP_SEGMENT))).toBeUndefined();
+    expect(current()?.listener(ownRequest(other, {tabId: 4}))).toMatchObject({proxyAuthorizationHeader: 'Bearer one'});
   });
 
   it('drops it for the proxy\'s own refusals of a tunnel: 401, 403, 407', () => {
@@ -537,9 +554,9 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
       mirror.noteAnswer(failed(error));
     }
     // The site's refusal through the proxy: the proxy carried it.
-    mirror.noteAnswer(refused({statusCode: 403}));
+    mirror.noteAnswer(ownRequest(SEGMENT, {statusCode: 403, proxyInfo: vpn()}));
     // The page's own refusal: Firefox's to handle.
-    mirror.noteAnswer({...refused(), originUrl: PAGE, documentUrl: PAGE});
+    mirror.noteAnswer(failed(undefined, {originUrl: PAGE, documentUrl: PAGE}));
     expect(follows(parts)).toBe(true);
   });
 
@@ -554,13 +571,13 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
   it('keeps the page\'s newer token when a request that left with the older one is refused', () => {
     const parts = watching();
     parts.mirror.noteRequest(pageRequest(CDN, vpn('Bearer two')));
-    parts.mirror.noteAnswer(refused());
+    parts.mirror.noteAnswer(failed());
     expect(parts.current().listener(ownRequest(SEGMENT))).toMatchObject({proxyAuthorizationHeader: 'Bearer two'});
   });
 
   it('marks the tab stopped once a host the VPN carried refuses FastStream directly too', () => {
     const {mirror} = watching();
-    mirror.noteAnswer(refused());
+    mirror.noteAnswer(failed());
     mirror.noteAnswer(direct(200));
     expect(mirror.status(CDN, false, 3).stopped).toBe(false);
     // Another host's refusal (a subtitle file, a preview) says nothing of the stream.
@@ -582,7 +599,7 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
   it('never marks a player in a tab of its own: loading it again gets no new link', () => {
     const {mirror} = watching();
     // The player's tab follows the page's hosts; its own request is refused, then refused directly.
-    mirror.noteAnswer(refused({tabId: 9}));
+    mirror.noteAnswer(failed(undefined, {tabId: 9}));
     mirror.noteAnswer(direct(403, {tabId: 9}));
     expect(mirror.status(CDN, false, 9).stopped).toBe(false);
     // The page's tab, whose host it was, is.
@@ -593,7 +610,7 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
   it('clears the mark with the VPN\'s next token in any frame, the tab\'s next page, or the tab closing', () => {
     const stopped = () => {
       const parts = watching();
-      parts.mirror.noteAnswer(refused());
+      parts.mirror.noteAnswer(failed());
       parts.mirror.noteAnswer(direct(403));
       expect(parts.mirror.status(CDN, false, 3).stopped).toBe(true);
       return parts.mirror;
@@ -612,5 +629,151 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
     mirror = stopped();
     mirror.forgetTab(3);
     expect(mirror.status(CDN, false, 3).stopped).toBe(false);
+  });
+});
+
+// Firefox unloads the idle event page, and a page asks for its stream once.
+describe('VpnProxyMirror, the background unloaded since', () => {
+  const FRAME = {frameId: 7, originUrl: 'https://player.example/e/1', documentUrl: 'https://player.example/e/1'};
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A browser session's store, and the backgrounds that run one after the other in it. */
+  function session() {
+    const store = {
+      state: undefined,
+      load: vi.fn(async () => structuredClone(store.state)),
+      save: vi.fn(async (state) => {
+        store.state = structuredClone(state);
+      }),
+    };
+    const start = () => {
+      const listeners = new Set();
+      const api = {onRequest: {addListener: (listener) => listeners.add(listener), removeListener: (listener) => listeners.delete(listener)}};
+      return {mirror: new VpnProxyMirror({origin: ORIGIN, getProxyApi: () => api, store}), listeners};
+    };
+    return {store, start};
+  }
+
+  /** The reporter's page (#1043): left out of the VPN itself, the video server's frame in it not. */
+  async function watched() {
+    const {store, start} = session();
+    const {mirror} = start();
+    await mirror.restore();
+    mirror.noteRequest(pageRequest(PAGE, null, {type: 'main_frame'}));
+    mirror.noteRequest(pageRequest(CDN, vpn(), FRAME));
+    mirror.noteSource(pageRequest(CDN, vpn(), FRAME));
+    await vi.advanceTimersByTimeAsync(1000);
+    return {store, start};
+  }
+
+  it('still knows that a stream came through Firefox VPN, without keeping the token', async () => {
+    const {store, start} = await watched();
+    expect(JSON.stringify(store.state)).not.toContain('Bearer');
+    const {mirror, listeners} = start();
+    expect(mirror.status(CDN, false, 3).vpn).toBe(false);
+    await mirror.restore();
+    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: false, permitted: false, stopped: false});
+    // Nothing to copy until the page's next request brings the token.
+    mirror.setPermitted(true);
+    expect(listeners.size).toBe(0);
+    expect(mirror.proxyFor(ownRequest(CDN))).toBeUndefined();
+    mirror.noteRequest(pageRequest('https://player.example/next.js', vpn('Bearer two'), {...FRAME, type: 'script'}));
+    expect(listeners.size).toBe(1);
+    expect(mirror.proxyFor(ownRequest(CDN))?.proxyAuthorizationHeader).toBe('Bearer two');
+  });
+
+  it('keeps nothing of a tab that closed or went to another page, even before the old ways are read', async () => {
+    for (const gone of [
+      (mirror) => mirror.forgetTab(3),
+      (mirror) => mirror.noteRequest(pageRequest('https://other.example/', null, {type: 'main_frame'})),
+    ]) {
+      const {store, start} = await watched();
+      const {mirror} = start();
+      gone(mirror);
+      await mirror.restore();
+      expect(mirror.status(CDN, false, 3).proxied).toBe(false);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(store.state).toEqual({tabs: [], sources: [], proxies: []});
+    }
+  });
+
+  it('takes what was seen since over what was kept', async () => {
+    const {store, start} = session();
+    const first = start().mirror;
+    await first.restore();
+    first.noteRequest(pageRequest(PAGE, vpn(), {type: 'main_frame'}));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store.state.tabs).toEqual([[3, 'https://muc139.m1.fastly-masque.net:2499']]);
+    // The VPN off meanwhile: the page's own load says so before the old ways are read.
+    const {mirror} = start();
+    mirror.noteRequest(pageRequest('https://video.example/a.js', null, {type: 'script'}));
+    await mirror.restore();
+    expect(mirror.status(CDN, false, 3).proxied).toBe(false);
+  });
+
+  it('takes what a stream\'s frame loaded before the old ways were read over its old way', async () => {
+    const {store, start} = await watched();
+    // The VPN off for the frame's site meanwhile.
+    const {mirror} = start();
+    mirror.noteRequest(pageRequest('https://player.example/a.js', null, {...FRAME, type: 'script'}));
+    // A frame no stream came from says nothing.
+    mirror.noteRequest(pageRequest('https://ads.example/a.js', vpn(), {frameId: 9, type: 'script'}));
+    await mirror.restore();
+    expect(mirror.status(CDN, false, 3).proxied).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store.state.sources).toEqual([{tabId: 3, ways: [[7, '']], hosts: [[new URL(CDN).hostname, 7]], newest: 7}]);
+  });
+
+  it('keeps a frame\'s old way beside a stream another frame of the tab loaded before the old ways were read', async () => {
+    const {start} = await watched();
+    const {mirror} = start();
+    const other = 'https://direct.example/a.m3u8';
+    mirror.noteSource(pageRequest(other, null, {frameId: 9}));
+    await mirror.restore();
+    expect(mirror.status(CDN, false, 3).vpn).toBe(true);
+    expect(mirror.status(other, false, 3).vpn).toBe(false);
+  });
+
+  it('writes again what a failed write lost', async () => {
+    const {store, start} = session();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const {mirror} = start();
+    await mirror.restore();
+    store.save.mockRejectedValueOnce(new Error('no storage'));
+    mirror.noteSource(pageRequest(CDN, vpn(), FRAME));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store.state).toBeUndefined();
+    mirror.noteSource(pageRequest(CDN, vpn(), FRAME));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store.state.sources).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('writes only what changed, and does without a store that fails', async () => {
+    const {store, start} = await watched();
+    expect(store.save).toHaveBeenCalledTimes(1);
+    const {mirror} = start();
+    await mirror.restore();
+    for (let i = 0; i < 20; i++) mirror.noteRequest(pageRequest(`https://player.example/${i}.js`, vpn(), {...FRAME, type: 'script'}));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store.save).toHaveBeenCalledTimes(2);
+    for (let i = 0; i < 20; i++) mirror.noteRequest(pageRequest(`https://player.example/${i}.js`, vpn(), {...FRAME, type: 'script'}));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store.save).toHaveBeenCalledTimes(2);
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    store.load.mockRejectedValueOnce(new Error('no storage'));
+    const other = start().mirror;
+    await other.restore();
+    other.noteSource(pageRequest(CDN, vpn(), FRAME));
+    expect(other.status(CDN, false, 3).vpn).toBe(true);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 });

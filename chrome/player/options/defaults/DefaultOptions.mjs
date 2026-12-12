@@ -15,7 +15,6 @@ export const DefaultOptions = {
   playStreamURLs: false,
   mpvMode: false,
   mpvAllowlist: /** @type {string[]} */ ([]),
-  mpvPath: '',
   mpvFullscreen: false,
   mpvPausePage: true,
   mpvSingleInstance: true,

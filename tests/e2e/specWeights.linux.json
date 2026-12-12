@@ -55,6 +55,7 @@
   "ext-specs/settings-export.e2e.mjs": 6,
   "ext-specs/source-length.e2e.mjs": 23,
   "ext-specs/storage-quota.e2e.mjs": 4,
+  "ext-specs/user-started-takeover.e2e.mjs": 29,
   "specs/added-sounds.e2e.mjs": 14,
   "specs/analyzer.e2e.mjs": 4,
   "specs/archive-roundtrip.e2e.mjs": 8,

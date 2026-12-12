@@ -162,4 +162,23 @@ describe('MPV mode and the page\'s subtitles', () => {
     expect(opens()[1].subtitles).toEqual(mine);
     expect(fetched).not.toContain(SUB);
   });
+
+  it.each([
+    {incognito: true, privateTarget: true},
+    {incognito: false, privateTarget: false},
+    {incognito: undefined, privateTarget: true},
+  ])('sends the button\'s stream as a private window\'s unless the tab says it is not (incognito: $incognito), the tab gone', async ({
+    incognito,
+    privateTarget,
+  }) => {
+    await allowlistedPage({options: {mpvMode: false}});
+    const tab = {id: 1, url: PAGE, incognito};
+    vi.spyOn(chrome.tabs, 'get').mockRejectedValue(new Error('No tab with id 1'));
+
+    await bg.message({type: 'MPV_OPEN', url: EPISODE, headers: [], subtitles: [{label: 'English', srt: SRT}]}, {tab});
+
+    expect(opens()).toHaveLength(1);
+    expect(opens()[0].subtitles).toEqual([{label: 'English', srt: SRT}]);
+    expect(new URL(opens()[0].target).hash.slice(1).split('&').includes('fs-private=1')).toBe(privateTarget);
+  });
 });

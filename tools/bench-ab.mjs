@@ -20,12 +20,11 @@
 //   --clean             removes the worktrees and builds made for earlier runs, and stops
 //   --render <report>   prints the report of an earlier run again from its .json in logs/bench
 //                       (its name; the verdicts as they are now)
-// A git ref is built once per commit in a worktree of its own (under the temp folder, or --trees),
+// A git ref is built once per commit in a worktree of its own (in the repository's .git folder, or --trees),
 // this checkout's node_modules linked in: both need the same pnpm-lock.yaml. Without --b, B is this checkout.
 // The numbers go to logs/bench/ab-<time>.md and .json (method: docs/notes/player.md).
 import {execFileSync, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {parseArgs} from 'node:util';
 
@@ -46,7 +45,7 @@ const {values: args} = parseArgs({options: {
   'hang': {type: 'string', default: '0'},
   'http2': {type: 'boolean', default: false},
   'stall-ms': {type: 'string', default: '60000'},
-  'trees': {type: 'string', default: path.join(os.tmpdir(), 'faststream-bench')},
+  'trees': {type: 'string'},
   'clean': {type: 'boolean', default: false},
   'where': {type: 'boolean', default: false},
   'label-a': {type: 'string'},
@@ -72,6 +71,10 @@ function git(gitArgs, cwd = root) {
   return execFileSync('git', gitArgs, {cwd, encoding: 'utf8'}).trim();
 }
 
+// An earlier run's build is used as it is, so the folder must not be one that others can write to, as a
+// shared temp folder is.
+const trees = path.resolve(args.trees ?? path.join(git(['rev-parse', '--path-format=absolute', '--git-common-dir']), 'faststream-bench'));
+
 /**
  * The build:keep steps run with node: pnpm in a worktree whose node_modules is a link would install into it.
  * @param {string} dir
@@ -95,7 +98,7 @@ function buildRef(ref) {
   if (lockHere.replace(/\r\n/g, '\n').trim() !== lockThere.replace(/\r\n/g, '\n').trim()) {
     throw new Error(`${label} has another pnpm-lock.yaml than this checkout: build it in a checkout of its own and pass --a-dir/--b-dir`);
   }
-  const tree = path.join(args.trees, sha);
+  const tree = path.join(trees, sha);
   const web = path.join(tree, 'built', 'web');
   const stamp = path.join(tree, '.bench-built');
   // The stamp names the commit its build was made from.
@@ -110,7 +113,7 @@ function buildRef(ref) {
     return {dir: web, label};
   }
   if (!fs.existsSync(tree)) {
-    fs.mkdirSync(args.trees, {recursive: true});
+    fs.mkdirSync(trees, {recursive: true});
     git(['worktree', 'add', '--detach', tree, sha]);
   }
   const modules = path.join(tree, 'node_modules');
@@ -142,15 +145,20 @@ function side(side) {
 
 /** The node_modules link goes first, so removing the tree cannot reach this checkout's node_modules. */
 function clean() {
-  if (!fs.existsSync(args.trees)) return;
-  for (const name of fs.readdirSync(args.trees)) {
-    const tree = path.join(args.trees, name);
+  if (!fs.existsSync(trees)) return;
+  for (const entry of fs.readdirSync(trees, {withFileTypes: true})) {
+    const tree = path.join(trees, entry.name);
+    // A link would lead git to a worktree somewhere else; anything not named by a commit is not from here.
+    if (!entry.isDirectory() || !/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(entry.name)) {
+      console.log(`left alone, not made here: ${tree}`);
+      continue;
+    }
     const modules = path.join(tree, 'node_modules');
     if (fs.lstatSync(modules, {throwIfNoEntry: false})) fs.unlinkSync(modules);
     git(['worktree', 'remove', '--force', tree]);
     console.log(`removed ${tree}`);
   }
-  fs.rmdirSync(args.trees);
+  if (!fs.readdirSync(trees).length) fs.rmdirSync(trees);
 }
 
 if (args.clean) {

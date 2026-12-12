@@ -1,4 +1,5 @@
 // @ts-check
+import {parse as parseDomain} from './modules/tldts.mjs';
 import {PlayerModes} from './enums/PlayerModes.mjs';
 import {URLUtils} from './utils/URLUtils.mjs';
 
@@ -31,39 +32,40 @@ const headerBlacklist = [
 const credentialHeaders = ['cookie', 'authorization', 'proxy-authorization'];
 
 /**
+ * @typedef {Object<string, string>|Array<{name: string, value?: string}>} Headers - By name, or as webRequest lists them.
+ */
+
+/**
  * The headers without the login ones, whatever their case.
- * @param {Object<string, string>} headers
- * @return {Object<string, string>}
+ * @template {Headers} T
+ * @param {T} headers
+ * @return {T}
  */
 export function withoutCredentials(headers) {
+  if (Array.isArray(headers)) {
+    return /** @type {T} */ (/** @type {*} */ (headers.filter(({name}) => !credentialHeaders.includes(name.toLowerCase()))));
+  }
   /** @type {Object<string, string>} */
   const kept = {};
   for (const key in headers) {
     if (Object.hasOwn(headers, key) && !credentialHeaders.includes(key.toLowerCase())) {
-      kept[key] = headers[key];
+      kept[key] = /** @type {*} */ (headers)[key];
     }
   }
-  return kept;
+  return /** @type {T} */ (kept);
 }
 
 
-// Public second levels under a country code (co.uk); Firefox's public suffix list is not open to extensions.
-const PublicSecondLevel = /^(ac|co|com|edu|gov|go|ne|net|or|org)$/;
-
 /**
- * The site a host belongs to, without the public suffix list: its last two labels (three under a public
- * second level); an IP address or a one-label host as it is.
+ * The site a host belongs to: its registrable domain by the public suffix list, whose private part tells a shared
+ * host's tenants apart (a.github.io, b.github.io); its last two labels where the list has no rule
+ * (nas.home.lan), as browsers do; the host itself where there is none (an IP address).
  * @param {string} host
  * @return {string}
  */
 export function siteOfHost(host) {
-  // A trailing dot (the root) names the same host.
-  host = host.replace(/\.$/, '');
-  const labels = host.toLowerCase().split('.');
-  if (labels.length <= 2 || /^\d+$/.test(labels[labels.length - 1]) || host.includes(':')) return host.toLowerCase();
-  const second = labels[labels.length - 2];
-  const count = labels[labels.length - 1].length === 2 && PublicSecondLevel.test(second) ? 3 : 2;
-  return labels.slice(-count).join('.');
+  host = host.toLowerCase().replace(/\.$/, '');
+  return parseDomain(host, {allowPrivateDomains: true}).domain || host;
 }
 
 /**
@@ -87,12 +89,13 @@ function sameSite(a, b) {
 
 /**
  * VideoSource.headersFor, for any source with a url and headers.
- * @param {{url: string, headers?: Object<string, string>}} source
+ * @template {Headers} T
+ * @param {{url: string, headers?: T}} source
  * @param {string} url
- * @return {Object<string, string>}
+ * @return {T}
  */
 export function sourceHeadersFor(source, url) {
-  const headers = source.headers || {};
+  const headers = source.headers || /** @type {T} */ ({});
   return sameSite(source.url, url) ? headers : withoutCredentials(headers);
 }
 
@@ -143,7 +146,7 @@ export class VideoSource {
 
   /**
    * The headers a request of this source's sends: all of them to the source's own site, without the login
-   * ones to another site, as the browser does with cookies. Referer and Origin go everywhere: CDNs check them.
+   * ones to another site. Referer and Origin go everywhere: CDNs check them.
    * @param {string} url
    * @return {Object<string, string>}
    */

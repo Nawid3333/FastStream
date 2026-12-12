@@ -1,11 +1,27 @@
 diff --git a/dist/hls.mjs b/dist/hls.mjs
-index eeab826ab8baa4ca2f39edf58a05d8871b093836..810a270befff4a34dd070e04f04c6aeee67e2701 100644
+index eeab826ab8baa4ca2f39edf58a05d8871b093836..5349c5e38870c670fb2b8124932291be9189e184 100644
 --- a/dist/hls.mjs
 +++ b/dist/hls.mjs
-@@ -41432,5 +41432,5 @@ class Hls {
+@@ -11482,10 +11482,14 @@ class M3U8Parser {
+             {
+               if (level.skippedSegments) {
+                 assignMultipleMediaPlaylistTagOccuranceError(level, tag, result);
++                break;
+               }
+               const skipAttrs = new AttrList(value1, level);
+               const skippedSegments = skipAttrs.decimalInteger('SKIPPED-SEGMENTS');
+-              if (isFiniteNumber(skippedSegments)) {
++              // FastStream: a negative or huge count would fill the memory with the placeholders below.
++              if (skippedSegments < 0 || skippedSegments > 1000000) {
++                level.playlistParsingError = new Error(`EXT-X-SKIP of ${skippedSegments} segments`);
++              } else if (isFiniteNumber(skippedSegments)) {
+                 level.skippedSegments += skippedSegments;
+                 // This will result in fragments[] containing undefined values, which we will fill in with `mergeDetails`
+                 for (let _i = skippedSegments; _i--;) {
+@@ -41432,5 +41436,5 @@ class Hls {
  }
  Hls.defaultConfig = void 0;
  
 -export { AbrController, AttrList, AudioStreamController, AudioTrackController, BaseLoader, BasePlaylistController, BaseSegment, BaseStreamController, BufferController, CMCDController, CapLevelController, ChunkMetadata, ContentSteeringController, Cues, DateRange, EMEController, ErrorActionFlags, ErrorController, ErrorDetails, ErrorTypes, Events, FPSController, FetchLoader, Fragment, Hls, HlsSkip, HlsUrlParameters, KeySystemFormats, KeySystems, Level, LevelDetails, LevelKey, LoadStats, LoaderContextType, M3U8Parser, MetadataSchema, NetworkErrorAction, Part, PlaylistLevelType, SubtitleStreamController, SubtitleTrackController, TimelineController, XhrLoader, Hls as default, fetchSupported, getMediaSource, isMSESupported, isSupported, requestMediaKeySystemAccess };
-+export { AACDemuxer, AbrController, AttrList, AudioStreamController, AudioTrackController, BaseLoader, BasePlaylistController, BaseSegment, BaseStreamController, BufferController, CMCDController, CapLevelController, ChunkMetadata, ContentSteeringController, Cues, DateRange, EMEController, ErrorActionFlags, ErrorController, ErrorDetails, ErrorTypes, Events, FPSController, FetchLoader, Fragment, Hls, HlsSkip, HlsUrlParameters, KeySystemFormats, KeySystems, Level, LevelDetails, LevelKey, LoadStats, LoaderContextType, M3U8Parser, MP3Demuxer, MP4, MP4Demuxer, MP4Remuxer, MetadataSchema, NetworkErrorAction, Part, PassThroughRemuxer, PlaylistLevelType, SubtitleStreamController, SubtitleTrackController, TSDemuxer, TimelineController, XhrLoader, Hls as default, fetchSupported, getMediaSource, isMSESupported, isSupported, requestMediaKeySystemAccess };
++export { AACDemuxer, AbrController, AttrList, AudioStreamController, AudioTrackController, BaseLoader, BasePlaylistController, BaseSegment, BaseStreamController, BufferController, CMCDController, CapLevelController, ChunkMetadata, ContentSteeringController, Cues, DateRange, EMEController, ErrorActionFlags, ErrorController, ErrorDetails, ErrorTypes, Events, FPSController, FetchLoader, Fragment, Hls, HlsSkip, HlsUrlParameters, KeySystemFormats, KeySystems, Level, LevelDetails, LevelKey, LoadStats, LoaderContextType, M3U8Parser, MP3Demuxer, MP4, MP4Remuxer, MetadataSchema, NetworkErrorAction, Part, PlaylistLevelType, SubtitleStreamController, SubtitleTrackController, TSDemuxer, TimelineController, XhrLoader, Hls as default, fetchSupported, getMediaSource, isMSESupported, isSupported, requestMediaKeySystemAccess };
  //# sourceMappingURL=hls.mjs.map

@@ -93,12 +93,8 @@ describe('resolveMpvPath with a bare name', () => {
   });
 });
 
-// The mpv path comes from the options page, and the host starts whatever it names. A page
-// could frame the options page (it was web-accessible) and get a click on a changed
-// path; an imported settings file can carry one too. So the host starts only a file
-// named like mpv, or mpv.exe in a named folder, and never looks at a UNC or device path:
-// Windows signs in to a UNC host with the user's credentials on a mere stat.
-describe('resolveMpvPath with a path from the options page', () => {
+// Name, file type, and network path checks apply to the host's local configuration.
+describe('resolveMpvPath with a locally configured path', () => {
   it('starts a file named like mpv', () => {
     const name = process.platform === 'win32' ? 'mpv-x86_64.exe' : 'mpv-git';
     const file = path.join(dirWith('builds', [name]), name);
@@ -142,7 +138,7 @@ describe('resolveMpvPath with a path from the options page', () => {
     expect(resolveMpvPath(path.join(both, 'mpv.com'), 'linux')).toBe(path.join(both, 'mpv.com'));
   });
 
-  // A folder was looked into for mpv.exe on every system: on Linux the options page's
+  // A folder was looked into for mpv.exe on every system: on Linux a configured
   // "/usr/local/bin" never found its mpv.
   it('finds mpv in a folder by the system\'s name for it', () => {
     const dir = dirWith('folder-linux', ['mpv']);

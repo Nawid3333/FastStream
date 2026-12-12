@@ -74,7 +74,6 @@ describe('options page: search and export/import cover MPV settings', function()
     const mpvSettings = {
       mpvMode: true,
       mpvAllowlist: ['https://example.com/watch/', '~^https://ex\\.test/'],
-      mpvPath: 'C:\\Program Files\\mpv\\mpv.exe',
       mpvFullscreen: true,
       mpvPausePage: false,
       mpvSingleInstance: false,
@@ -85,9 +84,6 @@ describe('options page: search and export/import cover MPV settings', function()
       document.getElementById('mpvModeSectionToggle').click();
       document.getElementById('mpvAllowlist').value = s.mpvAllowlist.join('\n');
       document.getElementById('mpvAllowlist')
-          .dispatchEvent(new Event('change', {bubbles: true}));
-      document.getElementById('mpvpath').value = s.mpvPath;
-      document.getElementById('mpvpath')
           .dispatchEvent(new Event('change', {bubbles: true}));
       document.getElementById('mpvfullscreen').click();
       document.getElementById('mpvpausepage').click(); // default true -> false
@@ -106,14 +102,12 @@ describe('options page: search and export/import cover MPV settings', function()
     await browser.waitUntil(async () => {
       const stored = await readStored();
       return stored.mpvMode === true && stored.mpvFullscreen === true &&
-        stored.mpvPausePage === false && stored.mpvSingleInstance === false &&
-        stored.mpvPath === mpvSettings.mpvPath;
+        stored.mpvPausePage === false && stored.mpvSingleInstance === false;
     }, {timeout: 10000, timeoutMsg: 'the MPV settings never reached storage'});
     const exported = await readStored();
 
     expect(exported.mpvMode).toBe(true);
     expect(exported.mpvAllowlist).toEqual(mpvSettings.mpvAllowlist);
-    expect(exported.mpvPath).toBe(mpvSettings.mpvPath);
     expect(exported.mpvFullscreen).toBe(true);
     expect(exported.mpvPausePage).toBe(false);
     expect(exported.mpvSingleInstance).toBe(false);
@@ -125,15 +119,10 @@ describe('options page: search and export/import cover MPV settings', function()
     }, exported);
 
     await openOptionsPage('/player/options/index.html');
-    await browser.waitUntil(async () => {
-      return await browser.execute(() => document.getElementById('mpvpath').value !== '');
-    }, {timeout: 5000, timeoutMsg: 'imported options never loaded into the fresh page'});
-
     const reloaded = await browser.execute(() => {
       return {
         mode: document.getElementById('mpvModeSectionToggle').checked,
         allowlist: document.getElementById('mpvAllowlist').value,
-        path: document.getElementById('mpvpath').value,
         fullscreen: document.getElementById('mpvfullscreen').checked,
         pausePage: document.getElementById('mpvpausepage').checked,
         singleInstance: document.getElementById('mpvsingleinstance').checked,
@@ -142,7 +131,6 @@ describe('options page: search and export/import cover MPV settings', function()
 
     expect(reloaded.mode).toBe(true);
     expect(reloaded.allowlist).toBe(mpvSettings.mpvAllowlist.join('\n'));
-    expect(reloaded.path).toBe(mpvSettings.mpvPath);
     expect(reloaded.fullscreen).toBe(true);
     expect(reloaded.pausePage).toBe(false);
     expect(reloaded.singleInstance).toBe(false);
@@ -169,7 +157,6 @@ describe('options page: search and export/import cover MPV settings', function()
 
     expect(merged.mpvMode).toBe(false);
     expect(merged.mpvAllowlist).toEqual([]);
-    expect(merged.mpvPath).toBe('');
     expect(merged.mpvFullscreen).toBe(false);
     expect(merged.mpvPausePage).toBe(true);
     expect(merged.mpvSingleInstance).toBe(true);

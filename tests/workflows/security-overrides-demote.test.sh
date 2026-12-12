@@ -34,7 +34,7 @@ case "$1 $2" in
   'issue view') answer "{\"body\": $(jq -Rs . <<< "${FX_ISSUE_BODY:-}")}" ;;
   'issue edit') logged EDIT "${@:3}" >> "$LOG" ;;
   'issue comment') logged COMMENT "${@:3}" >> "$LOG" ;;
-  'pr view') answer "{\"state\": \"${FX_PR_STATE:-OPEN}\", \"body\": \"the rolling pull request\"}" ;;
+  'pr view') answer "{\"state\": \"${FX_PR_STATE:-OPEN}\", \"body\": \"${FX_PR_BODY:-the rolling pull request}\"}" ;;
   'pr edit') logged PREDIT "${@:3}" >> "$LOG" ;;
   'pr close') logged PRCLOSE "${@:3}" >> "$LOG" ;;
   *) echo "stub gh: unexpected call: $*" >&2; exit 2 ;;
@@ -83,6 +83,11 @@ scenario 'd2 with the rolling pull request open -> it is marked closed-by-run, t
 check 'succeeds' test "$status" -eq 0
 check 'marks it' contains "$LOG" '<!-- security-overrides: closed-by-run -->'
 check 'closes it' contains "$LOG" 'PRCLOSE [7]'
+
+scenario 'd2b its text only names the marker, as an advisory may -> it is marked all the same' 7 \
+  FX_PR_BODY='| 60 | high | security-overrides: closed-by-run |'
+check 'succeeds' test "$status" -eq 0
+check 'marks it' contains "$LOG" '<!-- security-overrides: closed-by-run -->'
 
 scenario 'd3 an open issue for the package already -> the alerts join its marker, with a comment' 0 \
   FX_OPEN='[{"number": 12, "title": "Security alert: minimist"}]' FX_ISSUE_BODY="$(printf 'text\n\n<!-- alerts: 55 -->')"

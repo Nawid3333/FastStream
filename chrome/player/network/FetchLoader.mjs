@@ -31,6 +31,12 @@ export const STALL_TIMEOUT_MS = 10000;
 // Until an answer's body starts: a server slow to begin (10 s and more) is no dead connection.
 export const FIRST_BYTE_TIMEOUT_MS = 30000;
 
+// One answer's bytes, which sit in memory until it ends: far above any real segment or playlist.
+const MAX_MEDIA_BYTES = 1024 * 1024 * 1024;
+const MAX_TEXT_BYTES = 64 * 1024 * 1024;
+
+class ResponseTooLarge extends Error {}
+
 /**
  * One of REFUSALS, or a web page where media was asked for.
  * @param {Response} response
@@ -471,8 +477,8 @@ export class FetchLoader {
     }
 
     // Tried once through the page, taken only when its answer is the file; only media routes the host.
-    // Not while Firefox VPN carries the page and FastStream may not use it (PageFetch.allows).
-    if (!viaPage && PageFetch.available() && await refuses(response, isArrayBuffer) && await PageFetch.allows(request.url)) {
+    // Not while Firefox VPN carries the page and FastStream may not use it (the background's relay refuses it).
+    if (!viaPage && PageFetch.available() && await refuses(response, isArrayBuffer)) {
       if (isStale()) return;
       try {
         const fromPage = await PageFetch.fetch(request.url, {headers: pageHeaders, signal: controller.signal, priority: fetchPriorityOf(config)});
@@ -540,6 +546,12 @@ export class FetchLoader {
       data = await this.readBody(response, isArrayBuffer, isStale, cut, this.receiving);
     } catch (e) {
       if (isStale()) {
+        return;
+      }
+      if (e instanceof ResponseTooLarge) {
+        // As the server's own 413: no retry makes it smaller.
+        this.teardownAttempt();
+        this.handleLoadFailure(413, e.message);
         return;
       }
       this.keepReceived();
@@ -693,6 +705,7 @@ export class FetchLoader {
     let receivedLength = 0;
     const limit = range ? range.rangeEnd : Infinity;
     const from = range ? range.rangeStart || 0 : 0;
+    const maxBytes = isArrayBuffer ? MAX_MEDIA_BYTES : MAX_TEXT_BYTES;
 
     while (receivedLength < limit) {
       const {done, value} = await reader.read();
@@ -707,6 +720,10 @@ export class FetchLoader {
         const kept = value.subarray(Math.max(0, from - chunkStart), Math.max(0, limit - chunkStart));
         store.chunks.push(kept);
         store.length += kept.byteLength;
+        if (store.length > maxBytes) {
+          reader.cancel().catch(() => {});
+          throw new ResponseTooLarge(`The answer is over ${maxBytes} bytes`);
+        }
         if (partial && kept.byteLength) {
           const answer = partial;
           const offset = store.length - kept.byteLength;

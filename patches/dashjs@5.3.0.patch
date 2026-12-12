@@ -1,5 +1,5 @@
 diff --git a/dist/modern/esm/dash.all.debug.js b/dist/modern/esm/dash.all.debug.js
-index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1774b480a 100644
+index 3bf59d1fb66e4c4d7e51746c257204a1e018e759..146b5776a7f13354648c4bb2aafc58590dd54e18 100644
 --- a/dist/modern/esm/dash.all.debug.js
 +++ b/dist/modern/esm/dash.all.debug.js
 @@ -1,3 +1,5 @@
@@ -18,7 +18,52 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    };
    setup();
    return instance;
-@@ -28366,10 +28369,10 @@ function RepresentationController(config) {
+@@ -26924,6 +26927,9 @@ function SegmentBaseLoader() {
+         // note that we don't explicitly set rep.initialization as this
+         // will be computed when all BaseURLs are resolved later
+         resolve(representation);
++      } else if (response.byteLength < info.bytesLoaded || info.bytesLoaded >= 500000) {
++        // FastStream: the file ended without a moov, or none came in its first half megabyte, read anew at each step.
++        resolve(representation);
+       } else {
+         info.range.end = info.bytesLoaded + info.bytesToLoad;
+         return _loadInitializationRecursively(representation, mediaType, resolve, info);
+@@ -26953,6 +26959,12 @@ function SegmentBaseLoader() {
+       } : null;
+     }
+     callback = !callback ? onLoaded : callback;
++    // FastStream: a crafted index names the same ranges over and over (with sizes of 0, say), or never comes.
++    const left = loadingInfo ? loadingInfo.left : { requests: 5000, references: 200000 };
++    if (left.requests-- <= 0 || range && range.end < range.start) {
++      callback(null, representation, resolve);
++      return;
++    }
+     let isoFile = null;
+     let sidx = null;
+     const hasRange = !!range;
+@@ -26968,7 +26980,8 @@ function SegmentBaseLoader() {
+       bytesLoaded: loadingInfo ? loadingInfo.bytesLoaded : 0,
+       bytesToLoad: 1500,
+       mediaType: mediaType,
+-      representation
++      representation,
++      left
+     };
+     const request = getFragmentRequest(info);
+     const onload = function (response) {
+@@ -26998,6 +27011,11 @@ function SegmentBaseLoader() {
+       } else {
+         const ref = sidx.references;
+         let loadMultiSidx, segments;
++        left.references -= ref ? ref.length : 0;
++        if (left.references < 0) {
++          callback(null, representation, resolve);
++          return;
++        }
+         if (ref !== null && ref !== undefined && ref.length > 0) {
+           loadMultiSidx = ref[0].reference_type === 1;
+         }
+@@ -28366,10 +28384,10 @@ function RepresentationController(config) {
      resetInitialSettings();
    }
    function updateData(availableRepresentations, isFragmented, selectedRepresentationId) {
@@ -31,7 +76,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
  
        // Non-fragmented text (e.g. a single WebVTT file) has no segment data to load
        hasSegmentData = type === _streaming_constants_Constants_js__WEBPACK_IMPORTED_MODULE_0__["default"].VIDEO || type === _streaming_constants_Constants_js__WEBPACK_IMPORTED_MODULE_0__["default"].ENHANCEMENT || type === _streaming_constants_Constants_js__WEBPACK_IMPORTED_MODULE_0__["default"].AUDIO || type === _streaming_constants_Constants_js__WEBPACK_IMPORTED_MODULE_0__["default"].TEXT && isFragmented;
-@@ -28379,28 +28382,21 @@ function RepresentationController(config) {
+@@ -28379,28 +28397,21 @@ function RepresentationController(config) {
          return;
        }
  
@@ -66,7 +111,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      abrController.setPlaybackQuality(type, streamInfo, currentVoRepresentation);
      const dvrInfo = dashMetrics.getCurrentDVRInfo(type);
      if (dvrInfo) {
-@@ -28432,6 +28428,13 @@ function RepresentationController(config) {
+@@ -28432,6 +28443,13 @@ function RepresentationController(config) {
          currentRep.fragmentDuration = currentRep.segmentDuration ? currentRep.segmentDuration : currentRep.segments && currentRep.segments.length > 0 ? currentRep.segments[0].duration : NaN;
          _setMediaFinishedInformation(currentRep);
          _onRepresentationUpdated(currentRep);
@@ -80,7 +125,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
          resolve();
        }).catch(e => {
          reject(e);
-@@ -28539,11 +28542,10 @@ function RepresentationController(config) {
+@@ -28539,11 +28557,10 @@ function RepresentationController(config) {
     * In any case use the id to find the right Representation instance in our array of Representations.
     * @param newRep
     */
@@ -94,7 +139,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
        loadSegmentList(rep);
        loadSegmentList(rep.dependentRepresentation);
      }
-@@ -28566,7 +28568,7 @@ function RepresentationController(config) {
+@@ -28566,7 +28583,7 @@ function RepresentationController(config) {
        return null;
      }
      if (!segmentListLoads.has(rep)) {
@@ -103,7 +148,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      }
      return segmentListLoads.get(rep);
    }
-@@ -28600,7 +28602,21 @@ function RepresentationController(config) {
+@@ -28600,7 +28617,21 @@ function RepresentationController(config) {
      const rep = newRep ? getRepresentationById(newRep.id) : null;
      return hasSegmentData && !!rep && !rep.hasSegments() && !rep.segments;
    }
@@ -126,7 +171,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      if (!currentVoRepresentation || currentVoRepresentation.id !== value.id) {
        _addRepresentationSwitch(value);
      }
-@@ -28844,6 +28860,10 @@ function SegmentsController(config) {
+@@ -28844,6 +28875,10 @@ function SegmentsController(config) {
    function getSegmentsGetter(representation) {
      return representation ? representation.segments ? getters[dashConstants.SEGMENT_BASE] : getters[representation.segmentInfoType] : null;
    }
@@ -137,7 +182,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getSegmentByIndex(representation, indexWithoutStartNumber, subNumberOfPartialSegmentToRequest, lastSegment) {
      const getter = getSegmentsGetter(representation);
      if (!getter) {
-@@ -28877,6 +28897,7 @@ function SegmentsController(config) {
+@@ -28877,6 +28912,7 @@ function SegmentsController(config) {
      updateSegmentData,
      getSegmentByIndex,
      getSegmentByTime,
@@ -145,7 +190,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getMediaFinishedInformation
    };
    setup();
-@@ -31902,6 +31923,24 @@ function ListSegmentsGetter(config, isDynamic) {
+@@ -31902,6 +31938,24 @@ function ListSegmentsGetter(config, isDynamic) {
      }
      return segment;
    }
@@ -170,7 +215,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getSegmentByTime(representation, requestedTime) {
      checkConfig();
      if (!representation) {
-@@ -31916,6 +31955,7 @@ function ListSegmentsGetter(config, isDynamic) {
+@@ -31916,6 +31970,7 @@ function ListSegmentsGetter(config, isDynamic) {
      return getSegmentByIndex(representation, index);
    }
    instance = {
@@ -178,7 +223,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getSegmentByIndex,
      getSegmentByTime,
      getMediaFinishedInformation
-@@ -32109,6 +32149,20 @@ function SegmentBaseGetter(config) {
+@@ -32109,6 +32164,20 @@ function SegmentBaseGetter(config) {
      }
      return null;
    }
@@ -199,7 +244,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getSegmentByTime(representation, requestedTime) {
      checkConfig();
      const index = getIndexByTime(representation, requestedTime);
-@@ -32137,6 +32191,7 @@ function SegmentBaseGetter(config) {
+@@ -32137,6 +32206,7 @@ function SegmentBaseGetter(config) {
      return idx;
    }
    instance = {
@@ -207,7 +252,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getSegmentByIndex,
      getSegmentByTime,
      getMediaFinishedInformation
-@@ -32494,6 +32549,25 @@ function TemplateSegmentsGetter(config, isDynamic) {
+@@ -32494,6 +32564,25 @@ function TemplateSegmentsGetter(config, isDynamic) {
      }
      return seg;
    }
@@ -233,7 +278,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getSegmentByTime(representation, requestedTime) {
      if (!representation) {
        return null;
-@@ -32537,6 +32611,7 @@ function TemplateSegmentsGetter(config, isDynamic) {
+@@ -32537,6 +32626,7 @@ function TemplateSegmentsGetter(config, isDynamic) {
      return subNumberOfPartialSegmentToRequest;
    }
    instance = {
@@ -241,7 +286,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getMediaFinishedInformation,
      getSegmentByIndex,
      getSegmentByTime
-@@ -33083,6 +33158,39 @@ function TimelineSegmentsGetter(config, isDynamic) {
+@@ -33083,6 +33173,39 @@ function TimelineSegmentsGetter(config, isDynamic) {
        });
      }
    }
@@ -281,7 +326,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getMediaFinishedInformation(representation) {
      if (!representation) {
        return 0;
-@@ -33254,6 +33362,7 @@ function TimelineSegmentsGetter(config, isDynamic) {
+@@ -33254,6 +33377,7 @@ function TimelineSegmentsGetter(config, isDynamic) {
      return NaN;
    }
    instance = {
@@ -289,7 +334,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getMediaFinishedInformation,
      getSegmentByIndex,
      getSegmentByTime
-@@ -34693,6 +34802,7 @@ class Representation {
+@@ -34693,6 +34817,7 @@ class Representation {
      this.startNumber = 1;
      this.timescale = 1;
      this.width = NaN;
@@ -297,7 +342,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    }
    usesPartialSegments() {
      return this.k > 1;
-@@ -34703,6 +34813,42 @@ class Representation {
+@@ -34703,6 +34828,42 @@ class Representation {
    hasInitialization() {
      return this.initialization !== null || this.range !== null;
    }
@@ -340,7 +385,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    hasSegments() {
      return this.segmentInfoType !== _constants_DashConstants_js__WEBPACK_IMPORTED_MODULE_0__["default"].BASE_URL && this.segmentInfoType !== _constants_DashConstants_js__WEBPACK_IMPORTED_MODULE_0__["default"].SEGMENT_BASE && !this.indexRange;
    }
-@@ -36342,7 +36488,14 @@ function MediaPlayer() {
+@@ -36342,7 +36503,14 @@ function MediaPlayer() {
    }
    instance = {
      extend,
@@ -356,7 +401,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    };
    _composeApis();
    setup();
-@@ -37966,6 +38119,9 @@ function Stream(config) {
+@@ -37966,6 +38134,9 @@ function Stream(config) {
          }
        });
        Promise.all(promises).then(() => {
@@ -366,7 +411,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
          return _createBufferSinks(previousSourceBufferSinks, representationsFromPreviousPeriod);
        }).then(bufferSinks => {
          if (streamProcessors.length === 0) {
-@@ -38434,10 +38590,10 @@ function Stream(config) {
+@@ -38434,10 +38605,10 @@ function Stream(config) {
        });
      }
    }
@@ -379,7 +424,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      }
    }
    function _addInlineEvents() {
-@@ -39458,6 +39614,7 @@ function StreamProcessor(config) {
+@@ -39458,6 +39629,7 @@ function StreamProcessor(config) {
  
        // Update Representation Controller with the new data. Note we do not filter any Representations here as the filter values might change over time.
        const voRepresentations = abrController.getPossibleVoRepresentations(currentMediaInfo, false);
@@ -387,7 +432,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
        return representationController.updateData(voRepresentations, currentMediaInfo.isFragmented, selectedValues.selectedRepresentation.id).then(() => {
          _onDataUpdateCompleted();
          resolve();
-@@ -39523,7 +39680,7 @@ function StreamProcessor(config) {
+@@ -39523,7 +39695,7 @@ function StreamProcessor(config) {
     * If we want to aggressively replace existing parts in the buffer we need to make sure that the new quality is higher than the already buffered one.
     * @param {object} e
     */
@@ -396,7 +441,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      if (!e.newRepresentation) {
        return;
      }
-@@ -39539,10 +39696,10 @@ function StreamProcessor(config) {
+@@ -39539,10 +39711,10 @@ function StreamProcessor(config) {
        _prepareAdaptationSwitchQualityChange(e);
      } else {
        logger.debug(`Preparing quality within the same AdaptationSet for type ${type} from representation id ${e.oldRepresentation.id} to ${e.newRepresentation.id}`);
@@ -409,7 +454,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      const newRepresentation = e.newRepresentation;
      qualityChangeInProgress = true;
  
-@@ -39550,7 +39707,7 @@ function StreamProcessor(config) {
+@@ -39550,7 +39722,7 @@ function StreamProcessor(config) {
      clearScheduleTimer();
  
      // Update selected Representation in RepresentationController
@@ -418,7 +463,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      _handleDifferentSwitchTypes(e);
    }
    function _prepareAdaptationSwitchQualityChange(e) {
-@@ -40243,6 +40400,12 @@ function StreamProcessor(config) {
+@@ -40243,6 +40415,12 @@ function StreamProcessor(config) {
    function finalisePlayList(time, reason) {
      dashMetrics.pushPlayListTraceMetrics(time, reason);
    }
@@ -431,7 +476,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    function getBufferingTime() {
      return bufferingTime;
    }
-@@ -40284,7 +40447,9 @@ function StreamProcessor(config) {
+@@ -40284,7 +40462,9 @@ function StreamProcessor(config) {
      setMediaInfoArray,
      setMediaSource,
      setTrackSwitchInProgress,
@@ -442,7 +487,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    };
    setup();
    return instance;
-@@ -42096,10 +42261,14 @@ function AbrController() {
+@@ -42096,10 +42276,14 @@ function AbrController() {
      }
    }
    function getOptimalRepresentationForBitrate(mediaInfo, bitrateInKbit, includeCompatibleMediaInfos = true) {
@@ -458,7 +503,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
  
      // If bitrate should be as small as possible return the Representation with the lowest bitrate
      const smallestRepresentation = possibleVoRepresentations.reduce((a, b) => {
-@@ -47050,6 +47219,18 @@ function MediaController() {
+@@ -47050,6 +47234,18 @@ function MediaController() {
      if (!possibleTracks || possibleTracks.length === 0) {
        return;
      }
@@ -477,7 +522,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      if (!settings.get().streaming.includePreselectionsForInitialTrackSelection) {
        // Removing all preselections
        filteredTracks = possibleTracks.filter(track => !track.isPreselection);
-@@ -48689,6 +48870,7 @@ function PlaybackController() {
+@@ -48689,6 +48885,7 @@ function PlaybackController() {
    function _onPlaybackSeeking() {
      // Check if internal seeking to be ignored
      if (internalSeek) {
@@ -485,7 +530,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
        return;
      }
      let seekTime = getTime();
-@@ -51026,7 +51208,18 @@ function StreamController() {
+@@ -51026,7 +51223,18 @@ function StreamController() {
     */
    function _handleMediaErrorDecode() {
      logger.error('A MEDIA_ERR_DECODE occured: Resetting the MediaSource');
@@ -505,7 +550,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      // Deactivate the current stream.
      activeStream.deactivate(false);
  
-@@ -59358,7 +59551,7 @@ function createCallbackRegistry(callbacks = []) {
+@@ -59358,7 +59566,7 @@ function createCallbackRegistry(callbacks = []) {
    };
  }
  function CustomParametersModel() {
@@ -514,7 +559,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    const context = this.context;
    const settings = (0,_core_Settings_js__WEBPACK_IMPORTED_MODULE_2__["default"])(context).getInstance();
    function setup() {
-@@ -59406,6 +59599,14 @@ function CustomParametersModel() {
+@@ -59406,6 +59614,14 @@ function CustomParametersModel() {
      customInitialTrackSelectionFunction = null;
    }
  
@@ -529,7 +574,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    /**
     * Returns the initial track selection function
     * @return {function}
-@@ -59414,6 +59615,14 @@ function CustomParametersModel() {
+@@ -59414,6 +59630,14 @@ function CustomParametersModel() {
      return customInitialTrackSelectionFunction;
    }
  
@@ -544,7 +589,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
    /**
     * Returns all certificate request filters
     * @return {array}
-@@ -59783,6 +59992,7 @@ function CustomParametersModel() {
+@@ -59783,6 +60007,7 @@ function CustomParametersModel() {
      getCertificateResponseFilters,
      getCustomCapabilitiesFilters,
      getCustomInitialTrackSelectionFunction,
@@ -552,7 +597,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      getExternalSubtitles,
      getLicenseRequestFilters,
      getLicenseResponseFilters,
-@@ -59808,6 +60018,7 @@ function CustomParametersModel() {
+@@ -59808,6 +60033,7 @@ function CustomParametersModel() {
      restoreDefaultUTCTimingSources,
      setConfig,
      setCustomInitialTrackSelectionFunction,
@@ -560,7 +605,7 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
      setXHRWithCredentialsForType,
      unregisterCertificateRequestFilter,
      unregisterCertificateResponseFilter,
-@@ -84533,7 +84744,7 @@ class SchedulingInfo {
+@@ -84533,7 +84759,7 @@ class SchedulingInfo {
  /******/ __webpack_require__.g = (function() {
  /******/ 	if (typeof globalThis === 'object') return globalThis;
  /******/ 	try {
@@ -569,10 +614,13 @@ index 579275f575362d1bcec9d328830d25e78ece4c87..a8e7653c8cde9f8f165c2c8896ecccd1
  /******/ 	} catch (e) {
  /******/ 		if (typeof window === 'object') return window;
  /******/ 	}
-@@ -84636,5 +84847,3 @@ var __webpack_exports__Protection = __webpack_exports__.Protection;
+@@ -84635,6 +84861,4 @@ var __webpack_exports__MetricsReporting = __webpack_exports__.MetricsReporting;
+ var __webpack_exports__Protection = __webpack_exports__.Protection;
  var __webpack_exports__default = __webpack_exports__["default"];
  var __webpack_exports__supportsMediaSource = __webpack_exports__.supportsMediaSource;
- export { __webpack_exports__Constants as Constants, __webpack_exports__Debug as Debug, __webpack_exports__ExternalSubtitle as ExternalSubtitle, __webpack_exports__MediaPlayer as MediaPlayer, __webpack_exports__MediaPlayerFactory as MediaPlayerFactory, __webpack_exports__MetricsReporting as MetricsReporting, __webpack_exports__Protection as Protection, __webpack_exports__default as default, __webpack_exports__supportsMediaSource as supportsMediaSource };
-\ No newline at end of file
+-export { __webpack_exports__Constants as Constants, __webpack_exports__Debug as Debug, __webpack_exports__ExternalSubtitle as ExternalSubtitle, __webpack_exports__MediaPlayer as MediaPlayer, __webpack_exports__MediaPlayerFactory as MediaPlayerFactory, __webpack_exports__MetricsReporting as MetricsReporting, __webpack_exports__Protection as Protection, __webpack_exports__default as default, __webpack_exports__supportsMediaSource as supportsMediaSource };
 -
 -//# sourceMappingURL=dash.all.debug.js.map
+\ No newline at end of file
++export { __webpack_exports__Constants as Constants, __webpack_exports__Debug as Debug, __webpack_exports__ExternalSubtitle as ExternalSubtitle, __webpack_exports__MediaPlayer as MediaPlayer, __webpack_exports__MediaPlayerFactory as MediaPlayerFactory, __webpack_exports__MetricsReporting as MetricsReporting, __webpack_exports__Protection as Protection, __webpack_exports__default as default, __webpack_exports__supportsMediaSource as supportsMediaSource };
+\ No newline at end of file

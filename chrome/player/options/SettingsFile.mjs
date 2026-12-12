@@ -5,10 +5,8 @@ import {bufferKeepSeconds} from './BufferKeep.mjs';
 import {DefaultToolSettings} from './defaults/ToolSettings.mjs';
 import {Utils} from '../utils/Utils.mjs';
 
-// Never exported, never imported: this computer's own. The mpv path names the Windows account, and
-// a shared file could name a program planted on this computer; the cloud upload switch decides
-// what this computer sends.
-const LOCAL_ONLY = ['mpvPath', 'cloudAutoUpload'];
+// Never exported, never imported: this computer's own. The cloud upload switch decides what this computer sends.
+const LOCAL_ONLY = ['cloudAutoUpload'];
 // The storage.local items settingsToExport reads.
 export const SETTINGS_KEYS = ['options', 'subtitlesSettings', 'toolSettings'];
 

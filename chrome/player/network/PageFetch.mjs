@@ -6,9 +6,13 @@ export const RELAY_PORT_PREFIX = 'faststream-page-fetch-relay:';
 const HEAD_TIMEOUT_MS = 30000;
 
 export class PageFetchChannel {
-  /** @param {() => chrome.runtime.Port} connect */
-  constructor(connect) {
+  /**
+   * @param {() => chrome.runtime.Port} connect
+   * @param {() => void} [onDisconnect]
+   */
+  constructor(connect, onDisconnect) {
     this.connect = connect;
+    this.onDisconnect = onDisconnect;
     /** @type {?chrome.runtime.Port} */
     this.port = null;
     this.nextId = 1;
@@ -23,7 +27,9 @@ export class PageFetchChannel {
     this.port = port;
     port.onMessage.addListener((/** @type {*} */ msg) => this.onMessage(msg));
     port.onDisconnect.addListener(() => {
-      if (this.port === port) this.port = null;
+      if (this.port !== port) return;
+      this.port = null;
+      this.onDisconnect?.();
       const reason = new TypeError('The page is gone');
       for (const request of this.pending.values()) {
         request.fail(reason);
@@ -166,10 +172,6 @@ class PageFetchRoutes {
     this.target = null;
     /** @type {Set<string>} */
     this.routed = new Set();
-    /** @type {?((url: string) => Promise<boolean>)} */
-    this.gate = null;
-    /** @type {Map<string, Promise<boolean>>} The gate's answer per origin, for this source. */
-    this.allowed = new Map();
   }
 
   /**
@@ -181,36 +183,10 @@ class PageFetchRoutes {
     const key = target && Number.isInteger(target.tabId) && target.tabId >= 0 && Number.isInteger(target.frameId) ?
       target.tabId + ':' + target.frameId : null;
     this.routed.clear();
-    this.allowed.clear();
     if (key === this.target) return;
     this.channel?.close();
-    this.routed.clear();
     this.target = key;
-    this.channel = key && target ? new PageFetchChannel(() => connect(target.tabId, target.frameId)) : null;
-  }
-
-  /**
-   * Asked before a refused file goes through the page. The player's VpnPrompt says no while
-   * Firefox VPN carries the page and FastStream may not use the VPN (the "proxy" permission off).
-   * @param {?((url: string) => Promise<boolean>)} gate
-   */
-  setGate(gate) {
-    this.gate = gate;
-    this.allowed.clear();
-  }
-
-  /**
-   * @param {string} url
-   * @return {Promise<boolean>} Asked once per origin and source; a gate that throws allows.
-   */
-  allows(url) {
-    const origin = this.originOf(url);
-    if (!this.gate || !origin) return Promise.resolve(true);
-    const known = this.allowed.get(origin);
-    if (known) return known;
-    const answer = this.gate(url).catch(() => true);
-    this.allowed.set(origin, answer);
-    return answer;
+    this.channel = key && target ? new PageFetchChannel(() => connect(target.tabId, target.frameId), () => this.routed.clear()) : null;
   }
 
   /** @return {boolean} */

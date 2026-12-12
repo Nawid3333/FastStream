@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {isLocalAddress} from '../../chrome/background/LocalAddress.mjs';
+import {isLocalAddress, isLocalDetour} from '../../chrome/player/utils/LocalAddress.mjs';
 
 describe('isLocalAddress', () => {
   it('is true for the local network and this computer', () => {
@@ -75,5 +75,21 @@ describe('isLocalAddress', () => {
     ]) {
       expect(isLocalAddress(url), url).toBe(false);
     }
+  });
+});
+
+describe('isLocalDetour', () => {
+  it('is a local address named by a stream of the internet, or by a manifest the page wrote', () => {
+    const local = 'http://192.168.1.1/admin?reboot=1';
+    expect(isLocalDetour('https://cdn.example/a.m3u8', local)).toBe(true);
+    expect(isLocalDetour('data:application/dash+xml;base64,PE1QRC8+', local)).toBe(true);
+  });
+
+  it('is none for a local stream, a file the user opened, or an address of the internet', () => {
+    const local = 'http://192.168.1.5/1.ts';
+    expect(isLocalDetour('http://nas.local/a.m3u8', local)).toBe(false);
+    expect(isLocalDetour('blob:moz-extension://ab-cd/1', local)).toBe(false);
+    expect(isLocalDetour(undefined, local)).toBe(false);
+    expect(isLocalDetour('https://cdn.example/a.m3u8', 'https://other.example/1.ts')).toBe(false);
   });
 });

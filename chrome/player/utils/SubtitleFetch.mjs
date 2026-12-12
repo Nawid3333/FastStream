@@ -9,13 +9,31 @@ import {SubtitleUtils} from './SubtitleUtils.mjs';
  *   label: string, language?: string}} SentSubtitle
  */
 
+// Far above real files: an ASS file with its typesetting takes tens of MB at most.
+const SubtitleMaxBytes = 64 * 1024 * 1024;
+const SubtitleTimeoutMs = 60000;
+
+/**
+ * @param {AbortSignal} [signal] - Ends the request when the subtitles are cleared.
+ * @return {{responseType: string, maxResponseBytes: number, signal: AbortSignal}}
+ */
+export function subtitleRequestOptions(signal) {
+  const deadline = AbortSignal.timeout(SubtitleTimeoutMs);
+  return {
+    responseType: 'arraybuffer',
+    maxResponseBytes: SubtitleMaxBytes,
+    signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
+  };
+}
+
 /**
  * Fetches the tracks that came as a URL, with the page's Origin and Referer. One that fails
  * is left out and must not throw: the caller's other work waits on this.
  * @param {SentSubtitle[]} subs
+ * @param {AbortSignal} [signal]
  * @return {Promise<SentSubtitle[]>} Those with their text (data).
  */
-export async function loadSubtitles(subs) {
+export async function loadSubtitles(subs, signal) {
   await Promise.all(subs.map(async (sub) => {
     if (sub && !sub.data && sub.source) {
       try {
@@ -36,7 +54,8 @@ export async function loadSubtitles(subs) {
           url: sub.source,
           commands: customHeaderCommands,
         });
-        const xhr = await RequestUtils.requestSimple({url: sub.source, responseType: 'arraybuffer'});
+        if (signal?.aborted) return;
+        const xhr = await RequestUtils.requestSimple({url: sub.source, ...subtitleRequestOptions(signal)});
         if (xhr && (xhr.status === 200 || xhr.status === 206)) {
           const body = SubtitleUtils.decodeSubtitleBytes(xhr.response, xhr.getResponseHeader('Content-Type'));
           if (body) {

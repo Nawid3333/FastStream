@@ -35,7 +35,7 @@ and the origin-private file system).
 
 Only when you click "Export to cloud" on the options page does the add-on
 write a copy of your settings to `browser.storage.sync`: the same settings an
-exported settings file holds (without the mpv path), which include your
+exported settings file holds, which include your
 auto-enable and MPV allowlist sites, plus the time of the export and your
 operating system's name (such as "win"), no device name. If Firefox is signed
 in to a Mozilla account with "Add-ons" ticked in its Sync settings, Firefox
@@ -52,6 +52,8 @@ While Firefox runs, the add-on also keeps each tab's address and on/off
 state in `browser.storage.session`, so that its background page, which Firefox
 unloads when idle, finds them again; in MPV mode also the address of the last
 stream the tab sent to mpv, so that a second click does not open it twice.
+For a tab whose requests go through Firefox's VPN it keeps that fact, the
+VPN server's name and the video hosts, never the VPN's access token.
 Firefox holds that in memory only and clears it when it closes; a tab's entry
 goes when the tab closes.
 
@@ -82,8 +84,9 @@ receiving any part of it.
   headers, the page's cookies among them, on its own requests for the video.
   The cookies and any `Authorization` header go only to the site that
   request went to (its domain and subdomains, such as `www.example.com` and
-  `cdn.example.com`); a request to any other site gets the headers without
-  them.
+  `cdn.example.com`), never from https to plain http; a request to any other
+  site gets the headers without them. On a shared hosting domain
+  (`*.github.io`) each account is a site of its own.
 - **The clock of a live DASH stream.** A live DASH stream's manifest may
   name time servers, and the DASH library asks them for the time. Its
   built-in fallback (`time.akamai.com`), which it asked when a manifest named
