@@ -8,8 +8,7 @@ function makeChunkMeta(duration) {
   return new ChunkMetadata(0, 0, 1, 0, -1, false, duration || 0, false);
 }
 
-// fMP4 saves use a separate converter. This writer needs separate moof and mdat buffers,
-// which the hls.js MP4 pass-through does not produce for a save.
+// No fMP4: the merger saves it (HLSPlayer.saveVideo).
 const muxConfig = [{
   demux: TSDemuxer,
   remux: MP4Remuxer,

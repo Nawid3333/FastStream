@@ -2,8 +2,8 @@
 import {DownloadStatus} from '../../enums/DownloadStatus.mjs';
 import {HLSFragment} from './HLSFragment.mjs';
 
-// Keep array positions dense and ordered by media sequence. A fragment's own sn remains
-// relative to the first sequence so saving can still detect missing segments.
+// A level's array holds its segments in order, without holes (a live stream's sn may jump by millions). A segment's
+// own sn counts from the level's first (snBase), so saving still sees what is missing.
 
 /** @typedef {Array<HLSFragment> & {snBase?: number}} FragmentStore */
 /**

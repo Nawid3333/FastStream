@@ -15,8 +15,8 @@ measurement. Today's patch is `patches/hls.js@1.7.4.patch`, applied by pnpm
 ## hls.js
 
 **Base version: 1.7.4** (2026-10-29, from 1.7.3, bumped 2026-09-11 from 1.7.2, which was
-itself upgraded 2026-09-06 from 1.6.9). Now **1 hunk, the export list in `dist/hls.mjs`, an
-11-line patch** (2026-10-29; 4 hunks and 40 lines before, 6 and 62 before 2026-10-22) — down
+itself upgraded 2026-09-06 from 1.6.9). Now **2 hunks in `dist/hls.mjs`: the export list
+and `EXT-X-SKIP`** (2026-12-12; 1 from 2026-10-29; 4 hunks and 40 lines before, 6 and 62 before 2026-10-22) — down
 from the original 22 hunks / 466 lines against 1.6.9. The reduction plan below (originally
 written against a 1.7.1 target) was carried out one version further at the
 1.7.2 step, re-verifying every claim against the actual 1.7.2 npm release
@@ -25,12 +25,12 @@ rather than trusting the old table.
 ### What's still patched
 
 **Extra exports (1 hunk).** The export list is widened to include
-`AACDemuxer`, `MP3Demuxer`, `MP4Demuxer`, `TSDemuxer`, `MP4Remuxer` and
-`PassThroughRemuxer` — exactly the six names
+`AACDemuxer`, `MP3Demuxer`, `TSDemuxer` and `MP4Remuxer` — exactly the four names
 `chrome/player/modules/hls2mp4/transmuxer.mjs:1` imports to convert HLS to
 MP4 for the save-to-disk feature (the original patch's list also included
 `AvcVideoParser` and `ExpGolomb`, which nothing in this tree imports, so
-those two were dropped). Confirmed still absent from 1.7.4's export
+those two were dropped; `MP4Demuxer` and `PassThroughRemuxer` went on 2026-12-12: fMP4 is saved
+by the merger, and hls.js's pass-through gives no separate media data, so that path only ever threw). Confirmed still absent from 1.7.4's export
 statement, and the package's `exports` map still only exposes `.`,
 `./light` and `./dist/*`, so there is still no deep-import escape hatch.
 Since 2026-11-07 also `MP4`, hls.js's MP4 writer (below). Since 2026-12-12 the patch also bounds

@@ -569,20 +569,11 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   from hls.js's own MP4 writer, so hls.js's changes to it come with hls.js. It is made here and
   handed to MP4Generator as `codecBuffer`, not made inside MP4Generator: a DASH save would then
   load hls.js.
-<!-- coderabbit-ai-generated:v1 -->
-
-<!-- coderabbit-ai-generated-section:v1:40aa61d663dd83eb1c383aad3f10d504a7bfb88f6218871c648ed589ac345341 -->
-
-- **`HLSFragmentStore`** - A level keeps an array with one slot per retained media segment,
-  ordered by media sequence. A live refresh drops only passed segments that are waiting and
-  hold no references. The loader looks up the array slot by hls.js sequence number; each
-  fragment keeps its original `sn - snBase` identity so saving still sees sequence gaps.
-  The scheduler uses the array position to find the next download. The disjoint window
-  test in `HLSFragmentStore.test.mjs` checks that gaps do not inflate the array.
-
-
-<!-- /coderabbit-ai-generated:v1 -->
-
+- **`HLSFragmentStore`** - A level's array holds its stored segments only, in order: the client walks it every
+  second (freeing, the next download, the buffer bar). Media sequence numbers may start anywhere (millions, a
+  timestamp) and jump while a stream plays; with a slot per number, every hole was walked each time (52 ms a walk
+  at 2 million in Node), and a jump of a billion froze the tab. `fragment.sn` stays `sn - snBase`, so a gap still
+  shows to the save; `storeIndex` finds a segment's place by its sequence number.
 - **`SegmentAppender`** - A SourceBuffer refuses an append by throwing (QuotaExceededError when
   full, InvalidStateError when its MediaSource is gone). MP4Player releases a segment's samples
   from mp4box as soon as it is queued, so a refused segment is gone: the player loads again from

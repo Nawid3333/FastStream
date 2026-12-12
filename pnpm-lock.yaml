@@ -27,7 +27,7 @@ patchedDependencies:
   Coloris@0.26.0: 3e23c83685a9bb75e2543e541a25c6b953b745ef1e317797be8fb8c27eebb51e
   dashjs@5.3.0: 9196221c14d86812d6c44b40d5db5d090141bc3c62a897008775f370f23e719b
   gif.js@0.2.0: 7f90135cc94c36690ec1e9725f81b9ec0386d2b62e08e8e6defbd864d58cc1ae
-  hls.js@1.7.5: 29039c3b4e1c2e6e2cd6877af4328c8e7236df30f794de108acac060a425350c
+  hls.js@1.7.5: f3503d212be5fa4406b4577a5c0757df889a030a5adb3cfa2519e8c85ccd3840
   mp4box@2.6.0: 27da12d709f53e438ca735b4241a0531194b904481ba0bca69cc601b5be8a5b8
 
 importers:
@@ -100,7 +100,7 @@ importers:
         version: 17.15.0
       hls.js:
         specifier: 1.7.5
-        version: 1.7.5(patch_hash=29039c3b4e1c2e6e2cd6877af4328c8e7236df30f794de108acac060a425350c)
+        version: 1.7.5(patch_hash=f3503d212be5fa4406b4577a5c0757df889a030a5adb3cfa2519e8c85ccd3840)
       js-yaml:
         specifier: ^5.5.1
         version: 5.5.1
@@ -5068,7 +5068,7 @@ snapshots:
     dependencies:
       hookified: 1.15.1
 
-  hls.js@1.7.5(patch_hash=29039c3b4e1c2e6e2cd6877af4328c8e7236df30f794de108acac060a425350c): {}
+  hls.js@1.7.5(patch_hash=f3503d212be5fa4406b4577a5c0757df889a030a5adb3cfa2519e8c85ccd3840): {}
 
   hookified@1.15.1: {}
 

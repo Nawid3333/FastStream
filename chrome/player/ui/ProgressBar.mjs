@@ -172,7 +172,7 @@ export class ProgressBar extends EventEmitter {
         continue;
       }
       total++;
-      // A compact HLS store can still have a sequence gap. Resume at the fragment's own start.
+      // After segments that were never listed, from the fragment's own start.
       if (currentTime === -1 || fragments[i - 1]?.sn !== frag.sn - 1) {
         currentTime = frag.start ? Math.max(frag.start, 0) : 0;
       }

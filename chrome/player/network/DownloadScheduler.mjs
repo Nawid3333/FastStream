@@ -423,7 +423,7 @@ export class DownloadScheduler {
       return null;
     }
 
-    // HLS keeps sequence gaps for saving, but packs the array for playback.
+    // An HLS level's array has no slots for missing segments (HLSFragmentStore): its place is not its sn then.
     const index = fragments.snBase === undefined || fragments[currentFragment.sn] === currentFragment ?
       currentFragment.sn : fragments.indexOf(currentFragment);
     if (index < 0) return null;
