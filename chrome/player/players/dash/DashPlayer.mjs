@@ -9,7 +9,7 @@ import {VideoUtils} from '../../utils/VideoUtils.mjs';
 import {DashFragment} from './DashFragment.mjs';
 import {DashFragmentRequester} from './DashFragmentRequester.mjs';
 import {stuckAfterStart} from './DashErrors.mjs';
-import {DASHLoaderFactory} from './DashLoader.mjs';
+import {DASHLoaderFactory, isAudioPreparationRequest} from './DashLoader.mjs';
 import {DashTrackUtils} from './DashTrackUtils.mjs';
 import {audioProbeFor, describeDashRepresentation, probeDecoding, videoProbeFor} from '../DecodingCapabilities.mjs';
 import {SaveFragmentFetcher, savedEntry} from '../SaveFragmentFetcher.mjs';
@@ -211,8 +211,11 @@ export default class DashPlayer extends EventEmitter {
     const stuck = stuckAfterStart(MediaPlayer.errors);
     const stuckLive = stuckAfterStart(MediaPlayer.errors, true);
     this.dash.on('error', (e) => {
+      // A save's SegmentBase requests use the same loader, but their failure belongs to the save.
+      const error = /** @type {{code?: number, data?: {request?: import('../../modules/dash.mjs').FragmentRequest}}} */ (e.error);
+      if (isAudioPreparationRequest(error?.data?.request)) return;
       // A string error (dash.js has some) has no code: undefined, which no list holds.
-      const code = /** @type {{code: number}} */ (e.error)?.code;
+      const code = error?.code ?? NaN;
       let live = false;
       try {
         live = initAlready && this.dash.isDynamic();
