@@ -2992,13 +2992,10 @@ in the settings' Subtitles section signs in (`OpenSubtitlesSignIn.mjs` for the r
 
 ## Measuring two builds: tools/bench-ab.mjs
 
-<!-- coderabbit-ai-generated:v1 -->
-
-<!-- coderabbit-ai-generated-section:v1:5f2f117ce9ae9db99ec4801161809e19cca47890f0a79207d24321e65fb15dfe -->
-
 The by-turns comparisons above were each made with a harness thrown away afterwards. This one
-stays: `node tools/bench-ab.mjs --a main` builds main in a worktree of its own (outside the
-checkout, node_modules linked; both need the same lockfile), builds this checkout, and runs
+stays: `node tools/bench-ab.mjs --a main` builds main in a worktree of its own (in
+`.git/faststream-bench`, not a shared temp folder, as a later run uses its build unchecked;
+node_modules linked; both need the same lockfile), builds this checkout, and runs
 `tests/e2e/wdio.bench.conf.mjs`: one server per build on its own port, the same fixtures, both in
 one e2e Firefox, ABBA order per round, one warm-up round thrown away. `--rate`/`--ttfb` put the
 media (not the player's own files) on one shared slow line. A probe added before the page's
@@ -3009,16 +3006,8 @@ playing, paused, after a seek preview, once ended, and in an idle player. The re
 (`logs/bench/ab-<time>.md` and `.json`) gives medians, the spread (MAD) and a verdict only where
 the medians differ by more than twice the larger spread and the measure's floor (a timeupdate's
 250 ms, one frame). `--where` adds, per phase, the places in the player's code that asked for
-the callbacks. It measures; it never fails on a number, only when a build cannot play.
-
-`--clean` removes only worktrees recorded by the benchmark, unlinking the node_modules link
-first. The Unix default is a private cache named `faststream-bench-<uid>` in the system temp
-directory; on Windows the cache is inside Git's common directory. A custom `--trees` path
-needs an existing parent (on Windows, Git's common directory). Older worktrees have no
-benchmark record and cannot be reused or removed by this command; inspect them before
-removing them separately with Git.
-
-<!-- /coderabbit-ai-generated:v1 -->
+the callbacks. `--clean` removes the worktrees (the node_modules link first). It measures; it
+never fails on a number, only when a build cannot play.
 
 **The settings page loads after the first frame** (2026-11-13, measured with it). The player's
 settings page is an iframe in every player, and it loaded with the player: its scripts ran beside

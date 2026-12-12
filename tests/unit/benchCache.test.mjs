@@ -1,68 +1,75 @@
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {afterEach, beforeEach, expect, it} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
-let root;
-let cache;
-const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8'}).trim();
-const bench = (...args) => execFileSync(process.execPath, [
-  path.join(root, 'tools', 'bench-ab.mjs'),
-  '--trees',
-  cache,
-  ...args,
-], {encoding: 'utf8', stdio: 'pipe'});
-const link = (target, name) => fs.symlinkSync(target, name, process.platform === 'win32' ? 'junction' : 'dir');
+const script = path.resolve(import.meta.dirname, '../../tools/bench-ab.mjs');
+/** @type {string} */
+let dir;
+/** @type {string} */
+let repo;
 
+const git = (...args) => execFileSync('git', args, {cwd: repo, encoding: 'utf8'}).trim();
+const bench = (...args) => spawnSync(process.execPath, ['tools/bench-ab.mjs', ...args], {cwd: repo, encoding: 'utf8'});
+
+// A repository whose build writes one page and whose wdio does nothing.
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'bench-cache-test-'));
-  git('init', '--quiet');
-  cache = path.join(root, '.git', 'cache');
-  fs.mkdirSync(path.join(root, 'tools'));
-  fs.copyFileSync(path.join(import.meta.dirname, '../../tools/bench-ab.mjs'), path.join(root, 'tools/bench-ab.mjs'));
-  fs.writeFileSync(path.join(root, 'pnpm-lock.yaml'), 'fixture\n');
-  fs.writeFileSync(path.join(root, 'tools/sync-vendor.mjs'), '');
-  fs.writeFileSync(path.join(root, 'localescript.mjs'), '');
-  fs.writeFileSync(path.join(root, 'build.mjs'), `
-    import fs from 'node:fs';
-    fs.mkdirSync('built/web/player', {recursive: true});
-    fs.writeFileSync('built/web/player/index.html', '');
-  `);
-  const wdio = path.join(root, 'node_modules/@wdio/cli/bin');
-  fs.mkdirSync(wdio, {recursive: true});
-  fs.writeFileSync(path.join(wdio, 'wdio.js'), '');
-  git('add', 'tools', 'pnpm-lock.yaml', 'localescript.mjs', 'build.mjs');
-  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-qm', 'Fixture');
+  dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bench-cache-')));
+  repo = path.join(dir, 'repo');
+  const files = {
+    'tools/bench-ab.mjs': fs.readFileSync(script),
+    'pnpm-lock.yaml': 'fixture\n',
+    '.gitignore': 'node_modules\nbuilt\n',
+    'tools/sync-vendor.mjs': '',
+    'localescript.mjs': '',
+    'build.mjs': `import fs from 'node:fs';
+      fs.mkdirSync('built/web/player', {recursive: true});
+      fs.writeFileSync('built/web/player/index.html', '');`,
+    'node_modules/@wdio/cli/bin/wdio.js': '',
+  };
+  for (const [name, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(repo, name)), {recursive: true});
+    fs.writeFileSync(path.join(repo, name), content);
+  }
+  git('init', '-q');
+  git('config', 'core.autocrlf', 'false');
+  git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Fixture');
 });
 
 afterEach(() => {
-  if (root) fs.rmSync(root, {recursive: true, force: true});
+  fs.rmSync(dir, {recursive: true, force: true});
 });
 
-it('reuses and cleans the worktree it created while preserving other entries', () => {
-  const sha = git('rev-parse', 'HEAD');
-  expect(bench('--a', 'HEAD', '--b-dir', root)).toContain('building in');
-  expect(bench('--a', 'HEAD', '--b-dir', root)).toContain('using its build from before');
-  const unrelated = path.join(cache, 'a'.repeat(40));
-  git('worktree', 'add', '--detach', unrelated, 'HEAD');
-  const otherEntry = path.join(cache, 'b'.repeat(40));
-  link(path.join(root, 'tools'), otherEntry);
+describe('bench-ab\'s worktrees', {timeout: 60000}, () => {
+  it('builds a commit once inside the repository\'s .git folder, and --clean removes it', () => {
+    const tree = path.join(repo, '.git', 'faststream-bench', git('rev-parse', 'HEAD'));
+    const run = bench('--a', 'HEAD', '--b', 'HEAD');
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toContain(`building in ${tree}`);
+    expect(run.stdout).toContain('using its build from before');
+    expect(fs.existsSync(path.join(tree, 'built', 'web', 'player', 'index.html'))).toBe(true);
 
-  expect(bench('--clean')).toContain('removed');
-  expect(fs.existsSync(path.join(cache, sha))).toBe(false);
-  expect(fs.existsSync(path.join(unrelated, 'pnpm-lock.yaml'))).toBe(true);
-  expect(fs.lstatSync(otherEntry).isSymbolicLink()).toBe(true);
-  expect(fs.existsSync(path.join(root, 'node_modules/@wdio/cli/bin/wdio.js'))).toBe(true);
-});
+    const clean = bench('--clean');
+    expect(clean.status, clean.stderr).toBe(0);
+    expect(fs.existsSync(path.dirname(tree))).toBe(false);
+    expect(git('worktree', 'list', '--porcelain').match(/^worktree /gm)).toHaveLength(1);
+    expect(fs.existsSync(path.join(repo, 'node_modules/@wdio/cli/bin/wdio.js'))).toBe(true);
+  });
 
-it('refuses a linked cache directory', () => {
-  link(path.join(root, 'tools'), cache);
-  expect(() => bench('--clean')).toThrow('Benchmark cache must be a private directory');
-});
+  it('--clean leaves a worktree alone that a link in its folder leads to', () => {
+    const other = path.join(dir, 'other');
+    const trees = path.join(dir, 'trees');
+    git('worktree', 'add', '-q', '--detach', other, 'HEAD');
+    fs.symlinkSync(path.join(repo, 'node_modules'), path.join(other, 'node_modules'), 'junction');
+    fs.mkdirSync(trees);
+    fs.symlinkSync(other, path.join(trees, git('rev-parse', 'HEAD')), 'junction');
 
-it.skipIf(process.getuid === undefined)('refuses a cache writable by other users', () => {
-  fs.mkdirSync(cache);
-  fs.chmodSync(cache, 0o777);
-  expect(() => bench('--clean')).toThrow('Benchmark cache must be a private directory');
+    const clean = bench('--clean', '--trees', trees);
+    expect(clean.status, clean.stderr).toBe(0);
+    expect(clean.stdout).toContain('left alone');
+    expect(fs.existsSync(path.join(other, 'build.mjs'))).toBe(true);
+    expect(fs.existsSync(path.join(other, 'node_modules'))).toBe(true);
+  });
 });
