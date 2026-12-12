@@ -14,7 +14,7 @@ import {loadSubtitles} from './utils/SubtitleFetch.mjs';
 import {desiredHeight, pickQuality} from './utils/PageQualityPick.mjs';
 import {URLUtils} from './utils/URLUtils.mjs';
 import {Utils} from './utils/Utils.mjs';
-import {VideoSource} from './VideoSource.mjs';
+import {sourceHeadersFor, VideoSource} from './VideoSource.mjs';
 
 // The notices the background may send with the sources, by message key.
 const PlayerNotices = ['player_mpv_page_only'];
@@ -180,7 +180,7 @@ async function recieveSources(request, sendResponse) {
       // A menu's entry has no file but the one playing (PageMenuQuality.mjs).
       if (best?.url) url = best.url;
     }
-    const source = new VideoSource(url, s.headers, s.mode);
+    const source = new VideoSource(url, sourceHeadersFor(s, url), s.mode);
     source.setQualities(s.qualities);
     if (Number.isInteger(s.frameId)) source.pageFrameId = /** @type {number} */ (s.frameId);
     return source;

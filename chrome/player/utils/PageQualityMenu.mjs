@@ -53,8 +53,7 @@ export function menuQualities(answer, url, width, height) {
 
 /**
  * Whether FastStream plays the file the page switched to: a web address of the played one's origin (no step down
- * from https), as the page's own lists keep to its host (PageQualityPick.listForSource): it gets that request's
- * headers.
+ * from https), as the page's own lists keep to its host (PageQualityPick.listForSource).
  * @param {*} next
  * @param {string} played
  * @return {boolean}

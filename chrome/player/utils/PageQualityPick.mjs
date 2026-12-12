@@ -26,7 +26,7 @@ function hostOf(url) {
 
 /**
  * The page's list holding a source's file, by its URL or its address before a redirect. Only
- * files on the played one's host: they get its request's headers, and a page script could list any URL.
+ * files on the matched entry's host: a page script could list any URL.
  * @param {{url: string, requestedUrl?: ?string}} source
  * @param {Array<Array<{url: string}>>} lists - What the page holds (page-qualities.js).
  * @return {?Array<{url: string, label: string, height: number}>} At least two files, or null.

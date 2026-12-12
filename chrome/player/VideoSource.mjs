@@ -31,19 +31,27 @@ const headerBlacklist = [
 const credentialHeaders = ['cookie', 'authorization', 'proxy-authorization'];
 
 /**
+ * @typedef {Object<string, string>|Array<{name: string, value?: string}>} Headers - By name, or as webRequest lists them.
+ */
+
+/**
  * The headers without the login ones, whatever their case.
- * @param {Object<string, string>} headers
- * @return {Object<string, string>}
+ * @template {Headers} T
+ * @param {T} headers
+ * @return {T}
  */
 export function withoutCredentials(headers) {
+  if (Array.isArray(headers)) {
+    return /** @type {T} */ (/** @type {*} */ (headers.filter(({name}) => !credentialHeaders.includes(name.toLowerCase()))));
+  }
   /** @type {Object<string, string>} */
   const kept = {};
   for (const key in headers) {
     if (Object.hasOwn(headers, key) && !credentialHeaders.includes(key.toLowerCase())) {
-      kept[key] = headers[key];
+      kept[key] = /** @type {*} */ (headers)[key];
     }
   }
-  return kept;
+  return /** @type {T} */ (kept);
 }
 
 
@@ -87,12 +95,13 @@ function sameSite(a, b) {
 
 /**
  * VideoSource.headersFor, for any source with a url and headers.
- * @param {{url: string, headers?: Object<string, string>}} source
+ * @template {Headers} T
+ * @param {{url: string, headers?: T}} source
  * @param {string} url
- * @return {Object<string, string>}
+ * @return {T}
  */
 export function sourceHeadersFor(source, url) {
-  const headers = source.headers || {};
+  const headers = source.headers || /** @type {T} */ ({});
   return sameSite(source.url, url) ? headers : withoutCredentials(headers);
 }
 

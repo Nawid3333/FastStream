@@ -7,6 +7,7 @@ import {MessageTypes} from '../player/enums/MessageTypes.mjs';
 import {PlayerModes} from '../player/enums/PlayerModes.mjs';
 import {closerTo, menuQualities, playableSwitch, sizeClass} from '../player/utils/PageQualityMenu.mjs';
 import {pickQuality} from '../player/utils/PageQualityPick.mjs';
+import {sourceHeadersFor} from '../player/VideoSource.mjs';
 import {BackgroundUtils} from './BackgroundUtils.mjs';
 
 /** @typedef {import('./TabTracker.mjs').TabHolder} TabHolder */
@@ -345,8 +346,8 @@ export async function withMenuQualities(tab, sources, played = null) {
       if (played && (played.src === source.url || (!!source.requestedUrl && played.src === source.requestedUrl))) {
         played.src = result.url;
       }
-      // The redirect's first address can identify a menu file, but the headers came from the final request.
-      if (!playableSwitch(result.url, source.url)) delete source.headers;
+      // A redirected file's menu lists the first address's host; the headers were sent to the last one's.
+      if (source.headers) source.headers = sourceHeadersFor({url: source.url, headers: source.headers}, result.url);
       source.url = result.url;
       delete source.requestedUrl;
       switched.add(result.url);

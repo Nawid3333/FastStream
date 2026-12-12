@@ -2156,6 +2156,23 @@ describe('FastStreamClient, the qualities a page\'s player offers its file in', 
     expect(client.getMenuVideoLevelID()).toBe('page-quality:1');
   });
 
+  it.each([
+    ['https://h.test:443/other.mp4', true],
+    ['http://h.test/other.mp4', false],
+    ['https://alias.test/other.mp4', false],
+  ])('scopes login headers when playing %s', async (url, sameSite) => {
+    const {client} = await playing(QUALITIES[2].url);
+    client.source.headers = {cookie: 'test=1', authorization: 'test', referer: 'https://h.test/'};
+    client.source.qualities[0].url = url;
+
+    client.setCurrentVideoLevelID('page-quality:0');
+    await client.sourceChange;
+
+    expect(client.source.url).toBe(url);
+    expect(client.source.headers).toEqual(sameSite ?
+      {cookie: 'test=1', authorization: 'test', referer: 'https://h.test/'} : {referer: 'https://h.test/'});
+  });
+
   it('does nothing for the one playing', async () => {
     const {client} = await playing(QUALITIES[2].url);
     const setSource = vi.spyOn(client, 'setSource');

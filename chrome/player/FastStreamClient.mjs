@@ -1690,7 +1690,6 @@ export class FastStreamClient extends EventEmitter {
     renewals.playing = wasPlaying;
     console.warn('Playing on with the page\'s new link at ' + time);
     const again = source.copy();
-    // Check inherited login headers against the original URL before rebinding the source.
     again.headers = {...sourceHeadersFor(source, fresh)};
     again.url = fresh;
     // The time as recoverPlayer gives it; not for a live stream, which joins at its edge.
@@ -2543,6 +2542,7 @@ export class FastStreamClient extends EventEmitter {
     }
     const wasPlaying = !!this.state.playing || !this.paused;
     const next = source.copy();
+    next.headers = {...sourceHeadersFor(source, entry.url)};
     next.url = entry.url;
     const time = Math.floor(this.currentTime);
     if (time >= 1 && !this.isLive()) {
