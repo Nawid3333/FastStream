@@ -17,7 +17,7 @@ import {BufferKeepAlarm, keptBufferDisk} from './KeptBufferDisk.mjs';
 import {fsblobRoot, GoneSessions} from './GoneSessions.mjs';
 import {bufferKeepMs} from '../player/options/BufferKeep.mjs';
 import {pruneSessions, STALE_MS} from '../player/network/SessionPrune.mjs';
-import {isLocalAddress} from './LocalAddress.mjs';
+import {isLocalAddress} from '../player/utils/LocalAddress.mjs';
 import {createMenus, linkTarget, MenuIds, updateMenus} from './ContextMenu.mjs';
 import {parseCustomSourcePatterns} from './CustomSourcePatterns.mjs';
 import {sanitizeDownloadFilename} from './DownloadFilename.mjs';
@@ -132,11 +132,12 @@ export const PageSubtitles = new MpvSubtitles({
   setHeaders: (url, commands) => ruleManager.addHeaderRule(url, chrome.tabs.TAB_ID_NONE, commands),
 });
 /**
- * @param {?Array<{name: string, value: string}>} [headers] - The stream's request headers.
+ * @param {string} stream - Its address, as detected.
+ * @param {?Array<{name: string, value: string}>} [headers] - Its request headers.
  * @return {import('./MpvHlsPackage.mjs').PackageIo}
  */
-export function hlsPackageIo(headers) {
-  return pageFetchIo({headers, setHeaders: (url, commands) => ruleManager.addHeaderRule(url, chrome.tabs.TAB_ID_NONE, commands)});
+export function hlsPackageIo(stream, headers) {
+  return pageFetchIo({stream, headers, setHeaders: (url, commands) => ruleManager.addHeaderRule(url, chrome.tabs.TAB_ID_NONE, commands)});
 }
 // Content scripts share the page's event loop: a busy page would hold mpv back.
 export const CaptionScrapeWaitMs = 1000;

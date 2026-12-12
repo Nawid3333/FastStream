@@ -1,6 +1,7 @@
 // @ts-check
 import {DefaultPlayerEvents} from '../../enums/DefaultPlayerEvents.mjs';
 import {PLAYBACK_PRIORITY} from '../../network/StandardDownloader.mjs';
+import {isLocalDetour} from '../../utils/LocalAddress.mjs';
 import {StringUtils} from '../../utils/StringUtils.mjs';
 import {sourceHeadersFor} from '../../VideoSource.mjs';
 import {DashTrackUtils} from './DashTrackUtils.mjs';
@@ -61,6 +62,24 @@ function isSameRequest(a, b) {
   return a?.url === b.url && a?.range === b.range;
 }
 
+
+/**
+ * dash.js's own loader of a low-latency stream's segments, which the download manager never sees, with its rule on
+ * local addresses (StandardDownloader.run).
+ * @param {import('./DashPlayer.mjs').default} player
+ * @return {() => {load: (httpRequest: DashLoaderRequest, httpResponse: DashLoaderResponse) => void}}
+ */
+export function lowLatencyLoaderFactory(player) {
+  return /** @this {{parent: {load: (httpRequest: DashLoaderRequest, httpResponse: DashLoaderResponse) => void}}} */ function() {
+    const load = this.parent.load;
+    return {
+      load: (httpRequest, httpResponse) => {
+        if (isLocalDetour(player.source?.url, httpRequest.url)) endsOf(httpRequest, httpResponse).fail();
+        else load(httpRequest, httpResponse);
+      },
+    };
+  };
+}
 
 /** @param {import('./DashPlayer.mjs').default} player */
 export function DASHLoaderFactory(player) {

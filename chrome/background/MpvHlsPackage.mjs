@@ -1,5 +1,6 @@
 // @ts-check
 import {withKeyOf} from '../player/network/StreamQuery.mjs';
+import {isLocalDetour} from '../player/utils/LocalAddress.mjs';
 
 // An HLS stream mpv cannot open from its address alone (docs/notes/mpv.md, "Streams mpv cannot open alone"):
 // ffmpeg reads a playlist as HLS only by a .m3u8/.m3u name or an HLS media type, and never adds the key a
@@ -282,11 +283,11 @@ function sized(files) {
 /**
  * Fetching as the player does for its stream: the page's Origin and Referer (header rules), no cookies, not
  * cached (the page may be in a private window).
- * @param {{headers?: ?Array<{name: string, value: string}>, fetch?: typeof globalThis.fetch,
+ * @param {{stream: string, headers?: ?Array<{name: string, value: string}>, fetch?: typeof globalThis.fetch,
  *   setHeaders: (url: string, commands: FSHeaderCommand[]) => Promise<unknown>}} options
  * @return {PackageIo}
  */
-export function pageFetchIo({headers, fetch = (url, init) => globalThis.fetch(url, init), setHeaders}) {
+export function pageFetchIo({stream, headers, fetch = (url, init) => globalThis.fetch(url, init), setHeaders}) {
   const commands = (Array.isArray(headers) ? headers : []).filter((header) => ['origin', 'referer'].includes(String(header?.name).toLowerCase()) &&
     typeof header.value === 'string' && header.value)
       .map((header) => /** @type {FSHeaderCommand} */ ({operation: 'set', header: header.name.toLowerCase(), value: header.value}));
@@ -298,6 +299,7 @@ export function pageFetchIo({headers, fetch = (url, init) => globalThis.fetch(ur
    * @return {Promise<*>}
    */
   const get = async (url, signal, use) => {
+    if (isLocalDetour(stream, url)) throw new Error('The stream names an address of the local network');
     if (commands.length > 0) {
       await setHeaders(url, commands).catch((e) => console.warn('Header rule refused', e));
     }

@@ -1,5 +1,6 @@
 // @ts-check
 import {DownloadStatus} from '../enums/DownloadStatus.mjs';
+import {isLocalDetour} from '../utils/LocalAddress.mjs';
 import {SpeedTracker} from './SpeedTracker.mjs';
 import {FIRST_BYTE_TIMEOUT_MS, FetchLoader, STALL_TIMEOUT_MS} from './FetchLoader.mjs';
 
@@ -103,6 +104,9 @@ export class StandardDownloader {
     entry.getRequest().then((request)=>{
       if (!shouldContinue) {
         return;
+      }
+      if (isLocalDetour(this.manager?.client?.source?.url, request.url)) {
+        throw new Error('The stream names an address of the local network');
       }
       this.loader = new FetchLoader();
       this.loader.addCallbacks(this);

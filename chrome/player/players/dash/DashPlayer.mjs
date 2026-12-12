@@ -9,7 +9,7 @@ import {VideoUtils} from '../../utils/VideoUtils.mjs';
 import {DashFragment} from './DashFragment.mjs';
 import {DashFragmentRequester} from './DashFragmentRequester.mjs';
 import {stuckAfterStart} from './DashErrors.mjs';
-import {DASHLoaderFactory} from './DashLoader.mjs';
+import {DASHLoaderFactory, lowLatencyLoaderFactory} from './DashLoader.mjs';
 import {DashTrackUtils} from './DashTrackUtils.mjs';
 import {audioProbeFor, describeDashRepresentation, probeDecoding, videoProbeFor} from '../DecodingCapabilities.mjs';
 import {SaveFragmentFetcher, savedEntry} from '../SaveFragmentFetcher.mjs';
@@ -257,6 +257,7 @@ export default class DashPlayer extends EventEmitter {
 
     // eslint-disable-next-line new-cap
     this.dash.extend('XHRLoader', DASHLoaderFactory(this), false);
+    this.dash.extend('FetchLoader', lowLatencyLoaderFactory(this), true);
   }
 
   extractAllFragments() {

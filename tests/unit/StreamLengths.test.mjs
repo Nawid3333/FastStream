@@ -100,6 +100,17 @@ afterEach(() => {
 });
 
 describe('StreamLengths', () => {
+  it('reads no variant a master of the internet puts in the local network, one of a local master yes', async () => {
+    const local = 'http://192.168.1.5/lo.m3u8';
+    const {fetch, calls} = server(Object.fromEntries(['https://cdn.example/a.m3u8', 'http://192.168.1.5/b.m3u8']
+        .map((url) => [url, {body: `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\n${local}\n`}])
+        .concat([[local, {body: '#EXTM3U\n#EXTINF:6,\n1.ts\n#EXT-X-ENDLIST\n'}]])));
+    const lengths = new StreamLengths({fetch});
+    expect(await lengths.probe({url: 'https://cdn.example/a.m3u8', mode: HLS})).toBeNull();
+    expect(calls.map((call) => call.url)).toEqual(['https://cdn.example/a.m3u8']);
+    expect(await lengths.probe({url: 'http://192.168.1.5/b.m3u8', mode: HLS})).toBe(6);
+  });
+
   it('reads an HLS stream\'s length from its first variant, relative to where the master came from', async () => {
     const {fetch, calls} = server({
       'https://cdn.example/v/master.m3u8': {

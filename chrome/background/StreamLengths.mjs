@@ -1,5 +1,6 @@
 // @ts-check
 import {PlayerModes} from '../player/enums/PlayerModes.mjs';
+import {isLocalDetour} from '../player/utils/LocalAddress.mjs';
 import {RequestUtils} from '../player/utils/RequestUtils.mjs';
 import {PIECE_LENGTH, StreamLength} from '../player/utils/StreamLength.mjs';
 import {VideoSource, sourceHeadersFor} from '../player/VideoSource.mjs';
@@ -373,6 +374,7 @@ export class StreamLengths {
     if (source.mode === PlayerModes.ACCELERATED_HLS) {
       let url = source.url;
       for (let read = 0; read < MAX_PLAYLIST_READS; read++) {
+        if (isLocalDetour(source.url, url)) return null;
         // Resolve every variant's credentials against the source, before building fetch headers and rules.
         const request = RequestUtils.splitSpecialHeaders(sourceHeadersFor({url: source.url, headers}, url));
         const response = await this.get(url, request, null);

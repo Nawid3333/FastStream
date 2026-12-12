@@ -2139,6 +2139,12 @@ readyState 0 behind "This video is copy-protected (DRM)…", where Vimeo's own p
 - **`LocalAddress.mjs`** - Local is told by the host alone, with no DNS lookup (that needs the
   `dns` permission), so a public name that resolves to a local address (`192.168.1.1.nip.io`)
   counts as public. 100.64/10 (carrier-grade NAT, Tailscale) counts as local.
+  **A stream of the internet reads nothing in the local network** (`isLocalDetour`, 2026-12-12): a playlist, key,
+  segment or XLink its manifest puts there fails without a request, in the player (`StandardDownloader.run`, and
+  dash.js's own loader of low-latency segments), in the length reads (`StreamLengths`) and in mpv's playlists
+  (`pageFetchIo`). The stream's own address decides, so a home server's stream plays as before, and so does a
+  playlist the user opened from a file. Redirects are still followed, as CDNs send segments on with them: a page
+  can send a request on to a local address the same way, and neither can read the answer.
 - **`ManifestTypes.mjs`** - Many servers name a manifest only by its Content-Type, with no
   extension in the URL. Only manifest types are listed: a segment's type (`video/mp4`,
   `video/mp2t`) taken for the stream opens the player on a few seconds of it.

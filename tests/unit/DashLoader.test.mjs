@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {DASHLoaderFactory as dashLoaderFactory} from '../../chrome/player/players/dash/DashLoader.mjs';
+import {DASHLoaderFactory as dashLoaderFactory, lowLatencyLoaderFactory} from '../../chrome/player/players/dash/DashLoader.mjs';
 import {DashFragment} from '../../chrome/player/players/dash/DashFragment.mjs';
 import {DownloadEntry} from '../../chrome/player/network/DownloadEntry.mjs';
 import {DownloadStatus} from '../../chrome/player/enums/DownloadStatus.mjs';
@@ -264,6 +264,22 @@ describe('DashLoader, a segment that keeps failing', () => {
     dashLoaderFactory(player)().load(request, response);
     expect(request.customData.onloadend).toHaveBeenCalledTimes(1);
     expect(heardOf(request, response)).toBe('error');
+  });
+});
+
+describe('dash.js\'s own loader of low-latency segments', () => {
+  it('gets no local address a stream of the internet names', () => {
+    const load = vi.fn();
+    const loader = lowLatencyLoaderFactory({source: {url: 'https://cdn.example/a.mpd'}}).call({parent: {load}});
+    const local = {url: 'http://192.168.1.1/1.m4s', customData: ends()};
+    const answer = {status: 0};
+    loader.load(local, answer);
+    expect(load).not.toHaveBeenCalled();
+    expect(heardOf(local, answer)).toBe('error');
+
+    const segment = {url: 'https://cdn.example/1.m4s', customData: ends()};
+    loader.load(segment, answer);
+    expect(load).toHaveBeenCalledExactlyOnceWith(segment, answer);
   });
 });
 

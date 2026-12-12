@@ -1,6 +1,6 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
-import {hlsPackage} from '../../chrome/background/MpvHlsPackage.mjs';
+import {hlsPackage, pageFetchIo} from '../../chrome/background/MpvHlsPackage.mjs';
 import {checkHlsPackage} from '../../native-host/faststream-mpv-host.mjs';
 
 // The playlists FastStream sends mpv for an HLS stream mpv cannot open from its address alone: a server that
@@ -287,5 +287,24 @@ describe('the playlists that go to mpv with a stream', () => {
     } finally {
       globalThis.URL = RealURL;
     }
+  });
+});
+
+describe('pageFetchIo', () => {
+  it('asks nothing of a local address a stream of the internet names', async () => {
+    const fetch = vi.fn(async () => new Response('media'));
+    const setHeaders = vi.fn(async () => {});
+    const headers = [{name: 'Referer', value: 'https://site.test/'}];
+    const {signal} = new AbortController();
+    const url = 'http://192.168.1.1/1.ts';
+
+    const io = pageFetchIo({stream: ORIGIN + '/a.m3u8', headers, fetch, setHeaders});
+    expect(await io.fetchText(url, {left: 100}, signal)).toBeNull();
+    await expect(io.status(url, signal)).rejects.toThrow(/local network/);
+    expect(setHeaders).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+
+    const local = pageFetchIo({stream: 'http://192.168.1.1/a.m3u8', headers, fetch, setHeaders});
+    expect(await local.status(url, signal)).toBe(200);
   });
 });
