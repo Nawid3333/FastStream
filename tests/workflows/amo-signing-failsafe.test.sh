@@ -32,6 +32,7 @@ trap 'rm -rf "$here"' EXIT
 step_script amo-signing-failsafe.yml 'Define already_reported' > "$here/define.sh" || exit 1
 step_script amo-signing-failsafe.yml 'Start release.yml again for a tag it did not publish' > "$here/restart.sh" || exit 1
 step_script amo-signing-failsafe.yml 'Look at the newest tag and the latest release' > "$here/look.sh" || exit 1
+step_script amo-signing-failsafe.yml 'Check the update path Firefox follows' > "$here/path.sh" || exit 1
 step_script amo-signing-failsafe.yml "Report this workflow's own failure" > "$here/report.sh" || exit 1
 step_script amo-signing-failsafe.yml 'Fail unless the latest release reaches Firefox' > "$here/reaches.sh" || exit 1
 step_script amo-signing-failsafe.yml 'Fetch the signed xpi from AMO, or sign it' > "$here/sign.sh" || exit 1
@@ -103,9 +104,16 @@ printf '#!/usr/bin/env bash\n' > "$here/bin/sleep"
 # $FIX/amo, one a line (0 signed, 3 pending, 4 missing, 5 rejected, 1 error).
 # node tools/sign-amo.mjs: exits with $FIX/upload's code; 0 leaves a signed xpi, as web-ext does.
 # pnpm: logged, and fails: the sign step must not run the tag's own scripts.
+export REAL_NODE
+REAL_NODE=$(command -v node) || exit 1
 cat > "$here/bin/node" <<'STUB'
 #!/usr/bin/env bash
+if [ "$1" = -p ]; then exec "$REAL_NODE" "$@"; fi
 printf 'node %s\n' "$*" >> "$LOG"
+if [ "$1" = tools/check-update-path.mjs ]; then
+  printf 'fixture diagnostic without a newline'
+  exit 2
+fi
 if [ "$1" = tools/sign-amo.mjs ]; then
   code=$(cat "$FIX/upload")
   if [ "$code" = 0 ]; then mkdir -p web-ext-artifacts && : > web-ext-artifacts/faststream-1.3.82.272.xpi; fi
@@ -145,6 +153,21 @@ issue() { # <number> <state> [closed by]
     jq -n --arg who "$3" '[{event: "labeled", actor: {login: "someone"}}, {event: "closed", actor: {login: $who}}]' > "$FIX/events-$1.json"
   fi
 }
+
+echo 'update path diagnostics are replayed with workflow commands paused'
+fresh
+replay_path() {
+  PATH="$here/bin:$PATH" TAG=v1.3.82.57 GITHUB_OUTPUT="$FIX/outputs" run_step "$here/path.sh" > "$FIX/out"
+}
+check 'the interrupted check completes' replay_path
+mapfile -t replay < "$FIX/out"
+first=${replay[0]-}
+token=${first#::stop-commands::}
+check 'replay is bracketed and the trusted notice follows it' test \
+  "$first|${replay[1]-}|${replay[2]-}|${replay[3]-}" = \
+  "::stop-commands::$token|fixture diagnostic without a newline|::$token::|::notice::The network stopped the update path check; the next run makes it again."
+check 'resume token is a UUID' grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' <<< "$token"
+check 'the update path remains unchecked' contains "$FIX/outputs" 'state=unchecked'
 
 echo 'no issue with the title'
 fresh; echo '[]' > "$FIX/issues.json"

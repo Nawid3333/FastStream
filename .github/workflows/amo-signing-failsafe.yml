@@ -313,7 +313,13 @@ jobs:
           set -euo pipefail
           code=0
           node tools/check-update-path.mjs "$GITHUB_REPOSITORY" "$TAG" > "$RUNNER_TEMP/path.txt" 2>&1 || code=$?
-          cat "$RUNNER_TEMP/path.txt"
+          # Diagnostics can include release metadata, and legacy commands can appear mid-line.
+          stop_token=$(node -p 'require("node:crypto").randomUUID()')
+          printf '::stop-commands::%s\n' "$stop_token"
+          replay_status=0
+          cat "$RUNNER_TEMP/path.txt" || replay_status=$?
+          printf '\n::%s::\n' "$stop_token"
+          [ "$replay_status" = 0 ] || exit "$replay_status"
           if [ "$code" = 2 ]; then
             echo "::notice::The network stopped the update path check; the next run makes it again."
             echo "state=unchecked" >> "$GITHUB_OUTPUT"
