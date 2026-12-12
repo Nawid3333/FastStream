@@ -94,43 +94,6 @@ describe('FetchLoader', () => {
     },
   });
 
-  it.each(['text', 'arraybuffer'])('cancels a response of type %s past its byte limit', async (responseType) => {
-    const cancel = vi.fn();
-    const body = new ReadableStream({
-      start(controller) {
-        controller.enqueue(new Uint8Array([1, 2, 3]));
-        controller.enqueue(new Uint8Array([4, 5]));
-      },
-      cancel,
-    });
-    const fetch = fetchResolving(body, {headers: {'content-length': '3', 'content-encoding': 'gzip'}});
-    vi.stubGlobal('fetch', fetch);
-
-    const loader = new FetchLoader();
-    const recorder = makeCallbackRecorder();
-    loader.addCallbacks(recorder);
-    loader.load(makeRequest({responseType}), makeConfig({maxResponseBytes: 4}));
-    await vi.advanceTimersByTimeAsync(0);
-
-    expect(cancel).toHaveBeenCalledOnce();
-    expect(recorder.calls.map((call) => call.type)).toEqual(['onError']);
-    expect(recorder.calls[0].args[0].error.text).toContain('Response exceeds');
-    await vi.runAllTimersAsync();
-    expect(fetch).toHaveBeenCalledOnce();
-  });
-
-  it('accepts a finite slice at its byte limit even when the server ignores the range', async () => {
-    vi.stubGlobal('fetch', fetchResolving(inPieces([[1, 2, 3], [4, 5, 6, 7], [8]])));
-    const loader = new FetchLoader();
-    const recorder = makeCallbackRecorder();
-    loader.addCallbacks(recorder);
-    loader.load(makeRequest({rangeStart: 3, rangeEnd: 7}), makeConfig({maxResponseBytes: 4}));
-    await vi.runAllTimersAsync();
-
-    expect(recorder.calls.map((call) => call.type)).toEqual(['onProgress', 'onSuccess']);
-    expect([...new Uint8Array(recorder.calls[1].args[0].data)]).toEqual([4, 5, 6, 7]);
-  });
-
   // MP4Player feeds a range to mp4box as it downloads (progressive): the first frame needs the
   // moov and its own bytes, not the whole megabyte.
   it('gives a range\'s pieces as they come, with their place, before its whole answer', async () => {
@@ -538,6 +501,37 @@ describe('FetchLoader', () => {
     expect(loader.stats.retry).toBe(1);
     const [response] = recorder.calls.find((c) => c.type === 'onSuccess').args;
     expect(new Uint8Array(response.data)).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it.each([
+    ['arraybuffer', 64, 17],
+    ['text', 4, 17],
+  ])('ends an answer that never does, without a retry (%s)', async (responseType, megabytes, pieces) => {
+    // One piece over and over: the test holds no more than that.
+    const piece = new Uint8Array(megabytes * 1024 * 1024);
+    let sent = 0;
+    const cancel = vi.fn();
+    const fetch = vi.fn(async () => new Response(new ReadableStream({
+      pull(controller) {
+        if (++sent > 40) controller.close();
+        else controller.enqueue(piece);
+      },
+      cancel,
+    }, {highWaterMark: 0}), {status: 200}));
+    vi.stubGlobal('fetch', fetch);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const loader = new FetchLoader();
+    const recorder = makeCallbackRecorder();
+    loader.addCallbacks(recorder);
+    loader.load(makeRequest({responseType}), makeConfig({maxRetry: 6}));
+    await vi.runAllTimersAsync();
+
+    expect(recorder.calls.map((c) => c.type)).toEqual(['onError']);
+    expect(loader.stats.error.code).toBe(413);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(sent).toBe(pieces);
+    expect(cancel).toHaveBeenCalled();
   });
 
   it('waits firstByteTimeout for an answer\'s body to start, and timeout between its pieces', async () => {
@@ -987,18 +981,6 @@ describe('FetchLoader, a download cut on the way', () => {
     expect(loader.received).toBeNull();
   });
 
-  it('counts bytes retained from the first attempt against the resumed response limit', async () => {
-    const {fetch, ranges} = server(() => new Response(cutAfter(FILE.slice(10, 25)),
-        {status: 206, headers: {'content-range': 'bytes 10-49/100'}}));
-    vi.stubGlobal('fetch', fetch);
-
-    const {loader, recorder} = await load({rangeStart: 10, rangeEnd: 50}, {maxResponseBytes: 30});
-    expect(ranges).toEqual(['bytes=10-49', 'bytes=25-49']);
-    expect(recorder.calls.map((call) => call.type)).toEqual(['onChunk', 'onError']);
-    expect(loader.received).toBeNull();
-    expect(loader.receiving).toBeNull();
-  });
-
   it('goes on with the pieces where the cut left them, as parts of the first answer', async () => {
     const {fetch} = server(() => new Response(cutAfter(FILE.slice(0, 15)),
         {status: 206, headers: {'content-range': 'bytes 0-39/100'}}));
@@ -1237,12 +1219,12 @@ describe('FetchLoader, a range asked for from a byte in it (tailFrom)', () => {
     return {fetch, ranges};
   }
 
-  async function load(request, config) {
+  async function load(request) {
     const loader = new FetchLoader();
     const recorder = makeCallbackRecorder();
     recorder.onChunk = (chunk, offset, answer) => recorder.calls.push({type: 'onChunk', args: [Array.from(chunk), offset, answer]});
     loader.addCallbacks(recorder);
-    loader.load(makeRequest(request), makeConfig(config));
+    loader.load(makeRequest(request), makeConfig());
     await vi.runAllTimersAsync();
     const success = recorder.calls.find((c) => c.type === 'onSuccess');
     return {loader, recorder, success, data: success ? new Uint8Array(success.args[0].data) : null};
@@ -1293,15 +1275,6 @@ describe('FetchLoader, a range asked for from a byte in it (tailFrom)', () => {
     const {data} = await load({rangeStart: 10, rangeEnd: 80, tailFrom: 40});
     expect(ranges).toEqual(['bytes=40-79', 'bytes=10-39', 'bytes=10-79']);
     expect(data).toEqual(FILE.slice(10, 80));
-  });
-
-  it('counts the tail and head together against the response limit', async () => {
-    const {fetch, ranges} = server();
-    vi.stubGlobal('fetch', fetch);
-
-    const {recorder} = await load({rangeStart: 10, rangeEnd: 50, tailFrom: 30}, {maxResponseBytes: 30});
-    expect(ranges).toEqual(['bytes=30-49', 'bytes=10-29']);
-    expect(recorder.calls.map((call) => call.type)).toEqual(['onChunk', 'onError']);
   });
 
   it('resumes a head cut on the way, and keeps the tail', async () => {

@@ -9,7 +9,7 @@ import {StreamQuery} from './StreamQuery.mjs';
 
 /** @typedef {{aborted: boolean, timedout: boolean, loaded: number, total: number, retry: number, chunkCount: number, bwEstimate: number, loading: {start: number, first: number, end: number}, parsing: {start: number, end: number}, buffering: {start: number, first: number, end: number}, error?: {code: number, text: string, retryAfter?: number, page?: string, viaPage?: boolean}}} LoaderStats */
 /** @typedef {{url: string, method?: string, headers?: Object<string, string>, body?: *, responseType?: string, rangeStart: number, rangeEnd: number, tailFrom?: number}} LoaderRequest */
-/** @typedef {{retryDelay: number, timeout: number, firstByteTimeout?: number, maxRetry: number, maxRetryDelay: number, maxResponseBytes?: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
+/** @typedef {{retryDelay: number, timeout: number, firstByteTimeout?: number, maxRetry: number, maxRetryDelay: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
 /** @typedef {{url: string, status: number, headers: Object<string, string>, data: string|ArrayBuffer}} LoaderResponse */
 /** @typedef {{onError: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onProgress?: (stats: LoaderStats, request: LoaderRequest, data: string|ArrayBuffer, networkDetails: null) => void, onSuccess: (response: LoaderResponse, stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onTimeout: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onSlowDown?: (retryAfter: number|null) => void, onRefused?: (status: number, url: string) => void, onChunk?: (chunk: Uint8Array, offset: number, answer: PartialAnswer) => void}} LoaderCallbacks */
 /** @typedef {{status: number, contentRange: string, headers: Object<string, string>}} PartialAnswer */
@@ -31,12 +31,11 @@ export const STALL_TIMEOUT_MS = 10000;
 // Until an answer's body starts: a server slow to begin (10 s and more) is no dead connection.
 export const FIRST_BYTE_TIMEOUT_MS = 30000;
 
-// Bound temporary buffers before parsing or storage can account for them.
-const MEDIA_RESPONSE_BYTES = 64 * 1024 * 1024;
-const TEXT_RESPONSE_BYTES = 16 * 1024 * 1024;
-const MAX_RESPONSE_CHUNKS = 65536;
+// One answer's bytes, which sit in memory until it ends: far above any real segment or playlist.
+const MAX_MEDIA_BYTES = 1024 * 1024 * 1024;
+const MAX_TEXT_BYTES = 64 * 1024 * 1024;
 
-class ResponseLimitError extends Error {}
+class ResponseTooLarge extends Error {}
 
 /**
  * One of REFUSALS, or a web page where media was asked for.
@@ -549,10 +548,10 @@ export class FetchLoader {
       if (isStale()) {
         return;
       }
-      if (e instanceof ResponseLimitError) {
+      if (e instanceof ResponseTooLarge) {
+        // As the server's own 413: no retry makes it smaller.
         this.teardownAttempt();
-        this.tail = null;
-        this.handleLoadFailure(0, e.message, null, false);
+        this.handleLoadFailure(413, e.message);
         return;
       }
       this.keepReceived();
@@ -706,9 +705,7 @@ export class FetchLoader {
     let receivedLength = 0;
     const limit = range ? range.rangeEnd : Infinity;
     const from = range ? range.rangeStart || 0 : 0;
-
-    const maxBytes = Math.min(this.config.maxResponseBytes ?? Infinity,
-        isArrayBuffer ? MEDIA_RESPONSE_BYTES : TEXT_RESPONSE_BYTES) - (this.tail?.data?.byteLength ?? 0);
+    const maxBytes = isArrayBuffer ? MAX_MEDIA_BYTES : MAX_TEXT_BYTES;
 
     while (receivedLength < limit) {
       const {done, value} = await reader.read();
@@ -720,19 +717,14 @@ export class FetchLoader {
       const chunkStart = receivedLength;
       receivedLength += value.byteLength;
       if (receivedLength > from) {
-        const start = Math.max(0, from - chunkStart);
-        const end = Math.min(value.byteLength, limit - chunkStart);
-        const size = end - start;
-        if (size <= 0) continue;
-        if (size > maxBytes - store.length || store.chunks.length >= MAX_RESPONSE_CHUNKS) {
-          reader.cancel().catch(() => {});
-          throw new ResponseLimitError('Response exceeds the download size limit');
-        }
-        // A slice must not keep the unused part of a large chunk's backing buffer alive.
-        const kept = size === value.buffer.byteLength ? value : value.slice(start, end);
+        const kept = value.subarray(Math.max(0, from - chunkStart), Math.max(0, limit - chunkStart));
         store.chunks.push(kept);
-        store.length += size;
-        if (partial) {
+        store.length += kept.byteLength;
+        if (store.length > maxBytes) {
+          reader.cancel().catch(() => {});
+          throw new ResponseTooLarge(`The answer is over ${maxBytes} bytes`);
+        }
+        if (partial && kept.byteLength) {
           const answer = partial;
           const offset = store.length - kept.byteLength;
           this.callbacks?.forEach((callbacks) => {
@@ -768,9 +760,8 @@ export class FetchLoader {
    * @param {number} status - 0 for a network failure.
    * @param {string} statusText
    * @param {number|null} [retryAfter] - In ms: a retry waits at least that long, and a final error carries it.
-   * @param {boolean} [retryable] - False when another attempt cannot make this answer usable.
    */
-  handleLoadFailure(status, statusText, retryAfter = null, retryable = true) {
+  handleLoadFailure(status, statusText, retryAfter = null) {
     const {stats, config, request} = this;
     self.clearTimeout(this.requestTimeout);
     // 429 and 503: told before deciding to retry, so the manager knows of a final answer too.
@@ -788,9 +779,9 @@ export class FetchLoader {
       });
       if (!this.callbacks) return;
     }
-    // A local limit, the last try, or a 4xx other than 429 is final.
+    // The last try, or a 4xx other than 429, is final.
     if (
-      !retryable || stats.retry >= config.maxRetry ||
+      stats.retry >= config.maxRetry ||
             ((status >= 400 && status < 500) && status !== 429)
     ) {
       console.error(`${status} while loading ${request.url}`);
