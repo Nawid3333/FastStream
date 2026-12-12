@@ -1,10 +1,11 @@
 // @ts-check
-// Starts fsaunpack/testserver.mjs on a recorded archive and checks what it serves.
+// Validates and unpacks an archive, then checks what fsaunpack/testserver.mjs serves.
 // fsaunpack has its own npm lockfile: npm ci (install scripts off) installs it as it stands,
 // and the paths served hold ':', '(', ')' and '*', which express reads as route syntax.
 // Run with: pnpm run verify:fsaunpack   (npm ci needs network)
 
-import {execSync, spawn} from 'node:child_process';
+import assert from 'node:assert/strict';
+import {execFileSync, execSync, spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -19,21 +20,66 @@ execSync('npm ci --ignore-scripts --no-audit --no-fund', {cwd: dir, stdio: 'inhe
 const expressVersion = JSON.parse(
     fs.readFileSync(path.join(dir, 'node_modules/express/package.json'), 'utf8')).version;
 
-// An archive as unpack.mjs writes it: header.json, then <i>.json and <i>.txt or <i>.bin.
+// An archive as FastStream writes it: length-prefixed JSON and raw response bytes.
 const entries = [
   {url: 'https://cdn.example/v/master.m3u8', responseType: 'text', data: '#EXTM3U\n'},
   {url: 'https://cdn.example/seg(1)*:2.ts', responseType: 'arraybuffer', data: Buffer.from([0x47, 0x40, 0x11, 0x10])},
   // A second recording of the first URL: the first one is served.
   {url: 'https://cdn.example/v/master.m3u8?retry=1', responseType: 'text', data: 'the second recording\n'},
+  {url: 'https://cdn.example/empty.txt', responseType: 'text', data: ''},
 ];
+
+/**
+ * @param {object} value
+ * @param {number} [declaredSize]
+ */
+function headerBytes(value, declaredSize) {
+  const json = Buffer.from(JSON.stringify(value));
+  const size = Buffer.alloc(4);
+  size.writeUInt32BE(declaredSize ?? json.length);
+  return Buffer.concat([size, json]);
+}
+
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'fsaunpack-'));
 const output = path.join(work, 'output');
-fs.mkdirSync(output);
-fs.writeFileSync(path.join(output, 'header.json'), JSON.stringify({number_of_entries: entries.length}));
-entries.forEach((entry, i) => {
-  fs.writeFileSync(path.join(output, `${i}.json`), JSON.stringify({url: entry.url, responseType: entry.responseType}));
-  fs.writeFileSync(path.join(output, `${i}.${entry.responseType === 'arraybuffer' ? 'bin' : 'txt'}`), entry.data);
-});
+const archivePath = path.join(work, 'recording.fsa');
+const unpacker = path.join(dir, 'unpack.mjs');
+try {
+  const entryHeader = {url: entries[0].url, responseType: 'text', dataSize: 0};
+  const singleEntry = headerBytes({number_of_entries: 1});
+  const invalidOutput = path.join(work, 'invalid-output');
+  const invalidArchives = [
+    {bytes: Buffer.alloc(3), error: /Missing Archive header size/},
+    {bytes: headerBytes({number_of_entries: 0}, 100), error: /Archive header exceeds/},
+    {bytes: headerBytes({number_of_entries: 1}), error: /Invalid archive entry count/},
+    {bytes: Buffer.concat([headerBytes({number_of_entries: '1'}), headerBytes(entryHeader)]), error: /Invalid archive entry count/},
+    {bytes: Buffer.concat([singleEntry, headerBytes(entryHeader, 1000)]), error: /Entry 0 header exceeds/},
+    ...[-1, '0', 1].map((dataSize) => ({
+      bytes: Buffer.concat([singleEntry, headerBytes({...entryHeader, dataSize})]),
+      error: /Invalid data size for entry 0/,
+    })),
+  ];
+  for (const {bytes, error} of invalidArchives) {
+    fs.writeFileSync(archivePath, bytes);
+    const result = spawnSync(process.execPath, [unpacker, archivePath, invalidOutput], {encoding: 'utf8', timeout: 5000});
+    assert.ifError(result.error);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, error);
+    assert.deepEqual(fs.existsSync(invalidOutput) ? fs.readdirSync(invalidOutput) : [], []);
+  }
+
+  fs.writeFileSync(archivePath, Buffer.concat([
+    headerBytes({version: 1, number_of_entries: entries.length}),
+    ...entries.flatMap(({data, ...entry}) => {
+      const payload = Buffer.from(data);
+      return [headerBytes({...entry, dataSize: payload.length}), payload];
+    }),
+  ]));
+  execFileSync(process.execPath, [unpacker, archivePath, output], {timeout: 5000});
+} catch (error) {
+  fs.rmSync(work, {recursive: true, force: true});
+  throw error;
+}
 
 /** @return {?string} A non-loopback IPv4 address of this machine, if any. */
 function notLoopbackAddress() {
@@ -111,6 +157,7 @@ try {
   };
   await expect('/v/master.m3u8', 200, entries[0].data);
   await expect('/seg(1)*:2.ts', 200, entries[1].data);
+  await expect('/empty.txt', 200, entries[3].data);
   await expect('/not-recorded.ts', 404);
 
   // Every request goes through the rate limiter (CodeQL's js/missing-rate-limiting).
