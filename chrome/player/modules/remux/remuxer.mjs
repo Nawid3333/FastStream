@@ -69,12 +69,13 @@ export class Remuxer extends EventEmitter {
 
   /**
    * @param {import('./mediabunny.mjs').Source} source a track's init segment followed by its fragments, or a whole file
+   * @param {import('./mediabunny.mjs').InputFormat[]} [formats] formats to probe
    * @return {Input}
    */
-  makeInput(source) {
+  makeInput(source, formats = ALL_FORMATS) {
     const input = new Input({
       source,
-      formats: ALL_FORMATS,
+      formats,
     });
     // Disposed in destroy(), which every way out of convert() reaches.
     this.inputs.push(input);
@@ -219,11 +220,12 @@ export class Remuxer extends EventEmitter {
    * @param {import('./mediabunny.mjs').Source} source the file, or a track's init segment followed by its fragments
    * @param {(tracks: Array<InputAudioTrack>) => Promise<InputAudioTrack|null|undefined>} pick the track to copy
    * @param {number} duration in seconds, for the progress; 0 when not known
+   * @param {import('./mediabunny.mjs').InputFormat[]} [formats] formats to probe
    * @return {Promise<{blob: Blob, extension: string}>}
    */
-  async copyAudio(source, pick, duration) {
+  async copyAudio(source, pick, duration, formats) {
     try {
-      const input = this.makeInput(source);
+      const input = this.makeInput(source, formats);
       this.stopReading = () => input.dispose();
       this.checkCancelled();
       const track = await pick(await input.getAudioTracks());
