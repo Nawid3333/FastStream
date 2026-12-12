@@ -513,7 +513,7 @@ describe('playMpv', () => {
     expect(open.reused).toEqual([false, true]);
     expect(open.pipes).toHaveLength(1);
     // The record names a process that is gone: that window is closed, whoever answers on its pipe.
-    noteWindow(records, '', open.pipes[0].slice(-16), 2 ** 31 - 4);
+    await noteWindow(records, '', open.pipes[0].slice(-16), 2 ** 31 - 4);
     const gone = await started(2 ** 31 - 4);
     expect(gone.reused).toEqual([false, false]);
     expect(new Set([...open.pipes, ...gone.pipes]).size).toBe(3);
@@ -1241,7 +1241,7 @@ describe('the host process with windows (host 30)', () => {
   it('takes ipc, relay and raise to the window named, never to the helper\'s own pipe', async () => {
     const config = {ipcToken: token};
     const records = path.dirname(hostCopy);
-    for (const [window, pipe] of [['', '00112233aabbccdd'], [id, id]]) noteWindow(records, window, pipe, process.pid);
+    for (const [window, pipe] of [['', '00112233aabbccdd'], [id, id]]) await noteWindow(records, window, pipe, process.pid);
     const base = await fakeMpv(openPipeFor(config, '', records), mpvAnswers);
     const window = await fakeMpv(openPipeFor(config, id, records), () => ({error: 'success', data: nobody}));
 

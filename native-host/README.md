@@ -217,8 +217,8 @@ them.
 5. Put your mpv path into `config.json` next to the host script
    (`{"mpvPath": "C:\\Program Files\\mpv\\mpv.exe"}`), or rely on the
    lookups in [Configuration](#configuration). On a PC with other accounts,
-   add `"ipcToken"` with 32 random hex digits (see step 2 above); without it
-   the pipe has a fixed name.
+   add `"ipcToken"` with 32 random hex digits (see step 2 above): it is part
+   of the pipe's name.
 
 On **Linux and macOS**:
 

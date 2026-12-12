@@ -107,7 +107,7 @@ describe('BufferHandOff', () => {
     const {checked, check} = buffer.adopt({
       url: 'https://a.test/x/master.m3u8',
       session: null,
-      entries: [{url: 'https://a.test/x/seg-1.ts', responseType: 'arraybuffer', dataSize: 3, blob: new Blob(['one'])}],
+      entries: [{url: 'https://a.test/x/seg-1.ts', responseType: 'arraybuffer', dataSize: BufferHandOff.ProofBytes, blob: new Blob(['one'])}],
     },
     'https://b.test/x/master.m3u8');
     const details = {url: 'https://b.test/x/seg-1.ts', responseType: 'arraybuffer'};

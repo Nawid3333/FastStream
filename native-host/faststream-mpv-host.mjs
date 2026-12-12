@@ -464,13 +464,27 @@ export function openPipeFor(config, window, records = __dirname, platform = proc
  * @param {string} window
  * @param {string} id
  * @param {number} pid
+ * @return {Promise<void>}
  */
-export function noteWindow(records, window, id, pid) {
+export async function noteWindow(records, window, id, pid) {
   const file = windowRecord(records, window);
   // In one step: another helper may be reading it.
   const written = `${file}.${process.pid}`;
   fs.writeFileSync(written, JSON.stringify({id, pid}), {mode: 0o600});
-  fs.renameSync(written, file);
+  for (let tries = 10; ; tries--) {
+    try {
+      fs.renameSync(written, file);
+      return;
+    } catch (e) {
+      // Windows refuses it while the record is open in another program: a moment later it is not.
+      if (tries > 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        continue;
+      }
+      fs.rmSync(written, {force: true});
+      throw e;
+    }
+  }
 }
 
 /**
@@ -2383,7 +2397,7 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
     }
     if (recorded && started.pid) {
       try {
-        noteWindow(records, window, id, started.pid);
+        await noteWindow(records, window, id, started.pid);
       } catch (e) {
         // It plays this stream; the next one gets an mpv of its own.
         debugLog(config, 'window-not-noted', {error: String(e)});

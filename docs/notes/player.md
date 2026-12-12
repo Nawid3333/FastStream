@@ -1088,7 +1088,9 @@ extension is known only then).
   `getTimeBasedSegment` is not exported, through DashHandler: an MP4 index names no URL. They are read on a copy
   of the representation, so a failure there is the save's, not playback's. A crafted file made both searches go on
   without end (a file without a moov, an index whose references have a size of 0); the dash.js patch ends them at
-  the file's end or after half a megabyte, and after 5000 ranges or 200,000 references. A stream without audio of
+  the file's end or after half a megabyte, and after 5000 ranges or 200,000 references. dash.js asks once for each
+  range of such a search and hears of no abort, so `DashLoader` ends it at the first failure (`isIndexSearch`): the
+  save stayed at 0 %, and a video whose index was refused loaded for ever. A stream without audio of
   its own: its sound is copied out of the video's fragments by the remuxer.
 - **MP4Player** (`mp4/MP4AudioSave.mjs`): Mediabunny reads the file through a `CustomSource` over the
   player's stored 1 MB ranges (`StoredFileReader`), each fetched when first needed, and copies the track's
@@ -2846,9 +2848,8 @@ tell neither: a write succeeds without an account and stays on the computer, so 
 the buttons is always shown.
 
 - **The same object as the file, the same way in.** The copy is what the file export writes
-  (`settingsToExport` in options.mjs: the mpv path left out), and an import goes through the
-  file import's code (`applyImportedSettings`: the migrations, numbers and menus held to the
-  fields, the mpv path kept from this computer), and only after "Replace".
+  (`settingsToExport` in options.mjs), and an import goes through the file import's code
+  (`applyImportedSettings`: the migrations, numbers and menus held to the fields), and only after "Replace".
 - **Asked on the page, not with `window.confirm`.** The options page is embedded in about:addons
   (`open_in_tab: false`) and is a frame in the player, which sits in web pages; whether a
   dialog shows there is not known, and a `confirm()` that returned false at once would make the
@@ -2886,7 +2887,7 @@ the buttons is always shown.
   (`OptionsStore.set`, the subtitle and tool settings): `storage.onChanged` for `options`,
   `subtitlesSettings` and `toolSettings` in `storage.local` hears every save. A save counts only
   when the copy would change (old and new value compared as `settingsToExport` makes them, so a
-  save of the same values, of the mpv path or of the switch is none); changes in a row are
+  save of the same values or of the switch is none); changes in a row are
   uploaded once, 2 s after the last, one upload at a time; the write is skipped when the meta's
   length and SHA-256 already match these settings, so an import (whose settings then equal the
   copy) uploads nothing back, and unchanged settings cost no sync writes. A failed upload (quota,
@@ -2899,7 +2900,7 @@ the buttons is always shown.
     "keeps a whole copy when two writers save at once" test fails without the lock). `deviceId()`
     takes its own lock, so the page and the background asking for the first time get one id.
   - **The switch and the id are this computer's own.** `cloudAutoUpload` is in `SettingsFile.mjs`'s
-    `LOCAL_ONLY` with the mpv path: never exported, and an import keeps this computer's value
+    `LOCAL_ONLY`: never exported, and an import keeps this computer's value
     (`keepLocalOnly`). The id (`cloudDeviceId` in `storage.local`, outside the options, a
     `crypto.randomUUID()` made on first use) goes into the meta on every write, the manual export's
     too.

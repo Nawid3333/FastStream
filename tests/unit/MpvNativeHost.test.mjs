@@ -397,16 +397,16 @@ describe('openPipeFor', () => {
     fs.rmSync(records, {recursive: true, force: true});
   });
 
-  it('names the pipe of a window whose mpv runs', () => {
-    noteWindow(records, '', id, process.pid);
+  it('names the pipe of a window whose mpv runs', async () => {
+    await noteWindow(records, '', id, process.pid);
     expect(openPipeFor(config, '', records, 'win32')).toBe(ipcPipeFor(config, 'win32', {}, id));
-    noteWindow(records, id, id, process.pid);
+    await noteWindow(records, id, id, process.pid);
     expect(openPipeFor(config, id, records, 'win32')).toBe(ipcPipeFor(config, 'win32', {}, id));
   });
 
-  it('names a pipe nobody has, a new one each time, for a window not open, its mpv gone, or a broken record', () => {
+  it('names a pipe nobody has, a new one each time, for a window not open, its mpv gone, or a broken record', async () => {
     const asked = [openPipeFor(config, '', records, 'win32')];
-    noteWindow(records, '', id, gone);
+    await noteWindow(records, '', id, gone);
     asked.push(openPipeFor(config, '', records, 'win32'));
     for (const text of ['', '{"id":"..\\\\x","pid":' + process.pid + '}', `{"id":"${id}","pid":0}`, 'null']) {
       fs.writeFileSync(path.join(records, 'faststream-mpv-window-main.json'), text);
@@ -419,12 +419,27 @@ describe('openPipeFor', () => {
     }
   });
 
-  it('loses the records of closed windows, and only those', () => {
+  it('is written down although another program has the old record open for a moment (Windows)', async () => {
+    await noteWindow(records, '', id, gone);
+    const reader = fs.openSync(path.join(records, 'faststream-mpv-window-main.json'), 'r');
+    setTimeout(() => fs.closeSync(reader), 50);
+    await noteWindow(records, '', id, process.pid);
+    expect(openPipeFor(config, '', records, 'win32')).toBe(ipcPipeFor(config, 'win32', {}, id));
+    expect(fs.readdirSync(records)).toEqual(['faststream-mpv-window-main.json']);
+  });
+
+  it('leaves no half record behind where it cannot be written', async () => {
+    fs.mkdirSync(path.join(records, 'faststream-mpv-window-main.json'));
+    await expect(noteWindow(records, '', id, process.pid)).rejects.toThrow();
+    expect(fs.readdirSync(records)).toEqual(['faststream-mpv-window-main.json']);
+  });
+
+  it('loses the records of closed windows, and only those', async () => {
     const open = 'fedcba9876543210';
-    noteWindow(records, open, open, process.pid);
-    noteWindow(records, id, id, gone);
+    await noteWindow(records, open, open, process.pid);
+    await noteWindow(records, id, id, gone);
     // Another helper may be writing the main window's anew.
-    noteWindow(records, '', id, gone);
+    await noteWindow(records, '', id, gone);
     fs.writeFileSync(path.join(records, 'config.json'), '{}');
     removeOldWindowRecords(records);
     expect(fs.readdirSync(records).sort())

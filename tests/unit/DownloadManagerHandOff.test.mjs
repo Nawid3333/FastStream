@@ -287,10 +287,9 @@ describe('BufferHandOff.adopt', () => {
     };
     const manager = new DownloadManager(null);
     manager.downloaders = [];
-    const {taken, onDisk} = manager.bufferHandOff.adopt({...handOff, entries: [...handOff.entries, twin]}, NEW);
-    await onDisk;
-    expect(taken).toBe(2);
-    expect(manager.blobStore.inRam.size).toBe(2);
+    await (await takeBackProven(manager, {...handOff, entries: [...handOff.entries, twin]})).onDisk;
+    // Segments 1 and 2, and the one that proved them.
+    expect(manager.blobStore.inRam.size).toBe(3);
   });
 
   it('takes nothing for a link that is no web address', async () => {
@@ -323,6 +322,44 @@ describe('BufferHandOff.adopt', () => {
     await download(manager, file('seg-1.m4s', 2), PROOF.replace('z', 'Z'));
     expect(await checked).toBe(false);
     expect(ask(manager, file('seg-2.m4s', 2)).stored).toBe(false);
+  });
+
+  describe('a signed playlist with plain segments, their addresses the same under any link', () => {
+    const part = (name, text) => ({
+      url: `https://cdn.test/hls/x/${name}`,
+      responseType: 'arraybuffer',
+      dataSize: text.length,
+      blob: new Blob([text]),
+    });
+    const plain = {url: OLD, session: null, entries: [part('seg-1.ts', PROOF), part('seg-2.ts', PROOF)]};
+    const urls = (manager) => manager.bufferHandOff.handOff().entries.map((entry) => entry.url.split('/').pop());
+
+    it('used at once, and handed on by a second reload', async () => {
+      const manager = new DownloadManager(null);
+      manager.downloaders = [];
+      expect(await manager.bufferHandOff.adopt(plain, NEW).checked).toBe(true);
+      expect(ask(manager, plain.entries[0].url).stored).toBe(true);
+      expect(urls(manager)).toEqual(['seg-1.ts', 'seg-2.ts']);
+    });
+
+    it('a signed init segment, too small to prove anything: downloaded anew, the segments used all the same', async () => {
+      const manager = new DownloadManager(null);
+      manager.downloaders = [];
+      const init = part('init.mp4?t=AAA&s=100&e=43200', 'init');
+      expect(await manager.bufferHandOff.adopt({...plain, entries: [init, ...plain.entries]}, NEW).checked).toBe(true);
+      expect(ask(manager, 'https://cdn.test/hls/x/init.mp4?' + NEW_SIG).stored).toBe(false);
+      expect(urls(manager)).toEqual(['seg-1.ts', 'seg-2.ts']);
+    });
+
+    it('kept through a fresh link while signed parts still wait for their check', async () => {
+      const manager = new DownloadManager(null);
+      manager.downloaders = [];
+      const {checked} = manager.bufferHandOff.adopt(
+          {...plain, entries: [...plain.entries, part('alt-1.ts?t=AAA&s=100&e=43200', PROOF)]}, NEW);
+      manager.relink(NEW, NEW.replace('BBB', 'CCC'));
+      expect(await checked).toBe(false);
+      expect(urls(manager)).toEqual(['seg-1.ts', 'seg-2.ts']);
+    });
   });
 
   describe('under another link: none of it until a part downloaded anew is the same', () => {

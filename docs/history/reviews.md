@@ -2173,10 +2173,32 @@ VPN when a page carried the downloads; a helper could remove the main window's r
 installer wrote `config.json` after the script that marks it as installed. Rejected:
 
 - **A kept part under the very same address, while the buffer is still checked.** The same address is the same file,
-  as Firefox's own cache takes it; the check is for addresses that changed.
+  as Firefox's own cache takes it; the check is for addresses that changed (below: such a part is now outside it).
 - **An init segment of 8 KB or more as proof.** Real ones are 0.6 to 3 KB; the DRM boxes that make larger ones belong
   to streams FastStream does not play.
 - **The play fails when the window's record cannot be written** (a full disk). The stream plays; only the next one
   gets an mpv of its own.
-- **An end for a check that never gets its proof.** Nothing is played from it, and its parts go with the source, as
-  any download does. A time limit would drop the buffer of a video left paused.
+- **An end for a check that never gets its proof.** Nothing is played from what it covers, and those parts go with the
+  source, as any download does. A time limit would drop the buffer of a video left paused.
+- **A state in a Settings button's class ("play", "muted") ignored by the quality probe** (second review). A button
+  passed over costs the page's quality list; one pressed wrongly changes the page's player.
+- **A request refused as a detour to the local network counts as a failed download** (third review), so the queue
+  waits a second and uses one connection fewer. Only a stream that names such addresses loads slower.
+
+Two more readers (Claude) compared every pull request with the combination, half each. Fixed: **kept parts whose own
+address has no signature waited for a check that never came**, so a second reload or a renewed link lost them
+(`changesWithLink`; `DownloadManagerHandOff.test.mjs`); **a DASH file's index that failed once was asked for by
+nobody again**, so a save stayed at 0 % and such a video loaded for ever (`isIndexSearch`; `DashLoader.test.mjs`);
+**the helper's window record was lost when another program had it open** (`noteWindow` tries for 200 ms;
+`MpvNativeHost.test.mjs`); documents that still named the mpv path option and hls.js 1.7.4.
+
+CodeRabbit's notes on the VPN message (#1044). Fixed: newer sightings win per frame during the restore, and a save
+that failed is written again. Rejected:
+
+- **A way known from before the background was unloaded must be seen again before its proxy is used.** It is as old
+  as one the background would have kept in memory, and the page's own next load corrects either.
+- **The download line names the VPN by the source's address, not by each request.** Every host the player asks takes
+  the way of the source's frame from its second request on (`noteOwnRequest`).
+- **The error names the permission although the request may have failed for another reason.** It does so only for a
+  failed request of a stream the VPN carried while FastStream may not use it. Which answer a site gives a foreign
+  address (403, 404, a closed connection) differs, so the status cannot tell the two apart.

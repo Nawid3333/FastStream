@@ -62,6 +62,16 @@ function isSameRequest(a, b) {
   return a?.url === b.url && a?.range === b.range;
 }
 
+/**
+ * Whether it looks for a single file's init data or index (SegmentBaseLoader), which dash.js asks for once and waits
+ * for, hearing of no abort: an init segment of a representation that has none yet, or media without a number.
+ * @param {FragmentRequest} request
+ * @return {boolean}
+ */
+function isIndexSearch(request) {
+  if (!request.representation) return false;
+  return request.type === 'InitializationSegment' ? !request.representation.hasInitialization() : Number.isNaN(request.index);
+}
 
 /**
  * dash.js's own loader of a low-latency stream's segments, which the download manager never sees, with its rule on
@@ -264,7 +274,7 @@ export function DASHLoaderFactory(player) {
         },
         /** @param {DownloadEntry} entry */
         onFail: (entry)=> {
-          if (!isSegment) {
+          if (!isSegment || isIndexSearch(request)) {
             end.fail();
             return;
           }

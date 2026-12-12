@@ -9,12 +9,12 @@ it.
 Method: fetch every candidate npm release, diff each against the in-tree
 copy, and take the smallest diff as the base version. Reproduce with
 `docs/hls.js-1.6.9-faststream.patch` - that reproduces the original 1.6.9
-measurement. Today's patch is `patches/hls.js@1.7.4.patch`, applied by pnpm
+measurement. Today's patch is `patches/hls.js@1.7.5.patch`, applied by pnpm
 (`pnpm-workspace.yaml`, `patchedDependencies`).
 
 ## hls.js
 
-**Base version: 1.7.4** (2026-10-29, from 1.7.3, bumped 2026-09-11 from 1.7.2, which was
+**Base version: 1.7.5** (2026-12-09, from 1.7.4; 1.7.3 bumped 2026-09-11 from 1.7.2, which was
 itself upgraded 2026-09-06 from 1.6.9). Now **2 hunks in `dist/hls.mjs`: the export list
 and `EXT-X-SKIP`** (2026-12-12; 1 from 2026-10-29; 4 hunks and 40 lines before, 6 and 62 before 2026-10-22) — down
 from the original 22 hunks / 466 lines against 1.6.9. The reduction plan below (originally
@@ -30,7 +30,7 @@ rather than trusting the old table.
 MP4 for the save-to-disk feature (the original patch's list also included
 `AvcVideoParser` and `ExpGolomb`, which nothing in this tree imports, so
 those two were dropped; `MP4Demuxer` and `PassThroughRemuxer` went on 2026-12-12: fMP4 is saved
-by the merger, and hls.js's pass-through gives no separate media data, so that path only ever threw). Confirmed still absent from 1.7.4's export
+by the merger, and hls.js's pass-through gives no separate media data, so that path only ever threw). Confirmed still absent from 1.7.5's export
 statement, and the package's `exports` map still only exposes `.`,
 `./light` and `./dist/*`, so there is still no deep-import escape hatch.
 Since 2026-11-07 also `MP4`, hls.js's MP4 writer (below). Since 2026-12-12 the patch also bounds

@@ -30,7 +30,7 @@ const installerFile = path.join(root, 'native-host/install.ps1');
 // prints the hashes).
 const RECORDED = {
   version: 34,
-  host: '5aab6395f3001d09a09c1ad9fa8acbe3a6526672641de84b2bcfede6101c2340',
+  host: 'd06ecdee1f2beeefa0b7e9fef0810b37996a05dd81a69b0a3bb134e03b49a6c8',
   installer: '36cb5a34b2c6f027c5b375c0c242dbea00b36910396683082318100f6795190d',
 };
 

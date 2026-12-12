@@ -214,6 +214,33 @@ describe('DashLoader, a segment that keeps failing', () => {
     expect(player.emit).toHaveBeenCalledWith('error', expect.stringContaining('video-v1:7'));
   });
 
+  it('ends the search for a single file\'s index at its first failure: dash.js asks once and hears of no abort', () => {
+    const getFile = vi.fn(() => ({abort() {}}));
+    const {player} = makeSegmentPlayer();
+    player.client.getFragment = () => null;
+    player.getClient = () => ({downloadManager: {getFile}});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const load = dashLoaderFactory(player)();
+    // As SegmentBaseLoader asks: no number, and no init data known yet.
+    const searched = {id: 'de', adaptation: {type: 'audio'}, hasInitialization: () => false};
+    const known = {...searched, hasInitialization: () => true};
+    const heard = [
+      ['InitializationSegment', searched, NaN],
+      ['MediaSegment', known, NaN],
+      ['InitializationSegment', known, NaN],
+      ['MediaSegment', known, 3],
+    ].map(([type, representation, index], n) => {
+      const request = segmentRequest();
+      Object.assign(request.customData.request, {type, representation, index});
+      const response = {status: 0};
+      load.load(request, response);
+      getFile.mock.calls[n][1].onFail({});
+      return heardOf(request, response);
+    });
+    expect(heard).toEqual(['error', 'error', 'abort', 'abort']);
+    expect(player.emit).not.toHaveBeenCalled();
+  });
+
   it('starts counting again once the segment has loaded', () => {
     const {player, requestFragment} = makeSegmentPlayer();
     const load = dashLoaderFactory(player)();
@@ -392,6 +419,12 @@ describe('dash.js\'s HTTPLoader, what DashLoader relies on', () => {
     expect(httpLoader).toContain('reqData.onloadend = reqData.onprogress = undefined;');
     expect(httpLoader).toContain('reqData.abort();');
     expect(httpLoader).not.toMatch(/onabort = (undefined|null)/);
+  });
+
+  it('hears of no abort where it looks for a single file\'s index (isIndexSearch)', () => {
+    const loader = codeOf('./src/dash/SegmentBaseLoader.js');
+    expect(loader.match(/urlLoader\.load\(\{ request: request, success: onload, error: onerror \}\);/g)).toHaveLength(2);
+    expect(loader.match(/urlLoader\.load\(/g)).toHaveLength(2);
   });
 });
 

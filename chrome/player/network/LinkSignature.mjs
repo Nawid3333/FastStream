@@ -111,6 +111,27 @@ export function linkChange(oldUrl, newUrl) {
 }
 
 /**
+ * Whether a part's address goes with the stream's old link: its signature, token or host is in it. Any other part (a
+ * signed playlist's plain segments) keeps its address under the new link.
+ * @param {string} url - One of the old stream's.
+ * @param {LinkChange} change
+ * @return {boolean}
+ */
+export function changesWithLink(url, change) {
+  if (change.samePlace && !change.params.size) return false;
+  if (url.split('#')[0] === change.oldStream) return true;
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch (e) {
+    return false;
+  }
+  return (change.oldOrigin !== change.newOrigin && parsed.origin === change.oldOrigin) ||
+    parsed.pathname.split('/').some((part) => change.oldTokens.has(part)) ||
+    [...change.params].some((name) => parsed.searchParams.has(name));
+}
+
+/**
  * A link with what the change issued anew left out, the same for a part under the old link and under the new one:
  * compared only, never fetched. The stream's own link stands for itself (a file whose whole link changed).
  * @param {string} url

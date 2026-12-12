@@ -299,9 +299,7 @@ mpv's decoder properties itself, once a second while it opens) and `relay` (a po
 passes mpv's lines on: `chrome/background/MpvRelayWatch.mjs` is the end detection the host's watchMpv had,
 and `MpvBackend.watch()` gives background.mjs the same events). Every host-15 answer names
 its `capabilities`; until host 32 `MpvBackend` used them to fall back to the legacy
-`open`/`status`/`watch` for an older host, with no hard version gate (host 32 ended both). `play`
-carries the options page's mpv path as `open` did, and the host takes it by the same rule
-(`resolveMpvPath`: an mpv executable only). Notices go to notify.lua in whole seconds, 1 to
+`open`/`status`/`watch` for an older host, with no hard version gate (host 32 ended both). Notices go to notify.lua in whole seconds, 1 to
 60 (the host refuses "6.5", and notify.lua reads "0" as "stay until hidden").
 
 **Only http(s) goes to mpv, and a bare `mpv` is looked up (2026-09-28).** mpv opens

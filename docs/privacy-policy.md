@@ -35,7 +35,7 @@ and the origin-private file system).
 
 Only when you click "Export to cloud" on the options page does the add-on
 write a copy of your settings to `browser.storage.sync`: the same settings an
-exported settings file holds (without the mpv path), which include your
+exported settings file holds, which include your
 auto-enable and MPV allowlist sites, plus the time of the export and your
 operating system's name (such as "win"), no device name. If Firefox is signed
 in to a Mozilla account with "Add-ons" ticked in its Sync settings, Firefox

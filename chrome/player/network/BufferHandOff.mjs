@@ -4,7 +4,7 @@ import {MessageTypes} from '../enums/MessageTypes.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {DownloadEntry} from './DownloadEntry.mjs';
 import {handOffOrder} from './HandOffOrder.mjs';
-import {linkChange, looseLink} from './LinkSignature.mjs';
+import {changesWithLink, linkChange, looseLink} from './LinkSignature.mjs';
 
 const AdoptAtOnce = 8;
 
@@ -72,8 +72,8 @@ export class BufferHandOff {
     this.adopted = null;
     /** @type {?import('./LinkSignature.mjs').LinkChange} */
     this.adoptedLink = null;
-    // Taken under another link than its own (?id= may name another video): nothing of it is used until one part
-    // downloaded anew is the same, byte for byte (checkAdopted).
+    // Taken under another link than its own (?id= may name another video): no part whose address changes with the
+    // link is used until one downloaded anew is the same, byte for byte (checkAdopted).
     /** @type {?AdoptCheck} */
     this.adoptCheck = null;
     // Counts clear(): a handed-over file moved after its downloads went is not kept.
@@ -220,7 +220,12 @@ export class BufferHandOff {
     }
     this.#endAdoptCheck(false);
     this.adoptedLink = change;
-    const verify = lent || !change.samePlace || change.params.size > 0;
+    // A part that keeps its address is asked for under it, so it is the same file. The others need one of them large
+    // enough to prove them all.
+    const named = lent ? handOff.entries : handOff.entries.filter((record) =>
+      typeof record?.url === 'string' && changesWithLink(record.url, change));
+    const verify = lent || named.some((record) => (record.dataSize || 0) >= BufferHandOff.ProofBytes);
+    const entries = verify ? handOff.entries : handOff.entries.filter((record) => !named.includes(record));
     /** @type {(same: boolean) => void} */
     let settle = () => {};
     const checked = verify ? new Promise((resolve) => {
@@ -251,7 +256,7 @@ export class BufferHandOff {
     const seen = new Set();
     /** @type {string[]} */
     const inRam = [];
-    for (const record of handOff.entries) {
+    for (const record of entries) {
       if (typeof record?.url !== 'string' || record.responseType !== 'arraybuffer') continue;
       const entry = new DownloadEntry({
         url: record.url,
@@ -385,7 +390,7 @@ export class BufferHandOff {
   #keepAdopted(entry) {
     this.host.add(entry);
     const change = this.adoptedLink;
-    if (change && (!change.samePlace || change.params.size)) {
+    if (change && (this.adoptCheck?.lent || changesWithLink(entry.url, change))) {
       /** @type {Map<string, DownloadEntry>} */ (this.adopted).set(this.looseIdentifier(entry, true), entry);
     }
   }

@@ -398,7 +398,7 @@ async function run() {
 }
 
 run().catch((err) => {
-  // On one line: it may hold text of the API's answer.
-  console.error('Error:', String(err.message).replace(/[\r\n]+/g, ' '));
+  // It may hold text of the API's answer: quoted, so on one line and without control characters.
+  console.error('Error:', JSON.stringify(String(err.message)));
   process.exit(1);
 });
