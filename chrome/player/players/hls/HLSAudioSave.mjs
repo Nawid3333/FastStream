@@ -60,13 +60,14 @@ export function canSaveHlsAudio(player, levelId) {
  * @param {HLSPlayer} player
  * @param {number} index - Its place in hls.audioTracks.
  * @param {import('../../modules/hls.mjs').MediaPlaylist} track
+ * @param {AudioSaveOptions['registerCancel']} registerCancel
  * @return {Promise<import('../../modules/hls.mjs').LevelDetails>}
  */
-export async function loadRendition(player, index, track) {
+export async function loadRendition(player, index, track, registerCancel) {
   const source = /** @type {import('../../VideoSource.mjs').VideoSource} */ (player.source);
   /** @type {{url: string, text: string}} */
   const loaded = await new Promise((resolve, reject) => {
-    player.client.downloadManager.getFile({
+    const watcher = player.client.downloadManager.getFile({
       url: track.url,
       responseType: 'text',
       // Login headers only to the source's own site (VideoSource.headersFor).
@@ -81,6 +82,11 @@ export async function loadRendition(player, index, track) {
       },
       onFail: () => reject(new Error('The audio track\'s playlist could not be loaded')),
       onAbort: () => reject(new Error('Aborted download')),
+    });
+    registerCancel(() => {
+      // A shared download can keep running without notifying the watcher that left.
+      reject(new Error('Cancelled'));
+      watcher.abort();
     });
   });
   // The redirected address: the segments' relative addresses are relative to it, as hls.js reads them.
@@ -115,7 +121,7 @@ export async function saveHlsAudio(player, levelId, options) {
 
   let details = source.rendition ? source.track.details : source.level.details;
   if (source.rendition && !hasMedia(client.getFragments(source.identifier))) {
-    details = await loadRendition(player, source.index, source.track);
+    details = await loadRendition(player, source.index, source.track, options.registerCancel);
   }
   const stored = /** @type {Array<HLSFragment>} */ (client.getFragments(source.identifier) || []);
   const fragments = mediaFragments(stored);
