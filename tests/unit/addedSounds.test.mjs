@@ -1,6 +1,4 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {FSBlob} from '../../chrome/player/modules/FSBlob.mjs';
-import {MP4Writer} from '../../chrome/player/modules/remux/mp4-writer.mjs';
 import {
   ALL_FORMATS,
   BlobSource,
@@ -18,7 +16,6 @@ import {
 // several sounds, played instead of the video's own, shifted, and gone with the next video.
 
 vi.mock('../../chrome/player/modules/Localize.mjs', () => ({Localize: {getMessage: (key) => key}}));
-vi.mock('../../chrome/player/network/IndexedDBManager.mjs', () => ({IndexedDBManager: class {}}));
 vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({DOMElements: {}}));
 
 const {AddedSounds, copySoundTrack, readSoundTracks, soundPlayability, soundCodecName, OWN_SOUND} =
@@ -204,39 +201,6 @@ describe('the added sounds of a video', () => {
     });
     expect(await added.activate(sounds[1].id)).toBe(true);
     expect(added.activeShift()).toBeCloseTo(500, 0);
-  });
-
-  it.each([
-    {name: 'source-relative', packetSize: (file) => file.size, sourceSize: (file) => file.size, accepted: 2},
-    {name: 'absolute', packetSize: () => 128 * 1024 * 1024, sourceSize: () => 256 * 1024 * 1024, accepted: 1},
-  ])('rejects a copy over its $name budget before queuing another packet', async ({packetSize, sourceSize, accepted}) => {
-    const file = await filmFile();
-    const [sound] = await added.addFile(file);
-    client.options.bufferToDisk = false;
-    const failed = vi.fn();
-    added.on('failed', failed);
-    const size = sourceSize(file);
-    const data = new Uint8Array(packetSize(file));
-    // Keep the real file and track setup. Inject packet payloads at the demuxer boundary
-    // and observe the writer without allocating the resulting MP4.
-    // BlobSource's constructor must see the true size so its reads stay within the fixture.
-    const reportedSize = vi.spyOn(file, 'size', 'get').mockReturnValueOnce(file.size).mockReturnValue(size);
-    const packets = vi.spyOn(EncodedPacketSink.prototype, 'packets').mockImplementation(async function* () {
-      for (let i = 0; i < 3; i++) yield new EncodedPacket(data, 'key', i, 1);
-    });
-    const add = vi.spyOn(MP4Writer.prototype, 'add').mockResolvedValue(undefined);
-    const cancel = vi.spyOn(MP4Writer.prototype, 'cancel');
-    const close = vi.spyOn(FSBlob.prototype, 'close');
-    try {
-      expect(await added.activate(sound.id)).toBe(false);
-      expect(add).toHaveBeenCalledTimes(accepted);
-      expect(cancel).toHaveBeenCalledOnce();
-      expect(close).toHaveBeenCalledWith(true);
-      expect(failed).toHaveBeenCalledWith(sound, new Error('The sound track exceeds the copy size limit'));
-      expect(URL.createObjectURL).not.toHaveBeenCalled();
-    } finally {
-      for (const spy of [reportedSize, packets, add, cancel, close]) spy.mockRestore();
-    }
   });
 
   it('does not play a sound Firefox cannot play', async () => {

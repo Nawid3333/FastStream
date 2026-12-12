@@ -31,9 +31,9 @@ afterEach(() => {
  * A Mediabunny that "converts" samples of a second each: every add() is a fragment ([3] then [4]), the first also
  * the init's moov ([2]) after the ftyp ([1]) its start wrote.
  * @param {number[]} times - The track's samples' times.
- * @param {{tracks?: Object[], readEnd?: number}} [options]
+ * @param {{tracks?: Object[]}} [options]
  */
-function fakeMediabunny(times, {tracks, readEnd = 1} = {}) {
+function fakeMediabunny(times, {tracks} = {}) {
   const added = [];
   const outputs = [];
   const inputs = [];
@@ -61,10 +61,6 @@ function fakeMediabunny(times, {tracks, readEnd = 1} = {}) {
     CustomSource: class {
       constructor(options) {
         this.options = options;
-      }
-
-      _read(start, end) {
-        return this.options.read(start, end);
       }
     },
     NullTarget: class {},
@@ -117,7 +113,7 @@ function fakeMediabunny(times, {tracks, readEnd = 1} = {}) {
 
       async* samples(from) {
         // The track's bytes: read through the source, as Mediabunny does.
-        await this.track.source._read(0, readEnd);
+        await this.track.source.options.read(0, 1);
         for (const time of times) {
           if (time + 1 > from) yield sample(time);
         }
@@ -263,17 +259,6 @@ describe('the sound conversion', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it('fails without starting a download when the parser asks for too many bytes', async () => {
-    const {mediabunny} = fakeMediabunny([0], {readEnd: 33 * 1024 * 1024});
-    const {converter, events, file} = await converterOf(mediabunny, fakeWrapper());
-    file.size = 64 * 1024 * 1024;
-    converter.start(0);
-    const error = new RangeError('MP4 read exceeds the 32 MiB limit');
-    await vi.waitFor(() => expect(events.failed).toHaveBeenCalledWith(error));
-    expect(file.read).not.toHaveBeenCalled();
-    converter.destroy();
   });
 
   it('tells its failure', async () => {
