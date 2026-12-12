@@ -99,6 +99,29 @@ export function samplesFromMoof(moof) {
  *   getEntry: (options?: {keepPinned?: boolean}) => ReturnType<typeof import('../../players/SaveFragmentFetcher.mjs').savedEntry>}} ZippedFragment
  */
 
+// Real parameter sets are under 1 KB.
+const MAX_PARAMETER_SET_BYTES = 8192;
+
+/**
+ * Adds the parameter sets not yet kept, in order, as many as the file's sample entry can count: a stream that brings
+ * new ones for hours is saved with the first.
+ * @param {Uint8Array[]} kept
+ * @param {Set<string>} seen - Those of kept, by their bytes.
+ * @param {Uint8Array[]} sets
+ * @param {number} limit
+ */
+function keepParameterSets(kept, seen, sets, limit) {
+  for (const set of sets) {
+    if (kept.length >= limit) return;
+    if (set.byteLength > MAX_PARAMETER_SET_BYTES) continue;
+    const key = String.fromCharCode(...set);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    // Its own copy: the demuxer's is a view of the whole segment.
+    kept.push(set.slice());
+  }
+}
+
 export class HLS2MP4 extends EventEmitter {
   /**
    * @param {(cancel: () => void) => void} [registerCancel]
@@ -107,6 +130,10 @@ export class HLS2MP4 extends EventEmitter {
   constructor(registerCancel, {audioOnly = false} = {}) {
     super();
     this.audioOnly = audioOnly;
+    /** @type {Set<string>} */
+    this.seenSps = new Set();
+    /** @type {Set<string>} */
+    this.seenPps = new Set();
     this.blobManager = new FSBlob();
     // Converted pieces go into one file on disk (OPFS) as they are made; the blob store without OPFS.
     this.file = new SaveFile(this.blobManager, 'hls');
@@ -119,28 +146,6 @@ export class HLS2MP4 extends EventEmitter {
 
   cancel() {
     this.cancelled = true;
-  }
-
-  /**
-   * @param {ArrayLike<*>} a
-   * @param {ArrayLike<*>} b
-   * @return {boolean}
-   */
-  arrayEquals(a, b) {
-    let i;
-
-    if (a.length !== b.length) {
-      return false;
-    }
-
-
-    for (i = 0; i < a.length; i++) {
-      if (a[i] !== b[i]) {
-        return false;
-      }
-    }
-
-    return true;
   }
 
   /**
@@ -180,24 +185,13 @@ export class HLS2MP4 extends EventEmitter {
 
     if (result.video && !this.audioOnly) {
       if (!this.videoTrack) {
-        this.videoTrack = this.makeTrack(result.videoTrack);
+        // Lists of its own: the demuxer keeps filling its track's.
+        this.videoTrack = this.makeTrack({...result.videoTrack, sps: [], pps: []});
       }
 
-      result.videoTrack.pps.forEach(/** @param {Uint8Array} pps */ (pps) => {
-        if (!/** @type {Mp4Track} */ (this.videoTrack).pps.find(/** @param {Uint8Array} p */ (p) => {
-          return this.arrayEquals(p, pps);
-        })) {
-          /** @type {Mp4Track} */ (this.videoTrack).pps.push(pps);
-        }
-      });
-
-      result.videoTrack.sps.forEach(/** @param {Uint8Array} sps */ (sps) => {
-        if (!/** @type {Mp4Track} */ (this.videoTrack).sps.find(/** @param {Uint8Array} s */ (s) => {
-          return this.arrayEquals(s, sps);
-        })) {
-          /** @type {Mp4Track} */ (this.videoTrack).sps.push(sps);
-        }
-      });
+      // avcC counts its SPS in 5 bits; hvcC, and either's PPS, in a byte.
+      keepParameterSets(this.videoTrack.sps, this.seenSps, result.videoTrack.sps, this.videoTrack.segmentCodec === 'hevc' ? 255 : 31);
+      keepParameterSets(this.videoTrack.pps, this.seenPps, result.videoTrack.pps, 255);
 
       await this.pushChunk(this.videoTrack, result.video, result.initPTS, afterHole);
     }
@@ -486,6 +480,8 @@ export class HLS2MP4 extends EventEmitter {
     this.transmuxerAudio = null;
     this.transmuxer = null;
     this.videoTrack = null;
+    this.seenSps.clear();
+    this.seenPps.clear();
     this.audioTrack = null;
     this.prevFrag = null;
     this.datasOffset = 0;
