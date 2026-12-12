@@ -4,6 +4,8 @@
   const PORT_NAME = 'faststream-page-fetch';
   // The headers a request may name; the rest are the page's own (cookies, Referer, Origin).
   const ALLOWED_HEADERS = new Set(['range', 'accept', 'if-range']);
+  // VpnWay.mjs's address, which the background cancels: no other one can be asked for.
+  const WAY_CHECK_URL = 'https://way-check.faststream.invalid/';
 
   /**
    * Keeps the request's fragment, which a Response's URL drops, unless it was redirected.
@@ -82,11 +84,11 @@
         running.delete(msg.abort);
         return;
       }
-      if (typeof msg.way === 'string') {
+      if (msg.way === true) {
         // An image: the page's own load, so it goes the page's way, but no policy of the page forbids it (VpnWay.mjs).
         const image = new Image();
-        image.onerror = image.onload = () => send({way: msg.way});
-        image.src = msg.way;
+        image.onerror = image.onload = () => send({way: true});
+        image.src = WAY_CHECK_URL;
         return;
       }
       const {id, url} = msg;

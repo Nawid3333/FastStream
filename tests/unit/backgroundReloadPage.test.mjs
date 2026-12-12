@@ -32,7 +32,8 @@ async function watching(setup = {}) {
   bg = await loadBackground({tabs: [{id: 1, url: PAGE}], ...setup});
   bg.chrome.tabs.connect = (tabId, {frameId}) => {
     const port = {
-      postMessage: ({way: url}) => {
+      postMessage: () => {
+        const url = 'https://way-check.faststream.invalid/';
         if (way !== undefined) bg.chrome.webRequest.onBeforeRequest.listeners.forEach((listener) => listener({url, tabId, frameId, type: 'image', requestId: 'way', proxyInfo: way}));
       },
       disconnect: vi.fn(),
@@ -130,6 +131,42 @@ describe('loading the page again for the player', () => {
     expect(await reload()).toBe(true);
   });
 
+  /** The event page gone, the next thing that happens wakes one that reads its kept state slowly. */
+  async function wakeSlowly(session) {
+    bg.unload();
+    bg = await loadBackground({tabs: [{id: 1, url: PAGE}], session, beforeImport: (chrome) => {
+      const get = chrome.storage.session.get;
+      chrome.storage.session.get = (...args) => new Promise((resolve) => setTimeout(() => resolve(get(...args)), 50));
+    }});
+  }
+
+  it.each([
+    ['says so itself', {type: 'FRAME_REMOVED'}, {tabId: 1, frameId: 8, url: PLAYER}],
+    ['is taken out by its page', {type: 'FRAME_REMOVED', frameId: 8}, {tabId: 1, frameId: 7, url: 'https://embed.test/e/2'}],
+  ])('forgets the other player whose end woke the event page: it %s', async (_, message, sender) => {
+    const session = {};
+    await watching({session});
+    await bg.frameAdded(1, 7, 'https://embed.test/e/2', 'page-2');
+    await bg.message({type: 'PLAYER_LOADED', url: 'moz-extension://bg-test/player/index.html?opener=page-2', parentFrameId: 7}, {tabId: 1, frameId: 8});
+    await wakeSlowly(session);
+    await bg.message(message, sender);
+    await bg.wait(100);
+    expect(await reload()).toBe(true);
+  });
+
+  it('leaves the user\'s next page alone: the one that asked went while the event page woke', async () => {
+    const session = {};
+    await watching({session});
+    await wakeSlowly(session);
+    const answer = reload();
+    await bg.message({type: 'FRAME_REMOVED'}, FROM_PLAYER);
+    await bg.wait(100);
+    expect(await answer).toBe(false);
+    expect(bg.reloaded).toEqual([]);
+    const {Tabs} = await import('../../chrome/background/background.mjs');
+    expect(Tabs.getTabOrCreate(1).continuationOptions).toBeNull();
+  });
+
   it('takes the request from its own pages only', async () => {
     await watching();
     await bg.message({type: 'RELOAD_PAGE'}, {tabId: 1, frameId: 0, url: PAGE});
@@ -139,11 +176,7 @@ describe('loading the page again for the player', () => {
   it('works for a click long after, which wakes the event page', async () => {
     const session = {};
     await watching({session});
-    bg.unload();
-    bg = await loadBackground({tabs: [{id: 1, url: PAGE}], session, beforeImport: (chrome) => {
-      const get = chrome.storage.session.get;
-      chrome.storage.session.get = (...args) => new Promise((resolve) => setTimeout(() => resolve(get(...args)), 50));
-    }});
+    await wakeSlowly(session);
     const answer = reload({byItself: false});
     await bg.wait(100);
     expect(await answer).toBe(true);

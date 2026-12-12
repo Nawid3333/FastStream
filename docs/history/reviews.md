@@ -2236,7 +2236,11 @@ was asked; an advert at the film's address could take the film's time (`resumesI
 tunnel could hang the e2e's end. Second round: a background started again did not know the tab's other player, and the
 page loaded again beside it (`RELOAD_PAGE` counts the kept frames too); a page loaded again before its video showed
 anything lost the time it was to start at (`continuation`); a player in a tab of its own went over to another tab that
-played the same video later (`notePlayer`). Rejected:
+played the same video later (`notePlayer`). Third round: a frame's page was asked for a new link the player's way even
+where the frame goes another, so its site could see the address the VPN hid (`followPages` leaves it out); a player's
+page could be told any address to load as an image (`page-fetch.js` knows the one); a page the user had gone on to was
+loaded again for the last one's player, and a player whose end woke the event page still counted (`FRAME_REMOVED`).
+Rejected:
 
 - **A new link's page may be fetched another way than noted**, when two players of one site whose tabs go different
   ways ask at the same moment. A site's pages go one way; only Firefox's "Continue without VPN" differs by tab. The
@@ -2246,6 +2250,8 @@ played the same video later (`notePlayer`). Rejected:
   requests go, from Firefox and not from the page.
 - **The first player that asks goes on with the video, whichever it is.** As after "next episode". With two players
   nothing loads by itself, and the time goes only to the same video (`resumesIn`).
+- **With the tab state unreadable, another player in the tab is not known.** `storage.session` must fail just as the
+  event page starts again, with a second player saving: never seen, and the toolbar's states would be lost with it.
 - **A reload that fails is answered as done.** `tabs.reload` fails only for a tab that is gone, and its player with it.
 
 Found on the way: the red message stood in the control bar, which hides while a video plays, so nobody saw it

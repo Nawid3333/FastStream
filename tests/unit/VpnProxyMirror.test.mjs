@@ -745,30 +745,47 @@ describe('VpnProxyMirror, Firefox VPN switched under a video', () => {
     const {mirror} = watching(null);
     const ofBackground = ownRequest(PAGE, {tabId: -1, originUrl: ORIGIN + 'background.html'});
     mirror.noteWay(way(vpn()));
-    const noteFresh = mirror.followPages([PAGE], CDN, 3);
+    const {noteFresh} = mirror.followPages([{url: PAGE, frameId: 0}], CDN, 3);
     expect(mirror.proxyFor(ofBackground)).toBeDefined();
     const fresh = CDN + '&new=1';
     noteFresh(fresh);
     expect(mirror.hasMoved(fresh, {home: 3, frameId: 0})).toBe(false);
     mirror.noteWay(way(null));
     expect(mirror.hasMoved(fresh, {home: 3, frameId: 0})).toBe(true);
-    mirror.followPages([PAGE], CDN, 3);
+    mirror.followPages([{url: PAGE, frameId: 0}], CDN, 3);
     expect(mirror.proxyFor(ofBackground)).toBeUndefined();
   });
 
   it('asks for it directly though another tab of the site reached it through the VPN', () => {
     const {mirror} = watching(null);
     mirror.noteSource(pageRequest(CDN + '&tab=4', vpn(), {tabId: 4}));
-    mirror.followPages([PAGE], CDN + '&tab=4', 4);
+    mirror.followPages([{url: PAGE, frameId: 0}], CDN + '&tab=4', 4);
     const ofBackground = ownRequest(PAGE, {tabId: -1, originUrl: ORIGIN + 'background.html'});
     expect(mirror.proxyFor(ofBackground)).toBeDefined();
-    mirror.followPages([PAGE], CDN, 3);
+    mirror.followPages([{url: PAGE, frameId: 0}], CDN, 3);
     expect(mirror.proxyFor(ofBackground)).toBeUndefined();
+  });
+
+  it('asks no page of a frame that goes another way: its site would see the address hidden from it', () => {
+    const {mirror} = watching(null);
+    const FRAME = 'https://embed.example/e/1';
+    const pages = [{url: PAGE, frameId: 0}, {url: FRAME, frameId: 5}, {url: 'https://third.example/', frameId: 6}];
+    const ofBackground = ownRequest(FRAME, {tabId: -1, originUrl: ORIGIN + 'background.html'});
+    mirror.noteSource(pageRequest(CDN + '&frame=5', vpn(), {frameId: 5}));
+    mirror.noteOwnRequest({tabId: 3, parentFrameId: 5}, 'embed.example');
+    expect(mirror.proxyFor(ofBackground)).toBeDefined();
+    // Of a frame never seen asking, nothing tells: as the player's.
+    expect(mirror.followPages(pages, CDN, 3, 0).pages).toEqual([PAGE, 'https://third.example/']);
+    expect(mirror.proxyFor(ofBackground)).toBeDefined();
+    expect(mirror.followPages(pages, CDN + '&frame=5', 3, 5).pages).toEqual([FRAME, 'https://third.example/']);
+    // Without the permission nothing goes through the VPN, whatever the pages do.
+    mirror.permitted = false;
+    expect(mirror.followPages(pages, CDN, 3, 0).pages).toHaveLength(3);
   });
 
   it('asks for it directly without the permission', () => {
     const {mirror} = watching(vpn(), {permitted: false});
-    const noteFresh = mirror.followPages([PAGE], CDN, 3);
+    const {noteFresh} = mirror.followPages([{url: PAGE, frameId: 0}], CDN, 3);
     noteFresh(CDN + '&new=1');
     expect([...mirror.sources.get(3).links.values()].at(-1)).toBe('');
   });

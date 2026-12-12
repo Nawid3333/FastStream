@@ -4,9 +4,8 @@
 // (page-fetch.js): the background reads the request's proxy and cancels it, and nothing leaves Firefox.
 import {PAGE_PORT_NAME} from '../player/network/PageFetch.mjs';
 
-/** A name no server can have (RFC 6761). */
-const CheckHost = 'way-check.faststream.invalid';
-export const WayCheckUrls = [`https://${CheckHost}/*`];
+/** page-fetch.js's WAY_CHECK_URL, of a name no server can have (RFC 6761). */
+export const WayCheckUrls = ['https://way-check.faststream.invalid/*'];
 /** Firefox holds the page's requests while its VPN starts, or while it asks whether to go on without it. */
 const AnswerWaitMs = 3000;
 
@@ -43,6 +42,23 @@ export class VpnWayCheck {
   }
 
   /**
+   * The pages a refused stream's link is asked for anew from, the way each frame goes now known.
+   * @param {Array<{url: string, frameId: number}>} pages
+   * @param {string} url - The refused link.
+   * @param {{id: number, incognito?: boolean}} tab - The player's.
+   * @param {number} [pageFrameId] - The frame the player is in.
+   * @return {Promise<ReturnType<import('./VpnProxyMirror.mjs').VpnProxyMirror['followPages']>>}
+   */
+  async followPages(pages, url, tab, pageFrameId) {
+    const {mirror} = this;
+    await this.status(url, tab, pageFrameId);
+    if (mirror.mayMatter()) {
+      await Promise.all(pages.filter(({frameId}) => frameId !== pageFrameId).map(({frameId}) => this.ask(tab.id, frameId)));
+    }
+    return mirror.followPages(pages, url, tab.id, pageFrameId);
+  }
+
+  /**
    * @param {number} tabId
    * @param {number} frameId
    * @return {Promise<boolean>} Whether its request was seen: the mirror knows the frame's way now.
@@ -76,7 +92,7 @@ export class VpnWayCheck {
         void chrome.runtime.lastError;
         end(false);
       });
-      port.postMessage({way: `https://${CheckHost}/`});
+      port.postMessage({way: true});
     } catch (e) {
       end(false);
     }

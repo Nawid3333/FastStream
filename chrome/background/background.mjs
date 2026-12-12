@@ -765,8 +765,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse(false);
       return;
     }
+    const asking = Tabs.getFrameOrCreate(tabId, /** @type {number} */ (sender.frameId));
     ensureOptions().then(() => {
       const tab = Tabs.getTabOrCreate(tabId);
+      // Its page is gone meanwhile: not the user's next one.
+      if (!asking.isTracked()) {
+        sendResponse(false);
+        return;
+      }
       // Nor by itself with another player in the tab: it may play, or save its video. A background started again
       // has not counted those that sent it nothing yet, their kept frames tell.
       const players = Math.max(tab.playerCount, Object.keys(tab.playerPageFrames).length);
@@ -1005,16 +1011,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       endContinuation(tab);
     }
     let wasPlaying = false;
-    let keptChanged = false;
+    // Not known at all: a background just woken by this.
+    /** @type {number[]} */
+    const goneIds = removed || !Number.isInteger(msg.frameId) ? [] : [msg.frameId];
     for (const gone of going) {
       if (tab.getFrame(gone.frameId) === gone) continue; // a late message: the frame shows a newer page
       wasPlaying = tab.playingPlayers.delete(gone.frameId) || wasPlaying;
-      if (gone.frameId in tab.playerPageFrames) {
-        delete tab.playerPageFrames[gone.frameId];
-        keptChanged = true;
-      }
+      goneIds.push(gone.frameId);
     }
-    if (keptChanged) Tabs.saveTabState(tab);
+    // Only once the kept state is back, or it brought them back.
+    ensureOptions().then(() => {
+      const kept = goneIds.filter((id) => id in tab.playerPageFrames && !tab.getFrame(id)?.isPlayer);
+      if (kept.length === 0) return;
+      for (const id of kept) delete tab.playerPageFrames[id];
+      Tabs.saveTabState(tab);
+    }).catch((e) => console.error(e));
     // Also one this background no longer knew to be playing (it was started again).
     if (wasPlaying || BackgroundUtils.isUrlPlayerUrl(sender.url || '')) {
       sendPageMediaHold(tab);
@@ -1054,10 +1065,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse(null);
       return;
     }
-    const pages = freshLinkPages(tab, frame, msg.url);
-    const pageFrameId = playersPageFrame(sender);
-    VpnWay.status(msg.url, senderTab, pageFrameId).then(async () => {
-      const noteFresh = VpnMirror.followPages(pages, msg.url, senderTab.id, pageFrameId);
+    const player = {id: tab.tabId, incognito: senderTab.incognito};
+    VpnWay.followPages(freshLinkPages(tab, frame, msg.url), msg.url, player, playersPageFrame(sender)).then(async ({pages, noteFresh}) => {
       const fresh = await fetchFreshLink(pages, msg.url);
       if (fresh) noteFresh(fresh);
       sendResponse(fresh);
@@ -1750,14 +1759,14 @@ async function dropBufferSession(session) {
  * @param {TabHolder} tab
  * @param {FrameHolder & FrameExtras} frame
  * @param {string} url
- * @return {string[]}
+ * @return {Array<{url: string, frameId: number}>}
  */
 function freshLinkPages(tab, frame, url) {
   const identifier = url.split(/[?#]/)[0];
-  /** @type {string[]} */
+  /** @type {Array<{url: string, frameId: number}>} */
   const pages = [];
   const add = (/** @type {FrameHolder|null|undefined} */ page) => {
-    if (page && /^https?:/i.test(page.url) && !pages.includes(page.url)) pages.push(page.url);
+    if (page && /^https?:/i.test(page.url) && !pages.some((known) => known.url === page.url)) pages.push({url: page.url, frameId: page.frameId});
   };
   add(frame.pageFrame || frame.parent);
   for (const other of tab.getFrames()) {

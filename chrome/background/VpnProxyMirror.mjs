@@ -480,18 +480,22 @@ export class VpnProxyMirror {
 
   /**
    * The pages a refused stream's link is asked for anew from (FreshLink.mjs) are fetched the way its requests go: the
-   * new link is made for the address that asks.
-   * @param {string[]} pages
+   * new link is made for the address that asks. Not the page of a frame that goes another way: its site would see the
+   * address the VPN hides from it, for a link made for the wrong one.
+   * @param {Array<{url: string, frameId: number}>} pages - The player's tab's.
    * @param {string} url - The refused link.
-   * @param {number|undefined} tabId - The player's.
+   * @param {number} tabId - The player's.
    * @param {number} [pageFrameId] - The frame it is in.
-   * @return {(fresh: string) => void} Notes the new link with that way.
+   * @return {{pages: string[], noteFresh: (fresh: string) => void}} Those to ask, and what notes the new link with
+   *     that way.
    */
   followPages(pages, url, tabId, pageFrameId) {
     const player = this.notePlayer(url, tabId, pageFrameId);
-    if (!player) return () => {};
+    if (!player) return {pages: pages.map((page) => page.url), noteFresh: () => {}};
     const way = this.permitted ? this.sources.get(player.home)?.ways.get(player.frameId) ?? '' : '';
-    for (const page of pages) {
+    const ways = this.permitted ? this.sources.get(tabId)?.ways : undefined;
+    const asked = pages.filter(({frameId}) => (ways?.get(frameId) ?? way) === way).map((page) => page.url);
+    for (const page of asked) {
       const hostKey = VpnProxyMirror.hostKey(false, hostOf(page));
       // Another tab's entry would carry this page's fetch too, which is of no tab.
       const entry = this.hosts.get(hostKey);
@@ -499,7 +503,7 @@ export class VpnProxyMirror {
       else if (entry && isFirefoxVpn(this.proxies.get(entry.key))) this.hosts.delete(hostKey);
     }
     this.updateListener();
-    return (fresh) => this.noteLink(player.home, fresh, way);
+    return {pages: asked, noteFresh: (fresh) => this.noteLink(player.home, fresh, way)};
   }
 
   /**

@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {VpnWayCheck, WayCheckUrls} from '../../chrome/background/VpnWay.mjs';
+import {VpnWayCheck} from '../../chrome/background/VpnWay.mjs';
 
 // The page's frame is asked to load an address that exists nowhere; the background sees which way the request goes.
 
@@ -22,6 +22,7 @@ const mirror = {
   mayMatter: vi.fn(() => true),
   status: vi.fn(() => ({proxied: true})),
   hasMoved: vi.fn(() => true),
+  followPages: vi.fn(() => 'asked'),
 };
 const ready = vi.fn(async () => {});
 
@@ -43,8 +44,7 @@ describe('VpnWayCheck', () => {
     const check = new VpnWayCheck({mirror, ready, connectTab});
     const asked = check.ask(3, 7);
     expect(ports[0]).toMatchObject({tabId: 3, info: {frameId: 7, name: 'faststream-page-fetch'}});
-    const [{way}] = ports[0].postMessage.mock.calls[0];
-    expect([`${new URL(way).origin}/*`]).toEqual(WayCheckUrls);
+    expect(ports[0].postMessage).toHaveBeenCalledExactlyOnceWith({way: true});
     check.seen({tabId: 3, frameId: 0});
     check.seen({tabId: 3, frameId: 7});
     expect(await asked).toBe(true);
@@ -68,7 +68,7 @@ describe('VpnWayCheck', () => {
     ports[0].onDisconnect.heard[0]();
     expect(await gone).toBe(false);
     const refused = check.ask(3, 0);
-    ports[1].onMessage.heard[0]({way: 'x'});
+    ports[1].onMessage.heard[0]({way: true});
     expect(await refused).toBe(false);
     const impossible = new VpnWayCheck({mirror, ready, connectTab: () => {
       throw new Error('no such tab');
@@ -105,5 +105,23 @@ describe('VpnWayCheck', () => {
     mirror.notePlayer.mockReturnValueOnce(null);
     expect(await check.status('https://cdn.example/v.m3u8', undefined)).toEqual({proxied: true, moved: false, sure: false});
     expect(ports).toHaveLength(1);
+  });
+
+  it('asks every frame whose page may be asked for a new link for its way first', async () => {
+    const check = new VpnWayCheck({mirror, ready, connectTab});
+    const pages = [{url: 'https://site.example/', frameId: 7}, {url: 'https://embed.example/', frameId: 9}];
+    const answer = check.followPages(pages, 'https://cdn.example/v.m3u8', {id: 3}, 7);
+    await vi.advanceTimersByTimeAsync(0);
+    check.seen({tabId: 3, frameId: 7});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ports.map((port) => port.info.frameId)).toEqual([7, 9]);
+    expect(mirror.followPages).not.toHaveBeenCalled();
+    check.seen({tabId: 3, frameId: 9});
+    expect(await answer).toBe('asked');
+    expect(mirror.followPages).toHaveBeenCalledWith(pages, 'https://cdn.example/v.m3u8', 3, 7);
+
+    mirror.mayMatter.mockReturnValue(false);
+    expect(await check.followPages(pages, 'https://cdn.example/v.m3u8', {id: 3}, 7)).toBe('asked');
+    expect(ports).toHaveLength(2);
   });
 });
