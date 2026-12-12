@@ -12,13 +12,15 @@ import {StringUtils} from '../utils/StringUtils.mjs';
  * @param {number} bytesPerSecond - The download speed.
  * @param {number} percentDone - How much of the video is downloaded, in percent.
  * @param {number} downloadedBytes - What this video's downloads brought (DownloadManager.downloaded).
+ * @param {boolean} [throughVpn] - They go through Firefox VPN (VpnPrompt.downloadsThroughVpn).
  * @return {string}
  */
-export function downloadStatusText(connections, bytesPerSecond, percentDone, downloadedBytes) {
+export function downloadStatusText(connections, bytesPerSecond, percentDone, downloadedBytes, throughVpn = false) {
   // In Mbit/s, the unit of the speed setting and of speed tests: MB/s here beside a limit in
   // Mbit/s read 8 times too low.
   const mbits = Math.round(bytesPerSecond * 8 / 1000 / 1000 * 10) / 10;
-  return withDownloaded(`${connections}C ↓${mbits} Mbit/s ${percentDone}%`, downloadedBytes);
+  const text = withDownloaded(`${connections}C ↓${mbits} Mbit/s ${percentDone}%`, downloadedBytes);
+  return throughVpn ? `${text} · Firefox VPN` : text;
 }
 
 /**

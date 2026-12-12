@@ -7,12 +7,20 @@ const CopyableTypes = ['http', 'https'];
 
 const MaxHosts = 200;
 
+const SaveDelayMs = 200;
+
 /**
  * Firefox VPN's proxy carries a bearer token; a proxy of the network settings or a PAC file does not.
- * @param {?{proxyAuthorizationHeader?: string}|undefined} seen
+ * @param {?{proxyAuthorizationHeader?: string, restored?: boolean}|undefined} seen
  * @return {boolean}
  */
-const isFirefoxVpn = (seen) => /^Bearer\s/i.test(seen?.proxyAuthorizationHeader || '');
+const isFirefoxVpn = (seen) => !!seen?.restored || /^Bearer\s/i.test(seen?.proxyAuthorizationHeader || '');
+
+/**
+ * @param {?SeenProxy|undefined} seen
+ * @return {boolean}
+ */
+const canCopy = (seen) => !!seen && !seen.restored && CopyableTypes.includes(seen.type);
 
 /**
  * @typedef {Object} HostEntry
@@ -56,6 +64,7 @@ const MaxSourceFrames = 32;
  * @property {string} type
  * @property {string} host
  * @property {number} port
+ * @property {boolean} [restored] - Firefox VPN's, known from before the background was unloaded: without its token.
  * @property {string} [proxyAuthorizationHeader]
  * @property {string} [connectionIsolationKey]
  * @property {number} [failoverTimeout]
@@ -78,10 +87,21 @@ export class VpnProxyMirror {
    * @param {Object} env
    * @param {string} env.origin
    * @param {() => any} env.getProxyApi
+   * @param {?{load: () => Promise<*>, save: (state: Object) => Promise<void>}} [env.store] - Outlives the event page.
    */
-  constructor({origin, getProxyApi}) {
+  constructor({origin, getProxyApi, store = null}) {
     this.origin = origin;
     this.getProxyApi = getProxyApi;
+    this.store = store;
+    this.saved = '';
+    /** @type {?ReturnType<typeof setTimeout>} */
+    this.saveTimer = null;
+    /**
+     * Until restore() is done, what was seen meanwhile and is newer: tabs with a new page (or closed), and tabs whose
+     * top page's way was seen.
+     * @type {?{pages: Set<number>, tops: Set<number>}}
+     */
+    this.newer = store ? {pages: new Set(), tops: new Set()} : null;
     /** @type {Map<string, HostEntry>} */
     this.hosts = new Map();
     /** @type {Map<number, string>} */
@@ -147,7 +167,9 @@ export class VpnProxyMirror {
       failoverTimeout: typeof info.failoverTimeout === 'number' ? info.failoverTimeout : undefined,
     };
     const key = VpnProxyMirror.keyOf(seen);
+    const restored = this.proxies.get(key)?.restored;
     this.proxies.set(key, seen);
+    if (restored) this.updateListener();
     if (this.proxies.size > MaxHosts * 2) this.forgetUnusedProxies(key);
     return key;
   }
@@ -177,6 +199,7 @@ export class VpnProxyMirror {
       this.noteOwnRequest(details, host);
       return;
     }
+    this.saveSoon();
     const hostKey = VpnProxyMirror.hostKey(details.incognito, host);
     const key = this.rememberProxy(details.proxyInfo);
     // Firefox VPN carries the tab again: a paused VPN holds the page's requests, never sends the old token.
@@ -184,7 +207,10 @@ export class VpnProxyMirror {
     if (details.tabId >= 0) this.noteFrameLoad(details, key);
     if (!key) {
       // The top frame's: a frame of a site left out of the VPN loads its parts directly.
-      if (details.frameId === 0 && PageLoadTypes.includes(details.type || '')) this.tabs.delete(details.tabId);
+      if (details.frameId === 0 && PageLoadTypes.includes(details.type || '')) {
+        this.tabs.delete(details.tabId);
+        this.newer?.tops.add(details.tabId);
+      }
       const entry = this.hosts.get(hostKey);
       if (entry && details.tabId >= 0 && entry.tabId === details.tabId &&
           !this.guessFor(details.tabId, {frameId: details.frameId, host})) {
@@ -195,6 +221,7 @@ export class VpnProxyMirror {
     }
     // Only Firefox VPN's (a token): a network-settings or PAC proxy applies to FastStream's requests by itself, per host.
     if (details.tabId >= 0 && (details.frameId ?? 0) === 0) {
+      this.newer?.tops.add(details.tabId);
       if (details.proxyInfo?.proxyAuthorizationHeader) {
         this.tabs.set(details.tabId, key);
       } else {
@@ -215,7 +242,7 @@ export class VpnProxyMirror {
    * @return {boolean}
    */
   copyable(key) {
-    return CopyableTypes.includes(this.proxies.get(key)?.type || '');
+    return canCopy(this.proxies.get(key));
   }
 
   /**
@@ -226,6 +253,7 @@ export class VpnProxyMirror {
   noteFrameLoad(details, key) {
     if (details.type === 'main_frame') {
       this.sources.delete(details.tabId);
+      this.newer?.pages.add(details.tabId);
       this.clearRefused(details.tabId);
       return;
     }
@@ -245,6 +273,7 @@ export class VpnProxyMirror {
   noteSource(details, {stream = true} = {}) {
     const host = hostOf(details.url);
     if (!host || details.tabId < 0 || this.isOwnRequest(details)) return;
+    this.saveSoon();
     const key = this.rememberProxy(details.proxyInfo);
     if (stream) this.noteSourceFrame(details.tabId, details.frameId ?? 0, host, key && details.proxyInfo?.proxyAuthorizationHeader ? key : '');
     if (key) this.addHost(VpnProxyMirror.hostKey(details.incognito, host), key, details.tabId);
@@ -344,6 +373,8 @@ export class VpnProxyMirror {
   forgetTab(tabId) {
     this.tabs.delete(tabId);
     this.sources.delete(tabId);
+    this.newer?.pages.add(tabId);
+    this.saveSoon();
     this.clearRefused(tabId);
     let changed = false;
     for (const [hostKey, entry] of this.hosts) {
@@ -399,6 +430,7 @@ export class VpnProxyMirror {
     // A request that left before the page's newer token arrived says nothing about the new one.
     if (this.proxies.get(key)?.proxyAuthorizationHeader !== token) return;
     this.proxies.delete(key);
+    this.saveSoon();
     /** @type {Map<number, Set<string>>} */
     const refused = new Map();
     const add = (/** @type {number} */ tab, /** @type {string} */ host = '') => {
@@ -452,7 +484,7 @@ export class VpnProxyMirror {
     return {
       proxied: !!seen,
       vpn: isFirefoxVpn(seen) || isFirefoxVpn(tabKey ? this.proxies.get(tabKey) : null),
-      copyable: !!seen && CopyableTypes.includes(seen.type),
+      copyable: canCopy(seen),
       permitted: this.permitted,
       stopped: tabId !== undefined && this.stoppedTabs.has(tabId),
     };
@@ -483,13 +515,71 @@ export class VpnProxyMirror {
     const host = hostOf(details.url);
     const key = host ? this.hosts.get(VpnProxyMirror.hostKey(details.incognito, host))?.key : undefined;
     const seen = key ? this.proxies.get(key) : undefined;
-    if (!seen || !CopyableTypes.includes(seen.type)) return undefined;
+    if (!seen || !canCopy(seen)) return undefined;
     /** @type {SeenProxy} */
     const answer = {type: seen.type, host: seen.host, port: seen.port};
     if (seen.proxyAuthorizationHeader) answer.proxyAuthorizationHeader = seen.proxyAuthorizationHeader;
     if (seen.connectionIsolationKey) answer.connectionIsolationKey = seen.connectionIsolationKey;
     if (seen.failoverTimeout !== undefined) answer.failoverTimeout = seen.failoverTimeout;
     return answer;
+  }
+
+  saveSoon() {
+    if (!this.store || this.saveTimer !== null) return;
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      // Before restore() is done, the store knows more.
+      if (this.newer) {
+        this.saveSoon();
+        return;
+      }
+      const state = this.state();
+      const text = JSON.stringify(state);
+      if (text === this.saved) return;
+      this.saved = text;
+      this.store?.save(state).catch((e) => console.warn('Could not keep what Firefox VPN carries', e));
+    }, SaveDelayMs);
+  }
+
+  /** The tabs' and frames' ways, and their proxies without the token: it stays in the background's memory. */
+  state() {
+    const tabs = [...this.tabs];
+    const sources = [...this.sources].map(([tabId, {ways, hosts, newest}]) => ({tabId, ways: [...ways], hosts: [...hosts], newest}));
+    const keys = new Set([...tabs, ...sources.flatMap(({ways}) => ways)].map(([, key]) => key).filter(Boolean));
+    const proxies = [...keys].flatMap((key) => {
+      const seen = this.proxies.get(key);
+      return seen ? [{type: seen.type, host: seen.host, port: seen.port}] : [];
+    });
+    return {tabs, sources, proxies};
+  }
+
+  /**
+   * Firefox unloads the idle event page, and a page asks for its stream once: its way is known from before, or a stream
+   * bound to the VPN's address fails without the button, and goes through the page (and the VPN) without the permission.
+   * @return {Promise<void>}
+   */
+  async restore() {
+    const newer = this.newer;
+    if (!this.store || !newer) return;
+    try {
+      const state = await this.store.load();
+      for (const {type, host, port} of state?.proxies || []) {
+        const key = VpnProxyMirror.keyOf({type, host, port});
+        if (!this.proxies.has(key)) this.proxies.set(key, {type, host, port, restored: true});
+      }
+      for (const [tabId, key] of state?.tabs || []) {
+        if (!newer.pages.has(tabId) && !newer.tops.has(tabId)) this.tabs.set(tabId, key);
+      }
+      for (const {tabId, ways, hosts, newest} of state?.sources || []) {
+        if (!newer.pages.has(tabId) && !this.sources.has(tabId)) {
+          this.sources.set(tabId, {ways: new Map(ways), hosts: new Map(hosts), newest});
+        }
+      }
+    } catch (e) {
+      console.warn('Could not read what Firefox VPN carried', e);
+    } finally {
+      this.newer = null;
+    }
   }
 
   /** @param {boolean} permitted */

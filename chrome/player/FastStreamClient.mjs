@@ -2059,6 +2059,7 @@ export class FastStreamClient extends EventEmitter {
         return;
       }
       this.failedToLoad(this.loadErrorMessage(detail));
+      if (isNetworkFailure(reason)) this.vpnPrompt?.explainFailure();
     });
 
     this.context.on(DefaultPlayerEvents.AUDIO_UNPLAYABLE, (/** @type {string[]} */ codecs) => {

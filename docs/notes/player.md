@@ -2034,6 +2034,20 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   player in a page has no `chrome.permissions` (undefined there, measured), so the button opens
   `perms.html#proxy`; once granted, the page closes itself and the background sends
   `VPN_ALLOWED` to the tabs, and the player loads the source again.
+- **The load error names the permission** (2026-12-12, #1043). It read "Failed to load video!
+  (manifestLoadError (HTTP 404)) Turn FastStream off...", and the reporter took the missing
+  permission for a bug, the button above it or not. Where the button is offered and the failure is a
+  request's (`isNetworkFailure`), the error now says that FastStream needs the permission, and a
+  click on it does what the button does (`VpnPrompt.explainFailure`). Not for a video Firefox
+  cannot play (DRM, its sound, a decode error): the permission changes nothing there. The code
+  (HTTP 404) stays in the console.
+- **The download line ends in "Firefox VPN"** while the downloads go through it (2026-12-12, the
+  owner's wish): "4C ↓17.7 Mbit/s 2.6% · 5 MB · Firefox VPN", so a user with limited VPN data sees
+  when a video uses it (`VpnPrompt.downloadsThroughVpn`: the permission on, and the background
+  would copy Firefox VPN's proxy for the source's host). Asked again every 5 s while the line
+  updates, since the permission or the VPN may go mid-video. Only Firefox's own VPN: another add-on's
+  proxy has no such token, and a VPN of the system is invisible to an extension. Nothing shows once
+  the video is buffered whole, or in direct mode, which has no download line.
 - **When the VPN pauses** (#950, 2026-12-10; read and run in Firefox 162). At its monthly
   limit `IPPProxyManager` gets no new token (`QUOTA_EXCEEDED`), goes `paused` and asks in a
   dialog: "Continue without VPN" (pages go direct) or "Close all tabs". While paused, its
@@ -2066,10 +2080,19 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   host name). One test has an https video host behind a refused tunnel (401), the other an
   http one (407). Without `noteAnswer` both fail; without `NS_ERROR_PROXY_UNAUTHORIZED` the
   https one does.
-- **Limits.** The mirror lives in the background's memory. An open player keeps the event
-  page running (measured 2026-09-28), but a background that is terminated or crashes while a
-  video plays starts with nothing, and the player's requests go direct until the page asks
-  again. A plain http proxy gets no `Proxy-Authorization` from Firefox (only https proxies
+- **The ways outlive the background** (2026-12-12, #1043). Firefox unloads the idle event page after
+  about 30 s, and a page asks for its stream once. FastStream switched on later recovers the
+  page's streams (`recoverSources`), but the mirror had forgotten the VPN: without the permission a
+  refused stream was asked through the page, so through the VPN, against the switch, and one the page
+  could not load either failed without the button (both reproduced in Firefox 162 with
+  `suspendBackground`; the reporter saw no button, whether for this reason is not known). The tabs'
+  and frames' ways and their proxies are now kept in `storage.session` (key `vpnWays`, written at most
+  every 200 ms and only when changed) and read at the start (`restore`); `VPN_STATUS` waits for that and
+  for the permission. The token is not kept: a restored proxy counts as Firefox VPN's but is not copied
+  until the page's next request brings the token. What is seen before the old ways are read wins.
+- **Limits.** The proxy to copy lives in the background's memory. An open player keeps the event
+  page running (measured 2026-09-28), but with the permission on, after an unload or a crash
+  FastStream's requests go direct until the page asks again, and a refused one goes through the page. A plain http proxy gets no `Proxy-Authorization` from Firefox (only https proxies
   do, measured), which is why the e2e stand-in has no token.
 - **mpv** cannot use Firefox VPN at all: it runs outside Firefox (confirmed by the user on
   1.3.82.67). So a stream whose page request went through the VPN - a proxy with a bearer

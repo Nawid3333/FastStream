@@ -737,6 +737,9 @@
     "player_error_turn_off": {
         "message": "ツールバーのボタンで FastStream をオフにして、サイトの標準プレーヤーで再生してください。"
     },
+    "player_error_vpn": {
+        "message": "動画の読み込みに失敗しました! Firefox VPN 経由で再生するには、FastStream に許可が必要です：ここをクリックして許可してください。"
+    },
     "player_error_turn_off_android": {
         "message": "Firefox のメニューの「拡張機能」から FastStream をオフにして、サイトの標準プレーヤーで再生してください。"
     },

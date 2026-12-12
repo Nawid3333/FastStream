@@ -737,6 +737,9 @@
     "player_error_turn_off": {
         "message": "Désactivez FastStream à l'aide du bouton de la barre d'outils pour la regarder dans le lecteur du site."
     },
+    "player_error_vpn": {
+        "message": "Impossible de charger la vidéo ! FastStream a besoin de votre autorisation pour la lire via Firefox VPN : cliquez ici pour l'autoriser."
+    },
     "player_error_turn_off_android": {
         "message": "Désactivez FastStream depuis le menu de Firefox, sous « Extensions », pour la regarder dans le lecteur du site."
     },

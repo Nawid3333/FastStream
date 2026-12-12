@@ -737,6 +737,9 @@
     "player_error_turn_off": {
         "message": "도구 모음 버튼으로 FastStream을 끄고 사이트의 자체 플레이어에서 시청하세요."
     },
+    "player_error_vpn": {
+        "message": "비디오 로드 실패! Firefox VPN으로 재생하려면 FastStream에 권한이 필요합니다: 여기를 클릭하여 허용하세요."
+    },
     "player_error_turn_off_android": {
         "message": "Firefox 메뉴의 '확장 기능'에서 FastStream을 끄고 사이트의 자체 플레이어에서 시청하세요."
     },

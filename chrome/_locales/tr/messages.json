@@ -737,6 +737,9 @@
     "player_error_turn_off": {
         "message": "Sitenin kendi oynatıcısında izlemek için FastStream'i araç çubuğu düğmesiyle kapatın."
     },
+    "player_error_vpn": {
+        "message": "Video yüklenemedi! FastStream'in videoyu Firefox VPN üzerinden oynatmak için izninize ihtiyacı var: izin vermek için buraya tıklayın."
+    },
     "player_error_turn_off_android": {
         "message": "Sitenin kendi oynatıcısında izlemek için FastStream'i Firefox menüsündeki Uzantılar bölümünden kapatın."
     },

@@ -400,7 +400,8 @@ export class InterfaceController {
     if (total === 0 || loaded < total) {
       this.shownDownloadComplete = false;
       // "3C": the connections downloading now, as upstream showed.
-      this.setStatusMessage('download', downloadStatusText(this.client.downloadManager.runningCount(), this.lastSpeed, percentDone, downloaded), 'success');
+      this.setStatusMessage('download', downloadStatusText(this.client.downloadManager.runningCount(), this.lastSpeed, percentDone, downloaded,
+          this.client.vpnPrompt?.downloadsThroughVpn()), 'success');
     } else if (!this.shownDownloadComplete) {
       this.shownDownloadComplete = true;
       this.setStatusMessage('download', withDownloaded(Localize.getMessage('player_fragment_allbuffered'), downloaded), 'success', 2000);
