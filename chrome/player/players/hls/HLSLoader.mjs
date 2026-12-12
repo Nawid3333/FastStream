@@ -1,7 +1,7 @@
 // @ts-check
 import {STALL_TIMEOUT_MS} from '../../network/FetchLoader.mjs';
 import {sourceHeadersFor} from '../../VideoSource.mjs';
-import {segmentProcessor} from './HLSFragmentRequester.mjs';
+import {HLS_KEY_RESPONSE_BYTES, segmentProcessor} from './HLSFragmentRequester.mjs';
 import {storeIndex} from './HLSFragmentStore.mjs';
 
 // Failures in a row of one segment before hls.js hears an error; until then HLSLoader asks for it again itself.
@@ -268,7 +268,10 @@ export function HLSLoaderFactory(player) {
         player.loadedManifests.add(key);
       }
       const failureKey = details.url + ':' + (details.rangeStart ?? '') + '-' + (details.rangeEnd ?? '');
-      this.loader = downloadManager.getFile(details, {
+      this.loader = downloadManager.getFile({
+        ...details,
+        config: details.keyInfo ? {...details.config, maxResponseBytes: HLS_KEY_RESPONSE_BYTES} : details.config,
+      }, {
         /**
          * @param {DownloadEntry} entry
          * @param {null} [xhr]

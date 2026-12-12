@@ -6,6 +6,9 @@ import {sourceHeadersFor} from '../../VideoSource.mjs';
 import {fragmentDownloadCallbacks, markRequested} from '../FragmentStatus.mjs';
 import {HLSDecrypter} from './HLSDecrypter.mjs';
 
+// Raw HLS AES keys are at most 256 bits.
+export const HLS_KEY_RESPONSE_BYTES = 32;
+
 /** @typedef {import('../../modules/hls.mjs').Fragment} HlsFragment */
 /** @typedef {import('../../network/DownloadEntry.mjs').DownloadEntry} DownloadEntry */
 /** @typedef {import('../../network/FetchLoader.mjs').LoaderStats} LoaderStats */
@@ -96,6 +99,7 @@ export class HLSFragmentRequester {
         rangeStart: 0,
         rangeEnd: 0,
         responseType: 'arraybuffer',
+        config: {maxResponseBytes: HLS_KEY_RESPONSE_BYTES},
         storeRaw: true,
         headers: {
           ...loaderHeaders,

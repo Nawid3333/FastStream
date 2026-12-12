@@ -55,6 +55,21 @@ every attempt. A resume counts as one
 retry. `FetchLoader.test.mjs` ("a download cut on the way"), `cut-answer.e2e.mjs` (a server
 offering ranges is asked for the second half only).
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:378d9aa83f1fbbf8112ba2c309cc7114bbefeb94877f3594ab0d4cf8576b2113 -->
+
+**Response size limits.** The store can budget a download only after the reader returns it.
+FetchLoader limits the decoded bytes it keeps to 16 MiB for text and 64 MiB for binary media;
+HLS key requests use a 32 byte limit for raw AES keys. An oversized response is cancelled
+before its next chunk is kept, and the loader reports a final failure. The count includes
+bytes retained across range retries and both parts of a split MP4 range. Bytes skipped
+when slicing locally do not count against the limit. These are limits for individual
+responses; the usual storage budget still applies to completed media. The limit and range
+behavior are covered by `tests/unit/FetchLoader.test.mjs`.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 `chrome/player/modules/FSBlob.mjs` gained an OPFS backend
 (`chrome/player/network/OPFSManager.mjs` + a dedicated module worker,
 `opfs-worker.mjs`, since `FileSystemSyncAccessHandle` only exists inside a
