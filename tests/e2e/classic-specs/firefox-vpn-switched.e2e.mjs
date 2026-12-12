@@ -267,6 +267,22 @@ describe('Firefox VPN switched under a playing video', function() {
       });
     }
 
+    it('loads the page again at the next switch too: the player gone with the last page is none in the tab', async function() {
+      await fakeVpn('stop');
+      await openVideo('twice', 'script');
+      await fakeVpn('resume');
+      await seekAhead(200);
+      await playsOnPast(200, {reloaded: true});
+      await browser.execute(() => {
+        window.markedPlayer = true;
+      });
+      // Not twice within ten seconds.
+      await browser.pause(10000);
+      await fakeVpn('stop');
+      await seekAhead(400);
+      await playsOnPast(400, {reloaded: true});
+    });
+
     it('leaves a paused video\'s page alone until it plays, and needs no new page when the VPN is switched back', async function() {
       await fakeVpn('stop');
       await openVideo('paused', 'script');

@@ -708,6 +708,15 @@ describe('VpnProxyMirror, Firefox VPN switched under a video', () => {
     expect(mirror.notePlayer(CDN, 9)).toBeNull();
   });
 
+  it('stays with the page a player in a tab of its own was found by, another tab playing the same video', () => {
+    const {mirror} = watching(vpn());
+    mirror.notePlayer(CDN, 9);
+    mirror.noteSource(pageRequest(CDN, null, {tabId: 4}));
+    expect(mirror.notePlayer(CDN, 9)).toEqual({home: 3, frameId: 0});
+    mirror.forgetTab(3);
+    expect(mirror.notePlayer(CDN, 9)).toEqual({home: 4, frameId: 0});
+  });
+
   it('goes by the frame the player is in when two frames of the page have a video from one host', () => {
     const {mirror} = watching(vpn());
     const other = CDN + '&frame=6';

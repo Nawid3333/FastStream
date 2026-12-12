@@ -760,17 +760,26 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return;
   } else if (msg.type === MessageTypes.RELOAD_PAGE) {
     // A stream tied to the address the VPN gave the page, or the user's own, works again only from a new page.
-    const tab = sender.tab?.id === undefined ? null : Tabs.getTabOrCreate(sender.tab.id);
-    // Nor by itself with another player in the tab: it may play, or save its video.
-    if (!tab || (msg.byItself && (tab.playerCount > 1 || Date.now() - tab.vpnReloadAt < VpnReloadAgainMs))) {
+    const tabId = sender.tab?.id;
+    if (tabId === undefined) {
       sendResponse(false);
       return;
     }
-    tab.vpnReloadAt = Date.now();
-    if (msg.continuationOptions) expectContinuation(tab, msg.continuationOptions);
-    chrome.tabs.reload(tab.tabId, () => BackgroundUtils.checkMessageError('reload', true)); // closed meanwhile: no unhandled error
-    sendResponse(true);
-    return;
+    ensureOptions().then(() => {
+      const tab = Tabs.getTabOrCreate(tabId);
+      // Nor by itself with another player in the tab: it may play, or save its video. A background started again
+      // has not counted those that sent it nothing yet, their kept frames tell.
+      const players = Math.max(tab.playerCount, Object.keys(tab.playerPageFrames).length);
+      if (msg.byItself && (players > 1 || Date.now() - tab.vpnReloadAt < VpnReloadAgainMs)) {
+        sendResponse(false);
+        return;
+      }
+      tab.vpnReloadAt = Date.now();
+      if (msg.continuationOptions) expectContinuation(tab, msg.continuationOptions);
+      chrome.tabs.reload(tabId, () => BackgroundUtils.checkMessageError('reload', true)); // closed meanwhile: no unhandled error
+      sendResponse(true);
+    }).catch((e) => console.error(e));
+    return true;
   } else if (msg.type === MessageTypes.OPEN_OPTIONS_PAGE) {
     // A page framed in a web page has no runtime.openOptionsPage (EnvUtils.openOptionsPage).
     chrome.runtime.openOptionsPage().catch((e) => console.error('Opening the settings page failed', e));

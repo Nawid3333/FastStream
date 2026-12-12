@@ -4,7 +4,7 @@
   "classic-specs/content-cleanup.e2e.mjs": 127,
   "classic-specs/content-overlays.e2e.mjs": 22,
   "classic-specs/firefox-vpn-own-code.e2e.mjs": 45,
-  "classic-specs/firefox-vpn-switched.e2e.mjs": 180,
+  "classic-specs/firefox-vpn-switched.e2e.mjs": 200,
   "classic-specs/mpv-shortcut.e2e.mjs": 69,
   "classic-specs/mpv-suspend.e2e.mjs": 3,
   "classic-specs/page-media-hold.e2e.mjs": 12,

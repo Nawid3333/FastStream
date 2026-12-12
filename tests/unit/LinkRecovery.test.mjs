@@ -1,6 +1,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {Localize} from '../../chrome/player/modules/Localize.mjs';
+import {resumesIn} from '../../chrome/player/utils/ReloadedVideo.mjs';
 
 // A playing video whose link the site refuses: after Firefox VPN went on or off it plays on with a new link, or its page
 // loads again by itself; where that cannot be, a red message asks for the click (docs/notes/player.md, "Firefox VPN").
@@ -36,6 +37,7 @@ function watching() {
     player: {},
     paused: false,
     currentTime: 100,
+    startTime: 0,
     duration: 1440,
     state: {playing: true, buffering: false},
     linkRenewals: {asking: false, times: []},
@@ -113,6 +115,22 @@ describe('LinkRecovery after Firefox VPN was switched', () => {
     expect(recovery.failsForSwitch()).toBe(true);
     await recovery.afterSwitch(true);
     expect(asked()[0].continuationOptions).toMatchObject({autoPlay: true, resume: {time: 100}});
+  });
+
+  it('keeps the time a video was to start at that has shown nothing yet', () => {
+    const {client, recovery} = watching();
+    recovery.setSource({identifier: 'next'});
+    Object.assign(client, {currentTime: 0, startTime: 600});
+    recovery.tick();
+    expect(recovery.continuation().resume).toEqual({url: LINK, time: 600, duration: 1440});
+    // No player, no length: the address alone tells the video then.
+    client.duration = 0;
+    const {resume} = recovery.continuation();
+    expect(resume).toEqual({url: LINK, time: 600, duration: NaN});
+    expect(resumesIn(resume, {url: LINK + '&new', duration: 1440})).toBe(true);
+    expect(resumesIn(resume, {url: 'https://cdn.example/other.m3u8', duration: 1440})).toBe(false);
+    client.isLive = () => true;
+    expect(recovery.continuation().resume).toBeUndefined();
   });
 
   it('gives a live stream no place to go on at: it joins at its edge', async () => {

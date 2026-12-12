@@ -2233,11 +2233,15 @@ was the time of a page loaded again whose first link is refused (`startTime`); a
 later refusal was not told once files had come after the first; the page loaded again though the user paused while it
 was asked; an advert at the film's address could take the film's time (`resumesIn`); the whole links were kept in
 `storage.session` (now a hash); the page loaded again by itself beside another player, which may be saving; an open
-tunnel could hang the e2e's end. Rejected:
+tunnel could hang the e2e's end. Second round: a background started again did not know the tab's other player, and the
+page loaded again beside it (`RELOAD_PAGE` counts the kept frames too); a page loaded again before its video showed
+anything lost the time it was to start at (`continuation`); a player in a tab of its own went over to another tab that
+played the same video later (`notePlayer`). Rejected:
 
 - **A new link's page may be fetched another way than noted**, when two players of one site whose tabs go different
   ways ask at the same moment. A site's pages go one way; only Firefox's "Continue without VPN" differs by tab. The
-  link is then refused once more, and the page loads again.
+  link is then refused once more, and the page loads again. Nor does the site learn a new address: the tab that goes on
+  without the VPN shows it already.
 - **The page's own request to the check's address is taken for the check.** It tells the same: the way that frame's
   requests go, from Firefox and not from the page.
 - **The first player that asks goes on with the video, whichever it is.** As after "next episode". With two players

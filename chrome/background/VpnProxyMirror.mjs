@@ -413,14 +413,16 @@ export class VpnProxyMirror {
   notePlayer(url, tabId, pageFrameId) {
     // Not a file of the user's own, which has no host.
     if (tabId === undefined || tabId < 0 || !hostOf(url)) return null;
-    let home = this.sources.has(tabId) ? tabId : undefined;
-    for (const [id, tab] of home === undefined ? this.sources : []) if (tab.links.has(linkKey(url))) home = id;
+    const known = this.players.get(tabId);
+    const link = linkKey(url);
+    const homes = this.sources.has(tabId) ? [tabId] : [...this.sources].filter(([, tab]) => tab.links.has(link)).map(([id]) => id);
+    // The page it was found by first: another tab may play the same video, perhaps another way.
+    const home = known && homes.includes(known.home) ? known.home : homes.at(-1);
     if (home === undefined) return null;
     const tab = /** @type {SourceFrames} */ (this.sources.get(home));
     const player = {home, frameId: VpnProxyMirror.frameOf(tab, {frameId: home === tabId ? pageFrameId : undefined, host: hostOf(url)})};
     // Not seen asked for (a quality's file the page named): made for the way the page goes now.
     this.noteLink(home, url, tab.ways.get(player.frameId) ?? '');
-    const known = this.players.get(tabId);
     if (known?.home !== home || known.frameId !== player.frameId) {
       this.players.set(tabId, player);
       this.updateListener();

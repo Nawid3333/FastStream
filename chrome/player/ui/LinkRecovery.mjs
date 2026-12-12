@@ -197,7 +197,10 @@ export class LinkRecovery {
   continuation() {
     const {client, place} = this;
     const continuation = {autoPlay: !!place?.playing, fullscreenState: client.getFullscreenState()};
-    if (!place || place.time < 1 || client.isLive() || !client.source) return continuation;
-    return {...continuation, resume: {url: client.source.url, time: place.time, duration: place.duration}};
+    // Nothing shown yet: the time it was to start at.
+    const time = place?.time ?? client.startTime;
+    if (time < 1 || client.isLive() || !client.source) return continuation;
+    // No length known: the next player goes by the address alone (ReloadedVideo.mjs).
+    return {...continuation, resume: {url: client.source.url, time, duration: (place?.duration ?? client.duration) || NaN}};
   }
 }
