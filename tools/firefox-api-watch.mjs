@@ -1121,7 +1121,7 @@ const Invisible = new RegExp('[' + [
 
 /**
  * Outside text made safe for an issue: no HTML, mention, reference to this repository, chosen link or image,
- * autolink or hidden marker. `code` spans stay code when they hold no backtick or line break.
+ * autolink or hidden marker. Short spans with isolated single backticks stay code.
  * @param {string} text
  * @param {number} [limit]
  * @return {string}
@@ -1130,7 +1130,8 @@ export function md(text, limit = 600) {
   const flat = String(text).replace(Invisible, '')
       .replace(/\s+/g, ' ').trim();
   const clipped = flat.length > limit ? flat.slice(0, limit - 1).replace(/\s+\S*$/, '') + '…' : flat;
-  return clipped.split(/(`[^`]{1,120}`)/).map((part, i) => {
+  // A single backtick in a longer run cannot open or close a single-backtick span.
+  return clipped.split(/((?<!`)`[^`]{1,120}`(?!`))/).map((part, i) => {
     if (i % 2 === 1) {
       // Until none is left: one pass leaves pieces that join ("<!<!---- x --->->" is "<!-- x -->").
       let code = part.slice(1, -1);
@@ -1138,7 +1139,8 @@ export function md(text, limit = 600) {
         before = code;
         code = code.replace(/<!--|--!?>/g, '');
       }
-      return '`' + code + '`';
+      // Keep a space if stripping removed everything, so the delimiters stay separate.
+      return '`' + (code || ' ') + '`';
     }
     // The zero-width spaces added below are entities holding "#8203": "#<digit>" is defused
     // first, before any of them exists.
@@ -1639,18 +1641,30 @@ export function parseArgs(argv) {
 }
 
 /**
+ * Where a path leads once its links are followed, also when its last parts do not exist yet.
+ * @param {string} file
+ * @return {string}
+ */
+function realPath(file) {
+  // A link to nothing exists for lstat, and realpath refuses it.
+  if (fs.lstatSync(file, {throwIfNoEntry: false})) return fs.realpathSync(file);
+  return path.join(realPath(path.dirname(file)), path.basename(file));
+}
+
+/**
  * A path from the command line or the environment, which must lie in a temporary folder (RUNNER_TEMP or the
- * system's), so none can make the watcher read or write elsewhere.
+ * system's), links followed, so none can make the watcher read or write elsewhere.
  * @param {string} dir
  * @param {NodeJS.ProcessEnv} [env]
  * @return {string} The path, resolved.
  */
 export function tempPath(dir, env = process.env) {
   const resolved = path.resolve(dir);
+  const real = realPath(resolved);
   for (const temp of [env.RUNNER_TEMP, os.tmpdir()]) {
     if (!temp) continue;
-    const base = path.resolve(temp) + path.sep;
-    if (resolved.startsWith(base)) return resolved;
+    const base = realPath(path.resolve(temp)) + path.sep;
+    if (real.startsWith(base)) return resolved;
   }
   throw new Error(`${dir.slice(0, 200)} is not in a temporary folder (RUNNER_TEMP or ${os.tmpdir()})`);
 }
@@ -1685,7 +1699,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const env = process.env;
   const memoDir = args.memoDir ? tempPath(args.memoDir, env) : '';
-  const memoFile = memoDir ? path.join(memoDir, 'reviewed') : '';
+  const memoFile = memoDir ? tempPath(path.join(memoDir, 'reviewed'), env) : '';
   const memo = memoFile && fs.existsSync(memoFile) ? fs.readFileSync(memoFile, 'utf8').trim() : '';
   const fixtures = env.FFW_FIXTURES ? tempPath(env.FFW_FIXTURES, env) : '';
   const github = args.noGithub ? null : ghClient(String(env.GH_REPO ?? ''));

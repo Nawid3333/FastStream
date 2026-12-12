@@ -1,9 +1,11 @@
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
+import https from 'node:https';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+import {selfSignedCert} from '../e2e/bench/selfSignedCert.mjs';
 
 // generate-locales.mjs (pnpm run gen-locale), which translates combined-locales.json through
 // the OpenAI API. It only checked a --lang code's shape after every batch had been paid for,
@@ -33,11 +35,29 @@ function run(args, env = {}, deadlineMs = 25000) {
     child.stdout.on('data', (d) => out += d);
     child.stderr.on('data', (d) => out += d);
     const deadline = setTimeout(() => child.kill(), deadlineMs);
-    child.on('exit', (status) => {
+    child.on('close', (status) => {
       clearTimeout(deadline);
       resolve({status, out});
     });
   });
+}
+
+async function withProvider(handler, test) {
+  const tls = selfSignedCert({ips: ['127.0.0.1']});
+  const ca = path.join(tmp, 'provider.pem');
+  fs.writeFileSync(ca, tls.cert);
+  const server = https.createServer(tls, handler);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    await test({
+      OPENAI_API_KEY: 'test-key-not-real',
+      OPENAI_BASE_URL: `https://127.0.0.1:${server.address().port}`,
+      NODE_EXTRA_CA_CERTS: ca,
+    });
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
 }
 
 describe('generate-locales.mjs', () => {
@@ -93,5 +113,41 @@ describe('generate-locales.mjs', () => {
       sockets.forEach((s) => s.destroy());
       await new Promise((resolve) => server.close(resolve));
     }
+  }, 30000);
+
+  it('writes the translation the provider answers with', async () => {
+    const answer = JSON.stringify({choices: [{message: {content: JSON.stringify({hello: 'Olá'})}}]});
+    await withProvider((_req, res) => res.end(answer), async (env) => {
+      const {status, out} = await run(['--lang', 'pt_BR', '--input', input, '--output', input], env);
+      expect(status, out).toBe(0);
+      expect(JSON.parse(fs.readFileSync(input, 'utf8')).hello.pt_BR).toBe('Olá');
+    });
+  }, 30000);
+
+  it('stops reading an answer that does not end', async () => {
+    let closed = 0;
+    await withProvider((_req, res) => {
+      const send = () => {
+        while (res.write('x'.repeat(64 * 1024)));
+      };
+      res.on('drain', send).on('close', () => closed++);
+      send();
+    }, async (env) => {
+      const {status, out} = await run(['--lang', 'fr', '--input', input, '--output', input, '--timeout', '8'], env);
+      expect(status, out).toBe(1);
+      expect(out).toContain('is too long');
+      expect(closed).toBe(3); // the three attempts
+    });
+  }, 30000);
+
+  it('gives up on an answer that only trickles in', async () => {
+    await withProvider((_req, res) => {
+      const timer = setInterval(() => res.write(' '), 100);
+      res.on('close', () => clearInterval(timer));
+    }, async (env) => {
+      const {status, out} = await run(['--lang', 'fr', '--input', input, '--output', input, '--timeout', '1'], env);
+      expect(status, out).toBe(1);
+      expect(out).toContain('no answer');
+    });
   }, 30000);
 });

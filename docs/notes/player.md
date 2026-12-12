@@ -3071,8 +3071,9 @@ in the settings' Subtitles section signs in (`OpenSubtitlesSignIn.mjs` for the r
 ## Measuring two builds: tools/bench-ab.mjs
 
 The by-turns comparisons above were each made with a harness thrown away afterwards. This one
-stays: `node tools/bench-ab.mjs --a main` builds main in a worktree of its own (outside the
-checkout, node_modules linked; both need the same lockfile), builds this checkout, and runs
+stays: `node tools/bench-ab.mjs --a main` builds main in a worktree of its own (in
+`.git/faststream-bench`, not a shared temp folder, as a later run uses its build unchecked;
+node_modules linked; both need the same lockfile), builds this checkout, and runs
 `tests/e2e/wdio.bench.conf.mjs`: one server per build on its own port, the same fixtures, both in
 one e2e Firefox, ABBA order per round, one warm-up round thrown away. `--rate`/`--ttfb` put the
 media (not the player's own files) on one shared slow line. A probe added before the page's

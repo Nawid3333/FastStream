@@ -8,7 +8,7 @@
 
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {MIN_AGE_DAYS, newestOfMajor} from './check-toolchain.mjs';
+import {MIN_AGE_DAYS, newestInMajorRange} from './check-toolchain.mjs';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -67,11 +67,8 @@ export function newestWsl(release, now, minAgeDays = MIN_AGE_DAYS) {
  * @return {string|null}
  */
 export function newestPackage(doc, now, minAgeDays = MIN_AGE_DAYS) {
-  for (let major = parseInt(doc['dist-tags'].latest, 10); major >= 0; major--) {
-    const version = newestOfMajor(doc, major, now, minAgeDays);
-    if (version) return version;
-  }
-  return null;
+  const latestMajor = parseInt(doc['dist-tags'].latest, 10);
+  return newestInMajorRange(doc, 0, latestMajor, now, minAgeDays);
 }
 
 /** @param {string|URL} url */

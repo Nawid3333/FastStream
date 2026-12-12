@@ -5,6 +5,9 @@ import fs from 'fs';
 
 const fileDir = './output';
 const port = Number(process.env.PORT) || 3000;
+// The origin of a web page that may read the recordings (the web build's, say). FastStream
+// in Firefox needs no entry here: its host permission reads them without CORS.
+const replayOrigin = process.env.REPLAY_ORIGIN;
 
 const app = express();
 
@@ -34,12 +37,17 @@ for (let i = 0; i < numberOfEntries; i++) {
 // (CodeQL's js/missing-rate-limiting).
 app.use(rateLimit({windowMs: 1000, limit: 1000, standardHeaders: 'draft-8', legacyHeaders: false}));
 
+// A site that points its own name at 127.0.0.1 would be same-origin and need no CORS.
+app.use((req, res, next) => {
+  if (req.hostname === '127.0.0.1' || req.hostname === 'localhost') return next();
+  res.sendStatus(403);
+});
+
 // GET (and HEAD, which express answers for a GET route)
 app.use((req, res, next) => {
   const dataLocation = req.method === 'GET' || req.method === 'HEAD' ? files.get(req.path) : undefined;
   if (!dataLocation) return next();
-  // access control
-  res.header('Access-Control-Allow-Origin', '*');
+  if (replayOrigin) res.header('Access-Control-Allow-Origin', replayOrigin);
   res.sendFile(dataLocation, {
     root: fileDir,
   });

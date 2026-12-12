@@ -113,7 +113,7 @@ describe('addedLines and checkAdded', () => {
   });
 });
 
-describe('the commit guard in a clone', () => {
+describe('the privacy guard in a clone', () => {
   const script = path.resolve('tools/privacy-check.mjs');
   /** @type {string[]} */
   const dirs = [];
@@ -134,14 +134,16 @@ describe('the commit guard in a clone', () => {
     fs.writeFileSync(path.join(dir, '.git', 'info', 'private-words'), 'Secret Show\n');
     return {dir, git};
   };
-  const staged = (dir) => {
+  const runGuard = (dir, args, options = {}) => {
     try {
-      execFileSync(process.execPath, ['tools/privacy-check.mjs', 'staged'], {cwd: dir, encoding: 'utf8', stdio: 'pipe'});
+      execFileSync(process.execPath, ['tools/privacy-check.mjs', ...args],
+          {cwd: dir, encoding: 'utf8', stdio: 'pipe', ...options});
       return {code: 0, err: ''};
     } catch (error) {
       return {code: error.status, err: String(error.stderr)};
     }
   };
+  const staged = (dir) => runGuard(dir, ['staged']);
 
   it('lets a clean commit through and refuses one with a private word, quoting it locally', () => {
     const {dir, git} = clone();
@@ -165,6 +167,34 @@ describe('the commit guard in a clone', () => {
     expect(result.err).toContain('the author is not a public identity');
   });
 
+  // git prints such a name as "T\303\244st.bin", and CI's scan skipped a binary file with its name.
+  it('reads the name of a binary file, umlauts included: staged, pushed and in CI', () => {
+    const {dir, git} = clone();
+    const word = 'Täst Fixture';
+    fs.writeFileSync(path.join(dir, '.git', 'info', 'private-words'), `${word}\n`);
+    fs.writeFileSync(path.join(dir, `${word}.bin`), Buffer.from([0]));
+    git('add', '--', `${word}.bin`);
+    expect(staged(dir)).toEqual({code: 1, err: expect.stringContaining(`the file name ${word}.bin: a private word`)});
+
+    git('commit', '-q', '--no-verify', '-m', 'add fixture');
+    const head = git('rev-parse', 'HEAD').trim();
+    const pushed = runGuard(dir, ['push', 'origin'], {input: `refs/heads/x ${head} refs/heads/x ${'0'.repeat(40)}\n`});
+    expect(pushed).toEqual({code: 1, err: expect.stringContaining(`the file name ${word}.bin: a private word`)});
+
+    // No commit between base and head: only the tracked files are read.
+    const ci = runGuard(dir, ['ci', head, head], {env: {...process.env, PRIVATE_WORDS: word}});
+    expect(ci).toEqual({code: 1, err: expect.stringContaining('a tracked file\'s name: a private word')});
+    expect(ci.err).not.toContain(word);
+  }, 30000);
+
+  it('refuses a force-added ignored file with an umlaut in its name', () => {
+    const {dir, git} = clone();
+    fs.writeFileSync(path.join(dir, '.gitignore'), '/ä.bin\n');
+    fs.writeFileSync(path.join(dir, 'ä.bin'), Buffer.from([0]));
+    git('add', '-f', '--', 'ä.bin');
+    expect(staged(dir)).toEqual({code: 1, err: expect.stringContaining('ä.bin: .gitignore keeps it out of git')});
+  });
+
   // An annotated tag's message is in no commit, and was pushed
   // unchecked.
   it('refuses to push an annotated tag whose message holds a private word', () => {
@@ -174,13 +204,7 @@ describe('the commit guard in a clone', () => {
     git('commit', '-q', '--no-verify', '-m', 'clean');
     const push = (tag) => {
       const sha = git('rev-parse', `refs/tags/${tag}`).trim();
-      try {
-        execFileSync(process.execPath, ['tools/privacy-check.mjs', 'push', 'origin'],
-            {cwd: dir, encoding: 'utf8', stdio: 'pipe', input: `refs/tags/${tag} ${sha} refs/tags/${tag} ${'0'.repeat(40)}\n`});
-        return {code: 0, err: ''};
-      } catch (error) {
-        return {code: error.status, err: String(error.stderr)};
-      }
+      return runGuard(dir, ['push', 'origin'], {input: `refs/tags/${tag} ${sha} refs/tags/${tag} ${'0'.repeat(40)}\n`});
     };
     git('tag', '-a', 'v1', '-m', 'a clean note');
     expect(push('v1')).toEqual({code: 0, err: ''});
@@ -188,5 +212,12 @@ describe('the commit guard in a clone', () => {
     const result = push('v2');
     expect(result.code).toBe(1);
     expect(result.err).toContain('a pushed tag: its message holds a private word');
-  });
+
+    // git sends a tag that another tag points to as well.
+    git('-c', `user.email=${MAIL}`, 'tag', '-a', 'inner', '-m', 'Secret Show');
+    git('-c', 'advice.nestedTag=false', 'tag', '-a', 'outer', 'inner', '-m', 'a clean note');
+    const nested = push('outer');
+    expect(nested.err).toContain('a pushed tag: its message holds a private word');
+    expect(nested.err).toContain('a pushed tag: the tagger is not a public identity');
+  }, 30000);
 });

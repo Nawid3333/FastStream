@@ -10,6 +10,8 @@
 #   "Look at the newest tag and the latest release": a latest release that cannot be read
 #   stops the run, rather than going on with no tag. The queue: every release from v1.3.80.0
 #   on without updates.json, newest first, at most 10; not one AMO rejected, nor one off main.
+#   "Check the update path Firefox follows": the check's own lines are printed with workflow
+#   commands off.
 #   "Close the issues that are resolved": an "AMO signing incomplete" issue closes once its
 #   own release has its files, whatever the latest release has.
 #   "Report this workflow's own failure": one issue, then comments on it; "Close the failure
@@ -32,6 +34,7 @@ trap 'rm -rf "$here"' EXIT
 step_script amo-signing-failsafe.yml 'Define already_reported' > "$here/define.sh" || exit 1
 step_script amo-signing-failsafe.yml 'Start release.yml again for a tag it did not publish' > "$here/restart.sh" || exit 1
 step_script amo-signing-failsafe.yml 'Look at the newest tag and the latest release' > "$here/look.sh" || exit 1
+step_script amo-signing-failsafe.yml 'Check the update path Firefox follows' > "$here/path.sh" || exit 1
 step_script amo-signing-failsafe.yml "Report this workflow's own failure" > "$here/report.sh" || exit 1
 step_script amo-signing-failsafe.yml 'Fail unless the latest release reaches Firefox' > "$here/reaches.sh" || exit 1
 step_script amo-signing-failsafe.yml 'Fetch the signed xpi from AMO, or sign it' > "$here/sign.sh" || exit 1
@@ -106,6 +109,10 @@ printf '#!/usr/bin/env bash\n' > "$here/bin/sleep"
 cat > "$here/bin/node" <<'STUB'
 #!/usr/bin/env bash
 printf 'node %s\n' "$*" >> "$LOG"
+if [ "$1" = tools/check-update-path.mjs ]; then
+  echo 'what the check says'
+  exit 2
+fi
 if [ "$1" = tools/sign-amo.mjs ]; then
   code=$(cat "$FIX/upload")
   if [ "$code" = 0 ]; then mkdir -p web-ext-artifacts && : > web-ext-artifacts/faststream-1.3.82.272.xpi; fi
@@ -145,6 +152,19 @@ issue() { # <number> <state> [closed by]
     jq -n --arg who "$3" '[{event: "labeled", actor: {login: "someone"}}, {event: "closed", actor: {login: $who}}]' > "$FIX/events-$1.json"
   fi
 }
+
+echo 'what the update path check says is no workflow command'
+fresh
+check 'the step runs' env PATH="$here/bin:$PATH" TAG=v1.3.82.57 GITHUB_OUTPUT="$FIX/outputs" \
+  bash -c 'bash "$0" > "$1"' "$here/path.sh" "$FIX/out"
+token=$(sed -n '1s/^::stop-commands:://p' "$FIX/out")
+check 'with a token nobody can guess' grep -Eqx '[0-9a-f]{32}' <<< "$token"
+check 'commands are off around it, and on again for the notice' test "$(sed "s/$token/T/" "$FIX/out")" = \
+  '::stop-commands::T
+what the check says
+::T::
+::notice::The network stopped the update path check; the next run makes it again.'
+check 'the update path counts as unchecked' contains "$FIX/outputs" 'state=unchecked'
 
 echo 'no issue with the title'
 fresh; echo '[]' > "$FIX/issues.json"

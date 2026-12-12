@@ -1,5 +1,7 @@
+import {spawnSync} from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import zlib from 'node:zlib';
 import {describe, expect, it} from 'vitest';
 import {checkUpdatesJson, checkXpi, download, geckoIdFromBuild, readZip, Unreachable} from '../../tools/check-update-path.mjs';
@@ -77,6 +79,55 @@ const entry = (xpi, overrides = {}) => ({
 
 const release = {id: ID, version: '1.3.82.38', repo: REPO, tag: 'v1.3.82.38'};
 
+describe('the command', () => {
+  // Answers the script's fetches from the environment: {url: body in base64}, 404 for any other.
+  const stub = 'data:text/javascript,' + encodeURIComponent(`
+    const answers = JSON.parse(process.env.STUB_ANSWERS);
+    globalThis.fetch = async (url) => Object.hasOwn(answers, url) ?
+      new Response(Buffer.from(answers[url], 'base64')) : new Response(null, {status: 404});`);
+  const script = fileURLToPath(new URL('../../tools/check-update-path.mjs', import.meta.url));
+  /**
+   * @param {string} updatesJson
+   * @param {Buffer} [xpi] - Served at the link entry() names.
+   * @return {{status: number|null, stdout: string}}
+   */
+  const run = (updatesJson, xpi) => spawnSync(process.execPath, ['--import', stub, script, REPO, release.tag], {
+    encoding: 'utf8',
+    env: {...process.env, STUB_ANSWERS: JSON.stringify({
+      [`https://github.com/${REPO}/releases/latest/download/updates.json`]: Buffer.from(updatesJson).toString('base64'),
+      ...(xpi ? {[entry(xpi).update_link]: xpi.toString('base64')} : {}),
+    })},
+  });
+  const updatesFor = (xpi) => JSON.stringify({addons: {[ID]: {updates: [entry(xpi)]}}});
+
+  it('says the path holds once updates.json and the xpi were checked', () => {
+    const xpi = signed();
+    const {status, stdout} = run(updatesFor(xpi), xpi);
+    expect(stdout).toContain(`The update path of ${release.tag} holds`);
+    expect(status).toBe(0);
+  });
+
+  it('reports an xpi that is missing, or wrong', () => {
+    expect(run(updatesFor(signed()))).toMatchObject({status: 1, stdout: expect.stringContaining('HTTP 404')});
+    const older = signed(manifest({version: '1.3.82.37'}));
+    expect(run(updatesFor(older), older)).toMatchObject({status: 1, stdout: expect.stringContaining('the xpi is version')});
+  });
+
+  it.each(['null', 'false', '0', '""'])('reports an updates.json that is only %s', (json) => {
+    expect(run(json)).toMatchObject({status: 1, stdout: expect.stringContaining('updates.json has no updates for')});
+  });
+
+  it('keeps what updates.json says on one line of the log', () => {
+    const version = '1\r\n::error::forged\u2028end';
+    const {stdout} = run(JSON.stringify({addons: {[ID]: {updates: [{version}]}}}));
+    expect(stdout.split(/[\r\n\u2028]+/)).toEqual([
+      `The update path of ${release.tag} is broken:`,
+      `  - updates.json offers 1 ::error::forged end, not ${release.version}`,
+      '',
+    ]);
+  });
+});
+
 describe('readZip', () => {
   it('lists the files and reads them back, deflated or stored', () => {
     for (const deflate of [true, false]) {
@@ -105,6 +156,17 @@ describe('checkUpdatesJson', () => {
         .toEqual(['updates.json offers 1.3.82.37, not 1.3.82.38']);
     expect(checkUpdatesJson({addons: {'other@id': {updates: [entry(xpi)]}}}, release).problems[0])
         .toMatch(/no updates for thanatus@Nawid \(it lists: other@id\)/);
+  });
+
+  it.each([
+    '../v1.3.82.37/abc.xpi',
+    '%2e%2e/v1.3.82.37/abc.xpi',
+    'abc.xpi?x=1',
+    '',
+  ])('reports a link that only starts like one of the release: %j', (rest) => {
+    const link = `https://github.com/${REPO}/releases/download/v1.3.82.38/${rest}`;
+    const {problems} = checkUpdatesJson({addons: {[ID]: {updates: [entry(signed(), {update_link: link})]}}}, release);
+    expect(problems).toEqual([`update_link ${link} is not a file of v1.3.82.38`]);
   });
 
   it('reports a link to another release and a hash that is not one', () => {

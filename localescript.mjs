@@ -61,6 +61,8 @@ function getLocalesFromCombinedFile() {
       }
 
       if (!locales.has(locale)) {
+        // --split makes a folder of this name.
+        if (!/^[\w-]+$/.test(locale)) throw new Error(`Not a locale name: ${JSON.stringify(locale)}`);
         locales.set(locale, new Map());
       }
 

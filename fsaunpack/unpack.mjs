@@ -22,24 +22,37 @@ console.log(`Unpacking ${inputFile} to ${outputDir}...`);
 // read input file
 const inputBuffer = fs.readFileSync(inputFile);
 
+let index = 0;
+
+/**
+ * Reads the length-prefixed JSON at the index and moves past it.
+ * @param {string} label - Names it in an error.
+ * @return {any}
+ */
+function readHeader(label) {
+  const start = index + 4;
+  const end = start <= inputBuffer.length ? start + inputBuffer.readUInt32BE(index) : Infinity;
+  if (end > inputBuffer.length) throw new Error(`${label}: header exceeds the archive`);
+  index = end;
+  return JSON.parse(inputBuffer.subarray(start, end).toString());
+}
+
 // read header
-const headerSize = inputBuffer.readUInt32BE(0);
-const header = JSON.parse(inputBuffer.subarray(4, headerSize + 4).toString());
+const header = readHeader('Archive');
 
 // write header to file
 fs.writeFileSync(`${outputDir}/header.json`, JSON.stringify(header, null, 2));
 
-console.log(`Header: ${headerSize} bytes, ${header.number_of_entries} entries`);
-
-let index = headerSize + 4;
+console.log(`Header: ${index - 4} bytes, ${header.number_of_entries} entries`);
 
 // read entries
 for (let i = 0; i < header.number_of_entries; i++) {
-  const entryHeaderSize = inputBuffer.readUInt32BE(index);
-  index += 4;
-  const entryHeader = JSON.parse(inputBuffer.subarray(index, index + entryHeaderSize).toString());
-  index += entryHeaderSize;
+  const entryHeader = readHeader(`Entry ${i}`);
   const dataSize = entryHeader.dataSize;
+  // A negative size would lead back to an entry already read.
+  if (!Number.isSafeInteger(dataSize) || dataSize < 0 || dataSize > inputBuffer.length - index) {
+    throw new Error(`Entry ${i}: invalid data size ${dataSize}`);
+  }
   const data = inputBuffer.subarray(index, index + dataSize);
   index += dataSize;
 

@@ -320,10 +320,10 @@ jobs:
               printf '\n- CI run: %s\n- main, the latest push: %s. If main fails as well, this pull request is probably not the cause.\n' "$RUN_URL" "$main_ci"
               cut -f1 "$RUNNER_TEMP/failed.tsv" | while read -r job; do
                 # --log-failed prints "job<TAB>step<TAB>timestamp line"; the end of each job's is kept.
-                # Colour codes out, long lines cut; a fence of four backticks, which a log is
-                # unlikely to hold.
+                # Colour codes out, long lines cut, no comment that could pass for a marker of this
+                # workflow's (migration-pr); a fence of four backticks, which a log is unlikely to hold.
                 lines=$(awk -F '\t' -v job="$job" '$1 == job { sub(/^[^\t]*\t[^\t]*\t[^ ]* ?/, ""); print }' \
-                  "$RUNNER_TEMP/failed.log" | sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | cut -c1-300 | tail -n 40)
+                  "$RUNNER_TEMP/failed.log" | sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g; s/<!--/<! --/g' | cut -c1-300 | tail -n 40)
                 if [ -n "$lines" ]; then
                   printf '\n<details><summary>The last lines of <b>%s</b></summary>\n\n````\n%s\n````\n</details>\n' "$job" "$lines"
                 fi

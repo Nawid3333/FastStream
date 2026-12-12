@@ -286,6 +286,24 @@ describe('reading the sources', () => {
     }
   });
 
+  it('follows links before it takes a path for a temporary one', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ffw-'));
+    const runner = path.join(dir, 'runner');
+    const link = (target, name) => fs.symlinkSync(target, path.join(runner, name), 'junction');
+    try {
+      fs.mkdirSync(path.join(runner, 'memo'), {recursive: true});
+      link(path.join(runner, 'memo'), 'inside');
+      link(path.parse(root).root, 'outside');
+      link(path.join(dir, 'gone'), 'dangling');
+      const env = {RUNNER_TEMP: runner};
+      expect(tempPath(path.join(runner, 'inside', 'reviewed'), env)).toBe(path.join(runner, 'inside', 'reviewed'));
+      expect(() => tempPath(path.join(runner, 'outside', 'reviewed'), env)).toThrow(/not in a temporary folder/);
+      expect(() => tempPath(path.join(runner, 'dangling', 'reviewed'), env)).toThrow(/ENOENT/);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+
   it('answers the workflow test from fixture files, and 404 for anything else', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ffw-'));
     try {
@@ -825,6 +843,16 @@ describe('outside text in an issue', () => {
       expect(aliases.size + releases.size).toBe(0);
       expect(md(text)).not.toContain('<!--');
     }
+  });
+
+  it('keeps both delimiters valid when a code span is emptied', () => {
+    expect(md('`<!---->` `<video>`')).toBe('` ` `<video>`');
+    expect(md('`<video>` `<!---->`')).toBe('`<video>` ` `');
+  });
+
+  it('escapes adjacent spans whose backticks form a longer run', () => {
+    expect(md('`<!---->``<video>`')).toBe('\\`&lt;\\!----&gt;\\`\\`&lt;video&gt;\\`');
+    expect(md('`<video>``<!---->`')).toBe('\\`&lt;video&gt;\\`\\`&lt;\\!----&gt;\\`');
   });
 
   it('breaks up a commit\'s short hash, letters only too, and leaves bug numbers whole', () => {
