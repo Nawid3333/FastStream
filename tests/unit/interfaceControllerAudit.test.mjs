@@ -97,7 +97,7 @@ describe('InterfaceController.reset', () => {
     });
     self.reset();
     const cleared = self.setStatusMessage.mock.calls.filter((call) => call[1] === null).map((call) => call[0]);
-    expect(cleared).toEqual(expect.arrayContaining(['resumed', 'wait', 'subtitles-hint']));
+    expect(cleared).toEqual(expect.arrayContaining(['resumed', 'wait']));
     // And the reused buffer's notice of the last video.
     expect(self.bufferKept.hide).toHaveBeenCalled();
   });

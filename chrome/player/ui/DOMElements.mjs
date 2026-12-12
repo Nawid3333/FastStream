@@ -50,6 +50,7 @@ export const DOMElements = {
 
   progressLoadedContainer: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .progress_loaded_container')),
 
+  subtitlesBanner: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .subtitles_banner')),
   subtitlesMenu: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .subtitles_menu')),
   subtitlesView: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .subtitles_view')),
   subtitlesOptions: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .subtitles_options')),

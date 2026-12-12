@@ -243,7 +243,7 @@ export class SubtitlesManager extends EventEmitter {
     WebUtils.setExpanded(DOMElements.subtitles, false);
     // Opened again, it showed the settings it was closed on, not the list of tracks.
     this.settingsManager.closeUI();
-    WebUtils.setLabels(DOMElements.subtitles, Localize.getMessage('player_subtitlesmenu_open_label'));
+    this.updateButton();
     return true;
   }
 
@@ -253,12 +253,20 @@ export class SubtitlesManager extends EventEmitter {
     });
     DOMElements.subtitlesMenu.style.display = '';
     WebUtils.setExpanded(DOMElements.subtitles, true);
-
-    WebUtils.setLabels(DOMElements.subtitles, Localize.getMessage('player_subtitlesmenu_close_label'));
+    this.updateButton();
   }
 
   isOpen() {
     return DOMElements.subtitlesMenu.style.display !== 'none';
+  }
+
+  /** Shows how many tracks are listed on the menu's button, none as no number, and in its label. */
+  updateButton() {
+    const count = this.tracks.length;
+    DOMElements.subtitlesBanner.textContent = String(count);
+    DOMElements.subtitlesBanner.style.display = count > 0 ? '' : 'none';
+    const label = Localize.getMessage(this.isOpen() ? 'player_subtitlesmenu_close_label' : 'player_subtitlesmenu_open_label');
+    WebUtils.setLabels(DOMElements.subtitles, count > 0 ? `${label} (${count})` : label);
   }
 
   /**
@@ -625,6 +633,7 @@ export class SubtitlesManager extends EventEmitter {
       cachedElements[i].update();
     }
 
+    this.updateButton();
     this.renderSubtitles();
   }
 

@@ -2700,15 +2700,19 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   Session, next and previous did nothing and the overlay showed only "FastStream".
 - **A GIF from a video that taints the canvas** (another site's, played by the element) cannot
   be read back; recording stops and says so, or the loop played on at 4x.
-- **Two things the player did without a word** (2026-11-21, `ui/PlaybackNotices.mjs`; the owner chose both).
-  A video that starts where it was left ("Play videos from last watched position", on by default) says so for 5 s
-  with the key that goes to the start (`player_resumed_key`): the silent jump read as a bug, and Undo seek cannot
-  take it back. The page's subtitle tracks, loaded with none turned on (auto-enable is off by default), are named for
-  8 s with the subtitles key (`player_subtitles_available_key`). `PlaybackNotices.test.mjs`, `playerStayed.test.mjs`.
-  Each notice has a status level of its own (`StatusTypes.WAIT`, `SUBTITLES_HINT`, `RESUMED`, over the download line
-  and under the rest): on the shared `info` level one ended another's time. `InterfaceController.reset` takes the
-  resume and wait notices down with their video, and only tracks the player did not have yet count for the
-  subtitles notice (the frame's list comes again with each new stream).
+- **A resumed video says so** (2026-11-21, `ui/PlaybackNotices.mjs`; the owner's choice). A video that starts where
+  it was left ("Play videos from last watched position", on by default) says so for 5 s with the key that goes to the
+  start (`player_resumed_key`): the silent jump read as a bug, and Undo seek cannot take it back.
+  `PlaybackNotices.test.mjs`. Each notice has a status level of its own (`StatusTypes.WAIT`, `RESUMED`, over the
+  download line and under the rest): on the shared `info` level one ended another's time. `InterfaceController.reset`
+  takes both down with their video.
+- **The subtitles button shows how many tracks its menu lists** (2026-12-12, `SubtitlesManager.updateButton`; the
+  owner's choice). It replaced a text over the bar ("Subtitles available (2): press C to turn them on...", 8 s), which
+  distracted. Every change of the list goes through `updateTrackList`, so the number counts the page's tracks and the
+  user's own alike (a file, a drop, a link, OpenSubtitles, an archive), on or off, one found while the video plays
+  too, and goes with the last one. The button's tooltip and name carry it as well ("Open subtitles menu (2)"), for a
+  screen reader. A stream's own subtitle renditions are not read (below), so they are not counted.
+  `subtitlesButtonCount.test.mjs`, `subtitle-load.e2e.mjs`.
 - **TTML and DFXP subtitles** (`utils/TtmlSubtitles.mjs`, called by `SubtitleTrack.loadText`):
   one reader for both. A document whose root is `tt` (found by content, whatever the file is
   called: any namespace or prefix, so TTML1/2, IMSC text, EBU-TT, the 2006 DFXP namespaces and

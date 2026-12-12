@@ -24,6 +24,7 @@ globalThis.__playerA11yDom = {
   videoSource: el(),
   videoSourceList: el(),
   subtitles: el(),
+  subtitlesBanner: el(),
   subtitlesMenu: el(),
   subtitlesView: el(),
   subtitlesOptionsTestButton: el(),
@@ -156,7 +157,7 @@ describe('the menu buttons, from the keyboard', () => {
   audio.enabled = true;
   audio.setupUI();
   const subtitles = Object.assign(Object.create(SubtitlesManager.prototype),
-      {settingsManager: {closeUI() {}}, openSubtitlesSearch: {toggleUI: vi.fn()}, emit() {}});
+      {tracks: [], settingsManager: {closeUI() {}}, openSubtitlesSearch: {toggleUI: vi.fn()}, emit() {}});
   subtitles.setupUI();
   const buttons = [
     ['quality', quality, dom.videoSource],

@@ -5,7 +5,6 @@ import {PlayerModes} from './enums/PlayerModes.mjs';
 import {FastStreamClient} from './FastStreamClient.mjs';
 import {Localize} from './modules/Localize.mjs';
 import {SubtitleTrack} from './SubtitleTrack.mjs';
-import {subtitlesMessage} from './ui/PlaybackNotices.mjs';
 import {isAddressFromRedirect} from './utils/AddressKey.mjs';
 import {EnvUtils} from './utils/EnvUtils.mjs';
 import {STILLS_LENGTH, StreamLength} from './utils/StreamLength.mjs';
@@ -228,16 +227,13 @@ async function recieveSources(request, sendResponse) {
     const sorted = await sortSubtitles(/** @type {SubtitleData[]} */ (subs));
     subs = generation === /** @type {FastStreamWindow} */ (window).fastStream.subtitlesGeneration ? sorted : /** @type {SubtitleData[]} */ ([]);
 
-    let loaded = 0;
     try {
       subs.forEach((sub, i) => {
         const track = new SubtitleTrack(sub.label, sub.language);
         try {
           track.loadText(sub.data);
           if (track.cues.length > 0) {
-            const added = /** @type {FastStreamWindow} */ (window).fastStream.loadSubtitleTrack(track, request.autoSetSource);
-            // A track the player has already (the frame's list sent again with another stream) is not new.
-            if (added === track) loaded++;
+            /** @type {FastStreamWindow} */ (window).fastStream.loadSubtitleTrack(track, request.autoSetSource);
           }
         } catch (e) {
           console.error(e);
@@ -245,12 +241,6 @@ async function recieveSources(request, sendResponse) {
       });
     } catch (e) {
       console.error(e);
-    }
-    // Loaded and none on: say they are there (the auto-enable setting is off by default).
-    const client = /** @type {FastStreamWindow} */ (window).fastStream;
-    if (loaded > 0 && client.interfaceController.subtitlesManager.activeTracks.length === 0) {
-      client.interfaceController.setStatusMessage('subtitles-hint', subtitlesMessage(loaded,
-          client.keybindManager?.keybindMap), 'info', 8000);
     }
   }
 
