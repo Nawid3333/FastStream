@@ -163,11 +163,22 @@ export class FrameHolder {
 
   /**
    * @param {number} time
-   * @return {boolean} Whether a stream was asked for in it, or in a frame inside it, after that.
+   * @return {{sources: Array<TrackedSource>, subtitles: Array<TrackedSubtitle>}} What was asked for in it after that.
    */
-  foundStreamAfter(time) {
-    return this.getSources().some((source) => source.time > time) ||
-      [...this.children].some((child) => child.foundStreamAfter(time));
+  foundAfter(time) {
+    return {
+      sources: this.getSources().filter((source) => source.time > time),
+      subtitles: this.getSubtitles().filter((subtitle) => 'time' in subtitle && subtitle.time > time),
+    };
+  }
+
+  /**
+   * @param {number} time
+   * @return {boolean} Whether something was asked for in it, or in a frame inside it, after that.
+   */
+  usedAfter(time) {
+    const {sources, subtitles} = this.foundAfter(time);
+    return sources.length > 0 || subtitles.length > 0 || [...this.children].some((child) => child.usedAfter(time));
   }
 
   /**
@@ -176,13 +187,12 @@ export class FrameHolder {
    */
   resetSelfAndChildren(since = Infinity) {
     let count = this.isPlayer ? 1 : 0;
-    const sources = this.getSources().filter((source) => source.time > since);
-    const subtitles = this.getSubtitles().filter((subtitle) => 'time' in subtitle && subtitle.time > since);
+    const {sources, subtitles} = this.foundAfter(since);
     this.reset();
     this.trackedSources = sources;
     this.trackedSubtitles = subtitles;
     for (const child of [...this.children]) {
-      if (child.foundStreamAfter(since)) continue;
+      if (child.usedAfter(since)) continue;
       count += child.resetSelfAndChildren();
       this.removeChildFrame(child);
       if (child.isTracked()) this.tab.removeFrame(child.frameId);
@@ -529,7 +539,7 @@ export class TabHolder {
     if (frame.documentKey && typeof documentKey === 'string' && frame.documentKey !== documentKey) {
       return;
     }
-    if (!frame.documentKey && frame.foundStreamAfter(time)) {
+    if (!frame.documentKey && frame.usedAfter(time)) {
       return;
     }
     this.markDocumentGone(frame);

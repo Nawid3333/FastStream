@@ -361,6 +361,11 @@ describe('forgetRemovedFrame', () => {
     tab.forgetRemovedFrame(embed, 'earlier', 1000);
     expect(tab.getFrame(1)).toBe(embed);
     expect(embed.getSources().length).toBe(1);
+    // Only its subtitle file so far.
+    embed.getSources().pop();
+    embed.getSubtitles()[0].time = 2000;
+    tab.forgetRemovedFrame(embed, 'earlier', 1000);
+    expect(tab.getFrame(1)).toBe(embed);
     // The page that asked for the stream leaves.
     tab.forgetRemovedFrame(embed, 'embed', 3000);
     expect(tab.getFrame(1)).toBeUndefined();
