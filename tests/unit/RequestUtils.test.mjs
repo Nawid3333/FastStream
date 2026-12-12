@@ -144,15 +144,6 @@ describe('RequestUtils.request', () => {
     expect([...new Uint8Array(result.response)]).toEqual([1, 2, 3]);
   });
 
-  it('can cancel an unwanted HTTP body while keeping its status', async () => {
-    const cancel = vi.fn();
-    vi.stubGlobal('fetch', answering(new ReadableStream({cancel}), {status: 404}));
-    const result = await RequestUtils.request({url: 'https://example.com/sub.vtt', bodyStatuses: [200, 206]});
-    expect(result.status).toBe(404);
-    expect(result.response).toBeNull();
-    expect(cancel).toHaveBeenCalledOnce();
-  });
-
   it('gives a Blob, of the response\'s type, when progress is read too', async () => {
     vi.stubGlobal('fetch', answering(new Uint8Array([7, 8]), {status: 200, headers: {'Content-Type': 'image/png'}}));
     const result = await RequestUtils.request({url: 'https://example.com/i', responseType: 'blob', onProgress: () => {}});

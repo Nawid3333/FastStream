@@ -68,7 +68,7 @@ export class RequestResult {
 /**
  * @param {Response} response
  * @param {((progress: {loaded: number, total: number, lengthComputable: boolean}) => void)|undefined} onProgress
- * @param {number} maxBytes - Limit on decoded bytes, independent of Content-Length.
+ * @param {number} maxBytes - Of the decoded body.
  * @return {Promise<Response>} The whole body, readable as text, ArrayBuffer or Blob again.
  */
 async function readBody(response, onProgress, maxBytes) {
@@ -131,8 +131,7 @@ export class RequestUtils {
    * @param {string} [options.responseType] - '' or 'text', 'json', 'arraybuffer' or 'blob'.
    * @param {{start: number, end: number}} [options.range]
    * @param {(progress: {loaded: number, total: number, lengthComputable: boolean}) => void} [options.onProgress]
-   * @param {number} [options.maxResponseBytes] - Maximum decoded body size.
-   * @param {number[]} [options.bodyStatuses] - When set, only read bodies with these statuses.
+   * @param {number} [options.maxResponseBytes] - A body over it fails, as a network failure does.
    * @param {AbortSignal} [options.signal]
    * @param {boolean} [options.usePlusForSpaces]
    * @param {any} [options.data]
@@ -190,10 +189,6 @@ export class RequestUtils {
       result.statusText = response.statusText;
       result.responseURL = response.url;
       result.headers = response.headers;
-      if (options.bodyStatuses && !options.bodyStatuses.includes(response.status)) {
-        void response.body?.cancel().catch(() => {});
-        return result;
-      }
       const body = response.body && (options.onProgress || options.maxResponseBytes !== undefined) ?
         await readBody(response, options.onProgress, options.maxResponseBytes ?? Infinity) : response;
       if (responseType === 'arraybuffer') {

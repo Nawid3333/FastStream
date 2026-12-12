@@ -122,16 +122,27 @@ it('fails a save to the memory sink whose chunk the store lost, and downloads no
   expect(state.stores[0].close).toHaveBeenCalledTimes(1);
 });
 
-it('rejects a save that would exceed the fallback budget and discards its chunks', async () => {
+it.each([
+  ['refuses', 'a save that fills the memory and discards its chunks', Infinity],
+  ['takes', 'one whose chunks went to disk', 0],
+])('%s %s', async (verb, what, ram) => {
   state.opfs = false;
   const writer = streamSaver.createWriteStream('video.webm').getWriter();
-  // This store keeps completed writes in memory, as FSBlob does when it cannot offload.
-  const chunk = new Uint8Array(32 * 1024 * 1024);
+  const chunk = {byteLength: 1024 * 1024 * 1024};
+  const store = state.stores[0];
+  store.ramBytes = vi.fn(() => Math.min(ram, store.blobs.size * chunk.byteLength));
+  for (let i = 0; i < 4; i++) await writer.write(chunk);
+  // Not asked before the save could be over: that adds up every chunk.
+  expect(store.ramBytes).not.toHaveBeenCalled();
+  if (verb === 'takes') {
+    await writer.write(chunk);
+    await writer.write(chunk);
+    expect(store.blobs.size).toBe(6);
+    return;
+  }
   await writer.write(chunk);
-  await writer.write(chunk);
-  await expect(writer.write(new Uint8Array([1]))).rejects.toThrow('Save exceeds the memory limit');
-  await expect(writer.close()).rejects.toThrow();
-  expect(state.stores[0].blobs.size).toBe(0);
-  expect(state.stores[0].close).toHaveBeenCalledTimes(1);
+  await expect(writer.write(chunk)).rejects.toThrow('does not fit in memory');
+  expect(store.blobs.size).toBe(0);
+  expect(store.close).toHaveBeenCalledTimes(1);
   expect(Utils.downloadURL).not.toHaveBeenCalled();
 });

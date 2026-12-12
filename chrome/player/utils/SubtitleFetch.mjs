@@ -9,17 +9,19 @@ import {SubtitleUtils} from './SubtitleUtils.mjs';
  *   label: string, language?: string}} SentSubtitle
  */
 
-// Match the mpv subtitle file cap and the page caption scraper's overall deadline.
-const SubtitleMaxBytes = 2 * 1024 * 1024;
-const SubtitleTimeoutMs = 10000;
+// Far above real files: an ASS file with its typesetting takes tens of MB at most.
+const SubtitleMaxBytes = 64 * 1024 * 1024;
+const SubtitleTimeoutMs = 60000;
 
-/** @param {AbortSignal} [signal] */
+/**
+ * @param {AbortSignal} [signal] - Ends the request when the subtitles are cleared.
+ * @return {{responseType: string, maxResponseBytes: number, signal: AbortSignal}}
+ */
 export function subtitleRequestOptions(signal) {
   const deadline = AbortSignal.timeout(SubtitleTimeoutMs);
   return {
     responseType: 'arraybuffer',
     maxResponseBytes: SubtitleMaxBytes,
-    bodyStatuses: [200, 206],
     signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
   };
 }

@@ -151,15 +151,13 @@ function createOPFSSink(filename, blobManager) {
 }
 
 const MEMORY_SINK_PENDING = 8;
-// The fallback can read every stored chunk back into RAM at close(), so the
-// budget covers the entire save, even if every offload succeeds.
-const MEMORY_SINK_BUDGET = 64 * 1024 * 1024;
-const MEMORY_SINK_MIN_CHUNK_COST = 4096;
+// What a save may hold in RAM: a film fits, an answer without an end does not.
+const MEMORY_SINK_MAX_RAM = 4 * 1024 * 1024 * 1024;
 
 /**
  * Memory-fallback sink, for environments without OPFS (a Firefox private
  * window, and the web build where service workers may or may not exist).
- * Keeps small saves working even when no storage backend is available.
+ * Kept as close to the original upstream behavior as possible.
  * @param {string} filename
  * @param {FSBlob} blobManager
  * @return {SaveSink}
@@ -173,7 +171,7 @@ function createMemorySink(filename, blobManager) {
   // them; it now waits once MEMORY_SINK_PENDING are on their way.
   /** @type {Promise<unknown>[]} */
   const pending = [];
-  let budgetUsed = 0;
+  let written = 0;
   const discard = async () => {
     blobs.length = 0;
     pending.length = 0;
@@ -182,15 +180,13 @@ function createMemorySink(filename, blobManager) {
   };
   return {
     async write(chunk) {
-      if (!chunk.byteLength) return;
-      // Charge small chunks for their separate Blob, identifier and store entries.
-      const cost = Math.max(chunk.byteLength, MEMORY_SINK_MIN_CHUNK_COST);
-      if (budgetUsed + cost > MEMORY_SINK_BUDGET) {
-        // A rejected write errors the stream without calling the sink's abort().
+      written += chunk.byteLength;
+      // The store is asked only once it could be over: it adds up every chunk.
+      if (written > MEMORY_SINK_MAX_RAM && blobManager.ramBytes() > MEMORY_SINK_MAX_RAM) {
+        // The stream calls no abort() after a write that failed.
         await discard();
-        throw new Error('Save exceeds the memory limit without OPFS');
+        throw new Error('The save does not fit in memory');
       }
-      budgetUsed += cost;
       const identifier = blobManager.createBlob(chunk);
       blobs.push(identifier);
       pending.push(blobManager.whenStored(identifier));
