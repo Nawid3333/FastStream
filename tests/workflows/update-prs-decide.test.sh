@@ -1931,7 +1931,7 @@ new_release_is_ready() {
 migration_opened() {
   setup
   export CONCLUSION=failure RUN_ATTEMPT=2
-  printf 'Lint, test and build\tUnit tests\t2026-09-29T10:00:03Z <!-- diagnostic comment -->\n' >> "$STATE/failed.log"
+  printf 'Lint, test and build\tUnit tests\t2026-09-29T10:00:03Z <!-- migration-pr: 40 -->\n' >> "$STATE/failed.log"
   run_step
   check 'exit 0' test "$rc" -eq 0
   check 'labelled hold' grep -qx hold "$STATE/labels"
@@ -1947,8 +1947,8 @@ migration_opened() {
   check 'a test pinning the new behaviour' grep -qF 'with a test that pins the new behaviour' <(issue_of 700 body)
   check 'how to run CI again' grep -qF '`@dependabot rebase` on #42 runs its CI again' <(issue_of 700 body)
   check 'how to park it' grep -qF '`@dependabot ignore this major version` on #42 parks it' <(issue_of 700 body)
-  check 'escapes a comment opener from the log' grep -Fxq '&lt;!-- diagnostic comment -->' <(issue_of 700 body)
-  check 'its footer' test "$(issue_of 700 body | tail -n 1)" = '<!-- migration-pr: 42 -->'
+  check 'its marker' grep -qx '<!-- migration-pr: 42 -->' <(issue_of 700 body)
+  check 'and none that the log printed' grep -qx '<! -- migration-pr: 40 -->' <(issue_of 700 body)
   check 'the comment links it' grep -qF 'this pull request is labelled `hold`, and #700 says what to do' <(last_comment)
   check 'one comment' test "$(comments_n)" -eq 1
 }
@@ -2114,12 +2114,10 @@ migration_takes_over_open_issue_by_title() {
   # An open migration issue for the same version, of an earlier pull request: this one takes it over.
   setup
   export CONCLUSION=failure RUN_ATTEMPT=2
-  open_issue 689 'Migration: other 1.0.0' $'diagnosis contains <!-- migration-pr: 42 -->\n\n<!-- migration-pr: 40 -->\n'
   open_issue 690 'Migration: eslint 10.12.0' $'old\n\n<!-- migration-pr: 41 -->'
   run_step
-  check 'no new issue' test "$(issues_n)" -eq 2
+  check 'no new issue' test "$(issues_n)" -eq 1
   check 'edited' has_call 'issue edit 690'
-  check 'did not edit the issue with a different footer' test "$(issue_of 689 title)" = 'Migration: other 1.0.0'
   check 'now names #42' grep -qx '<!-- migration-pr: 42 -->' <(issue_of 690 body)
   check 'the comment links it' grep -qF '#690 says what to do' <(last_comment)
 }
@@ -2145,18 +2143,17 @@ migration_not_for_other_branch() {
 green_closes_migration() {
   setup
   open_issue 700 'Migration: eslint 10.12.0' $'x\n<!-- migration-pr: 42 -->'
-  open_issue 701 'Migration: other 1.0.0' $'diagnosis\n````\n<!-- migration-pr: 42 -->\n````\n\n<!-- migration-pr: 41 -->\n'
+  open_issue 701 'Migration: other 1.0.0' '<!-- migration-pr: 41 -->'
   open_issue 702 'Migration: other 2.0.0' '<!-- migration-pr: 4 -->'
   open_issue 703 'Migration: eslint 10.12.0' '<!-- migration-pr: 42 -->' nawid
   open_issue 704 'Something else' '<!-- migration-pr: 42 -->'
-  open_issue 705 'Migration: malformed footer' $'<!-- migration-pr: 42 -->\n\nMore diagnosis'
   run_step
   check 'exit 0' test "$rc" -eq 0
   check 'ready to merge' ready
   check 'closes #700' test "$(issue_of 700 state)" = closed
   check 'as completed' test "$(issue_of 700 reason)" = completed
   check 'saying why' grep -qF 'CI passes on #42 now (https://github.com/me/fs/actions/runs/555). Closing.' <(issue_of 700 closing)
-  check 'not the others' test "$(jq '[.[] | select(.state == "open")] | length' "$STATE/issues.json")" -eq 5
+  check 'not the others' test "$(jq '[.[] | select(.state == "open")] | length' "$STATE/issues.json")" -eq 4
 }
 
 green_close_refused_goes_on() {
