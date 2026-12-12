@@ -216,7 +216,8 @@ async function main() {
     } catch (e) {
       problems.push(`updates.json is not JSON: ${/** @type {Error} */ (e).message}`);
     }
-    if (json) {
+    // JSON.parse never returns undefined, so only a parse failure skips validation.
+    if (json !== undefined) {
       const checked = checkUpdatesJson(json, {id, version, repo, tag});
       problems.push(...checked.problems);
       if (checked.entry && checked.problems.length === 0) {
@@ -230,18 +231,18 @@ async function main() {
             hash: checked.entry.update_hash,
             minVersion: checked.entry.applications?.gecko?.strict_min_version,
           }));
+          if (problems.length === 0) {
+            console.log(`The update path of ${tag} holds: ${updateUrl} -> ${id} ${version}, hash and Mozilla signature OK.`);
+            return;
+          }
         }
       }
     }
   }
 
-  if (problems.length > 0) {
-    console.log(`The update path of ${tag} is broken:`);
-    problems.forEach((problem) => console.log(`  - ${problem}`));
-    process.exitCode = 1;
-  } else {
-    console.log(`The update path of ${tag} holds: ${updateUrl} -> ${id} ${version}, hash and Mozilla signature OK.`);
-  }
+  console.log(`The update path of ${tag} is broken:`);
+  problems.forEach((problem) => console.log(`  - ${problem}`));
+  process.exitCode = 1;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -1,5 +1,7 @@
+import {spawnSync} from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import zlib from 'node:zlib';
 import {describe, expect, it} from 'vitest';
 import {checkUpdatesJson, checkXpi, download, geckoIdFromBuild, readZip, Unreachable} from '../../tools/check-update-path.mjs';
@@ -76,6 +78,52 @@ const entry = (xpi, overrides = {}) => ({
 });
 
 const release = {id: ID, version: '1.3.82.38', repo: REPO, tag: 'v1.3.82.38'};
+
+describe('check-update-path CLI', () => {
+  const run = (body, artifact) => {
+    const responses = {
+      [`https://github.com/${REPO}/releases/latest/download/updates.json`]: Buffer.from(body).toString('base64'),
+    };
+    if (artifact) responses[entry(artifact).update_link] = artifact.toString('base64');
+    const preload = `const responses = ${JSON.stringify(responses)};
+      globalThis.fetch = async (url) => Object.hasOwn(responses, url) ?
+        new Response(Buffer.from(responses[url], 'base64')) : new Response(null, {status: 404});`;
+    const script = fileURLToPath(new URL('../../tools/check-update-path.mjs', import.meta.url));
+    return spawnSync(process.execPath, [
+      '--import',
+      `data:text/javascript,${encodeURIComponent(preload)}`,
+      script,
+      REPO,
+      release.tag,
+    ], {encoding: 'utf8', timeout: 5000});
+  };
+
+  it.each([null, false, 0, ''])('rejects JSON %j without an update entry', (value) => {
+    const result = run(JSON.stringify(value));
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('updates.json has no updates for');
+  });
+
+  it('reports a JSON syntax error separately from missing metadata', () => {
+    const result = run('{');
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('updates.json is not JSON');
+  });
+
+  it('requires the artifact to pass its checks before reporting success', () => {
+    const xpi = signed();
+    const body = JSON.stringify({addons: {[ID]: {updates: [entry(xpi)]}}});
+    const missing = run(body);
+    expect(missing.status).toBe(1);
+    expect(missing.stdout).toContain('HTTP 404');
+    const wrong = run(body, signed(manifest({version: '1.3.82.37'})));
+    expect(wrong.status).toBe(1);
+    expect(wrong.stdout).toContain('the xpi\'s hash is');
+    const valid = run(body, xpi);
+    expect(valid.status).toBe(0);
+    expect(valid.stdout).toContain(`The update path of ${release.tag} holds`);
+  });
+});
 
 describe('readZip', () => {
   it('lists the files and reads them back, deflated or stored', () => {
