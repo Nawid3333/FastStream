@@ -115,6 +115,9 @@ export class MP4Merger extends EventEmitter {
     const mdat = mdats[0];
     // A muxed fragment has one traf and one sidx per track, keyed by track ID.
     const sidxs = /** @type {Array<import('../mp4box/mp4box.all.mjs').Box & {reference_ID: number, earliest_presentation_time: number}>} */ (mp4boxfile.boxes.filter((box) => box.type === 'sidx'));
+    // A sample has a byte of media at least: a run of default sizes could count billions without.
+    const sampleCount = moof.trafs.flatMap((traf) => traf.truns).reduce((sum, run) => sum + run.sample_count, 0);
+    if (sampleCount > mdat.size) throw new Error('More samples than media!');
     const sampleLists = mp4boxfile.getSampleList(moof, defaultTrack.trexs);
 
     sampleLists.forEach((samplesList) => {

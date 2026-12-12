@@ -1,4 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {ISOFile} from '../../chrome/player/modules/mp4box/mp4box.all.mjs';
 import {fragment, initSegment, videoTrack} from './helpers/fmp4.mjs';
 import {find, readDuration, readMp4} from './helpers/mp4boxes.mjs';
 
@@ -114,6 +115,27 @@ describe('MP4Merger: what it writes', () => {
 
     expect(tracks.vide.elst.version).toBe(0);
     expect(tracks.vide.editEnd).toBeCloseTo(6000 / 90000, 6);
+  });
+});
+
+describe('MP4Merger: a fragment that counts more samples than it has media', () => {
+  it('is refused before any of them is made, and the save lets go of its files', async () => {
+    const track = videoTrack({timescale: 90000});
+    const data = await fragment(track, 1, 0, [{duration: 3000, cts: 0, key: true}]).arrayBuffer();
+    // The run keeps its size and offset, and counts samples of the default size only.
+    const bytes = new Uint8Array(data);
+    const trun = bytes.findIndex((_, i) => String.fromCharCode(...bytes.subarray(i, i + 4)) === 'trun');
+    const view = new DataView(data, trun + 4);
+    view.setUint32(0, view.getUint32(0) & ~0xf00);
+    view.setUint32(4, 1_000_000);
+    const expand = vi.spyOn(ISOFile.prototype, 'getSampleList');
+
+    await expect(new MP4Merger().convert(6000 / 90000, initSegment(track), 0, null, [{
+      track: 0,
+      getEntry: async () => ({getDataFromBlob: async () => data}),
+    }])).rejects.toThrow(/More samples than media/);
+    expect(expand).not.toHaveBeenCalled();
+    expect(stores.at(-1).removedFiles).toBe(true);
   });
 });
 
