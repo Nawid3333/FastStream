@@ -16,14 +16,12 @@ const TIMEOUT_MS = 8000;
 // Streams read at once; a page of previews detects dozens.
 const MAX_ACTIVE = 4;
 const MAX_KNOWN = 300;
-// A relative URI can inherit a long base, and serialization can expand it further.
-const MAX_HLS_URL_LENGTH = 16 * 1024;
-// With MAX_KNOWN, at most 18.75 MiB of URL string data, plus bounded entries and indexes.
-const MAX_MASTER_URL_BYTES = 64 * 1024;
+// The masters' URLs together: real ones have a few dozen, a crafted one could name hundreds of thousands.
+const MAX_MASTERS_URL_LENGTH = 8 * 1024 * 1024;
 
 /**
  * @typedef {{variants: Array<{url: string, bandwidth: number, height: number}>, renditions: boolean,
- *   urls: Set<string>, audioAndSubtitles: Set<string>}} MasterInfo
+ *   urls: Set<string>, urlLength: number, audioAndSubtitles: Set<string>}} MasterInfo
  */
 
 /** Each detected stream's length, read from its manifest or its file's start, with the page's request headers. */
@@ -46,6 +44,7 @@ export class StreamLengths {
     this.masters = new Map();
     /** @type {Map<string, string>} */
     this.masterOf = new Map();
+    this.mastersUrlLength = 0;
     this.active = 0;
     /** @type {Array<() => void>} */
     this.waiting = [];
@@ -86,62 +85,54 @@ export class StreamLengths {
    * @param {string} base
    */
   noteMaster(master, text, base) {
-    if (master.length > MAX_HLS_URL_LENGTH || base.length > MAX_HLS_URL_LENGTH) return;
     const parsed = StreamLength.hlsVariants(text);
-    if (!parsed) return;
-
-    // Charge two bytes per code unit. The reverse index reuses these same strings.
-    let urlBytes = 2 * master.length;
-    /** @type {Map<string, string>} */
-    const resolved = new Map();
-    /** @type {Map<string, string>} */
-    const urls = new Map();
-    // Empty string for invalid URLs, null when caching the whole master would exceed a limit.
-    /** @param {string} uri */
+    if (!parsed) {
+      return;
+    }
+    /** @type {Set<string>} */
+    const urls = new Set();
+    let urlLength = 0;
+    /**
+     * @param {string} uri
+     * @return {?string} Null for no URL, which is left out, and once there are too many.
+     */
     const resolve = (uri) => {
-      const cached = resolved.get(uri);
-      if (cached !== undefined) return cached;
-      if (uri.length > MAX_HLS_URL_LENGTH) return null;
-      let url = '';
+      if (urlLength > MAX_MASTERS_URL_LENGTH) return null;
       try {
-        url = new URL(uri, base).href;
-      } catch (e) {
-        // No URL: left out.
-      }
-      if (url) {
-        const canonical = urls.get(url);
-        if (canonical !== undefined) {
-          url = canonical;
-        } else {
-          urlBytes += 2 * url.length;
-          if (url.length > MAX_HLS_URL_LENGTH || urlBytes > MAX_MASTER_URL_BYTES) return null;
-          urls.set(url, url);
+        const url = new URL(uri, base).href;
+        if (!urls.has(url)) {
+          urls.add(url);
+          urlLength += url.length;
         }
+        return url;
+      } catch (e) {
+        return null;
       }
-      resolved.set(uri, url);
-      return url;
     };
-
     const variants = [];
-    for (const variant of parsed.variants) {
-      const url = resolve(variant.uri);
-      if (url === null) return;
-      if (url) variants.push({url, bandwidth: variant.bandwidth, height: variant.height});
+    for (const {uri, bandwidth, height} of parsed.variants) {
+      const url = resolve(uri);
+      if (url) variants.push({url, bandwidth, height});
     }
-    for (const uri of parsed.media) {
-      if (resolve(uri) === null) return;
-    }
+    parsed.media.forEach(resolve);
+    /** @type {Set<string>} */
     const audioAndSubtitles = new Set();
     for (const uri of parsed.audioAndSubtitles) {
-      const url = resolved.get(uri);
+      const url = resolve(uri);
       if (url) audioAndSubtitles.add(url);
     }
     this.forgetMaster(master);
-    if (this.masters.size >= MAX_KNOWN) {
-      this.forgetMaster(/** @type {string} */ (this.masters.keys().next().value));
+    if (urlLength > MAX_MASTERS_URL_LENGTH) return;
+    this.masters.set(master, {variants, renditions: parsed.renditions, urls, urlLength, audioAndSubtitles});
+    this.mastersUrlLength += urlLength;
+    for (const url of urls) {
+      this.masterOf.set(url, master);
     }
-    this.masters.set(master, {variants, renditions: parsed.renditions, urls: new Set(urls.keys()), audioAndSubtitles});
-    for (const url of urls.keys()) this.masterOf.set(url, master);
+    // The oldest go first.
+    for (const oldest of this.masters.keys()) {
+      if (this.masters.size <= MAX_KNOWN && this.mastersUrlLength <= MAX_MASTERS_URL_LENGTH) break;
+      this.forgetMaster(oldest);
+    }
   }
 
   /** @param {string} master */
@@ -149,6 +140,7 @@ export class StreamLengths {
     const info = this.masters.get(master);
     if (!info) return;
     this.masters.delete(master);
+    this.mastersUrlLength -= info.urlLength;
     for (const url of info.urls) {
       if (this.masterOf.get(url) === master) this.masterOf.delete(url);
     }

@@ -142,21 +142,51 @@ describe('StreamLengths', () => {
     expect(lengths.hlsQualities('https://edge.example/v/other.m3u8')).toBeNull();
   });
 
-  it('skips oversized master metadata without losing the duration or indexing part of the master', async () => {
-    const master = 'https://cdn.example/master.m3u8';
+  it('keeps a real master with many long signed links, and drops the oldest masters over the limit', async () => {
+    /**
+     * @param {string} name
+     * @param {number} entries
+     * @param {number} signature - Its length.
+     */
+    const masterOf = (name, entries, signature) => {
+      const query = 'a'.repeat(signature);
+      const media = Array.from({length: entries}, (_, i) =>
+        `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="${i}",URI="${name}-audio${i}.m3u8?token=${query}"\n`).join('');
+      return '#EXTM3U\n' + media + `#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"\n${name}-video.m3u8\n`;
+    };
+    const url = (name) => `https://cdn.example/${name}.m3u8`;
+    const answers = {};
+    for (const name of ['real', 'big1', 'big2']) {
+      answers[url(name + '-video')] = {body: '#EXTM3U\n#EXTINF:60,\na.ts\n#EXT-X-ENDLIST\n'};
+    }
+    answers[url('real')] = {body: masterOf('real', 400, 2000)};
+    answers[url('big1')] = {body: masterOf('big1', 3700, 1000)};
+    answers[url('big2')] = {body: masterOf('big2', 3700, 1000)};
+    const {fetch} = server(answers);
+    const lengths = new StreamLengths({fetch});
+    expect(await lengths.probe({url: url('real'), mode: HLS})).toBe(60);
+    const audio = url('real-audio299') + '?token=' + 'a'.repeat(2000);
+    expect(lengths.isRendition(audio)).toBe(true);
+    expect(await lengths.probe({url: url('big1'), mode: HLS})).toBe(60);
+    expect(lengths.isRendition(audio)).toBe(true);
+    expect(await lengths.probe({url: url('big2'), mode: HLS})).toBe(60);
+    expect([...lengths.masters.keys()]).toEqual([url('big1'), url('big2')]);
+    expect(lengths.isRendition(audio)).toBe(false);
+  });
+
+  it('forgets a master whose links alone are over the limit, its length known all the same', async () => {
+    const master = 'https://cdn.example/' + 'd'.repeat(8000) + '/master.m3u8';
     const variant = 'https://cdn.example/video.m3u8';
-    const query = 'a'.repeat(8 * 1024);
-    const media = Array.from({length: 5}, (_, i) =>
-      `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="${i}",URI="audio${i}.m3u8?token=${query}"\n`).join('');
+    const media = Array.from({length: 2000}, (_, i) => `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="${i}",URI="${i}"\n`).join('');
     const {fetch} = server({
-      [master]: {body: '#EXTM3U\n' + media + '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"\nvideo.m3u8\n'},
+      [master]: {body: '#EXTM3U\n' + media + `#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"\n${variant}\n`},
       [variant]: {body: '#EXTM3U\n#EXTINF:60,\na.ts\n#EXT-X-ENDLIST\n'},
     });
     const lengths = new StreamLengths({fetch});
     expect(await lengths.probe({url: master, mode: HLS})).toBe(60);
-    expect(lengths.hlsQualities(master)).toBeNull();
-    expect(lengths.hlsQualities(variant)).toBeNull();
-    expect(lengths.isRendition(`https://cdn.example/audio0.m3u8?token=${query}`)).toBe(false);
+    expect(lengths.masters.size).toBe(0);
+    expect(lengths.masterOf.size).toBe(0);
+    expect(lengths.mastersUrlLength).toBe(0);
   });
 
   it('gives a master with audio or subtitles of their own, or with one height, no list', async () => {

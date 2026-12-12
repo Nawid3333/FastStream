@@ -19,9 +19,6 @@ export const STILLS_LENGTH = -2;
 // Two formats of one video differ by seconds, two episodes by minutes, an ad and the video by far more.
 const TIE_SHARE = 0.9;
 
-// Only background metadata uses this parser; the duration reader needs just one variant.
-const MAX_HLS_MASTER_ENTRIES = 128;
-
 const MP4_FIRST_BOXES = [
   'ftyp',
   'styp',
@@ -99,7 +96,7 @@ export class StreamLength {
    * @return {?{variants: Array<{uri: string, bandwidth: number, height: number}>,
    *   renditions: boolean, media: Array<string>, audioAndSubtitles: Array<string>}} height 0 when it names none;
    *   renditions: EXT-X-MEDIA with a URI, which a variant played alone goes without; audioAndSubtitles: those of
-   *   TYPE=AUDIO or SUBTITLES, never a video alone. Null for no master or too many entries.
+   *   TYPE=AUDIO or SUBTITLES, never a video alone. Null for no master playlist.
    */
   static hlsVariants(text) {
     const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).map((line) => line.trim());
@@ -114,8 +111,9 @@ export class StreamLength {
     /** @type {Array<string>} */
     const audioAndSubtitles = [];
     let renditions = false;
-    // Only the most recent declaration can own the next URI. Scan each line once.
-    let pending = null;
+    // A variant's tag, until its URI; of several before one URI, the last is its.
+    /** @type {?string} */
+    let variantTag = null;
     for (let i = first + 1; i < lines.length; i++) {
       const line = lines[i];
       const mediaAttributes = line.startsWith('#EXT-X-MEDIA:') ? line.slice('#EXT-X-MEDIA:'.length) : null;
@@ -125,15 +123,14 @@ export class StreamLength {
         if (uri) media.push(uri);
         if (uri && /(?:^|,)\s*TYPE\s*=\s*(AUDIO|SUBTITLES)\s*(?:,|$)/i.test(mediaAttributes)) audioAndSubtitles.push(uri);
       } else if (line.startsWith('#EXT-X-STREAM-INF:')) {
-        pending = line;
-      } else if (pending !== null && line !== '' && !line.startsWith('#')) {
-        const attributes = pending.slice('#EXT-X-STREAM-INF:'.length);
-        pending = null;
+        variantTag = line;
+      } else if (variantTag !== null && line !== '' && !line.startsWith('#')) {
+        const attributes = variantTag.slice('#EXT-X-STREAM-INF:'.length);
+        variantTag = null;
         const bandwidth = Number(/(?:^|,)\s*BANDWIDTH\s*=\s*(\d+)/i.exec(attributes)?.[1]) || 0;
         const height = Number(/(?:^|,)\s*RESOLUTION\s*=\s*\d+x(\d+)/i.exec(attributes)?.[1]) || 0;
         variants.push({uri: line, bandwidth, height});
       }
-      if (variants.length + media.length > MAX_HLS_MASTER_ENTRIES) return null;
     }
     return variants.length > 0 ? {variants, renditions, media, audioAndSubtitles} : null;
   }

@@ -500,11 +500,6 @@ describe('a manifest made to hold the background', () => {
       {uri: 'w.m3u8', bandwidth: 3, height: 0},
     ]);
   });
-
-  it('declines metadata for a master with too many entries', () => {
-    const entries = Array.from({length: 129}, (_, i) => `#EXT-X-STREAM-INF:BANDWIDTH=1\nv${i}.m3u8\n`).join('');
-    expect(StreamLength.hlsVariants('#EXTM3U\n' + entries)).toBeNull();
-  });
 });
 
 describe('StreamLength.parseIsoDuration', () => {
