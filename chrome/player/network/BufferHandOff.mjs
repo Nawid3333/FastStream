@@ -57,6 +57,8 @@ function sameBytes(a, b) {
  * (docs/notes/storage.md, "A reload keeps the buffer"), and the downloads it keeps for a new link (relink).
  */
 export class BufferHandOff {
+  /** A part smaller than this proves nothing: two videos of one encoder can have the same init segment. */
+  static ProofBytes = 8192;
   /** A lent buffer's check gives up after this: before the stash has it back (BufferStash's LendMs, 60 s). */
   static LentCheckMs = 50000;
   /** The most of its RAM a going player hands over (handOff): what is in RAM beyond it is downloaded again. */
@@ -70,7 +72,7 @@ export class BufferHandOff {
     this.adopted = null;
     /** @type {?import('./LinkSignature.mjs').LinkChange} */
     this.adoptedLink = null;
-    // Taken from another place than its own (another host, a token in the path): nothing of it is used until one part
+    // Taken under another link than its own (?id= may name another video): nothing of it is used until one part
     // downloaded anew is the same, byte for byte (checkAdopted).
     /** @type {?AdoptCheck} */
     this.adoptCheck = null;
@@ -208,8 +210,8 @@ export class BufferHandOff {
    *   its link, and still the stash's until confirmLent: its disk files are moved only then.
    * @return {{taken: number, bytes: number, onDisk: Promise<number>, checked: Promise<boolean>, check: ?AdoptCheck}}
    *   Taken at once (RAM), the size of all taken (RAM and disk), how many of the disk's once moved, whether it is used:
-   *   at once for the same place (only the query changed), else once a part downloaded anew is the same
-   *   (checkAdopted); and its check, for confirmLent.
+   *   at once under the same link, else once a part downloaded anew is the same (checkAdopted); and its check, for
+   *   confirmLent.
    */
   adopt(handOff, url, {lent = false} = {}) {
     const change = linkChange(handOff.url, url);
@@ -218,7 +220,7 @@ export class BufferHandOff {
     }
     this.#endAdoptCheck(false);
     this.adoptedLink = change;
-    const verify = lent || !change.samePlace;
+    const verify = lent || !change.samePlace || change.params.size > 0;
     /** @type {(same: boolean) => void} */
     let settle = () => {};
     const checked = verify ? new Promise((resolve) => {
@@ -423,6 +425,10 @@ export class BufferHandOff {
       // Not readable: the next part decides.
     }
     if (this.adoptCheck !== check || check.state !== 'pending' || same === null) return;
+    if (same && fresh.dataSize < BufferHandOff.ProofBytes) {
+      this.#forgetAdopted(kept);
+      return;
+    }
     if (same) {
       // The parts downloaded anew meanwhile have their kept twins.
       this.#forgetAdopted(kept);
@@ -613,8 +619,8 @@ export async function takeBackBuffer(client, source) {
   // Into this realm: Blobs from another realm are not `instanceof Blob` here; their data is shared, not copied.
   const handOff = structuredClone(answer.handOff);
   // The RAM's at once; the disk's while the player starts.
-  // Under another link than its own (another host, a token in the path), its data is checked before it plays; one
-  // found by the tab's page alone is lent, and told the check's verdict.
+  // Under another link than its own, its data is checked before it plays; one found by the tab's page alone is lent,
+  // and told the check's verdict.
   const lent = typeof answer.lent === 'number' ? answer.lent : null;
   const {taken, bytes, onDisk, checked, check} = client.downloadManager.bufferHandOff.adopt(handOff, source.url,
       {lent: lent !== null});

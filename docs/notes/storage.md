@@ -820,10 +820,15 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
     depth), and `looseLink` leaves them out of the old parts' links and the new requests' alike;
     the stream's own link stands for itself, so a single file whose whole link changed keeps its
     ranges.
-  - Beyond the query, and for every lent one (its query alone changed too: on another hoster page
-    a query may name another video, `?id=`), nothing of it is used until one part downloaded anew
-    is the same, byte for byte (`BufferHandOff.checkAdopted`): the parts asked for meanwhile
-    download anew, and the first one done decides. Other bytes: another video's, none of it used,
+  - Under any link but the very same, and for every lent one, nothing of it is used until one part
+    downloaded anew is the same, byte for byte (`BufferHandOff.checkAdopted`): the parts asked for
+    meanwhile download anew, and the first one done decides. Until 2026-12-12 a link whose query alone
+    changed was believed at once (nothing downloaded again), but a query can name another video
+    (`?id=1`, `?id=2` in a page that keeps its address), whose parts then played. With the check a reload
+    under a new signature asks again for 1-2 parts of 33-100, 9 of 61 at most (`reload-keeps-buffer`,
+    `keep-buffer-long`, `keep-buffer-ways-back`, Firefox 162). A part under 8 KB proves nothing
+    (`ProofBytes`): two videos from one encoder can share their init segment. FreshLink's link is not
+    checked: the page gave it for this video's own address. Other bytes: another video's, none of it used,
     nothing of it goes on in this player's own hand-off. A check ended before its word (a new
     source, a new link) leaves none of it behind. The notice of a buffer taken back waits for that
     (`checked`).

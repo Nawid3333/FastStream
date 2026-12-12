@@ -61,7 +61,7 @@ export function withoutSignature(url, signature) {
  * @property {Set<string>} oldTokens - The old link's path segments that changed.
  * @property {Set<string>} newTokens
  * @property {Set<string>} params - The query parameters whose values changed.
- * @property {boolean} samePlace - The same host and path: only the query changed, which says it is the same file.
+ * @property {boolean} samePlace - The same host and path: only the query may have changed.
  */
 
 /**
