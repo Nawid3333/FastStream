@@ -586,6 +586,10 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
     parts.mirror.noteRequest(shown);
     expect(follows(parts)).toBe(false);
     expect(parts.mirror.proxyFor(ownRequest(SEGMENT))).toBeUndefined();
+    // Nor is the page of a frame not seen asking taken for a direct one's now.
+    const pages = [{url: PAGE, frameId: 0}, {url: 'https://embed.example/e/1', frameId: 5}];
+    expect(parts.mirror.proxies.size).toBe(0);
+    expect(parts.mirror.followPages(pages, CDN, 3, 0).pages).toEqual([PAGE]);
     parts.mirror.noteWay(pageRequest('https://way-check.example/', vpn('Bearer two'), {type: 'image'}));
     expect(parts.mirror.proxyFor(ownRequest(SEGMENT))).toMatchObject({proxyAuthorizationHeader: 'Bearer two'});
   });
@@ -866,6 +870,7 @@ describe('VpnProxyMirror, the background unloaded since', () => {
     expect(mirror.status(CDN, false, 3).vpn).toBe(false);
     await mirror.restore();
     expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: false, permitted: false});
+    expect(mirror.vpnSeen).toBe(true);
     // Nothing to copy until the page's next request brings the token.
     mirror.setPermitted(true);
     expect(listeners.size).toBe(0);
@@ -886,7 +891,7 @@ describe('VpnProxyMirror, the background unloaded since', () => {
       await mirror.restore();
       expect(mirror.status(CDN, false, 3).proxied).toBe(false);
       await vi.advanceTimersByTimeAsync(1000);
-      expect(store.state).toEqual({tabs: [], sources: [], proxies: []});
+      expect(store.state).toEqual({tabs: [], sources: [], proxies: [], vpnSeen: true});
     }
   });
 

@@ -143,6 +143,8 @@ export class VpnProxyMirror {
     this.permitted = false;
     /** The token the VPN last refused FastStream: Firefox may give it to a page for a while yet. */
     this.refusedToken = '';
+    /** Firefox VPN carried something since Firefox started: its proxies above go with a refused token. */
+    this.vpnSeen = false;
     /** @type {Array<(details: Parameters<VpnProxyMirror['proxyFor']>[0]) => ReturnType<VpnProxyMirror['proxyFor']>>} */
     this.listeners = [];
     /** What is listened for: the hosts, and the tabs. */
@@ -194,6 +196,7 @@ export class VpnProxyMirror {
     const key = VpnProxyMirror.keyOf(seen);
     const restored = this.proxies.get(key)?.restored;
     this.proxies.set(key, seen);
+    this.vpnSeen ||= isFirefoxVpn(seen);
     if (restored) this.updateListener();
     if (this.proxies.size > MaxHosts * 2) this.forgetUnusedProxies(key);
     return key;
@@ -435,12 +438,7 @@ export class VpnProxyMirror {
    * @return {boolean}
    */
   mayMatter() {
-    return this.permitted || this.vpnSeen();
-  }
-
-  /** @return {boolean} */
-  vpnSeen() {
-    return Array.from(this.proxies.values()).some(isFirefoxVpn);
+    return this.permitted || this.vpnSeen;
   }
 
   /**
@@ -501,7 +499,7 @@ export class VpnProxyMirror {
     const home = this.sources.get(player.home);
     const ways = this.sources.get(tabId)?.ways;
     const goesAlong = (/** @type {number} */ frameId) => frameId === pageFrameId || ways?.get(frameId) === way;
-    const asked = pages.filter(({frameId}) => !this.permitted || !this.vpnSeen() || goesAlong(frameId)).map((page) => page.url);
+    const asked = pages.filter(({frameId}) => !this.permitted || !this.vpnSeen || goesAlong(frameId)).map((page) => page.url);
     for (const page of asked) {
       const hostKey = VpnProxyMirror.hostKey(false, hostOf(page));
       // Another tab's entry would carry this page's fetch too, which is of no tab.
@@ -719,7 +717,7 @@ export class VpnProxyMirror {
       const seen = this.proxies.get(key);
       return seen ? [{type: seen.type, host: seen.host, port: seen.port}] : [];
     });
-    return {tabs, sources, proxies};
+    return {tabs, sources, proxies, vpnSeen: this.vpnSeen};
   }
 
   /**
@@ -732,6 +730,7 @@ export class VpnProxyMirror {
     if (!this.store || !newer) return;
     try {
       const state = await this.store.load();
+      this.vpnSeen ||= !!state?.vpnSeen;
       for (const {type, host, port} of state?.proxies || []) {
         const key = VpnProxyMirror.keyOf({type, host, port});
         if (!this.proxies.has(key)) this.proxies.set(key, {type, host, port, restored: true});

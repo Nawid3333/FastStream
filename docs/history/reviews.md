@@ -2244,7 +2244,8 @@ Fourth round: the page of a frame whose way is unknown was asked all the same (`
 the tab's next page; between the question for the way and the reload the tab's state could still change (`VPN_STATUS`
 waits for it now); a pause less than a second before the answer was missed (`LinkRecovery.look`); a seek to 0:00 gave way
 to the time before it; a video reloaded before it showed anything did not play on by itself; a click on the message
-waited for the tab's state, and the user could be on another page by then. Rejected:
+waited for the tab's state, and the user could be on another page by then; once the VPN refused its token, nothing told
+any more that there was one, and the page of a frame whose way is unknown was asked (`vpnSeen`). Rejected:
 
 - **A new link's page may be fetched another way than noted**, when two players of one site whose tabs go different
   ways ask at the same moment. A site's pages go one way; only Firefox's "Continue without VPN" differs by tab. The
@@ -2254,6 +2255,10 @@ waited for the tab's state, and the user could be on another page by then. Rejec
   requests go, from Firefox and not from the page.
 - **The first player that asks goes on with the video, whichever it is.** As after "next episode". With two players
   nothing loads by itself, and the time goes only to the same video (`resumesIn`).
+- **A seek to 0:00 by key, or in the second before the page loads again, gives way to the time before it** (the place, or
+  the remembered progress). It takes the switch, a refused link and a seek to the very start within one second, and the
+  video then plays on where it was: one more seek. Keeping it would need a start time of 0 that overrides the remembered
+  one, through the reload.
 - **With the tab state unreadable, another player in the tab is not known.** `storage.session` must fail just as the
   event page starts again, with a second player saving: never seen, and the toolbar's states would be lost with it.
 - **A reload that fails is answered as done.** `tabs.reload` fails only for a tab that is gone, and its player with it.
