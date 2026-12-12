@@ -74,8 +74,14 @@ const PageQualityControl = (() => {
     'ayarlar',
     '设置',
   ];
-  // Controls that are never a quality menu: clicking them would change something else. Whole words.
-  const OTHER_WORDS = /\b(subtitles?|captions?|audio|speed|share|download|cast|airplay|pip|picture.in.picture|full ?screen|volume|mute|unmute|play|pause|next|previous|prev|close|report|log ?in|sign ?in|episodes?|servers?|chapters?|loop|sleep|mirror|brightness|aspect)\b/i;
+  // Controls that are never a quality menu: clicking them would change something else. Whole words, in a
+  // control's name or its class and id (idsOf; subs, cc, texttrack: the players' subtitle controls).
+  const OTHER_WORDS = /\b(subtitles?|captions?|subs|cc|text ?tracks?|audio|speed|share|download|cast|airplay|pip|picture.in.picture|full ?screen|volume|mute|unmute|play|pause|next|previous|prev|close|report|log ?in|sign ?in|episodes?|servers?|chapters?|loop|sleep|mirror|brightness|aspect)\b/i;
+  // An item of a menu: one nobody opened acts on its own when pressed (video.js's "captions settings" opens its
+  // dialog). Only a control outside menus opens one; an opened menu's rows are qualityRows'. A menubar's items are
+  // a bar's controls.
+  const MENU = '[role=menu], [role=listbox]';
+  const MENU_ITEM = '[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=option]';
   const AUTO_WORDS = [
     'auto',
     'automatic',
@@ -198,6 +204,31 @@ const PageQualityControl = (() => {
       if (attribute.name.startsWith('data-')) keys += ` ${attribute.name} ${attribute.value}`;
     }
     return keys.toLowerCase();
+  }
+
+  /**
+   * What a control is, by its class and id, words apart ("caption_settings"): not data-*, which also holds a state
+   * (data-state="pause").
+   * @param {Element} el
+   * @return {string}
+   */
+  function idsOf(el) {
+    const cls = typeof el.className === 'string' ? el.className : el.getAttribute('class') || '';
+    return `${cls} ${el.id}`.replace(/_/g, ' ');
+  }
+
+  /**
+   * In a menu or listbox, across shadow roots, or a menu's item itself outside a menubar.
+   * @param {Element} el
+   * @return {boolean}
+   */
+  function inMenu(el) {
+    let bar = false;
+    for (let node = /** @type {?Element} */ (el); node; node = parentOf(node)) {
+      if (node.matches(MENU)) return true;
+      if (node.matches('[role=menubar]')) bar = true;
+    }
+    return el.matches(MENU_ITEM) && !bar;
   }
 
   /**
@@ -431,9 +462,14 @@ const PageQualityControl = (() => {
     const found = [];
     for (const el of allBelow(root)) {
       if (isOwn(el) || !el.matches('button, [role=button], [aria-haspopup], [tabindex], [title], [aria-label]')) continue;
+      if (inMenu(el)) continue;
       const name = nameOf(el);
       const keys = keysOf(el);
-      if (OTHER_WORDS.test(name) && !hasWord(name, QUALITY_WORDS) && !hasWord(name, SETTINGS_WORDS)) continue;
+      // Another thing's settings ("Captions settings", vjs-texttrack-settings) are that thing's.
+      if ((OTHER_WORDS.test(name) || OTHER_WORDS.test(idsOf(el))) && !hasWord(name, QUALITY_WORDS) &&
+        !hasWord(keys, ['quality', 'resolution', 'definition'])) {
+        continue;
+      }
       let rank = -1;
       if (hasWord(name, QUALITY_WORDS) || qualityLabel(ownText(el))) rank = 0;
       else if (hasWord(name, SETTINGS_WORDS)) rank = 1;
@@ -442,7 +478,8 @@ const PageQualityControl = (() => {
       else if (/^(true|menu|listbox)$/.test(el.getAttribute('aria-haspopup') || '') && !name) rank = 4;
       if (rank < 0) continue;
       const target = clickTarget(el);
-      if (!target || found.some((f) => f.el === target || f.el.contains(target))) continue;
+      // The control a label is in may be a menu's item.
+      if (!target || inMenu(target) || found.some((f) => f.el === target || f.el.contains(target))) continue;
       found.push({el: target, rank});
     }
     return found.sort((a, b) => a.rank - b.rank).slice(0, 4).map((f) => f.el);

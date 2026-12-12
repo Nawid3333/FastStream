@@ -2063,3 +2063,69 @@ Rejected: the button showing for a proxy of a PAC file or the network settings (
 permission copies any proxy the page took to a host, and the stand-in VPN of `ext-specs/firefox-vpn.e2e.mjs` is
 such a proxy. Checked, no finding: `FetchLoader` is the only caller of the page route, and `route()` runs only after
 the gate let a file through.
+
+## A video the user started plays on, with the keyboard; the menu probe presses nothing else (2026-12-11)
+
+His report on vinovo.to (notes/player.md "Content scripts", "Qualities only the page player's menu knows"). The
+Claude API and DeepSeek V4.1 Flash each read the diff with the code around it.
+
+**Fixed** (each covered by `user-started-takeover.e2e.mjs` or `backgroundUserStarted.test.mjs`):
+
+- **A muted preview that a press anywhere let start** (a cookie banner's button) counted as the user's: the mpv
+  record of user plays takes a press anywhere in the frame. Such a video now counts only with the press in its
+  player. Claude API.
+- **The page answers once, so it is asked only with sources to send**: asked before, a player that got none lost
+  the answer. Claude API.
+- **The fallback for a player not linked up yet** takes the latest player only while it is in the page and no other
+  player's. Claude API.
+- **A key typed in a field of the player** starts nothing. DeepSeek.
+- **A `menuitem`/`option` outside a menu or listbox** is no opener either (outside a menubar). DeepSeek.
+- **The Video.js test could pass without the probe**: it now also checks that the probe moved the mouse over the
+  player. Claude API.
+
+Checked, not a bug: the keyboard for an embed in a site's frame of another origin (Claude API). The top page's check
+(`PAGE_TYPING`) takes a focused frame that holds a player as the player's: measured, the embed's player plays, has
+the keyboard and F makes it fullscreen (a test of its own now).
+
+Rejected: the player that takes the frame's place where it may not go fullscreen (`redirect`) still opens paused
+(DeepSeek): it was so before, a flag in its address would be one a page could forge, and F cannot go fullscreen
+there. The fallback answering for another player when two open in one frame (DeepSeek): the background opens one
+player per frame at a time (`frame.playerOpening`), as `GET_PLAYED_VIDEO` already relies on. A press on another
+control of a player that never played, moments before the takeover (DeepSeek): rare, and no player names its play
+button the same way. Skipping only a menu item's own role instead of everything in a menu (DeepSeek): a control bar
+marked `role=menu` would only cost the page's quality list, a pressed item opens a dialog.
+
+CodeRabbit's review of the same PR (its first on this repository; 8 findings, 3 architecture notes). Real, **fixed**:
+
+- **A muted video the user started in its player** stopped counting once the press was over 5 s old (the toolbar
+  button pressed later); and **an unmuted one a key typed in a field let start** still counted. content.js now keeps
+  where the press that started each video went (`userStartPresses`). `contentUserStartedTakeover.test.mjs`: both
+  fail without it.
+- The probe: **`caption_settings`** (an underscore is a word character for `\b`); **a label in a `menuitem`** passed
+  the menu check while its click target was the item; **a `role=menu` outside a shadow root** was not seen from
+  inside; **a state in data-*** (`data-state="pause"`, `data-audio="on"`) made a Settings button something else's,
+  so the menu was never opened. Words now from class and id only, underscores as spaces; the menu check walks across
+  shadow roots and checks the click target. `user-started-takeover.e2e.mjs` "a player of its own": the release
+  before never opened its Settings.
+- **The keyboard was asked for after a takeover whose source the player did not set** (it had one already, or the
+  pick was a playlist of stills): now only with the source set.
+
+Rejected: a quality row in a menu already open (CodeRabbit): the probe runs while the page's menus are closed, and
+the rows of a menu it opened are `qualityRows`', not openers. A player that loads again after the page answered
+(CodeRabbit): it starts paused, as any player that loads again did before; the takeover's start is once per player
+on purpose, so a reload after a pause does not start the video again.
+
+CodeRabbit's second review (after the fixes above; 1 finding, 1 architecture note). **Fixed: a play button the page
+takes out on the press** (as it loads the file) lost its place in the player, so a takeover before the page's
+`play()` opened paused. content.js keeps the press with the elements above it then (`composedPath()`).
+`contentUserStartedTakeover.test.mjs` "took out", and `user-started-takeover.e2e.mjs` "in the page's place" (its
+button now goes on the press, its `play()` 2 s after the file loaded, as on a slow hoster): both fail on the commit
+before (paused, no keyboard). Not changed: a player frame the page loads again while the background still collects
+the sources gets them with `userStarted`. That is the one send with the user's start; the first player never got its
+sources, and the one that does is the player showing the video the user started.
+
+CodeRabbit's third review (architecture note). **Fixed: typing in a hoster's embed was not seen.** The keyboard check
+asked only the top page, which sees a focused embed as the frame that holds the player, not the field inside it: a
+player that took over in the embed took the keyboard from a field the user typed in there after the press. The
+background now asks each frame between the page and the player too (`REQUEST_KEYBOARD`); one between without
+content.js does not count. `backgroundFullscreen.test.mjs` "types in the embed": fails on the commit before.

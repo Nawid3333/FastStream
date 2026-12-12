@@ -111,7 +111,7 @@ if (EnvUtils.isExtension()) {
 /**
  * @param {{sources: SentSource[], video?: ?{src?: string, duration?: number|null},
  *   subtitles?: Array<import('./utils/SubtitleFetch.mjs').SentSubtitle>, autoSetSource?: boolean, forceAutoplay?: boolean,
- *   notice?: string,
+ *   notice?: string, userStarted?: boolean,
  *   continuationOptions: {autoPlay?: boolean,
  *   disableLoadProgress?: boolean, fullscreenState?: string}}} request
  * @param {(response: *) => void} sendResponse
@@ -121,7 +121,10 @@ async function recieveSources(request, sendResponse) {
   console.log('Recieved sources', (request.sources || []).map((s) => s.url), request.continuationOptions);
 
   const continuationOptions = /** @type {{autoPlay?: boolean, disableLoadProgress?: boolean, fullscreenState?: string}} */ (request.continuationOptions || {});
-  if (continuationOptions.autoPlay) {
+  // This player took over a video the user's own press started (content.js USER_STARTED_PLAYER): it plays on, as an
+  // automatic continuation does, and gets the keyboard the page's player had.
+  const goesOn = !!continuationOptions.autoPlay || request.userStarted === true;
+  if (goesOn) {
     request.forceAutoplay = true;
   }
 
@@ -207,9 +210,9 @@ async function recieveSources(request, sendResponse) {
     /** @type {FastStreamWindow} */ (window).fastStream.interfaceController.toggleWindowedFullscreen(true);
   }
 
-  // After an automatic continuation the keyboard comes to this player,
-  // not while the user types in the page or looks at another tab (PAGE_TYPING).
-  if (continuationOptions.autoPlay && EnvUtils.isExtension()) {
+  // After an automatic continuation, or a takeover of what the user started that set this source, the keyboard
+  // comes to this player, not while the user types in the page or looks at another tab (PAGE_TYPING).
+  if ((continuationOptions.autoPlay || (goesOn && !!autoSetSource)) && EnvUtils.isExtension()) {
     chrome.runtime.sendMessage({type: MessageTypes.REQUEST_KEYBOARD}, (mayTake) => {
       void chrome.runtime.lastError;
       if (mayTake === true) window.focus();
