@@ -21,6 +21,8 @@ import path from 'node:path';
 import * as url from 'node:url';
 import {spawnSync} from 'node:child_process';
 
+import {tokenizer} from 'acorn';
+
 import {patchedDependencies} from './check-patched-updates.mjs';
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
@@ -405,7 +407,7 @@ function renamedCounterpart(rel, theirsDir) {
   const parent = path.dirname(checkedPath(theirsDir, rel));
   if (!fs.existsSync(parent)) return {candidates: []};
   const candidates = fs.readdirSync(parent)
-      .filter((f) => f.startsWith(m[1] + '-') && f.endsWith(m[2]) && !f.endsWith('.map'))
+      .filter((f) => f.startsWith(m[1] + '-') && f.endsWith(m[2]) && /^[A-Za-z0-9_-]{6,}$/.test(f.slice(m[1].length + 1, -m[2].length)))
       .map((f) => path.posix.join(dir, f));
   return {candidates, match: candidates.length === 1 ? candidates[0] : undefined};
 }
@@ -420,22 +422,31 @@ function renamedCounterpart(rel, theirsDir) {
  */
 function renameHashedChunks(text, distDir, known) {
   const renamed = [...known];
-  for (const {from, to} of known) {
-    text = text.split(path.posix.basename(from)).join(path.posix.basename(to));
+  const replacements = new Map(known.map(({from, to}) => [path.posix.basename(from), path.posix.basename(to)]));
+  const seen = new Set(replacements.values());
+  const tokens = tokenizer(text, {ecmaVersion: 'latest', sourceType: 'module'});
+  let output = '';
+  let end = 0;
+  for (let token = tokens.getToken(); token.type.label !== 'eof'; token = tokens.getToken()) {
+    if (token.type.label !== 'string' || !('value' in token) || typeof token.value !== 'string') continue;
+    const rel = token.value;
+    if (!replacements.has(rel) && !seen.has(rel) && /^[A-Za-z0-9_.-]*-[A-Za-z0-9_-]{6,}\.(?:mjs|js|cjs)$/.test(rel)) {
+      seen.add(rel);
+      const {match} = renamedCounterpart(rel, distDir);
+      if (match && match !== rel) {
+        replacements.set(rel, path.posix.basename(match));
+        renamed.push({from: rel, to: match});
+      }
+    }
+    const replacement = replacements.get(rel);
+    if (replacement === undefined) continue;
+    // Release filenames are data. Serialize the whole literal, preserving its quote style.
+    const literal = JSON.stringify(replacement);
+    output += text.slice(end, token.start) + (text[token.start] === '\'' ?
+      '\'' + literal.slice(1, -1).replaceAll('\'', '\\\'') + '\'' : literal);
+    end = token.end;
   }
-  // The patch's renames are not looked at again, or a second pass would rename them onward.
-  const seen = new Set(renamed.map(({to}) => path.posix.basename(to)));
-  for (const entry of text.matchAll(/['"]([^'"]*?-[A-Za-z0-9_-]{6,}\.(?:mjs|js|cjs))['"]/g)) {
-    const rel = entry[1];
-    if (seen.has(rel)) continue;
-    seen.add(rel);
-    const {match} = renamedCounterpart(rel, distDir);
-    // Itself as the one candidate: the name is current.
-    if (!match || match === rel) continue;
-    text = text.split(path.posix.basename(rel)).join(path.posix.basename(match));
-    renamed.push({from: rel, to: match});
-  }
-  return {text, renamed};
+  return {text: output + text.slice(end), renamed};
 }
 
 /**
