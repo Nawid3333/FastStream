@@ -398,6 +398,7 @@ async function run() {
 }
 
 run().catch((err) => {
-  console.error('Error:', err.message);
+  // On one line: it may hold text of the API's answer.
+  console.error('Error:', String(err.message).replace(/[\r\n]+/g, ' '));
   process.exit(1);
 });

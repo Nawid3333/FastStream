@@ -465,11 +465,11 @@ const PageQualityControl = (() => {
       if (inMenu(el)) continue;
       const name = nameOf(el);
       const keys = keysOf(el);
-      // Another thing's settings ("Captions settings", vjs-texttrack-settings) are that thing's.
-      if (!hasWord(name, QUALITY_WORDS) && (OTHER_WORDS.test(name) ||
-        OTHER_WORDS.test(idsOf(el)) && !hasWord(keys, ['quality', 'resolution', 'definition']))) {
-        continue;
-      }
+      // Another thing's settings ("Captions settings", vjs-texttrack-settings) are that thing's; what only its data
+      // calls quality counts for a button of settings ("Audio and video settings"), not for "Download".
+      const forQuality = hasWord(name, QUALITY_WORDS) || hasWord(keys, ['quality', 'resolution', 'definition']) &&
+        (hasWord(name, SETTINGS_WORDS) || !OTHER_WORDS.test(name));
+      if (!forQuality && (OTHER_WORDS.test(name) || OTHER_WORDS.test(idsOf(el)))) continue;
       let rank = -1;
       if (hasWord(name, QUALITY_WORDS) || qualityLabel(ownText(el))) rank = 0;
       else if (hasWord(name, SETTINGS_WORDS)) rank = 1;

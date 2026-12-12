@@ -146,3 +146,21 @@ it.each([
   expect(store.close).toHaveBeenCalledTimes(1);
   expect(Utils.downloadURL).not.toHaveBeenCalled();
 });
+
+it('waits for the chunks on their way to the disk before it refuses a save', async () => {
+  state.opfs = false;
+  const writer = streamSaver.createWriteStream('video.webm').getWriter();
+  const chunk = {byteLength: 1024 * 1024 * 1024};
+  await writer.write(chunk);
+  const store = state.stores[0];
+  const moves = [];
+  store.whenStored = () => new Promise((resolve) => moves.push(resolve));
+  store.ramBytes = () => moves.length * chunk.byteLength;
+  for (let i = 1; i < 5; i++) await writer.write(chunk);
+  // Four wait for the disk: one more is over, until they are there.
+  const sixth = writer.write(chunk);
+  await vi.advanceTimersByTimeAsync(0);
+  moves.splice(0).forEach((resolve) => resolve());
+  await sixth;
+  expect(store.blobs.size).toBe(6);
+});

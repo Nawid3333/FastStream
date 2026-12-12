@@ -71,6 +71,7 @@ ${loadOnPress('play', true)}`,
     <button id="settings" aria-label="Settings" data-state="pause"></button>
     <button id="caption" class="caption_settings"></button>
     <button id="download" aria-label="Download" data-quality="720"></button>
+    <button id="mixed" class="video-quality-settings" aria-label="Audio and video settings"></button>
     <div id="item" role="menuitem"><span title="Settings"></span></div>
     <div role="menu"><div id="host"></div></div>
   </div>
@@ -78,7 +79,7 @@ ${loadOnPress('play', true)}`,
 <script>
   window.pressed = [];
   const note = (id) => () => window.pressed.push(id);
-  for (const id of ['settings', 'caption', 'download', 'item']) document.getElementById(id).addEventListener('click', note(id));
+  for (const id of ['settings', 'caption', 'download', 'mixed', 'item']) document.getElementById(id).addEventListener('click', note(id));
   const root = document.getElementById('host').attachShadow({mode: 'open'});
   root.innerHTML = '<button aria-label="Settings"></button>';
   root.querySelector('button').addEventListener('click', note('shadow'));
@@ -254,10 +255,10 @@ describe('A video the user started in the page, taken over by FastStream', funct
     await intoPlayer('the page\'s own player');
     await browser.switchFrame(null);
     // The menu is looked for as the file is detected: the Settings button first, then the next control 1.5 s on.
-    await browser.waitUntil(() => browser.execute(() => window.pressed.includes('settings')),
+    await browser.waitUntil(() => browser.execute(() => window.pressed.includes('settings') && window.pressed.includes('mixed')),
         {timeout: 20000, timeoutMsg: 'the Settings button was never opened'});
     await browser.pause(6000);
-    expect(await browser.execute(() => [...new Set(window.pressed)])).toEqual(['settings']);
+    expect(await browser.execute(() => [...new Set(window.pressed)].sort())).toEqual(['mixed', 'settings']);
   });
 
   it('leaves the page player\'s other controls alone while reading its menu: Video.js\'s captions dialog stays shut', async function() {

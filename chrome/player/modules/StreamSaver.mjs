@@ -182,7 +182,10 @@ function createMemorySink(filename, blobManager) {
     async write(chunk) {
       written += chunk.byteLength;
       // The store is asked only once it could be over: it adds up every chunk.
-      if (written > MEMORY_SINK_MAX_RAM && blobManager.ramBytes() + chunk.byteLength > MEMORY_SINK_MAX_RAM) {
+      const full = () => written > MEMORY_SINK_MAX_RAM && blobManager.ramBytes() + chunk.byteLength > MEMORY_SINK_MAX_RAM;
+      // What is still on its way to the disk leaves the RAM first.
+      if (full()) await Promise.all(pending.splice(0));
+      if (full()) {
         // The stream calls no abort() after a write that failed.
         await discard();
         throw new Error('The save does not fit in memory');
