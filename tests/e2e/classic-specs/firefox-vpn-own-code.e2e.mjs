@@ -33,6 +33,9 @@ const PORT = 41812;
 const TLS_PORT = 41813;
 const SITE_HOST = 'site.faststream.test';
 const CDN_HOST = 'cdn.faststream.test';
+// A page whose video the site embeds in a frame.
+const SERIES_HOST = 'example-series.test';
+const SERIES = `http://${SERIES_HOST}:${PORT}`;
 const SITE = `http://${SITE_HOST}:${PORT}`;
 const STREAM = {
   http: `http://${CDN_HOST}:${PORT}/v/index.m3u8`,
@@ -72,6 +75,11 @@ function serve(req, res) {
   }
   const entry = {via, host: url.hostname, path: url.pathname};
   server.log.push(entry);
+  if (url.hostname === SERIES_HOST) {
+    res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
+    res.end(`<!doctype html><title>Series</title><iframe style="width: 800px; height: 480px" src="${SITE}/watch?cdn=https&t=embedded"></iframe>`);
+    return;
+  }
   if (url.hostname === SITE_HOST) {
     if (url.pathname !== '/watch') {
       res.writeHead(404);
@@ -264,10 +272,12 @@ const offerState = () => browser.execute(() => {
 
 /**
  * The player failed and offers the permission.
+ * @param {{embedded?: boolean}} [where] - The player is in the frame the page embeds.
  * @return {ReturnType<typeof offerState>}
  */
-async function offered() {
+async function offered({embedded = false} = {}) {
   await browser.switchFrame(null);
+  if (embedded) await browser.switchFrame(await browser.$('iframe'));
   const frame = await browser.$('iframe[src*="player/index.html"]');
   await frame.waitForExist({timeout: 30000, timeoutMsg: 'FastStream never opened its player'});
   await browser.switchFrame(frame);
@@ -348,7 +358,7 @@ describe('Firefox VPN, its own code with a test sign-in', function() {
       'browser.ipProtection.enabled': true,
       // Read at startup only.
       'browser.ipProtection.override.serverlist': SERVER_LIST,
-      'network.dns.localDomains': `${SITE_HOST},${CDN_HOST}`,
+      'network.dns.localDomains': `${SITE_HOST},${CDN_HOST},${SERIES_HOST}`,
     });
     // The test answers Firefox's "VPN paused" dialog, as a user does: WebDriver's default
     // dismisses it, which is its "Close all tabs".
@@ -406,6 +416,30 @@ describe('Firefox VPN, its own code with a test sign-in', function() {
       expect(state.message).toContain('needs your permission');
       expectOnlyThePageThroughVpn();
       await setOptions({autoEnableURLs: [SITE + '/']});
+    });
+
+    // Issue #1043: the series page is left out of the VPN, the site it embeds is not.
+    it('does the same for a video in a frame of a page the VPN leaves out', async function() {
+      const leaveOut = (out) => inChrome((origin, out, done) => {
+        const {IPPPermissionRules, IPPPrincipalRules} = ChromeUtils.importESModule('moz-src:///toolkit/components/ipprotection/IPPSiteRuleManager.sys.mjs');
+        const principal = Services.scriptSecurityManager.createContentPrincipalFromOrigin(origin);
+        IPPPermissionRules.setRule(principal, out ? IPPPrincipalRules.EXCLUDED : IPPPrincipalRules.DEFAULT);
+        done(true);
+      }, SERIES, out);
+      await setOptions({autoEnableURLs: [SERIES + '/']});
+      await leaveOut(true);
+      try {
+        server.ipBound = true;
+        server.log.length = 0;
+        await browser.url(`${SERIES}/watch`);
+        const state = await offered({embedded: true});
+        expect(state.message).toBe('Failed to load video! FastStream needs your permission to play it through Firefox VPN: click here to allow it.');
+        expect(server.log.filter((e) => e.host === SERIES_HOST).every((e) => e.via === 'direct')).toBe(true);
+        expectOnlyThePageThroughVpn();
+      } finally {
+        await leaveOut(false);
+        await setOptions({autoEnableURLs: [SITE + '/']});
+      }
     });
 
     it('plays a stream not bound to its address directly, and offers nothing', async function() {

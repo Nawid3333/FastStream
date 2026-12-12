@@ -550,10 +550,11 @@ export async function loadBackground({
    * @param {number} frameId - The frame.
    * @param {string} url - The page.
    * @param {string} document - Its name.
+   * @param {number} [time] - When it did: the message can come later.
    * @return {Promise<*>}
    */
-  bg.frameAdded = (tabId, frameId, url, document) =>
-    bg.message({type: 'FRAME_ADDED', url, document}, {tabId, frameId});
+  bg.frameAdded = (tabId, frameId, url, document, time = Date.now()) =>
+    bg.message({type: 'FRAME_ADDED', url, document, time}, {tabId, frameId});
 
   /**
    * A request a page sends, up to the moment its headers are sent.
@@ -581,7 +582,7 @@ export async function loadBackground({
    * @return {Promise<void>}
    */
   bg.responded = async (details, extra = {}) => {
-    const full = {statusCode: 200, responseHeaders: [], ...details, ...extra};
+    const full = {statusCode: 200, responseHeaders: [], timeStamp: Date.now(), ...details, ...extra};
     for (const listener of webRequest.onHeadersReceived.listeners) listener(full);
     await settle();
   };

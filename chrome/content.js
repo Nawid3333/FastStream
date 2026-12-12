@@ -575,6 +575,11 @@
    * @param {Function} sendResponse
    */
   function handlePlayerOpen(request, sender, sendResponse) {
+    // A frame sandboxed without allow-same-origin: the player inside it would get no extension APIs, and stay empty.
+    if (window.origin === 'null' && window.location.protocol !== 'file:') {
+      sendResponse('no_video');
+      return;
+    }
     // Players removed while the video was looked for: this puts no player in.
     const epoch = PlayersEpoch;
     getVideo().then((video) => {
@@ -3100,6 +3105,7 @@
       type: MessageTypes.FRAME_ADDED,
       url: window.location.href,
       document: DocumentKey,
+      time: Date.now(),
     });
   }
 
@@ -3110,6 +3116,7 @@
     notifyBackground({
       type: MessageTypes.FRAME_REMOVED,
       document: DocumentKey,
+      time: Date.now(),
     });
   }
 

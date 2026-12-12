@@ -155,8 +155,9 @@ export class VideoSource {
   }
 
   /**
-   * Gives the source the qualities its page's player offers. They are one video: the remembered time goes by
-   * the list's first file. A menu's (url null but the one playing) keep the source's own.
+   * Gives the source the qualities its page's player offers. They are one video: the remembered time goes by all
+   * the list's files, as one of them may be another video's, which the page would learn the time of. A menu's (url
+   * null but the one playing) keep the source's own.
    * @param {?Array<import('./utils/PageQualityMenu.mjs').PageQuality>|undefined} qualities
    */
   setQualities(qualities) {
@@ -170,8 +171,8 @@ export class VideoSource {
       if (entry.control) kept.control = {id: entry.control.id, index: entry.control.index};
       return kept;
     });
-    const first = this.qualities[0].url;
-    if (first && this.qualities.every((entry) => entry.url)) this.identifier = URLUtils.mediaIdentifier(first);
+    const files = this.qualities.map((entry) => entry.url ? URLUtils.mediaIdentifier(entry.url) : null);
+    if (files.every(Boolean)) this.identifier = files.join('\n');
   }
 
   /**

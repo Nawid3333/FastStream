@@ -107,7 +107,7 @@ function run(cmd, args, opts = {}) {
 /**
  * @param {string} cmd
  * @param {string[]} args
- * @param {{cwd?: string}} [opts]
+ * @param {{cwd?: string, input?: Buffer}} [opts]
  * @return {string} Its stdout.
  */
 function must(cmd, args, opts = {}) {
@@ -211,10 +211,9 @@ async function fetchRelease(pkg, version, dir) {
     if (!/^[a-zA-Z0-9._-]+$/.test(m[3])) throw new Error(`${pkg}: unsupported tag ${m[3]}`);
     const res = await fetch(`https://codeload.github.com/${m[1]}/${m[2]}/tar.gz/refs/tags/${m[3]}`);
     if (!res.ok) throw new Error(`${pkg}: GitHub has no tag ${m[3]} (${res.status})`);
-    fs.writeFileSync(path.join(dir, 'release.tgz'), Buffer.from(await res.arrayBuffer()));
     fs.mkdirSync(pkgDir, {recursive: true});
-    // Relative paths: GNU tar reads "C:" in an absolute Windows path as a remote host.
-    must('tar', ['-xzf', 'release.tgz', '--strip-components=1', '-C', 'package'], {cwd: dir});
+    // A relative path: GNU tar reads "C:" in an absolute Windows path as a remote host.
+    must('tar', ['-xzf', '-', '--strip-components=1', '-C', 'package'], {cwd: dir, input: Buffer.from(await res.arrayBuffer())});
     return checkedPath(dir, 'package');
   }
   const spec = `${pkg}@${version}`;

@@ -1641,30 +1641,23 @@ export function parseArgs(argv) {
 }
 
 /**
- * Where a path leads once its links are followed, also when its last parts do not exist yet.
- * @param {string} file
- * @return {string}
- */
-function realPath(file) {
-  // A link to nothing exists for lstat, and realpath refuses it.
-  if (fs.lstatSync(file, {throwIfNoEntry: false})) return fs.realpathSync(file);
-  return path.join(realPath(path.dirname(file)), path.basename(file));
-}
-
-/**
  * A path from the command line or the environment, which must lie in a temporary folder (RUNNER_TEMP or the
- * system's), links followed, so none can make the watcher read or write elsewhere.
+ * system's) with no link on the way, so none can make the watcher read or write elsewhere.
  * @param {string} dir
  * @param {NodeJS.ProcessEnv} [env]
  * @return {string} The path, resolved.
  */
 export function tempPath(dir, env = process.env) {
   const resolved = path.resolve(dir);
-  const real = realPath(resolved);
   for (const temp of [env.RUNNER_TEMP, os.tmpdir()]) {
     if (!temp) continue;
-    const base = realPath(path.resolve(temp)) + path.sep;
-    if (real.startsWith(base)) return resolved;
+    const base = path.resolve(temp) + path.sep;
+    if (!resolved.startsWith(base)) continue;
+    // What does not exist yet is no link.
+    for (let at = resolved; at.length > base.length; at = path.dirname(at)) {
+      if (fs.lstatSync(at, {throwIfNoEntry: false})?.isSymbolicLink()) throw new Error(`${at.slice(0, 200)} is a link`);
+    }
+    return resolved;
   }
   throw new Error(`${dir.slice(0, 200)} is not in a temporary folder (RUNNER_TEMP or ${os.tmpdir()})`);
 }

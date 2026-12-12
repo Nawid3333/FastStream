@@ -2161,10 +2161,19 @@ Rejected:
 - **The kept buffer only under the very same link (#1039, #1040, #1042).** Most hosters sign a link anew at every
   load: a reload would download everything again. The byte comparison already there answers the finding.
 - **The remembered time by page, frame, container and full link (#1041).** A signed link differs at every visit, so
-  nothing would resume. The leak it names needs the page's list to hold another video's file, and
-  `PageQualityPick.listForSource` takes only files on the host the page's own video came from.
+  nothing would resume. The leak it names was real in one case, which CodeRabbit gave when asked about the closing: a
+  page that lists another video's file before its own, on one shared host, was given that video's time. Fixed
+  without the link: the time goes by all the list's files, not the first (`VideoSource.setQualities`).
 - **The failsafe installing each update in Firefox to check its signature (#1033).** Firefox checks the signature of
   every update itself, and a driver that does not start would be reported as a broken update path.
+
+The four closed ones (#1027, #1033, #1038, #1041) were put to CodeRabbit and DeepSeek once more: both agreed on
+#1033 and, for #1027 and #1038, that nothing small stops a slow pattern without losing what patterns find. CodeRabbit
+names a warning in the options as the one cheap step; it stops nothing and is wrong at times, so it was left out.
+
+The release's scan opened seven CodeQL alerts, all in tools, three of them dismissed before: a dismissal ends when
+the lines around it change. Fixed where they start: `unpack.mjs` takes an archive in its own folder only, the Firefox
+API watch takes no path with a link in it, `recut-patch.mjs` hands a download to tar without writing it.
 
 CodeRabbit's review of the combination (#1046, 10 comments). Fixed: a **Download button with a `data-quality`** was
 pressed by the quality probe (`user-started-takeover.e2e.mjs`); a frame's kept VPN way lost to another frame's new

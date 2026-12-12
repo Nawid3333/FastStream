@@ -353,6 +353,18 @@ describe('forgetRemovedFrame', () => {
     expect(tab.getFrame(0)).toBeUndefined();
     expect(() => tab.forgetRemovedFrame(undefined, 'main')).not.toThrow();
   });
+
+  it('ignores a late one from the page before in a frame whose page has not named itself yet', () => {
+    const {tab, embed} = tabWithEmbed();
+    embed.documentKey = null;
+    embed.getSources()[0].time = 2000;
+    tab.forgetRemovedFrame(embed, 'earlier', 1000);
+    expect(tab.getFrame(1)).toBe(embed);
+    expect(embed.getSources().length).toBe(1);
+    // The page that asked for the stream leaves.
+    tab.forgetRemovedFrame(embed, 'embed', 3000);
+    expect(tab.getFrame(1)).toBeUndefined();
+  });
 });
 
 // A page naming itself in a frame (FRAME_ADDED) ends the page the frame showed, and the

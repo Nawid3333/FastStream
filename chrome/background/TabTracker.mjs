@@ -161,15 +161,32 @@ export class FrameHolder {
     return this.tab.getFrame(this.frameId) === this;
   }
 
-  resetSelfAndChildren() {
+  /**
+   * @param {number} time
+   * @return {boolean} Whether a stream was asked for in it, or in a frame inside it, after that.
+   */
+  foundStreamAfter(time) {
+    return this.getSources().some((source) => source.time > time) ||
+      [...this.children].some((child) => child.foundStreamAfter(time));
+  }
+
+  /**
+   * @param {number} [since] - When the page now in it started: what was asked for after that is that page's, and stays.
+   * @return {number} The players gone with it.
+   */
+  resetSelfAndChildren(since = Infinity) {
     let count = this.isPlayer ? 1 : 0;
+    const sources = this.getSources().filter((source) => source.time > since);
+    const subtitles = this.getSubtitles().filter((subtitle) => 'time' in subtitle && subtitle.time > since);
     this.reset();
-    this.children.forEach((child) => {
+    this.trackedSources = sources;
+    this.trackedSubtitles = subtitles;
+    for (const child of [...this.children]) {
+      if (child.foundStreamAfter(since)) continue;
       count += child.resetSelfAndChildren();
-      child.parent = null;
+      this.removeChildFrame(child);
       if (child.isTracked()) this.tab.removeFrame(child.frameId);
-    });
-    this.children.clear();
+    }
     return count;
   }
 }
@@ -499,15 +516,20 @@ export class TabHolder {
   }
 
   /**
-   * Can come after the next page there named itself: a known name that is not the frame's is that late one.
+   * Can come after the next page there named itself: a known name that is not the frame's is that late one. Without a
+   * name (a background just woken), what was found since the page left is the next one's.
    * @param {FrameHolder|undefined} frame
    * @param {*} documentKey
+   * @param {number} [time] - When the page left.
    */
-  forgetRemovedFrame(frame, documentKey) {
+  forgetRemovedFrame(frame, documentKey, time = Infinity) {
     if (!frame) {
       return;
     }
     if (frame.documentKey && typeof documentKey === 'string' && frame.documentKey !== documentKey) {
+      return;
+    }
+    if (!frame.documentKey && frame.foundStreamAfter(time)) {
       return;
     }
     this.markDocumentGone(frame);
