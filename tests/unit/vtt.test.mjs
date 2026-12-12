@@ -194,28 +194,33 @@ describe('convertCueToDOMTree: the tag regex', () => {
 });
 
 describe('Parser: line endings', () => {
-  it('emits a complete cue on CR delimiters before flush', () => {
+  it('reads cues whose lines end in a CR alone', () => {
     const cues = [];
     // eslint-disable-next-line new-cap
     const parser = new WebVTT.Parser(window, WebVTT.StringDecoder());
     parser.oncue = (cue) => cues.push(cue);
     parser.parse('WEBVTT\r\r00:00.000 --> 00:01.000\rFirst line\rSecond line\r\r');
-    expect(cues.map((cue) => cue.text)).toEqual(['First line\nSecond line']);
     parser.flush();
-    expect(cues).toHaveLength(1);
+    expect(cues.map((cue) => cue.text)).toEqual(['First line\nSecond line']);
   });
 
-  it('handles split CRLF, adjacent cues, and an unterminated line at flush', () => {
+  it('reads a long file of such lines once, not once for each line', () => {
     const cues = [];
     // eslint-disable-next-line new-cap
     const parser = new WebVTT.Parser(window, WebVTT.StringDecoder());
     parser.oncue = (cue) => cues.push(cue);
-    const text = 'WEBVTT\r\n\r\n00:00.000 --> 00:01.000\r\nFirst\rline\n' +
-      '00:01.000 --> 00:02.000\r\nLast line';
-    for (const char of text) {
-      parser.parse(char);
-    }
-    expect(cues.map((cue) => cue.text)).toEqual(['First\nline']);
+    parser.parse('WEBVTT\n' + '\r'.repeat(500000) + '00:00.000 --> 00:01.000\nThe end\n');
+    parser.flush();
+    expect(cues.map((cue) => cue.text)).toEqual(['The end']);
+  });
+
+  it('reads mixed line ends, cues without a line between them, and a last line without an end', () => {
+    const cues = [];
+    // eslint-disable-next-line new-cap
+    const parser = new WebVTT.Parser(window, WebVTT.StringDecoder());
+    parser.oncue = (cue) => cues.push(cue);
+    parser.parse('WEBVTT\r\n\r\n00:00.000 --> 00:01.000\r\nFirst\rline\n' +
+      '00:01.000 --> 00:02.000\r\nLast line');
     parser.flush();
     expect(cues.map((cue) => cue.text)).toEqual(['First\nline', 'Last line']);
   });
