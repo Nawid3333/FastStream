@@ -62,7 +62,7 @@ ${loadOnPress('play', true)}`,
 <h1>A preview</h1>
 <video id="v" muted autoplay style="display: block; width: 640px; height: 360px" src="${file}"></video>`,
     // A player of its own whose menu is made on a click: its Settings button names a state in a data-* value,
-    // beside controls that are something else's (a class with underscores, a span in a menu's item, a button in
+    // beside controls that are something else's (a class with underscores, a name beside a data-quality, a span in a menu's item, a button in
     // a shadow root inside a menu).
     '/custom': `<!doctype html><title>a player of its own</title>
 <div id="player" style="position: relative; width: 800px; height: 450px">
@@ -70,6 +70,7 @@ ${loadOnPress('play', true)}`,
   <div class="bar">
     <button id="settings" aria-label="Settings" data-state="pause"></button>
     <button id="caption" class="caption_settings"></button>
+    <button id="download" aria-label="Download" data-quality="720"></button>
     <div id="item" role="menuitem"><span title="Settings"></span></div>
     <div role="menu"><div id="host"></div></div>
   </div>
@@ -77,7 +78,7 @@ ${loadOnPress('play', true)}`,
 <script>
   window.pressed = [];
   const note = (id) => () => window.pressed.push(id);
-  for (const id of ['settings', 'caption', 'item']) document.getElementById(id).addEventListener('click', note(id));
+  for (const id of ['settings', 'caption', 'download', 'item']) document.getElementById(id).addEventListener('click', note(id));
   const root = document.getElementById('host').attachShadow({mode: 'open'});
   root.innerHTML = '<button aria-label="Settings"></button>';
   root.querySelector('button').addEventListener('click', note('shadow'));

@@ -730,6 +730,16 @@ describe('VpnProxyMirror, the background unloaded since', () => {
     expect(store.state.sources).toEqual([{tabId: 3, ways: [[7, '']], hosts: [[new URL(CDN).hostname, 7]], newest: 7}]);
   });
 
+  it('keeps a frame\'s old way beside a stream another frame of the tab loaded before the old ways were read', async () => {
+    const {start} = await watched();
+    const {mirror} = start();
+    const other = 'https://direct.example/a.m3u8';
+    mirror.noteSource(pageRequest(other, null, {frameId: 9}));
+    await mirror.restore();
+    expect(mirror.status(CDN, false, 3).vpn).toBe(true);
+    expect(mirror.status(other, false, 3).vpn).toBe(false);
+  });
+
   it('writes again what a failed write lost', async () => {
     const {store, start} = session();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

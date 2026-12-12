@@ -141,7 +141,6 @@ it.each([
     expect(store.blobs.size).toBe(6);
     return;
   }
-  await writer.write(chunk);
   await expect(writer.write(chunk)).rejects.toThrow('does not fit in memory');
   expect(store.blobs.size).toBe(0);
   expect(store.close).toHaveBeenCalledTimes(1);

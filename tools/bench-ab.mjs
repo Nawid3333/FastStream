@@ -149,7 +149,7 @@ function clean() {
   for (const entry of fs.readdirSync(trees, {withFileTypes: true})) {
     const tree = path.join(trees, entry.name);
     // A link would lead git to a worktree somewhere else; anything not named by a commit is not from here.
-    if (!entry.isDirectory() || !/^[0-9a-f]{40}$/.test(entry.name)) {
+    if (!entry.isDirectory() || !/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(entry.name)) {
       console.log(`left alone, not made here: ${tree}`);
       continue;
     }

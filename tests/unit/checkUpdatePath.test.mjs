@@ -169,6 +169,12 @@ describe('checkUpdatesJson', () => {
     expect(problems).toEqual([`update_link ${link} is not a file of v1.3.82.38`]);
   });
 
+  it('reports a link that is no string, which Firefox refuses', () => {
+    const update = entry(signed());
+    const {problems} = checkUpdatesJson({addons: {[ID]: {updates: [{...update, update_link: [update.update_link]}]}}}, release);
+    expect(problems).toHaveLength(1);
+  });
+
   it('reports a link to another release and a hash that is not one', () => {
     const xpi = signed();
     const bad = entry(xpi, {

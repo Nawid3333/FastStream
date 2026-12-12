@@ -2165,3 +2165,18 @@ Rejected:
   `PageQualityPick.listForSource` takes only files on the host the page's own video came from.
 - **The failsafe installing each update in Firefox to check its signature (#1033).** Firefox checks the signature of
   every update itself, and a driver that does not start would be reported as a broken update path.
+
+CodeRabbit's review of the combination (#1046, 10 comments). Fixed: a **Download button with a `data-quality`** was
+pressed by the quality probe (`user-started-takeover.e2e.mjs`); a frame's kept VPN way lost to another frame's new
+stream during the restore; the RAM save's limit left out the chunk being written; the download line did not name the
+VPN when a page carried the downloads; a helper could remove the main window's record just written by another; the
+installer wrote `config.json` after the script that marks it as installed. Rejected:
+
+- **A kept part under the very same address, while the buffer is still checked.** The same address is the same file,
+  as Firefox's own cache takes it; the check is for addresses that changed.
+- **An init segment of 8 KB or more as proof.** Real ones are 0.6 to 3 KB; the DRM boxes that make larger ones belong
+  to streams FastStream does not play.
+- **The play fails when the window's record cannot be written** (a full disk). The stream plays; only the next one
+  gets an mpv of its own.
+- **An end for a check that never gets its proof.** Nothing is played from it, and its parts go with the source, as
+  any download does. A time limit would drop the buffer of a video left paused.

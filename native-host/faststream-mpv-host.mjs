@@ -412,7 +412,7 @@ export function privateFolder(folder) {
   }
 }
 
-const WindowRecordName = /^faststream-mpv-window-(main|[0-9a-f]{16})\.json$/;
+const WindowRecordName = /^faststream-mpv-window-[0-9a-f]{16}\.json$/;
 
 /**
  * @param {string} file - A window's record: its pipe's id and its mpv's process id.
@@ -474,7 +474,7 @@ export function noteWindow(records, window, id, pid) {
 }
 
 /**
- * Removes the records of closed windows.
+ * Removes the records of closed windows but the helper's own: the next start writes over it, perhaps just now.
  * @param {string} [records]
  */
 export function removeOldWindowRecords(records = __dirname) {

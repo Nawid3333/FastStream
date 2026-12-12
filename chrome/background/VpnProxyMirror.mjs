@@ -592,14 +592,15 @@ export class VpnProxyMirror {
         if (!newer.pages.has(tabId) && !newer.tops.has(tabId)) this.tabs.set(tabId, key);
       }
       for (const {tabId, ways, hosts, newest} of state?.sources || []) {
-        if (!newer.pages.has(tabId) && !this.sources.has(tabId)) {
-          const seen = newer.ways.get(tabId);
-          this.sources.set(tabId, {
-            ways: new Map(ways.map((/** @type {[number, string]} */ [frameId, way]) => [frameId, seen?.get(frameId) ?? way])),
-            hosts: new Map(hosts),
-            newest,
-          });
-        }
+        if (newer.pages.has(tabId)) continue;
+        const loads = newer.ways.get(tabId);
+        const streams = this.sources.get(tabId);
+        const kept = ways.map((/** @type {[number, string]} */ [frameId, way]) => [frameId, loads?.get(frameId) ?? way]);
+        this.sources.set(tabId, {
+          ways: new Map([...kept, ...(streams?.ways || [])]),
+          hosts: new Map([...hosts, ...(streams?.hosts || [])]),
+          newest: streams?.newest ?? newest,
+        });
       }
     } catch (e) {
       console.warn('Could not read what Firefox VPN carried', e);

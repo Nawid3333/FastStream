@@ -22,6 +22,7 @@ function page() {
   wrap.rect = {x: 0, y: 0, width: 640, height: 360};
   const video = document.createElement('video');
   video.rect = {x: 0, y: 0, width: 640, height: 360};
+  video.paused = true;
   video.played = {length: 0};
   const play = document.createElement('button');
   const field = document.createElement('input');

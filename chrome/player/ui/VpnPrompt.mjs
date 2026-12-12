@@ -1,5 +1,6 @@
 // @ts-check
 import {MessageTypes} from '../enums/MessageTypes.mjs';
+import {PageFetch} from '../network/PageFetch.mjs';
 import {Localize} from '../modules/Localize.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {WebUtils} from '../utils/WebUtils.mjs';
@@ -82,9 +83,12 @@ export class VpnPrompt {
   /** @return {Promise<void>} */
   async checkWay() {
     const generation = this.generation;
+    const source = /** @type {?{url?: string}} */ (this.source);
     this.lastWayCheck = Date.now();
-    const status = await this.status(this.source);
-    if (this.generation === generation) this.throughVpn = !!(status?.vpn && status.copyable && status.permitted);
+    const status = await this.status(source);
+    if (this.generation !== generation) return;
+    // A proxy that cannot be copied (MASQUE) carries only what is loaded through the page.
+    this.throughVpn = !!(status?.vpn && status.permitted && (status.copyable || PageFetch.routes(source?.url || '')));
   }
 
   /**

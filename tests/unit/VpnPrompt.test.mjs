@@ -1,5 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Localize} from '../../chrome/player/modules/Localize.mjs';
+import {PageFetch} from '../../chrome/player/network/PageFetch.mjs';
 import {EnvUtils} from '../../chrome/player/utils/EnvUtils.mjs';
 import {WebUtils} from '../../chrome/player/utils/WebUtils.mjs';
 
@@ -188,6 +189,18 @@ describe('VpnPrompt', () => {
         answers[0](status);
         await settle();
         expect(prompt.downloadsThroughVpn()).toBe(expected);
+      }
+    });
+
+    it('is true for a proxy FastStream cannot copy once the downloads go through the page', async () => {
+      for (const routed of [true, false]) {
+        answers = [];
+        vi.spyOn(PageFetch, 'routes').mockReturnValue(routed);
+        const prompt = new VpnPrompt(/** @type {*} */ ({}));
+        prompt.setSource({url: 'https://cdn.example/v.m3u8'});
+        answers[0]({...THROUGH_VPN, vpn: true, copyable: false, permitted: true});
+        await settle();
+        expect(prompt.downloadsThroughVpn()).toBe(routed);
       }
     });
 

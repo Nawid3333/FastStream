@@ -466,8 +466,8 @@ const PageQualityControl = (() => {
       const name = nameOf(el);
       const keys = keysOf(el);
       // Another thing's settings ("Captions settings", vjs-texttrack-settings) are that thing's.
-      if ((OTHER_WORDS.test(name) || OTHER_WORDS.test(idsOf(el))) && !hasWord(name, QUALITY_WORDS) &&
-        !hasWord(keys, ['quality', 'resolution', 'definition'])) {
+      if (!hasWord(name, QUALITY_WORDS) && (OTHER_WORDS.test(name) ||
+        OTHER_WORDS.test(idsOf(el)) && !hasWord(keys, ['quality', 'resolution', 'definition']))) {
         continue;
       }
       let rank = -1;

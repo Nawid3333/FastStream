@@ -420,11 +420,15 @@ describe('openPipeFor', () => {
   });
 
   it('loses the records of closed windows, and only those', () => {
-    noteWindow(records, '', id, process.pid);
+    const open = 'fedcba9876543210';
+    noteWindow(records, open, open, process.pid);
     noteWindow(records, id, id, gone);
+    // Another helper may be writing the main window's anew.
+    noteWindow(records, '', id, gone);
     fs.writeFileSync(path.join(records, 'config.json'), '{}');
     removeOldWindowRecords(records);
-    expect(fs.readdirSync(records).sort()).toEqual(['config.json', 'faststream-mpv-window-main.json']);
+    expect(fs.readdirSync(records).sort())
+        .toEqual(['config.json', `faststream-mpv-window-${open}.json`, 'faststream-mpv-window-main.json']);
   });
 });
 

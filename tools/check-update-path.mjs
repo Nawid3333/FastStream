@@ -90,7 +90,7 @@ export function checkUpdatesJson(json, {id, version, repo, tag}) {
   }
   const problems = [];
   const releaseFiles = `https://github.com/${repo}/releases/download/${tag}/`;
-  const link = String(entry.update_link);
+  const link = typeof entry.update_link === 'string' ? entry.update_link : '';
   // A plain file name: "..", also written %2e%2e, would lead to another release.
   if (!link.startsWith(releaseFiles) || !/^[\w.-]+\.xpi$/.test(link.slice(releaseFiles.length))) {
     problems.push(`update_link ${entry.update_link} is not a file of ${tag}`);
