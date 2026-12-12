@@ -553,7 +553,6 @@ describe('checkPlayMessage', () => {
           'fullscreen',
           'headerFields',
           'hls',
-          'mpvPath',
           'newWindow',
           'paused',
           'queue',
@@ -566,13 +565,10 @@ describe('checkPlayMessage', () => {
     expect(JSON.stringify(checked)).not.toContain('file:');
   });
 
-  it('keeps the options page\'s mpv path for resolveMpvPath, as the legacy open does, only as one line', () => {
-    // Left out, a user who gave the path only in the options got "mpv was not found" from
-    // play while "Test mpv connection" found mpv. resolveMpvPath takes only an mpv executable.
-    expect(checkPlayMessage({target, mpvPath: 'D:/Tools/mpv/mpv.exe'}).play.mpvPath).toBe('D:/Tools/mpv/mpv.exe');
-    for (const mpvPath of [42, {}, 'D:/mpv.exe' + String.fromCharCode(10) + '--script=x', 'x'.repeat(5000)]) {
-      expect(checkPlayMessage({target, mpvPath}).play.mpvPath).toBeUndefined();
-    }
+  it('ignores the legacy executable field even for a new window', () => {
+    const checked = checkPlayMessage({target, newWindow: true, mpvPath: 'D:/Tools/mpv/mpv.exe'});
+    expect(checked).toMatchObject({ok: true, play: {newWindow: true}});
+    expect(checked.play).not.toHaveProperty('mpvPath');
   });
 
   describe('the target', () => {

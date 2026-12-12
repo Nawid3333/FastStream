@@ -1362,7 +1362,7 @@
         "message": "Znaleziono mpv: $1 (nie znaleziono ścieżki podanej wyżej, więc host mpv używa tej)"
     },
     "options_mpv_test_nompv": {
-        "message": "Host mpv działa, ale nie znalazł mpv: zainstaluj mpv albo wpisz jego ścieżkę w „Ścieżka do mpv” wyżej."
+        "message": "Moduł pomocniczy odpowiada, ale nie znalazł mpv. Skorzystaj z powyższych linków instalacyjnych, aby skonfigurować mpv."
     },
     "options_mpv_test_fail": {
         "message": "Host mpv nie odpowiada - czy jest zainstalowany? Zobacz linki instalacyjne na początku tej sekcji."

@@ -1362,7 +1362,7 @@
         "message": "mpv gefunden: $1 (der oben eingetragene Pfad wurde nicht gefunden, daher verwendet der mpv-Helfer diesen)"
     },
     "options_mpv_test_nompv": {
-        "message": "Der mpv-Helfer funktioniert, hat aber mpv nicht gefunden: Installiere mpv oder gib seinen Pfad in \"mpv-Pfad\" oben an."
+        "message": "Der mpv-Helfer antwortet, hat mpv aber nicht gefunden. Verwende die Installationslinks oben, um mpv einzurichten."
     },
     "options_mpv_test_fail": {
         "message": "Der mpv-Helfer hat nicht geantwortet – ist er installiert? Siehe die Einrichtungslinks oben in diesem Abschnitt."

@@ -1362,7 +1362,7 @@
         "message": "已找到 mpv：$1（上面设置的路径不存在，因此 mpv 辅助程序使用此路径）"
     },
     "options_mpv_test_nompv": {
-        "message": "mpv 辅助程序工作正常，但没有找到 mpv：请安装 mpv，或在上方“mpv 路径”中填写它的路径。"
+        "message": "mpv 助手已响应，但未找到 mpv。请参阅上方的安装链接来配置 mpv。"
     },
     "options_mpv_test_fail": {
         "message": "mpv 辅助程序没有响应——是否已安装？请查看本节顶部的安装链接。"

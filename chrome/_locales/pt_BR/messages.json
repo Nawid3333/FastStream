@@ -1362,7 +1362,7 @@
         "message": "mpv encontrado: $1 (o caminho definido acima não foi encontrado, então o auxiliar do mpv usa este)"
     },
     "options_mpv_test_nompv": {
-        "message": "O auxiliar do mpv funciona, mas não encontrou o mpv: instale o mpv, ou informe o caminho dele em “Caminho do mpv” acima."
+        "message": "O auxiliar do mpv responde, mas não encontrou o mpv. Use os links de instalação acima para configurá-lo."
     },
     "options_mpv_test_fail": {
         "message": "O auxiliar do mpv não respondeu – ele está instalado? Veja os links de instalação no início desta seção."

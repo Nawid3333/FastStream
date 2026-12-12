@@ -1362,7 +1362,7 @@
         "message": "已找到 mpv：$1（上面設定的路徑不存在，因此主機改用此路徑）"
     },
     "options_mpv_test_nompv": {
-        "message": "mpv 主機運作正常，但找不到 mpv：請安裝 mpv，或在上方「mpv 路徑」中輸入 mpv 的路徑。"
+        "message": "mpv 助手已回應，但找不到 mpv。請參閱上方的安裝連結來設定 mpv。"
     },
     "options_mpv_test_fail": {
         "message": "mpv 主機沒有回應——是否已安裝？請參閱本節頂端的安裝連結。"

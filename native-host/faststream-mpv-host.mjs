@@ -5,8 +5,8 @@
 // capabilities.
 //
 // Messages:
-//   {type: 'play', target, title?, start?, headers?, subtitles?, fullscreen?, newWindow?, paused?, window?, queue?,
-//     mpvPath?} -> {ok, window, error?, reused?, closed?, focus?, foreground?} (checkPlayMessage, playMpv)
+//   {type: 'play', target, title?, start?, headers?, subtitles?, fullscreen?, newWindow?, paused?, window?, queue?}
+//     -> {ok, window, error?, reused?, closed?, focus?, foreground?} (checkPlayMessage, playMpv)
 //   {type: 'ipc', commands (at most MaxIpcCommands), window?} -> {ok: true, replies: [{error, data}, ...]}
 //     | {ok: false, error, busy?} | {ok: false, error: 'refused', index, reason} (runIpc)
 //   {type: 'relay', heartbeat?: {property, everyMs}, onStop?: [commands], window?} on a port the extension
@@ -14,7 +14,7 @@
 //     extension sends {type: 'mpv', command, id?} -> {type: 'mpv-reply', id, error, data} |
 //     {type: 'mpv-refused', id, reason}; {type: 'closed', reason} last (relayMpv)
 //   {type: 'raise', window?} -> {ok, closed?, busy?, error?, focus?, foreground?} (raiseMpv)
-//   {type: 'ping', mpvPath?} -> {ok, mpv, path}
+//   {type: 'ping'} -> {ok, mpv, path}
 // window: which of the helper's mpv windows, by the id play's answer named; none or '' is the one on
 //   the helper's own pipe. newWindow starts one with an id of its own (paused: it waits, paused and minimized,
 //   not raised); play into a window that is gone answers closed and starts none. queue: an open window's mpv
@@ -24,7 +24,7 @@
 // focus and foreground (Windows only): how raising mpv's window went at that moment (focusOutcome).
 //
 // config.json next to this script (optional): {"mpvPath", "debug", "ipcToken": "<32 hex>"}; the
-// extension's mpvPath comes first. debug (or FASTSTREAM_MPV_DEBUG=1) logs to
+// executable is chosen by local setup, never by a message. debug (or FASTSTREAM_MPV_DEBUG=1) logs to
 // faststream-mpv-host.log.
 
 import crypto from 'crypto';
@@ -39,7 +39,7 @@ const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
 // The extension sends nothing but a ping to a helper below its RequiredHostVersion (chrome/background/MpvBackend.mjs).
 // Raise it with every change to this file or install.ps1, with tests/unit/mpvHostVersion.test.mjs.
-export const HostVersion = 33;
+export const HostVersion = 34;
 
 // The messages the extension may send, named in every answer: an extension from before host 32 sends play, ipc and
 // relay only to a helper that names them.
@@ -52,7 +52,6 @@ export const QueueScript = 'queue';
 const DefaultMpvPaths = [
   'C:\\Program Files\\mpv\\mpv.exe',
   'C:\\Program Files (x86)\\mpv\\mpv.exe',
-  'mpv',
 ];
 
 export const MaxLogBytes = 5 * 1024 * 1024;
@@ -115,10 +114,13 @@ export function loggedMessage(message) {
   return {...message, subtitles: {count: message.subtitles.length, chars}};
 }
 
+/** @typedef {{mpvPath?: string, ipcToken?: string, debug?: boolean}} HostConfig */
+
+/** @return {HostConfig} */
 function readConfig() {
   const configPath = path.join(__dirname, 'config.json');
   try {
-    return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    return JSON.parse(fs.readFileSync(configPath, 'utf8')) ?? {};
   } catch (e) {
     return {};
   }
@@ -155,8 +157,8 @@ export function findMpvOnPath(env = process.env, platform = process.platform) {
 const NetworkOrDevicePath = /^[\\/]{2}/;
 
 /**
- * Whether a file name is an mpv the host may start (mpv, mpv.exe, mpv-x86_64.exe): the path comes
- * from the options page and must not make the host run any program. On Windows only .exe or .com:
+ * Checks the expected file name for a locally configured player (mpv, mpv.exe, mpv-x86_64.exe).
+ * This is not an authorization check. On Windows only .exe or .com:
  * a .bat or .cmd runs through cmd.exe, which reads the arguments again (& | %VAR%).
  * @param {string} name - The file name.
  * @param {string} [platform] - process.platform, or a stand-in.
@@ -189,29 +191,22 @@ export function preferGuiBuild(file) {
 }
 
 /**
- * The first usable mpv candidate, as an absolute path (WMI resolves a relative one against its
- * own working directory).
- * @param {string} [messagePath] - The options page's mpv path.
+ * Finds mpv from local host configuration or the platform defaults. A configured path
+ * takes precedence and fails closed if unusable. Native messages never supply candidates.
+ * @param {string} [configuredPath] - mpvPath in the native host's config.json.
  * @param {string} [platform] - process.platform, or a stand-in.
- * @return {string|null} The executable, or null when there is none.
+ * @return {string|null} The absolute path, or null when there is none.
  */
-export function resolveMpvPath(messagePath, platform = process.platform) {
-  const config = readConfig();
-  const candidates = [
-    messagePath,
-    config.mpvPath,
-    ...DefaultMpvPaths,
-  ].filter((candidate) => typeof candidate === 'string' && candidate.length > 0);
+export function resolveMpvPath(configuredPath, platform = process.platform) {
+  const candidates = configuredPath !== undefined ? [configuredPath] :
+    platform === 'win32' ? DefaultMpvPaths : ['mpv'];
 
   for (const candidate of candidates) {
     if (candidate === 'mpv') {
-      const found = findMpvOnPath();
-      if (found) {
-        return found;
-      }
-      continue;
+      return findMpvOnPath(process.env, platform);
     }
-    if (NetworkOrDevicePath.test(candidate)) {
+    if (typeof candidate !== 'string' || !path.isAbsolute(candidate) || NetworkOrDevicePath.test(candidate) ||
+        (process.platform === 'win32' && !/^[a-z]:[\\/]/i.test(candidate))) {
       continue;
     }
     try {
@@ -224,7 +219,7 @@ export function resolveMpvPath(messagePath, platform = process.platform) {
         fs.accessSync(exe, fs.constants.X_OK);
         return path.resolve(exe);
       }
-      if (!isMpvExecutableName(path.basename(candidate), platform)) {
+      if (!stat.isFile() || !isMpvExecutableName(path.basename(candidate), platform)) {
         continue;
       }
       fs.accessSync(candidate, fs.constants.X_OK);
@@ -238,17 +233,17 @@ export function resolveMpvPath(messagePath, platform = process.platform) {
 }
 
 /**
- * @param {*} messagePath - The options page's mpv path.
+ * @param {*} configuredPath - The path in the native host's config.json.
  * @param {string} [platform] - process.platform, or a stand-in.
  * @return {string}
  */
-export function mpvNotFoundError(messagePath, platform = process.platform) {
-  if (typeof messagePath === 'string' && messagePath.trim() && messagePath !== 'mpv') {
+export function mpvNotFoundError(configuredPath, platform = process.platform) {
+  if (typeof configuredPath === 'string' && configuredPath.trim() && configuredPath !== 'mpv') {
     const exe = platform === 'win32' ? 'mpv.exe' : 'mpv';
-    return `mpv was not found at "${messagePath}" (the mpv path in FastStream's options): ` +
+    return `mpv was not found at "${configuredPath}" (the mpv path in the native host's config.json): ` +
       `give the full path of ${exe}, or of the folder it is in`;
   }
-  return 'mpv was not found: install mpv, or give its path in FastStream\'s options (MPV section)';
+  return 'mpv was not found: install mpv, or set mpvPath in the native host\'s config.json';
 }
 
 /**
@@ -1550,16 +1545,42 @@ export function launchDirect(mpvPath, args) {
 // The properties a command may read. Never options/*, working-directory, input-bindings,
 // property-list, mpv-configuration and the like: they tell local paths and configuration.
 export const ReadableProperties = new Set([
-  'path', 'eof-reached', 'pause', 'time-remaining', 'time-pos', 'playback-time', 'percent-pos',
-  'duration', 'media-title', 'fullscreen', 'idle-active', 'core-idle', 'paused-for-cache',
-  'demuxer-cache-duration', 'hwdec-current', 'hwdec', 'video-format', 'width', 'height', 'pid',
-  'volume', 'mute', 'speed', 'keep-open',
+  'path',
+  'eof-reached',
+  'pause',
+  'time-remaining',
+  'time-pos',
+  'playback-time',
+  'percent-pos',
+  'duration',
+  'media-title',
+  'fullscreen',
+  'idle-active',
+  'core-idle',
+  'paused-for-cache',
+  'demuxer-cache-duration',
+  'hwdec-current',
+  'hwdec',
+  'video-format',
+  'width',
+  'height',
+  'pid',
+  'volume',
+  'mute',
+  'speed',
+  'keep-open',
 ]);
 
 // The properties set_property may change, besides FastStream's user-data. keep-open for the
 // playing file only: mpv puts the user's value back when it goes.
-export const SettableProperties = new Set(['fullscreen', 'pause', 'volume', 'mute', 'speed',
-  'file-local-options/keep-open']);
+export const SettableProperties = new Set([
+  'fullscreen',
+  'pause',
+  'volume',
+  'mute',
+  'speed',
+  'file-local-options/keep-open',
+]);
 
 // FastStream's part of mpv's user-data (connected, autoplay, heartbeat): readable and settable.
 const FastStreamUserData = /^user-data\/faststream(\/[a-z0-9_-]+)+$/;
@@ -1759,8 +1780,6 @@ const PlayHeader = /^(referer|origin|user-agent): [ -~]{1,4096}$/i;
  * @property {boolean} paused - newWindow's waits, paused and minimized, not raised.
  * @property {string} window - The window to play in (WindowId), '' for the one on the helper's pipe.
  * @property {boolean} queue - Behind what that open window plays (loadInto); with no mpv open, it simply plays.
- * @property {string|undefined} mpvPath - The options page's mpv path: resolveMpvPath accepts
- *   only an mpv executable or its folder, so it names no program but mpv.
  * @property {Array<{name: string, text: string}>|undefined} hls - The stream's playlists, played from files
  *   (checkHlsPackage).
  */
@@ -1845,8 +1864,6 @@ export function checkPlayMessage(message) {
     return refuse('only a stream for an open window is queued');
   }
 
-  const mpvPath = isPlainText(message.mpvPath, 4096) ? message.mpvPath : undefined;
-
   let hls;
   if (message.hls !== undefined && message.hls !== null) {
     const checked = checkHlsPackage(message.hls);
@@ -1858,8 +1875,19 @@ export function checkPlayMessage(message) {
 
   return {
     ok: true,
-    play: {target, title, start, headerFields: [...headers], subtitles: subtitlesOf({subtitles}), fullscreen, newWindow,
-      paused, window: window.window, queue, mpvPath, hls},
+    play: {
+      target,
+      title,
+      start,
+      headerFields: [...headers],
+      subtitles: subtitlesOf({subtitles}),
+      fullscreen,
+      newWindow,
+      paused,
+      window: window.window,
+      queue,
+      hls,
+    },
   };
 }
 
@@ -2067,7 +2095,7 @@ export async function stopMpv(pid, io = {}) {
  * @param {?string} mpvPath - The mpv executable (resolveMpvPath), or null when none was found:
  *   then only an mpv already open can play.
  * @param {PlaySpec} play - checkPlayMessage's.
- * @param {Object} config - The parsed config.json.
+ * @param {HostConfig} config - The parsed config.json.
  * @param {{ipcRequest?: typeof mpvIpcRequest, focus?: typeof focusPid,
  *   start?: (mpvPath: string, args: Array<string>, raise: boolean) => Promise<{ok: boolean, error?: string,
  *     pid?: number, focus?: string, foreground?: string}>,
@@ -2119,7 +2147,7 @@ export async function playMpv(mpvPath, play, config, io = {}) {
  * playMpv's work, for the file or URL mpv loads; every answer names the window it is about.
  * @param {?string} mpvPath
  * @param {PlaySpec} play
- * @param {Object} config
+ * @param {HostConfig} config
  * @param {NonNullable<Parameters<typeof playMpv>[3]>} io
  * @param {string} entry - play.target, or the entry of its playlists' folder.
  * @param {Array<string>} subFiles - The subtitle files mpv loads with it.
@@ -2137,7 +2165,7 @@ async function playEntry(mpvPath, play, config, io, entry, subFiles) {
  * it is gone), or newWindow's.
  * @param {?string} mpvPath
  * @param {PlaySpec} play
- * @param {Object} config
+ * @param {HostConfig} config
  * @param {NonNullable<Parameters<typeof playMpv>[3]>} io
  * @param {string} entry
  * @param {Array<string>} subFiles
@@ -2225,7 +2253,7 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
    */
   async function startAndLoad() {
     if (!mpvPath) {
-      return {ok: false, error: mpvNotFoundError(play.mpvPath)};
+      return {ok: false, error: mpvNotFoundError(config.mpvPath, platform)};
     }
     const pipe = ipcPipeFor(config, platform, undefined, window);
     const args = freshMpvArgs(pipe, play.fullscreen, play.paused);
@@ -2605,7 +2633,7 @@ async function handleMessage() {
   }
 
   if ((/** @type {{type: string}} */ (message)).type === 'ping') {
-    const mpvPath = resolveMpvPath((/** @type {{mpvPath?: string}} */ (message)).mpvPath);
+    const mpvPath = resolveMpvPath(config.mpvPath);
     debugLog(config, 'ping', {mpvPath});
     if (mpvPath) {
       await sendMessage({ok: true, mpv: true, path: mpvPath});
@@ -2615,7 +2643,6 @@ async function handleMessage() {
     return;
   }
 
-  // The message's mpv path is only an mpv candidate to resolveMpvPath, never another program.
   if ((/** @type {{type: string}} */ (message)).type === 'play') {
     const checked = checkPlayMessage(message);
     if (!checked.ok) {
@@ -2623,7 +2650,7 @@ async function handleMessage() {
       await sendMessage({ok: false, error: checked.error});
       return;
     }
-    const result = await playMpv(resolveMpvPath(checked.play.mpvPath), checked.play, config);
+    const result = await playMpv(resolveMpvPath(config.mpvPath), checked.play, config);
     debugLog(config, 'played', {target: checked.play.target, result});
     await sendMessage(result);
     return;

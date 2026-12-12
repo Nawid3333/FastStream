@@ -1362,7 +1362,7 @@
         "message": "mpv bulundu: $1 (yukarıda ayarlanan yol bulunamadı, bu yüzden mpv yardımcısı bunu kullanıyor)"
     },
     "options_mpv_test_nompv": {
-        "message": "mpv yardımcısı çalışıyor ancak mpv'yi bulamadı: mpv'yi kurun ya da yolunu yukarıdaki \"mpv yolu\" alanına girin."
+        "message": "mpv yardımcısı yanıt veriyor ancak mpv bulunamadı. mpv’yi yapılandırmak için yukarıdaki kurulum bağlantılarına bakın."
     },
     "options_mpv_test_fail": {
         "message": "mpv yardımcısı yanıt vermedi - kurulu mu? Bu bölümün başındaki kurulum bağlantılarına bakın."

@@ -327,7 +327,6 @@ describe('the play message', () => {
   it('carries mpv\'s target, title, start, headers and subtitles built here', async () => {
     const sent = helper();
     const backend = new MpvBackend();
-    backend.mpvPath = 'D:/tools/mpv.exe';
     const result = await backend.openStream('https://cdn.test/a.m3u8', undefined,
         [
           {name: 'Referer', value: 'https://site.test/'},
@@ -347,7 +346,7 @@ describe('the play message', () => {
       {label: '1080p', height: 1080, url: 'https://cdn.test/1080.mp4'},
       {label: '720p', height: 720, url: 'https://cdn.test/720.mp4'},
     ]));
-    // Exactly the protocol's fields: the options page's mpv path, no single-instance flag (one window is the default;
+    // Exactly the protocol's fields: no single-instance flag (one window is the default;
     // newWindow asks for another).
     expect(sent).toStrictEqual([{
       type: 'play',
@@ -355,7 +354,6 @@ describe('the play message', () => {
       title: 'Show - Episode 1',
       start: '754.5',
       headers: ['Referer: https://site.test/', 'User-Agent: Mozilla/5.0 (X11; Linux x86_64)'],
-      mpvPath: 'D:/tools/mpv.exe',
       subtitles: [{label: 'English', srt: SRT}],
     }]);
   });
@@ -587,15 +585,14 @@ describe('testConnection', () => {
     return {sent: () => sent};
   }
 
-  it('pings the host with the mpv path set in the options, and reports where mpv is', async () => {
+  it('reports the path selected by the host', async () => {
     const host = pingHost(() => ({ok: true, mpv: true, path: 'D:/tools/mpv.exe', hostVersion: RequiredHostVersion}));
     const backend = new MpvBackend();
-    backend.mpvPath = 'D:/tools/mpv.exe';
     expect(await backend.testConnection()).toEqual({ok: true, mpv: true, path: 'D:/tools/mpv.exe'});
-    expect(host.sent()).toEqual([{name: 'com.faststream.mpv', message: {type: 'ping', mpvPath: 'D:/tools/mpv.exe'}}]);
+    expect(host.sent()).toEqual([{name: 'com.faststream.mpv', message: {type: 'ping'}}]);
   });
 
-  it('sends no path when none is set, and says so when the host finds no mpv', async () => {
+  it('says when the host finds no mpv', async () => {
     const host = pingHost(() => ({ok: true, mpv: false, hostVersion: RequiredHostVersion}));
     expect(await new MpvBackend().testConnection()).toEqual({ok: true, mpv: false, path: undefined});
     expect(host.sent()[0].message).toEqual({type: 'ping'});

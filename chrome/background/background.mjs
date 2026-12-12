@@ -774,7 +774,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     sendOptionsToTabs(msg.time);
     return true;
   } else if (msg.type === MessageTypes.MPV_TEST) {
-    // Once the options are read: the ping went without the user's mpv path.
     ensureOptions().then(() => Mpv.testConnection()).then(async (result) => {
       // And, when an mpv this host started is open, which decoder it plays with.
       if (result.ok && result.mpv) {
@@ -1814,7 +1813,6 @@ async function loadOptions(newOptions) {
   AutoEnableList.setEntries(Options.autoEnableURLs);
 
   MpvAllowlist.setEntries(Options.mpvAllowlist);
-  Mpv.mpvPath = Options.mpvPath || '';
   Mpv.fullscreen = !!Options.mpvFullscreen;
   Mpv.singleInstance = !!Options.mpvSingleInstance;
 

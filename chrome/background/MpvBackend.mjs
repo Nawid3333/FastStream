@@ -11,7 +11,7 @@ const NativeHostName = 'com.faststream.mpv';
 
 // The helper this extension speaks to, at least: an older one gets no stream, only the update message (checkHost).
 // HostVersion in native-host/faststream-mpv-host.mjs; mpvHostVersion.test.mjs keeps it no higher.
-export const RequiredHostVersion = 33;
+export const RequiredHostVersion = 34;
 
 // The host's MaxMessageBytes, of the UTF-8 JSON: a bigger message is answered with an error.
 export const HostMaxMessageBytes = 16 * 1024 * 1024;
@@ -78,7 +78,7 @@ function messageBytes(message) {
 
 /**
  * @typedef {{type: 'play', target: string, title: string, start?: string, headers?: Array<string>,
- *   mpvPath?: string, fullscreen?: boolean, newWindow?: boolean, window?: string, queue?: boolean,
+ *   fullscreen?: boolean, newWindow?: boolean, window?: string, queue?: boolean,
  *   subtitles?: Array<{label: string, srt: string}>, hls?: {files: Array<{name: string, text: string}>}}} PlayMessage
  */
 
@@ -139,8 +139,6 @@ export class MpvBackend {
   constructor() {
     /** @type {boolean} */
     this.warnedAboutHost = false;
-    /** @type {string} */
-    this.mpvPath = '';
     /** @type {boolean} */
     this.fullscreen = false;
     /** @type {boolean} */
@@ -493,10 +491,6 @@ export class MpvBackend {
       message.headers = fields;
     }
 
-    if (this.mpvPath) {
-      message.mpvPath = this.mpvPath;
-    }
-
     if (this.fullscreen) {
       message.fullscreen = true;
     }
@@ -723,14 +717,7 @@ export class MpvBackend {
 
   /** @return {Promise<{ok: boolean, mpv?: boolean, path?: string, error?: string, hostOutdated?: boolean}>} */
   async testConnection() {
-    /** @type {{type: 'ping', mpvPath?: string}} */
-    const pingMessage = {
-      type: 'ping',
-    };
-    if (this.mpvPath) {
-      pingMessage.mpvPath = this.mpvPath;
-    }
-    const answer = await this.ask(pingMessage);
+    const answer = await this.ask({type: 'ping'});
     if (!('response' in answer)) {
       return {ok: false, error: answer.error};
     }
