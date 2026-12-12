@@ -827,6 +827,16 @@ describe('outside text in an issue', () => {
     }
   });
 
+  it('keeps both delimiters valid when a code span is emptied', () => {
+    expect(md('`<!---->` `<video>`')).toBe('` ` `<video>`');
+    expect(md('`<video>` `<!---->`')).toBe('`<video>` ` `');
+  });
+
+  it('escapes adjacent spans whose backticks form a longer run', () => {
+    expect(md('`<!---->``<video>`')).toBe('\\`&lt;\\!----&gt;\\`\\`&lt;video&gt;\\`');
+    expect(md('`<video>``<!---->`')).toBe('\\`&lt;video&gt;\\`\\`&lt;\\!----&gt;\\`');
+  });
+
   it('breaks up a commit\'s short hash, letters only too, and leaves bug numbers whole', () => {
     expect(md('see feacbcd and Bacfeba1')).not.toMatch(/feacbcd|Bacfeba1/);
     expect(md('Bug 1982177 fixed')).toBe('Bug 1982177 fixed');
