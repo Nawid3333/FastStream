@@ -140,11 +140,28 @@ describe('readZip', () => {
 });
 
 describe('checkUpdatesJson', () => {
-  it('passes the updates.json release.yml writes', () => {
+  it('returns the canonical asset URL and preserves the encoded filename', () => {
     const xpi = signed();
-    const {problems, entry: found} = checkUpdatesJson({addons: {[ID]: {updates: [entry(xpi)]}}}, release);
+    const assetPath = `/${REPO}/releases/download/${release.tag}/asset%20name.xpi`;
+    const update = entry(xpi, {update_link: `https://GITHUB.COM:443${assetPath}`});
+    const {problems, entry: found} = checkUpdatesJson({addons: {[ID]: {updates: [update]}}}, release);
     expect(problems).toEqual([]);
     expect(found.version).toBe('1.3.82.38');
+    expect(found.update_link).toBe(`https://github.com${assetPath}`);
+  });
+
+  it.each([
+    '',
+    'nested/asset.xpi',
+    'nested%2Fasset.xpi',
+    'nested%5Casset.xpi',
+    'asset%.xpi',
+    'asset.xpi?download=1',
+    'asset.xpi#fragment',
+  ])('rejects a release URL with asset suffix %j', (suffix) => {
+    const update = entry(signed(), {update_link: `https://github.com/${REPO}/releases/download/${release.tag}/${suffix}`});
+    const {problems} = checkUpdatesJson({addons: {[ID]: {updates: [update]}}}, release);
+    expect(problems[0]).toMatch(/is not a file of/);
   });
 
   it('reports an updates.json that offers another version or another add-on', () => {
