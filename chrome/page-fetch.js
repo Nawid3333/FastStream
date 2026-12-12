@@ -82,6 +82,13 @@
         running.delete(msg.abort);
         return;
       }
+      if (typeof msg.way === 'string') {
+        // An image: the page's own load, so it goes the page's way, but no policy of the page forbids it (VpnWay.mjs).
+        const image = new Image();
+        image.onerror = image.onload = () => send({way: msg.way});
+        image.src = msg.way;
+        return;
+      }
       const {id, url} = msg;
       if (typeof id !== 'number' || typeof url !== 'string' || running.has(id)) return;
       let target;

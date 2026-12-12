@@ -1481,6 +1481,33 @@ describe('DownloadManager cancelling a running download however far in (setYield
   });
 });
 
+describe('DownloadManager telling which hosts still answer (LinkRecovery)', () => {
+  it('goes by files asked for since a time, of the host that failed last', () => {
+    const manager = new DownloadManager({resetFailed: vi.fn()}, {predownloadFragments: vi.fn(), enforceMemoryBudget: vi.fn()});
+    const ended = (url, status, start = 0, extra = {}) => manager.noteHost(/** @type {any} */ ({stats: {loading: {start}}}),
+        /** @type {any} */ ({url, status, responseType: 'arraybuffer', ...extra}));
+    try {
+      expect(manager.cameSince(0)).toBe(false);
+      ended('https://a.example/1.ts', DownloadStatus.DOWNLOAD_COMPLETE, 100);
+      ended('https://b.example/1.ts', DownloadStatus.DOWNLOAD_COMPLETE, 300);
+      ended('https://a.example/2.ts', DownloadStatus.DOWNLOAD_FAILED);
+      expect(manager.cameSince(200)).toBe(true);
+      expect(manager.failingHostWorkedSince(50)).toBe(true);
+      expect(manager.failingHostWorkedSince(200)).toBe(false);
+      // Asked for before the time, whenever it came; a playlist; a download given up.
+      ended('https://a.example/0.ts', DownloadStatus.DOWNLOAD_COMPLETE, 90);
+      ended('https://a.example/v.m3u8', DownloadStatus.DOWNLOAD_COMPLETE, 400, {responseType: 'text'});
+      ended('https://b.example/2.ts', DownloadStatus.DOWNLOAD_FAILED, 400, {aborted: true});
+      expect(manager.failingHostWorkedSince(200)).toBe(false);
+      expect(manager.failingHostWorkedSince(99)).toBe(true);
+      ended('https://a.example/3.ts', DownloadStatus.DOWNLOAD_COMPLETE, 500);
+      expect(manager.failingHostWorkedSince(200)).toBe(true);
+    } finally {
+      manager.destroy();
+    }
+  });
+});
+
 describe('DownloadManager, a download that fills the RAM share', () => {
   it('writes what went past the share to the disk before the next tick', async () => {
     // Firefox holds a background tab's timers back: kept to its share on the tick alone, a player kept a line's worth

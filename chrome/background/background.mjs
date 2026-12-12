@@ -37,6 +37,7 @@ import {relayPageFetch} from './PageFetchRelay.mjs';
 import {TabTracker} from './TabTracker.mjs';
 import {UrlMatchList} from './UrlMatchList.mjs';
 import {VpnProxyMirror} from './VpnProxyMirror.mjs';
+import {VpnWayCheck, WayCheckUrls} from './VpnWay.mjs';
 import {youTubeVideo} from './YouTubeVideo.mjs';
 import {Mpv, MpvAllowlist, MpvNoticeSeconds, MpvPlayKnownAfterMs, MpvPlayPendingMs, autoOpenInMpv, inheritMpv, leaveMpvWhenOff, noteMpvTabClosed, onToggleMpv, openInMpv, openMpvWithSources, pausePlayerWhileAsked, pickNextEpisodeForMpv, resolveMpvContentType, sendPlayedToMpv, setMpvError, startMpv, stopMpv, syncAllMpvAutoplay} from './MpvMode.mjs';
 
@@ -62,6 +63,27 @@ export const VpnMirror = new VpnProxyMirror({
     save: (state) => chrome.storage.session.set({[VpnWaysKey]: state}),
   },
 });
+const VpnWay = new VpnWayCheck({connectTab: (tabId, info) => chrome.tabs.connect(tabId, info)});
+chrome.webRequest.onBeforeRequest.addListener((details) => {
+  VpnMirror.noteWay(details);
+  VpnWay.seen(details);
+  return {cancel: true};
+}, {urls: WayCheckUrls}, ['blocking']);
+
+/**
+ * How a player's source comes, its page asked for the way it goes now.
+ * @param {string} url
+ * @param {chrome.tabs.Tab|undefined} tab - The player's.
+ * @return {Promise<ReturnType<VpnProxyMirror['status']> & {moved: boolean, sure: boolean}>} moved: the VPN went on or
+ *     off since the page got the link. sure: the page answered.
+ */
+async function vpnStatus(url, tab) {
+  await VpnKnown;
+  // Before the page is asked: its link was made for the way known so far.
+  const page = VpnMirror.notePlayer(url, tab?.id);
+  const sure = !!page && VpnMirror.mayMatter() && await VpnWay.ask(page.home, page.frameId);
+  return {...VpnMirror.status(url, !!tab?.incognito, tab?.id), moved: !!page && VpnMirror.hasMoved(url, page), sure};
+}
 
 /** @type {Set<() => void>} */
 const ActivePageFetchRelays = new Set();
@@ -211,6 +233,8 @@ let playerOpeningAttempts = 0;
 const ReopenMissedFirstMs = 1000;
 // A page that takes longer is the user's own by then.
 const ContinuationKeepMs = 120000;
+// A page that just loaded again by itself for a switched VPN is not loaded again at once: the player says so instead.
+const VpnReloadAgainMs = 10000;
 const ReopenMissedTimes = 3;
 // Doubling up to the longest: a page playing a video nobody sees is asked less and less.
 const ReopenMissedEveryMs = 2000;
@@ -682,7 +706,7 @@ export const MessageSenders = {
   [MessageTypes.PING]: 'own',
   [MessageTypes.VPN_STATUS]: 'own',
   [MessageTypes.VPN_OPEN_PERMISSION]: 'own',
-  [MessageTypes.VPN_RELOAD_PAGE]: 'own',
+  [MessageTypes.RELOAD_PAGE]: 'own',
   [MessageTypes.OPEN_OPTIONS_PAGE]: 'own',
   [MessageTypes.OPEN_EXTERNAL_URL]: 'own',
   [MessageTypes.LOAD_OPTIONS]: 'own',
@@ -736,8 +760,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return;
   } else if (msg.type === MessageTypes.VPN_STATUS) {
     // Own pages only: the answer adds the URL's host to those that follow the VPN.
-    VpnKnown.then(() => sendResponse(VpnMirror.status(String(msg.url || ''), !!sender.tab?.incognito, sender.tab?.id)))
-        .catch((e) => console.error(e));
+    vpnStatus(String(msg.url || ''), sender.tab).then(sendResponse).catch((e) => console.error(e));
     return true;
   } else if (msg.type === MessageTypes.VPN_OPEN_PERMISSION) {
     // A player in a page has no permissions API: the permissions page asks, in a tab of its own.
@@ -750,11 +773,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     chrome.tabs.create(create).catch((e) => console.error('Opening the permissions page failed', e));
     sendResponse(true);
     return;
-  } else if (msg.type === MessageTypes.VPN_RELOAD_PAGE) {
-    // A stream tied to the stopped VPN's address works again only from a new page (VpnProxyMirror.noteAnswer).
-    if (sender.tab?.id !== undefined) {
-      chrome.tabs.reload(sender.tab.id, () => BackgroundUtils.checkMessageError('reload', true)); // closed meanwhile: no unhandled error
+  } else if (msg.type === MessageTypes.RELOAD_PAGE) {
+    // A stream tied to the address the VPN gave the page, or the user's own, works again only from a new page.
+    const tab = sender.tab?.id === undefined ? null : Tabs.getTabOrCreate(sender.tab.id);
+    if (!tab || (msg.byItself && Date.now() - tab.vpnReloadAt < VpnReloadAgainMs)) {
+      sendResponse(false);
+      return;
     }
+    tab.vpnReloadAt = Date.now();
+    if (msg.continuationOptions) expectContinuation(tab, msg.continuationOptions);
+    chrome.tabs.reload(tab.tabId, () => BackgroundUtils.checkMessageError('reload', true)); // closed meanwhile: no unhandled error
     sendResponse(true);
     return;
   } else if (msg.type === MessageTypes.OPEN_OPTIONS_PAGE) {
@@ -1031,7 +1059,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse(null);
       return;
     }
-    fetchFreshLink(freshLinkPages(tab, frame, msg.url), msg.url).then(sendResponse, (e) => {
+    const pages = freshLinkPages(tab, frame, msg.url);
+    vpnStatus(msg.url, senderTab).then(async () => {
+      const noteFresh = VpnMirror.followPages(pages, msg.url, senderTab.id);
+      const fresh = await fetchFreshLink(pages, msg.url);
+      if (fresh) noteFresh(fresh);
+      sendResponse(fresh);
+    }).catch((e) => {
       console.warn('No new link for a refused stream', e);
       sendResponse(null);
     });
@@ -1269,16 +1303,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }, (response) => {
         BackgroundUtils.checkMessageError('playlist_navigation');
         if (response === 'clicked') {
-          const continuation = msg.continuationOptions;
-          tab.continuationOptions = continuation;
-          // Not on its page yet: the navigation the click started comes next.
-          tab.continuationArrived = false;
-          tab.continuationPage = null;
-          // Nor kept for good: on a site that changes videos without a load, the user's own next video took them.
-          clearTimeout(tab.continuationTimer);
-          tab.continuationTimer = setTimeout(() => {
-            if (tab.continuationOptions === continuation) endContinuation(tab);
-          }, ContinuationKeepMs);
+          expectContinuation(tab, msg.continuationOptions);
         }
         sendResponse(response);
       });
@@ -1440,6 +1465,23 @@ function noteContinuationPage(tab, documentKey) {
     return;
   }
   endContinuation(tab);
+}
+
+/**
+ * The tab's next page goes on as the player it had asks.
+ * @param {TabHolder} tab
+ * @param {Continuation} continuation
+ */
+function expectContinuation(tab, continuation) {
+  tab.continuationOptions = continuation;
+  // Not on its page yet: the navigation comes next.
+  tab.continuationArrived = false;
+  tab.continuationPage = null;
+  // Nor kept for good: on a site that changes videos without a load, the user's own next video took them.
+  clearTimeout(tab.continuationTimer);
+  tab.continuationTimer = setTimeout(() => {
+    if (tab.continuationOptions === continuation) endContinuation(tab);
+  }, ContinuationKeepMs);
 }
 
 /** @param {TabHolder} tab */
@@ -2132,7 +2174,11 @@ async function attachPageQualities(tab, sources) {
 
 /** @typedef {{src: string, duration: ?number, playing?: string, time?: number}} PlayedVideo */
 
-/** @typedef {{autoPlay?: boolean, fullscreenState?: string, disableLoadProgress?: boolean, mpvNext?: boolean}} Continuation */
+/**
+ * resume: the video goes on where it was, with the page's new link to it.
+ * @typedef {{autoPlay?: boolean, fullscreenState?: string, disableLoadProgress?: boolean, mpvNext?: boolean,
+ *   resume?: {url: string, time: number, duration: number}}} Continuation
+ */
 
 /**
  * @typedef {Awaited<ReturnType<MpvBackend['openStream']>>|{ok: false, vpn: true, error: string}|

@@ -734,6 +734,18 @@
     "player_error_vpn": {
         "message": "影片載入失敗！FastStream 需要取得許可才能透過 Firefox VPN 播放：點擊此處以允許。"
     },
+    "player_error_vpn_reload": {
+        "message": "Firefox VPN 已切換：點擊此處重新載入頁面。"
+    },
+    "player_error_link_refused": {
+        "message": "網站不再接受此影片的連結：點擊此處重新載入頁面。"
+    },
+    "player_error_link_reopen": {
+        "message": "網站不再接受此影片的連結：請從原頁面重新開啟影片。"
+    },
+    "player_reloading_page": {
+        "message": "正在重新載入頁面以取得新的影片連結..."
+    },
     "player_error_turn_off_android": {
         "message": "請在 Firefox 選單的「擴充套件」中關閉 FastStream，改用網站本身的播放器觀看。"
     },
@@ -1495,12 +1507,6 @@
     },
     "player_vpn_allow_tooltip": {
         "message": "此頁面的影片是透過 Firefox VPN 取得的，但 FastStream 自己的請求並未經過它，網站可能會拒絕這些請求。點擊讓 FastStream 也改用 Firefox VPN：只需允許一次，會自動開啟 FastStream 的權限頁面。"
-    },
-    "player_vpn_stopped": {
-        "message": "Firefox VPN 已停止：重新載入頁面"
-    },
-    "player_vpn_stopped_tooltip": {
-        "message": "Firefox VPN 不再傳送 FastStream 的請求（例如每月流量已用完），而此影片的連結只能透過它使用。點擊即可重新載入頁面：新頁面會取得新連結。"
     },
     "perms_page_breakdown_perm9h": {
         "message": "代理（選用）"

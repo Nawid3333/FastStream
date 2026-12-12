@@ -2211,3 +2211,21 @@ that failed is written again. Rejected:
 - **The error names the permission although the request may have failed for another reason.** It does so only for a
   failed request of a stream the VPN carried while FastStream may not use it. Which answer a site gives a foreign
   address (403, 404, a closed connection) differs, so the status cannot tell the two apart.
+
+## Firefox VPN switched under a video (2026-12-12)
+
+DeepSeek V4.1 Flash read the change (`docs/notes/player.md`, "The VPN switched under a video"). Fixed: a tab that goes
+direct was said to use the VPN, and its page was asked for a new link through it, while another tab reached the same
+host through the VPN (`VpnProxyMirror.proxyOf`, `followPages`); the background's own requests for a player in a tab of
+its own stayed on the VPN (`follow`); a video the user left while its page was asked for a new link counted as one
+without (`FastStreamClient.linkRefused`, `LinkRecovery.afterSwitch`). The tests of the four fail without the fixes.
+Rejected:
+
+- **The kept links win over those seen before the restore.** Meant: the way a link was first asked for is the one it
+  was made for, and the page may ask for it again after the switch.
+- **A player in a tab of its own keeps the VPN once its page closed.** Nothing tells its way any more. Its requests go
+  direct as soon as the VPN refuses the old token.
+- **A player's page stays its page when the next address is none a page named.** The last page is the best guess left.
+
+Found on the way: the red message stood in the control bar, which hides while a video plays, so nobody saw it
+(a screenshot; the test had only read its text); a click on the whole text above the bar paused the video under it.

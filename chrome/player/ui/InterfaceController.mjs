@@ -242,6 +242,7 @@ export class InterfaceController {
       this.checkBuffering();
       this.waitNotice.check();
     }
+    this.client.vpnPrompt?.tick();
 
     this.statusManager.updateStatusMessage();
   }
@@ -408,7 +409,8 @@ export class InterfaceController {
 
     if (failed > 0) {
       this.client.vpnPrompt?.checkFailure();
-      DOMElements.resetFailed.style.display = '';
+      // Asking for the parts again gets nothing where the link itself is refused, which its message says.
+      DOMElements.resetFailed.style.display = this.client.vpnPrompt?.recovery.told ? 'none' : '';
       DOMElements.resetFailed.textContent = Localize.getMessage(failed === 1 ? 'player_fragment_failed_singular' : 'player_fragment_failed_plural', [failed]);
     } else {
       DOMElements.resetFailed.style.display = 'none';

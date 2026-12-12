@@ -734,6 +734,18 @@
     "player_error_vpn": {
         "message": "Gagal memuatkan video! FastStream memerlukan kebenaran anda untuk memainkannya melalui Firefox VPN: klik di sini untuk membenarkannya."
     },
+    "player_error_vpn_reload": {
+        "message": "Firefox VPN telah bertukar: klik di sini untuk memuat semula halaman."
+    },
+    "player_error_link_refused": {
+        "message": "Laman ini tidak lagi menerima pautan video ini: klik di sini untuk memuat semula halaman."
+    },
+    "player_error_link_reopen": {
+        "message": "Laman ini tidak lagi menerima pautan video ini: buka semula video dari halamannya."
+    },
+    "player_reloading_page": {
+        "message": "Memuat semula halaman untuk mendapatkan pautan video baharu..."
+    },
     "player_error_turn_off_android": {
         "message": "Matikan FastStream daripada menu Firefox, di bawah Sambungan, untuk menontonnya dalam pemain tapak itu sendiri."
     },
@@ -1495,12 +1507,6 @@
     },
     "player_vpn_allow_tooltip": {
         "message": "Halaman ini mendapatkan videonya melalui Firefox VPN, tetapi permintaan FastStream sendiri tidak melaluinya, dan tapak mungkin menolaknya. Klik untuk membenarkan FastStream juga menggunakan Firefox VPN: anda membenarkannya sekali, pada halaman kebenaran FastStream, yang akan dibuka."
-    },
-    "player_vpn_stopped": {
-        "message": "Firefox VPN berhenti: muat semula halaman"
-    },
-    "player_vpn_stopped_tooltip": {
-        "message": "Firefox VPN tidak lagi menghantar permintaan FastStream, contohnya kerana data bulanannya telah habis, dan pautan video ini hanya berfungsi melaluinya. Klik untuk memuat semula halaman: halaman baharu mendapat pautan baharu."
     },
     "perms_page_breakdown_perm9h": {
         "message": "Proksi (opsyenal)"

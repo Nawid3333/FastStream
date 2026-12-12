@@ -268,6 +268,11 @@ export class StatusManager {
     }
     bubble.style.display = '';
     bubble.textContent = level.message;
-    bubble.className = `status_full_text ${level.type}`;
+    bubble.className = `status_full_text ${level.type}${level.onClick ? ' clickable' : ''}`;
+    // "Click here" is read on it: the click is not the video's under it.
+    bubble.onclick = level.onClick ? (/** @type {MouseEvent} */ e) => {
+      e.stopPropagation();
+      level.onClick?.();
+    } : null;
   }
 }

@@ -5,7 +5,7 @@ import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {BufferHandOff} from './BufferHandOff.mjs';
 import {DownloadEntry} from './DownloadEntry.mjs';
 import {URGENT_PARALLEL} from './PlayheadFirst.mjs';
-import {PLAYBACK_PRIORITY, StandardDownloader} from './StandardDownloader.mjs';
+import {hostOf, PLAYBACK_PRIORITY, StandardDownloader} from './StandardDownloader.mjs';
 
 /** @typedef {import('./DownloadEntry.mjs').DownloadRequest} DownloadRequest */
 
@@ -59,6 +59,9 @@ export class DownloadManager {
     this.waitHold = false;
     this.waiting = false;
     this.receivedDone = 0;
+    /** @type {Map<string, number>} When the newest file that came from each host was asked for (performance.now). */
+    this.filesCame = new Map();
+    this.failingHost = '';
     // This video's downloads let go of, however they ended (downloaded()).
     this.downloadedDone = 0;
     // Players on one host share Firefox's connections to it (PlayerTurns.leavesRoom).
@@ -780,8 +783,37 @@ export class DownloadManager {
    * @param {StandardDownloader} downloader
    * @param {DownloadEntry} entry
    */
+  noteHost(downloader, entry) {
+    const host = hostOf(entry.url);
+    if (entry.status === DownloadStatus.DOWNLOAD_FAILED && !entry.aborted) this.failingHost = host;
+    // A playlist may come where its files are refused.
+    if (entry.status !== DownloadStatus.DOWNLOAD_COMPLETE || entry.responseType !== 'arraybuffer') return;
+    this.filesCame.set(host, Math.max(this.filesCame.get(host) ?? 0, downloader.stats?.loading.start ?? 0));
+  }
+
+  /**
+   * @param {number} time - performance.now's.
+   * @return {boolean} Whether a file asked for since came.
+   */
+  cameSince(time) {
+    return Array.from(this.filesCame.values()).some((asked) => asked > time);
+  }
+
+  /**
+   * @param {number} time - performance.now's.
+   * @return {boolean} Whether a file asked for since came from the host that failed last.
+   */
+  failingHostWorkedSince(time) {
+    return (this.filesCame.get(this.failingHost) ?? 0) > time;
+  }
+
+  /**
+   * @param {StandardDownloader} downloader
+   * @param {DownloadEntry} entry
+   */
   onDownloaderFinished(downloader, entry) {
     this.retiring.delete(downloader);
+    this.noteHost(downloader, entry);
     if (this.paused || !this.downloaders || this.stopping) return;
 
     const failed = entry.status === DownloadStatus.DOWNLOAD_FAILED && !entry.aborted;

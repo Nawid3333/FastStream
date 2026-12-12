@@ -250,6 +250,8 @@ export class TabHolder {
     this.pagePlayerContinuation = null;
     /** @type {ReturnType<typeof setTimeout>|undefined} */
     this.continuationTimer = undefined;
+    // When a player last had the page loaded again for a switched Firefox VPN.
+    this.vpnReloadAt = 0;
     // Until when the next page's stream goes to mpv by itself, after MPV autoplay's next episode.
     this.mpvNextEpisodeUntil = 0;
     /** @type {?Object} */

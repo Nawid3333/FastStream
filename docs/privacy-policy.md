@@ -1,7 +1,7 @@
 # Privacy Policy
 
 **FastStream Video Player (Firefox)**
-Last updated: 2026-12-04
+Last updated: 2026-12-12
 
 ## Summary
 
@@ -52,8 +52,9 @@ While Firefox runs, the add-on also keeps each tab's address and on/off
 state in `browser.storage.session`, so that its background page, which Firefox
 unloads when idle, finds them again; in MPV mode also the address of the last
 stream the tab sent to mpv, so that a second click does not open it twice.
-For a tab whose requests go through Firefox's VPN it keeps that fact, the
-VPN server's name and the video hosts, never the VPN's access token.
+For a page with a video it keeps the streams' addresses and whether they
+came through Firefox's VPN, with the VPN server's name, never the VPN's
+access token.
 Firefox holds that in memory only and clears it when it closes; a tab's entry
 goes when the tab closes.
 
@@ -96,8 +97,11 @@ receiving any part of it.
 - **Firefox VPN.** Firefox's built-in VPN routes a page's requests through
   Mozilla's proxy, but not an add-on's. When a page's requests went that way
   and you allow the optional `proxy` permission, the add-on sends its own
-  requests to that page's video host through the same proxy, so the site sees
-  the same address it saw from the page. No other request is affected.
+  requests for that page's video through the same proxy, so the site sees
+  the same address it saw from the page. No other request is affected. To
+  notice the VPN going on or off under a video, it has the page start a
+  request to a made-up address every few seconds and cancels it inside
+  Firefox: it is never sent.
   Without that permission the add-on does not use the VPN: its requests go
   over your own connection, and it does not ask the page to load a refused
   file for it while the VPN carries that page.

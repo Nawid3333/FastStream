@@ -70,6 +70,20 @@ describe('a status message the bar cuts short', () => {
     expect(shown()).toBe(false);
   });
 
+  it('does what the message does on a click there, not what the video under it does', () => {
+    widths(0, 600);
+    const onClick = vi.fn();
+    manager.setStatusMessage(StatusTypes.ERROR, LONG, 'error', 0, onClick);
+    expect(bubble.className).toBe('status_full_text error clickable');
+    const click = {stopPropagation: vi.fn()};
+    bubble.onclick(click);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(click.stopPropagation).toHaveBeenCalledTimes(1);
+    manager.setStatusMessage(StatusTypes.ERROR, LONG + LONG, 'error');
+    expect(bubble.className).toBe('status_full_text error');
+    expect(bubble.onclick).toBeNull();
+  });
+
   it('goes with its message', () => {
     widths(0, 600);
     manager.setStatusMessage(StatusTypes.INFO, LONG, 'info', 2000);

@@ -14,7 +14,7 @@ export const PLAYBACK_PRIORITY = 1000;
  * @param {string} url
  * @return {string}
  */
-function hostOf(url) {
+export function hostOf(url) {
   try {
     return new URL(url).host;
   } catch (e) {

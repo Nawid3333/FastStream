@@ -734,6 +734,18 @@
     "player_error_vpn": {
         "message": "Video yüklenemedi! FastStream'in videoyu Firefox VPN üzerinden oynatmak için izninize ihtiyacı var: izin vermek için buraya tıklayın."
     },
+    "player_error_vpn_reload": {
+        "message": "Firefox VPN değiştirildi: sayfayı yeniden yüklemek için buraya tıklayın."
+    },
+    "player_error_link_refused": {
+        "message": "Site bu videonun bağlantısını artık kabul etmiyor: sayfayı yeniden yüklemek için buraya tıklayın."
+    },
+    "player_error_link_reopen": {
+        "message": "Site bu videonun bağlantısını artık kabul etmiyor: videoyu kendi sayfasından yeniden açın."
+    },
+    "player_reloading_page": {
+        "message": "Yeni bir video bağlantısı almak için sayfa yeniden yükleniyor..."
+    },
     "player_error_turn_off_android": {
         "message": "Sitenin kendi oynatıcısında izlemek için FastStream'i Firefox menüsündeki Uzantılar bölümünden kapatın."
     },
@@ -1495,12 +1507,6 @@
     },
     "player_vpn_allow_tooltip": {
         "message": "Bu sayfa, videosunu Firefox VPN üzerinden alıyor ama FastStream'in kendi istekleri bunun üzerinden geçmiyor ve site bunları reddedebilir. FastStream'in de Firefox VPN'i kullanmasına izin vermek için tıklayın; izni bir kez, açılacak olan FastStream izinler sayfasında verirsiniz."
-    },
-    "player_vpn_stopped": {
-        "message": "Firefox VPN durdu: sayfayı yenileyin"
-    },
-    "player_vpn_stopped_tooltip": {
-        "message": "Firefox VPN artık FastStream'in isteklerini taşımıyor (örneğin aylık veri hakkı bittiği için) ve bu videonun bağlantısı yalnızca onun üzerinden çalışıyor. Sayfayı yeniden yüklemek için tıklayın: yeni sayfa yeni bir bağlantı alır."
     },
     "perms_page_breakdown_perm9h": {
         "message": "Proxy (isteğe bağlı)"

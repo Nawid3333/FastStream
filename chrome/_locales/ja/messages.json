@@ -734,6 +734,18 @@
     "player_error_vpn": {
         "message": "動画の読み込みに失敗しました! Firefox VPN 経由で再生するには、FastStream に許可が必要です：ここをクリックして許可してください。"
     },
+    "player_error_vpn_reload": {
+        "message": "Firefox VPN が切り替わりました: ここをクリックしてページを再読み込みしてください。"
+    },
+    "player_error_link_refused": {
+        "message": "サイトがこの動画のリンクを受け付けなくなりました: ここをクリックしてページを再読み込みしてください。"
+    },
+    "player_error_link_reopen": {
+        "message": "サイトがこの動画のリンクを受け付けなくなりました: 元のページから動画を開き直してください。"
+    },
+    "player_reloading_page": {
+        "message": "新しい動画リンクを取得するためページを再読み込みしています..."
+    },
     "player_error_turn_off_android": {
         "message": "Firefox のメニューの「拡張機能」から FastStream をオフにして、サイトの標準プレーヤーで再生してください。"
     },
@@ -1495,12 +1507,6 @@
     },
     "player_vpn_allow_tooltip": {
         "message": "このページは Firefox VPN 経由で動画を取得していますが、FastStream 自身のリクエストは VPN を通らないため、サイトに拒否されることがあります。クリックすると、FastStream が Firefox VPN も使用できるようになります（許可は 1 回のみで、この後で開く FastStream の権限ページで行います）。"
-    },
-    "player_vpn_stopped": {
-        "message": "Firefox VPN が停止: ページを再読み込み"
-    },
-    "player_vpn_stopped_tooltip": {
-        "message": "Firefox VPN が FastStream のリクエストを中継しなくなりました（月間データ量を使い切った場合など）。この動画のリンクは VPN 経由でのみ機能します。クリックするとページを再読み込みし、新しいページが新しいリンクを取得します。"
     },
     "perms_page_breakdown_perm9h": {
         "message": "プロキシ（任意）"

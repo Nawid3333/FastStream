@@ -2999,6 +2999,53 @@ describe('FastStreamClient, a link the server refuses', () => {
     expect(source.headers).toEqual({cookie: 'session=test', authorization: 'Bearer test', referer: 'https://page.test/'});
   });
 
+  it('keeps the place and the wish to play when the new link is refused before it showed anything', async () => {
+    const client = withRenewals(makeClient());
+    const first = await setSource(client, makeSource(OLD), (made) => {
+      made.duration = 1440;
+    });
+    client.playedSource = client.source;
+    first._currentTime = 300;
+    first.paused = false;
+    client.state.playing = true;
+    const set = vi.spyOn(client, 'setSource').mockImplementation(async (source) => {
+      // The new player: at 0, paused.
+      client.source = source;
+      first._currentTime = 0;
+      first.paused = true;
+      client.state.playing = false;
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    chrome.runtime.sendMessage.mockResolvedValueOnce(NEW).mockResolvedValueOnce(NEW + '1');
+    expect(await client.renewSourceLink('HTTP 403')).toBe(true);
+    client.source.identifier = client.linkRenewals.identifier;
+    expect(await client.renewSourceLink('HTTP 403')).toBe(true);
+    expect(set.mock.calls.map(([source, , options]) => [/=300$/.test(source.url), options.play])).toEqual([[true, true], [true, true]]);
+  });
+
+  it('tells the VPN prompt once the page had no new link, not while one is asked for', async () => {
+    const client = withRenewals(makeClient());
+    await setSource(client, makeSource(OLD));
+    client.vpnPrompt = {linkLost: vi.fn(), setSource: vi.fn()};
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let answer;
+    chrome.runtime.sendMessage.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    client.linkRefused(403, OLD + '&seg=40');
+    client.linkRefused(403, OLD + '&seg=41');
+    await settle();
+    expect(client.vpnPrompt.linkLost).not.toHaveBeenCalled();
+    answer(null);
+    await settle();
+    expect(client.vpnPrompt.linkLost).toHaveBeenCalledTimes(1);
+    // Another video on its way in meanwhile: its link is another.
+    chrome.runtime.sendMessage.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    client.linkRefused(403, OLD);
+    client.sourceRequests++;
+    answer(null);
+    await settle();
+    expect(client.vpnPrompt.linkLost).toHaveBeenCalledTimes(1);
+  });
+
   it('changes nothing without a new link, and asks at most twice in five minutes', async () => {
     const client = withRenewals(makeClient());
     await setSource(client, makeSource(OLD), (made) => {
