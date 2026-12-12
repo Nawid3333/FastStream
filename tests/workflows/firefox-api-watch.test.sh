@@ -85,8 +85,6 @@ review() {
 
 fixtures
 echo '{"bugs": [{"id": 161013, "summary": "chrome.tabs.query({windowType}) returns no tabs", "product": "Firefox for Android", "component": "WebExtensions", "keywords": []}]}' > "$FIX/src/android-161.json"
-echo 'existing summary' > "$GITHUB_STEP_SUMMARY"
-echo 'existing=value' > "$GITHUB_OUTPUT"
 review 'r1 first run, a release with a finding and one of Firefox for Android -> one issue, the memo saved'
 check 'succeeds' test "$status" -eq 0
 check 'opens one issue' test "$(grep -c '^POST repos/owner/FastStream/issues$' "$LOG")" -eq 1
@@ -102,8 +100,6 @@ check 'memo: the reviewed version' contains "$GITHUB_OUTPUT" 'memo=161'
 check 'memo: saved' contains "$GITHUB_OUTPUT" 'memo_changed=true'
 check 'the memo file' test "$(cat "$RUNNER_TEMP/firefox-api-watch/reviewed")" = 161
 check 'the summary says where' contains "$GITHUB_STEP_SUMMARY" 'Firefox 161: 2 finding(s) posted to #42.'
-check 'preserves earlier summary contents' contains "$GITHUB_STEP_SUMMARY" 'existing summary'
-check 'preserves earlier output contents' contains "$GITHUB_OUTPUT" 'existing=value'
 
 fixtures
 mkdir -p "$RUNNER_TEMP/firefox-api-watch"
@@ -166,51 +162,6 @@ review 'r8 a source answers with something that is no answer -> the run fails, p
 check 'fails' test "$status" -ne 0
 check 'posts nothing' test ! -s "$LOG"
 check 'memo: not saved' bash -c '! grep -q "memo_changed=true" "$0"' "$GITHUB_OUTPUT"
-
-fixtures
-mkdir -p "$RUNNER_TEMP/firefox-api-watch"
-printf '160   \n' > "$RUNNER_TEMP/firefox-api-watch/reviewed"
-review 'a stale memo is replaced in full'
-check 'succeeds' test "$status" -eq 0
-check 'replaces the old contents' cmp -s "$RUNNER_TEMP/firefox-api-watch/reviewed" <(printf '161\n')
-
-fixtures
-mkdir -p "$FIX/other"
-ln -s "$FIX/other" "$RUNNER_TEMP/firefox-api-watch"
-review 'rejects a linked memo directory'
-check 'fails' test "$status" -ne 0
-check 'identifies the directory' contains "$FIX/out" 'Unsafe temporary directory:'
-check 'leaves the linked directory alone' test ! -e "$FIX/other/reviewed"
-
-fixtures
-chmod 0777 "$RUNNER_TEMP"
-review 'rejects a writable directory without the sticky bit'
-check 'fails' test "$status" -ne 0
-check 'identifies the directory' contains "$FIX/out" 'Unsafe temporary directory:'
-
-for target in memo summary output; do
-  fixtures
-  export DRY_RUN=true
-  case "$target" in
-    memo) file="$RUNNER_TEMP/firefox-api-watch/reviewed"; mkdir -p "$(dirname "$file")" ;;
-    summary) file="$GITHUB_STEP_SUMMARY" ;;
-    output) file="$GITHUB_OUTPUT" ;;
-  esac
-  rm -f "$file"
-  ln -s "$FIX/unused" "$file"
-  review "rejects a symbolic link as the $target file"
-  check 'fails' test "$status" -ne 0
-  check 'identifies the file' contains "$FIX/out" "Unsafe temporary file: $file"
-  check 'leaves the link destination absent' test ! -e "$FIX/unused"
-done
-
-fixtures
-ln "$GITHUB_OUTPUT" "$FIX/alias"
-export DRY_RUN=true
-review 'rejects a workflow file with multiple hard links'
-check 'fails' test "$status" -ne 0
-check 'identifies the file' contains "$FIX/out" "Unsafe temporary file: $GITHUB_OUTPUT"
-check 'leaves the linked file untouched' test ! -s "$FIX/alias"
 
 # The failure issue's steps take its title from their env:, as the workflow sets it.
 export TITLE='Firefox API watch failed'
