@@ -767,25 +767,24 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse(false);
       return;
     }
-    const asking = Tabs.getFrameOrCreate(tabId, /** @type {number} */ (sender.frameId));
-    ensureOptions().then(() => {
-      const tab = Tabs.getTabOrCreate(tabId);
-      // Its page is gone meanwhile: not the user's next one.
-      if (!asking.isTracked()) {
-        sendResponse(false);
-        return;
-      }
-      // Nor by itself with another player in the tab: it may play, or save its video. A background started again
-      // has not counted those that sent it nothing yet, their kept frames tell.
-      const players = Math.max(tab.playerCount, Object.keys(tab.playerPageFrames).length);
-      if (msg.byItself && (players > 1 || Date.now() - tab.vpnReloadAt < VpnReloadAgainMs)) {
-        sendResponse(false);
-        return;
-      }
+    const tab = Tabs.getTabOrCreate(tabId);
+    const reload = () => {
       tab.vpnReloadAt = Date.now();
       if (msg.continuationOptions) expectContinuation(tab, msg.continuationOptions);
       chrome.tabs.reload(tabId, () => BackgroundUtils.checkMessageError('reload', true)); // closed meanwhile: no unhandled error
-      sendResponse(true);
+      return true;
+    };
+    if (!msg.byItself) {
+      sendResponse(reload());
+      return;
+    }
+    const asking = tab.getFrameOrCreate(/** @type {number} */ (sender.frameId));
+    ensureOptions().then(() => {
+      // Not with another player in the tab: it may play, or save its video. A background started again has not
+      // counted those that sent it nothing yet, their kept frames tell.
+      const players = Math.max(tab.playerCount, Object.keys(tab.playerPageFrames).length);
+      // Nor the user's next page, the one that asked gone meanwhile.
+      sendResponse(asking.isTracked() && players <= 1 && Date.now() - tab.vpnReloadAt >= VpnReloadAgainMs && reload());
     }).catch((e) => console.error(e));
     return true;
   } else if (msg.type === MessageTypes.OPEN_OPTIONS_PAGE) {

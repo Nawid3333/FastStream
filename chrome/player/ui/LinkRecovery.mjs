@@ -48,12 +48,17 @@ export class LinkRecovery {
     this.unsure = 0;
   }
 
-  /** A player built with a new link is at 0 until it shows something: the place before counts. */
+  /** A player built with a new link is at 0 until it shows something: the place before counts, unless the user sought to 0. */
   look() {
     const {client} = this;
-    if (client.player && client.currentTime > 0) {
-      this.place = {time: client.currentTime, duration: client.duration, playing: !!client.state.playing || !client.paused};
+    if (client.player && (client.currentTime > 0 || client.pastSeeks.length > 0)) {
+      this.place = {time: client.currentTime, duration: client.duration, playing: this.plays()};
     }
+  }
+
+  /** @return {boolean} */
+  plays() {
+    return !!this.client.state.playing || !this.client.paused;
   }
 
   /** Once a second. */
@@ -145,9 +150,8 @@ export class LinkRecovery {
    * @return {boolean}
    */
   rests() {
-    const {client} = this;
     this.look();
-    return !!this.place && !this.place.playing && !client.state.playing && client.paused;
+    return !!this.place && !this.place.playing && !this.plays();
   }
 
   /** The video played and fails now, with no switch known: said once nothing is left to play, not for one refused part. */
@@ -207,9 +211,9 @@ export class LinkRecovery {
   continuation() {
     this.look();
     const {client, place} = this;
-    const continuation = {autoPlay: !!place?.playing, fullscreenState: client.getFullscreenState()};
-    // Nothing shown yet: the time it was to start at, unless the user sought to the start.
-    const time = place?.time ?? (client.pastSeeks.length === 0 ? client.startTime : 0);
+    const continuation = {autoPlay: place ? place.playing : this.plays(), fullscreenState: client.getFullscreenState()};
+    // Nothing shown yet: the time it was to start at.
+    const time = place?.time ?? client.startTime;
     if (time < 1 || client.isLive() || !client.source) return continuation;
     // No length known: the next player goes by the address alone (ReloadedVideo.mjs).
     return {...continuation, resume: {url: client.source.url, time, duration: (place?.duration ?? client.duration) || NaN}};

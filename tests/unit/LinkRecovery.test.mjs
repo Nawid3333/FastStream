@@ -124,10 +124,9 @@ describe('LinkRecovery after Firefox VPN was switched', () => {
     Object.assign(client, {currentTime: 0, startTime: 600});
     recovery.tick();
     expect(recovery.continuation().resume).toEqual({url: LINK, time: 600, duration: 1440});
-    // The user sought to the start meanwhile.
-    client.pastSeeks = [600];
-    expect(recovery.continuation().resume).toBeUndefined();
-    client.pastSeeks = [];
+    expect(recovery.continuation().autoPlay).toBe(true);
+    Object.assign(client, {paused: true, state: {playing: false}});
+    expect(recovery.continuation().autoPlay).toBe(false);
     // No player, no length: the address alone tells the video then.
     client.duration = 0;
     const {resume} = recovery.continuation();
@@ -136,6 +135,18 @@ describe('LinkRecovery after Firefox VPN was switched', () => {
     expect(resumesIn(resume, {url: 'https://cdn.example/other.m3u8', duration: 1440})).toBe(false);
     client.isLive = () => true;
     expect(recovery.continuation().resume).toBeUndefined();
+  });
+
+  it('goes by the user\'s seek to the start, and the pause there, not by the place before', async () => {
+    const {client, recovery} = watching();
+    recovery.note(MOVED);
+    client.renewSourceLink.mockImplementation(async () => {
+      Object.assign(client, {currentTime: 0, pastSeeks: [100], paused: true, state: {playing: false}});
+      return false;
+    });
+    expect(await recovery.afterSwitch(true)).toBe(true);
+    expect(asked()).toEqual([]);
+    expect(recovery.continuation()).toEqual({autoPlay: false, fullscreenState: 'none'});
   });
 
   it('gives a live stream no place to go on at: it joins at its edge', async () => {
@@ -271,7 +282,7 @@ describe('LinkRecovery after Firefox VPN was switched', () => {
   it('starts over with another video', () => {
     const {client, recovery} = watching();
     recovery.note(MOVED);
-    Object.assign(client, {source: {url: 'https://cdn.example/next.m3u8', identifier: 'next'}, player: null, currentTime: 0});
+    Object.assign(client, {source: {url: 'https://cdn.example/next.m3u8', identifier: 'next'}, player: null, currentTime: 0, paused: true, state: {playing: false}});
     recovery.setSource(client.source);
     expect(recovery.failsForSwitch()).toBe(false);
     expect(recovery.continuation()).toEqual({autoPlay: false, fullscreenState: 'none'});
@@ -328,7 +339,7 @@ describe('LinkRecovery with no switch known', () => {
 
   it('leaves a video that never played to its own load error', () => {
     const {client, recovery, said} = watching();
-    Object.assign(client, {source: {url: 'https://cdn.example/next.m3u8', identifier: 'next'}, player: null, currentTime: 0});
+    Object.assign(client, {source: {url: 'https://cdn.example/next.m3u8', identifier: 'next'}, player: null, currentTime: 0, paused: true, state: {playing: false}});
     recovery.setSource(client.source);
     recovery.lost();
     client.interfaceController.failed = true;

@@ -2242,8 +2242,9 @@ page could be told any address to load as an image (`page-fetch.js` knows the on
 loaded again for the last one's player, and a player whose end woke the event page still counted (`FRAME_REMOVED`).
 Fourth round: the page of a frame whose way is unknown was asked all the same (`followPages`); a new link was noted for
 the tab's next page; between the question for the way and the reload the tab's state could still change (`VPN_STATUS`
-waits for it now); a pause less than a second before the answer was missed (`LinkRecovery.look`); a seek to 0:00 before
-anything showed gave way to the start time. Rejected:
+waits for it now); a pause less than a second before the answer was missed (`LinkRecovery.look`); a seek to 0:00 gave way
+to the time before it; a video reloaded before it showed anything did not play on by itself; a click on the message
+waited for the tab's state, and the user could be on another page by then. Rejected:
 
 - **A new link's page may be fetched another way than noted**, when two players of one site whose tabs go different
   ways ask at the same moment. A site's pages go one way; only Firefox's "Continue without VPN" differs by tab. The

@@ -198,6 +198,8 @@ describe('loading the page again for the player', () => {
     await watching({session});
     await wakeSlowly(session);
     const answer = reload({byItself: false});
+    // At once: nothing comes between the click and the reload.
+    expect(bg.reloaded).toEqual([1]);
     await bg.wait(100);
     expect(await answer).toBe(true);
     const {Tabs} = await import('../../chrome/background/background.mjs');
