@@ -2164,11 +2164,17 @@ readyState 0 behind "This video is copy-protected (DRM)…", where Vimeo's own p
   hoster's "expired" page.
 - **`NetRequestRuleManager.addHeaderRule`** - `urlFilter` has no escape character: a `\` is a
   literal character to match (Firefox's CompiledUrlFilter), so escaping a `*` made the rule
-  demand a backslash no URL has (an Akamai `acl=/*` token got no Referer). The URL goes in
-  unescaped: a `*`, `^` or `|` from it can only widen the match, and the rule is held to one
-  tab and a few seconds. A `|` at the very end would anchor the end, so a `*` follows it. Rules
-  whose removal failed three times are removed again in the same call that adds a new one, as
-  the browser may still hold their ids.
+  demand a backslash no URL has (an Akamai `acl=/*` token got no Referer). For headers such as
+  the Referer the URL goes in unescaped: a `*`, `^` or `|` from it can only widen the match,
+  and the rule is held to one tab, the extension's own requests and a few seconds. A `|` at the
+  very end would anchor the end, so a `*` follows it. A Cookie or Authorization goes to that
+  exact URL only (CodeRabbit's security scan, 2026-12-12): a `*` in a key's host name passes the
+  URL parser and widened the rule to other sites. Its rule is an escaped, anchored,
+  case-sensitive `regexFilter`, and a host that is no host name gets no rule (an underscore is
+  allowed, as CDNs use it). Measured in Firefox 162: a 4 KB signed URL, a `#fragment` and a
+  `^`/`|` in the query still get the cookie (`header-rules.e2e.mjs`). Rules whose removal
+  failed three times are removed again in the same call that adds a new one, as the browser may
+  still hold their ids.
 - **`TabTracker.trimTracked`** - A page that is never left grew its frame's source and subtitle
   lists without end: an HLS or DASH player's pieces are detected one by one, thousands in an
   evening, and each went to every player tab. A list keeps at most `SameShapeLimit` files of
