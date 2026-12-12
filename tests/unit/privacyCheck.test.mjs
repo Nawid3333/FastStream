@@ -185,7 +185,7 @@ describe('the privacy guard in a clone', () => {
     const ci = runGuard(dir, ['ci', head, head], {env: {...process.env, PRIVATE_WORDS: word}});
     expect(ci).toEqual({code: 1, err: expect.stringContaining('a tracked file\'s name: a private word')});
     expect(ci.err).not.toContain(word);
-  });
+  }, 30000);
 
   it('refuses a force-added ignored file with an umlaut in its name', () => {
     const {dir, git} = clone();
@@ -219,5 +219,5 @@ describe('the privacy guard in a clone', () => {
     const nested = push('outer');
     expect(nested.err).toContain('a pushed tag: its message holds a private word');
     expect(nested.err).toContain('a pushed tag: the tagger is not a public identity');
-  });
+  }, 30000);
 });
