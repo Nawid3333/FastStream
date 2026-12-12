@@ -382,7 +382,7 @@
                     var alreadyCollectedLine = false;
                     while (self.buffer) {
                         // We can't parse a line until we have the full line.
-                        if (!/\n|\r[^]/.test(self.buffer)) {
+                        if (!alreadyCollectedLine && !/\n|\r[^]/.test(self.buffer)) {
                             return this;
                         }
 

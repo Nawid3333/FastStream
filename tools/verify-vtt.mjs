@@ -116,12 +116,17 @@ const CHANGES = [
     from: '  this.regionList = [];',
     to: '  this.regionList = new Map();',
   },
-  ...['the first line', 'the lines after it'].map((where) => ({
-    what: `${where}: a CR alone ends one, as collectNextLine reads it. The search for an LF read the rest of the ` +
-      'file again for each line (2026-12-12)',
+  {
+    what: 'the first line: a CR alone ends one, as collectNextLine reads it (2026-12-12)',
     from: String.raw`/\r\n|\n/.test(self.buffer)`,
     to: String.raw`/\n|\r[^]/.test(self.buffer)`,
-  })),
+  },
+  {
+    what: 'the lines after it: the same (the search for an LF read the rest of the file again for each line), ' +
+      'and a timing line already read was lost with only a last line without an end after it (2026-12-12)',
+    from: String.raw`if (!/\r\n|\n/.test(self.buffer))`,
+    to: String.raw`if (!alreadyCollectedLine && !/\n|\r[^]/.test(self.buffer))`,
+  },
 ];
 
 // Appended so the bundle, which assigns to a global, can be imported.
