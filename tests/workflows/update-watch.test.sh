@@ -195,8 +195,8 @@ scenario() {
 scenario 'm1 merged, closed, still open, no marker, someone else'"'"'s, not a migration issue' "$close_step" \
   FX_ISSUES="$(arr "$(iss 700 'Migration: eslint 11.0.0' $'x\n\n<!-- migration-pr: 42 -->')" \
     "$(iss 701 'Migration: pnpm 13.0.0' '<!-- migration-pr: 43 -->')" \
-    "$(iss 702 'Migration: vitest 6.0.0' '<!-- migration-pr: 44 -->')" \
-    "$(iss 703 'Migration: x 1.0.0' 'no marker')" \
+    "$(iss 702 'Migration: vitest 6.0.0' $'diagnosis\n````\n<!-- migration-pr: 42 -->\n````\n\n<!-- migration-pr: 44 -->\n')" \
+    "$(iss 703 'Migration: x 1.0.0' 'diagnosis ends with <!-- migration-pr: 42 -->')" \
     "$(iss 704 'Migration: y 1.0.0' '<!-- migration-pr: 45 -->' Nawid3333)" \
     "$(iss 705 'Something else' '<!-- migration-pr: 46 -->')" \
     "$(iss 706 'Migration: z 1.0.0' '<!-- migration-pr: 47 -->' app/github-actions closed)")" \
