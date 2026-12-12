@@ -1080,19 +1080,10 @@ extension is known only then).
   `gapTolerance`), so in a film nearly every range is read; only picture runs longer than that are skipped
   (`audioTrackSave.test.mjs`, 200 kB of picture between the sound's chunks). Every track of the file is
   savable, Dolby and DTS too (`getSavableAudioLevels`; `getAudioLevels` lists only those Firefox plays).
-<!-- coderabbit-ai-generated:v1 -->
-
-<!-- coderabbit-ai-generated-section:v1:008bb410f90ed868cb4048c5ff0f3c8dc54ca68999f8ea7dcee03fea2805ec8b -->
-
 - **DirectVideoPlayer**: Mediabunny's `UrlSource` with the headers the video's save sends, three tries a
   range (Mediabunny's own default retries for ever), and the track marked default, else the first: the one
-  Firefox's player plays, the only choice it offers. Only single-file formats are enabled: playlist URLs must
-  not inherit the original file's headers.
-  The direct audio unit test checks that playlist bytes are rejected even when served from a file URL.
-
-
-<!-- /coderabbit-ai-generated:v1 -->
-
+  Firefox's player plays, the only choice it offers. The remuxer opens no playlist (`FILE_FORMATS`): `UrlSource`
+  would send the file's headers, its Cookie included, to every address one names.
 - **The file**: a packet copy, nothing decoded, so Dolby and DTS save too. The remuxer's (MP4 player, direct,
   muxed fMP4) is a fragmented MP4 from `MP4Writer`, or a MOV for PCM an MP4 has no sample entry for (8-bit,
   A-law, mu-law; `audioContainer`); the merger's and HLS2MP4's are MP4s with the moov in front.

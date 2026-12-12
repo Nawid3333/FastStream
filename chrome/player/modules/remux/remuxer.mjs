@@ -1,10 +1,13 @@
 // @ts-check
 import {EventEmitter} from '../eventemitter.mjs';
 import {FSBlob} from '../FSBlob.mjs';
-import {ALL_FORMATS, BlobSource, EncodedPacketSink, Input, Mp4OutputFormat} from './mediabunny.mjs';
+import {ALL_FORMATS, BlobSource, EncodedPacketSink, HLS, Input, Mp4OutputFormat} from './mediabunny.mjs';
 import {MP4Writer} from './mp4-writer.mjs';
 
 /** @typedef {import('./mediabunny.mjs').InputAudioTrack} InputAudioTrack */
+
+// No playlist: a UrlSource would send the file's headers to every address the playlist names.
+const FILE_FORMATS = ALL_FORMATS.filter((format) => format !== HLS);
 
 /**
  * The file a sound track is copied into: MP4 (.m4a) takes every compressed codec, MOV the PCM
@@ -69,13 +72,12 @@ export class Remuxer extends EventEmitter {
 
   /**
    * @param {import('./mediabunny.mjs').Source} source a track's init segment followed by its fragments, or a whole file
-   * @param {import('./mediabunny.mjs').InputFormat[]} [formats] formats to probe
    * @return {Input}
    */
-  makeInput(source, formats = ALL_FORMATS) {
+  makeInput(source) {
     const input = new Input({
       source,
-      formats,
+      formats: FILE_FORMATS,
     });
     // Disposed in destroy(), which every way out of convert() reaches.
     this.inputs.push(input);
@@ -220,12 +222,11 @@ export class Remuxer extends EventEmitter {
    * @param {import('./mediabunny.mjs').Source} source the file, or a track's init segment followed by its fragments
    * @param {(tracks: Array<InputAudioTrack>) => Promise<InputAudioTrack|null|undefined>} pick the track to copy
    * @param {number} duration in seconds, for the progress; 0 when not known
-   * @param {import('./mediabunny.mjs').InputFormat[]} [formats] formats to probe
    * @return {Promise<{blob: Blob, extension: string}>}
    */
-  async copyAudio(source, pick, duration, formats) {
+  async copyAudio(source, pick, duration) {
     try {
-      const input = this.makeInput(source, formats);
+      const input = this.makeInput(source);
       this.stopReading = () => input.dispose();
       this.checkCancelled();
       const track = await pick(await input.getAudioTracks());
