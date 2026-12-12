@@ -220,7 +220,8 @@ async function recieveSources(request, sendResponse) {
   if (subs) {
     // Cleared while they were fetched (the next video set, or the user's "clear"): they are the video before's.
     const generation = /** @type {FastStreamWindow} */ (window).fastStream.subtitlesGeneration;
-    subs = await loadSubtitles(subs);
+    const {subtitleDownloadController} = /** @type {FastStreamWindow} */ (window).fastStream.interfaceController.subtitlesManager;
+    subs = await loadSubtitles(subs, subtitleDownloadController.signal);
     const sorted = await sortSubtitles(/** @type {SubtitleData[]} */ (subs));
     subs = generation === /** @type {FastStreamWindow} */ (window).fastStream.subtitlesGeneration ? sorted : /** @type {SubtitleData[]} */ ([]);
 

@@ -6,6 +6,7 @@ import {isTextEntryTarget} from '../../options/KeybindUtils.mjs';
 import {SubtitleTrack} from '../../SubtitleTrack.mjs';
 import {AlertPolyfill} from '../../utils/AlertPolyfill.mjs';
 import {RequestUtils} from '../../utils/RequestUtils.mjs';
+import {subtitleRequestOptions} from '../../utils/SubtitleFetch.mjs';
 import {SubtitleSyncUtils} from '../../utils/SubtitleSyncUtils.mjs';
 import {SubtitleUtils} from '../../utils/SubtitleUtils.mjs';
 import {Utils} from '../../utils/Utils.mjs';
@@ -22,6 +23,7 @@ export class SubtitlesManager extends EventEmitter {
   constructor(client) {
     super();
     this.client = client;
+    this.subtitleDownloadController = new AbortController();
 
     /** @type {Array<SubtitleTrack>} */
     this.tracks = [];
@@ -176,6 +178,8 @@ export class SubtitlesManager extends EventEmitter {
 
   clearTracks() {
     this.openSubtitlesSearch.dropPendingDownloads();
+    this.subtitleDownloadController.abort();
+    this.subtitleDownloadController = new AbortController();
     this.tracks.length = 0;
     this.activeTracks.length = 0;
     this.updateTrackList();
@@ -267,7 +271,7 @@ export class SubtitlesManager extends EventEmitter {
     AlertPolyfill.toast('info', Localize.getMessage('player_subtitles_addtrack_downloading'));
     // requestSimple's callback: what failed, if anything; the answer, none when the
     // request threw; the body, an ArrayBuffer here, false on a failure.
-    RequestUtils.requestSimple({url, responseType: 'arraybuffer'}, (/** @type {Error|undefined} */ err, /** @type {import('../../utils/RequestUtils.mjs').RequestResult|undefined} */ req, /** @type {ArrayBuffer|false} */ body) => {
+    RequestUtils.requestSimple({url, ...subtitleRequestOptions(this.subtitleDownloadController.signal)}, (/** @type {Error|undefined} */ err, /** @type {import('../../utils/RequestUtils.mjs').RequestResult|undefined} */ req, /** @type {ArrayBuffer|false} */ body) => {
       if (generation !== this.openSubtitlesSearch.downloadGeneration) return;
       if (!err && body) {
         try {
