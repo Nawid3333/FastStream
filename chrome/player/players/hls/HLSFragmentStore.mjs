@@ -2,18 +2,27 @@
 import {DownloadStatus} from '../../enums/DownloadStatus.mjs';
 import {HLSFragment} from './HLSFragment.mjs';
 
-// A level's segments are stored from its first, at sn - snBase: a live stream's sn may be in the millions.
+// Keep array positions dense and ordered by media sequence. A fragment's own sn remains
+// relative to the first sequence so saving can still detect missing segments.
 
 /** @typedef {Array<HLSFragment> & {snBase?: number}} FragmentStore */
 /**
  * @param {FragmentStore|undefined} fragments - None before the level was first stored.
- * @param {number} sn
- * @return {?number} Null without a store, or before the level's first segment (HLSLoader downloads it as it is).
+ * @param {number} sn - The media sequence from hls.js.
+ * @return {?number} The array position, or null if the loader must fetch the segment directly.
  */
 export function storeIndex(fragments, sn) {
-  if (fragments?.snBase === undefined) return null;
-  const index = sn - fragments.snBase;
-  return index >= 0 ? index : null;
+  if (!fragments || !Number.isFinite(sn)) return null;
+  let low = 0;
+  let high = fragments.length;
+  while (low < high) {
+    const index = Math.floor((low + high) / 2);
+    const sequence = Number(fragments[index].hlsFrag.sn);
+    if (sequence === sn) return index;
+    if (sequence < sn) low = index + 1;
+    else high = index;
+  }
+  return null;
 }
 
 /**
@@ -27,6 +36,8 @@ export function storeLevel(client, levelDetails, identifierOf) {
   const fragments = levelDetails.fragments;
   // A live window starts where hls.js placed it, or each refresh would overlap the old fragments.
   let time = fragments[0]?.start || 0;
+  /** @type {Map<string, {base: number, entries: Map<number, HLSFragment>}>} */
+  const levels = new Map();
   fragments.forEach((fragment, i) => {
     const identifier = identifierOf(fragment.level);
     if (fragment.initSegment && i === 0) {
@@ -41,37 +52,39 @@ export function storeLevel(client, levelDetails, identifierOf) {
     fragment.levelIdentifier = identifier;
     fragment.trackID = levelDetails.trackID;
 
-    const base = /** @type {FragmentStore|undefined} */ (client.getFragments(identifier))?.snBase ?? fragment.sn;
-    const index = fragment.sn - base;
-    if (index < 0) {
-      return;
+    const sequence = fragment.sn;
+    if (typeof sequence !== 'number' || !Number.isFinite(sequence)) return;
+    let level = levels.get(identifier);
+    if (!level) {
+      const store = /** @type {FragmentStore|undefined} */ (client.getFragments(identifier));
+      level = {base: store?.snBase ?? sequence, entries: new Map()};
+      levels.set(identifier, level);
+      for (const stored of store || []) {
+        const storedSequence = Number(stored.hlsFrag.sn);
+        if (levelDetails.live && storedSequence < sequence && stored.status === DownloadStatus.WAITING && stored.canFree()) {
+          continue;
+        }
+        level.entries.set(storedSequence, stored);
+      }
     }
-    const stored = /** @type {HLSFragment|undefined} */ (client.getFragment(identifier, index));
+
+    if (sequence < level.base) return;
+    const stored = level.entries.get(sequence);
     // One not downloaded yet takes the latest address: a live playlist renews its segments' tokens.
     if (!stored || (stored.status === DownloadStatus.WAITING && stored.canFree() && stored.hlsFrag.url !== fragment.url)) {
-      client.makeFragment(identifier, index, new HLSFragment(fragment, start, end, index));
+      level.entries.set(sequence, new HLSFragment(fragment, start, end, sequence - level.base));
     }
-    /** @type {FragmentStore} */ (client.getFragments(identifier)).snBase = base;
   });
 
-  if (levelDetails.live && fragments.length) {
-    const store = /** @type {FragmentStore|undefined} */ (client.getFragments(identifierOf(fragments[0].level)));
-    const windowStart = storeIndex(store, fragments[0].sn);
-    if (windowStart !== null) {
-      forgetPassed(/** @type {FragmentStore} */ (store), windowStart);
-    }
-  }
-}
-
-/**
- * @param {FragmentStore} store
- * @param {number} windowStart
- */
-function forgetPassed(store, windowStart) {
-  for (let i = 0; i < windowStart; i++) {
-    const fragment = store[i];
-    if (fragment && fragment.status === DownloadStatus.WAITING && fragment.canFree()) {
-      delete store[i];
+  for (const [identifier, {base, entries}] of levels) {
+    const sequences = [...entries.keys()].sort((a, b) => a - b);
+    sequences.forEach((sequence, index) => {
+      client.makeFragment(identifier, index, /** @type {HLSFragment} */ (entries.get(sequence)));
+    });
+    const store = /** @type {FragmentStore|undefined} */ (client.getFragments(identifier));
+    if (store) {
+      store.length = sequences.length;
+      store.snBase = base;
     }
   }
 }
