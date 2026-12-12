@@ -22,7 +22,7 @@ function keptParameters(link, dead) {
 }
 
 /**
- * Same host and path; of several, the one that kept most parameters (none on a tie).
+ * Same host and path, without downgrading HTTPS; of several, the one that kept most parameters (none on a tie).
  * @param {string} text
  * @param {string} refused
  * @return {?string}
@@ -50,6 +50,7 @@ export function findFreshLink(text, refused) {
       } catch (e) {
         continue;
       }
+      if (dead.protocol === 'https:' && candidate.protocol !== 'https:') continue;
       if (candidate.host === dead.host && candidate.pathname === dead.pathname && link !== old) {
         found.set(link, keptParameters(candidate, dead));
       }

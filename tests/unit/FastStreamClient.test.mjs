@@ -2962,6 +2962,26 @@ describe('FastStreamClient, a link the server refuses', () => {
     expect(plays).toEqual([300]);
   });
 
+  it('checks inherited headers against the original source before accepting a new URL', async () => {
+    const client = withRenewals(makeClient());
+    const headers = {cookie: 'session=test', authorization: 'Bearer test', referer: 'https://page.test/'};
+    const source = makeSource(OLD, {headers});
+    await setSource(client, source);
+    const set = vi.spyOn(client, 'setSource').mockResolvedValue(undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    // The real background excludes a different host. Check the player's header policy independently.
+    const otherSite = 'https://other.test/v.m3u8?sig=new';
+    chrome.runtime.sendMessage.mockResolvedValueOnce(otherSite).mockResolvedValueOnce(NEW);
+    expect(await client.renewSourceLink(403)).toBe(true);
+    expect(set.mock.calls[0][0].url).toBe(otherSite);
+    expect(set.mock.calls[0][0].headers).toEqual({referer: headers.referer});
+
+    expect(await client.renewSourceLink(403)).toBe(true);
+    expect(set.mock.calls[1][0]).toMatchObject({url: NEW, headers});
+    expect(source.headers).toEqual({cookie: 'session=test', authorization: 'Bearer test', referer: 'https://page.test/'});
+  });
+
   it('changes nothing without a new link, and asks at most twice in five minutes', async () => {
     const client = withRenewals(makeClient());
     await setSource(client, makeSource(OLD), (made) => {

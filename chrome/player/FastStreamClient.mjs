@@ -56,6 +56,7 @@ import {closerTo, menuQualities, playableSwitch, sizeClass} from './utils/PageQu
 import {desiredHeight, pickQuality} from './utils/PageQualityPick.mjs';
 import {showUnplayableAudio, unplayableAudioFailure} from './ui/UnplayableAudio.mjs';
 import {UnplayableAudioError} from './players/AudioCodecSupport.mjs';
+import {sourceHeadersFor} from './VideoSource.mjs';
 
 
 const SET_VOLUME_USING_NODE = EnvUtils.isWebAudioSupported();
@@ -1689,6 +1690,8 @@ export class FastStreamClient extends EventEmitter {
     renewals.playing = wasPlaying;
     console.warn('Playing on with the page\'s new link at ' + time);
     const again = source.copy();
+    // Check inherited login headers against the original URL before rebinding the source.
+    again.headers = {...sourceHeadersFor(source, fresh)};
     again.url = fresh;
     // The time as recoverPlayer gives it; not for a live stream, which joins at its edge.
     if (!this.isLive() && time >= 1) {
