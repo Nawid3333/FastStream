@@ -1,20 +1,13 @@
 // express
 import express from 'express';
 import {rateLimit} from 'express-rate-limit';
-import {randomBytes} from 'node:crypto';
 import fs from 'fs';
 
 const fileDir = './output';
 const port = Number(process.env.PORT) || 3000;
-const replayPrefix = `/${randomBytes(32).toString('hex')}`;
-const playbackOrigin = process.env.REPLAY_ORIGIN;
-if (playbackOrigin) {
-  const origin = URL.parse(playbackOrigin);
-  if (!origin?.host || !['http:', 'https:', 'moz-extension:', 'chrome-extension:'].includes(origin.protocol) ||
-      playbackOrigin !== `${origin.protocol}//${origin.host}`) {
-    throw new Error('REPLAY_ORIGIN must be one exact playback origin, with no trailing slash');
-  }
-}
+// The origin of a web page that may read the recordings (the web build's, say). FastStream
+// in Firefox needs no entry here: its host permission reads them without CORS.
+const replayOrigin = process.env.REPLAY_ORIGIN;
 
 const app = express();
 
@@ -44,20 +37,17 @@ for (let i = 0; i < numberOfEntries; i++) {
 // (CodeQL's js/missing-rate-limiting).
 app.use(rateLimit({windowMs: 1000, limit: 1000, standardHeaders: 'draft-8', legacyHeaders: false}));
 
+// A site that points its own name at 127.0.0.1 would be same-origin and need no CORS.
+app.use((req, res, next) => {
+  if (req.hostname === '127.0.0.1' || req.hostname === 'localhost') return next();
+  res.sendStatus(403);
+});
+
 // GET (and HEAD, which express answers for a GET route)
-app.use((req, res) => {
-  if (!req.path.startsWith(`${replayPrefix}/`)) return res.sendStatus(404);
-  const origin = req.get('Origin');
-  if (origin !== undefined && origin !== playbackOrigin) return res.sendStatus(403);
-
-  const dataLocation = req.method === 'GET' || req.method === 'HEAD' ?
-    files.get(req.path.slice(replayPrefix.length)) : undefined;
-  if (!dataLocation) return res.sendStatus(404);
-
-  res.vary('Origin');
-  if (origin !== undefined) res.set('Access-Control-Allow-Origin', playbackOrigin);
-  res.set('Cache-Control', 'no-store');
-  res.set('Referrer-Policy', 'no-referrer');
+app.use((req, res, next) => {
+  const dataLocation = req.method === 'GET' || req.method === 'HEAD' ? files.get(req.path) : undefined;
+  if (!dataLocation) return next();
+  if (replayOrigin) res.header('Access-Control-Allow-Origin', replayOrigin);
   res.sendFile(dataLocation, {
     root: fileDir,
   });
@@ -68,7 +58,4 @@ app.use((req, res) => {
 // the CDN's tokens. On all interfaces, anyone on the same network could fetch it.
 app.listen(port, '127.0.0.1', () => {
   console.log(`Listening on port ${port} of 127.0.0.1`);
-  // Append recorded paths without their leading slash. Keep this URL private.
-  // For cross-origin playback, set REPLAY_ORIGIN to the player's exact origin.
-  console.log(`Private replay base URL: http://127.0.0.1:${port}${replayPrefix}/`);
 });

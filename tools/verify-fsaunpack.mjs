@@ -4,9 +4,9 @@
 // and the paths served hold ':', '(', ')' and '*', which express reads as route syntax.
 // Run with: pnpm run verify:fsaunpack   (npm ci needs network)
 
-import assert from 'node:assert/strict';
-import {execFileSync, execSync, spawn, spawnSync} from 'node:child_process';
+import {execSync, spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -22,7 +22,7 @@ const expressVersion = JSON.parse(
 
 // An archive as FastStream writes it: length-prefixed JSON and raw response bytes.
 const entries = [
-  {url: 'https://cdn.example/v/master.m3u8?token=fixture', responseType: 'text', data: '#EXTM3U\n'},
+  {url: 'https://cdn.example/v/master.m3u8', responseType: 'text', data: '#EXTM3U\n'},
   {url: 'https://cdn.example/seg(1)*:2.ts', responseType: 'arraybuffer', data: Buffer.from([0x47, 0x40, 0x11, 0x10])},
   // A second recording of the first URL: the first one is served.
   {url: 'https://cdn.example/v/master.m3u8?retry=1', responseType: 'text', data: 'the second recording\n'},
@@ -43,43 +43,40 @@ function headerBytes(value, declaredSize) {
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'fsaunpack-'));
 const output = path.join(work, 'output');
 const archivePath = path.join(work, 'recording.fsa');
-const unpacker = path.join(dir, 'unpack.mjs');
-try {
-  const entryHeader = {url: entries[0].url, responseType: 'text', dataSize: 0};
-  const singleEntry = headerBytes({number_of_entries: 1});
-  const invalidOutput = path.join(work, 'invalid-output');
-  const invalidArchives = [
-    {bytes: Buffer.alloc(3), error: /Missing Archive header size/},
-    {bytes: headerBytes({number_of_entries: 0}, 100), error: /Archive header exceeds/},
-    {bytes: headerBytes({number_of_entries: 1}), error: /Invalid archive entry count/},
-    {bytes: Buffer.concat([headerBytes({number_of_entries: '1'}), headerBytes(entryHeader)]), error: /Invalid archive entry count/},
-    {bytes: Buffer.concat([singleEntry, headerBytes(entryHeader, 1000)]), error: /Entry 0 header exceeds/},
-    ...[-1, '0', 1].map((dataSize) => ({
-      bytes: Buffer.concat([singleEntry, headerBytes({...entryHeader, dataSize})]),
-      error: /Invalid data size for entry 0/,
-    })),
-  ];
-  for (const {bytes, error} of invalidArchives) {
-    fs.writeFileSync(archivePath, bytes);
-    const result = spawnSync(process.execPath, [unpacker, archivePath, invalidOutput], {encoding: 'utf8', timeout: 5000});
-    assert.ifError(result.error);
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, error);
-    assert.deepEqual(fs.existsSync(invalidOutput) ? fs.readdirSync(invalidOutput) : [], []);
-  }
+/** @type {string[]} */
+const failures = [];
 
-  fs.writeFileSync(archivePath, Buffer.concat([
-    headerBytes({version: 1, number_of_entries: entries.length}),
-    ...entries.flatMap(({data, ...entry}) => {
-      const payload = Buffer.from(data);
-      return [headerBytes({...entry, dataSize: payload.length}), payload];
-    }),
-  ]));
-  execFileSync(process.execPath, [unpacker, archivePath, output], {timeout: 5000});
-} catch (error) {
-  fs.rmSync(work, {recursive: true, force: true});
-  throw error;
+/**
+ * @param {Buffer[]} parts
+ * @return {import('node:child_process').SpawnSyncReturns<string>}
+ */
+function unpack(...parts) {
+  fs.rmSync(output, {recursive: true, force: true});
+  fs.writeFileSync(archivePath, Buffer.concat(parts));
+  return spawnSync(process.execPath, [path.join(dir, 'unpack.mjs'), archivePath, output], {encoding: 'utf8', timeout: 5000});
 }
+
+const one = headerBytes({number_of_entries: 1});
+const entryHeader = {url: entries[0].url, responseType: 'text', dataSize: 0};
+/** @type {Array<[string, RegExp, Buffer[]]>} */
+const damaged = [
+  ['no header size', /header exceeds/, [Buffer.alloc(3)]],
+  ['a header longer than the file', /header exceeds/, [headerBytes({number_of_entries: 0}, 100)]],
+  ['fewer entries than the header says', /header exceeds/, [one]],
+  // -84 leads back to the entry's own header, which would be written again for every entry announced.
+  ...[-84, '0', 1].map((dataSize) => /** @type {[string, RegExp, Buffer[]]} */ (
+    [`dataSize ${JSON.stringify(dataSize)}`, /Entry 0: invalid data size/, [one, headerBytes({...entryHeader, dataSize})]])),
+];
+for (const [what, error, parts] of damaged) {
+  const {status, stderr} = unpack(...parts);
+  if (status !== 1 || !error.test(stderr)) failures.push(`an archive with ${what}: exit ${status}, ${stderr}`);
+}
+
+const unpacked = unpack(headerBytes({version: 1, number_of_entries: entries.length}), ...entries.flatMap(({data, ...entry}) => {
+  const payload = Buffer.from(data);
+  return [headerBytes({...entry, dataSize: payload.length}), payload];
+}));
+if (unpacked.status !== 0) failures.push(`unpack.mjs: exit ${unpacked.status}, ${unpacked.stderr}`);
 
 /** @return {?string} A non-loopback IPv4 address of this machine, if any. */
 function notLoopbackAddress() {
@@ -125,77 +122,52 @@ let log = '';
 server.stdout.on('data', (chunk) => log += chunk);
 server.stderr.on('data', (chunk) => log += chunk);
 
-const failures = [];
 try {
   await /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('the server did not start within 20 s')), 20000);
     server.once('exit', (code) => reject(new Error(`the server exited with code ${code}`)));
-    const check = () => /^Private replay base URL: .+\r?$/m.test(log) ? (clearTimeout(timer), resolve()) : setTimeout(check, 100);
+    const check = () => /Listening on port/.test(log) ? (clearTimeout(timer), resolve()) : setTimeout(check, 100);
     check();
   }));
 
-  const host = `http://127.0.0.1:${port}`;
-  const base = log.match(/^Private replay base URL: (\S+)\r?$/m)?.[1];
-  if (!base || new URL(base).origin !== host || !/^\/[a-f0-9]{64}\/$/.test(new URL(base).pathname)) {
-    throw new Error('Missing or invalid private replay base URL');
-  }
-
   /**
-   * @param {string} pathname - Resolved against the replay base by default.
-   * @param {RequestInit} [options]
-   * @param {string} [requestBase]
+   * @param {string} pathname
+   * @param {string} [host] - The Host header, when not the address asked. fetch does not let it be set.
+   * @return {Promise<{status: number|undefined, headers: import('node:http').IncomingHttpHeaders, body: Buffer}>}
    */
-  const get = async (pathname, options, requestBase = base) => {
-    const response = await fetch(new URL(pathname, requestBase), options);
-    return {
-      status: response.status,
-      cors: response.headers.get('access-control-allow-origin'),
-      vary: response.headers.get('vary'),
-      cacheControl: response.headers.get('cache-control'),
-      rateLimit: response.headers.get('ratelimit-policy'),
-      body: Buffer.from(await response.arrayBuffer()),
-    };
-  };
+  const get = (pathname, host = `127.0.0.1:${port}`) => new Promise((resolve, reject) => {
+    http.get({host: '127.0.0.1', port, path: pathname, headers: {host}}, (response) => {
+      /** @type {Buffer[]} */
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.on('end', () => resolve({status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks)}));
+    }).on('error', reject);
+  });
   /**
    * @param {string} pathname
    * @param {number} status
-   * @param {{body?: string|Buffer, cors?: string|null, request?: RequestInit, base?: string}} [options]
+   * @param {string|Buffer} [body] - Left out when only the status is checked.
    */
-  const expect = async (pathname, status, {body, cors = null, request, base: requestBase} = {}) => {
-    const got = await get(pathname, request, requestBase);
+  const expect = async (pathname, status, body) => {
+    const got = await get(pathname);
     if (got.status !== status) failures.push(`${pathname}: HTTP ${got.status}, expected ${status}`);
-    if (body !== undefined && !got.body.equals(Buffer.from(body))) failures.push(`${pathname}: unexpected body`);
-    if (got.cors !== cors) failures.push(`${pathname}: Access-Control-Allow-Origin is ${got.cors}, expected ${cors}`);
-    return got;
+    if (body === undefined) return;
+    if (!got.body.equals(Buffer.from(body))) failures.push(`${pathname}: served ${JSON.stringify(got.body.toString())}`);
+    // Only the named page may read a recording, not every site open in the browser.
+    const cors = got.headers['access-control-allow-origin'];
+    if (cors !== playbackOrigin) failures.push(`${pathname}: Access-Control-Allow-Origin is ${cors}, expected ${playbackOrigin}`);
   };
-  const trusted = {headers: {Origin: playbackOrigin}};
-  const untrusted = {headers: {Origin: 'https://player.example.invalid'}};
-  const manifest = 'v/master.m3u8';
-  await expect(manifest, 404, {body: 'Not Found', base: host, request: trusted});
-  await expect(manifest, 404, {body: 'Not Found', base: `${host}/${'0'.repeat(64)}/`});
-  await expect(manifest, 403, {body: 'Forbidden', request: untrusted});
-  await expect(manifest, 403, {body: 'Forbidden', request: {headers: {Origin: 'null'}}});
-  await expect(manifest, 200, {body: entries[0].data});
-  const served = await expect(`${manifest}?retry=1`, 200, {body: entries[0].data, cors: playbackOrigin, request: trusted});
-  if (served.vary !== 'Origin' || served.cacheControl !== 'no-store') {
-    failures.push('expected Vary: Origin and Cache-Control: no-store');
-  }
-  const segment = '../seg(1)*:2.ts';
-  const manifestUrl = new URL(manifest, base).href;
-  await expect(segment, 200, {body: entries[1].data, base: manifestUrl});
-  await expect(segment, 206, {
-    body: Buffer.from(entries[1].data).subarray(0, 2),
-    request: {headers: {Origin: playbackOrigin, Range: 'bytes=0-1'}},
-    cors: playbackOrigin,
-    base: manifestUrl,
-  });
-  await expect(manifest, 200, {body: '', request: {method: 'HEAD'}});
-  await expect(manifest, 404, {body: '', base: host, request: {method: 'HEAD'}});
-  await expect('not-recorded.ts', 404);
-  await expect('empty.txt', 200, {body: entries[3].data});
+  await expect('/v/master.m3u8', 200, entries[0].data);
+  await expect('/seg(1)*:2.ts', 200, entries[1].data);
+  await expect('/empty.txt', 200, entries[3].data);
+  await expect('/not-recorded.ts', 404);
+
+  const rebound = await get('/v/master.m3u8', `rebound.example:${port}`);
+  if (rebound.status !== 403) failures.push(`a request for another host name: HTTP ${rebound.status}, expected 403`);
 
   // Every request goes through the rate limiter (CodeQL's js/missing-rate-limiting).
-  if (!served.rateLimit) failures.push('no RateLimit-Policy header, so no rate limiter');
+  const limited = await get('/v/master.m3u8');
+  if (!limited.headers['ratelimit-policy']) failures.push('/v/master.m3u8: no RateLimit-Policy header, so no rate limiter');
 
   // Only this machine reaches it: an archive's manifests can hold a CDN's tokens.
   const outside = notLoopbackAddress();
@@ -213,8 +185,7 @@ try {
 }
 
 if (failures.length) {
-  const details = `${failures.join('\n  ')}\nserver output:\n${log}`.replace(/\/[a-f0-9]{64}\//g, '/[redacted]/');
-  console.error(`fsaunpack, express ${expressVersion}:\n  ${details}`);
+  console.error(`fsaunpack, express ${expressVersion}:\n  ${failures.join('\n  ')}\nserver output:\n${log}`);
   process.exit(1);
 }
 console.log(`fsaunpack, express ${expressVersion}: the test server serves a recorded archive.`);

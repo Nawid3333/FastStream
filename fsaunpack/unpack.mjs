@@ -11,46 +11,47 @@ if (!fs.existsSync(inputFile)) {
   process.exit(1);
 }
 
+// check if output directory exists
+if (!fs.existsSync(outputDir)) {
+  // create output directory
+  fs.mkdirSync(outputDir);
+}
+
 console.log(`Unpacking ${inputFile} to ${outputDir}...`);
 
 // read input file
 const inputBuffer = fs.readFileSync(inputFile);
+
 let index = 0;
-const sizePrefixBytes = 4;
 
+/**
+ * Reads the length-prefixed JSON at the index and moves past it.
+ * @param {string} label - Names it in an error.
+ * @return {any}
+ */
 function readHeader(label) {
-  if (inputBuffer.length - index < sizePrefixBytes) {
-    throw new Error(`Missing ${label} size`);
-  }
-  const size = inputBuffer.readUInt32BE(index);
-  index += sizePrefixBytes;
-  if (size > inputBuffer.length - index) {
-    throw new Error(`${label} exceeds remaining archive bytes`);
-  }
-  const header = JSON.parse(inputBuffer.subarray(index, index + size).toString());
-  index += size;
-  return header;
+  const start = index + 4;
+  const end = start <= inputBuffer.length ? start + inputBuffer.readUInt32BE(index) : Infinity;
+  if (end > inputBuffer.length) throw new Error(`${label}: header exceeds the archive`);
+  index = end;
+  return JSON.parse(inputBuffer.subarray(start, end).toString());
 }
 
-const header = readHeader('Archive header');
-const entryCount = header?.number_of_entries;
-// Every entry consumes at least its size prefix, even if its payload is empty.
-if (!Number.isSafeInteger(entryCount) || entryCount < 0 ||
-    entryCount > Math.floor((inputBuffer.length - index) / sizePrefixBytes)) {
-  throw new Error('Invalid archive entry count');
-}
-console.log(`Header: ${index - sizePrefixBytes} bytes, ${entryCount} entries`);
+// read header
+const header = readHeader('Archive');
 
-if (!fs.existsSync(outputDir)) {
-  fs.mkdirSync(outputDir);
-}
+// write header to file
+fs.writeFileSync(`${outputDir}/header.json`, JSON.stringify(header, null, 2));
+
+console.log(`Header: ${index - 4} bytes, ${header.number_of_entries} entries`);
 
 // read entries
-for (let i = 0; i < entryCount; i++) {
-  const entryHeader = readHeader(`Entry ${i} header`);
-  const dataSize = entryHeader?.dataSize;
+for (let i = 0; i < header.number_of_entries; i++) {
+  const entryHeader = readHeader(`Entry ${i}`);
+  const dataSize = entryHeader.dataSize;
+  // A negative size would lead back to an entry already read.
   if (!Number.isSafeInteger(dataSize) || dataSize < 0 || dataSize > inputBuffer.length - index) {
-    throw new Error(`Invalid data size for entry ${i}`);
+    throw new Error(`Entry ${i}: invalid data size ${dataSize}`);
   }
   const data = inputBuffer.subarray(index, index + dataSize);
   index += dataSize;
@@ -71,8 +72,6 @@ for (let i = 0; i < entryCount; i++) {
 
   console.log(`Entry ${i}: Size: ${dataSize}, URL: ${urlTrun}`);
 }
-
-fs.writeFileSync(`${outputDir}/header.json`, JSON.stringify(header, null, 2));
 
 // read entries
 
