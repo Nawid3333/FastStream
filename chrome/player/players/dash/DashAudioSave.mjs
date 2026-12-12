@@ -1,8 +1,8 @@
 // @ts-check
 // One audio track of a DASH stream saved as a file of its own (DashPlayer.saveAudioTrack).
-import {SaveFragmentFetcher} from '../SaveFragmentFetcher.mjs';
+import {DownloadStatus} from '../../enums/DownloadStatus.mjs';
+import {SaveFragmentFetcher, savedEntry} from '../SaveFragmentFetcher.mjs';
 import {allDownloaded, copyAudioOfFragments, hasMedia, mediaFragments, pinForSave, unpin} from '../AudioTrackSave.mjs';
-import {limitAudioPreparation} from './DashLoader.mjs';
 import {DashFragment} from './DashFragment.mjs';
 import {DashTrackUtils} from './DashTrackUtils.mjs';
 
@@ -90,18 +90,17 @@ function representationOf(player, mediaInfo, representationId) {
  * read first.
  * @param {DashPlayer} player
  * @param {DashAudioSource & {separate: true}} source
- * @param {AbortSignal} signal
+ * @param {AbortSignal} signal - Nothing is stored once it is aborted: the store may be the next video's by then.
  */
 export async function storeRepresentation(player, source, signal) {
-  signal.throwIfAborted();
   const processor = player.dash.getStreamController().getActiveStream()?.getStreamProcessors()
       ?.find((candidate) => candidate.getType() === 'audio');
   if (!processor) throw new Error('No audio plays: no way to list another audio track\'s segments');
-  const original = representationOf(player, source.mediaInfo, source.representationId);
-  if (!original) throw new Error('The audio track is not in the manifest');
-  // Discovery mutates the representation; neither that state nor cancellation belongs to playback.
-  const rep = /** @type {Representation} */ (Object.assign(Object.create(Object.getPrototypeOf(original)), original));
-  limitAudioPreparation(rep, signal);
+  const listed = representationOf(player, source.mediaInfo, source.representationId);
+  if (!listed) throw new Error('The audio track is not in the manifest');
+  // A copy: reading its index changes it, and what of it fails is this save's failure, not playback's.
+  const rep = /** @type {Representation} */ (Object.assign(Object.create(Object.getPrototypeOf(listed)), listed));
+  player.savedRepresentations.add(rep);
   const segmentsController = processor.getSegmentsController();
   const dashHandler = processor.getDashHandler();
   const level = source.identifier;
@@ -111,7 +110,16 @@ export async function storeRepresentation(player, source, signal) {
     // An index-only file: its init segment's range is found in its first bytes.
     await segmentsController.updateInitData(rep, false);
     signal.throwIfAborted();
-    if (!rep.hasInitialization()) throw new Error('Could not find the audio initialization segment');
+    if (!rep.hasInitialization()) throw new Error('The audio track\'s file has no init segment at its start');
+  }
+  if (rep.hasInitialization() && !client.getFragment(level, -1)) {
+    const init = dashHandler.getInitRequest(source.mediaInfo, rep);
+    if (init) {
+      init.level = level;
+      init.index = -1;
+      init.startTime = init.duration = 0;
+      client.makeFragment(level, -1, new DashFragment(init));
+    }
   }
 
   /** @type {Array<FragmentRequest>} */
@@ -124,15 +132,6 @@ export async function storeRepresentation(player, source, signal) {
     signal.throwIfAborted();
   }
   if (!requests.length) throw new Error('The audio track lists no segments');
-  if (rep.hasInitialization() && !client.getFragment(level, -1)) {
-    const init = dashHandler.getInitRequest(source.mediaInfo, rep);
-    if (init) {
-      init.level = level;
-      init.index = -1;
-      init.startTime = init.duration = 0;
-      client.makeFragment(level, -1, new DashFragment(init));
-    }
-  }
   requests.forEach((request) => {
     request.level = level;
     const fragment = new DashFragment(request);
@@ -157,7 +156,7 @@ async function indexedRequests(segmentsController, dashHandler, mediaInfo, rep) 
   const offset = (rep.adaptation?.period?.start || 0) - (rep.presentationTimeOffset || 0);
   return (loaded?.segments || []).flatMap((segment, index) => {
     const mediaStartTime = segment.startTime / segment.timescale;
-    // MP4 index entries omit the URL; DashHandler resolves the representation's BaseURL.
+    // Through DashHandler: an MP4 index names no URL (the representation's own is meant).
     const request = dashHandler._getRequestForSegment(mediaInfo, /** @type {import('../../modules/dash.mjs').Segment} */ ({
       representation: rep,
       media: segment.media,
@@ -184,22 +183,15 @@ export async function saveDashAudio(player, levelId, options) {
   if (!source) throw new Error('The stream has no such audio track');
   const client = player.client;
   if (source.separate && !hasMedia(client.getFragments(source.identifier))) {
-    const preparation = new AbortController();
-    options.registerCancel(() => preparation.abort(new Error('Cancelled')));
-    const {signal} = preparation;
-    signal.throwIfAborted();
-    const timeout = setTimeout(() => preparation.abort(new Error('Timed out preparing the audio track')), 30000);
-    try {
-      // A loader may have already handed off its response when cancellation arrives.
-      await Promise.race([
-        new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), {once: true})),
-        storeRepresentation(player, source, signal),
-      ]);
-      signal.throwIfAborted();
-    } finally {
-      clearTimeout(timeout);
-      preparation.abort();
-    }
+    // Its index may take a while to read: cancelled, the save ends at once, and the reading by itself.
+    await new Promise((resolve, reject) => {
+      const listing = new AbortController();
+      options.registerCancel(() => {
+        listing.abort();
+        reject(new Error('Cancelled'));
+      });
+      storeRepresentation(player, source, listing.signal).then(resolve, reject);
+    });
   }
   const stored = /** @type {Array<DashFragment>} */ (client.getFragments(source.identifier) || []);
   const fragments = mediaFragments(stored);
@@ -214,9 +206,9 @@ export async function saveDashAudio(player, levelId, options) {
   /** @type {?Uint8Array} */
   let initData = null;
   if (init) {
-    const initFetcher = new SaveFragmentFetcher(player.fragmentRequester, [init], 1);
-    options.registerCancel(() => initFetcher.cancel());
-    const entry = await initFetcher.entry(0, () => client.downloadManager.getEntry(init.getContext()));
+    if (init.status !== DownloadStatus.DOWNLOAD_COMPLETE) await player.downloadFragment(init, -1);
+    // Downloaded again when the store lost it (savedEntry).
+    const entry = await savedEntry(() => client.downloadManager.getEntry(init.getContext()), () => player.downloadFragment(init, -1));
     initData = new Uint8Array(await entry.getDataFromBlob());
   }
 

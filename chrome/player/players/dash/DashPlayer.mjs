@@ -9,7 +9,7 @@ import {VideoUtils} from '../../utils/VideoUtils.mjs';
 import {DashFragment} from './DashFragment.mjs';
 import {DashFragmentRequester} from './DashFragmentRequester.mjs';
 import {stuckAfterStart} from './DashErrors.mjs';
-import {DASHLoaderFactory, isAudioPreparationRequest} from './DashLoader.mjs';
+import {DASHLoaderFactory} from './DashLoader.mjs';
 import {DashTrackUtils} from './DashTrackUtils.mjs';
 import {audioProbeFor, describeDashRepresentation, probeDecoding, videoProbeFor} from '../DecodingCapabilities.mjs';
 import {SaveFragmentFetcher, savedEntry} from '../SaveFragmentFetcher.mjs';
@@ -18,6 +18,10 @@ import {manifestAudioCodecs} from './DashUnplayableAudio.mjs';
 import {canSaveDashAudio, saveDashAudio} from './DashAudioSave.mjs';
 
 /** @typedef {import('../../modules/dash.mjs').Representation} Representation */
+
+// Segments a stream's representations may list together (a day in two-second pieces at ten qualities fits): a small
+// manifest can repeat one long timeline for thousands. The loader fetches those past it as they are asked for.
+const MAX_LISTED_SEGMENTS = 500000;
 
 export default class DashPlayer extends EventEmitter {
   /**
@@ -36,6 +40,11 @@ export default class DashPlayer extends EventEmitter {
     // Download-manager keys of the manifests loaded: a second load of one is a live refresh.
     this.loadedManifests = new Set();
     this.representationDetails = new Map();
+    // Segments put into the store.
+    this.listedSegments = 0;
+    // Those an audio track's save reads (DashAudioSave.storeRepresentation).
+    /** @type {WeakSet<Representation>} */
+    this.savedRepresentations = new WeakSet();
     // The manifest's sound, before dash.js drops what Firefox cannot play (manifestAudioCodecs).
     /** @type {?{unplayable: string[], playable: boolean, picture: boolean}} */
     this.manifestAudio = null;
@@ -211,11 +220,11 @@ export default class DashPlayer extends EventEmitter {
     const stuck = stuckAfterStart(MediaPlayer.errors);
     const stuckLive = stuckAfterStart(MediaPlayer.errors, true);
     this.dash.on('error', (e) => {
-      // A save's SegmentBase requests use the same loader, but their failure belongs to the save.
-      const error = /** @type {{code?: number, data?: {request?: import('../../modules/dash.mjs').FragmentRequest}}} */ (e.error);
-      if (isAudioPreparationRequest(error?.data?.request)) return;
+      // A save of another audio track reads that track's index through the same loader: its failure is the save's.
+      const {request} = /** @type {{data?: {request?: import('../../modules/dash.mjs').FragmentRequest}}} */ (e.error)?.data || {};
+      if (request?.representation && this.savedRepresentations.has(request.representation)) return;
       // A string error (dash.js has some) has no code: undefined, which no list holds.
-      const code = error?.code ?? NaN;
+      const code = /** @type {{code: number}} */ (e.error)?.code;
       let live = false;
       try {
         live = initAlready && this.dash.isDynamic();
@@ -281,7 +290,7 @@ export default class DashPlayer extends EventEmitter {
         }
       }
     }
-    if (rep.hasSegments() || rep.segments) {
+    if ((rep.hasSegments() || rep.segments) && this.listedSegments < MAX_LISTED_SEGMENTS) {
       const segments = /** @type {Array<import('../../modules/dash.mjs').Segment>} */ (segmentsController.getAllSegments(rep)).map((segment) => {
         return dashHandler._getRequestForSegment(mediaInfo, segment);
       });
@@ -290,6 +299,7 @@ export default class DashPlayer extends EventEmitter {
         request.level = DashTrackUtils.getLevelFromRepresentation(rep);
         const fragment = new DashFragment(request);
         if (!this.client.getFragment(fragment.level, fragment.sn)) {
+          this.listedSegments++;
           this.client.makeFragment(fragment.level, fragment.sn, fragment);
         }
       });
@@ -495,7 +505,8 @@ export default class DashPlayer extends EventEmitter {
 
   canSave() {
     let frags = this.client.fragments;
-    if (!frags || this.dash.getStreamController().getStreams().length > 1) {
+    const soundMissing = this.getCurrentAudioLevelID() !== null && !this.client.audioFragments?.length;
+    if (!frags?.length || soundMissing || this.dash.getStreamController().getStreams().length > 1) {
       return {
         canSave: false,
         isComplete: false,

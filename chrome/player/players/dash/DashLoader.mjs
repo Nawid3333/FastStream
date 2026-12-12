@@ -7,28 +7,8 @@ import {DashTrackUtils} from './DashTrackUtils.mjs';
 
 // Failures in a row of one segment before the player gives up on it; until then dash.js asks again.
 const SEGMENT_FAILURES_BEFORE_ERROR = 3;
-// dash.js rereads the prefix in 1500-byte increments. Count every requested prefix.
-const INIT_SEARCH_BYTES = 64 * 1024 * 1024;
 
 /** @typedef {import('../../modules/dash.mjs').FragmentRequest} FragmentRequest */
-/** @typedef {NonNullable<FragmentRequest['representation']>} Representation */
-/** @type {WeakMap<Representation, {signal: AbortSignal, remaining: number, previous: number, eof: boolean}>} */
-const audioPreparation = new WeakMap();
-
-/**
- * Scope these requests to the save's copy of a representation.
- * @param {Representation} representation
- * @param {AbortSignal} signal
- */
-export function limitAudioPreparation(representation, signal) {
-  audioPreparation.set(representation, {signal, remaining: INIT_SEARCH_BYTES, previous: 0, eof: false});
-}
-
-/** @param {FragmentRequest|null|undefined} request */
-export function isAudioPreparationRequest(request) {
-  return !!request?.representation && audioPreparation.has(request.representation);
-}
-
 /** @typedef {import('../../network/DownloadEntry.mjs').DownloadEntry} DownloadEntry */
 /** @typedef {import('../../network/FetchLoader.mjs').FetchLoader['stats']} LoadStats */
 
@@ -99,10 +79,6 @@ export function DASHLoaderFactory(player) {
     function load(httpRequest, httpResponse) {
       const end = endsOf(httpRequest, httpResponse);
       const requestObj = httpRequest.customData.request;
-      if (isAudioPreparationRequest(requestObj)) {
-        request(httpRequest, end, true);
-        return;
-      }
       if (requestObj.type === 'InitializationSegment' ||
                 requestObj.type === 'MediaSegment') {
         loadFragmentInternal(httpRequest, end);
@@ -228,15 +204,6 @@ export function DASHLoaderFactory(player) {
         },
       };
 
-      const preparation = request.representation && audioPreparation.get(request.representation);
-      const prefixLength = preparation && request.type === 'InitializationSegment' && rangeStart === 0 ? rangeEnd : undefined;
-      if (preparation?.signal.aborted || (prefixLength !== undefined && preparation &&
-          (preparation.eof || prefixLength > preparation.remaining))) {
-        end.fail();
-        return;
-      }
-      if (prefixLength !== undefined && preparation) preparation.remaining -= prefixLength;
-
       const downloadManager = player.getClient().downloadManager;
       // dash.js's types know only segment types; the manifest's (a TextRequest) is 'MPD'.
       if (/** @type {?string} */ (request.type) === 'MPD') {
@@ -247,28 +214,13 @@ export function DASHLoaderFactory(player) {
       }
       // No watcher reads its pieces: a postProcessor keeps the entry from holding a second copy.
       // At playback's priority: dash.js asks for each of these to play on.
-      let ended = false;
-      const finish = () => {
-        if (!preparation) return true;
-        if (ended) return false;
-        ended = true;
-        preparation?.signal.removeEventListener('abort', cancel);
-        return true;
-      };
-      const cancel = () => {
-        if (!finish()) return;
-        httpRequest._loader?.abort();
-        // dash.js does not settle SegmentBase discovery on onabort.
-        end.fail();
-      };
       const loader = downloadManager.getFile({...context, postProcessor: async (entry, response) => response}, {
         /**
          * @param {DownloadEntry} entry
          * @param {null} [xhr]
          */
         onSuccess: async (entry, xhr) => {
-          if (ended) return;
-          if (!preparation && isSegment) {
+          if (isSegment) {
             segmentFailures.delete('url:' + context.url + ':' + (rangeStart ?? '') + '-' + (rangeEnd ?? ''));
           }
           let data;
@@ -277,19 +229,9 @@ export function DASHLoaderFactory(player) {
           } catch (e) {
             // Stored and no longer readable (onDataLost drops it): a failure dash.js retries.
             console.warn('Could not read a stored download', e);
-            if (finish()) end.fail();
+            end.fail();
             return;
           }
-          if (!finish()) return;
-          if (prefixLength !== undefined && preparation && data instanceof ArrayBuffer) {
-            const length = data.byteLength;
-            const range = /^bytes 0-(\d+)\/(\d+)$/.exec(entry.responseHeaders?.['content-range'] || '');
-            const total = range && Number(range[1]) + 1 === length ? Number(range[2]) : null;
-            preparation.eof = length <= preparation.previous ||
-              (total !== null && total >= length ? length === total : length < prefixLength);
-            preparation.previous = length;
-          }
-          // Give even the last prefix to dash.js: it may contain a complete moov.
           end.success(data, /** @type {string} */ (entry.responseURL));
         },
         /**
@@ -303,8 +245,7 @@ export function DASHLoaderFactory(player) {
         },
         /** @param {DownloadEntry} entry */
         onFail: (entry)=> {
-          if (!finish()) return;
-          if (preparation || !isSegment) {
+          if (!isSegment) {
             end.fail();
             return;
           }
@@ -321,9 +262,7 @@ export function DASHLoaderFactory(player) {
         },
         /** @param {DownloadEntry} entry */
         onAbort: (entry) => {
-          if (!finish()) return;
-          if (preparation) end.fail();
-          else end.abort();
+          end.abort();
         },
       }, PLAYBACK_PRIORITY);
 
@@ -332,10 +271,6 @@ export function DASHLoaderFactory(player) {
       };
 
       httpRequest._loader = loader;
-      if (preparation && !ended) {
-        preparation.signal.addEventListener('abort', cancel, {once: true});
-        if (preparation.signal.aborted) cancel();
-      }
     }
 
     /** @param {DashLoaderRequest} request */

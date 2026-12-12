@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {DASHLoaderFactory as dashLoaderFactory, limitAudioPreparation} from '../../chrome/player/players/dash/DashLoader.mjs';
+import {DASHLoaderFactory as dashLoaderFactory} from '../../chrome/player/players/dash/DashLoader.mjs';
 import {DashFragment} from '../../chrome/player/players/dash/DashFragment.mjs';
 import {DownloadEntry} from '../../chrome/player/network/DownloadEntry.mjs';
 import {DownloadStatus} from '../../chrome/player/enums/DownloadStatus.mjs';
@@ -486,81 +486,5 @@ describe('DashLoader, what dash.js calls on it', () => {
     expect(() => loader.resetInitialSettings()).not.toThrow();
     expect(() => loader.reset()).not.toThrow();
     expect(loader.getXhr()).toBeNull();
-  });
-});
-
-describe('DASH audio preparation', () => {
-  function probes() {
-    const controller = new AbortController();
-    const representation = {};
-    limitAudioPreparation(representation, controller.signal);
-    const abort = vi.fn();
-    const getFile = vi.fn(() => ({abort}));
-    const loader = dashLoaderFactory({
-      source: {headers: {}},
-      getClient: () => ({downloadManager: {getFile}}),
-    })();
-    const load = (range, type = 'InitializationSegment') => {
-      const httpRequest = {
-        url: 'https://media.example/audio.mp4',
-        headers: {},
-        customData: {request: {type, range, representation, responseType: 'arraybuffer'}, ...ends()},
-      };
-      const response = {status: 0};
-      loader.load(httpRequest, response);
-      return {httpRequest, response};
-    };
-    return {controller, abort, getFile, load};
-  }
-
-  it.each([
-    ['a short prefix', 100, {}],
-    ['an exact final range', 1501, {'content-range': 'bytes 0-1500/1501'}],
-  ])('ends discovery after %s, but lets dash.js parse the last response', async (_name, length, responseHeaders) => {
-    const {getFile, load} = probes();
-    const first = load('0-1500');
-    const data = new ArrayBuffer(length);
-    await getFile.mock.calls[0][1].onSuccess({getDataFromBlob: async () => data, responseHeaders});
-    expect(heardOf(first.httpRequest, first.response)).toBe('success');
-    expect(first.response.data).toBe(data);
-
-    const next = load('0-3000');
-    expect(heardOf(next.httpRequest, next.response)).toBe('error');
-    expect(getFile).toHaveBeenCalledOnce();
-  });
-
-  it('stops when partial responses with more bytes advertised make no progress', async () => {
-    const {getFile, load} = probes();
-    const entry = {
-      getDataFromBlob: async () => new ArrayBuffer(100),
-      responseHeaders: {'content-range': 'bytes 0-99/10000'},
-    };
-    load('0-1500');
-    await getFile.mock.calls[0][1].onSuccess(entry);
-    load('0-3000');
-    await getFile.mock.calls[1][1].onSuccess(entry);
-    const next = load('0-4500');
-    expect(heardOf(next.httpRequest, next.response)).toBe('error');
-    expect(getFile).toHaveBeenCalledTimes(2);
-  });
-
-  it('bounds the cumulative requested prefixes', () => {
-    const {getFile, load, controller} = probes();
-    load('0-33554431');
-    const next = load('0-33554432');
-    expect(heardOf(next.httpRequest, next.response)).toBe('error');
-    expect(getFile).toHaveBeenCalledOnce();
-    controller.abort();
-  });
-
-  it.each(['InitializationSegment', 'MediaSegment'])('detaches an in-flight %s probe and settles dash.js', async (type) => {
-    const {abort, controller, getFile, load} = probes();
-    const {httpRequest, response} = load('0-1500', type);
-    controller.abort();
-    expect(abort).toHaveBeenCalledOnce();
-    expect(heardOf(httpRequest, response)).toBe('error');
-    await getFile.mock.calls[0][1].onSuccess({getDataFromBlob: async () => new ArrayBuffer(1501)});
-    expect(httpRequest.customData.onloadend).toHaveBeenCalledOnce();
-    expect(response.data).toBeUndefined();
   });
 });
