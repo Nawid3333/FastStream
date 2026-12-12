@@ -10,6 +10,8 @@
 #   "Look at the newest tag and the latest release": a latest release that cannot be read
 #   stops the run, rather than going on with no tag. The queue: every release from v1.3.80.0
 #   on without updates.json, newest first, at most 10; not one AMO rejected, nor one off main.
+#   "Check the update path Firefox follows": the check's own lines are printed with workflow
+#   commands off.
 #   "Close the issues that are resolved": an "AMO signing incomplete" issue closes once its
 #   own release has its files, whatever the latest release has.
 #   "Report this workflow's own failure": one issue, then comments on it; "Close the failure
@@ -104,14 +106,11 @@ printf '#!/usr/bin/env bash\n' > "$here/bin/sleep"
 # $FIX/amo, one a line (0 signed, 3 pending, 4 missing, 5 rejected, 1 error).
 # node tools/sign-amo.mjs: exits with $FIX/upload's code; 0 leaves a signed xpi, as web-ext does.
 # pnpm: logged, and fails: the sign step must not run the tag's own scripts.
-export REAL_NODE
-REAL_NODE=$(command -v node) || exit 1
 cat > "$here/bin/node" <<'STUB'
 #!/usr/bin/env bash
-if [ "$1" = -p ]; then exec "$REAL_NODE" "$@"; fi
 printf 'node %s\n' "$*" >> "$LOG"
 if [ "$1" = tools/check-update-path.mjs ]; then
-  printf 'fixture diagnostic without a newline'
+  echo 'what the check says'
   exit 2
 fi
 if [ "$1" = tools/sign-amo.mjs ]; then
@@ -154,20 +153,18 @@ issue() { # <number> <state> [closed by]
   fi
 }
 
-echo 'update path diagnostics are replayed with workflow commands paused'
+echo 'what the update path check says is no workflow command'
 fresh
-replay_path() {
-  PATH="$here/bin:$PATH" TAG=v1.3.82.57 GITHUB_OUTPUT="$FIX/outputs" run_step "$here/path.sh" > "$FIX/out"
-}
-check 'the interrupted check completes' replay_path
-mapfile -t replay < "$FIX/out"
-first=${replay[0]-}
-token=${first#::stop-commands::}
-check 'replay is bracketed and the trusted notice follows it' test \
-  "$first|${replay[1]-}|${replay[2]-}|${replay[3]-}" = \
-  "::stop-commands::$token|fixture diagnostic without a newline|::$token::|::notice::The network stopped the update path check; the next run makes it again."
-check 'resume token is a UUID' grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' <<< "$token"
-check 'the update path remains unchecked' contains "$FIX/outputs" 'state=unchecked'
+check 'the step runs' env PATH="$here/bin:$PATH" TAG=v1.3.82.57 GITHUB_OUTPUT="$FIX/outputs" \
+  bash -c 'bash "$0" > "$1"' "$here/path.sh" "$FIX/out"
+token=$(sed -n '1s/^::stop-commands:://p' "$FIX/out")
+check 'with a token nobody can guess' grep -Eqx '[0-9a-f]{32}' <<< "$token"
+check 'commands are off around it, and on again for the notice' test "$(sed "s/$token/T/" "$FIX/out")" = \
+  '::stop-commands::T
+what the check says
+::T::
+::notice::The network stopped the update path check; the next run makes it again.'
+check 'the update path counts as unchecked' contains "$FIX/outputs" 'state=unchecked'
 
 echo 'no issue with the title'
 fresh; echo '[]' > "$FIX/issues.json"
