@@ -5,7 +5,9 @@ import {PAGE_PORT_NAME, RELAY_PORT_PREFIX} from '../player/network/PageFetch.mjs
 /**
  * @param {chrome.runtime.Port} port
  * @param {{extensionId: string, extensionUrl: string,
- *   connectTab: (tabId: number, info: {frameId: number, name: string}) => chrome.runtime.Port}} env
+ *   connectTab: (tabId: number, info: {frameId: number, name: string}) => chrome.runtime.Port, known: Promise<*>,
+ *   mayForward: (url: string, tabId: number, frameId: number, incognito: boolean) => boolean, active: Set<() => void>}} env -
+ *   known: once mayForward can tell; active: what ends each relay in use.
  * @return {boolean}
  */
 export function relayPageFetch(port, env) {
@@ -33,6 +35,7 @@ export function relayPageFetch(port, env) {
   const close = () => {
     if (!open) return;
     open = false;
+    env.active.delete(close);
     for (const end of [page, port]) {
       try {
         end.disconnect();
@@ -53,9 +56,26 @@ export function relayPageFetch(port, env) {
       close();
     }
   };
-  port.onMessage.addListener(passTo(page));
-  page.onMessage.addListener(passTo(port));
+  const toPage = passTo(page);
+  const toPlayer = passTo(port);
+  /** @param {*} msg - The player's: a request, or the end of one. */
+  const take = (msg) => {
+    if (!open || !msg || typeof msg !== 'object') return;
+    if (typeof msg.abort === 'number') {
+      toPage(msg);
+    } else if (typeof msg.id === 'number' && typeof msg.url === 'string') {
+      if (env.mayForward(msg.url, tabId, frameId, !!sender?.tab?.incognito)) {
+        toPage(msg);
+      } else {
+        toPlayer({id: msg.id, error: 'Firefox VPN permission is off'});
+      }
+    }
+  };
+  // In their order: each waits the same.
+  port.onMessage.addListener((msg) => env.known.then(() => take(msg)));
+  page.onMessage.addListener(toPlayer);
   port.onDisconnect.addListener(close);
   page.onDisconnect.addListener(close);
+  env.active.add(close);
   return true;
 }

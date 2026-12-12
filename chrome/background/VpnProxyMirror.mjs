@@ -471,13 +471,14 @@ export class VpnProxyMirror {
    * @param {string} url
    * @param {boolean} [incognito]
    * @param {number} [tabId]
+   * @param {number} [frameId] The frame the relay will fetch from, when known.
    * @return {{proxied: boolean, vpn: boolean, copyable: boolean, permitted: boolean, stopped: boolean}} vpn: Firefox
    *     VPN carries the host's page, not only a proxy of the network settings (which FastStream's requests take by
    *     themselves). By the tab's own way too: a host is one entry for all tabs, and another tab's may be a PAC file's.
    */
-  status(url, incognito, tabId) {
+  status(url, incognito, tabId, frameId) {
     const host = hostOf(url);
-    const tabKey = this.guessFor(tabId, {host});
+    const tabKey = this.guessFor(tabId, {frameId, host});
     if (host && tabKey && !this.hosts.has(VpnProxyMirror.hostKey(incognito, host))) {
       this.addHost(VpnProxyMirror.hostKey(incognito, host), tabKey, /** @type {number} */ (tabId));
     }

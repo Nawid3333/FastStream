@@ -477,8 +477,8 @@ export class FetchLoader {
     }
 
     // Tried once through the page, taken only when its answer is the file; only media routes the host.
-    // Not while Firefox VPN carries the page and FastStream may not use it (PageFetch.allows).
-    if (!viaPage && PageFetch.available() && await refuses(response, isArrayBuffer) && await PageFetch.allows(request.url)) {
+    // Not while Firefox VPN carries the page and FastStream may not use it (the background's relay refuses it).
+    if (!viaPage && PageFetch.available() && await refuses(response, isArrayBuffer)) {
       if (isStale()) return;
       try {
         const fromPage = await PageFetch.fetch(request.url, {headers: pageHeaders, signal: controller.signal, priority: fetchPriorityOf(config)});
