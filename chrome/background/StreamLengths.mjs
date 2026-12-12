@@ -16,10 +16,14 @@ const TIMEOUT_MS = 8000;
 // Streams read at once; a page of previews detects dozens.
 const MAX_ACTIVE = 4;
 const MAX_KNOWN = 300;
+// A relative URI can inherit a long base, and serialization can expand it further.
+const MAX_HLS_URL_LENGTH = 16 * 1024;
+// With MAX_KNOWN, at most 18.75 MiB of URL string data, plus bounded entries and indexes.
+const MAX_MASTER_URL_BYTES = 64 * 1024;
 
 /**
  * @typedef {{variants: Array<{url: string, bandwidth: number, height: number}>, renditions: boolean,
- *   media: Array<string>, audioAndSubtitles: Set<string>}} MasterInfo
+ *   urls: Set<string>, audioAndSubtitles: Set<string>}} MasterInfo
  */
 
 /** Each detected stream's length, read from its manifest or its file's start, with the page's request headers. */
@@ -82,44 +86,71 @@ export class StreamLengths {
    * @param {string} base
    */
   noteMaster(master, text, base) {
+    if (master.length > MAX_HLS_URL_LENGTH || base.length > MAX_HLS_URL_LENGTH) return;
     const parsed = StreamLength.hlsVariants(text);
-    if (!parsed) {
-      return;
-    }
+    if (!parsed) return;
+
+    // Charge two bytes per code unit. The reverse index reuses these same strings.
+    let urlBytes = 2 * master.length;
+    /** @type {Map<string, string>} */
+    const resolved = new Map();
+    /** @type {Map<string, string>} */
+    const urls = new Map();
+    // Empty string for invalid URLs, null when caching the whole master would exceed a limit.
+    /** @param {string} uri */
+    const resolve = (uri) => {
+      const cached = resolved.get(uri);
+      if (cached !== undefined) return cached;
+      if (uri.length > MAX_HLS_URL_LENGTH) return null;
+      let url = '';
+      try {
+        url = new URL(uri, base).href;
+      } catch (e) {
+        // No URL: left out.
+      }
+      if (url) {
+        const canonical = urls.get(url);
+        if (canonical !== undefined) {
+          url = canonical;
+        } else {
+          urlBytes += 2 * url.length;
+          if (url.length > MAX_HLS_URL_LENGTH || urlBytes > MAX_MASTER_URL_BYTES) return null;
+          urls.set(url, url);
+        }
+      }
+      resolved.set(uri, url);
+      return url;
+    };
+
     const variants = [];
     for (const variant of parsed.variants) {
-      try {
-        variants.push({url: new URL(variant.uri, base).href, bandwidth: variant.bandwidth, height: variant.height});
-      } catch (e) {
-        // No URL: left out.
-      }
+      const url = resolve(variant.uri);
+      if (url === null) return;
+      if (url) variants.push({url, bandwidth: variant.bandwidth, height: variant.height});
     }
-    const media = [];
     for (const uri of parsed.media) {
-      try {
-        media.push(new URL(uri, base).href);
-      } catch (e) {
-        // No URL: left out.
-      }
+      if (resolve(uri) === null) return;
     }
     const audioAndSubtitles = new Set();
     for (const uri of parsed.audioAndSubtitles) {
-      try {
-        audioAndSubtitles.add(new URL(uri, base).href);
-      } catch (e) {
-        // No URL: left out.
-      }
+      const url = resolved.get(uri);
+      if (url) audioAndSubtitles.add(url);
     }
-    this.masters.set(master, {variants, renditions: parsed.renditions, media, audioAndSubtitles});
-    for (const url of [...variants.map((variant) => variant.url), ...media]) {
-      this.masterOf.set(url, master);
+    this.forgetMaster(master);
+    if (this.masters.size >= MAX_KNOWN) {
+      this.forgetMaster(/** @type {string} */ (this.masters.keys().next().value));
     }
-    if (this.masters.size > MAX_KNOWN) {
-      const [oldest, info] = /** @type {[string, MasterInfo]} */ (this.masters.entries().next().value);
-      this.masters.delete(oldest);
-      for (const url of [...info.variants.map((variant) => variant.url), ...info.media]) {
-        if (this.masterOf.get(url) === oldest) this.masterOf.delete(url);
-      }
+    this.masters.set(master, {variants, renditions: parsed.renditions, urls: new Set(urls.keys()), audioAndSubtitles});
+    for (const url of urls.keys()) this.masterOf.set(url, master);
+  }
+
+  /** @param {string} master */
+  forgetMaster(master) {
+    const info = this.masters.get(master);
+    if (!info) return;
+    this.masters.delete(master);
+    for (const url of info.urls) {
+      if (this.masterOf.get(url) === master) this.masterOf.delete(url);
     }
   }
 
