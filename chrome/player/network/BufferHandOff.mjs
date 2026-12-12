@@ -224,10 +224,10 @@ export class BufferHandOff {
     this.adoptedLink = change;
     // A part that keeps its address is asked for under it, so it is the same file. The others need one of them large
     // enough to prove them all.
-    const named = lent ? handOff.entries : handOff.entries.filter((record) =>
-      typeof record?.url === 'string' && changesWithLink(record.url, change));
-    const verify = lent || named.some((record) => (record.dataSize || 0) >= BufferHandOff.ProofBytes);
-    const entries = verify ? handOff.entries : handOff.entries.filter((record) => !named.includes(record));
+    const named = new Set(lent ? handOff.entries : handOff.entries.filter((record) =>
+      typeof record?.url === 'string' && changesWithLink(record.url, change)));
+    const verify = lent || [...named].some((record) => (record.dataSize || 0) >= BufferHandOff.ProofBytes);
+    const entries = verify ? handOff.entries : handOff.entries.filter((record) => !named.has(record));
     /** @type {(same: boolean) => void} */
     let settle = () => {};
     const checked = verify ? new Promise((resolve) => {
@@ -258,6 +258,8 @@ export class BufferHandOff {
     const seen = new Set();
     /** @type {string[]} */
     const inRam = [];
+    /** @type {string[]} Used without the check. */
+    const plainInRam = [];
     for (const record of entries) {
       if (typeof record?.url !== 'string' || record.responseType !== 'arraybuffer') continue;
       const entry = new DownloadEntry({
@@ -279,7 +281,7 @@ export class BufferHandOff {
         if (this.host.downloads().has(identifier)) continue;
         entry.data = record.blob;
         this.#keepAdopted(entry);
-        inRam.push(identifier);
+        (named.has(record) ? inRam : plainInRam).push(identifier);
         taken++;
         bytes += entry.dataSize;
       } else if (typeof record.file === 'string' && handOff.session) {
@@ -316,7 +318,9 @@ export class BufferHandOff {
       });
       return this.#adoptDiskFiles(disk, session);
     });
-    Promise.all([checked, confirmed]).then(([used, kept]) => used && kept && this.#ownAdopted(inRam))
+    this.#ownAdopted(plainInRam)
+        .then(() => Promise.all([checked, confirmed]))
+        .then(([used, kept]) => used && kept && this.#ownAdopted(inRam))
         .catch((e) => console.warn('Could not copy a handed-over buffer', e));
     return {taken, bytes, onDisk, checked, check};
   }

@@ -371,6 +371,15 @@ describe('BufferHandOff.adopt', () => {
       expect(await checked).toBe(false);
       expect(urls(manager)).toEqual(['seg-1.ts', 'seg-2.ts']);
     });
+
+    it('copied into this page without waiting for the signed parts\' check', async () => {
+      const manager = new DownloadManager(null);
+      manager.downloaders = [];
+      manager.bufferHandOff.adopt({...plain, entries: [part('alt-1.ts?t=AAA&s=100&e=43200', PROOF), ...plain.entries]}, NEW);
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(manager.blobStore.ownBlob.mock.calls.map(([id]) => id))
+          .toEqual(plain.entries.map((entry) => manager.getIdentifier(entry)));
+    });
   });
 
   describe('under another link: none of it until a part downloaded anew is the same', () => {
