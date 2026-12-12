@@ -494,11 +494,18 @@ export class VpnProxyMirror {
    * Firefox VPN's proxy carries a bearer token, which nothing outside Firefox (mpv) can use.
    * @param {string} url
    * @param {boolean} [incognito]
+   * @param {number} [tabId]
    * @return {boolean}
    */
-  throughBrowserVpn(url, incognito) {
+  throughBrowserVpn(url, incognito, tabId) {
     const host = hostOf(url);
     if (!host) return false;
+    // The bounded host cache can forget a stream while its source frame still has a known route.
+    // Only use a frame tied to this host here; a different stream's frame may have another route.
+    const source = tabId === undefined ? undefined : this.sources.get(tabId);
+    const frameId = source?.hosts.get(host);
+    const sourceKey = frameId === undefined ? undefined : source?.ways.get(frameId);
+    if (sourceKey && isFirefoxVpn(this.proxies.get(sourceKey))) return true;
     return (incognito === undefined ? [false, true] : [incognito]).some((incognito) => {
       const entry = this.hosts.get(VpnProxyMirror.hostKey(incognito, host));
       return isFirefoxVpn(entry ? this.proxies.get(entry.key) : null);
