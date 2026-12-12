@@ -21,10 +21,9 @@ afterEach(() => {
 });
 
 describe('settingsForExport', () => {
-  it('leaves out the mpv path and the cloud upload switch, and nothing else', () => {
-    const saved = {mpvPath: 'C:\\Users\\example\\mpv\\mpv.exe', cloudAutoUpload: true, ramBudget: 5, keybinds: {PlayPause: 'Space'}};
+  it('leaves out the cloud upload switch, and nothing else', () => {
+    const saved = {cloudAutoUpload: true, ramBudget: 5, keybinds: {PlayPause: 'Space'}};
     expect(settingsForExport(saved)).toEqual({ramBudget: 5, keybinds: {PlayPause: 'Space'}});
-    expect(saved.mpvPath).toBeDefined();
     expect(saved.cloudAutoUpload).toBe(true);
   });
 
@@ -37,6 +36,7 @@ describe('settingsForExport', () => {
     expect(page).toMatch(/keepLocalOnly\(newOptions, Options\);/);
 
     const stored = {
+      // An option of an older version (the mpv path) goes nowhere.
       options: {mpvPath: 'C:\\mpv\\mpv.exe', cloudAutoUpload: true, seekStepSize: 7},
       subtitlesSettings: {fontSize: '5vw'},
     };
@@ -53,13 +53,13 @@ describe('settingsForExport', () => {
 });
 
 describe('keepLocalOnly', () => {
-  it('keeps this computer\'s mpv path and cloud upload switch over imported ones', () => {
-    const imported = {...DefaultOptions, mpvPath: 'C:\\planted\\mpv.exe', cloudAutoUpload: true, seekStepSize: 9};
-    keepLocalOnly(imported, {...DefaultOptions, mpvPath: 'C:\\mine\\mpv.exe', cloudAutoUpload: false});
-    expect(imported).toMatchObject({mpvPath: 'C:\\mine\\mpv.exe', cloudAutoUpload: false, seekStepSize: 9});
+  it('keeps this computer\'s cloud upload switch over an imported one', () => {
+    const imported = {...DefaultOptions, cloudAutoUpload: true, seekStepSize: 9};
+    keepLocalOnly(imported, {...DefaultOptions, cloudAutoUpload: false});
+    expect(imported).toMatchObject({cloudAutoUpload: false, seekStepSize: 9});
     // A value of the wrong type is the default's.
-    keepLocalOnly(imported, {mpvPath: 5, cloudAutoUpload: 'yes'});
-    expect(imported).toMatchObject({mpvPath: '', cloudAutoUpload: false});
+    keepLocalOnly(imported, {cloudAutoUpload: 'yes'});
+    expect(imported).toMatchObject({cloudAutoUpload: false});
   });
 });
 

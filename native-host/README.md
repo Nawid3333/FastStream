@@ -236,26 +236,22 @@ Restart Firefox afterwards. In FastStream's options page, use
 
 ## Configuration
 
-The native helper chooses the executable using local setup. To change it on
-Windows, rerun `install.ps1 -MpvPath "D:\Apps\mpv\mpv.exe"`. On Linux or
-macOS, set `mpvPath` in `config.json` next to the host script. An explicit
-path must be absolute and local. It may name a player or the folder containing
-it. If you specify `mpv.com` and its matching GUI executable is beside it, the
-helper uses the GUI executable so it can raise the player window.
+The host takes the first mpv it finds, in this order:
 
-Use a trusted installation outside the browser's download directory. Keep the
-host configuration, the player and its installation directory out of locations
-the browser can write to. An explicit `mpv` in the local configuration opts
-into the host's PATH lookup; only use it if you control the directories searched.
+1. `mpvPath` in `config.json` next to the host script. To change it on Windows, run
+   `install.ps1 -MpvPath "D:\Apps\mpv\mpv.exe"` again.
+2. `C:\Program Files\mpv\mpv.exe`, then `C:\Program Files (x86)\mpv\mpv.exe`.
+3. `mpv` on `PATH` (`mpv.exe` on Windows).
 
-If no path is configured, the Windows helper checks
-`C:\Program Files\mpv\mpv.exe` and then
-`C:\Program Files (x86)\mpv\mpv.exe`. Linux and macOS look up `mpv` on
-the host's PATH. If a configured path is unusable, the helper reports mpv
-missing. **Test mpv connection** reports what the helper found.
+The extension cannot name one, so a path set in FastStream's options before helper 34 counts no
+longer: give it to `install.ps1`. Keep mpv out of the browser's download folder.
 
-Paths saved in older FastStream options are ignored. If you set a custom path
-there, configure it in the helper when updating.
+A folder works too: the host looks for `mpv.exe` in it.
+
+A path to `mpv.com`, mpv's console wrapper, starts the `mpv.exe` beside it
+when there is one (`mpv-x86_64.com` the `mpv-x86_64.exe`): the wrapper starts
+the `.exe` as a child of its own, so the host would raise the wrapper's
+process, which has no window, and mpv stayed behind the browser.
 
 The log: `"debug": true` in `config.json`, or the environment variable
 `FASTSTREAM_MPV_DEBUG=1` (or `true`, `yes`, `on`; anything else, `0` too, is off),

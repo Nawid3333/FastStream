@@ -1337,9 +1337,6 @@
     "options_mpv_allowlist_hint": {
         "message": "Sites nesta lista abrem streams detectados no mpv. Uma URL por linha; páginas que começam com essa URL também correspondem (https:// e www. podem ser omitidos: crunchyroll.com @anime). Use ~ para regex e ! para excluir. Sites sem etiqueta usam Filme por padrão na escolha de shaders do mpv – adicione @anime ao final da linha para sites de anime. @movie também é aceito, se você quiser escrever por extenso. O botão mpv do reprodutor pode substituir isso para cada vídeo. Com @native, o mpv reproduz os vídeos de um site sem nenhum upscaler."
     },
-    "options_mpv_path": {
-        "message": "Caminho do mpv (opcional: apenas se o auxiliar do mpv não encontrar o mpv por conta própria)"
-    },
     "options_mpv_fullscreen": {
         "message": "Abrir o mpv em tela cheia"
     },
@@ -1358,11 +1355,8 @@
     "options_mpv_test_ok_at": {
         "message": "mpv encontrado: $1"
     },
-    "options_mpv_test_otherpath": {
-        "message": "mpv encontrado: $1 (o caminho definido acima não foi encontrado, então o auxiliar do mpv usa este)"
-    },
     "options_mpv_test_nompv": {
-        "message": "O auxiliar do mpv responde, mas não encontrou o mpv. Use os links de instalação acima para configurá-lo."
+        "message": "O auxiliar do mpv funciona, mas não encontrou o mpv: instale o mpv, ou configure o auxiliar com o caminho dele (links acima)."
     },
     "options_mpv_test_fail": {
         "message": "O auxiliar do mpv não respondeu – ele está instalado? Veja os links de instalação no início desta seção."

@@ -87,7 +87,7 @@ describe('readChanges', () => {
     expect(readChanges({updateData: {oldValue: '{}', newValue: '{"a":1}'}})).toEqual({changed: false, switchedOn: false});
   });
 
-  it('counts the switch and the mpv path as no change: neither is in the copy', () => {
+  it('counts the switch, and an option of an older version, as no change: neither is in the copy', () => {
     expect(readChanges({options: {oldValue: options({}), newValue: options({cloudAutoUpload: true})}}))
         .toEqual({changed: false, switchedOn: true});
     expect(readChanges({options: {oldValue: options({cloudAutoUpload: true}), newValue: options({})}}))

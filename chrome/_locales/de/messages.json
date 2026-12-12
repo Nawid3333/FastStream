@@ -1337,9 +1337,6 @@
     "options_mpv_allowlist_hint": {
         "message": "Seiten auf dieser Liste öffnen erkannte Streams in mpv. Eine URL pro Zeile; Seiten, die mit dieser URL beginnen, passen ebenfalls (https:// und www. können weggelassen werden: crunchyroll.com @anime). Nutze ~ für reguläre Ausdrücke und ! zum Ausschließen. Seiten ohne Markierung verwenden für die Shader-Auswahl von mpv standardmäßig Film – hänge bei Anime-Seiten @anime ans Zeilenende an. @movie wird auch akzeptiert, falls du es ausgeschrieben haben willst. Die mpv-Schaltfläche des Players kann dies pro Video überschreiben. Mit @native spielt mpv die Videos einer Seite ohne Upscaler ab."
     },
-    "options_mpv_path": {
-        "message": "mpv-Pfad (optional: nur, wenn der mpv-Helfer mpv nicht selbst findet)"
-    },
     "options_mpv_fullscreen": {
         "message": "mpv im Vollbild öffnen"
     },
@@ -1358,11 +1355,8 @@
     "options_mpv_test_ok_at": {
         "message": "mpv gefunden: $1"
     },
-    "options_mpv_test_otherpath": {
-        "message": "mpv gefunden: $1 (der oben eingetragene Pfad wurde nicht gefunden, daher verwendet der mpv-Helfer diesen)"
-    },
     "options_mpv_test_nompv": {
-        "message": "Der mpv-Helfer antwortet, hat mpv aber nicht gefunden. Verwende die Installationslinks oben, um mpv einzurichten."
+        "message": "Der mpv-Helfer funktioniert, hat aber mpv nicht gefunden: Installiere mpv oder richte den Helfer mit seinem Pfad ein (Links oben)."
     },
     "options_mpv_test_fail": {
         "message": "Der mpv-Helfer hat nicht geantwortet – ist er installiert? Siehe die Einrichtungslinks oben in diesem Abschnitt."

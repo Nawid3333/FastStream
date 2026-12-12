@@ -1337,9 +1337,6 @@
     "options_mpv_allowlist_hint": {
         "message": "Bu listedeki siteler algılanan akışları mpv'de açar. Satır başına bir URL; o URL ile başlayan sayfalar da eşleşir (https:// ve www. yazılmayabilir; örneğin crunchyroll.com @anime). Regex için ~, hariç tutmak için ! kullanın. Etiketsiz siteler mpv'nin shader seçiminde varsayılan olarak Film'i kullanır — anime siteleri için satır sonuna @anime ekleyin. Açıkça yazmak isterseniz @movie de kabul edilir. Oynatıcının mpv düğmesi bunu video başına geçersiz kılabilir. @native ile mpv, sitenin videolarını hiçbir ölçekleyici olmadan oynatır."
     },
-    "options_mpv_path": {
-        "message": "mpv yolu (isteğe bağlı: mpv yardımcısı mpv'yi kendisi bulamıyorsa)"
-    },
     "options_mpv_fullscreen": {
         "message": "mpv'yi tam ekranda aç"
     },
@@ -1358,11 +1355,8 @@
     "options_mpv_test_ok_at": {
         "message": "mpv bulundu: $1"
     },
-    "options_mpv_test_otherpath": {
-        "message": "mpv bulundu: $1 (yukarıda ayarlanan yol bulunamadı, bu yüzden mpv yardımcısı bunu kullanıyor)"
-    },
     "options_mpv_test_nompv": {
-        "message": "mpv yardımcısı yanıt veriyor ancak mpv bulunamadı. mpv’yi yapılandırmak için yukarıdaki kurulum bağlantılarına bakın."
+        "message": "mpv yardımcısı çalışıyor ancak mpv'yi bulamadı: mpv'yi kurun ya da yardımcıyı onun yoluyla ayarlayın (yukarıdaki bağlantılar)."
     },
     "options_mpv_test_fail": {
         "message": "mpv yardımcısı yanıt vermedi - kurulu mu? Bu bölümün başındaki kurulum bağlantılarına bakın."

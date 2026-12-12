@@ -1337,9 +1337,6 @@
     "options_mpv_allowlist_hint": {
         "message": "Sites on this list open detected streams in mpv. One URL per line; pages starting with that URL also match (https:// and www. can be left out: crunchyroll.com @anime). Use ~ for regex and ! to exclude. Untagged sites default to Movie for mpv's shader selection -- add @anime at the end of a line for anime sites. @movie is also accepted, if you want it written out. The player's mpv button can override this per video. Add @native to play a site's videos in mpv without any upscaler."
     },
-    "options_mpv_path": {
-        "message": "mpv path (optional: only if the mpv helper does not find mpv by itself)"
-    },
     "options_mpv_fullscreen": {
         "message": "Open mpv in fullscreen"
     },
@@ -1358,11 +1355,8 @@
     "options_mpv_test_ok_at": {
         "message": "mpv found: $1"
     },
-    "options_mpv_test_otherpath": {
-        "message": "mpv found: $1 (the path set above was not found, so the mpv helper uses this one)"
-    },
     "options_mpv_test_nompv": {
-        "message": "The mpv helper works, but it did not find mpv. See the setup links above to configure mpv."
+        "message": "The mpv helper works, but it did not find mpv: install mpv, or set up the helper with its path (links above)."
     },
     "options_mpv_test_fail": {
         "message": "The mpv helper did not answer - is it installed? See the setup links at the top of this section."

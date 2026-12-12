@@ -21,6 +21,8 @@ import {
   launchLockHeld,
   loadInto,
   mpvNotFoundError,
+  noteWindow,
+  openPipeFor,
   playMpv,
   processImageName,
   raiseMpv,
@@ -500,6 +502,23 @@ describe('playMpv', () => {
     expect(loadfiles(silent.record)).toHaveLength(1);
   });
 
+  it('takes a new pipe name at each start, one another account cannot have seen, and loads into that window while it runs', async () => {
+    const records = scratch('fs-thin-records-');
+    const started = async (pid) => {
+      const io = {...stand({start: {ok: true, pid}}), records};
+      const played = [await playMpv('mpv.exe', play(), {ipcToken: token}, io), await playMpv('mpv.exe', play(), {ipcToken: token}, io)];
+      return {reused: played.map((answer) => !!answer.reused), pipes: io.record.started.map(({args}) => args[0])};
+    };
+    const open = await started(process.pid);
+    expect(open.reused).toEqual([false, true]);
+    expect(open.pipes).toHaveLength(1);
+    // The record names a process that is gone: that window is closed, whoever answers on its pipe.
+    noteWindow(records, '', open.pipes[0].slice(-16), 2 ** 31 - 4);
+    const gone = await started(2 ** 31 - 4);
+    expect(gone.reused).toEqual([false, false]);
+    expect(new Set([...open.pipes, ...gone.pipes]).size).toBe(3);
+  });
+
   it('gives a new window a pipe of its own, named by the id it answers, and never asks the helper\'s pipe', async () => {
     const id = '0a1b2c3d4e5f6a7b';
     const io = stand({running: [basePipe]});
@@ -682,17 +701,18 @@ describe('playMpv', () => {
       const pipe = args[0].slice('--input-ipc-server='.length);
       record.mpv = await fakeMpv(pipe, mpvAnswers);
       record.args = args;
-      return {ok: true, pid: 4242};
+      return {ok: true, pid: process.pid};
     };
 
     it('starts mpv on the helper\'s pipe and loads the stream into it, then into the same window again', async () => {
       const record = {};
-      const io = {platform: process.platform, start: launch(record), focus: async () => 'FOCUS=True FGOK=True'};
+      const records = scratch('fs-thin-records-');
+      const io = {platform: process.platform, start: launch(record), focus: async () => 'FOCUS=True FGOK=True', records};
       const config = {ipcToken: realToken};
       const first = await playMpv('mpv', play(), config, io);
       expect(first.ok).toBe(true);
       expect(first.reused).toBeUndefined();
-      expect(record.args[0]).toBe(`--input-ipc-server=${ipcPipeFor(config)}`);
+      expect(record.args[0]).toBe(`--input-ipc-server=${openPipeFor(config, '', records)}`);
       const loads = () => record.mpv.requests.filter((r) => r.command.name === 'loadfile');
       expect(loads()).toEqual([{request_id: 1, command: {
         name: 'loadfile',
@@ -1220,9 +1240,10 @@ describe('the host process with windows (host 30)', () => {
 
   it('takes ipc, relay and raise to the window named, never to the helper\'s own pipe', async () => {
     const config = {ipcToken: token};
-    const base = await fakeMpv(ipcPipeFor(config), mpvAnswers);
-    const window = await fakeMpv(ipcPipeFor(config, process.platform, process.env, id),
-        () => ({error: 'success', data: nobody}));
+    const records = path.dirname(hostCopy);
+    for (const [window, pipe] of [['', '00112233aabbccdd'], [id, id]]) noteWindow(records, window, pipe, process.pid);
+    const base = await fakeMpv(openPipeFor(config, '', records), mpvAnswers);
+    const window = await fakeMpv(openPipeFor(config, id, records), () => ({error: 'success', data: nobody}));
 
     const [ipc] = await runHost({type: 'ipc', window: id, commands: [['get_property', 'pid']]});
     expect(ipc).toMatchObject({ok: true, replies: [{error: 'success', data: nobody}]});

@@ -7,7 +7,7 @@ import {spawn} from 'node:child_process';
 import {afterEach, describe, expect, it} from 'vitest';
 import {MpvBackend, RequiredHostVersion} from '../../chrome/background/MpvBackend.mjs';
 import {EnvUtils} from '../../chrome/player/utils/EnvUtils.mjs';
-import {Capabilities, HostVersion, mpvNotFoundError, withHostVersion} from '../../native-host/faststream-mpv-host.mjs';
+import {Capabilities, HostVersion, withHostVersion} from '../../native-host/faststream-mpv-host.mjs';
 
 // The host is not part of the extension (install.ps1's copy stays through updates): it reports its
 // version, and the extension sends an older one nothing but a ping, and says what to run.
@@ -30,7 +30,7 @@ const installerFile = path.join(root, 'native-host/install.ps1');
 // prints the hashes).
 const RECORDED = {
   version: 34,
-  host: 'f5f3122b77cf7aaf87dad52223371ec1b2d013828041e6c7770aea95fb77165b',
+  host: 'ff251eb91ad4f6ca031e6b750163412c7ec0be2a0e33240a3c01efe5bea7706a',
   installer: 'db3b8027b508556b8af66eb4b8188460c2a5a6e1feb32d32b490f2e234b29b3a',
 };
 
@@ -107,7 +107,7 @@ describe('the mpv host\'s version', () => {
         .toEqual({ok: false, error: 'unknown message', hostVersion: HostVersion, capabilities: [...Capabilities]});
   }, 30000);
 
-  it('takes the executable for ping and fresh play only from local host configuration', async () => {
+  it('takes mpv\'s path from its own config.json, never from a message', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-host-config-'));
     try {
       const file = path.join(dir, path.basename(hostFile));
@@ -115,7 +115,6 @@ describe('the mpv host\'s version', () => {
       const name = process.platform === 'win32' ? 'mpv.exe' : 'mpv';
       const configured = path.join(dir, name);
       const other = path.join(dir, 'other', name);
-      // Empty fixtures pass the resolver's file checks but are not players.
       fs.mkdirSync(path.dirname(other));
       for (const candidate of [configured, other]) {
         fs.writeFileSync(candidate, '', {mode: 0o755});
@@ -123,11 +122,6 @@ describe('the mpv host\'s version', () => {
       fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({mpvPath: configured}));
       expect(await askHost({type: 'ping', mpvPath: other}, file))
           .toMatchObject({ok: true, mpv: true, path: configured});
-
-      fs.unlinkSync(configured);
-      expect(await askHost({type: 'ping', mpvPath: other}, file)).toMatchObject({ok: true, mpv: false});
-      expect(await askHost({type: 'play', target: 'https://cdn.test/v.mp4', newWindow: true, mpvPath: other}, file))
-          .toMatchObject({ok: false, error: mpvNotFoundError(configured)});
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }

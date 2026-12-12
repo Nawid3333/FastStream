@@ -1337,9 +1337,6 @@
     "options_mpv_allowlist_hint": {
         "message": "此列表中的网站会在 mpv 中打开检测到的视频流。每行一个 URL，以该 URL 开头的页面也会匹配（可省略 https:// 和 www.：crunchyroll.com @anime）。~ 表示正则表达式，! 表示排除。未加标记的网站在 mpv 的着色器选择中默认按电影处理；动漫网站请在该行末尾添加 @anime。若想明确写出，也可以使用 @movie。播放器的 mpv 按钮可针对单个视频覆盖此设置。使用 @native 时，mpv 将不使用任何放大算法播放该网站的视频。"
     },
-    "options_mpv_path": {
-        "message": "mpv 路径（可选：仅当 mpv 辅助程序自己找不到 mpv 时才填写）"
-    },
     "options_mpv_fullscreen": {
         "message": "以全屏模式打开 mpv"
     },
@@ -1358,11 +1355,8 @@
     "options_mpv_test_ok_at": {
         "message": "已找到 mpv：$1"
     },
-    "options_mpv_test_otherpath": {
-        "message": "已找到 mpv：$1（上面设置的路径不存在，因此 mpv 辅助程序使用此路径）"
-    },
     "options_mpv_test_nompv": {
-        "message": "mpv 助手已响应，但未找到 mpv。请参阅上方的安装链接来配置 mpv。"
+        "message": "mpv 辅助程序工作正常，但没有找到 mpv：请安装 mpv，或用它的路径设置辅助程序（见上方链接）。"
     },
     "options_mpv_test_fail": {
         "message": "mpv 辅助程序没有响应——是否已安装？请查看本节顶部的安装链接。"

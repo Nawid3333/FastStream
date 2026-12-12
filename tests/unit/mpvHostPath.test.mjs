@@ -160,7 +160,7 @@ describe('resolveMpvPath with a locally configured path', () => {
 
   // WMI starts the command line in its own working directory, where a relative path
   // names nothing.
-  it('refuses a relative configured path', () => {
+  it('hands on an absolute path for a relative one', () => {
     const name = process.platform === 'win32' ? 'mpv-rel.exe' : 'mpv-rel';
     // Under the working directory, so the relative path exists (the temp folder can be
     // on another drive).
@@ -170,7 +170,7 @@ describe('resolveMpvPath with a locally configured path', () => {
       fs.chmodSync(path.join(dir, name), 0o755);
       const relative = path.relative(process.cwd(), path.join(dir, name));
       expect(path.isAbsolute(relative)).toBe(false);
-      expect(resolveMpvPath(relative)).toBeNull();
+      expect(resolveMpvPath(relative)).toBe(path.join(dir, name));
       // mpv on a relative PATH entry, and (Windows) a relative folder holding mpv.exe.
       const onPath = process.platform === 'win32' ? 'mpv.exe' : 'mpv';
       fs.writeFileSync(path.join(dir, onPath), '');
@@ -178,7 +178,7 @@ describe('resolveMpvPath with a locally configured path', () => {
       const relativeDir = path.relative(process.cwd(), dir);
       expect(findMpvOnPath({PATH: relativeDir}, process.platform)).toBe(path.join(dir, onPath));
       if (process.platform === 'win32') {
-        expect(resolveMpvPath(relativeDir)).toBeNull();
+        expect(resolveMpvPath(relativeDir)).toBe(path.join(dir, 'mpv.exe'));
       }
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});

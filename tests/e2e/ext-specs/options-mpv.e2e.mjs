@@ -157,7 +157,6 @@ describe('options page: search and export/import cover MPV settings', function()
 
     expect(merged.mpvMode).toBe(false);
     expect(merged.mpvAllowlist).toEqual([]);
-    expect(merged.mpvPath).toBe('');
     expect(merged.mpvFullscreen).toBe(false);
     expect(merged.mpvPausePage).toBe(true);
     expect(merged.mpvSingleInstance).toBe(true);

@@ -42,12 +42,21 @@ extension changes with it, so such a push releases, Firefox updates the extensio
 the next hand-off on the owner's PC shows the "!" until `update-local.cmd` (or
 `install.ps1`) has run.
 
-**Host 34 (executable authorization; RequiredHostVersion 34).** Native `play` and `ping`
-ignore the old `mpvPath` field. A matching filename only checks its shape, and the IPC check comes
-after launch, so neither authorizes an executable supplied by an allowed extension. The native
-helper uses its local `config.json` or its platform defaults. Windows only uses PATH if the local
-configuration explicitly opts in with `mpv`. Keep the player and host outside browser download
-locations. Users with a custom path saved only in the extension must configure it locally.
+**Host 34 (2026-12-12; RequiredHostVersion 34).** Two ways for something else to take mpv's place are closed:
+- **The program is chosen on the PC alone.** The options page's mpv path went out with every `play` and `ping`, and
+  the helper started any file named like mpv: an extension taken over could download an `mpv.exe` and have it run.
+  The option is gone; `config.json`'s `mpvPath` (`install.ps1 -MpvPath`), the usual folders and the PATH count
+  (`resolveMpvPath`).
+- **A pipe is connected to only while the mpv that made it runs** (`openPipeFor`). Every account of a Windows PC sees
+  the pipes' names, and could make one of a name whose mpv closed, to be sent the next stream's address and headers.
+  Each start now takes a new name, and the helper keeps a record beside its `config.json`
+  (`faststream-mpv-window-main.json`, or the window's id: the pipe's id and mpv's process id, `noteWindow`); a window
+  whose process is gone, or is another account's, is closed. A pipe's owner was not asked through PowerShell, as a
+  pull request did: each message would have waited for its start and a C# compile. Left open: a process id that
+  Windows gave to another program of the same user.
+- Off Windows the socket is in a folder of the user's alone, `faststream-mpv-<uid>` in `$XDG_RUNTIME_DIR`, else in the
+  temp folder (`privateFolder`: made 0700, refused when it is a link, another user's, or open to others).
+- An mpv open from before the update plays on, but takes no further stream: the next one gets a new mpv.
 
 **Host 33 (2026-11-25, mpv-config's queue; RequiredHostVersion 33).** A `play` may carry `queue: true` for a window
 that is open (with `window`, never `newWindow` or `fullscreen`): the helper hands the stream and its per-file options
@@ -794,7 +803,7 @@ stops it ever loading into — or closing — an mpv the user opened themselves.
 A stale pipe simply fails to connect and a fresh instance starts. The pipe's
 name carries `config.json`'s `ipcToken` (random, written by `install.ps1`):
 pipe names are machine-wide, so another account must not be able to guess it
-(`ipcPipeFor`; a Unix socket in `$XDG_RUNTIME_DIR` off Windows). A running mpv
+(`ipcPipeFor`, and since host 34 `openPipeFor`; a Unix socket in `$XDG_RUNTIME_DIR` off Windows). A running mpv
 that answers `loadfile` with an error is not replaced by a second one.
 
 **`@native` (2026-11-18, Nawid's ask):** no upscaler for a site or video; mpv's gpu-toggles.lua (mpv-config) treats `fs-content=native` like a local file for Auto (no shaders; Anime/Movie still by hand). A helper older than 26 drops the tag, which mpv also plays without shaders.
@@ -1152,10 +1161,8 @@ the new types "unknown message" without it.
   `loadfile`. newWindow's pipe is the helper's plus `-` and 16 random hex digits: the window on
   the helper's pipe stays the one later sends, `ipc` and `relay` reach without a window (host 30
   names the new one, below).
-  `play` takes the options page's `mpvPath` as the legacy `open` did: resolveMpvPath accepts
-  only an mpv executable or its folder (no network or device path), so it names no program but
-  mpv; without one, config.json's `mpvPath`, the usual folders and the PATH count, and a missing
-  mpv says what `open` said (mpvNotFoundError).
+  The program is `config.json`'s `mpvPath`, the usual folders' or the PATH's (`resolveMpvPath`), never the
+  message's (host 34); a missing mpv says where to give it (mpvNotFoundError).
 - `ipc` (`runIpc`): at most 32 array-form commands, all allowlisted or none sent
   (`{ok: false, error: 'refused', index, reason}`); replies in the commands' order,
   `{error: 'no reply'}` for one mpv did not answer in time.

@@ -1337,9 +1337,6 @@
     "options_mpv_allowlist_hint": {
         "message": "此清單中的網站會在 mpv 開啟偵測到的串流。每行一個 URL，以該 URL 開頭的頁面同樣符合（可省略 https:// 和 www.，例如：crunchyroll.com @anime）。使用 ~ 代表正規表示式，! 代表排除。未標記的網站在 mpv 的著色器選擇中預設為電影；若非如此，請在該行結尾加上 @anime。若想明確寫出，也可以使用 @movie。播放器的 mpv 按鈕可針對單一影片覆蓋此設定。使用 @native 時，mpv 會不使用任何放大演算法播放該網站的影片。"
     },
-    "options_mpv_path": {
-        "message": "mpv 路徑（選用：只有在 mpv 主機自己找不到 mpv 時才需要）"
-    },
     "options_mpv_fullscreen": {
         "message": "以全螢幕模式開啟 mpv"
     },
@@ -1358,11 +1355,8 @@
     "options_mpv_test_ok_at": {
         "message": "已找到 mpv：$1"
     },
-    "options_mpv_test_otherpath": {
-        "message": "已找到 mpv：$1（上面設定的路徑不存在，因此主機改用此路徑）"
-    },
     "options_mpv_test_nompv": {
-        "message": "mpv 助手已回應，但找不到 mpv。請參閱上方的安裝連結來設定 mpv。"
+        "message": "mpv 主機運作正常，但找不到 mpv：請安裝 mpv，或以 mpv 的路徑設定主機（見上方連結）。"
     },
     "options_mpv_test_fail": {
         "message": "mpv 主機沒有回應——是否已安裝？請參閱本節頂端的安裝連結。"

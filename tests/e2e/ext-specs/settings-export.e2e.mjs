@@ -85,7 +85,7 @@ describe('Export Settings To File', function() {
     const settings = await exportedSettings(before);
     expect(typeof settings.keybindsVersion).toBe('number');
     expect(settings.subtitlesSettings).toBeInstanceOf(Object);
-    expect('mpvPath' in settings).toBe(false);
+    expect('cloudAutoUpload' in settings).toBe(false);
   });
 
   it('saves from the options tab', async function() {

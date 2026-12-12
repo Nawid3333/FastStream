@@ -52,6 +52,7 @@ export const QueueScript = 'queue';
 const DefaultMpvPaths = [
   'C:\\Program Files\\mpv\\mpv.exe',
   'C:\\Program Files (x86)\\mpv\\mpv.exe',
+  'mpv',
 ];
 
 export const MaxLogBytes = 5 * 1024 * 1024;
@@ -157,8 +158,7 @@ export function findMpvOnPath(env = process.env, platform = process.platform) {
 const NetworkOrDevicePath = /^[\\/]{2}/;
 
 /**
- * Checks the expected file name for a locally configured player (mpv, mpv.exe, mpv-x86_64.exe).
- * This is not an authorization check. On Windows only .exe or .com:
+ * Whether a file name is an mpv the host may start (mpv, mpv.exe, mpv-x86_64.exe). On Windows only .exe or .com:
  * a .bat or .cmd runs through cmd.exe, which reads the arguments again (& | %VAR%).
  * @param {string} name - The file name.
  * @param {string} [platform] - process.platform, or a stand-in.
@@ -191,22 +191,25 @@ export function preferGuiBuild(file) {
 }
 
 /**
- * Finds mpv from local host configuration or the platform defaults. A configured path
- * takes precedence and fails closed if unusable. Native messages never supply candidates.
- * @param {string} [configuredPath] - mpvPath in the native host's config.json.
+ * The first usable mpv candidate, as an absolute path (WMI resolves a relative one against its
+ * own working directory). None comes from a message: the extension, taken over, could name a file it downloaded.
+ * @param {string} [configuredPath] - config.json's mpvPath.
  * @param {string} [platform] - process.platform, or a stand-in.
- * @return {string|null} The absolute path, or null when there is none.
+ * @return {string|null} The executable, or null when there is none.
  */
 export function resolveMpvPath(configuredPath, platform = process.platform) {
-  const candidates = configuredPath !== undefined ? [configuredPath] :
-    platform === 'win32' ? DefaultMpvPaths : ['mpv'];
+  const candidates = [configuredPath, ...DefaultMpvPaths]
+      .filter((candidate) => typeof candidate === 'string' && candidate.length > 0);
 
-  for (const candidate of candidates) {
+  for (const candidate of /** @type {string[]} */ (candidates)) {
     if (candidate === 'mpv') {
-      return findMpvOnPath(process.env, platform);
+      const found = findMpvOnPath();
+      if (found) {
+        return found;
+      }
+      continue;
     }
-    if (typeof candidate !== 'string' || !path.isAbsolute(candidate) || NetworkOrDevicePath.test(candidate) ||
-        (process.platform === 'win32' && !/^[a-z]:[\\/]/i.test(candidate))) {
+    if (NetworkOrDevicePath.test(candidate)) {
       continue;
     }
     try {
@@ -219,7 +222,7 @@ export function resolveMpvPath(configuredPath, platform = process.platform) {
         fs.accessSync(exe, fs.constants.X_OK);
         return path.resolve(exe);
       }
-      if (!stat.isFile() || !isMpvExecutableName(path.basename(candidate), platform)) {
+      if (!isMpvExecutableName(path.basename(candidate), platform)) {
         continue;
       }
       fs.accessSync(candidate, fs.constants.X_OK);
@@ -233,17 +236,17 @@ export function resolveMpvPath(configuredPath, platform = process.platform) {
 }
 
 /**
- * @param {*} configuredPath - The path in the native host's config.json.
+ * @param {*} configuredPath - config.json's mpvPath.
  * @param {string} [platform] - process.platform, or a stand-in.
  * @return {string}
  */
 export function mpvNotFoundError(configuredPath, platform = process.platform) {
   if (typeof configuredPath === 'string' && configuredPath.trim() && configuredPath !== 'mpv') {
     const exe = platform === 'win32' ? 'mpv.exe' : 'mpv';
-    return `mpv was not found at "${configuredPath}" (the mpv path in the native host's config.json): ` +
+    return `mpv was not found at "${configuredPath}" (mpvPath in the mpv helper's config.json): ` +
       `give the full path of ${exe}, or of the folder it is in`;
   }
-  return 'mpv was not found: install mpv, or set mpvPath in the native host\'s config.json';
+  return 'mpv was not found: install mpv, or set mpvPath in the mpv helper\'s config.json';
 }
 
 /**
@@ -366,8 +369,9 @@ export function readMessage(input = process.stdin) {
  * Where mpv's JSON IPC server listens: a named pipe on Windows, a Unix socket elsewhere. Only mpv
  * instances this host starts have it, so an mpv the user started is never loaded into or closed.
  * Windows has one pipe namespace per machine: another account that made the pipe first would get
- * every URL and header and could fake success, so the name carries config.json's random ipcToken.
- * Elsewhere the socket goes in $XDG_RUNTIME_DIR, else the temp folder.
+ * every URL and header and could fake success, so the name carries config.json's random ipcToken,
+ * and is connected to only as openPipeFor says.
+ * Elsewhere the socket goes in a folder of the user's alone (privateFolder), in $XDG_RUNTIME_DIR, else the temp folder.
  * A window of the helper's other than the first (newWindow) has the same name and its id after it.
  * @param {{ipcToken?: string}} config - The parsed config.json.
  * @param {string} [platform] - process.platform, or a stand-in.
@@ -380,21 +384,111 @@ export function ipcPipeFor(config, platform = process.platform, env = process.en
     throw new Error('not a window id');
   }
   const suffix = window ? '-' + window : '';
+  const token = typeof config?.ipcToken === 'string' && /^[0-9a-f]{32}$/.test(config.ipcToken) ? config.ipcToken : '';
   if (platform === 'win32') {
-    const token = config && typeof config.ipcToken === 'string' && /^[0-9a-f]{32}$/.test(config.ipcToken) ?
-      '-' + config.ipcToken : '';
-    return '\\\\.\\pipe\\faststream-mpv' + token + suffix;
+    return '\\\\.\\pipe\\faststream-mpv' + (token && '-' + token) + suffix;
   }
   const user = typeof process.getuid === 'function' ? process.getuid() : 0;
-  // The token here too: without $XDG_RUNTIME_DIR the socket is in a shared temp folder.
-  const token = config && typeof config.ipcToken === 'string' && /^[0-9a-f]{32}$/.test(config.ipcToken) ?
-    '-' + config.ipcToken : '';
-  const name = `faststream-mpv-${user}${token}${suffix}.sock`;
+  const name = path.posix.join(`faststream-mpv-${user}`, `${token || 'mpv'}${suffix}.sock`);
   const socket = path.posix.join(env.XDG_RUNTIME_DIR || env.TMPDIR || os.tmpdir(), name);
-  // In macOS's temp folder the path came to about 106 bytes, too long for a socket: /tmp then,
-  // where the token keeps the name unguessable.
+  // In macOS's temp folder the path is too long for a socket: /tmp then.
   return Buffer.byteLength(socket, 'utf8') > MaxSocketPathBytes ? path.posix.join('/tmp', name) : socket;
 }
+
+/**
+ * Makes a folder only this user can open, and sees that it is one: in a shared temp folder another account could
+ * have made it first, or could take the name of a socket whose mpv closed.
+ * @param {string} folder
+ */
+export function privateFolder(folder) {
+  try {
+    fs.mkdirSync(folder, {mode: 0o700});
+  } catch (e) {
+    if (/** @type {NodeJS.ErrnoException} */ (e).code !== 'EEXIST') throw e;
+  }
+  const stat = fs.lstatSync(folder);
+  if (!stat.isDirectory() || stat.uid !== process.getuid?.() || (stat.mode & 0o077) !== 0) {
+    throw new Error(`${folder} is not a folder of this user alone, so mpv's socket cannot go there: remove it`);
+  }
+}
+
+const WindowRecordName = /^faststream-mpv-window-(main|[0-9a-f]{16})\.json$/;
+
+/**
+ * @param {string} file - A window's record: its pipe's id and its mpv's process id.
+ * @return {?string} The pipe's id, while that process runs as one of this user's.
+ */
+function recordedPipe(file) {
+  try {
+    const {id, pid} = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!WindowId.test(id) || !Number.isInteger(pid) || pid <= 0) return null;
+    // Throws for another account's process too.
+    process.kill(pid, 0);
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * @param {string} records - The folder of the records (the helper's own).
+ * @param {string} window - Its id, or '' for the helper's own.
+ * @return {string}
+ */
+function windowRecord(records, window) {
+  return path.join(records, `faststream-mpv-window-${window || 'main'}.json`);
+}
+
+/**
+ * The pipe of an open window of the helper's; with none open, a name nobody has.
+ * On Windows every account sees the pipes' names, and can take one whose mpv closed, to be sent the next stream. So
+ * each start takes a new name, and a pipe is connected to only while the mpv it was made by runs (noteWindow).
+ * @param {{ipcToken?: string}} config - The parsed config.json.
+ * @param {string} window - Its id (WindowId), or '' for the helper's own.
+ * @param {string} [records] - The folder of the records.
+ * @param {string} [platform] - process.platform, or a stand-in.
+ * @return {string}
+ */
+export function openPipeFor(config, window, records = __dirname, platform = process.platform) {
+  if (platform === 'win32') {
+    return ipcPipeFor(config, platform, undefined, recordedPipe(windowRecord(records, window)) ?? newWindowId());
+  }
+  const socket = ipcPipeFor(config, platform, undefined, window);
+  if (process.platform !== 'win32') privateFolder(path.posix.dirname(socket));
+  return socket;
+}
+
+/**
+ * Writes down which pipe a window just started has, and which process made it.
+ * @param {string} records
+ * @param {string} window
+ * @param {string} id
+ * @param {number} pid
+ */
+export function noteWindow(records, window, id, pid) {
+  const file = windowRecord(records, window);
+  // In one step: another helper may be reading it.
+  const written = `${file}.${process.pid}`;
+  fs.writeFileSync(written, JSON.stringify({id, pid}), {mode: 0o600});
+  fs.renameSync(written, file);
+}
+
+/**
+ * Removes the records of closed windows.
+ * @param {string} [records]
+ */
+export function removeOldWindowRecords(records = __dirname) {
+  try {
+    for (const name of fs.readdirSync(records)) {
+      const file = path.join(records, name);
+      if (WindowRecordName.test(name) && !recordedPipe(file)) fs.unlinkSync(file);
+    }
+  } catch {
+    // The next helper to end removes them.
+  }
+}
+
+const newWindowId = () => crypto.randomBytes(8).toString('hex');
 
 // The longest Unix socket path (sockaddr_un's sun_path: 104 bytes on macOS, its NUL included).
 export const MaxSocketPathBytes = 103;
@@ -441,7 +535,7 @@ const StalledError = 'mpv ipc timeout';
  *   ok:false without busy: no instance of ours runs; busy: one runs and did not answer in time
  *   (a second one on the same pipe would get no IPC).
  */
-export function mpvIpcRequest(commands, timeoutMs = 1500, replyTimeoutMs = 6000, pipe = ipcPipeFor(readConfig())) {
+export function mpvIpcRequest(commands, timeoutMs = 1500, replyTimeoutMs = 6000, pipe = openPipeFor(readConfig(), '')) {
   return new Promise((resolve) => {
     let settled = false;
     const replies = /** @type {Object[]} */ ([]);
@@ -2101,8 +2195,9 @@ export async function stopMpv(pid, io = {}) {
  *     pid?: number, focus?: string, foreground?: string}>,
  *   platform?: string, sleep?: (ms: number) => Promise<void>, now?: () => number,
  *   randomHex?: () => string, subtitleBase?: string, hlsBase?: string, stop?: (pid: number) => void,
- *   lockFile?: string, lock?: {now?: () => number, alive?: (pid: number) => boolean}}} [io] -
- *   Stand-ins for tests; the real ones by default.
+ *   lockFile?: string, lock?: {now?: () => number, alive?: (pid: number) => boolean}, records?: string}} [io] -
+ *   Stand-ins for tests; the real ones by default. records: the folder of the open windows' records (openPipeFor);
+ *   without it the pipes have their plain names.
  * @return {Promise<{ok: boolean, window?: string, error?: string, reused?: boolean, closed?: boolean,
  *   focus?: string, foreground?: string, local?: string}>} The answer for the extension;
  *   window: the one it played in or tried to (none when the playlists could not be written); closed: play.window
@@ -2155,7 +2250,7 @@ export async function playMpv(mpvPath, play, config, io = {}) {
  *   answer in time, with the load already written to it.
  */
 async function playEntry(mpvPath, play, config, io, entry, subFiles) {
-  const window = play.newWindow ? (io.randomHex ? io.randomHex() : crypto.randomBytes(8).toString('hex')) :
+  const window = play.newWindow ? (io.randomHex || newWindowId)() :
     play.window;
   return {...await playWindow(mpvPath, play, config, io, entry, subFiles, window), window};
 }
@@ -2176,7 +2271,9 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
   const platform = io.platform || process.platform;
   const ipcRequest = io.ipcRequest || mpvIpcRequest;
   const focus = io.focus || focusPid;
-  const basePipe = ipcPipeFor(config, platform);
+  const {records} = io;
+  const openPipe = () => (records ? openPipeFor(config, window, records, platform) :
+    ipcPipeFor(config, platform, undefined, window));
   const options = perFileOptions(play.headerFields, play.title, {start: play.start, subFiles});
   if (entry !== play.target) {
     Object.assign(options, hlsPlayOptions(entry));
@@ -2191,8 +2288,7 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
       (commands) => ipcRequest(commands, undefined, undefined, pipe), queue);
 
   if (!play.newWindow) {
-    const loaded = await load(window ? ipcPipeFor(config, platform, undefined, window) : basePipe, play.fullscreen,
-        play.queue);
+    const loaded = await load(openPipe(), play.fullscreen, play.queue);
     if (loaded.ok && play.queue) markQueuedFolders(play, entry, subFiles, loaded.pid);
     const answer = await answerOfOpenMpv(loaded, focus, config, platform);
     if (answer) return loaded.busy ? {...answer, busy: true} : answer;
@@ -2218,7 +2314,7 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
     while (launchLockHeld(lockFile, io.lock) && now() < until) {
       await sleep(PipeWaitPollMs);
     }
-    const loaded = await load(basePipe, play.fullscreen);
+    const loaded = await load(openPipe(), play.fullscreen);
     if (loaded.ok) {
       let focused;
       if (loaded.pid && platform === 'win32') {
@@ -2255,7 +2351,10 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
     if (!mpvPath) {
       return {ok: false, error: mpvNotFoundError(config.mpvPath, platform)};
     }
-    const pipe = ipcPipeFor(config, platform, undefined, window);
+    const recorded = records && platform === 'win32';
+    const id = window || (recorded ? newWindowId() : '');
+    const pipe = ipcPipeFor(config, platform, undefined, id);
+    if (platform !== 'win32' && process.platform !== 'win32') privateFolder(path.posix.dirname(pipe));
     const args = freshMpvArgs(pipe, play.fullscreen, play.paused);
     debugLog(config, 'spawn', {mpvPath, args});
     // Windows: outside the host's job object (launchViaWmi), no direct spawn as a fallback.
@@ -2281,6 +2380,14 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
       debugLog(config, 'pipe-silent', {pipe});
       await end();
       return {ok: false, error: `mpv started, but did not answer on its pipe within ${PipeWaitMs / 1000} s`};
+    }
+    if (recorded && started.pid) {
+      try {
+        noteWindow(records, window, id, started.pid);
+      } catch (e) {
+        // It plays this stream; the next one gets an mpv of its own.
+        debugLog(config, 'window-not-noted', {error: String(e)});
+      }
     }
     // --fullscreen is on the command line already.
     const loaded = await load(pipe, false);
@@ -2321,7 +2428,7 @@ export async function runIpc(commands, io = {}) {
     return {ok: true, replies: []};
   }
   const result = await (io.ipcRequest || mpvIpcRequest)(commands.map((command) => ({command})),
-      undefined, undefined, io.pipe || ipcPipeFor(readConfig()));
+      undefined, undefined, io.pipe || openPipeFor(readConfig(), ''));
   if (!result.ok) {
     return {ok: false, error: result.error || 'no mpv ipc', ...(result.busy ? {busy: true} : {})};
   }
@@ -2347,14 +2454,15 @@ export async function runIpc(commands, io = {}) {
  * Brings one of the helper's mpv windows to the front (Windows; elsewhere it only answers whether it is open).
  * @param {string} window - Its id (WindowId), or '' for the one on the helper's pipe.
  * @param {Object} config - The parsed config.json.
- * @param {{ipcRequest?: typeof mpvIpcRequest, focus?: typeof focusPid, platform?: string}} [io] - Stand-ins.
+ * @param {{ipcRequest?: typeof mpvIpcRequest, focus?: typeof focusPid, platform?: string, records?: string}} [io] -
+ *   Stand-ins; records as playMpv's.
  * @return {Promise<{ok: boolean, closed?: boolean, busy?: boolean, error?: string, focus?: string,
  *   foreground?: string}>}
  */
 export async function raiseMpv(window, config, io = {}) {
   const platform = io.platform || process.platform;
   const result = await (io.ipcRequest || mpvIpcRequest)([{command: ['get_property', 'pid']}], undefined, undefined,
-      ipcPipeFor(config, platform, undefined, window));
+      io.records ? openPipeFor(config, window, io.records, platform) : ipcPipeFor(config, platform, undefined, window));
   if (!result.ok) {
     return result.busy || result.error === StalledError ?
       {ok: false, busy: true, error: 'mpv is busy and did not answer: try again in a moment'} :
@@ -2432,7 +2540,7 @@ const RequestIdWindow = 256;
 export function relayMpv(send, options = {}, io = {}) {
   const heartbeatOption = options.heartbeat || null;
   const onStop = options.onStop || [];
-  const socket = (io.connect || net.connect)(io.pipe || ipcPipeFor(readConfig()));
+  const socket = (io.connect || net.connect)(io.pipe || openPipeFor(readConfig(), ''));
   // Decoded as a stream: a character mpv sends in two chunks stays one character.
   socket.setEncoding('utf8');
   const newline = String.fromCharCode(10);
@@ -2650,7 +2758,7 @@ async function handleMessage() {
       await sendMessage({ok: false, error: checked.error});
       return;
     }
-    const result = await playMpv(resolveMpvPath(config.mpvPath), checked.play, config);
+    const result = await playMpv(resolveMpvPath(config.mpvPath), checked.play, config, {records: __dirname});
     debugLog(config, 'played', {target: checked.play.target, result});
     await sendMessage(result);
     return;
@@ -2660,7 +2768,7 @@ async function handleMessage() {
     const window = checkWindow((/** @type {{window?: *}} */ (message)).window);
     const result = window.ok ?
       await runIpc((/** @type {{commands?: *}} */ (message)).commands,
-          {pipe: ipcPipeFor(config, undefined, undefined, window.window)}) :
+          {pipe: openPipeFor(config, window.window)}) :
       {ok: false, error: 'refused', reason: window.error};
     debugLog(config, 'ipc', {ok: result.ok, error: result.error, index: result.index, reason: result.reason});
     await sendMessage(result);
@@ -2669,7 +2777,7 @@ async function handleMessage() {
 
   if ((/** @type {{type: string}} */ (message)).type === 'raise') {
     const window = checkWindow((/** @type {{window?: *}} */ (message)).window);
-    const result = window.ok ? await raiseMpv(window.window, config) : {ok: false, error: window.error};
+    const result = window.ok ? await raiseMpv(window.window, config, {records: __dirname}) : {ok: false, error: window.error};
     debugLog(config, 'raise', result);
     await sendMessage(result);
     return;
@@ -2690,7 +2798,7 @@ async function handleMessage() {
       // mpv's own lines (time-pos many times a second) stay out of the log.
       if ((/** @type {{type: string}} */ (event)).type !== 'mpv' && (/** @type {{type: string}} */ (event)).type !== 'mpv-reply') debugLog(config, 'relay', event);
       last = sendMessage(event);
-    }, checked, {pipe: ipcPipeFor(config, undefined, undefined, checked.window)});
+    }, checked, {pipe: openPipeFor(config, checked.window)});
     // The browser went while mpv plays on: as when the extension lets go.
     process.stdout.on('error', () => relay.stop());
     readMessages(process.stdin, (next) => relay.receive(next), () => relay.stop());
@@ -2711,7 +2819,12 @@ async function handleMessage() {
 async function main() {
   // A browser gone before the answer makes the write fail: no crash for it.
   process.stdout.on('error', () => {});
-  await handleMessage();
+  try {
+    await handleMessage();
+  } catch (e) {
+    await sendMessage({ok: false, type: 'closed', reason: 'refused', error: String(/** @type {Error} */ (e).message)});
+  }
+  removeOldWindowRecords();
   removeOldHlsPackages();
   removeOldSubtitleDirs();
   process.exit(0);
