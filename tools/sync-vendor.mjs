@@ -18,23 +18,14 @@ const MP4BOX_CHUNKS = ['styp-BbiO7KT1.mjs', 'rolldown-runtime-CNh9ExCG.mjs'];
 
 const VENDOR = [
   {
-    name: 'tldts',
-    from: 'node_modules/tldts/dist/index.esm.min.js',
-    to: 'chrome/player/modules/tldts.mjs',
-  },
-  {
-    name: 'tldts',
-    from: 'node_modules/tldts/LICENSE',
-    to: 'chrome/player/modules/tldts.LICENSE.txt',
-  },
-  {
     name: 'hls.js',
     from: 'node_modules/hls.js/dist/hls.mjs',
     to: 'chrome/player/modules/hls.mjs',
     patched: true,
   },
   {
-    // hls.js's own worker bundle, for HLSPlayer's workerPath; playlist parsing runs in hls.mjs.
+    // hls.js's own worker bundle, for HLSPlayer's workerPath; unpatched: the patch concerns hls.mjs's exports and its
+    // playlist parser, which runs in the page.
     name: 'hls.js',
     from: 'node_modules/hls.js/dist/hls.worker.js',
     to: 'chrome/player/modules/hls.worker.js',

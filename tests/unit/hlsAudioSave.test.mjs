@@ -217,7 +217,7 @@ describe('HLS: an audio rendition that never played', () => {
     const delta = playlist(['de/1.ts']).replace('#EXTINF:', '#EXT-X-SKIP:SKIPPED-SEGMENTS=1\n#EXTINF:');
     const {player, store, asked} = hlsPlayer({audioTracks: tracks, files: new Map([[url, delta]])});
 
-    await expect(player.saveAudioTrack('1:1', options())).rejects.toThrow('Unexpected EXT-X-SKIP');
+    await expect(player.saveAudioTrack('1:1', options())).rejects.toThrow('skips segments');
     expect(store['1:1']).toBeUndefined();
     expect(asked.map((request) => request.url)).toEqual([url]);
   });

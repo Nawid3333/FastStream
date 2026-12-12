@@ -21,15 +21,19 @@ describe('hls.js playlist delta updates', () => {
     expect(details.fragments[2].sn).toBe(22);
   });
 
-  it.each(['10001', '1.5'])('reports an invalid skip count without adding placeholders (%s)', (count) => {
-    const details = parseSkip(count);
-    expect(details.playlistParsingError?.message).toContain('Invalid EXT-X-SKIP');
-    expect(details.fragments).toEqual([]);
+  it('takes a window of days', () => {
+    expect(parseSkip('500000').fragments).toHaveLength(500001);
   });
 
-  it('stops allocating placeholders at a repeated skip directive', () => {
+  it.each(['-5', '1000001', '99999999999999999999'])('refuses a count of %s without its placeholders', (count) => {
+    const details = parseSkip(count);
+    expect(details.playlistParsingError?.message).toContain('EXT-X-SKIP of');
+    expect(details.fragments).not.toContain(null);
+  });
+
+  it('adds no placeholders for a second skip tag', () => {
     const details = parseSkip('1', '2');
     expect(details.playlistParsingError?.message).toContain('SKIP');
-    expect(details.fragments).toEqual([null]);
+    expect(details.fragments.filter((fragment) => !fragment)).toHaveLength(1);
   });
 });

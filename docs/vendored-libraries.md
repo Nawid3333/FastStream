@@ -33,7 +33,9 @@ MP4 for the save-to-disk feature (the original patch's list also included
 those two were dropped). Confirmed still absent from 1.7.4's export
 statement, and the package's `exports` map still only exposes `.`,
 `./light` and `./dist/*`, so there is still no deep-import escape hatch.
-Since 2026-11-07 also `MP4`, hls.js's MP4 writer (below).
+Since 2026-11-07 also `MP4`, hls.js's MP4 writer (below). Since 2026-12-12 the patch also bounds
+`EXT-X-SKIP`: hls.js makes one placeholder per segment the playlist says it skips, and a negative or
+huge count (or the tag repeated) filled the memory. A real window may skip days: the limit is a million.
 
 ### The save's MP4 writer and hls.js's (2026-11-07)
 

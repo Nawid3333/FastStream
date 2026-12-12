@@ -1,71 +1,27 @@
-diff --git a/dist/hls.d.mts b/dist/hls.d.mts
-index 409cb8c10ebd500c7036f8b85d4908689b1cf505..536475752a28ee67554e02cc01ac64eabc507086 100644
---- a/dist/hls.d.mts
-+++ b/dist/hls.d.mts
-@@ -4801,7 +4801,7 @@ export declare class M3U8Parser {
-     static isMediaPlaylist(str: string): boolean;
-     static parseMasterPlaylist(string: string, baseurl: string): ParsedMultivariantPlaylist;
-     static parseMasterPlaylistMedia(string: string, baseurl: string, parsed: ParsedMultivariantPlaylist): ParsedMultivariantMediaOptions;
--    static parseLevelPlaylist(string: string, baseurl: string, id: number, type: PlaylistLevelType, levelUrlId: number, multivariantVariableList: VariableMap | null): LevelDetails;
-+    static parseLevelPlaylist(string: string, baseurl: string, id: number, type: PlaylistLevelType, levelUrlId: number, multivariantVariableList: VariableMap | null, allowDeltaUpdates?: boolean): LevelDetails;
- }
-
- export declare type MainPlaylistType = AudioPlaylistType | 'VIDEO';
 diff --git a/dist/hls.mjs b/dist/hls.mjs
-index eeab826ab8baa4ca2f39edf58a05d8871b093836..99f7bb229b793a4533217a384e75c51756b28d70 100644
+index eeab826ab8baa4ca2f39edf58a05d8871b093836..574c22171cbeb18079d5c949701b752013d571b2 100644
 --- a/dist/hls.mjs
 +++ b/dist/hls.mjs
-@@ -11320,7 +11320,7 @@ class M3U8Parser {
-     }
-     return results;
-   }
--  static parseLevelPlaylist(string, baseurl, id, type, levelUrlId, multivariantVariableList) {
-+  static parseLevelPlaylist(string, baseurl, id, type, levelUrlId, multivariantVariableList, allowDeltaUpdates = true) {
-     var _LEVEL_PLAYLIST_REGEX;
-     const base = {
-       url: baseurl
-@@ -11480,19 +11480,29 @@ class M3U8Parser {
-             break;
-           case 'SKIP':
+@@ -11482,10 +11482,14 @@ class M3U8Parser {
              {
-+              if (!allowDeltaUpdates) {
-+                level.playlistParsingError = new Error('Unexpected EXT-X-SKIP in a standalone playlist');
-+                return level;
-+              }
                if (level.skippedSegments) {
                  assignMultipleMediaPlaylistTagOccuranceError(level, tag, result);
-+                return level;
++                break;
                }
                const skipAttrs = new AttrList(value1, level);
--              const skippedSegments = skipAttrs.decimalInteger('SKIPPED-SEGMENTS');
+               const skippedSegments = skipAttrs.decimalInteger('SKIPPED-SEGMENTS');
 -              if (isFiniteNumber(skippedSegments)) {
--                level.skippedSegments += skippedSegments;
--                // This will result in fragments[] containing undefined values, which we will fill in with `mergeDetails`
--                for (let _i = skippedSegments; _i--;) {
--                  fragments.push(null);
--                }
--                currentSN += skippedSegments;
-+              const skipCount = skipAttrs['SKIPPED-SEGMENTS'];
-+              const skippedSegments = Number(skipCount);
-+              // A delta only replaces segments from the previous live window. Bound the
-+              // placeholders independently of the response size, even for unsolicited deltas.
-+              if (!/^[0-9]+$/.test(skipCount) || !Number.isSafeInteger(skippedSegments) || skippedSegments > 10000) {
-+                level.playlistParsingError = new Error('Invalid EXT-X-SKIP SKIPPED-SEGMENTS');
-+                return level;
-+              }
-+              level.skippedSegments = skippedSegments;
-+              // These placeholders will be filled in by mergeDetails.
-+              for (let _i = 0; _i < skippedSegments; _i++) {
-+                fragments.push(null);
-               }
-+              currentSN += skippedSegments;
-               const recentlyRemovedDateranges = skipAttrs.enumeratedString('RECENTLY-REMOVED-DATERANGES');
-               if (recentlyRemovedDateranges) {
-                 level.recentlyRemovedDateranges = (level.recentlyRemovedDateranges || []).concat(recentlyRemovedDateranges.split('\t'));
-@@ -41432,5 +41442,5 @@ class Hls {
++              // FastStream: a negative or huge count would fill the memory with the placeholders below.
++              if (skippedSegments < 0 || skippedSegments > 1000000) {
++                level.playlistParsingError = new Error(`EXT-X-SKIP of ${skippedSegments} segments`);
++              } else if (isFiniteNumber(skippedSegments)) {
+                 level.skippedSegments += skippedSegments;
+                 // This will result in fragments[] containing undefined values, which we will fill in with `mergeDetails`
+                 for (let _i = skippedSegments; _i--;) {
+@@ -41432,5 +41436,5 @@ class Hls {
  }
  Hls.defaultConfig = void 0;
-
+ 
 -export { AbrController, AttrList, AudioStreamController, AudioTrackController, BaseLoader, BasePlaylistController, BaseSegment, BaseStreamController, BufferController, CMCDController, CapLevelController, ChunkMetadata, ContentSteeringController, Cues, DateRange, EMEController, ErrorActionFlags, ErrorController, ErrorDetails, ErrorTypes, Events, FPSController, FetchLoader, Fragment, Hls, HlsSkip, HlsUrlParameters, KeySystemFormats, KeySystems, Level, LevelDetails, LevelKey, LoadStats, LoaderContextType, M3U8Parser, MetadataSchema, NetworkErrorAction, Part, PlaylistLevelType, SubtitleStreamController, SubtitleTrackController, TimelineController, XhrLoader, Hls as default, fetchSupported, getMediaSource, isMSESupported, isSupported, requestMediaKeySystemAccess };
 +export { AACDemuxer, AbrController, AttrList, AudioStreamController, AudioTrackController, BaseLoader, BasePlaylistController, BaseSegment, BaseStreamController, BufferController, CMCDController, CapLevelController, ChunkMetadata, ContentSteeringController, Cues, DateRange, EMEController, ErrorActionFlags, ErrorController, ErrorDetails, ErrorTypes, Events, FPSController, FetchLoader, Fragment, Hls, HlsSkip, HlsUrlParameters, KeySystemFormats, KeySystems, Level, LevelDetails, LevelKey, LoadStats, LoaderContextType, M3U8Parser, MP3Demuxer, MP4, MP4Demuxer, MP4Remuxer, MetadataSchema, NetworkErrorAction, Part, PassThroughRemuxer, PlaylistLevelType, SubtitleStreamController, SubtitleTrackController, TSDemuxer, TimelineController, XhrLoader, Hls as default, fetchSupported, getMediaSource, isMSESupported, isSupported, requestMediaKeySystemAccess };
  //# sourceMappingURL=hls.mjs.map

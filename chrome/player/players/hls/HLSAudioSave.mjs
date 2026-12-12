@@ -84,10 +84,11 @@ export async function loadRendition(player, index, track) {
     });
   });
   // The redirected address: the segments' relative addresses are relative to it, as hls.js reads them.
-  // This standalone load has no previous playlist to fill in skipped segments.
   const details = M3U8Parser.parseLevelPlaylist(loaded.text, loaded.url || track.url, index, PlaylistLevelType.AUDIO, 0,
-      player.variableList ?? null, false);
+      player.variableList ?? null);
   if (details.playlistParsingError) throw details.playlistParsingError;
+  // A delta update names only the new segments; the list it adds to was never loaded.
+  if (details.skippedSegments) throw new Error('The audio track\'s playlist skips segments');
   details.trackID = 1;
   if (!details.fragments.length) {
     throw new Error('The audio track\'s playlist lists no segments');
