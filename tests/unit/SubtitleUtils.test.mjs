@@ -474,8 +474,9 @@ describe('hostile input: linear time', () => {
   });
 
   it('still turns <br> tags into line breaks', () => {
-    expect(SubtitleUtils.convertSrtCue('1\n00:00:01,000 --> 00:00:02,000\na<br>b< BR />c</br>d<br x="1">e<brx>f<br'))
-        .toBe('1\n00:00:01.000 --> 00:00:02.000\na\nb\nc\nd\ne<brx>f<br\n\n');
+    const text = 'a<br>b< BR />c</br>d<br x="1">e< \t/\u00a0BR >f<brx>g<br';
+    expect(SubtitleUtils.convertSrtCue('1\n00:00:01,000 --> 00:00:02,000\n' + text))
+        .toBe('1\n00:00:01.000 --> 00:00:02.000\na\nb\nc\nd\ne\nf<brx>g<br\n\n');
   });
 });
 
