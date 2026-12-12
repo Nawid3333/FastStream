@@ -418,7 +418,9 @@ context. Since 2026-10-27 the dash.js patch (`patches/dashjs@<version>.patch`) h
 makes it `return this || globalThis;`: one boilerplate line a reviewer reads at a
 glance, which takes the bundle's only eval-like construct out and the warning
 with it. The patch re-cut (`tools/recut-patch.mjs`) carries it to each dash.js
-release; the line has been the same in every webpack 5 bundle.
+release; the line has been the same in every webpack 5 bundle. Since 2026-12-12 it also ends
+the search for an MP4's header or index with the file, or after half a megabyte, 5000 ranges or 200,000
+references (`docs/notes/player.md`, the DASH audio save).
 
 ## The smaller libraries
 
@@ -642,6 +644,8 @@ through v5.2.1 (`tools/verify-vtt.mjs` pins v5.2.1).
 | `unescape` decodes with DOMParser, not a textarea's `innerHTML` | the last addons-linter warning in the file (2026-10-27); the same text, checked in Firefox by `modules.e2e.mjs` |
 | ... as `unescapeAll`, all of a cue's texts in one parse (`toDecode`, three edits) | a parse per text let a cue of many short texts parse a document for every one (2026-11-17) |
 | `TEXTAREA_ELEMENT` removed | unused since the DOMParser change |
+| a CR alone ends the first line, and the lines after it (two edits) | `collectNextLine` reads it so, but the search for an LF read the rest of the file again for each line: 500,000 CRs took over 99 s (2026-12-12) |
+| a timing line already read counts (`!alreadyCollectedLine &&`, in the second of those) | the last cue was lost when its text had no line end after it and no blank line came before it (2026-12-12) |
 | `regionList` a `Map` by id (three edits) | a cue's region was found by a scan of every region: regions x cues steps for a hostile file (2026-11-17) |
 
 plus `export const WebVTT = window.WebVTT;` appended so a bundle that assigns

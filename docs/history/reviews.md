@@ -2129,3 +2129,39 @@ asked only the top page, which sees a focused embed as the frame that holds the 
 player that took over in the embed took the keyboard from a field the user typed in there after the press. The
 background now asks each frame between the page and the player too (`REQUEST_KEYBOARD`); one between without
 content.js does not count. `backgroundFullscreen.test.mjs` "types in the embed": fails on the commit before.
+
+## CodeRabbit's security scan of the whole repository (2026-12-12)
+
+75 findings, each with a pull request CodeRabbit wrote itself (#968-#1042, no tests run). Every one was read
+against the code, most were made smaller, and all were merged as one branch, so one CI run and one release covered
+the combination. Where one rule answered several, it replaced them.
+
+Fixed:
+
+- **What leaves for whom**: cookie rules and login headers by site (`siteOfHost`, the public suffix list in
+  tldts), no HTTPS link renewed as HTTP, no credentials across sites (`sourceHeadersFor`, one function for all).
+- **A stream of the internet reads nothing on the local network** (`isLocalDetour`): playlists, segments, length
+  probes and mpv's playlist copies alike.
+- **Firefox VPN**: every page request checks the permission in the background relay, also in one just woken.
+- **Hostile media**: each parser now has a bound that a real file does not reach (`packetBudget`, `claimSamples`,
+  `MAX_LISTED_SEGMENTS`, `FetchLoader.readBody`, the SRT, VTT and TTML readers), each measured against the longest
+  real input known: a 5 hour film, a live window of days, a 100,000 line subtitle.
+- **The mpv helper (34)**: no program path from the extension any more, a pipe is opened only while the mpv that
+  made it runs, and off Windows its socket is in a folder of the user's own.
+- **A kept buffer under any changed link is checked before it plays** (`docs/notes/storage.md`).
+- **Tools and workflows**: paths, pins and tokens (the #968, #993-#1019 and #1023-#1032 commits).
+
+Rejected:
+
+- **RE2 for the URL lists (#1027), a worker for the custom source patterns (#1038).** Only the user writes a
+  pattern (the owner's decision in `firefox-optimization-ui-review.md`). RE2JS is 268 KB, loaded with the background,
+  and knows no lookahead, so working rules would stop. The worker dropped detections when 64 waited, and turned the
+  patterns off for the session after 500 ms. Measured: `/(.*)/(.*)\.m3u8$` takes 1.6 s on a 2 KB address of
+  slashes and 21 s on 4 KB, so a page could slow down someone with such a rule.
+- **The kept buffer only under the very same link (#1039, #1040, #1042).** Most hosters sign a link anew at every
+  load: a reload would download everything again. The byte comparison already there answers the finding.
+- **The remembered time by page, frame, container and full link (#1041).** A signed link differs at every visit, so
+  nothing would resume. The leak it names needs the page's list to hold another video's file, and
+  `PageQualityPick.listForSource` takes only files on the host the page's own video came from.
+- **The failsafe installing each update in Firefox to check its signature (#1033).** Firefox checks the signature of
+  every update itself, and a driver that does not start would be reported as a broken update path.
