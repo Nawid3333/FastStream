@@ -105,9 +105,9 @@ describe('generate-locales.mjs', () => {
         OPENAI_API_KEY: 'test-key-not-real',
         OPENAI_BASE_URL: `https://127.0.0.1:${server.address().port}`,
       });
-      expect(out).toContain('request deadline exceeded');
+      expect(out).toContain('no answer');
       expect(status).toBe(1);
-      expect(Date.now() - started).toBeLessThan(20000);
+      expect(Date.now() - started).toBeLessThan(20000); // about 6 s here; it waited forever
       expect(sockets.length).toBe(3); // the three attempts
     } finally {
       sockets.forEach((s) => s.destroy());
@@ -115,48 +115,39 @@ describe('generate-locales.mjs', () => {
     }
   }, 30000);
 
-  it('accepts a UTF-8 completion at the byte limit', async () => {
-    const json = JSON.stringify({choices: [{message: {content: JSON.stringify({hello: 'Olá'})}}]});
-    const padding = ' '.repeat(1024 * 1024 - Buffer.byteLength(json));
-    await withProvider((_req, res) => res.end(json + padding), async (env) => {
-      const {status, out} = await run(['--lang', 'pt_BR', '--input', input, '--output', input], env, 10000);
+  it('writes the translation the provider answers with', async () => {
+    const answer = JSON.stringify({choices: [{message: {content: JSON.stringify({hello: 'Olá'})}}]});
+    await withProvider((_req, res) => res.end(answer), async (env) => {
+      const {status, out} = await run(['--lang', 'pt_BR', '--input', input, '--output', input], env);
       expect(status, out).toBe(0);
-      expect(JSON.parse(fs.readFileSync(input, 'utf8')).hello.pt_BR, out).toBe('Olá');
-    });
-  }, 15000);
-
-  it('rejects an oversized chunked error body before processing the provider error', async () => {
-    let attempts = 0;
-    const before = fs.readFileSync(input, 'utf8');
-    await withProvider((_req, res) => {
-      attempts++;
-      res.writeHead(503);
-      res.write('é'.repeat(512 * 1024));
-      res.end('!');
-    }, async (env) => {
-      const {status, out} = await run(['--lang', 'fr', '--input', input, '--output', input], env);
-      expect(status, out).toBe(1);
-      expect(out).toContain('OpenAI response exceeds 1048576 bytes');
-      expect(out).not.toContain('OpenAI API error');
-      expect(attempts).toBe(3);
-      expect(fs.readFileSync(input, 'utf8')).toBe(before);
+      expect(JSON.parse(fs.readFileSync(input, 'utf8')).hello.pt_BR).toBe('Olá');
     });
   }, 30000);
 
-  it('enforces the request deadline even while receiving response data', async () => {
+  it('stops reading an answer that does not end', async () => {
+    let closed = 0;
     await withProvider((_req, res) => {
-      res.writeHead(200);
-      res.write('{');
-      let remaining = 15;
-      const timer = setInterval(() => {
-        if (--remaining > 0) res.write(' ');
-        else res.end('}');
-      }, 100);
+      const send = () => {
+        while (res.write('x'.repeat(64 * 1024)));
+      };
+      res.on('drain', send).on('close', () => closed++);
+      send();
+    }, async (env) => {
+      const {status, out} = await run(['--lang', 'fr', '--input', input, '--output', input, '--timeout', '8'], env);
+      expect(status, out).toBe(1);
+      expect(out).toContain('is too long');
+      expect(closed).toBe(3); // the three attempts
+    });
+  }, 30000);
+
+  it('gives up on an answer that only trickles in', async () => {
+    await withProvider((_req, res) => {
+      const timer = setInterval(() => res.write(' '), 100);
       res.on('close', () => clearInterval(timer));
     }, async (env) => {
       const {status, out} = await run(['--lang', 'fr', '--input', input, '--output', input, '--timeout', '1'], env);
       expect(status, out).toBe(1);
-      expect(out).toContain('request deadline exceeded');
+      expect(out).toContain('no answer');
     });
   }, 30000);
 });

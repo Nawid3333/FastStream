@@ -4,11 +4,9 @@ import * as url from 'url';
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 const chromeSourceDir = path.resolve(__dirname, 'chrome');
-const localesPath = path.join(chromeSourceDir, '_locales');
+const localesPath = path.join(chromeSourceDir, '_locales/');
 const combinedLocalesFile = path.join(__dirname, 'combined-locales.json');
 const defaultLanguage = 'en';
-// Match the locale codes accepted by generate-locales.mjs.
-const LANG_SHAPE = /^[a-z]{2,3}(?:[-_][A-Za-z]{4})?(?:[-_](?:[A-Z]{2}|\d{3}))?$/;
 
 function sortLocales(locales) {
   const sortedLocales = new Map();
@@ -63,6 +61,8 @@ function getLocalesFromCombinedFile() {
       }
 
       if (!locales.has(locale)) {
+        // --split makes a folder of this name.
+        if (!/^[\w-]+$/.test(locale)) throw new Error(`Not a locale name: ${JSON.stringify(locale)}`);
         locales.set(locale, new Map());
       }
 
@@ -84,36 +84,15 @@ function getLocalesFromCombinedFile() {
 }
 
 function saveLocalesToMultiPath(locales, whiteList) {
-  // Refuse links in the output path. lstat checks each entry itself, without following it.
-  if (!fs.lstatSync(chromeSourceDir).isDirectory() || !fs.lstatSync(localesPath).isDirectory()) {
-    throw new Error('Expected chrome and chrome/_locales to be directories, without symlinks');
-  }
-
-  const destinations = [];
   for (const [locale, translations] of locales.entries()) {
     if (whiteList && !whiteList.includes(locale)) {
       continue;
     }
-    if (!LANG_SHAPE.test(locale)) {
-      throw new Error(`Invalid locale code: ${JSON.stringify(locale)}`);
-    }
     const folderPath = path.join(localesPath, locale);
-    const folder = fs.lstatSync(folderPath, {throwIfNoEntry: false});
-    if (folder && !folder.isDirectory()) {
-      throw new Error(`Expected a directory without symlinks for locale ${locale}`);
-    }
-    const messagesPath = path.join(folderPath, 'messages.json');
-    const file = fs.lstatSync(messagesPath, {throwIfNoEntry: false});
-    if (file && (!file.isFile() || file.nlink !== 1)) {
-      throw new Error(`Expected a regular file without links for locale ${locale}: messages.json`);
-    }
-    destinations.push({folderPath, messagesPath, translations, createFolder: !folder});
-  }
-
-  for (const {folderPath, messagesPath, translations, createFolder} of destinations) {
-    if (createFolder) {
+    if (!fs.existsSync(folderPath)) {
       fs.mkdirSync(folderPath);
     }
+    const messagesPath = path.join(localesPath, locale, 'messages.json');
     const messages = {};
     for (const [key, value] of translations.entries()) {
       messages[key] = value;

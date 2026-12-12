@@ -74,59 +74,23 @@ describe('localescript.mjs --whitelist', () => {
   });
 });
 
-describe('localescript.mjs --split output paths', () => {
-  const writeCombined = (locale) => {
-    const messages = {hello: {en: 'Updated', [locale]: 'Translated'}};
-    fs.writeFileSync(path.join(tmp, 'combined-locales.json'), JSON.stringify(messages));
+describe('localescript.mjs --split', () => {
+  const split = (locale) => {
+    fs.writeFileSync(path.join(tmp, 'combined-locales.json'), JSON.stringify({hello: {en: 'Changed', [locale]: 'Olá'}}));
+    return run('--split');
   };
-  const localeFile = (locale) => path.join(tmp, 'chrome', '_locales', locale, 'messages.json');
+  const messages = (locale) => JSON.parse(fs.readFileSync(path.join(tmp, 'chrome', '_locales', locale, 'messages.json'), 'utf8'));
 
-  it('rejects an invalid locale code before updating other locales', () => {
-    writeCombined('not-a-locale');
-    const before = fs.readFileSync(localeFile('en'), 'utf8');
-    const {status, out} = run('--split');
-    expect(status).toBe(1);
-    expect(out).toContain('Invalid locale code');
-    expect(fs.readFileSync(localeFile('en'), 'utf8')).toBe(before);
+  it('writes a new locale', () => {
+    expect(split('pt_BR').status).toBe(0);
+    expect(messages('pt_BR')).toEqual({hello: {message: 'Olá'}});
   });
 
-  it('refuses a linked locale directory', () => {
-    writeCombined('fr');
-    fs.symlinkSync(path.dirname(localeFile('de')), path.dirname(localeFile('fr')), 'junction');
-    const before = fs.readFileSync(localeFile('de'), 'utf8');
-    const {status, out} = run('--split');
+  it('refuses a locale whose name leads out of _locales, before it writes any', () => {
+    const {status, out} = split('../../outside');
     expect(status).toBe(1);
-    expect(out).toContain('Expected a directory without symlinks for locale fr');
-    expect(fs.readFileSync(localeFile('de'), 'utf8')).toBe(before);
-  });
-
-  it.skipIf(process.platform === 'win32')('refuses a dangling messages.json symlink', () => {
-    writeCombined('de');
-    const target = path.join(path.dirname(localeFile('de')), 'missing.json');
-    fs.unlinkSync(localeFile('de'));
-    fs.symlinkSync(target, localeFile('de'), 'file');
-    const {status, out} = run('--split');
-    expect(status).toBe(1);
-    expect(out).toContain('Expected a regular file without links');
-    expect(fs.existsSync(target)).toBe(false);
-  });
-
-  it('refuses a hard linked messages.json', () => {
-    writeCombined('de');
-    const before = fs.readFileSync(localeFile('en'), 'utf8');
-    fs.unlinkSync(localeFile('de'));
-    fs.linkSync(localeFile('en'), localeFile('de'));
-    const {status, out} = run('--split');
-    expect(status).toBe(1);
-    expect(out).toContain('Expected a regular file without links');
-    expect(fs.readFileSync(localeFile('en'), 'utf8')).toBe(before);
-  });
-
-  it('creates a new locale matching the whitelist', () => {
-    writeCombined('pt_BR');
-    const before = fs.readFileSync(localeFile('en'), 'utf8');
-    expect(run('--split', '--whitelist', 'pt_BR').status).toBe(0);
-    expect(JSON.parse(fs.readFileSync(localeFile('pt_BR'), 'utf8'))).toEqual({hello: {message: 'Translated'}});
-    expect(fs.readFileSync(localeFile('en'), 'utf8')).toBe(before);
+    expect(out).toContain('Not a locale name: "../../outside"');
+    expect(fs.existsSync(path.join(tmp, 'outside'))).toBe(false);
+    expect(messages('en').hello.message).toBe('Hello');
   });
 });

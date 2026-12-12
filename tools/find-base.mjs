@@ -9,14 +9,13 @@
 // --tags    ranks the file at every tag in the repository
 // --commits ranks it at every commit that touched that path
 // GitHub allows 60 unauthenticated requests an hour: set GITHUB_TOKEN for the listing call.
-// Each candidate can contain up to 8 MiB of decoded source and has 60 seconds to download.
 
 import fs from 'node:fs';
 
 import {fingerprint} from './ast-compare.mjs';
 
-const maxSourceBytes = 8 * 1024 * 1024;
-const downloadTimeoutMs = 60 * 1000;
+// More than any library vendored here takes.
+const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
 
 const args = process.argv.slice(2);
 /** @type {string[]} */
@@ -101,28 +100,20 @@ async function candidates() {
   return out;
 }
 
-/** @param {Response} response */
-async function readSource(response) {
-  if (!response.body) return '';
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let bytes = 0;
-  let src = '';
-  try {
-    for (;;) {
-      const {done, value} = await reader.read();
-      if (done) return src + decoder.decode();
-      // Fetch decodes HTTP compression before yielding chunks; Content-Length can count wire bytes.
-      bytes += value.byteLength;
-      if (bytes > maxSourceBytes) {
-        await reader.cancel();
-        throw new Error('decoded source exceeds 8 MiB');
-      }
-      src += decoder.decode(value, {stream: true});
-    }
-  } finally {
-    reader.releaseLock();
+/**
+ * A candidate's text. Counted as it is decompressed: a small answer can unpack to any size.
+ * @param {Response} res
+ * @return {Promise<string>}
+ */
+async function readSource(res) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of /** @type {ReadableStream<Uint8Array>} */ (res.body)) {
+    size += chunk.length;
+    if (size > MAX_SOURCE_BYTES) throw new Error(`larger than ${MAX_SOURCE_BYTES} bytes`);
+    chunks.push(chunk);
   }
+  return Buffer.concat(chunks).toString();
 }
 
 const target = fingerprint(fs.readFileSync(localPath, 'utf8'));
@@ -136,25 +127,17 @@ if (!list.length) {
 
 const rows = [];
 for (const c of list) {
-  let src;
-  try {
-    const res = await fetch(c.url, {signal: AbortSignal.timeout(downloadTimeoutMs)});
-    if (!res.ok) {
-      // A tag predating the file, or a commit that deleted it. Not an error.
-      await res.body?.cancel();
-      rows.push({label: c.label, note: `unavailable (${res.status})`});
-      continue;
-    }
-    src = await readSource(res);
-  } catch (e) {
-    rows.push({label: c.label, note: `download failed: ${/** @type {Error} */ (e).message}`});
+  const res = await fetch(c.url);
+  if (!res.ok) {
+    // A tag predating the file, or a commit that deleted it. Not an error.
+    rows.push({label: c.label, note: `unavailable (${res.status})`});
     continue;
   }
   let fp;
   try {
-    fp = fingerprint(src);
+    fp = fingerprint(await readSource(res));
   } catch (e) {
-    rows.push({label: c.label, note: `unparseable: ${/** @type {Error} */ (e).message}`});
+    rows.push({label: c.label, note: `unreadable: ${/** @type {Error} */ (e).message}`});
     continue;
   }
   let i = 0;

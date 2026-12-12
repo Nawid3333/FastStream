@@ -1,49 +1,36 @@
+import {spawn} from 'node:child_process';
 import fs from 'node:fs';
-import {expect, it, vi} from 'vitest';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import {expect, it} from 'vitest';
 
-it('cancels oversized decoded bodies and still ranks a candidate at the byte limit', async () => {
+const script = path.resolve(import.meta.dirname, '../../tools/find-base.mjs');
+
+it('ranks the candidates it can read and skips one that unpacks to more than any library', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'find-base-'));
   const source = 'const label = "café";';
-  const bytes = new TextEncoder().encode(source);
-  const padding = new Uint8Array(8 * 1024 * 1024 - bytes.length).fill(32);
-  const cancel = vi.fn();
-  // Model fetch's decoded stream with headers that still describe the transfer.
-  const oversized = new Response(new ReadableStream({
-    start(controller) {
-      controller.enqueue(bytes);
-      controller.enqueue(padding);
-      controller.enqueue(Uint8Array.of(32));
-      controller.enqueue(Uint8Array.of(32));
-      controller.close();
-    },
-    cancel,
-  }), {headers: {'content-length': '100', 'content-encoding': 'gzip'}});
-  const exact = new Response(new ReadableStream({
-    start(controller) {
-      const split = bytes.indexOf(0xc3) + 1;
-      controller.enqueue(bytes.subarray(0, split));
-      controller.enqueue(bytes.subarray(split));
-      controller.enqueue(padding);
-      controller.close();
-    },
-  }));
-  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-  const argv = ['node', 'find-base.mjs', 'target.mjs', 'https://example.test/large', 'https://example.test/exact'];
-  const fetch = vi.fn().mockResolvedValueOnce(oversized).mockResolvedValueOnce(exact);
-  vi.stubGlobal('fetch', fetch);
-  const originalArgv = process.argv;
-  process.argv = argv;
-  const readFileSync = fs.readFileSync.bind(fs);
-  vi.spyOn(fs, 'readFileSync').mockImplementation((...args) =>
-    args[0] === 'target.mjs' ? source : readFileSync(...args));
+  fs.writeFileSync(path.join(dir, 'vendored.mjs'), source);
+  const bomb = zlib.gzipSync(source + ' '.repeat(9 * 1024 * 1024));
+  const server = http.createServer((req, res) => {
+    if (req.url === '/bomb.js') res.writeHead(200, {'content-encoding': 'gzip'}).end(bomb);
+    else res.end(`// a comment\n${source}`);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   try {
-    await import('../../tools/find-base.mjs');
-
-    expect(cancel).toHaveBeenCalledOnce();
-    expect(log).toHaveBeenCalledWith(expect.stringMatching(/large\s+download failed: decoded source exceeds 8 MiB/));
-    expect(log).toHaveBeenCalledWith(expect.stringMatching(/exact\s+ast.*<-- EXACT/));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const child = spawn(process.execPath, [script, path.join(dir, 'vendored.mjs'), `${base}/bomb.js`, `${base}/same.js`]);
+    let out = '';
+    child.stdout.on('data', (d) => out += d);
+    child.stderr.on('data', (d) => out += d);
+    const status = await new Promise((resolve) => child.on('close', resolve));
+    expect(status, out).toBe(0);
+    expect(out).toMatch(/bomb\.js\s+unreadable: larger than/);
+    expect(out).toMatch(/same\.js\s+ast.*<-- EXACT/);
   } finally {
-    process.argv = originalArgv;
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(dir, {recursive: true, force: true});
   }
-});
+}, 30000);
