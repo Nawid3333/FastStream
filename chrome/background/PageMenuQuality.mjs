@@ -316,7 +316,8 @@ export async function awaitMenuChoice(choice) {
  * The file the page switched to is no source of its own beside the file it was switched from; alone (the list cleared
  * since), it is the page's file.
  * @param {TabHolder} tab
- * @param {Array<{url: string, requestedUrl?: string, mode: string, frameId: number, qualities?: ?Array<Object>}>} sources
+ * @param {Array<{url: string, requestedUrl?: string, mode: string, headers?: TrackedSource['headers'],
+ *   frameId: number, qualities?: ?Array<Object>}>} sources
  * @param {?{src?: string}} [played] - The page's video (GET_PLAYED_VIDEO): moved to the file its source was switched
  *   to, so the player still knows it for the one the page played (StreamPick.played).
  * @return {Promise<typeof sources>}
@@ -344,6 +345,8 @@ export async function withMenuQualities(tab, sources, played = null) {
       if (played && (played.src === source.url || (!!source.requestedUrl && played.src === source.requestedUrl))) {
         played.src = result.url;
       }
+      // The redirect's first address can identify a menu file, but the headers came from the final request.
+      if (!playableSwitch(result.url, source.url)) delete source.headers;
       source.url = result.url;
       delete source.requestedUrl;
       switched.add(result.url);
