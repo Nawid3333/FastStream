@@ -8,6 +8,9 @@ import * as url from 'url';
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
+// Locale batches contain short UI strings; leave room for the provider's JSON envelope.
+const MAX_RESPONSE_BYTES = 1024 * 1024;
+
 // A language code is 2-3 letters or 2-3 letters, a script tag of 4 and a region of 2-4, as
 // chrome/_locales names them (fr, pt_BR, zh_CN): anything else (a key like __proto__, or one
 // with a path) never writes into the locales (CodeQL js/remote-property-injection).
@@ -75,7 +78,7 @@ Options:
   --dry-run              Do not write files; print proposed changes
   --batch <n>            Number of keys per request (default: 25)
   --threads <n>          Number of concurrent batches (default: 10)
-  --timeout <seconds>    Give up on a request with no answer after this long, and retry (default: 300)
+  --timeout <seconds>    Maximum time per request attempt, including the response body (default: 300)
 
 Environment:
   OPENAI_API_KEY         Your OpenAI API key
@@ -139,14 +142,26 @@ function callOpenAI({model, messages, timeoutSeconds}) {
     },
   };
 
+  // Node cannot schedule a single timer beyond the signed 32-bit millisecond range.
+  const timeoutMs = Math.min(timeoutSeconds * 1000, 2 ** 31 - 1);
+  let deadline;
   return new Promise((resolve, reject) => {
+    let failed = false;
     const req = https.request(urlObj, options, (res) => {
-      let data = '';
-      res.setEncoding('utf8');
+      const body = Buffer.allocUnsafe(MAX_RESPONSE_BYTES);
+      let received = 0;
+      res.on('error', reject);
       res.on('data', (chunk) => {
-        data += chunk;
+        if (chunk.length > MAX_RESPONSE_BYTES - received) {
+          fail(new Error(`OpenAI response exceeds ${MAX_RESPONSE_BYTES} bytes`));
+          return;
+        }
+        chunk.copy(body, received);
+        received += chunk.length;
       });
       res.on('end', () => {
+        if (failed) return;
+        const data = body.toString('utf8', 0, received);
         if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
           try {
             const json = JSON.parse(data);
@@ -160,14 +175,20 @@ function callOpenAI({model, messages, timeoutSeconds}) {
         }
       });
     });
+    function fail(error) {
+      failed = true;
+      reject(error);
+      req.destroy(error);
+    }
     req.on('error', reject);
-    // A request that never got an answer used to wait forever (#246).
-    req.setTimeout(timeoutSeconds * 1000, () => {
-      req.destroy(new Error(`no answer from ${urlObj.origin} in ${timeoutSeconds} s`));
+    req.setTimeout(timeoutMs, () => {
+      fail(new Error(`no answer from ${urlObj.origin} after a socket timeout`));
     });
-    req.write(payload);
-    req.end();
-  });
+    deadline = setTimeout(() => {
+      fail(new Error(`request deadline exceeded waiting for a complete response from ${urlObj.origin}`));
+    }, timeoutMs);
+    req.end(payload);
+  }).finally(() => clearTimeout(deadline));
 }
 
 function buildPrompt({appName, sourceLang, targetLang, pairs, feedback = null}) {
