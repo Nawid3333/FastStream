@@ -1,5 +1,5 @@
 // @ts-check
-import {TSDemuxer, MP4Remuxer, MP4Demuxer, AACDemuxer, MP3Demuxer, PassThroughRemuxer, ChunkMetadata} from '../hls.mjs';
+import {TSDemuxer, MP4Remuxer, AACDemuxer, MP3Demuxer, ChunkMetadata} from '../hls.mjs';
 import {normalizePts} from './ptsNormalize.mjs';
 
 // hls.js reads chunkMeta.iframe in demux, resetInitSegment and remux: one inert instance serves.
@@ -8,10 +8,9 @@ function makeChunkMeta(duration) {
   return new ChunkMetadata(0, 0, 1, 0, -1, false, duration || 0, false);
 }
 
+// fMP4 saves use a separate converter. This writer needs separate moof and mdat buffers,
+// which the hls.js MP4 pass-through does not produce for a save.
 const muxConfig = [{
-  demux: MP4Demuxer,
-  remux: PassThroughRemuxer,
-}, {
   demux: TSDemuxer,
   remux: MP4Remuxer,
 }, {

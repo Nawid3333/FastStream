@@ -13,6 +13,7 @@ import {
   videoUnits,
 } from './helpers/mpegts.mjs';
 import {find, readBoxes, readDuration, readMp4, readSampleEntry} from './helpers/mp4boxes.mjs';
+import {fragment as fmp4Fragment, initSegment, videoTrack} from './helpers/fmp4.mjs';
 
 // The HLS save (HLS2MP4) on transport streams through the real (patched) hls.js, read back box by
 // box.
@@ -733,6 +734,19 @@ describe('HLS2MP4: a save written to disk as it goes', () => {
 // HLS2MP4 hands the transmuxer each fragment as a Uint8Array, and the transmuxer copied it
 // before demuxing: a 458 MB save copied 458 MB more, a fragment at a time.
 describe('Transmuxer: the fragment it is given', () => {
+  it.each([false, true])('rejects fMP4 in the transport stream save (init data: %s)', async (hasInit) => {
+    const track = videoTrack({timescale: 90000});
+    const media = await fmp4Fragment(track, 1, 0, [{duration: FRAME, cts: 0, key: true}]).arrayBuffer();
+    const init = hasInit ? new Uint8Array(initSegment(track)) : null;
+    const converter = new HLS2MP4();
+    const level = {details: {totalduration: 1}, videoCodec: 'avc1.42c014'};
+
+    await expect(converter.convert(level, init, undefined, null, [
+      fragment(0, {sn: 0, cc: 0, start: 0}, new Uint8Array(media)),
+    ])).rejects.toThrow('Failed to find demuxer by probing fragment data');
+    expect(stores.at(-1).closed).toBe(true);
+  });
+
   it('demuxes the bytes it is given, not a copy of them', async () => {
     const {default: Transmuxer} = await import('../../chrome/player/modules/hls2mp4/transmuxer.mjs');
     const transmuxer = new Transmuxer({audioCodec: 'mp4a.40.2', videoCodec: 'avc1.42c014', initSegmentData: [], duration: 10, defaultInitPts: 0});
