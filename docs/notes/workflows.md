@@ -483,6 +483,13 @@
   packages in the cache, they are installed as files (`apt-get install <files>`), which needs no
   package lists; apt refuses to downgrade, so an image newer than the cache falls back to the
   lists as before (`tests/workflows/e2e-setup.test.sh`).
+  **The files alone were not used** (2026-12-13): apt downloads a version again that its lists
+  name too, so all 12 Linux jobs looked at had restored the packages and still fetched 70 of 71
+  MB, until a package the mirrors had replaced (404) failed one. With `Dir::Cache::Archives` on
+  the same folder apt takes them from there (Ubuntu 26.04, two packages: "Need to get 31.0 kB"
+  before, "0 B/31.0 kB" after). That job's three attempts with the lists then failed as well:
+  packages.microsoft.com answered 403, which fails `apt-get update` as a whole although Ubuntu's
+  lists had come in. A failed update no longer stops the install.
 - **e2e setup, faster** (2026-10-06, `.github/actions/e2e-setup`): Linux installs ffmpeg and
   PulseAudio in one apt run without recommended packages (the separate runs took 29 s and
   ~5 s, 105 MB for ffmpeg); Windows takes ffmpeg.exe and ffprobe.exe from the Actions

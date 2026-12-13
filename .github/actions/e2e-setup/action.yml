@@ -90,11 +90,14 @@ runs:
           fi
           # This week's packages from the cache, installed as files: no package lists needed, so
           # an apt source that is down or missing (a runner image whose lists named only
-          # packages.microsoft.com, 2026-12) costs nothing. apt refuses to downgrade what the
-          # image has, so an image newer than the cache falls through to the lists below.
+          # packages.microsoft.com, 2026-12) costs nothing. Dir::Cache::Archives is what makes apt
+          # use the files: a version its lists name too it would download again. apt refuses to
+          # downgrade what the image has, so an image newer than the cache falls through to the
+          # lists below.
           installed=false
           if [ "$RUNNER_OS" != Windows ] && [ "$CACHE_HIT" = true ] && compgen -G "$archives/*.deb" > /dev/null &&
-            sudo timeout -k 10 300 apt-get install -y --no-install-recommends "$archives"/*.deb; then
+            sudo timeout -k 10 300 apt-get install -y --no-install-recommends "$archives"/*.deb \
+              -o Dir::Cache::Archives="$archives"; then
             installed=true
           fi
           for attempt in 1 2 3; do
@@ -102,9 +105,11 @@ runs:
             if [ "$RUNNER_OS" = Windows ]; then
               choco install ffmpeg -y --no-progress && break
             else
-              sudo timeout -k 10 120 apt-get update &&
-                sudo timeout -k 10 300 apt-get install -y --no-install-recommends ffmpeg pulseaudio pulseaudio-utils \
-                  -o Dir::Cache::Archives="$archives" && break
+              # One source that fails fails the whole update, though the others' lists are in:
+              # the install decides.
+              sudo timeout -k 10 120 apt-get update || echo "apt-get update failed; installing with the lists there are."
+              sudo timeout -k 10 300 apt-get install -y --no-install-recommends ffmpeg pulseaudio pulseaudio-utils \
+                -o Dir::Cache::Archives="$archives" && break
             fi
             echo "::warning::Installing ffmpeg failed (attempt $attempt of 3); trying again in 30 s."
             sleep 30
