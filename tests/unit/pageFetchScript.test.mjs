@@ -1,5 +1,6 @@
 import vm from 'node:vm';
 import {describe, expect, it, vi} from 'vitest';
+import {WayCheckUrls} from '../../chrome/background/VpnWay.mjs';
 import source from '../../chrome/page-fetch.js?raw';
 
 // page-fetch.js, the page's side of loading through the page (PageFetch.mjs is the player's, the
@@ -16,12 +17,18 @@ const EXTENSION = 'moz-extension://faststream-id/';
 function loadPageFetch(page = {}) {
   const onConnect = [];
   const fetch = vi.fn(page.fetch || (async () => new Response('')));
+  const images = [];
   const context = vm.createContext({
     URL,
     AbortController,
     AbortSignal,
     Response,
     fetch,
+    Image: class {
+      constructor() {
+        images.push(this);
+      }
+    },
     location: {href: 'https://player.example/embed/1', origin: 'https://player.example'},
     chrome: {runtime: {
       id: 'faststream-id',
@@ -52,7 +59,7 @@ function loadPageFetch(page = {}) {
     onConnect.forEach((fn) => fn(port));
     return port;
   };
-  return {fetch, connect};
+  return {fetch, connect, images};
 }
 
 /** Waits until the port has a message that ends request `id`. */
@@ -64,6 +71,18 @@ async function finished(port, id) {
 }
 
 describe('page-fetch.js', () => {
+  it('loads the one address that tells the page\'s way, and no other as an image', () => {
+    const {connect, fetch, images} = loadPageFetch();
+    const port = connect();
+    port.send({way: true});
+    expect(images.map(({src}) => src + '*')).toEqual(WayCheckUrls);
+    images[0].onerror();
+    expect(port.received).toEqual([{way: true}]);
+    port.send({way: 'https://other.example/'});
+    expect(images).toHaveLength(1);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('streams the page\'s answer back: head, pieces, done', async () => {
     const page = loadPageFetch({fetch: async () => new Response(new Uint8Array([1, 2, 3]),
         {status: 206, headers: {'content-range': 'bytes 0-2/9', 'content-type': 'video/mp4'}})});

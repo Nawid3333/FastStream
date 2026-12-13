@@ -1,7 +1,7 @@
 # Privacy Policy
 
 **FastStream Video Player (Firefox)**
-Last updated: 2026-12-04
+Last updated: 2026-12-12
 
 ## Summary
 
@@ -52,8 +52,9 @@ While Firefox runs, the add-on also keeps each tab's address and on/off
 state in `browser.storage.session`, so that its background page, which Firefox
 unloads when idle, finds them again; in MPV mode also the address of the last
 stream the tab sent to mpv, so that a second click does not open it twice.
-For a tab whose requests go through Firefox's VPN it keeps that fact, the
-VPN server's name and the video hosts, never the VPN's access token.
+For a page with a video it keeps the video hosts and whether they were
+reached through Firefox's VPN, with the VPN server's name, never the videos'
+links (only a hash of each, to recognise it) nor the VPN's access token.
 Firefox holds that in memory only and clears it when it closes; a tab's entry
 goes when the tab closes.
 
@@ -96,8 +97,13 @@ receiving any part of it.
 - **Firefox VPN.** Firefox's built-in VPN routes a page's requests through
   Mozilla's proxy, but not an add-on's. When a page's requests went that way
   and you allow the optional `proxy` permission, the add-on sends its own
-  requests to that page's video host through the same proxy, so the site sees
-  the same address it saw from the page. No other request is affected.
+  requests for that page's video through the same proxy, so the site sees
+  the same address it saw from the page. While that page uses the VPN, the
+  player's other requests, such as a subtitle search, go through it too, and
+  so can the settings page's to the same server, such as a subtitle sign-in. To
+  notice the VPN going on or off under a video, it has the page start a
+  request to a made-up address every few seconds and cancels it inside
+  Firefox: it is never sent.
   Without that permission the add-on does not use the VPN: its requests go
   over your own connection, and it does not ask the page to load a refused
   file for it while the VPN carries that page.
@@ -180,7 +186,7 @@ log on (`README-MPV.md`).
 | `cookies` | Only to read the container ID (`cookieStoreId`) of the tab you started from, so that a download opened from a Firefox Container tab stays in that same container. The add-on never reads or writes a cookie through this permission. |
 | `menus` | FastStream's items in the right-click menu of web pages: play the page's video in FastStream or MPV, or open a link in a new tab with FastStream or MPV on. The menu reads nothing of the page but the link you clicked on. |
 | `contextualIdentities` | Only in the unsigned development zip, not in the signed release. Nothing uses it today: upstream added it for container downloads, waiting for a Firefox API that does not exist yet (Mozilla bug 1917842). |
-| `proxy` (optional) | Your switch for Firefox's VPN: without it the add-on never uses the VPN. The player asks for it only when a video from a page whose requests go through the VPN does not play without it, and it is only granted if you allow it. Used only for the add-on's own requests to that page's video host (see "Network requests"). |
+| `proxy` (optional) | Your switch for Firefox's VPN: without it the add-on never uses the VPN. The player asks for it only when a video from a page whose requests go through the VPN does not play without it, and it is only granted if you allow it. Used only for the add-on's own requests, never for a page's (see "Network requests"). |
 | `authenticationInfo` (optional data permission) | Asked for only when you sign in to OpenSubtitles on the options page, and only granted if you allow it. Lets the add-on send your OpenSubtitles username and password when you sign in (and, with "Stay signed in", when it signs you in again after 24 hours), and the sign-in token after that, to OpenSubtitles' API (see "Subtitle search"). Withdrawn by "Sign out", or by you in `about:addons`. |
 | `<all_urls>` | FastStream is a general-purpose video player - it cannot know in advance which site you will play a video on. It activates on a page only when you invoke it or when a supported video is detected. |
 

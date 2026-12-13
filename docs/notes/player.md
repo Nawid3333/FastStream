@@ -2011,11 +2011,60 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   VPN" page's tab rule (160: every site in that tab; 163: only that site, until the tab
   leaves it) is one more case of the same rule. A tracker-only mode (`MODE_TRACKER`) exists
   in the code but nothing sets it outside Firefox's own tests (searched 2026-11-23).
-- **Only where needed.** Hosts are added when FastStream fetches them (a detected source, its
-  own request in a tab whose page went through the VPN), at most 200; the listener asks for
-  those hosts only. A host goes off the list once its tab's page, loaded again, reaches it
-  directly (the VPN off, or off for the site); a fetch, which may be a content script's, does
-  not count, nor does another tab.
+- **Only where needed.** The proxy listener asks for the hosts FastStream fetches (a detected
+  source, its own request; at most 200) and, while a player's page is on the VPN, for all
+  `xmlhttprequest` and `media` requests of the player's tab (2026-12-12): the first request to a
+  host nobody asked before (segments on a host of their own) went out directly until then, and a
+  stream tied to the VPN's address refused it. A request of a tab goes by that tab's own page
+  first: a host's entry may be another tab's, or left from the page before. A host goes off the
+  list once its tab's page reaches it directly (the VPN off, or off for the site); a fetch, which
+  may be a content script's, does not count, nor does another tab.
+- **The VPN switched under a video** (2026-12-12, the owner's wish: no reload by hand). Reproduced
+  with Firefox 162's own VPN code before the change: off to on, FastStream's requests changed over
+  with the page's next request, the old link was refused, and the new link was asked for directly,
+  so it was for the wrong address too: "Failed to load video!" at 0:00. On to off, FastStream
+  stayed on the VPN for good, since an idle page asks for nothing. Now:
+  1. *The way is asked for* (`VpnWay.mjs`). Firefox tells no extension of the switch. While a video
+     plays or loads, the player asks every 5 s (`VPN_STATUS`), and the background has the stream's
+     frame load an image from a name that cannot exist (`way-check.faststream.invalid`), reads that
+     request's `proxyInfo` in the blocking `onBeforeRequest` and cancels it: nothing leaves
+     Firefox, the VPN's server included (the e2e's server would log the tunnel). An image, not a
+     fetch: a page whose policy names its servers (CSP `connect-src`) blocks a content script's
+     fetch before webRequest sees it, while an image a content script makes passes the page's
+     policy and still has the page as its loading principal (both measured). No page is asked
+     without a sign of Firefox VPN (`mayMatter`). This also brings each new token: Firefox renews
+     it in time, and an idle page's copy ran out before.
+  2. *FastStream's requests follow at once*, the background's own too. A stream tied to no address
+     plays on; nothing else happens.
+  3. *Refused, the page is asked for a new link* (FreshLink), through the page's new way
+     (`followPages`): no reload, the same second, the downloads kept. A page in a frame that goes
+     another way than the player's, or an unknown one, is not asked: the background would show its
+     site the address the VPN hides from it.
+  4. *Else the page loads again by itself* (`RELOAD_PAGE`; `LinkRecovery.mjs`): many sites make the
+     link with a script. The next player goes on at the same time, playing or paused, as after
+     "next episode" (`continuationOptions.resume`; the same path, or the same length where the
+     new link names another server).
+  5. *Else a red message* whose click loads the page again: while a save runs, with another
+     FastStream player in the tab (it may play, or save its video), within 10 s of the last reload
+     by itself, or when the page does not say its way three times in a row. A player in
+     a tab of its own says to open the video from its page again. Too soon, or with another
+     player there, the page is asked for again every 5 s: what is downloaded plays on without
+     another refusal, and nothing else would ask. Not after a save, whose file is still being
+     written as it ends.
+     The message brings the control bar up, which hides while a video plays, for 10 s, and for as
+     long as the video stands still. Every error with a click is a red box, its whole text above
+     the bar clickable too.
+
+  A paused video's page is not loaded again until the user plays on: they may be writing a comment
+  there. Switched back, the old link works again and the failed parts are asked for anew. The
+  player knows that a link is stale because the background keeps the way each link was first asked
+  for (`SourceFrames.links`, 32 a page; a hash of the link, since what is kept outlives the
+  background and a link may open its video to whoever has it). Without the permission only a link made through the VPN
+  can go stale. A request made within the first second after the switch may still go the old way,
+  and come: it is no sign that the link works (`SwitchSettlesMs`). A refusal with no switch behind it (another VPN program, a link that ran out)
+  gives no such sign: once nothing is left to play, the red message says that the site refuses the
+  link, and nothing loads by itself. `classic-specs/firefox-vpn-switched.e2e.mjs` runs both
+  directions for HLS and MP4 on a page with a strict policy.
 - **The permission is the user's switch** (decided 2026-12-11). On, FastStream follows the page
   through the VPN (the mirror above). Off, FastStream does not use the VPN at all. Its player and
   background reach the video host directly, and a site that ties its stream to the VPN's address
@@ -2061,8 +2110,8 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
 - **The download line ends in "Firefox VPN"** while the downloads go through it (2026-12-12, the
   owner's wish): "4C ↓17.7 Mbit/s 2.6% · 5 MB · Firefox VPN", so a user with limited VPN data sees
   when a video uses it (`VpnPrompt.downloadsThroughVpn`: the permission on, and the background
-  would copy Firefox VPN's proxy for the source's host). Asked again every 5 s while the line
-  updates, since the permission or the VPN may go mid-video. Only Firefox's own VPN: another add-on's
+  would copy Firefox VPN's proxy for the source's host). Asked again every 5 s, since the
+  permission or the VPN may go mid-video. Only Firefox's own VPN: another add-on's
   proxy has no such token, and a VPN of the system is invisible to an extension. Nothing shows once
   the video is buffered whole, or in direct mode, which has no download line.
 - **When the VPN pauses** (#950, 2026-12-10; read and run in Firefox 162). At its monthly
@@ -2082,22 +2131,16 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   leaves the route in place: proxy metadata says which route Firefox used, but a forwarded
   response can come from the site. A plain HTTP stream may therefore stall until Firefox
   observes its page using a direct route. After a reported tunnel refusal, the next requests
-  go direct: a stream not tied to the VPN's address plays on. One that is answers a direct
-  request from a host the VPN carried for that page with a 4xx, which marks the tab `stopped`
-  (another host's 404, a subtitle's, does not; a player in a tab of its own is never marked:
-  loading it again gets no new link). On a failed load or failed fragments
-  (`VpnPrompt.checkStopped`, at most every 5 s, one asked sooner runs when the wait is over)
-  the player's VPN button then reads "Firefox VPN stopped: reload page" and reloads the tab
-  (`VPN_RELOAD_PAGE`): only a new page gets a link for the new address. Refusals while the
-  dialog is open alone showed that button on a stream that played on, hence the direct
-  refusal. The mark goes with the VPN's next token on any of the tab's requests, its next
-  page, or the tab. Without the permission nothing changes: FastStream's requests never went
+  go direct: a stream not tied to the VPN's address plays on, and one that is goes on as after any
+  switch (above); the refused token is not copied again while the page still shows it. Until
+  2026-12-12 the tab was marked `stopped` by a 4xx to a direct request, and the player's button
+  then read "Firefox VPN stopped: reload page". Without the permission nothing changes:
+  FastStream's requests never went
   through the VPN. `classic-specs/firefox-vpn-own-code.e2e.mjs` runs Firefox's own VPN code with
   a test sign-in (`IPProtectionActivator.setAuthProvider`) and a server list naming a local
   server (`browser.ipProtection.override.serverlist`, read at startup); its site's names reach
   127.0.0.1 through `network.dns.localDomains` and are carried (the loopback rule reads the
-  host name). The tests cover a refused https tunnel (401), with playback going on directly or the offer to load the
-  page again, and an http 407 that leaves the route as it is.
+  host name). `tests/e2e/ownVpn.mjs` holds that setup for both specs.
 - **The ways outlive the background** (2026-12-12, #1043). Firefox unloads the idle event page after
   about 30 s, and a page asks for its stream once. FastStream switched on later recovers the
   page's streams (`recoverSources`), but the mirror had forgotten the VPN: without the permission a
@@ -2112,10 +2155,9 @@ in mpv, while the site's own player played. The cause was Firefox VPN (Firefox's
   every 200 ms and only when changed) and read at the start (`restore`); `VPN_STATUS` waits for that and
   for the permission. The token is not kept: a restored proxy counts as Firefox VPN's but is not copied
   until the page's next request brings the token. What is seen before the old ways are read wins.
-- **Limits.** The proxy to copy lives in the background's memory. An open player keeps the event
-  page running (measured 2026-09-28), but with the permission on, after an unload or a crash
-  FastStream's requests go direct until the page asks again, and a refused one goes
-  through the page. A plain http proxy gets no `Proxy-Authorization` from Firefox (only https proxies
+- **Limits.** The proxy to copy lives in the background's memory: with the permission on, after an
+  unload or a crash FastStream's requests go direct until the player next asks for the way (5 s
+  while it plays). A plain http proxy gets no `Proxy-Authorization` from Firefox (only https proxies
   do, measured), which is why the e2e stand-in has no token.
 - **mpv** cannot use Firefox VPN at all: it runs outside Firefox (confirmed by the user on
   1.3.82.67). So a stream whose page request went through the VPN - a proxy with a bearer

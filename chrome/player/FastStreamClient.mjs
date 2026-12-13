@@ -311,6 +311,8 @@ export class FastStreamClient extends EventEmitter {
     this.playedDirectly = null;
     // The source whose own start time is still to be applied: nothing plays before it is.
     this.startPending = null;
+    // The second the source was to start at; 0: its beginning, or its remembered time.
+    this.startTime = 0;
     this.mainloop();
   }
 
@@ -1029,6 +1031,7 @@ export class FastStreamClient extends EventEmitter {
       // A start time the source came with is armed here, before the awaits: nothing plays before it is applied,
       // or a canplay meanwhile autoplays from 0 and the time jumps later.
       const startTime = timeFromURL || 0;
+      this.startTime = startTime;
       // The same video built again (another quality, a recovery) after it had started, by autoplay or by the user:
       // paused since, it stays paused. One that never started (autoplay blocked, nobody pressed play) still autoplays.
       const keptPause = start.play === false && this.state.autoPlayTriggered;
@@ -1642,16 +1645,20 @@ export class FastStreamClient extends EventEmitter {
    * @param {string} url - The request's.
    */
   linkRefused(status, url) {
-    this.renewSourceLink(status).catch((e) => console.warn('Could not get the link anew', e));
+    const request = this.sourceRequests;
+    this.renewSourceLink(`HTTP ${status}`).then((renewed) => {
+      // Not while another refusal's question is on its way, nor for a video the user left meanwhile.
+      if (!renewed && !this.linkRenewals.asking && this.sourceRequests === request) this.vpnPrompt?.linkLost();
+    }).catch((e) => console.warn('Could not get the link anew', e));
   }
 
   /**
    * Asks the page for the source's link anew (FreshLink.mjs) and plays on with a new one at the same time,
    * quality and audio track: hosters sign links for hours. At most LINK_RENEWAL_LIMIT times in LINK_RENEWAL_WINDOW_MS.
-   * @param {number} status - The refusal's.
+   * @param {string} why - For the console.
    * @return {Promise<boolean>} Whether the player plays on with a new link.
    */
-  async renewSourceLink(status) {
+  async renewSourceLink(why) {
     const source = this.source;
     // A refusal of the last source's request, with the next one on its way in, is none of it.
     const request = this.sourceRequests;
@@ -1670,7 +1677,7 @@ export class FastStreamClient extends EventEmitter {
     }
     renewals.asking = true;
     renewals.times.push(now);
-    console.warn(`The server refused the link (${status}): asking the page for it anew`);
+    console.warn(`Asking the page for the video's link anew (${why})`);
     /** @type {unknown} */
     let fresh = null;
     try {
@@ -1684,9 +1691,11 @@ export class FastStreamClient extends EventEmitter {
     if (this.source !== source || this.sourceRequests !== request || typeof fresh !== 'string') {
       return false;
     }
-    const time = this.currentTime;
-    // What the user wants, not what the element says; a relink refused before showing anything keeps the earlier wish.
-    const wasPlaying = !!this.state.playing || !this.paused || (this.playedSource !== source && !!renewals.playing);
+    // What the user wants, not what the element says; a link refused before it showed anything keeps the earlier wish,
+    // and the time it was to start at unless the user sought since.
+    const unseen = this.playedSource !== source;
+    const time = this.currentTime || (unseen && this.pastSeeks.length === 0 ? this.startTime : 0);
+    const wasPlaying = !!this.state.playing || !this.paused || (unseen && !!renewals.playing);
     renewals.playing = wasPlaying;
     console.warn('Playing on with the page\'s new link at ' + time);
     const again = source.copy();

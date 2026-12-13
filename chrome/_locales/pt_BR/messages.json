@@ -734,6 +734,18 @@
     "player_error_vpn": {
         "message": "Falha ao carregar o vídeo! O FastStream precisa da sua permissão para reproduzi-lo via Firefox VPN: clique aqui para permitir."
     },
+    "player_error_vpn_reload": {
+        "message": "O Firefox VPN mudou: clique aqui para recarregar a página."
+    },
+    "player_error_link_refused": {
+        "message": "O site não aceita mais o link deste vídeo: clique aqui para recarregar a página."
+    },
+    "player_error_link_reopen": {
+        "message": "O site não aceita mais o link deste vídeo: abra o vídeo novamente pela página dele."
+    },
+    "player_reloading_page": {
+        "message": "Recarregando a página para obter um novo link do vídeo..."
+    },
     "player_error_turn_off_android": {
         "message": "Desative o FastStream no menu do Firefox, em Extensões, para assisti-lo no reprodutor do próprio site."
     },
@@ -1495,12 +1507,6 @@
     },
     "player_vpn_allow_tooltip": {
         "message": "O vídeo desta página vem pelo Firefox VPN, mas as solicitações do próprio FastStream não passam por ele, e o site pode recusá-las. Clique para permitir que o FastStream também use o Firefox VPN: você o autoriza apenas uma vez, na página de permissões do FastStream, que será aberta."
-    },
-    "player_vpn_stopped": {
-        "message": "Firefox VPN parou: recarregue a página"
-    },
-    "player_vpn_stopped_tooltip": {
-        "message": "O Firefox VPN não leva mais as solicitações do FastStream, por exemplo porque os dados mensais acabaram, e o link deste vídeo só funciona por ele. Clique para recarregar a página: a nova página recebe um novo link."
     },
     "perms_page_breakdown_perm9h": {
         "message": "Proxy (opcional)"

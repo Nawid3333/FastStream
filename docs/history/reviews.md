@@ -2211,3 +2211,62 @@ that failed is written again. Rejected:
 - **The error names the permission although the request may have failed for another reason.** It does so only for a
   failed request of a stream the VPN carried while FastStream may not use it. Which answer a site gives a foreign
   address (403, 404, a closed connection) differs, so the status cannot tell the two apart.
+
+## Firefox VPN switched under a video (2026-12-12)
+
+DeepSeek V4.1 Flash read the change (`docs/notes/player.md`, "The VPN switched under a video"). Fixed: a tab that goes
+direct was said to use the VPN, and its page was asked for a new link through it, while another tab reached the same
+host through the VPN (`VpnProxyMirror.proxyOf`, `followPages`); the background's own requests for a player in a tab of
+its own stayed on the VPN (`follow`); a video the user left while its page was asked for a new link counted as one
+without (`FastStreamClient.linkRefused`, `LinkRecovery.afterSwitch`). The tests of the four fail without the fixes.
+Rejected:
+
+- **The kept links win over those seen before the restore.** Meant: the way a link was first asked for is the one it
+  was made for, and the page may ask for it again after the switch.
+- **A player in a tab of its own keeps the VPN once its page closed.** Nothing tells its way any more. Its requests go
+  direct as soon as the VPN refuses the old token.
+- **A player's page stays its page when the next address is none a page named.** The last page is the best guess left.
+
+CodeRabbit (#1050). Fixed: the way check's own request told the mirror the refused token again (`rememberProxy`); two
+frames with videos from one host mixed up their ways (`notePlayer`); a seek before the new link loaded was lost, and so
+was the time of a page loaded again whose first link is refused (`startTime`); a fallback stream started at 0:00; a
+later refusal was not told once files had come after the first; the page loaded again though the user paused while it
+was asked; an advert at the film's address could take the film's time (`resumesIn`); the whole links were kept in
+`storage.session` (now a hash); the page loaded again by itself beside another player, which may be saving; an open
+tunnel could hang the e2e's end. Second round: a background started again did not know the tab's other player, and the
+page loaded again beside it (`RELOAD_PAGE` counts the kept frames too); a page loaded again before its video showed
+anything lost the time it was to start at (`continuation`); a player in a tab of its own went over to another tab that
+played the same video later (`notePlayer`). Third round: a frame's page was asked for a new link the player's way even
+where the frame goes another, so its site could see the address the VPN hid (`followPages` leaves it out); a player's
+page could be told any address to load as an image (`page-fetch.js` knows the one); a page the user had gone on to was
+loaded again for the last one's player, and a player whose end woke the event page still counted (`FRAME_REMOVED`).
+Fourth round: the page of a frame whose way is unknown was asked all the same (`followPages`); a new link was noted for
+the tab's next page; between the question for the way and the reload the tab's state could still change (`VPN_STATUS`
+waits for it now); a pause less than a second before the answer was missed (`LinkRecovery.look`); a seek to 0:00 gave way
+to the time before it; a video reloaded before it showed anything did not play on by itself; a click on the message
+waited for the tab's state, and the user could be on another page by then; once the VPN refused its token, nothing told
+any more that there was one, and the page of a frame whose way is unknown was asked (`vpnSeen`). Rejected:
+
+- **A new link's page may be fetched another way than noted**, when two players of one site whose tabs go different
+  ways ask at the same moment. A site's pages go one way; only Firefox's "Continue without VPN" differs by tab. The
+  link is then refused once more, and the page loads again. Nor does the site learn a new address: the tab that goes on
+  without the VPN shows it already.
+- **The page's own request to the check's address is taken for the check.** It tells the same: the way that frame's
+  requests go, from Firefox and not from the page.
+- **The first player that asks goes on with the video, whichever it is.** As after "next episode". With two players
+  nothing loads by itself, and the time goes only to the same video (`resumesIn`).
+- **A seek to 0:00 by key, or in the second before the page loads again, gives way to the time before it** (the place, or
+  the remembered progress). It takes the switch, a refused link and a seek to the very start within one second, and the
+  video then plays on where it was: one more seek. Keeping it would need a start time of 0 that overrides the remembered
+  one, through the reload.
+- **With the tab state unreadable, another player in the tab is not known.** `storage.session` must fail just as the
+  event page starts again, with a second player saving: never seen, and the toolbar's states would be lost with it.
+- **A reload that fails is answered as done.** `tabs.reload` fails only for a tab that is gone, and its player with it.
+
+Found by looping an e2e case that had failed once in five runs: a reload refused for coming within ten seconds of the
+last was not asked for again, as the downloaded parts played on without another refusal; and a part asked for in the
+moment of the switch came the old way and counted as proof that the link works (both in `LinkRecovery.mjs`; 2 failures
+in about 10 pairs of switches before, none in 10 after).
+
+Found on the way: the red message stood in the control bar, which hides while a video plays, so nobody saw it
+(a screenshot; the test had only read its text); a click on the whole text above the bar paused the video under it.

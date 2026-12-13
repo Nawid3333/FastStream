@@ -5,11 +5,12 @@ import {Localize} from '../modules/Localize.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {WebUtils} from '../utils/WebUtils.mjs';
 import {DOMElements} from './DOMElements.mjs';
+import {LinkRecovery} from './LinkRecovery.mjs';
 import {StatusTypes} from './StatusManager.mjs';
 
 /** How often a failing video asks how its source came. */
 const FailureCheckMs = 5000;
-/** How often a downloading video asks whether it goes through the VPN: the permission or the VPN may go meanwhile. */
+/** How often a player asks the way its page goes: the VPN may go on or off, the permission may go. */
 const WayCheckMs = 5000;
 
 /**
@@ -22,8 +23,7 @@ const WayCheckMs = 5000;
  * in a page has no permissions API (chrome.permissions is undefined there, Firefox 157), so
  * the button opens FastStream's permissions page at its proxy row, where the user allows it;
  * the background then tells the players (VPN_ALLOWED), and this one loads its source again.
- * When the VPN later refuses FastStream's requests (paused at its data limit) and the video
- * fails, the same button offers to load the page again: only a new page gets a new link.
+ * A VPN switched under the video is LinkRecovery.mjs's.
  */
 export class VpnPrompt {
   /**
@@ -31,10 +31,10 @@ export class VpnPrompt {
    */
   constructor(client) {
     this.client = client;
+    this.recovery = new LinkRecovery(client);
     this.source = null;
     // Counts setSource calls: the same source set again (onAllowed) drops a check still waiting.
     this.generation = 0;
-    this.stopped = false;
     this.refused = false;
     this.throughVpn = false;
     this.lastWayCheck = 0;
@@ -43,22 +43,14 @@ export class VpnPrompt {
     this.checkTimer = null;
     const button = DOMElements.vpnButton;
     if (!button) return;
-    this.label('player_vpn_allow');
+    button.textContent = Localize.getMessage('player_vpn_allow');
+    button.title = Localize.getMessage('player_vpn_allow_tooltip');
+    button.ariaLabel = button.title;
     button.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (this.stopped) this.reloadPage();
-      else this.allow();
+      this.allow();
     });
     WebUtils.setupTabIndex(button);
-  }
-
-  /** @param {string} name - The message: its tooltip is name + '_tooltip'. */
-  label(name) {
-    const button = DOMElements.vpnButton;
-    if (!button) return;
-    button.textContent = Localize.getMessage(name);
-    button.title = Localize.getMessage(name + '_tooltip');
-    button.ariaLabel = button.title;
   }
 
   /**
@@ -68,16 +60,19 @@ export class VpnPrompt {
   setSource(source) {
     this.hide();
     this.source = source;
+    this.recovery.setSource(source);
     this.generation++;
-    this.stopped = false;
     this.refused = false;
     this.throughVpn = false;
     this.lastCheck = 0;
-    if (this.checkTimer !== null) clearTimeout(this.checkTimer);
-    this.checkTimer = null;
-    this.label('player_vpn_allow');
+    this.stopTimer();
     // Asked at once all the same: the answer puts the source's host among those that follow the VPN.
     this.checkWay();
+  }
+
+  stopTimer() {
+    if (this.checkTimer !== null) clearTimeout(this.checkTimer);
+    this.checkTimer = null;
   }
 
   /** @return {Promise<void>} */
@@ -86,9 +81,25 @@ export class VpnPrompt {
     const source = /** @type {?{url?: string}} */ (this.source);
     this.lastWayCheck = Date.now();
     const status = await this.status(source);
-    if (this.generation !== generation) return;
+    if (this.generation !== generation || !status) return;
+    this.recovery.note(status);
+    // The VPN switched after the video had failed: its page has a working link for it now.
+    if (this.recovery.switchedAt && this.client.interfaceController?.failed) this.checkFailure();
     // A proxy that cannot be copied (MASQUE) carries only what is loaded through the page.
-    this.throughVpn = !!(status?.vpn && status.permitted && (status.copyable || PageFetch.routes(source?.url || '')));
+    this.throughVpn = !!(status.vpn && status.permitted && (status.copyable || PageFetch.routes(source?.url || '')));
+  }
+
+  /** Once a second. */
+  tick() {
+    this.recovery.tick();
+    if (this.source && Date.now() - this.lastWayCheck >= WayCheckMs && this.wayMatters()) this.checkWay();
+  }
+
+  /** @return {boolean} Not for a video that rests, paused and loaded: nothing of it goes any way. */
+  wayMatters() {
+    const {client} = this;
+    return client.state.playing || !client.paused || client.downloadManager.runningCount() > 0 || this.isShown() ||
+      this.recovery.switchedAt > 0;
   }
 
   /**
@@ -96,20 +107,31 @@ export class VpnPrompt {
    * @return {boolean}
    */
   downloadsThroughVpn() {
-    if (Date.now() - this.lastWayCheck >= WayCheckMs) this.checkWay();
     return this.throughVpn;
+  }
+
+  /** The server refused the source's link, and the page gave no new one. */
+  linkLost() {
+    if (this.recovery.lost()) {
+      // No wait after the failed parts' own checks: nothing more comes with this link.
+      this.lastCheck = 0;
+      this.stopTimer();
+    }
+    this.checkFailure();
   }
 
   /** A load error is shown, and nothing says yet that it is a failed request's. */
   loadFailed() {
     this.refused = false;
+    // Its message took the place of any before.
+    this.recovery.told = false;
     this.checkFailure();
   }
 
   /** The load error shown is a failed request's: where the permission is offered, the error names it. */
   explainFailure() {
     this.refused = true;
-    if (this.isShown() && !this.stopped) this.showPermissionError();
+    if (this.isShown()) this.showPermissionError();
   }
 
   showPermissionError() {
@@ -117,14 +139,14 @@ export class VpnPrompt {
   }
 
   /**
-   * The video failed to load, wholly or in parts: did Firefox VPN stop carrying FastStream's requests,
-   * or did the source come through it, which FastStream may follow only with the permission?
+   * The video failed to load, wholly or in parts: was Firefox VPN switched under it, or did the source come
+   * through it, which FastStream may follow only with the permission?
    * One asked too soon after the last is asked when the wait is over: a load that fails at once fails once.
    * @return {Promise<void>}
    */
   async checkFailure() {
     const source = this.source;
-    if (this.stopped || !source || this.checkTimer !== null) return;
+    if (!source || this.checkTimer !== null) return;
     const wait = this.lastCheck + FailureCheckMs - Date.now();
     if (wait > 0) {
       this.checkTimer = setTimeout(() => {
@@ -136,21 +158,24 @@ export class VpnPrompt {
     this.lastCheck = Date.now();
     const generation = this.generation;
     const status = await this.status(source);
-    if (this.generation !== generation || this.stopped || !status) return;
-    if (status.stopped) {
-      this.stopped = true;
-      this.label('player_vpn_stopped');
-      this.show();
+    if (this.generation !== generation || !status) return;
+    this.recovery.note(status);
+    if (this.recovery.failsForSwitch()) {
+      this.hide();
+      // Nothing else asks again for a video that failed whole.
+      if (await this.recovery.afterSwitch(status.sure) && this.generation === generation) this.checkFailure();
     } else if (status.proxied && (status.copyable || status.vpn) && !status.permitted) {
       // Firefox VPN's proxy even when it cannot be copied (MASQUE): the permission also opens the page to a refused file.
       this.show();
       if (this.refused) this.showPermissionError();
+    } else {
+      this.recovery.tellIfDead();
     }
   }
 
   /**
    * @param {?Object} source
-   * @return {Promise<?{proxied: boolean, vpn: boolean, copyable: boolean, permitted: boolean, stopped: boolean}>}
+   * @return {Promise<?{proxied: boolean, vpn: boolean, copyable: boolean, permitted: boolean, moved: boolean, sure: boolean}>}
    */
   async status(source) {
     if (!EnvUtils.isExtension() || !/** @type {{url: string}} */ (source)?.url) return null;
@@ -159,12 +184,6 @@ export class VpnPrompt {
     } catch (e) {
       return null;
     }
-  }
-
-  reloadPage() {
-    chrome.runtime.sendMessage({type: MessageTypes.VPN_RELOAD_PAGE}).catch((e) => {
-      console.warn('Could not load the page again', e);
-    });
   }
 
   /**
@@ -182,7 +201,7 @@ export class VpnPrompt {
   onAllowed() {
     const source = this.source;
     const client = this.client;
-    if (this.stopped || !this.isShown() || !source || client.source !== source) return;
+    if (!this.isShown() || !source || client.source !== source) return;
     this.hide();
     client.setSource(source, client.fallbacks?.sources || []).catch((e) => console.error(e));
   }

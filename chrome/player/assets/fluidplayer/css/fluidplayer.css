@@ -1115,12 +1115,23 @@ body {
     border-radius: 4px;
 }
 
+/* What the user must act on, readable on any picture and in every theme. */
+.status_message.error.clickable,
+.status_full_text.error.clickable {
+    background-color: var(--status-error-color);
+    color: contrast-color(var(--status-error-color));
+}
+
+.status_message.error.clickable {
+    padding: 0 6px;
+}
+
 .status_message.success.clickable:hover {
     outline: 1px solid var(--status-success-color);
 }
 
 .status_message.error.clickable:hover {
-    outline: 1px solid var(--status-error-color);
+    outline: 1px solid currentColor;
 }
 
 .status_message.warning.clickable:hover {
@@ -1148,6 +1159,11 @@ body {
     white-space: normal;
     overflow-wrap: anywhere;
     pointer-events: none;
+}
+
+.status_full_text.clickable {
+    pointer-events: auto;
+    cursor: pointer;
 }
 
 .expanded.controls_visible .status_full_text {
@@ -1184,6 +1200,9 @@ body {
     font-size: 13px;
     margin-left: 2px;
     flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding: 0px 3px;
     border-radius: 4px;
     cursor: pointer;

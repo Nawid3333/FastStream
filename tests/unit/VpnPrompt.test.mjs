@@ -10,7 +10,7 @@ const button = {style: {display: 'none'}, textContent: '', title: '', ariaLabel:
 vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({DOMElements: {vpnButton: button}}));
 const {VpnPrompt} = await import('../../chrome/player/ui/VpnPrompt.mjs');
 
-const THROUGH_VPN = {proxied: true, copyable: true, permitted: false, stopped: false};
+const THROUGH_VPN = {proxied: true, copyable: true, permitted: false, moved: false};
 
 /** The background's answers to VPN_STATUS, each settled by the test. */
 let answers;
@@ -27,6 +27,15 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   delete globalThis.chrome;
+});
+
+/** The player, its video playing. */
+const playing = () => ({
+  source: {url: 'https://cdn.example/v.m3u8', identifier: 'video'},
+  paused: false,
+  state: {playing: true},
+  downloadManager: {runningCount: vi.fn(() => 0), failingHostWorkedSince: () => false, cameSince: () => false},
+  interfaceController: {failed: false, setStatusMessage: vi.fn()},
 });
 
 const shown = () => button.style.display !== 'none';
@@ -130,7 +139,7 @@ describe('VpnPrompt', () => {
     });
 
     it('stays as it is where the permission changes nothing', async () => {
-      for (const status of [{...THROUGH_VPN, vpn: true, permitted: true}, {...THROUGH_VPN, proxied: false}, {...THROUGH_VPN, vpn: true, stopped: true}, null]) {
+      for (const status of [{...THROUGH_VPN, vpn: true, permitted: true}, {...THROUGH_VPN, proxied: false}, null]) {
         answers = [];
         const {prompt, setStatusMessage} = failing();
         const check = prompt.checkFailure();
@@ -204,19 +213,109 @@ describe('VpnPrompt', () => {
       }
     });
 
-    it('is asked again every few seconds: the permission may go mid-video', async () => {
-      const prompt = new VpnPrompt(/** @type {*} */ ({}));
-      prompt.setSource({url: 'https://cdn.example/v.m3u8'});
+    it('is asked again every few seconds of a video that plays or loads: the VPN may go, or the permission', async () => {
+      const client = playing();
+      const prompt = new VpnPrompt(/** @type {*} */ (client));
+      prompt.setSource(client.source);
       answers[0]({...THROUGH_VPN, vpn: true, permitted: true});
       await settle();
-      for (let i = 0; i < 10; i++) prompt.downloadsThroughVpn();
+      for (let i = 0; i < 4; i++) {
+        vi.advanceTimersByTime(1000);
+        prompt.tick();
+      }
       expect(answers).toHaveLength(1);
-      vi.advanceTimersByTime(5000);
-      expect(prompt.downloadsThroughVpn()).toBe(true);
+      vi.advanceTimersByTime(1000);
+      prompt.tick();
       expect(answers).toHaveLength(2);
+      expect(prompt.downloadsThroughVpn()).toBe(true);
       answers[1]({...THROUGH_VPN, vpn: true});
       await settle();
       expect(prompt.downloadsThroughVpn()).toBe(false);
+
+      // Paused and loaded: nothing of it goes any way, and the background may rest.
+      client.paused = true;
+      client.state.playing = false;
+      vi.advanceTimersByTime(60000);
+      prompt.tick();
+      expect(answers).toHaveLength(2);
+      client.downloadManager.runningCount.mockReturnValue(1);
+      prompt.tick();
+      expect(answers).toHaveLength(3);
+    });
+  });
+
+  describe('a video Firefox VPN was switched under', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const SWITCHED = {...THROUGH_VPN, permitted: true, moved: true, sure: true};
+    /** A player whose page went to the VPN, its parts failing. */
+    function switched() {
+      // performance.now() of a page is never 0.
+      vi.advanceTimersByTime(1000);
+      const client = playing();
+      const prompt = new VpnPrompt(/** @type {*} */ (client));
+      prompt.setSource(client.source);
+      vi.spyOn(prompt.recovery, 'afterSwitch').mockResolvedValue(false);
+      return {client, prompt, afterSwitch: prompt.recovery.afterSwitch};
+    }
+
+    it('gets a new link, not the permission\'s button, once parts of it fail', async () => {
+      const {prompt, afterSwitch} = switched();
+      const check = prompt.checkFailure();
+      answers[1]({...SWITCHED, permitted: false});
+      await check;
+      expect(afterSwitch).toHaveBeenCalledExactlyOnceWith(true);
+      expect(shown()).toBe(false);
+    });
+
+    it('is left alone while nothing of it fails', async () => {
+      const {afterSwitch} = switched();
+      answers[0](SWITCHED);
+      await settle();
+      expect(afterSwitch).not.toHaveBeenCalled();
+    });
+
+    it('is seen to when it had failed before the switch', async () => {
+      const {client, afterSwitch} = switched();
+      client.interfaceController.failed = true;
+      answers[0](SWITCHED);
+      await settle();
+      answers[1](SWITCHED);
+      await settle();
+      expect(afterSwitch).toHaveBeenCalledTimes(1);
+    });
+
+    it('is looked at again later where that is asked for', async () => {
+      const {prompt, afterSwitch} = switched();
+      afterSwitch.mockResolvedValueOnce(true);
+      prompt.checkFailure();
+      answers[1]({...SWITCHED, sure: false});
+      await settle();
+      expect(afterSwitch).toHaveBeenLastCalledWith(false);
+      vi.advanceTimersByTime(5000);
+      answers[2](SWITCHED);
+      await settle();
+      expect(afterSwitch).toHaveBeenCalledTimes(2);
+    });
+
+    it('waits no more once the page had no new link', async () => {
+      const {prompt, afterSwitch} = switched();
+      prompt.checkFailure();
+      answers[1]({...THROUGH_VPN, permitted: true});
+      await settle();
+      prompt.checkFailure();
+      prompt.linkLost();
+      expect(answers).toHaveLength(3);
+      answers[2](SWITCHED);
+      await settle();
+      expect(afterSwitch).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(5000);
+      expect(answers).toHaveLength(3);
     });
   });
 });

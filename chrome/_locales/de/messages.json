@@ -734,6 +734,18 @@
     "player_error_vpn": {
         "message": "Laden des Videos fehlgeschlagen! FastStream braucht deine Erlaubnis, um es über Firefox VPN abzuspielen: klicke hier, um sie zu erteilen."
     },
+    "player_error_vpn_reload": {
+        "message": "Firefox VPN wurde umgeschaltet: Hier klicken, um die Seite neu zu laden."
+    },
+    "player_error_link_refused": {
+        "message": "Die Seite akzeptiert den Link dieses Videos nicht mehr: Hier klicken, um die Seite neu zu laden."
+    },
+    "player_error_link_reopen": {
+        "message": "Die Seite akzeptiert den Link dieses Videos nicht mehr: Öffne das Video erneut auf seiner Seite."
+    },
+    "player_reloading_page": {
+        "message": "Seite wird neu geladen, um einen neuen Video-Link zu erhalten..."
+    },
     "player_error_turn_off_android": {
         "message": "Deaktiviere FastStream im Firefox-Menü unter „Erweiterungen“, um es im Player der Website anzusehen."
     },
@@ -1495,12 +1507,6 @@
     },
     "player_vpn_allow_tooltip": {
         "message": "Diese Seite lädt ihr Video über Firefox VPN, aber die Anfragen von FastStream laufen nicht darüber, und die Seite könnte sie ablehnen. Klicke, um FastStream zu erlauben, Firefox VPN ebenfalls zu nutzen: Du erlaubst es einmalig auf der Berechtigungsseite von FastStream, die sich dann öffnet."
-    },
-    "player_vpn_stopped": {
-        "message": "Firefox VPN gestoppt: Seite neu laden"
-    },
-    "player_vpn_stopped_tooltip": {
-        "message": "Firefox VPN leitet die Anfragen von FastStream nicht mehr weiter, zum Beispiel weil das monatliche Datenvolumen aufgebraucht ist, und der Link dieses Videos funktioniert nur darüber. Klicke, um die Seite neu zu laden: Die neue Seite bekommt einen neuen Link."
     },
     "perms_page_breakdown_perm9h": {
         "message": "Proxy (optional)"

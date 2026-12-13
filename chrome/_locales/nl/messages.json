@@ -734,6 +734,18 @@
     "player_error_vpn": {
         "message": "Video laden mislukt! FastStream heeft je toestemming nodig om de video via Firefox VPN af te spelen: klik hier om dit toe te staan."
     },
+    "player_error_vpn_reload": {
+        "message": "Firefox VPN is omgeschakeld: klik hier om de pagina opnieuw te laden."
+    },
+    "player_error_link_refused": {
+        "message": "De site accepteert de link van deze video niet meer: klik hier om de pagina opnieuw te laden."
+    },
+    "player_error_link_reopen": {
+        "message": "De site accepteert de link van deze video niet meer: open de video opnieuw vanaf de pagina."
+    },
+    "player_reloading_page": {
+        "message": "Pagina wordt opnieuw geladen voor een nieuwe videolink..."
+    },
     "player_error_turn_off_android": {
         "message": "Zet FastStream uit via het Firefox-menu, onder Extensies, om de video in de eigen speler van de site te bekijken."
     },
@@ -1495,12 +1507,6 @@
     },
     "player_vpn_allow_tooltip": {
         "message": "Deze pagina krijgt zijn video via Firefox VPN, maar de verzoeken van FastStream zelf gaan er niet doorheen, en de site kan ze weigeren. Klik om FastStream ook Firefox VPN te laten gebruiken: je staat dit één keer toe, op de machtigingenpagina van FastStream die dan opent."
-    },
-    "player_vpn_stopped": {
-        "message": "Firefox VPN gestopt: pagina herladen"
-    },
-    "player_vpn_stopped_tooltip": {
-        "message": "Firefox VPN stuurt de verzoeken van FastStream niet meer door, bijvoorbeeld omdat de maandelijkse data op is, en de link van deze video werkt alleen daarlangs. Klik om de pagina opnieuw te laden: de nieuwe pagina krijgt een nieuwe link."
     },
     "perms_page_breakdown_perm9h": {
         "message": "Proxy (optioneel)"

@@ -734,6 +734,18 @@
     "player_error_vpn": {
         "message": "Gagal memuat video! FastStream memerlukan izin Anda untuk memutarnya melalui Firefox VPN: klik di sini untuk mengizinkannya."
     },
+    "player_error_vpn_reload": {
+        "message": "Firefox VPN berubah: klik di sini untuk memuat ulang halaman."
+    },
+    "player_error_link_refused": {
+        "message": "Situs tidak lagi menerima tautan video ini: klik di sini untuk memuat ulang halaman."
+    },
+    "player_error_link_reopen": {
+        "message": "Situs tidak lagi menerima tautan video ini: buka lagi video dari halamannya."
+    },
+    "player_reloading_page": {
+        "message": "Memuat ulang halaman untuk mendapatkan tautan video baru..."
+    },
     "player_error_turn_off_android": {
         "message": "Matikan FastStream dari menu Firefox, di bagian Ekstensi, untuk menontonnya di pemutar situs."
     },
@@ -1495,12 +1507,6 @@
     },
     "player_vpn_allow_tooltip": {
         "message": "Halaman ini mendapatkan videonya melalui Firefox VPN, tetapi permintaan FastStream sendiri tidak melewatinya, dan situs mungkin menolaknya. Klik untuk mengizinkan FastStream menggunakan Firefox VPN juga: Anda cukup mengizinkannya sekali, di halaman izin FastStream yang akan terbuka."
-    },
-    "player_vpn_stopped": {
-        "message": "Firefox VPN berhenti: muat ulang halaman"
-    },
-    "player_vpn_stopped_tooltip": {
-        "message": "Firefox VPN tidak lagi meneruskan permintaan FastStream, misalnya karena kuota data bulanannya habis, dan tautan video ini hanya berfungsi melaluinya. Klik untuk memuat ulang halaman: halaman baru mendapatkan tautan baru."
     },
     "perms_page_breakdown_perm9h": {
         "message": "Proxy (opsional)"

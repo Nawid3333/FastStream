@@ -7,6 +7,7 @@ import {Localize} from './modules/Localize.mjs';
 import {SubtitleTrack} from './SubtitleTrack.mjs';
 import {isAddressFromRedirect} from './utils/AddressKey.mjs';
 import {EnvUtils} from './utils/EnvUtils.mjs';
+import {resumesIn} from './utils/ReloadedVideo.mjs';
 import {STILLS_LENGTH, StreamLength} from './utils/StreamLength.mjs';
 import {StreamPick} from './utils/StreamPick.mjs';
 import {loadSubtitles} from './utils/SubtitleFetch.mjs';
@@ -111,15 +112,14 @@ if (EnvUtils.isExtension()) {
  * @param {{sources: SentSource[], video?: ?{src?: string, duration?: number|null},
  *   subtitles?: Array<import('./utils/SubtitleFetch.mjs').SentSubtitle>, autoSetSource?: boolean, forceAutoplay?: boolean,
  *   notice?: string, userStarted?: boolean,
- *   continuationOptions: {autoPlay?: boolean,
- *   disableLoadProgress?: boolean, fullscreenState?: string}}} request
+ *   continuationOptions: import('../background/background.mjs').Continuation}} request
  * @param {(response: *) => void} sendResponse
  */
 async function recieveSources(request, sendResponse) {
   // URLs only: the sources' headers hold the page's Cookie and Authorization (see addSource)
   console.log('Recieved sources', (request.sources || []).map((s) => s.url), request.continuationOptions);
 
-  const continuationOptions = /** @type {{autoPlay?: boolean, disableLoadProgress?: boolean, fullscreenState?: string}} */ (request.continuationOptions || {});
+  const continuationOptions = /** @type {import('../background/background.mjs').Continuation} */ (request.continuationOptions || {});
   // This player took over a video the user's own press started (content.js USER_STARTED_PLAYER): it plays on, as an
   // automatic continuation does, and gets the keyboard the page's player had.
   const goesOn = !!continuationOptions.autoPlay || request.userStarted === true;
@@ -173,14 +173,18 @@ async function recieveSources(request, sendResponse) {
    * the user's quality setting, not the page's default.
    * @param {SentSource} s
    * @param {boolean} played
+   * @param {boolean} [resumes] - Goes on where the page's video was before it was loaded again.
    * @return {VideoSource}
    */
-  const toVideoSource = (s, played) => {
+  const toVideoSource = (s, played, resumes = played) => {
     let url = s.url;
     if (played && s.qualities) {
       const best = pickQuality(s.qualities, desiredHeight(/** @type {FastStreamWindow} */ (window).fastStream.options.defaultQuality));
       // A menu's entry has no file but the one playing (PageMenuQuality.mjs).
       if (best?.url) url = best.url;
+    }
+    if (resumes && resumesIn(continuationOptions.resume, s)) {
+      url = URLUtils.withTimestamp(url, Math.floor(/** @type {{time: number}} */ (continuationOptions.resume).time));
     }
     const source = new VideoSource(url, sourceHeadersFor(s, url), s.mode);
     source.setQualities(s.qualities);
@@ -191,7 +195,7 @@ async function recieveSources(request, sendResponse) {
   // Should the stream picked fail before it shows anything, the next of those it was
   // picked from plays in its place.
   const fallbacks = autoSetSource ? StreamPick.fallbacks(candidates, autoSetSource).map((s) => {
-    return toVideoSource(s, false);
+    return toVideoSource(s, false, true);
   }) : [];
 
   sources.forEach((s) => {

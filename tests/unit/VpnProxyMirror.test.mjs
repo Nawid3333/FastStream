@@ -139,7 +139,7 @@ describe('VpnProxyMirror', () => {
     mirror.noteRequest(pageRequest(CDN, null));
     expect(current()).toBeNull();
     expect(mirror.proxyFor(ownRequest(CDN))).toBeUndefined();
-    expect(mirror.status(CDN, false, 3)).toEqual({proxied: false, vpn: false, copyable: false, permitted: true, stopped: false});
+    expect(mirror.status(CDN, false, 3)).toEqual({proxied: false, vpn: false, copyable: false, permitted: true});
   });
 
   it('keeps the host for a direct fetch in a page still on the VPN (a content script\'s captions)', () => {
@@ -243,7 +243,7 @@ describe('VpnProxyMirror', () => {
     const {api, mirror, current} = setup({permitted: false});
     mirror.noteSource(pageRequest(CDN, vpn()));
     expect(api.onRequest.addListener).not.toHaveBeenCalled();
-    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: true, permitted: false, stopped: false});
+    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: true, permitted: false});
     mirror.setPermitted(true);
     expect(current().urls).toEqual(['*://cdn.example/*']);
     mirror.setPermitted(false);
@@ -255,7 +255,7 @@ describe('VpnProxyMirror', () => {
     // MASQUE needs its URI template, which webRequest does not report.
     mirror.noteRequest(pageRequest(PAGE, {...vpn(), type: 'masque'}, {type: 'main_frame'}));
     mirror.noteSource(pageRequest(CDN, {...vpn(), type: 'masque'}));
-    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: false, permitted: true, stopped: false});
+    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: false, permitted: true});
     expect(mirror.proxyFor(ownRequest(CDN))).toBeUndefined();
     // Nor is its host listened for: its requests would wait on the background for nothing.
     expect(current()).toBeNull();
@@ -277,7 +277,7 @@ describe('VpnProxyMirror', () => {
     const {mirror} = setup();
     mirror.noteSource(pageRequest(CDN, vpn(), {incognito: true}));
     expect(mirror.proxyFor(ownRequest(CDN, {incognito: true}))).toBeDefined();
-    expect(mirror.proxyFor(ownRequest(CDN, {incognito: false}))).toBeUndefined();
+    expect(mirror.proxyFor(ownRequest(CDN, {incognito: false, tabId: 4}))).toBeUndefined();
   });
 
   it('tells a stream that came through Firefox VPN (a bearer token) from one through another proxy', () => {
@@ -331,14 +331,16 @@ describe('VpnProxyMirror', () => {
       mirror.noteSource(pageRequest(`https://cdn${i}.example/a.m3u8`, vpn()));
     }
     expect(mirror.hosts.size).toBe(200);
-    expect(mirror.proxyFor(ownRequest('https://cdn0.example/a.m3u8'))).toBeUndefined();
-    expect(mirror.proxyFor(ownRequest('https://cdn249.example/a.m3u8'))).toBeDefined();
+    // The background's own requests, of no tab, know a host only by this list.
+    const ofBackground = (url) => ownRequest(url, {tabId: -1, originUrl: ORIGIN + 'background.html'});
+    expect(mirror.proxyFor(ofBackground('https://cdn0.example/a.m3u8'))).toBeUndefined();
+    expect(mirror.proxyFor(ofBackground('https://cdn249.example/a.m3u8'))).toBeDefined();
   });
 
   it('adds a source\'s host for the player that asks about it in a tab that goes through the VPN', () => {
     const {mirror, current} = setup();
     mirror.noteRequest(pageRequest(PAGE, vpn(), {type: 'main_frame'}));
-    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: true, permitted: true, stopped: false});
+    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: true, permitted: true});
     expect(current().urls).toEqual(['*://cdn.example/*']);
   });
 });
@@ -362,7 +364,7 @@ describe('VpnProxyMirror, a video in a frame whose site goes another way than th
     // The frame's document again: the page's load, through the VPN; not the frame's way.
     mirror.noteRequest(pageRequest('https://embed.example/e/123?autoplay=1', vpn(), {type: 'sub_frame', frameId: 5}));
 
-    expect(mirror.status(CDN, false, 3)).toEqual({proxied: false, vpn: false, copyable: false, permitted: true, stopped: false});
+    expect(mirror.status(CDN, false, 3)).toEqual({proxied: false, vpn: false, copyable: false, permitted: true});
     mirror.noteRequest(fromPlayer(CDN));
     mirror.noteRequest(fromPlayer(SEGMENT));
     expect(current()).toBeNull();
@@ -379,7 +381,7 @@ describe('VpnProxyMirror, a video in a frame whose site goes another way than th
     mirror.noteSource(inFrame(CDN, vpn()));
     mirror.noteRequest(pageRequest('https://video.example/app.js', null, {type: 'script'}));
 
-    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: true, permitted: true, stopped: false});
+    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: true, permitted: true});
     // Segments on a host the page's player never reached go the frame's way too.
     mirror.noteRequest(fromPlayer(SEGMENT));
     expect(current().urls).toEqual(['*://cdn.example/*', '*://seg.example/*']);
@@ -398,7 +400,7 @@ describe('VpnProxyMirror, a video in a frame whose site goes another way than th
     mirror.noteRequest(inFrame('https://embed.example/poster.jpg', null, {type: 'image'}));
     expect(mirror.status('https://seg3.example/seg-1.ts', false, 3).proxied).toBe(false);
     mirror.noteRequest(inFrame('https://embed.example/stats', vpn('Bearer two', 'iso2')));
-    expect(mirror.proxyForUrl('https://seg4.example/seg-1.ts', false, 3)?.proxyAuthorizationHeader).toBe('Bearer two');
+    expect(mirror.proxyOf('seg4.example', false, 3)?.proxyAuthorizationHeader).toBe('Bearer two');
   });
 
   it('starts over with the tab\'s next page', () => {
@@ -496,7 +498,7 @@ describe('VpnProxyMirror, the proxies it remembers', () => {
       mirror.noteRequest(pageRequest(`https://other${i}.example/`, {...vpn(), host: `srv${i}.vpn.example`},
           {tabId: 100 + i, type: 'image', frameId: 1}));
     }
-    expect(mirror.proxyForUrl('https://seg.example/seg-1.ts', false, 7)?.host).toBe('frame.vpn.example');
+    expect(mirror.proxyOf('seg.example', false, 7)?.host).toBe('frame.vpn.example');
   });
 });
 
@@ -513,7 +515,6 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
     return parts;
   }
   const failed = (error = 'NS_ERROR_PROXY_UNAUTHORIZED', extra = {}) => ownRequest(SEGMENT, {proxyInfo: vpn(), error, ...extra});
-  const direct = (statusCode, extra = {}) => ownRequest(SEGMENT, {statusCode, proxyInfo: null, ...extra});
   const follows = ({current}) => current()?.listener(ownRequest(SEGMENT)) !== undefined;
 
   it('keeps routes sharing a proxy after an HTTP 407 with the current token', () => {
@@ -575,60 +576,250 @@ describe('VpnProxyMirror, Firefox VPN refusing FastStream (paused at its data li
     expect(parts.current().listener(ownRequest(SEGMENT))).toMatchObject({proxyAuthorizationHeader: 'Bearer two'});
   });
 
-  it('marks the tab stopped once a host the VPN carried refuses FastStream directly too', () => {
-    const {mirror} = watching();
-    mirror.noteAnswer(failed());
-    mirror.noteAnswer(direct(200));
-    expect(mirror.status(CDN, false, 3).stopped).toBe(false);
-    // Another host's refusal (a subtitle file, a preview) says nothing of the stream.
-    mirror.noteAnswer(direct(404, {url: 'https://subs.example/en.vtt'}));
-    expect(mirror.status(CDN, false, 3).stopped).toBe(false);
-    mirror.noteAnswer(direct(403));
-    expect(mirror.status(CDN, false, 3).stopped).toBe(true);
-    // Another tab, and a player that names none, are not.
-    expect(mirror.status(CDN, false, 4).stopped).toBe(false);
-    expect(mirror.status(CDN, false).stopped).toBe(false);
+  it('does not take the refused token again while the page still shows it, and takes the next', () => {
+    const parts = watching();
+    parts.mirror.notePlayer(CDN, 3);
+    parts.mirror.noteAnswer(failed());
+    const shown = pageRequest('https://way-check.example/', vpn(), {type: 'image'});
+    // Firefox tells every listener of it: the page's ordinary requests say the same.
+    parts.mirror.noteWay(shown);
+    parts.mirror.noteRequest(shown);
+    expect(follows(parts)).toBe(false);
+    expect(parts.mirror.proxyFor(ownRequest(SEGMENT))).toBeUndefined();
+    // Nor is the page of a frame not seen asking taken for a direct one's now.
+    const pages = [{url: PAGE, frameId: 0}, {url: 'https://embed.example/e/1', frameId: 5}];
+    expect(parts.mirror.proxies.size).toBe(0);
+    expect(parts.mirror.followPages(pages, CDN, 3, 0).pages).toEqual([PAGE]);
+    parts.mirror.noteWay(pageRequest('https://way-check.example/', vpn('Bearer two'), {type: 'image'}));
+    expect(parts.mirror.proxyFor(ownRequest(SEGMENT))).toMatchObject({proxyAuthorizationHeader: 'Bearer two'});
+  });
+});
+
+// Firefox tells no extension of the switch: the page is asked for its way (VpnWay.mjs, noteWay).
+describe('VpnProxyMirror, Firefox VPN switched under a video', () => {
+  const SEGMENT = 'https://segments.example/1.ts';
+  const way = (proxyInfo, extra = {}) => pageRequest('https://way-check.example/', proxyInfo, {type: 'image', ...extra});
+  /** The page's stream, and its player, which names it. */
+  function watching(proxyInfo, options) {
+    const parts = setup(options);
+    parts.mirror.noteRequest(pageRequest(PAGE, proxyInfo, {type: 'main_frame'}));
+    parts.mirror.noteSource(pageRequest(CDN, proxyInfo));
+    const player = parts.mirror.notePlayer(CDN, 3);
+    return {...parts, player, moved: () => parts.mirror.hasMoved(CDN, player)};
+  }
+  const through = (mirror, url = SEGMENT, extra = {}) => mirror.proxyFor(ownRequest(url, extra)) !== undefined;
+
+  it('follows the page off the VPN and onto it again, and tells that the link was made for the other way', () => {
+    const {mirror, moved} = watching(vpn());
+    expect(through(mirror, CDN)).toBe(true);
+    expect(moved()).toBe(false);
+    mirror.noteWay(way(null));
+    expect(through(mirror, CDN)).toBe(false);
+    expect(through(mirror)).toBe(false);
+    expect(moved()).toBe(true);
+    // The page asks for the old link again: it stays the one made through the VPN.
+    mirror.noteSource(pageRequest(CDN, null));
+    expect(moved()).toBe(true);
+    mirror.noteWay(way(vpn('Bearer two')));
+    expect(mirror.proxyFor(ownRequest(CDN))?.proxyAuthorizationHeader).toBe('Bearer two');
+    expect(moved()).toBe(false);
   });
 
-  it('marks no tab for a direct refusal with no VPN refusal before it', () => {
-    const {mirror} = watching();
-    mirror.noteAnswer(direct(403));
-    expect(mirror.status(CDN, false, 3).stopped).toBe(false);
+  it('takes a new token of the same VPN server for no switch', () => {
+    const {mirror, moved} = watching(vpn());
+    mirror.noteWay(way(vpn('Bearer two', 'iso2')));
+    expect(mirror.proxyFor(ownRequest(SEGMENT))).toMatchObject({proxyAuthorizationHeader: 'Bearer two', connectionIsolationKey: 'iso2'});
+    expect(moved()).toBe(false);
+    mirror.noteWay(way({...vpn('Bearer two'), host: 'other.m1.fastly-masque.net'}));
+    expect(moved()).toBe(true);
   });
 
-  it('never marks a player in a tab of its own: loading it again gets no new link', () => {
-    const {mirror} = watching();
-    // The player's tab follows the page's hosts; its own request is refused, then refused directly.
-    mirror.noteAnswer(failed(undefined, {tabId: 9}));
-    mirror.noteAnswer(direct(403, {tabId: 9}));
-    expect(mirror.status(CDN, false, 9).stopped).toBe(false);
-    // The page's tab, whose host it was, is.
-    mirror.noteAnswer(direct(403));
-    expect(mirror.status(CDN, false, 3).stopped).toBe(true);
+  it('sends the background\'s requests, of no tab, the new way too', () => {
+    const {mirror} = watching(null);
+    const ofBackground = ownRequest(CDN, {tabId: -1, originUrl: ORIGIN + 'background.html'});
+    expect(mirror.proxyFor(ofBackground)).toBeUndefined();
+    mirror.noteWay(way(vpn()));
+    expect(mirror.proxyFor(ofBackground)).toBeDefined();
+    mirror.noteWay(way(null));
+    expect(mirror.proxyFor(ofBackground)).toBeUndefined();
   });
 
-  it('clears the mark with the VPN\'s next token in any frame, the tab\'s next page, or the tab closing', () => {
-    const stopped = () => {
-      const parts = watching();
-      parts.mirror.noteAnswer(failed());
-      parts.mirror.noteAnswer(direct(403));
-      expect(parts.mirror.status(CDN, false, 3).stopped).toBe(true);
-      return parts.mirror;
+  it('never follows without the permission: only a link made through the VPN is then stale', () => {
+    const off = watching(null, {permitted: false});
+    off.mirror.noteWay(way(vpn()));
+    expect(off.api.onRequest.addListener).not.toHaveBeenCalled();
+    expect(off.moved()).toBe(false);
+    const on = watching(vpn(), {permitted: false});
+    expect(on.moved()).toBe(false);
+    on.mirror.noteWay(way(null));
+    expect(on.moved()).toBe(true);
+  });
+
+  it('listens to all of the player\'s requests while its page is on the VPN: the first to a new host goes through it', () => {
+    const {api, mirror} = watching(vpn());
+    const filters = () => {
+      const removed = new Set(api.onRequest.removeListener.mock.calls.map(([listener]) => listener));
+      return api.onRequest.addListener.mock.calls.filter(([listener]) => !removed.has(listener)).map(([, filter]) => filter);
     };
-    let mirror = stopped();
-    mirror.noteRequest(pageRequest('https://player.example/embed.js', vpn('Bearer two'), {frameId: 5, type: 'script'}));
-    expect(mirror.status(CDN, false, 3).stopped).toBe(false);
-    // and a direct refusal after it is the site's alone
-    mirror.noteAnswer(direct(403));
-    expect(mirror.status(CDN, false, 3).stopped).toBe(false);
-
-    mirror = stopped();
-    mirror.noteRequest(pageRequest(PAGE, null, {type: 'main_frame'}));
-    expect(mirror.status(CDN, false, 3).stopped).toBe(false);
-
-    mirror = stopped();
+    const players = {urls: ['<all_urls>'], tabId: 3, types: ['xmlhttprequest', 'media']};
+    expect(filters()).toContainEqual(players);
+    expect(through(mirror)).toBe(true);
+    mirror.noteWay(way(null));
+    expect(filters()).toEqual([]);
+    mirror.noteWay(way(vpn()));
+    expect(filters()).toContainEqual(players);
     mirror.forgetTab(3);
-    expect(mirror.status(CDN, false, 3).stopped).toBe(false);
+    expect(filters()).toEqual([]);
+  });
+
+  it('goes by the tab\'s own page, not by a host another tab reached through the VPN', () => {
+    const {mirror} = watching(null);
+    mirror.noteSource(pageRequest(SEGMENT, vpn(), {tabId: 4}));
+    expect(through(mirror)).toBe(false);
+    expect(mirror.status(SEGMENT, false, 3)).toMatchObject({proxied: false, vpn: false});
+    expect(through(mirror, SEGMENT, {tabId: 4})).toBe(true);
+    // And the switch of one tab (a site rule) leaves the other alone.
+    mirror.noteWay(way(null, {tabId: 4}));
+    expect(through(mirror, SEGMENT, {tabId: 4})).toBe(false);
+    mirror.noteWay(way(vpn()));
+    expect(through(mirror)).toBe(true);
+    expect(through(mirror, SEGMENT, {tabId: 4})).toBe(false);
+  });
+
+  it('keeps no way of the page before the one loaded now', () => {
+    const {mirror} = watching(vpn());
+    expect(through(mirror)).toBe(true);
+    mirror.noteRequest(pageRequest(PAGE, null, {type: 'main_frame'}));
+    mirror.noteSource(pageRequest(CDN, null));
+    expect(through(mirror, CDN)).toBe(false);
+    expect(through(mirror)).toBe(false);
+  });
+
+  it('knows a player in a tab of its own by its link, and goes its page\'s way', () => {
+    const {mirror} = watching(vpn());
+    const player = mirror.notePlayer(CDN, 9);
+    expect(player).toEqual({home: 3, frameId: 0});
+    expect(through(mirror, SEGMENT, {tabId: 9})).toBe(true);
+    mirror.noteRequest(ownRequest(CDN, {tabId: 9}));
+    mirror.noteWay(way(null));
+    expect(mirror.hasMoved(CDN, player)).toBe(true);
+    expect(through(mirror, SEGMENT, {tabId: 9})).toBe(false);
+    // Nor do the background's own requests keep its host on the VPN.
+    expect(through(mirror, CDN, {tabId: -1, originUrl: ORIGIN + 'background.html'})).toBe(false);
+    // Its page closed: nothing tells any more.
+    mirror.forgetTab(3);
+    expect(mirror.hasMoved(CDN, player)).toBe(false);
+    expect(mirror.notePlayer(CDN, 9)).toBeNull();
+  });
+
+  it('stays with the page a player in a tab of its own was found by, another tab playing the same video', () => {
+    const {mirror} = watching(vpn());
+    mirror.notePlayer(CDN, 9);
+    mirror.noteSource(pageRequest(CDN, null, {tabId: 4}));
+    expect(mirror.notePlayer(CDN, 9)).toEqual({home: 3, frameId: 0});
+    mirror.forgetTab(3);
+    expect(mirror.notePlayer(CDN, 9)).toEqual({home: 4, frameId: 0});
+  });
+
+  it('goes by the frame the player is in when two frames of the page have a video from one host', () => {
+    const {mirror} = watching(vpn());
+    const other = CDN + '&frame=6';
+    mirror.noteSource(pageRequest(CDN, vpn(), {frameId: 5}));
+    mirror.noteSource(pageRequest(other, null, {frameId: 6}));
+    expect(mirror.notePlayer(CDN, 3, 5)).toEqual({home: 3, frameId: 5});
+    expect(mirror.notePlayer(other, 3, 6)).toEqual({home: 3, frameId: 6});
+    // Not for a player in a tab of its own: its frame is none of the page's.
+    expect(mirror.notePlayer(other, 9, 0)).toEqual({home: 3, frameId: 6});
+  });
+
+  it('keeps no link itself, only what tells it again', () => {
+    const {mirror} = watching(vpn());
+    expect(JSON.stringify(mirror.state())).not.toContain('master.m3u8');
+    expect(mirror.state().sources[0].links).toEqual([[expect.stringMatching(/^[0-9a-z]{6,11}$/), 'https://muc139.m1.fastly-masque.net:2499']]);
+  });
+
+  it('names no page for the user\'s own file, or a link no page has', () => {
+    const {mirror} = watching(vpn());
+    expect(mirror.notePlayer('blob:https://video.example/1', 3)).toBeNull();
+    expect(mirror.notePlayer('https://unknown.example/v.mp4', 9)).toBeNull();
+    expect(mirror.notePlayer(CDN, undefined)).toBeNull();
+  });
+
+  it('asks the page for a new link the way the stream goes now, and knows which way the new one is for', () => {
+    const {mirror} = watching(null);
+    const ofBackground = ownRequest(PAGE, {tabId: -1, originUrl: ORIGIN + 'background.html'});
+    mirror.noteWay(way(vpn()));
+    const {noteFresh} = mirror.followPages([{url: PAGE, frameId: 0}], CDN, 3);
+    expect(mirror.proxyFor(ofBackground)).toBeDefined();
+    const fresh = CDN + '&new=1';
+    noteFresh(fresh);
+    expect(mirror.hasMoved(fresh, {home: 3, frameId: 0})).toBe(false);
+    mirror.noteWay(way(null));
+    expect(mirror.hasMoved(fresh, {home: 3, frameId: 0})).toBe(true);
+    mirror.followPages([{url: PAGE, frameId: 0}], CDN, 3);
+    expect(mirror.proxyFor(ofBackground)).toBeUndefined();
+  });
+
+  it('asks for it directly though another tab of the site reached it through the VPN', () => {
+    const {mirror} = watching(null);
+    mirror.noteSource(pageRequest(CDN + '&tab=4', vpn(), {tabId: 4}));
+    mirror.followPages([{url: PAGE, frameId: 0}], CDN + '&tab=4', 4);
+    const ofBackground = ownRequest(PAGE, {tabId: -1, originUrl: ORIGIN + 'background.html'});
+    expect(mirror.proxyFor(ofBackground)).toBeDefined();
+    mirror.followPages([{url: PAGE, frameId: 0}], CDN, 3);
+    expect(mirror.proxyFor(ofBackground)).toBeUndefined();
+  });
+
+  it('asks no page of a frame that goes another way: its site would see the address hidden from it', () => {
+    const {mirror} = watching(null);
+    const FRAME = 'https://embed.example/e/1';
+    const pages = [{url: PAGE, frameId: 0}, {url: FRAME, frameId: 5}, {url: 'https://third.example/', frameId: 6}];
+    const ofBackground = ownRequest(FRAME, {tabId: -1, originUrl: ORIGIN + 'background.html'});
+    mirror.noteSource(pageRequest(CDN + '&frame=5', vpn(), {frameId: 5}));
+    mirror.noteOwnRequest({tabId: 3, parentFrameId: 5}, 'embed.example');
+    expect(mirror.proxyFor(ofBackground)).toBeDefined();
+    // Nor that of a frame never seen asking (its stream told by the page, LOADED_MEDIA), but the player's own.
+    expect(mirror.followPages(pages, CDN, 3, 0).pages).toEqual([PAGE]);
+    expect(mirror.proxyFor(ofBackground)).toBeDefined();
+    expect(mirror.followPages(pages, CDN + '&frame=5', 3, 5).pages).toEqual([FRAME]);
+    expect(mirror.followPages(pages, CDN, 3, 6).pages).toContain('https://third.example/');
+    // Without the permission nothing goes through the VPN, whatever the pages do.
+    mirror.permitted = false;
+    expect(mirror.followPages(pages, CDN, 3, 0).pages).toHaveLength(3);
+  });
+
+  it('asks every page while no Firefox VPN was seen', () => {
+    const {mirror} = watching(null);
+    const pages = [{url: PAGE, frameId: 0}, {url: 'https://embed.example/e/1', frameId: 5}];
+    expect(mirror.followPages(pages, CDN, 3, 0).pages).toHaveLength(2);
+  });
+
+  it('notes a new link that comes after its page went for none of the next one\'s', () => {
+    const {mirror} = watching(null);
+    const {noteFresh} = mirror.followPages([{url: PAGE, frameId: 0}], CDN, 3);
+    mirror.noteRequest(pageRequest(PAGE, vpn(), {type: 'main_frame'}));
+    mirror.noteSource(pageRequest(CDN + '&next', vpn()));
+    noteFresh(CDN + '&new=1');
+    expect(mirror.sources.get(3).links.size).toBe(1);
+  });
+
+  it('asks for it directly without the permission', () => {
+    const {mirror} = watching(vpn(), {permitted: false});
+    const {noteFresh} = mirror.followPages([{url: PAGE, frameId: 0}], CDN, 3);
+    noteFresh(CDN + '&new=1');
+    expect([...mirror.sources.get(3).links.values()].at(-1)).toBe('');
+  });
+
+  it('remembers a bounded number of links', () => {
+    const {mirror} = watching(vpn());
+    for (let i = 0; i < 100; i++) mirror.noteSource(pageRequest(`${CDN}&n=${i}`, vpn()));
+    expect(mirror.sources.get(3).links.size).toBe(32);
+  });
+
+  it('asks no page for its way without a sign of Firefox VPN', () => {
+    expect(watching(null, {permitted: false}).mirror.mayMatter()).toBe(false);
+    expect(watching(vpn(), {permitted: false}).mirror.mayMatter()).toBe(true);
+    expect(watching(null).mirror.mayMatter()).toBe(true);
   });
 });
 
@@ -678,7 +869,8 @@ describe('VpnProxyMirror, the background unloaded since', () => {
     const {mirror, listeners} = start();
     expect(mirror.status(CDN, false, 3).vpn).toBe(false);
     await mirror.restore();
-    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: false, permitted: false, stopped: false});
+    expect(mirror.status(CDN, false, 3)).toEqual({proxied: true, vpn: true, copyable: false, permitted: false});
+    expect(mirror.vpnSeen).toBe(true);
     // Nothing to copy until the page's next request brings the token.
     mirror.setPermitted(true);
     expect(listeners.size).toBe(0);
@@ -699,7 +891,7 @@ describe('VpnProxyMirror, the background unloaded since', () => {
       await mirror.restore();
       expect(mirror.status(CDN, false, 3).proxied).toBe(false);
       await vi.advanceTimersByTimeAsync(1000);
-      expect(store.state).toEqual({tabs: [], sources: [], proxies: []});
+      expect(store.state).toEqual({tabs: [], sources: [], proxies: [], vpnSeen: true});
     }
   });
 
@@ -727,7 +919,13 @@ describe('VpnProxyMirror, the background unloaded since', () => {
     await mirror.restore();
     expect(mirror.status(CDN, false, 3).proxied).toBe(false);
     await vi.advanceTimersByTimeAsync(1000);
-    expect(store.state.sources).toEqual([{tabId: 3, ways: [[7, '']], hosts: [[new URL(CDN).hostname, 7]], newest: 7}]);
+    expect(store.state.sources).toEqual([{
+      tabId: 3,
+      ways: [[7, '']],
+      hosts: [[new URL(CDN).hostname, 7]],
+      newest: 7,
+      links: [[expect.any(String), 'https://muc139.m1.fastly-masque.net:2499']],
+    }]);
   });
 
   it('keeps a frame\'s old way beside a stream another frame of the tab loaded before the old ways were read', async () => {
