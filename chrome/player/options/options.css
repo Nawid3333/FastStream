@@ -403,7 +403,7 @@ button:focus-visible {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
-  max-width: 440px;
+  max-width: 480px;
 }
 
 .transfer-buttons button {
