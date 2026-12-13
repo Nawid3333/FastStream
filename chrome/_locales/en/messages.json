@@ -1236,13 +1236,13 @@
         "message": "Import/Export Settings"
     },
     "options_import": {
-        "message": "Import Settings From File"
+        "message": "Import from file"
     },
     "options_import_invalid": {
         "message": "Failed to import settings: the selected file is not a settings file."
     },
     "options_export": {
-        "message": "Export Settings To File"
+        "message": "Export to file"
     },
     "options_cloud_export": {
         "message": "Export to cloud"

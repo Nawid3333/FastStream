@@ -174,10 +174,11 @@ describe('the cloud buttons', () => {
     expect(page.box().parentNode).toBe(section);
     expect(section.children.indexOf(page.box())).toBeGreaterThan(section.children.indexOf(page.byId('import').parentNode));
     expect(page.box().hidden).toBe(false);
-    expect(page.byId('cloudexport').dataset.i18n).toBe('options_cloud_export');
-    expect(page.byId('cloudimport').dataset.i18n).toBe('options_cloud_import');
-    expect(english.options_cloud_export.message).toBe('Export to cloud');
-    expect(english.options_cloud_import.message).toBe('Import from cloud');
+    // Import first, then export, in both rows.
+    const row = (id) => page.byId(id).parentNode.children
+        .map((button) => english[button.children.find((child) => child.dataset.i18n).dataset.i18n].message);
+    expect(row('import')).toEqual(['Import from file', 'Export to file']);
+    expect(row('cloudimport')).toEqual(['Import from cloud', 'Export to cloud']);
     expect(page.byId('cloudhint').dataset.i18n).toBe('options_cloud_hint');
     expect(page.byId('cloudhint').hidden).toBe(false);
     // The question: hidden until asked, its answers real buttons.
@@ -415,11 +416,11 @@ describe('the automatic upload switch, and the line about another computer\'s se
     expect(page.savedOptions()).not.toHaveProperty(DEVICE_KEY);
   });
 
-  it('shows the line next to "Import from cloud" for another computer\'s other settings, only while on', async () => {
+  it('shows the line under the cloud buttons for another computer\'s other settings, only while on', async () => {
     const page = await openOptionsPage({sync: await cloudWith({seekStepSize: 9}, 'other-pc'), options: {seekStepSize: 7}});
     expect(page.byId('cloudnotice').parentNode).toBe(page.box());
-    const buttons = page.box().children;
-    expect(buttons.indexOf(page.byId('cloudnotice'))).toBe(buttons.indexOf(page.byId('cloudimport')) + 1);
+    const parts = page.box().children;
+    expect(parts.indexOf(page.byId('cloudnotice'))).toBe(parts.indexOf(page.byId('cloudimport').parentNode) + 1);
     expect(page.notice()).toBe(null);
     await toggle(page, true);
     await noticeIs(page, OTHER);

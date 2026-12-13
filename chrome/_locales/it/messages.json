@@ -1236,13 +1236,13 @@
         "message": "Importa/Esporta le Impostazioni"
     },
     "options_import": {
-        "message": "Importa le Impostazioni da un File"
+        "message": "Importa da un file"
     },
     "options_import_invalid": {
         "message": "Impossibile importare le impostazioni: il file selezionato non è un file di impostazioni."
     },
     "options_export": {
-        "message": "Esporta le Impostazioni su File"
+        "message": "Esporta in un file"
     },
     "options_cloud_export": {
         "message": "Esporta nel cloud"

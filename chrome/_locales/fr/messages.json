@@ -1236,13 +1236,13 @@
         "message": "Importer/Exporter les paramètres"
     },
     "options_import": {
-        "message": "Importer les paramètres depuis un fichier"
+        "message": "Importer depuis un fichier"
     },
     "options_import_invalid": {
         "message": "Échec de l'importation des paramètres : le fichier sélectionné n'est pas un fichier de paramètres."
     },
     "options_export": {
-        "message": "Exporter les paramètres vers un fichier"
+        "message": "Exporter vers un fichier"
     },
     "options_cloud_export": {
         "message": "Exporter vers le cloud"

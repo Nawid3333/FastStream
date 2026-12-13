@@ -1236,13 +1236,13 @@
         "message": "Import/Eksport Tetapan"
     },
     "options_import": {
-        "message": "Import Tetapan Daripada Fail"
+        "message": "Import Daripada Fail"
     },
     "options_import_invalid": {
         "message": "Gagal mengimport tetapan: fail yang dipilih bukan fail tetapan."
     },
     "options_export": {
-        "message": "Eksport Tetapan ke Fail"
+        "message": "Eksport ke Fail"
     },
     "options_cloud_export": {
         "message": "Eksport ke Awan"

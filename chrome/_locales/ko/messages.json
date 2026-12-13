@@ -1236,13 +1236,13 @@
         "message": "설정 가져오기/내보내기"
     },
     "options_import": {
-        "message": "파일에서 설정 가져오기"
+        "message": "파일에서 가져오기"
     },
     "options_import_invalid": {
         "message": "설정을 가져오지 못했습니다: 선택한 파일은 설정 파일이 아닙니다."
     },
     "options_export": {
-        "message": "설정을 파일로 내보내기"
+        "message": "파일로 내보내기"
     },
     "options_cloud_export": {
         "message": "클라우드로 내보내기"

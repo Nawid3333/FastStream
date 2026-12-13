@@ -1236,13 +1236,13 @@
         "message": "导入/导出设置"
     },
     "options_import": {
-        "message": "从文件导入设置"
+        "message": "从文件导入"
     },
     "options_import_invalid": {
         "message": "导入设置失败：所选文件不是设置文件。"
     },
     "options_export": {
-        "message": "导出设置到文件"
+        "message": "导出到文件"
     },
     "options_cloud_export": {
         "message": "导出到云端"

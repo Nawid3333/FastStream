@@ -1236,13 +1236,13 @@
         "message": "匯入/匯出設定"
     },
     "options_import": {
-        "message": "從檔案匯入設定"
+        "message": "從檔案匯入"
     },
     "options_import_invalid": {
         "message": "匯入設定失敗：所選檔案不是設定檔。"
     },
     "options_export": {
-        "message": "匯出設定為檔案"
+        "message": "匯出到檔案"
     },
     "options_cloud_export": {
         "message": "匯出到雲端"

@@ -1,4 +1,4 @@
-// "Export Settings To File" saves the file wherever the settings are open (#868).
+// "Export to file" saves the file wherever the settings are open (#868).
 //
 // In the settings of a player inside a web page, Firefox partitions the settings' blob: URL by that
 // site, and refuses a link click on it ("Cannot access blob URL ... with a different partition
@@ -54,7 +54,7 @@ const optionsLoaded = () => browser.waitUntil(
     () => browser.execute(() => document.documentElement.dataset.optionsLoaded === 'true'),
     {timeout: 20000, timeoutMsg: 'the settings never loaded'});
 
-describe('Export Settings To File', function() {
+describe('Export to file', function() {
   before(async function() {
     siteServer = http.createServer((req, res) => {
       res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});

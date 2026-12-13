@@ -1236,13 +1236,13 @@
         "message": "Instellingen importeren/exporteren"
     },
     "options_import": {
-        "message": "Instellingen importeren uit bestand"
+        "message": "Importeren uit bestand"
     },
     "options_import_invalid": {
         "message": "Instellingen importeren mislukt: het geselecteerde bestand is geen instellingenbestand."
     },
     "options_export": {
-        "message": "Instellingen exporteren naar bestand"
+        "message": "Exporteren naar bestand"
     },
     "options_cloud_export": {
         "message": "Exporteren naar de cloud"

@@ -2899,7 +2899,7 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
 
 ## Settings in the cloud
 
-"Export to cloud" and "Import from cloud" on the options page, below the file buttons
+"Import from cloud" and "Export to cloud" on the options page, below the file buttons
 (`CloudSettings.mjs`, 2026-11-20), keep a copy of the settings in `storage.sync`, which Firefox
 Sync takes to the user's other computers when Firefox is signed in to a Mozilla account with
 "Add-ons" ticked in its Sync settings (about every 10 minutes; "Sync Now" at once). An add-on can
@@ -2909,6 +2909,11 @@ the buttons is always shown.
 - **The same object as the file, the same way in.** The copy is what the file export writes
   (`settingsToExport` in options.mjs), and an import goes through the file import's code
   (`applyImportedSettings`: the migrations, numbers and menus held to the fields), and only after "Replace".
+- **Lined up with the file buttons.** Both rows are a `.transfer-buttons` grid with the same two equal
+  columns: import left, export right, four buttons of one size (measured in all 16 languages by
+  `cloud-settings.e2e.mjs`). The icon, a sheet or a blue cloud, tells the rows apart, and the labels
+  are worded alike ("Import from file", "Import from cloud"). The other order in the cloud row, as
+  it was until 2026-12-13, put an export button under an import one.
 - **Asked on the page, not with `window.confirm`.** The options page is embedded in about:addons
   (`open_in_tab: false`) and is a frame in the player, which sits in web pages; whether a
   dialog shows there is not known, and a `confirm()` that returned false at once would make the
@@ -2969,7 +2974,7 @@ the buttons is always shown.
     holds these settings; another computer's copy, one from before the ids, or one it cannot read
     stays, until the next real change here. A change saved in the same 2 s as the switch waits
     for the next one too.
-  - **The line "Other settings in the cloud"** beside "Import from cloud", only while the switch is
+  - **The line "Other settings in the cloud"** under the cloud buttons, only while the switch is
     on: the copy is another computer's (another or no id) and not these settings. Read with the
     status (when seen, on the copy's `storage.sync` changes, and on this computer's settings
     saves), so it goes once an import or an upload makes them match. No pop-up, badge or
