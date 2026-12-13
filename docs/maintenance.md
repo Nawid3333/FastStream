@@ -436,7 +436,7 @@ or `update-prs` is listed already, click it instead of **New environment**.)
 
 **firefox-vpn** (2026-12-10, main only) holds `FIREFOX_VPN_ACCOUNT`: the sign-in of the Mozilla
 account kept for `firefox-vpn-live.yml`, a test account with nothing else in it and Sync off.
-To renew it, when the check's issue shows it signed out:
+To renew it, when the check's run says "the test account is signed out":
 
 1. Start Firefox with the profile kept for it, not your own: `firefox.exe -no-remote
    -new-instance -profile "%LOCALAPPDATA%\FastStreamTest\vpn-ci-profile"`. Sign in to the test

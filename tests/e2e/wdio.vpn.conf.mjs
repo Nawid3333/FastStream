@@ -25,6 +25,8 @@ const caps = structuredClone(classic.capabilities);
 const firefox = caps[0]['moz:firefoxOptions'];
 firefox.args = [...firefox.args, '-profile', profile];
 firefox.prefs['browser.ipProtection.enabled'] = true;
+// Firefox's own value: an automated Firefox has a dummy there, and the copied tokens last one day.
+firefox.prefs['identity.fxaccounts.auth.uri'] = 'https://api.accounts.firefox.com/v1';
 // The name the account lists this sign-in under, rather than the runner's.
 firefox.prefs['identity.fxaccounts.account.device.name'] = 'FastStream CI';
 
