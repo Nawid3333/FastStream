@@ -1236,13 +1236,13 @@
         "message": "Configurações de importação/exportação"
     },
     "options_import": {
-        "message": "Importar configurações do arquivo"
+        "message": "Importar de um arquivo"
     },
     "options_import_invalid": {
         "message": "Falha ao importar as configurações: o arquivo selecionado não é um arquivo de configurações."
     },
     "options_export": {
-        "message": "Exportar configurações para arquivo"
+        "message": "Exportar para um arquivo"
     },
     "options_cloud_export": {
         "message": "Exportar para a nuvem"

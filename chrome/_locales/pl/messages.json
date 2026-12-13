@@ -1236,13 +1236,13 @@
         "message": "Import/Eksport ustawień"
     },
     "options_import": {
-        "message": "Importuj ustawienia z pliku"
+        "message": "Importuj z pliku"
     },
     "options_import_invalid": {
         "message": "Nie udało się zaimportować ustawień: wybrany plik nie jest plikiem ustawień."
     },
     "options_export": {
-        "message": "Eksportuj ustawienia do pliku"
+        "message": "Eksportuj do pliku"
     },
     "options_cloud_export": {
         "message": "Eksportuj do chmury"

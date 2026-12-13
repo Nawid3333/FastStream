@@ -394,9 +394,43 @@ button:focus-visible {
   margin: 0;
 }
 
+.icon-shapes {
+  display: none;
+}
+
+/* The same two columns in both rows, so import is above import and export above export. */
+.transfer-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  max-width: 480px;
+}
+
+.transfer-buttons button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: start;
+}
+
+.transfer-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.transfer-icon.cloud {
+  stroke: var(--color-primary);
+}
+
 /* CloudSettings.mjs: hidden on Firefox for Android and in the web build. */
 #cloudsettings {
-  margin-top: var(--space-3);
+  margin-top: var(--space-2);
 }
 
 #cloudsettings[hidden],
@@ -450,10 +484,7 @@ button:focus-visible {
   margin-top: var(--space-2);
 }
 
-#cloudnotice {
-  margin-left: var(--space-2);
-}
-
+#cloudnotice,
 #cloudautorow,
 #cloudstatus,
 #cloudresult:not(:empty) {

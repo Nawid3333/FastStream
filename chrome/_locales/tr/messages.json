@@ -1236,13 +1236,13 @@
         "message": "Ayarları İçe/Dışa Aktar"
     },
     "options_import": {
-        "message": "Dosyadan Ayarları İçe Aktar"
+        "message": "Dosyadan İçe Aktar"
     },
     "options_import_invalid": {
         "message": "Ayarlar içe aktarılamadı: seçilen dosya bir ayar dosyası değil."
     },
     "options_export": {
-        "message": "Ayarları Dosyaya Dışa Aktar"
+        "message": "Dosyaya Dışa Aktar"
     },
     "options_cloud_export": {
         "message": "Buluta Dışa Aktar"

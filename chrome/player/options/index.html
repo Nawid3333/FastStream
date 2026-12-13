@@ -478,14 +478,37 @@
                 <span class="section-count"></span>
             </div>
 
-            <div class="search-target-remove">
-                <button id="import" data-i18n="options_import"></button>
-                <button id="export" data-i18n="options_export"></button>
+            <svg class="icon-shapes" aria-hidden="true" focusable="false">
+                <symbol id="icon-file" viewBox="0 0 24 24">
+                    <path d="M13 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9ZM13 3v6h6"></path>
+                </symbol>
+                <symbol id="icon-cloud" viewBox="0 0 24 24">
+                    <path d="M7 19a5 5 0 0 1-.6-9.96A6 6 0 0 1 17.9 10.1 4.5 4.5 0 0 1 17.5 19Z"></path>
+                </symbol>
+            </svg>
+            <!-- The file's and the cloud's buttons share two columns: import, then export. -->
+            <div class="search-target-remove transfer-buttons">
+                <button id="import" type="button">
+                    <svg class="transfer-icon file" aria-hidden="true" focusable="false"><use href="#icon-file"></use></svg>
+                    <span data-i18n="options_import"></span>
+                </button>
+                <button id="export" type="button">
+                    <svg class="transfer-icon file" aria-hidden="true" focusable="false"><use href="#icon-file"></use></svg>
+                    <span data-i18n="options_export"></span>
+                </button>
             </div>
             <div class="search-target-remove" id="cloudsettings">
-                <button id="cloudexport" class="search-target-text" data-i18n="options_cloud_export"></button>
-                <button id="cloudimport" data-i18n="options_cloud_import"></button>
-                <span id="cloudnotice" data-i18n="options_cloud_other" hidden></span>
+                <div class="transfer-buttons">
+                    <button id="cloudimport" type="button">
+                        <svg class="transfer-icon cloud" aria-hidden="true" focusable="false"><use href="#icon-cloud"></use></svg>
+                        <span data-i18n="options_cloud_import"></span>
+                    </button>
+                    <button id="cloudexport" type="button">
+                        <svg class="transfer-icon cloud" aria-hidden="true" focusable="false"><use href="#icon-cloud"></use></svg>
+                        <span class="search-target-text" data-i18n="options_cloud_export"></span>
+                    </button>
+                </div>
+                <div id="cloudnotice" data-i18n="options_cloud_other" hidden></div>
                 <div id="cloudquestion" role="group" aria-labelledby="cloudquestiontext" hidden>
                     <span id="cloudquestiontext"></span>
                     <button id="cloudreplace" data-i18n="options_cloud_replace"></button>

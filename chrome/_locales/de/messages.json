@@ -1236,13 +1236,13 @@
         "message": "Import/Export der Einstellungen"
     },
     "options_import": {
-        "message": "Importiere Einstellungen von einer Datei"
+        "message": "Aus Datei importieren"
     },
     "options_import_invalid": {
         "message": "Einstellungen konnten nicht importiert werden: Die ausgewählte Datei ist keine Einstellungsdatei."
     },
     "options_export": {
-        "message": "Exportiere Einstellungen in eine Datei"
+        "message": "In Datei exportieren"
     },
     "options_cloud_export": {
         "message": "In die Cloud exportieren"

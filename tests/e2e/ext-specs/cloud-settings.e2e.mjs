@@ -3,10 +3,15 @@
 // runs the quota rules the unit tests' stand-in keeps (tests/unit/helpers/fakeStorageSync.mjs)
 // against Firefox's own storage.sync.
 
+import fs from 'node:fs';
+import path from 'node:path';
+
 import {browser, expect} from '@wdio/globals';
 
 import {openExtensionPage} from '../extension-page.mjs';
 import {QUOTA_MESSAGE, QUOTA_STEPS} from '../../unit/helpers/fakeStorageSync.mjs';
+
+const LOCALES = path.resolve(import.meta.dirname, '../../../chrome/_locales');
 
 async function openOptionsPage() {
   await openExtensionPage('/player/options/index.html');
@@ -174,6 +179,32 @@ describe('the options page\'s cloud copy', function() {
         {timeout: 10000, timeoutMsg: 'the imported seek step was never saved'});
     expect(await browser.execute(() => document.getElementById('seekstepsize').value)).toBe('7');
     await browser.execute(() => chrome.storage.sync.clear());
+  });
+
+  it('lines up with the file buttons in every language: import left, export right, all one size', async function() {
+    await openOptionsPage();
+    const ids = ['import', 'export', 'cloudimport', 'cloudexport'];
+    const languages = fs.readdirSync(LOCALES);
+    expect(languages.length).toBeGreaterThan(10);
+    for (const language of languages) {
+      const messages = JSON.parse(fs.readFileSync(path.join(LOCALES, language, 'messages.json'), 'utf8'));
+      const labels = ids.map((id) => messages[`options_${id.replace('cloud', 'cloud_')}`].message);
+      const boxes = await browser.execute((ids, labels) => ids.map((id, i) => {
+        const button = document.getElementById(id);
+        button.querySelector('span').textContent = labels[i];
+        return button;
+      }).map((button) => {
+        const {left, top, width, height} = button.getBoundingClientRect();
+        return {left, top, width, height, fits: button.scrollWidth <= button.clientWidth, icon: button.querySelector('svg').getBoundingClientRect().width};
+      }), ids, labels);
+      const [fileImport, fileExport, cloudImport, cloudExport] = boxes;
+      const size = {width: fileImport.width, height: fileImport.height, fits: true, icon: 18};
+      expect({language, boxes}).toEqual({language, boxes: boxes.map((box) => ({...box, ...size}))});
+      expect({language, left: cloudImport.left, top: fileExport.top}).toEqual({language, left: fileImport.left, top: fileImport.top});
+      expect({language, left: cloudExport.left, top: cloudExport.top}).toEqual({language, left: fileExport.left, top: cloudImport.top});
+      expect(fileExport.left).toBeGreaterThan(fileImport.left + fileImport.width);
+      expect(cloudImport.top).toBeGreaterThan(fileImport.top + fileImport.height);
+    }
   });
 
   it('uploads by itself while switched on, but never over another computer\'s copy when turned on', async function() {

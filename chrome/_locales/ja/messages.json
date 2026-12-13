@@ -1236,13 +1236,13 @@
         "message": "設定のインポート/エクスポート"
     },
     "options_import": {
-        "message": "ファイルから設定をインポート"
+        "message": "ファイルからインポート"
     },
     "options_import_invalid": {
         "message": "設定をインポートできませんでした: 選択したファイルは設定ファイルではありません。"
     },
     "options_export": {
-        "message": "設定をファイルにエクスポート"
+        "message": "ファイルにエクスポート"
     },
     "options_cloud_export": {
         "message": "クラウドにエクスポート"
