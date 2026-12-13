@@ -119,5 +119,5 @@ jobs:
           elif [ -n "$existing" ]; then
             gh issue comment "$existing" --body "Failed again: $RUN_URL"
           else
-            gh issue create --title "$TITLE" --body "The Firefox VPN live check failed on Stable or Beta; the run says which and where. Signed out (the test account's sign-in ended) shows as a failed setup: sign the profile kept for this in again and replace the FIREFOX_VPN_ACCOUNT secret (docs/maintenance.md). Run: $RUN_URL"
+            gh issue create --title "$TITLE" --body "The Firefox VPN live check failed on Stable or Beta; the run says which and where. If it says the test account is signed out, sign the profile kept for this in again and replace the FIREFOX_VPN_ACCOUNT secret (docs/maintenance.md). Run: $RUN_URL"
           fi

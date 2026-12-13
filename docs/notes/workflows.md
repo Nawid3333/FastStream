@@ -1109,6 +1109,10 @@ cannot show (docs/notes/player.md, "Firefox VPN").
   `wdio.vpn.conf.mjs` copies it into a temporary profile folder, which it removes, and gives
   Firefox the folder's path: a zip in the capabilities would be printed with a failed session
   request. `identity.fxaccounts.account.device.name` makes the account list it as "FastStream CI".
+- **Mozilla's account server:** an automated Firefox has a dummy for `identity.fxaccounts.auth.uri`
+  (`https://{server}/dummy/fxa`), so `wdio.vpn.conf.mjs` sets the real one. Without it the check
+  passed for one day, on the OAuth tokens copied with the sign-in, and then waited for new ones
+  until "Timed out after 30000 ms" (#1051, 2026-12-13); the sign-in itself was still good.
 - **Enrolling:** a profile new to the account's VPN reports `unauthenticated` until
   `IPPFxaActivateAuthProvider.enroll()`, which the spec calls (the VPN panel's button does the
   same), then `IPPProxyManager.start(true)`. These are Firefox internals
@@ -1118,7 +1122,9 @@ cannot show (docs/notes/player.md, "Firefox VPN").
   "Secrets in environments").
 - **A failure** opens "Firefox VPN live check failed" (commented on when it fails again); the
   next clean run closes it, a cancelled one does neither (`tests/workflows/firefox-vpn-live.test.sh`).
-  Signed out (the sign-in ended, the account's password changed) shows as a failed setup.
+  The setup asks Mozilla first whether the sign-in still holds, so one that ended (signed out,
+  the password changed) says "the test account is signed out"; any other failure there names its
+  step. Only the first calls for a new secret.
 
 ## Issues anyone can open
 

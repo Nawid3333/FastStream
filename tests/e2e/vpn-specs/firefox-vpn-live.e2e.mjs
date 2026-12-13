@@ -19,11 +19,14 @@ const ECHO = 'https://api.ipify.org/';
 
 
 /**
- * Firefox VPN's state, enrolled first if the account has not been on this profile.
+ * Firefox VPN's state, enrolled first if the account has not been on this profile. Ends before
+ * the script timeout (30 s), which would only say "timed out": the error names the step instead.
  * @return {Promise<{signedIn: string, service: string, proxy: string, error?: string}>}
  */
 const vpn = (action) => inChrome((action, done) => {
-  (async () => {
+  let step = 'asking Mozilla whether the sign-in still holds';
+  const run = async () => {
+    const {getFxAccountsSingleton} = ChromeUtils.importESModule('resource://gre/modules/FxAccounts.sys.mjs');
     const {UIState} = ChromeUtils.importESModule('resource://services-sync/UIState.sys.mjs');
     const {IPProtectionService} = ChromeUtils.importESModule(
         'moz-src:///toolkit/components/ipprotection/IPProtectionService.sys.mjs');
@@ -34,17 +37,26 @@ const vpn = (action) => inChrome((action, done) => {
     const until = async (check, ms) => {
       for (const end = Date.now() + ms; !check() && Date.now() < end;) await new Promise((r) => setTimeout(r, 250));
     };
-    await until(() => UIState.get().status === 'signed_in' && IPProtectionService.state !== 'uninitialized', 30000);
     if (action === 'start') {
+      if (!(await getFxAccountsSingleton().checkAccountStatus())) {
+        return {error: 'the test account is signed out: docs/maintenance.md, "firefox-vpn", says how to renew it'};
+      }
+      step = 'waiting for Firefox to be signed in';
+      await until(() => UIState.get().status === 'signed_in' && IPProtectionService.state !== 'uninitialized', 30000);
+      step = 'enrolling the account in the VPN';
       if (!auth.isReady) await auth.enroll();
       await until(() => auth.isReady, 30000);
+      step = 'starting the VPN';
       await IPPProxyManager.start(true);
       await until(() => IPPProxyManager.state === 'active', 30000);
     } else if (action === 'stop') {
+      step = 'stopping the VPN';
       await IPPProxyManager.stop(true);
     }
     return {signedIn: UIState.get().status, service: IPProtectionService.state, proxy: IPPProxyManager.state};
-  })().then(done, (e) => done({error: String(e)}));
+  };
+  setTimeout(() => done({error: `no end after 25 s: ${step}`}), 25000);
+  run().then(done, (e) => done({error: `${step}: ${e.error?.message || e}`}));
 }, action);
 
 const grantProxy = () => inChrome((id, done) => {
