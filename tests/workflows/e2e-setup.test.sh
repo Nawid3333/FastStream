@@ -78,6 +78,10 @@ cat > "$here/stubs/apt-get" <<'EOF'
 echo "apt-get $*" >> "$FIX/calls"
 [ -e "$FIX/apt-fails" ] && exit 100
 [ -e "$FIX/apt-update-fails" ] && [ "$1" = update ] && exit 100
+if [ -e "$FIX/apt-install-fails-once" ] && [ ! -e "$FIX/install-failed" ] && [ "$1" = install ]; then
+  : > "$FIX/install-failed"
+  exit 100
+fi
 [ -e "$FIX/apt-files-refused" ] && [ "$1" = install ] && [[ "$*" == *.deb* ]] && exit 100
 if [ "$1" = install ]; then
   cp "$STUBS/pulseaudio" "$STUBS/pactl" "$FIX/bin/"
@@ -269,13 +273,26 @@ check '... after 30 s without data' contains "$FIX/tee-99-faststream-e2e-timeout
 check '... and to retry it' contains "$FIX/tee-99-faststream-e2e-timeouts" 'Acquire::Retries "3";'
 check '... before apt runs' test "$(grep -n -m1 '^tee ' "$FIX/calls" | cut -d: -f1)" -lt "$(grep -n -m1 '^apt-get update' "$FIX/calls" | cut -d: -f1)"
 
-ffmpeg_scenario 'Linux: an apt update that falls silent is cut off, and the next attempt runs' Linux '' apt-hangs-once
+ffmpeg_scenario 'Linux: an apt update that falls silent is cut off, and the install goes on' Linux '' apt-hangs-once
 check 'succeeds' test "$status" -eq 0
-check 'the first update was killed at its limit' contains "$FIX/calls" 'apt-get update (fell silent, killed at the limit)'
+check 'the update was killed at its limit' contains "$FIX/calls" 'apt-get update (fell silent, killed at the limit)'
+check 'installed with the lists there are' contains "$FIX/calls" \
+  'apt-get install -y --no-install-recommends ffmpeg pulseaudio pulseaudio-utils'
+check 'waited for nothing' lacks "$FIX/calls" 'sleep'
+
+# packages.microsoft.com answered 403 three times, and ffmpeg, which is Ubuntu's, was never
+# asked for again (2026-12-13).
+ffmpeg_scenario 'Linux: a source that fails the update does not stop the install' Linux '' apt-update-fails
+check 'succeeds' test "$status" -eq 0
+check 'says so' contains "$FIX/out" 'apt-get update failed; installing with the lists there are.'
+check 'installed at the first attempt' lacks "$FIX/out" '::warning::'
+
+ffmpeg_scenario 'Linux: an install that fails is tried again with new lists' Linux '' apt-install-fails-once
+check 'succeeds' test "$status" -eq 0
 check 'warned once' test "$(grep -c '::warning::Installing ffmpeg failed' "$FIX/out")" -eq 1
 check 'waited 30 s' contains "$FIX/calls" 'sleep 30'
-check 'then updated again' test "$(grep -c '^apt-get update$' "$FIX/calls")" -eq 1
-check 'installed once' test "$(grep -c '^apt-get install' "$FIX/calls")" -eq 1
+check 'updated the lists both times' test "$(grep -c '^apt-get update$' "$FIX/calls")" -eq 2
+check 'installed at the second attempt' test "$(grep -c '^apt-get install' "$FIX/calls")" -eq 2
 check 'logs the version' contains "$FIX/out" 'ffmpeg version'
 
 ffmpeg_scenario 'Linux, a cache hit: apt installs from the restored packages, nothing saved' Linux true
@@ -285,8 +302,8 @@ check 'saves nothing' test ! -s "$FIX/output"
 
 ffmpeg_scenario 'Linux, a cache hit with its packages: installed from the files, no package lists' Linux true debs apt-update-fails
 check 'succeeds' test "$status" -eq 0
-check 'installs the cached files' contains "$FIX/calls" \
-  "apt-get install -y --no-install-recommends $FIX/home/apt-e2e/ffmpeg_7.0_amd64.deb"
+check 'installs the cached files, and downloads none of them again' contains "$FIX/calls" \
+  "apt-get install -y --no-install-recommends $FIX/home/apt-e2e/ffmpeg_7.0_amd64.deb -o Dir::Cache::Archives=$FIX/home/apt-e2e"
 check '... under a hard limit' contains "$FIX/calls" "sudo timeout -k 10 300 apt-get install -y --no-install-recommends $FIX/home/apt-e2e/"
 check 'reads no package lists' lacks "$FIX/calls" 'apt-get update'
 check 'saves nothing' test ! -s "$FIX/output"
