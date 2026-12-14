@@ -56,7 +56,7 @@
   "devDependencies": {
     "@stylistic/eslint-plugin": "^6.1.0",
     "@types/chrome": "^0.3.10",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "@wdio/cli": "^10.2.0",
     "@wdio/globals": "^10.2.0",
