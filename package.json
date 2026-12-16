@@ -76,16 +76,16 @@
     "globals": "^17.15.0",
     "hls.js": "1.7.5",
     "js-yaml": "^5.6.0",
-    "mediabunny": "1.66.5",
+    "mediabunny": "1.66.7",
     "mp4box": "2.6.0",
     "sortablejs": "1.15.7",
-    "tldts": "7.6.7",
+    "tldts": "7.6.8",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
     "web-ext": "^10.10.0",
     "webdriverio": "^10.2.0"
   },
   "dependencies": {
-    "@mediabunny/ac3": "1.66.5"
+    "@mediabunny/ac3": "1.66.7"
   }
 }
