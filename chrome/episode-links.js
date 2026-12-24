@@ -376,5 +376,42 @@ const EpisodeLinks = (() => {
     };
   }
 
-  return {normalize, phraseScore, neighbourEpisodeUrls, seriesOf, inSeries, seasonEpisode, nextSeason};
+  const SEASON_NUMBER = new RegExp(`(?:^|[^\\p{L}])(?:${SEASON}[-_.]?|s)(\\d{1,3})`, 'iu');
+  const EPISODE_NUMBER = new RegExp(`(?:^|[^\\p{L}])${EPISODE_WORD}[-_.]?(\\d+)`, 'iu');
+  const BOTH_NUMBERS = /(?:^|[^\d])(\d{1,3})x(\d{1,4})(?!\d)/i;
+
+  /**
+   * The season and the episode an address of a series names, wherever they are in it.
+   * @param {string} href
+   * @param {string} series - seriesOf(href).
+   * @return {{season: number, episode: number}} NaN for one it does not name.
+   */
+  function numbersIn(href, series) {
+    const url = new URL(href);
+    const rest = (url.origin + readablePath(url)).slice(series.length);
+    const both = BOTH_NUMBERS.exec(rest);
+    return {
+      season: parseInt((both || SEASON_NUMBER.exec(rest))?.[1] ?? '', 10),
+      episode: parseInt((both ? both[2] : EPISODE_NUMBER.exec(rest)?.[1]) ?? '', 10),
+    };
+  }
+
+  /**
+   * What a page is to the episode at an address, by their series and numbers.
+   * @param {string} from - The episode's address.
+   * @param {string} here - The page's.
+   * @return {'same'|'other'|'unknown'} same: that episode (05 or 5, a hoster in the path); other: another episode, or
+   *   none of that series; unknown: the episode's address names no season or episode.
+   */
+  function pageOfEpisode(from, here) {
+    if (from === here) return 'same';
+    const series = seriesOf(from);
+    if (!series) return 'unknown';
+    if (seriesOf(here) !== series) return 'other';
+    const a = numbersIn(from, series);
+    const b = numbersIn(here, series);
+    return a.episode === b.episode && Object.is(a.season, b.season) ? 'same' : 'other';
+  }
+
+  return {normalize, phraseScore, neighbourEpisodeUrls, seriesOf, inSeries, seasonEpisode, nextSeason, pageOfEpisode};
 })();

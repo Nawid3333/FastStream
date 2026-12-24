@@ -589,6 +589,37 @@ describe('playMpv', () => {
     expect(io.record.started).toEqual([]);
   });
 
+  it('leaves an open window where it is for raise: false, not fullscreen either; a new one is raised', async () => {
+    const io = stand({running: [basePipe]});
+    expect(await playMpv('mpv.exe', play({raise: false, fullscreen: true}), {ipcToken: token}, io))
+        .toStrictEqual({ok: true, window: '', reused: true, focus: 'kept'});
+    expect(io.record.focused).toEqual([]);
+    expect(loadfiles(io.record)).toHaveLength(1);
+    expect(io.record.asks.flatMap((ask) => ask.commands)).not.toContainEqual(['set_property', 'fullscreen', true]);
+
+    const raised = stand({running: [basePipe]});
+    await playMpv('mpv.exe', play({fullscreen: true}), {ipcToken: token}, raised);
+    expect(raised.record.focused).toEqual([4242]);
+    expect(raised.record.asks.flatMap((ask) => ask.commands)).toContainEqual(['set_property', 'fullscreen', true]);
+
+    const fresh = stand();
+    expect(await playMpv('mpv.exe', play({raise: false, fullscreen: true}), {ipcToken: token}, fresh))
+        .toMatchObject({ok: true, focus: 'True'});
+    expect(fresh.record.raised).toEqual([true]);
+    expect(fresh.record.started[0].args).toContain('--fullscreen');
+  });
+
+  it('raises a minimized window for raise: false too', async () => {
+    const io = stand({
+      running: [basePipe],
+      answer: (commands) => (commands[0].command[1] === 'window-minimized' ? {ok: true, replies: [{request_id: 1, data: true}]} : null),
+    });
+    expect(await playMpv('mpv.exe', play({raise: false, fullscreen: true}), {ipcToken: token}, io))
+        .toMatchObject({ok: true, reused: true, focus: 'True'});
+    expect(io.record.focused).toEqual([4242]);
+    expect(io.record.asks.flatMap((ask) => ask.commands)).toContainEqual(['set_property', 'fullscreen', true]);
+  });
+
   it('raises no window off Windows', async () => {
     const reuse = stand({running: [ipcPipeFor({ipcToken: token}, 'linux')]});
     expect(await playMpv('/usr/bin/mpv', play(), {ipcToken: token}, {...reuse, platform: 'linux'}))

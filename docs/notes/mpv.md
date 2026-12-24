@@ -42,6 +42,15 @@ extension changes with it, so such a push releases, Firefox updates the extensio
 the next hand-off on the owner's PC shows the "!" until `update-local.cmd` (or
 `install.ps1`) has run.
 
+**Host 35 (2026-12-24, #1076; RequiredHostVersion 35).** A `play` may carry `raise: false`, which MPV autoplay's next
+episode does: an open window takes the stream where it is, behind the browser, and the answer says `focus: 'kept'`. The
+helper leaves out `fullscreen` then too: the window has what the user gave it since. A new window (none was open on the
+helper's pipe) is raised and fullscreen as ever, and so is a minimized one (`window-minimized`, asked before the load):
+gpu-next can fail to start a file's video while minimized ("Could not initialize video chain", see Host 30), and mpv ends.
+Whether Windows itself brings a window to the front on `loadfile` was not measured. The extension sends it only for the page autoplay
+itself asked for ("The page the stream came from" below); a click, mpv's own next and previous keys and the queue raise as
+before.
+
 **Host 34 (2026-12-12; RequiredHostVersion 34).** Two ways for something else to take mpv's place are closed:
 - **The program is chosen on the PC alone.** The options page's mpv path went out with every `play` and `ping`, and
   the helper started any file named like mpv: an extension taken over could download an `mpv.exe` and have it run.
@@ -965,6 +974,26 @@ when the window went with the tab, nor with MPV mode switched off since. One who
 no stream stays open, as mpv's notice says to look at it. `backgroundMpv.test.mjs` "with the episode's tab closed",
 `contentEpisodeNavigation.test.mjs`.
 
+**The page the stream came from (2026-12-24, #1062, #1065).** The user can take the tab to another page while mpv plays:
+the next episode, one further on, another series. The end (and `n`, `N`) then asked the page shown for its next, which
+skipped an episode or changed the series; only another site was told apart. The watch now keeps the address of the page the
+stream was sent from (`MpvWatch.page`, taken as the hand-off starts; a queued stream keeps its own and its links,
+`noteQueued`), and mpv's episode decides (the owner's choice), whatever the tab shows:
+- `isSamePage` (`EpisodePage.mjs`): host, path and the query parameters that name an episode or a video. On that page all is
+  as it was: a reload, `?t=`, a language or hoster in the query. The page itself is asked and clicks its link.
+- Another page of the site is asked what it is to mpv's episode (`EPISODE_LINKS` with `from`; `EpisodeLinks.pageOfEpisode`):
+  `same` (`05` and `5`, a hoster in the path) goes on as on the page itself. Otherwise the links kept at the hand-off count,
+  and where none was kept, what this page links after mpv's episode (`getNextOrPreviousButton(isNext, from)`: by season and
+  episode number only, never by what says "next" there). An address without numbers (`/watch/48213`) with no link kept
+  tells nothing: the page is asked for its own next, as before.
+- Where it loads (the owner's choice): in the tab when that shows the episode needed already (`playEpisodeShown`: the stream
+  its page brought, else the page loaded again; streams of the page before, which a site that changes pages by script leaves in
+  the tab, do not count: `mpvPageAt`), else in a tab not shown, as for a closed one. MPV switched off in the tab: nothing.
+- **Autoplay's own page** (`isAutoplaysPage`, for `raise: false`): `awaitEpisodeStream` notes the address autoplay asked for,
+  followed through the site's redirects (`noteEpisodeRedirect`). A stream from any other page the tab shows while the episode
+  is waited for is the user's pick, and raises mpv. The next page is not known where the page's own button was clicked: the
+  first page after that click counts. A site that rewrites the episode's address by script raises, as before.
+
 **Debugging.** Add `"debug": true` to
 `%LOCALAPPDATA%\FastStreamMpvHost\config.json` (no reinstall needed, the host
 reads it per message) and it appends JSONL to `faststream-mpv-host.log` next
@@ -1281,7 +1310,7 @@ gone one closed).
   when its turn comes (`wanted`, passed by `openInMpv`) and dropped if its page or MPV went meanwhile. The checks
   before the queue could not see a turn-off during the first send's seconds of starting mpv.
 - MPV autoplay's next episode goes to the window it came from (`tab.mpvEpisodeWindow`, set when the page was
-  asked for it). A window other than `''` whose mpv quit (the relay's `mpv closed` or `no mpv`) ends its
+  asked for it), which stays where it is on the screen (host 35). A window other than `''` whose mpv quit (the relay's `mpv closed` or `no mpv`) ends its
   autoplay: the episode is not sent (no new window, not `''`), a `closed` answer to the play shows no error, and
   the wait ends, so the tab's next video is an ordinary hand-off. A watch that ended otherwise (the helper went, a
   refusal) leaves mpv perhaps playing: the episode still goes to that window, and the helper answers `closed` if it
