@@ -87,11 +87,6 @@ overrides:
   # ^7. 8.x is ESM only; their require() loads it on Node >= 20.19. devDependencies only:
   # addons-linter and webdriverio.
   parse5@7: ^8.1.1
-  # Dependabot #94 (medium, domutils 3.1.0 - 4.0.2: find() and findAll() take quadratic time on
-  # deeply nested documents; fixed in 4.1.0). addons-linter breaks on 4.x, whose isTag is gone;
-  # 3.0.1 is from before the flaw and has every function cheerio, cheerio-select, css-select and
-  # htmlparser2 call. Drop it once cheerio takes 4.1.0. devDependencies only, as parse5.
-  domutils@3: 3.0.1
 allowBuilds:
   geckodriver: true
   esbuild: true
