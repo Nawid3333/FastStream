@@ -2762,6 +2762,11 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   The buttons are 28 px (21 on a small screen; 24 and 18 before) and the numbers 12 px, for reading them from a distance,
   and the CC button is blue in the default, oled and contrast themes; the others keep the color of their palette.
   `menuButtonCount.test.mjs`.
+- **The control bar grows with the player** (2026-12-25, the owner's wish; `--bar-growth` in `fluidplayer.css`): nothing up to
+  1280 px wide, then steadily to 12 px more at 1920 and no further, so a button goes from 28 to 40 px. The numbers, the time, the
+  status line, the autoplay switch and the progress bar take a share of it. Whatever stands on the bar (menus, tools, pop-ups,
+  subtitles at their default place, the fine timeline) adds it to its distance: a new one has to as well. The width alone counts,
+  as in the steps for a small player. The menus' own text keeps its size.
 - **TTML and DFXP subtitles** (`utils/TtmlSubtitles.mjs`, called by `SubtitleTrack.loadText`):
   one reader for both. A document whose root is `tt` (found by content, whatever the file is
   called: any namespace or prefix, so TTML1/2, IMSC text, EBU-TT, the 2006 DFXP namespaces and
