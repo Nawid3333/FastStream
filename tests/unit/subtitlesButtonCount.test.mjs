@@ -98,6 +98,6 @@ describe('the number on the subtitles button', () => {
 
   it('has its place in the page, hidden until a track is listed', () => {
     const html = fs.readFileSync(new URL('../../chrome/player/index.html', import.meta.url), 'utf8');
-    expect(html).toContain('<div class="subtitles_banner" style="display: none;"></div>');
+    expect(html).toContain('<div class="count_banner" style="display: none;"></div>');
   });
 });

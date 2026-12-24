@@ -171,7 +171,10 @@ export class LanguageChanger extends EventEmitter {
     const currentVideoLevelID = client.getLevelManager().getCurrentVideoLevelID();
     const currentAudioLevelID = client.getLevelManager().getCurrentAudioLevelID();
 
+    const showCount = (/** @type {number} */ count) => WebUtils.setCount(DOMElements.languageButton, DOMElements.languageBanner,
+        Localize.getMessage('player_languagemenu_label'), count);
     if (videoLanguageMap.size < 2 && audioLanguageMap.size < 2) {
+      showCount(0);
       DOMElements.languageButton.classList.add('hidden');
       // An open menu stayed with the previous video's languages, as
       // the audio menu once did.
@@ -208,6 +211,7 @@ export class LanguageChanger extends EventEmitter {
     }
 
     languages.sort();
+    showCount(languages.length);
 
     const regionNames = new Intl.DisplayNames([
       navigator.language,

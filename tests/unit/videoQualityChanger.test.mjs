@@ -42,7 +42,7 @@ const {el} = vi.hoisted(() => {
   return {el};
 });
 
-vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({DOMElements: {videoSource: el(), videoSourceList: el()}}));
+vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({DOMElements: {videoSource: el(), videoSourceBanner: el(), videoSourceList: el()}}));
 vi.mock('../../chrome/player/modules/Localize.mjs', () => ({Localize: {getMessage: (key) => key, getLanguageMatchLevel: () => 0}}));
 
 const {VideoQualityChanger} = await import('../../chrome/player/ui/menus/VideoQualityChanger.mjs');

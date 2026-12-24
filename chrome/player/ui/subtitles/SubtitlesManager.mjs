@@ -262,11 +262,9 @@ export class SubtitlesManager extends EventEmitter {
 
   /** Shows how many tracks are listed on the menu's button, none as no number, and in its label. */
   updateButton() {
-    const count = this.tracks.length;
-    DOMElements.subtitlesBanner.textContent = String(count);
-    DOMElements.subtitlesBanner.style.display = count > 0 ? '' : 'none';
     const label = Localize.getMessage(this.isOpen() ? 'player_subtitlesmenu_close_label' : 'player_subtitlesmenu_open_label');
-    WebUtils.setLabels(DOMElements.subtitles, count > 0 ? `${label} (${count})` : label);
+    // From one on: subtitles are off until chosen.
+    WebUtils.setCount(DOMElements.subtitles, DOMElements.subtitlesBanner, label, this.tracks.length, 1);
   }
 
   /**

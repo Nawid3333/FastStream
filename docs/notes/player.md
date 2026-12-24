@@ -2755,6 +2755,13 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   too, and goes with the last one. The button's tooltip and name carry it as well ("Open subtitles menu (2)"), for a
   screen reader. A stream's own subtitle renditions are not read (below), so they are not counted.
   `subtitlesButtonCount.test.mjs`, `subtitle-load.e2e.mjs`.
+- **The quality, sound and language buttons show how many choices their menus list** (2026-12-24, #1061, #1063;
+  `WebUtils.setCount`), in the number, the tooltip and the button's name, from two on: one plays already, so a 1 says
+  nothing (subtitles are off until chosen, so theirs shows from 1). Quality counts resolutions, not the versions of one;
+  sound counts the tracks of the language that plays, with the added sounds Firefox can play; language counts languages.
+  The buttons are 28 px (21 on a small screen; 24 and 18 before) and the numbers 12 px, for reading them from a distance,
+  and the CC button is blue in the default, oled and contrast themes; the others keep the color of their palette.
+  `menuButtonCount.test.mjs`.
 - **TTML and DFXP subtitles** (`utils/TtmlSubtitles.mjs`, called by `SubtitleTrack.loadText`):
   one reader for both. A document whose root is `tt` (found by content, whatever the file is
   called: any namespace or prefix, so TTML1/2, IMSC text, EBU-TT, the 2006 DFXP namespaces and

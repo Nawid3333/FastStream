@@ -12,10 +12,13 @@ const el = () => doc.body.appendChild(doc.createElement('div'));
 const dom = {
   playerContainer: el(),
   languageButton: el(),
+  languageBanner: el(),
   languageMenu: el(),
   audioTracksBtn: el(),
+  audioTracksBanner: el(),
   audioSourceList: el(),
   videoSource: el(),
+  videoSourceBanner: el(),
   videoSourceList: el(),
 };
 globalThis.__sourceChangeMenusDom = dom;
