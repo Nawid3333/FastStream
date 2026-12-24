@@ -125,7 +125,7 @@ const LIBRARIES = {
   // MediaElement.js with mediaelement-plugins' quality feature: a <source> per file, its name in data-quality.
   mediaelement: {
     packages: ['mediaelement', 'mediaelement-plugins'],
-    page: () => doc(`<link rel="stylesheet" href="/npm/mediaelement/build/mediaelementplayer.min.css">
+    page: () => doc(`<link rel="stylesheet" href="/npm/mediaelement/build/mediaelementplayer.css">
       <link rel="stylesheet" href="/npm/mediaelement-plugins/dist/quality/quality.min.css">`,
     `<video ${VIDEO}>${HEIGHTS.map((h) => `<source src="${media(h)}" type="video/mp4" data-quality="${h}p">`).join('')}</video>
       <script src="/npm/mediaelement/build/mediaelement-and-player.min.js"></script>

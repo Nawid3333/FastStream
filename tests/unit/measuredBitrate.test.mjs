@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest';
+import {Fragment} from '../../chrome/player/players/Fragment.mjs';
 import {Utils} from '../../chrome/player/utils/Utils.mjs';
 
 // DownloadScheduler.updateHasDownloadSpace works out from this whether the whole video fits
@@ -20,6 +21,19 @@ describe('Utils.measuredBitrate', () => {
     const fragments = [...Array.from({length: 4}, () => fragment(MB, 1)), fragment(null, 1), undefined];
     expect(Utils.measuredBitrate(fragments)).toBeNull();
     fragments.push(fragment(MB, 1));
+    expect(Utils.measuredBitrate(fragments)).toBe(8 * MB);
+  });
+
+  it('does not count a fragment that was never downloaded', () => {
+    // A Fragment starts without a size (null): a 0 there would count it, and halve the bitrate here.
+    const made = (/** @type {number} */ sn, /** @type {number|undefined} */ dataSize) => {
+      const made = new Fragment('0:0', sn);
+      made.duration = 1;
+      if (dataSize !== undefined) made.dataSize = dataSize;
+      return made;
+    };
+    expect(new Fragment('0:0', 0).dataSize).toBeNull();
+    const fragments = [...Array.from({length: 5}, (_, sn) => made(sn, MB)), ...Array.from({length: 5}, (_, sn) => made(5 + sn))];
     expect(Utils.measuredBitrate(fragments)).toBe(8 * MB);
   });
 

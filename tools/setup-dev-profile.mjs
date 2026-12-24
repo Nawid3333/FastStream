@@ -20,9 +20,9 @@ export const ADDONS = [
   {
     id: 'uBlock0@raymondhill.net',
     name: 'uBlock Origin',
-    version: '1.77.4',
-    url: 'https://addons.mozilla.org/firefox/downloads/file/5316374/ublock_origin-1.77.4.xpi',
-    sha256: '5ffd52b863d5a02a639423e90252f7a7f8866c5599e360970f4d1f69dfc4b74a',
+    version: '1.78.2',
+    url: 'https://addons.mozilla.org/firefox/downloads/file/5456990/ublock_origin-1.78.2.xpi',
+    sha256: '8e2ab7a53250b3543318fe5bf98c5017333296b5d24d6070add67142818d10fe',
   },
 ];
 

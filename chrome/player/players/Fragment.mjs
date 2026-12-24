@@ -20,6 +20,8 @@ export class Fragment {
     // What still needs it (ReferenceTypes): freed when nothing does.
     /** @type {Array<number>} */
     this.references = [];
+    // Bytes of the downloaded data; null until it is downloaded.
+    /** @type {?number} */
     this.dataSize = null;
     /** @type {?string} */
     this.failure = null;

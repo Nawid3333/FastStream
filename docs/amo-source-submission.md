@@ -132,13 +132,15 @@ allows WebAssembly for it (`script-src 'self' 'wasm-unsafe-eval'`); it allows no
 
 | Shipped file | From | SHA-256 |
 |---|---|---|
-| `player/modules/remux/mediabunny-ac3.worker.js` | `@mediabunny/ac3@1.66.5`, `dist/bundles/mediabunny-ac3.worker.js`, byte for byte | `48df474d2ad7486d7a9b35e279d5b05b83f32e74730786be76c4e7c9396bf72f` (the npm file and the shipped one) |
+| `player/modules/remux/mediabunny-ac3.worker.js` | `@mediabunny/ac3` at the version `package.json` pins, `dist/bundles/mediabunny-ac3.worker.js`, byte for byte | `48df474d2ad7486d7a9b35e279d5b05b83f32e74730786be76c4e7c9396bf72f` (the npm file and the shipped one) |
 | `player/modules/remux/mediabunny-ac3.mjs` | the same package, `dist/bundles/mediabunny-ac3.mjs`; its `from "mediabunny"` imports point at `./mediabunny.mjs` (`tools/sync-vendor.mjs`, `toMediabunnyExtension`) | `9c51a33a72fd2259cb046b528fe655775ecf0953011211699efba554d456f9e2` (the npm file) |
 | `player/modules/remux/mediabunny-ac3.ffmpeg-LGPL-2.1.txt` | the same package, `licenses/ffmpeg/COPYING.LGPLv2.1` | - |
 
-- **The package:** `pnpm-lock.yaml` pins it with npm's integrity
-  (`sha512-LeDRDKwcYNlIGatthtITVvThjMnro6Ht4uhXvwowsk2hepwynLwoxGYoxYHXSWKmpyM/N8IqedAEiFh/wCrbAg==`);
-  `pnpm install --frozen-lockfile` fetches exactly that tarball, and `tools/sync-vendor.mjs` copies the files.
+- **The package:** `pnpm-lock.yaml` pins it with npm's integrity (the `resolution` of its
+  `@mediabunny/ac3@<version>` entry); `pnpm install --frozen-lockfile` fetches exactly that tarball, and
+  `tools/sync-vendor.mjs` copies the files. The two SHA-256 above are checked against the installed
+  package by `tests/unit/amoSourceDecoder.test.mjs`: an update that changes either file fails there
+  until this section is checked again.
 - **The WebAssembly inside the worker:** built by the package's author with the commands in the
   package's `README.md` ("Building and development", "Provenance"): FFmpeg commit
   `60a2818f76dcd1fee3155b1791304af104a0fc1b` with the package's `patches/` applied, Emscripten
