@@ -2620,7 +2620,7 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
 }
 
 /* Smaller still, larger buttons would cover the time. */
-@media screen and (max-width: 460px) {
+@media screen and (max-width: 480px) {
     .fluid_button {
         width: 18px;
         height: 18px;
