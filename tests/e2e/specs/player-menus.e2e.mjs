@@ -132,10 +132,10 @@ describe('Player menus', function() {
     await addSource(twoTracksUrl());
     await waitForPicture();
     // the label too: it follows the tracks a tick later
-    const two = await settle(state, (s) => s.tracks === 2 && s.shown && s.label === 'Audio tracks');
+    const two = await settle(state, (s) => s.tracks === 2 && s.shown && s.label === 'Audio tracks (2)');
     console.log('      two tracks:', JSON.stringify(two));
     expect(two.shown).toBe(true);
-    expect(two.label).toBe('Audio tracks');
+    expect(two.label).toBe('Audio tracks (2)');
     expect(two.open).toBe(false);
 
     await browser.execute(() => document.querySelector('.mainplayer .fluid_button_soundwave').click());
