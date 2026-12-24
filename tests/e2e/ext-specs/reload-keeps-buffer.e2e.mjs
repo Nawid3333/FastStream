@@ -396,7 +396,13 @@ describe('A reload of the page', function() {
     await playsLink(second, 'the reloaded page\'s player never played');
     const tookBack = await tookBackAll();
     const again = [...placesFor(second)].filter((place) => buffered.has(place));
-    const nowSessions = await sessions();
+    // The old player's directory goes once the last of its files is moved into the new player's, which can be after
+    // tookBackAll: the part from RAM is enough for that. Nobody else deletes it within 10 s (the prune: 60 s).
+    let nowSessions = [];
+    await browser.waitUntil(async () => {
+      nowSessions = await sessions();
+      return nowSessions.length > 0 && !nowSessions.includes(own);
+    }, {timeout: 10000, interval: 200}).catch(() => {});
     console.log(`      ${onDisk.length} files on the disk; took back ${JSON.stringify(tookBack)}`);
     expect((await playerState()).failed).toBe(false);
     console.log(`      buffered ${buffered.size} (disk sessions ${JSON.stringify(oldSessions)}); asked for again: ${again.length};`,
@@ -404,7 +410,7 @@ describe('A reload of the page', function() {
     expect(oldSessions.length).toBeGreaterThan(0);
     expect(buffered.size).toBeGreaterThan(0);
     expect(again.length).toBeLessThan(fewOf(buffered));
-    // The old player's directory went once its files were moved into the new player's.
+    expect(nowSessions.length).toBeGreaterThan(0);
     expect(nowSessions).not.toContain(own);
   });
 
