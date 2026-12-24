@@ -2625,4 +2625,8 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
         width: 18px;
         height: 18px;
     }
+
+    .fluid_button.fluid_autoplay_switch {
+        width: 36px;
+    }
 }
