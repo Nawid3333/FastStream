@@ -774,8 +774,14 @@
   this workflow's own closes carry `<!-- security-overrides: closed-by-run -->`. pnpm saying no
   version fits (`ERR_PNPM_NO_MATCHING_VERSION`, `ETARGET`) demotes those alerts to issues;
   any other install failure fails the run (the report job opens "Security override route
-  failed"). The fsaunpack lockfile stays on the issue route. `update-prs.yml` reports on the
-  PR as the kind `security`.
+  failed"). `install` checks out before it downloads the plan: `actions/checkout` empties a
+  workspace that holds no repository yet, the plan with it, and the route failed that way at
+  its first real alert (vite, 2026-12-17 to 23). `security-overrides-install.test.sh` replays
+  the job's checkout and download in their order before it runs the step. A floored package
+  whose new release asks for newer dependencies of its own (vite's rolldown) moves more than
+  the floors: `verify` refuses it and the run fails, with no issue for the alert itself: it is
+  fixed by hand, or by a later Dependabot PR. The fsaunpack lockfile stays on the issue route.
+  `update-prs.yml` reports on the PR as the kind `security`.
 - **The Security tab's count also holds CodeQL code scanning** (2026-10-03). GitHub's
   default setup runs it on every push to `main` (Actions shows it as "CodeQL",
   `dynamic/github-code-scanning/codeql`; there is no workflow file), JavaScript and

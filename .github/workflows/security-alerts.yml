@@ -390,15 +390,16 @@ jobs:
     outputs:
       failure_class: ${{ steps.try.outputs.failure_class }}
     steps:
+      # The run's own commit, as check's: the plan was computed on it, and no ref is taken from
+      # the artifact (data from another job is not trusted with a checkout). Before the plan
+      # comes in: checkout empties a workspace that holds no repository yet.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: plan
           path: plan
-      # The run's own commit, as check's: the plan was computed on it, and no ref is taken from
-      # the artifact (data from another job is not trusted with a checkout).
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
 
       # The pnpm package.json pins (packageManager): another would rewrite the whole lockfile.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -449,7 +450,7 @@ jobs:
             jq -c '.floors[]' result/plan.json > "$T/attributed.jsonl"
             jq -n --arg class "$class" --slurpfile f "$T/attributed.jsonl" '
               {failure_class: $class,
-               failed: [$f[0][] | {package: .name, selector: .selector, floor: .floor, alerts: .alerts,
+               failed: [$f[] | {package: .name, selector: .selector, floor: .floor, alerts: .alerts,
                         reason: ("pnpm cannot resolve the floor for `" + .name + "` (" + .selector + "): nothing published satisfies it. Fix the package by hand, or wait for a release that fits the floor.")}]}' \
               > result/report.json
             echo "failure_class=$class" >> "$GITHUB_OUTPUT"
