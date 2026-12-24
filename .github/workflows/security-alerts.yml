@@ -445,9 +445,13 @@ jobs:
               class=transient
             fi
             echo "pnpm install failed ($class); see result/install.log."
-            # Every floor goes back: no lockfile came out, so none of this run's floors can be
-            # published today, and an alert left out here would get neither a PR nor an issue.
-            jq -c '.floors[]' result/plan.json > "$T/attributed.jsonl"
+            # An alert that goes back is the owner's for good. pnpm names the package it found no
+            # version for: only its floor goes back, and the next run plans the others without it.
+            # A name that is no floor's (a dependency of one) leaves open whose fault it was: all go.
+            sed -nE 's/.*No matching version found for (@?[^@[:space:]]+)@.*/\1/p' result/install.log | jq -Rn '[inputs]' > "$T/refused.json"
+            jq -c --slurpfile r "$T/refused.json" '
+              ([.floors[] | select(.name as $n | any($r[0][]; . == $n))]) as $named
+              | (if ($named | length) > 0 then $named else .floors end)[]' result/plan.json > "$T/attributed.jsonl"
             jq -n --arg class "$class" --slurpfile f "$T/attributed.jsonl" '
               {failure_class: $class,
                failed: [$f[] | {package: .name, selector: .selector, floor: .floor, alerts: .alerts,
@@ -667,10 +671,11 @@ jobs:
           runs=$(HEAD_SHA="$head_sha" gh run list --workflow ci.yml --branch "$BRANCH" --limit 20 --json headSha,conclusion \
                    --jq '[.[] | select(.headSha == env.HEAD_SHA and .conclusion != "action_required" and .conclusion != "skipped")] | length') || runs=0
           if [ "$runs" -eq 0 ]; then
-            gh workflow run ci.yml --ref "$BRANCH"
             # What the lockfile brings in, before the merge: the same review a pull_request run gets.
+            # Before ci.yml, whose run is what keeps the next publish from starting the two again.
             gh workflow run dependency-review.yml --ref "$BRANCH"
-            echo "Dispatched ci.yml and dependency-review.yml on $BRANCH (head ${head_sha:0:8})."
+            gh workflow run ci.yml --ref "$BRANCH"
+            echo "Dispatched dependency-review.yml and ci.yml on $BRANCH (head ${head_sha:0:8})."
           else
             echo "ci.yml covers head ${head_sha:0:8} already; not dispatching."
           fi
@@ -713,27 +718,24 @@ jobs:
               printf 'To fix it by hand, on a branch: `pnpm update %s` for `pnpm-lock.yaml`, then check that `git diff` changes nothing but that package, and open a pull request. `docs/maintenance.md` has the details.\n\n' "$package"
               printf '<!-- alerts: %s -->\n' "$list"
             } > "$T/body.md"
-            number=$(PACKAGE="$package" gh issue list --state open --limit 200 --json number,title \
-              --jq '[.[] | select(.title == (env.PREFIX + env.PACKAGE))][0].number // empty')
+            number=$(PACKAGE="$package" gh issue list --state open --limit 200 --json number,title,author \
+              --jq '[.[] | select(.title == (env.PREFIX + env.PACKAGE) and .author.login == "app/github-actions")][0].number // empty')
             if [ -n "$number" ]; then
               # The same bookkeeping the daily loop does for a new alert on an open issue:
               # merge the numbers into the marker, sorted, then a short comment. A body
               # without a marker is repaired here rather than trusted: a ledger entry that
-              # lists nothing is the corruption nobody can see.
+              # lists nothing is the corruption nobody can see. The alerts' table and the reason
+              # go in with the marker, in one edit: a listed alert is never announced again.
               old=$(gh issue view "$number" --json body --jq .body | sed -n 's/.*<!-- alerts: \([0-9 ]\{1,\}\) -->.*/\1/p' | head -1)
               merged=$(jq -rn --arg old "$old" --arg new "$list" '
                 (($old | split(" ") | map(select(. != "") | tonumber))
                  + ($new | split(" ") | map(tonumber)))
                 | unique | map(tostring) | join(" ")')
-              gh issue view "$number" --json body --jq .body > "$T/issue-body.md"
-              if [ -n "$old" ]; then
-                sed -i "s/<!-- alerts: $old -->/<!-- alerts: $merged -->/" "$T/issue-body.md"
-              else
-                printf '\n<!-- alerts: %s -->\n' "$merged" >> "$T/issue-body.md"
-              fi
+              gh issue view "$number" --json body --jq .body | sed 's/<!-- alerts: [0-9 ]* -->//' > "$T/issue-body.md"
+              { echo; sed "s/^<!-- alerts: $list -->\$/<!-- alerts: $merged -->/" "$T/body.md"; } >> "$T/issue-body.md"
               gh issue edit "$number" --body-file "$T/issue-body.md" > /dev/null
               links=$(for n in $list; do printf '[alert %s](%s/%s) ' "$n" "$ALERTS_URL" "$n"; done)
-              gh issue comment "$number" --body "${links% }could not be installed automatically: $reason. The list above now includes them."
+              gh issue comment "$number" --body "${links% }could not be installed automatically: $reason. The text above now lists them."
               echo "Demoted alerts $list onto #$number ($package)"
             else
               url=$(gh issue create --title "$PREFIX$package" --body-file "$T/body.md")
@@ -754,7 +756,7 @@ jobs:
                 printf '\n<!-- security-overrides: closed-by-run -->\n' >> "$T/pr-body.md"
                 gh pr edit "$num" --body-file "$T/pr-body.md" > /dev/null
               fi
-              gh pr close "$num" --comment 'The floors for these alerts could not be installed; they are raised as "Security alert: <package>" issues instead. Closing this from the run is bookkeeping, not a decline.'
+              gh pr close "$num" --comment 'pnpm could not install these floors together. The alerts of a package it found no version for are raised as "Security alert: <package>" issues; the next run plans the others again. Closing this from the run is bookkeeping, not a decline.'
               echo "Closed PR #$num (run-closed)."
             else
               echo "PR #$num is $lstate already; nothing to close."
@@ -837,7 +839,7 @@ jobs:
           fi
           {
             printf 'The override route failed (job(s):%s): %s\n\n' "$failed" "$RUN_URL"
-            printf '%s\n' "The run log names the failed command. This failure takes no action on any alert by design: the alerts the failed run's plan had claimed are recorded nowhere, so the next run offers them again from scratch - a transient registry failure must not demote an alert for good. Until it is fixed, no override pull request can move, and the alerts it would have taken raise nothing that day. Close this issue once it is fixed; a later failure opens a new one."
+            printf '%s\n' "The run log names the failed command. A failed install takes no action on any alert by design: the next run offers them again from scratch - a transient registry failure must not demote an alert for good. A failed publish may have raised some of them as \"Security alert: <package>\" issues already, and left the override pull request open; the next run goes on with the rest. Until it is fixed, no override pull request can move, and the other alerts it would have taken raise nothing that day. Close this issue once it is fixed; a later failure opens a new one."
           } > "$RUNNER_TEMP/body.md"
           gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
 

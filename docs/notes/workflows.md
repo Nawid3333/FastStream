@@ -772,7 +772,8 @@
   a run that ran covers its head: a `pull_request` run of a PR this token opened waits for an
   approval, `action_required`). A PR closed unmerged by hand declines its alerts (issues);
   this workflow's own closes carry `<!-- security-overrides: closed-by-run -->`. pnpm saying no
-  version fits (`ERR_PNPM_NO_MATCHING_VERSION`, `ETARGET`) demotes those alerts to issues;
+  version fits (`ERR_PNPM_NO_MATCHING_VERSION`, `ETARGET`) demotes the alerts of the package it names
+  to issues, for good (all of the run's where it names no floor), and the next run plans the rest;
   any other install failure fails the run (the report job opens "Security override route
   failed"). `install` checks out before it downloads the plan: `actions/checkout` empties a
   workspace that holds no repository yet, the plan with it, and the route failed that way at
