@@ -133,7 +133,7 @@ const PLAYERS = {
   },
   mediaelement: {
     formats: ['hls', 'mp4'],
-    page: (src, type) => doc('<link rel="stylesheet" href="/npm/mediaelement/build/mediaelementplayer.min.css">',
+    page: (src, type) => doc('<link rel="stylesheet" href="/npm/mediaelement/build/mediaelementplayer.css">',
         `<video ${VIDEO}><source src="${src}" type="${MIME[type]}"></video>
         <script src="/lib/hls.js"></script>
         <script src="/npm/mediaelement/build/mediaelement-and-player.min.js"></script>
