@@ -9,6 +9,7 @@ const MaxEvents = 80;
 const MaxLine = 200;
 // GitHub refuses an address past about 8 kB: the oldest lines go first.
 const MaxAddress = 7500;
+const MaxPlace = 300;
 const NewIssue = 'https://github.com/Nawid3333/FastStream/issues/new?';
 
 // What decides how a video is loaded and played.
@@ -43,7 +44,7 @@ export function hostOnly(url) {
 function pagePlace(url) {
   try {
     const {protocol, host, pathname} = new URL(String(url));
-    return /^https?:$/.test(protocol) ? host + pathname : '';
+    return /^https?:$/.test(protocol) ? (host + pathname).slice(0, MaxPlace) : '';
   } catch (e) {
     return '';
   }

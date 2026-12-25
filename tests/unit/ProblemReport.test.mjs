@@ -91,6 +91,12 @@ describe('a problem report', () => {
     expect(body).toContain('changed settings: none');
   });
 
+  it('stays short enough with a long page address and message, and nothing in the log', () => {
+    const address = problemReportURL(client(), '視'.repeat(400), `https://site.example/${'фильм/'.repeat(500)}`);
+    expect(address.length).toBeLessThanOrEqual(7500);
+    expect(bodyOf(address)).toContain('**Page:** site.example/%D1%84');
+  });
+
   it('stays short enough for GitHub: the oldest lines go, the newest stay', () => {
     const c = client();
     for (let i = 0; i < 80; i++) c.problemLog.note(`event ${i} ${'ü'.repeat(60)}`);
