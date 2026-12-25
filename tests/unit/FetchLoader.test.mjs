@@ -1421,6 +1421,22 @@ describe('FetchLoader and Retry-After', () => {
     for (const value of [null, '', 'soon', 'later today']) expect(retryAfterMs(value, now), value).toBe(null);
   });
 
+  it('holds the waits after a Retry-After whole, also when no answer comes any more', async () => {
+    const times = [];
+    vi.stubGlobal('fetch', vi.fn(() => {
+      times.push(Date.now());
+      return times.length === 1 ? Promise.resolve(new Response(new ArrayBuffer(0), {status: 503, headers: {'Retry-After': '10'}})) :
+        Promise.reject(new TypeError('NetworkError'));
+    }));
+    const loader = new FetchLoader();
+    loader.addCallbacks(makeCallbackRecorder());
+    const start = Date.now();
+    loader.load(makeRequest(), makeConfig({maxRetry: 3, retryDelay: 1000, maxRetryDelay: 64000}));
+    await vi.runAllTimersAsync();
+    // 10 s as it asked, then twice as long each time: no tries between them.
+    expect(times.map((time) => Math.round((time - start) / 1000))).toEqual([0, 10, 30, 70]);
+  });
+
   it('retries a 503 no sooner than its Retry-After', async () => {
     const fetchMock = failing(503, 'Unavailable', '3');
     vi.stubGlobal('fetch', fetchMock);

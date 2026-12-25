@@ -267,6 +267,8 @@ export class FetchLoader {
     this.retryDelay = 0;
     // When the wait before the next counted retry is over (performance.now).
     this.waitEnds = 0;
+    // A server said how long to wait: every wait after that is held whole.
+    this.paced = false;
     // What the armed timeout waits, for its error.
     /** @type {number|undefined} */
     this.armedMs = undefined;
@@ -818,7 +820,7 @@ export class FetchLoader {
     }
     if (!this.tellRefused(status)) return;
     // The last try, or a 4xx other than 429, is final.
-    const noAnswer = status === 0;
+    const noAnswer = status === 0 && !this.paced;
     if (
       (stats.retry >= config.maxRetry && !(noAnswer && this.waits())) ||
             ((status >= 400 && status < 500) && status !== 429)
@@ -839,11 +841,12 @@ export class FetchLoader {
     } else {
       if (retryAfter !== null) {
         this.retryDelay = Math.max(this.retryDelay, Math.min(retryAfter, config.maxRetryDelay));
+        this.paced = true;
       }
       const wait = this.retry(noAnswer);
       console.warn(`${status} while loading ${request.url}, retrying in ${wait}...`);
       // No answer at all: retryNow may send it early. A server's answer is waited out.
-      this.retryOnNetwork = noAnswer;
+      this.retryOnNetwork = status === 0;
     }
   }
 
