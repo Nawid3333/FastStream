@@ -511,10 +511,7 @@ export class FetchLoader {
         // Tried again later: FastStream's own request is always refused there. A link that ran out can look the same
         // (a page sees a refusal without CORS as no answer), so the link is asked for anew meanwhile.
         response.body?.cancel().catch(() => {});
-        if (!this.refusalTold) {
-          this.refusalTold = true;
-          if (!this.tellRefused(response.status)) return;
-        }
+        if (!this.tellRefused(response.status)) return;
         this.pageFailure = null;
         this.viaPage = true;
         this.handleLoadFailure(passing.status, passing.text, passing.retryAfter);
@@ -828,15 +825,18 @@ export class FetchLoader {
   }
 
   /**
-   * 401, 403 and 410 refuse the link itself: the player may get it anew (FreshLink).
+   * 401, 403 and 410 refuse the link itself: the player may get it anew (FreshLink). Told once a load.
    * @param {number} status
    * @return {boolean} Whether this load goes on.
    */
   tellRefused(status) {
     if (status === 401 || status === 403 || status === 410) {
-      this.callbacks?.forEach((callbacks) => {
-        callbacks?.onRefused?.(status, this.request.url);
-      });
+      if (!this.refusalTold) {
+        this.refusalTold = true;
+        this.callbacks?.forEach((callbacks) => {
+          callbacks?.onRefused?.(status, this.request.url);
+        });
+      }
       if (!this.callbacks) return false;
     }
     return true;

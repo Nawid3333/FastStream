@@ -124,7 +124,8 @@ export function problemReport(client, message) {
   ].filter(Boolean).join('\n');
   const about = [
     navigator.userAgent,
-    `changed settings: ${settings.join(', ') || 'none'}`,
+    // An imported setting can hold any text.
+    `changed settings: ${clean(settings.join(', ')) || 'none'}`,
     `buffered: ${buffered.slice(0, MaxLine) || 'nothing'}`,
     `connections: ${downloads.downloaders?.length || 0} (${(downloads.getSpeed() * 8 / 1e6).toFixed(1)} Mbit/s)`,
   ];

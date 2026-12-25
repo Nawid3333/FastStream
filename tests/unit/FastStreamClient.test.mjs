@@ -1038,6 +1038,22 @@ describe('FastStreamClient, the page\'s own media', () => {
     expect(said()).toEqual([expect.stringMatching(/^video: \S+ from cdn\.example$/)]);
   });
 
+  it('notes two files of the same name apart, and one built again on', async () => {
+    const client = makeClient();
+    const said = () => client.problemLog.events.map(({text}) => text);
+    const file = (url) => {
+      const source = makeSource(url);
+      source.identifier = 'film.mp4';
+      return source;
+    };
+    await setSource(client, file('blob:moz-extension://faststream/1'));
+    client.problemLog.note('stalled');
+    await setSource(client, file('blob:moz-extension://faststream/1'));
+    expect(said()).toContain('stalled');
+    await setSource(client, file('blob:moz-extension://faststream/2'));
+    expect(said()).not.toContain('stalled');
+  });
+
   it('starts a video\'s notes once the last one\'s player is gone, and goes on with them for the next stream tried', async () => {
     const client = makeClient();
     const said = () => client.problemLog.events.map(({text}) => text);

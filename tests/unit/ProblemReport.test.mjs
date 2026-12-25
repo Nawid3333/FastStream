@@ -104,6 +104,15 @@ describe('a problem report', () => {
     expect(bodyOf(address)).toContain('**Page:** site.example/%D1%84');
   });
 
+  it('opens with whatever an imported setting holds', () => {
+    for (const defaultQuality of ['x'.repeat(8000), '\ud800', 'https://cdn.example/v?token=1']) {
+      const address = problemReport(client({options: {...DefaultOptions, defaultQuality}}), 'It broke')('https://site.example/');
+      expect(address.length).toBeLessThanOrEqual(7500);
+      expect(bodyOf(address)).toContain('changed settings: defaultQuality ');
+      expect(address).not.toContain('token');
+    }
+  });
+
   it('stays short enough for GitHub: the oldest lines go, the newest stay', () => {
     const c = client();
     for (let i = 0; i < 80; i++) c.problemLog.note(`event ${i} ${'ü'.repeat(60)}`);

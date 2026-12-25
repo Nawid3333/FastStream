@@ -2,6 +2,7 @@
 import {DefaultPlayerEvents} from '../../enums/DefaultPlayerEvents.mjs';
 import {PLAYBACK_PRIORITY} from '../../network/StandardDownloader.mjs';
 import {isLocalDetour} from '../../utils/LocalAddress.mjs';
+import {hostOnly} from '../../utils/ProblemReport.mjs';
 import {StringUtils} from '../../utils/StringUtils.mjs';
 import {sourceHeadersFor} from '../../VideoSource.mjs';
 import {DashTrackUtils} from './DashTrackUtils.mjs';
@@ -286,7 +287,7 @@ export function DASHLoaderFactory(player) {
             end.abort();
           } else {
             end.fail();
-            player.emit(DefaultPlayerEvents.ERROR, 'Segment ' + context.url + ' failed to load');
+            player.emit(DefaultPlayerEvents.ERROR, 'Segment from ' + hostOnly(context.url) + ' failed to load');
           }
         },
         /** @param {DownloadEntry} entry */

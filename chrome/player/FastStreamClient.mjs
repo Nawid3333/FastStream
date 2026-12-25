@@ -986,7 +986,10 @@ export class FastStreamClient extends EventEmitter {
     let built = null;
     try {
       // The same video, or the next stream tried for it: what failed before belongs to its report.
-      const goesOn = source.identifier === this.source?.identifier || source === this.fallbacks.next;
+      // Files go by their name there: another one can have the same.
+      const same = source.identifier === this.source?.identifier &&
+        (source.url === this.source.url || source.url.startsWith('http'));
+      const goesOn = same || source === this.fallbacks.next;
       source = source.copy();
 
       /** @type {string|number|null} */

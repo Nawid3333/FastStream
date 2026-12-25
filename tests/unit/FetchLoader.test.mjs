@@ -1532,11 +1532,12 @@ describe('FetchLoader through the page', () => {
     expect(refused.calls[0].args[0].error.page).toBeUndefined();
   });
 
+  const LOST = ['error', 'NetworkError when attempting to fetch resource.'];
+
   it('waits out a failure of the page\'s where the page has loaded this host\'s media, whatever the host says directly', async () => {
     // It took the host's 403, which FastStream's own request always gets there, for final: a worker's server away for 4 s failed
     // every part on its way for good, and took a connection away for each.
-    const lost = ['error', 'NetworkError when attempting to fetch resource.'];
-    const page = pageAnswering([[206, {'content-type': 'video/mp4'}, [1]], lost, lost, [502, {}, []], [429, {'retry-after': '1'}, []], [206, {'content-type': 'video/mp4'}, [7]]]);
+    const page = pageAnswering([[206, {'content-type': 'video/mp4'}, [1]], LOST, LOST, [502, {}, []], [429, {'retry-after': '1'}, []], [206, {'content-type': 'video/mp4'}, [7]]]);
     PageFetch.configure({tabId: 1, frameId: 0}, page.connect);
     const direct = vi.fn(async () => new Response('Forbidden', {status: 403}));
     vi.stubGlobal('fetch', direct);
@@ -1552,6 +1553,26 @@ describe('FetchLoader through the page', () => {
     expect(page.seen).toHaveLength(6);
     // Asked for the link anew all the same, once: one that ran out can look like this to a page.
     expect(recorder.onRefused).toHaveBeenCalledExactlyOnceWith(403, 'https://example.com/fragment.ts');
+  });
+
+  it.each([
+    ['after a try that refused nothing', [404, 403], LOST],
+    ['when the refusal is the last word too', [403, 403], [404, {}, []]],
+  ])('tells of a refused link once, %s', async (name, direct, last) => {
+    // The first try asks the page alone, the next two the host and then the page.
+    const page = pageAnswering([[206, {'content-type': 'video/mp4'}, [1]], LOST, LOST, last]);
+    PageFetch.configure({tabId: 1, frameId: 0}, page.connect);
+    const answers = [403, ...direct];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', {status: answers.shift() ?? 403})));
+    await load();
+    const recorder = makeCallbackRecorder();
+    recorder.onRefused = vi.fn();
+    const loader = new FetchLoader();
+    loader.addCallbacks(recorder);
+    loader.load(makeRequest(), makeConfig({maxRetry: 2}));
+    await vi.runAllTimersAsync();
+    expect(recorder.onRefused).toHaveBeenCalledExactlyOnceWith(403, 'https://example.com/fragment.ts');
+    expect(recorder.calls.map((c) => c.type)).toEqual(['onError']);
   });
 
   it('stops waiting for the page once the link came anew', async () => {
