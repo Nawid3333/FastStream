@@ -2639,6 +2639,55 @@ describe('MPV autoplay: an episode\'s end, or mpv\'s key, goes on to the next on
         expect(notices(port)).toHaveLength(2);
       });
 
+      it('closes the new tab again when MPV mode is switched off while it is made', async () => {
+        const port = await movedTo(SERIES_B);
+        let made;
+        bg.chrome.tabs.create = (props) => new Promise((resolve) => {
+          made = () => resolve({id: 1500, ...props});
+        });
+        port.emit({type: 'ended', path: S1});
+        await bg.wait(100);
+        bg.options = {...bg.options, mpvMode: false};
+        await bg.message({type: 'LOAD_OPTIONS'});
+        await bg.wait(100);
+        made();
+        await bg.wait(100);
+        expect(bg.removedTabs).toEqual([1500]);
+      });
+
+      it('waits on for the tab opened for the next episode when the site sends it on to another address', async () => {
+        const port = await movedTo(SERIES_B);
+        port.emit({type: 'request', action: 'next'});
+        await bg.wait(100);
+        expect(bg.createdTabs.map((t) => t.url)).toEqual([EP2]);
+        const two = 'https://site.test/show/two';
+        bg.redirected({tabId: 1000, frameId: 0, parentFrameId: -1, requestId: 'r1', type: 'main_frame', url: EP2, timeStamp: Date.now()}, two);
+        await bg.navigated(1000, two);
+        await bg.frameAdded(1000, 0, two, 'two');
+        port.emit({type: 'request', action: 'next'});
+        await bg.wait(200);
+        expect(bg.createdTabs).toHaveLength(1);
+        expect(bg.removedTabs).toEqual([]);
+        expect(notices(port)).toEqual(['loading in mpv', 'loading in mpv']);
+      });
+
+      it('loads the episode shown again where the site keeps its pages in the hash, and sends no stream of the last', async () => {
+        const R1 = 'https://site.test/#/show/episode-1';
+        const R2 = 'https://site.test/#/show/episode-2';
+        const links = {1: linksTo(EP2, EP0)};
+        const port = await onEpisode1({}, 'clicked', {next: true}, links);
+        links[1] = linksTo(R2);
+        await bg.navigated(1, R1);
+        await bg.request({tabId: 1, url: S2, frameId: 0});
+        await bg.wait(1000);
+        expect(bg.toMpv()).toEqual([S1, S2]);
+        await bg.navigated(1, R2);
+        port.emit({type: 'ended', path: S2});
+        await bg.wait(1000);
+        expect(bg.reloaded).toEqual([1]);
+        expect(bg.toMpv()).toEqual([S1, S2]);
+      });
+
       it('goes by the page the tab shows once its links are read, not by the one it left meanwhile', async () => {
         const port = await movedTo(SERIES_B);
         const go = holdLookups(0);

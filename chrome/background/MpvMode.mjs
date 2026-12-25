@@ -686,7 +686,7 @@ function followPage(state, tab, from) {
   state.opened = null;
   // Nobody takes a tab opened for the episode elsewhere: what its address became is still the episode's page.
   state.page = tab.mpvReopened && tab.url ? tab.url : from.page;
-  if (onWatchedPage(state, tab)) rememberEpisodeLinks(state, tab);
+  rememberEpisodeLinks(state, tab);
 }
 
 /**
@@ -724,10 +724,11 @@ export function noteQueued(window, tab, url, qualities, local, page = tab?.url |
   const queued = {tabId, url, qualities, local, page, links: null};
   state.queued = [...state.queued.filter((item) => item.url !== url), queued].slice(-MaxQueuedStreams);
   // Read now: the tab can be on another page once mpv gets to it.
-  if (tab && isTabOpen(tab) && isSamePage(page, tab.url)) {
+  if (tab && isTabOpen(tab)) {
     const shown = tab.mpvPage;
-    readEpisodeLinks(tab).then((links) => {
-      if (tab.mpvPage === shown) queued.links = links;
+    const from = isSamePage(page, tab.url) ? undefined : page;
+    readEpisodeLinks(tab, from).then((links) => {
+      if (tab.mpvPage === shown && (!from || links.page === 'same')) queued.links = links;
     }).catch((e) => console.error('Reading a queued episode\'s page failed', e));
   }
 }
@@ -801,7 +802,8 @@ function letGoOfTab(state) {
 export const EpisodeLinksAgainMs = 10000;
 
 /**
- * A page that lists its episodes only a while after its stream is read once more.
+ * A page that lists its episodes only a while after its stream is read once more. Of a page at another address than
+ * mpv's episode, only where it says that it shows that one (a hoster in the path): its links are the episode's then.
  * @param {MpvWatch} state
  * @param {TabHolder} tab
  * @return {Promise<void>}
@@ -810,14 +812,15 @@ export async function rememberEpisodeLinks(state, tab) {
   const page = tab.mpvPage;
   const stillThePage = () => state.alive && mpvWindows.has(state) && state.tabId === tab.tabId && isTabOpen(tab) &&
     tab.mpvPage === page;
-  let links = await readEpisodeLinks(tab);
-  if (!stillThePage()) return;
+  const from = onWatchedPage(state, tab) ? undefined : state.page;
+  let links = await readEpisodeLinks(tab, from);
+  if (!stillThePage() || (from && links.page !== 'same')) return;
   state.links = links;
   if (!links.next && !links.seriesEnd) {
     await new Promise((resolve) => setTimeout(resolve, EpisodeLinksAgainMs));
     if (!stillThePage()) return;
-    links = await readEpisodeLinks(tab);
-    if (!stillThePage()) return;
+    links = await readEpisodeLinks(tab, from);
+    if (!stillThePage() || (from && links.page !== 'same')) return;
     state.links = links;
   }
   if (tab.mpvReopened) {
@@ -1196,7 +1199,7 @@ export async function goToEpisodeInNewTab(state, direction, title, autoplay, lef
     chrome.tabs.remove(created.id).catch(() => {});
     return;
   }
-  if (left && turnedOffHere(state, left)) {
+  if (!Options.mpvMode || (left && turnedOffHere(state, left))) {
     chrome.tabs.remove(created.id).catch(() => {});
     notifyEpisodeUnavailable(state, title);
     return;
@@ -1412,14 +1415,16 @@ function isAutoplaysPage(tab) {
 }
 
 /**
- * The site sent the page autoplay asked for on to another address.
+ * The site sent the page autoplay asked for, or the one in a tab opened for an episode, on to another address.
  * @param {TabHolder} tab
  * @param {{type?: string, url: string, redirectUrl?: string}} details - webRequest.onBeforeRedirect's.
  */
 export function noteEpisodeRedirect(tab, details) {
-  const asked = tab.mpvEpisodeAsked;
-  if (details.type !== 'main_frame' || !asked?.url || !details.redirectUrl || !isSamePage(asked.url, details.url)) return;
-  asked.url = details.redirectUrl;
+  if (details.type !== 'main_frame' || !details.redirectUrl) return;
+  const opened = mpvWindows.all().map((state) => state.opened).filter((episode) => episode?.tabId === tab.tabId);
+  for (const episode of [tab.mpvEpisodeAsked, ...opened]) {
+    if (episode?.url && isSamePage(episode.url, details.url)) episode.url = details.redirectUrl;
+  }
 }
 
 /**

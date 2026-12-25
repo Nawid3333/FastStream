@@ -2760,9 +2760,13 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   nothing (subtitles are off until chosen, so theirs shows from 1). Quality counts the menu's groups, one for each resolution and page's
   name for it, not the versions in one;
   sound counts the tracks of the language that plays, with the added sounds Firefox can play; language counts languages.
-  The buttons are 28 px (21 up to 700 px wide; 24 and 18 before; still 18 up to 480, or they cover the time) and the numbers 12 px (10 up to 700), for reading them from a distance,
+  The buttons are 28 px (21 up to 700 px wide; 24 and 18 before) and the numbers 12 px (10 up to 700), for reading them from a distance,
   and the CC button is blue in the default, oled and contrast themes; the others keep the color of their palette.
   `menuButtonCount.test.mjs`.
+- **A narrow player gets smaller buttons** (`--bar-button` in `fluidplayer.css`): the bar's two groups do not shrink, and with
+  every button there the full size pushed the time of a film of over an hour into the next button, up to 750 px and below 577.
+  From 701 px on they grow from 24 to 28 px at 765, from 540 on from 18 to 21 at 588: 16 buttons, so a sixteenth of what the
+  width gains, and the time keeps its room. The open volume control is shorter there too. `control-bar-width.e2e.mjs`.
 - **The control bar grows with the player** (2026-12-25, the owner's wish; `--bar-growth` in `fluidplayer.css`): nothing up to
   1280 px wide, then steadily to 12 px more at 1920 and no further, so a button goes from 28 to 40 px. The numbers, the time, the
   status line, the autoplay switch and the progress bar take a share of it. Whatever stands on the bar (menus, tools, pop-ups,

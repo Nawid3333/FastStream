@@ -8,7 +8,7 @@ these alone and the **Patched libraries** workflow watches them instead, once a 
 `cheerio-select` and `css-select` have a patch too, but nothing of them ships: they belong to the linter's cheerio, and
 `package.json` does not name them, so the workflow leaves them out (`watchedLibraries`). Why: the `domutils@3` override in
 `pnpm-workspace.yaml`. When an update of addons-linter brings another cheerio, `pnpm install` stops at the unused patch: take
-out both patches and that override.
+out both patches and that override, and their two names in `checkPatchedUpdates.test.mjs` (it lists the patches left out).
 
 ## When a new version comes out
 

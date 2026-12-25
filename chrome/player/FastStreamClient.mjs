@@ -2479,12 +2479,13 @@ export class FastStreamClient extends EventEmitter {
 
   /**
    * The page's qualities (VideoSource.qualities) as quality menu levels, when the player has no choice of its own.
+   * None without a player: one that failed to be set up plays no other either (setCurrentVideoLevelID).
    * The player's own levels stay: analyzers, downloads and the embed API go by them.
    * @return {?Map<string, VideoLevel>}
    */
   getPageQualityLevels() {
     const qualities = this.source?.qualities;
-    if (!qualities || qualities.length < 2 || this.getVideoLevels().size > 1) return null;
+    if (!this.player || !qualities || qualities.length < 2 || this.getVideoLevels().size > 1) return null;
     const index = this.playingPageQuality();
     if (index < 0) return null;
     // A label names a size class, not the height (a film's "1080p" is 1920x816): only the file playing shows its size.

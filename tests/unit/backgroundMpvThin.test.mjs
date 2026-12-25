@@ -1127,6 +1127,41 @@ describe('several mpv windows', () => {
         expect(bg.createdTabs.map((tab) => tab.url)).toEqual([EP2]);
       });
 
+      it('keeps the links of a page whose site put a hoster into its address while mpv was starting', async () => {
+        episodeLinks = {1: {page: 'same', hasNext: true, next: EP2, previous: null, seriesEnd: false}};
+        await load([], false);
+        onPlay = () => new Promise((resolve) => setTimeout(() => resolve({ok: true, ...Helper, window: ''}), 3000));
+        await pageLoads(1, EP1, S1);
+        await bg.wait(1000);
+        await bg.navigated(1, EP1 + '/hoster-2');
+        await bg.wait(3000);
+        await bg.closed(1);
+        const port = bg.ports[0];
+        ends(port, playOf(S1).target);
+        await bg.wait(6500);
+        expect(bg.createdTabs.map((tab) => tab.url)).toEqual([EP2]);
+      });
+
+      it('keeps them for a queued stream too', async () => {
+        episodeLinks = {2: {page: 'same', hasNext: true, next: OTHER2, previous: null, seriesEnd: false}};
+        const port = await secondStream({[QueueCount]: 0});
+        await bg.navigated(2, OTHER1 + '/hoster-2');
+        choose(port, 'queue');
+        await bg.wait(100);
+        queued(port, 1);
+        episodeLinks = {};
+        await bg.navigated(2, ELSEWHERE);
+        await bg.frameAdded(2, 0, ELSEWHERE, 'elsewhere');
+        port.mpv = {[QueueCount]: 0, 'path': playOf(SX1).target, 'eof-reached': false};
+        queued(port, 0);
+        playing(port, playOf(SX1).target);
+        await bg.wait(100);
+        ends(port, playOf(SX1).target);
+        await bg.wait(6500);
+        expect(navigations).toEqual([]);
+        expect(bg.createdTabs.map((tab) => tab.url)).toEqual([OTHER2]);
+      });
+
       it('goes on after a queued episode\'s own page, though its tab showed another by the time mpv got to it', async () => {
         episodeLinks = {2: {hasNext: true, next: OTHER2, previous: null, seriesEnd: false}};
         const port = await secondStream({[QueueCount]: 0});

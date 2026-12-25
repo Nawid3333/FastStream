@@ -2298,13 +2298,30 @@ CodeRabbit on the whole batch (#1096), each with a test as well:
 - **The security route's two checks** hung on one another: each is started by its own runs now
   (`security-overrides-dispatch.test.sh`).
 
+Its second review, and Codex on the fixes of the first:
+
+- **A tab opened for the next episode that took a new mpv window** was switched off with the tab left (`letGoOfTab`).
+- **A page whose site put a hoster into its address while mpv was starting** had its episode links not kept, so a closed tab
+  ended the series; the same for a queued stream (`rememberEpisodeLinks`, `noteQueued`).
+- **A tab opened for the next episode that the site sent on** was not known any more: the key opened another
+  (`noteEpisodeRedirect`).
+- **MPV mode switched off while that tab was made** left it in MPV mode (`goToEpisodeInNewTab`).
+- **The page's qualities stayed in the menu where the player could not be set up**, and a pick did nothing
+  (`getPageQualityLevels`).
+- **The larger buttons covered the time**, measured with every button shown: 28 px at 720 px wide for a film of over an hour,
+  where the old ones left 36 px free (`--bar-button`, `control-bar-width.e2e.mjs`).
+
+Rejected: **a page in the hash (`#/episode-2`) keeps the last episode's streams**: a hash route counts as a new page
+(`isSamePageUrlChange`), now with a test. **A video in the query beside an address that names the episode**: the same season and
+episode in the path are the same episode, and `?video=2` there is a hoster; no supported site was named.
+
 Rejected: **the first page after a click on a next button without an address may be the user's own pick**. It takes a pick between
 the click and the page it brings, well under a second, and mpv then only stays behind the browser. Telling them apart needs a
 signal from the content script through the whole hand-off.
 
 Codex on the player's buttons (#1086, #1088): **a source that failed to load kept the last video's quality, sound and
-language menus**, now with a number on them (`FastStreamClient.failedToLoad`; the menus alone did so before). Rejected: at 701
-to 714 px a video of ten hours or more has its time run about 14 px into the next button while the volume control is open.
+language menus**, now with a number on them (`FastStreamClient.failedToLoad`; the menus alone did so before). Its hint that the
+time runs into the next button at 701 to 714 px was put aside as one for videos of ten hours: wrong, see the second review below.
 
 Found through the CI of #1086: the failed parts' button stood beside the message that the page must be loaded again for up to a
 second (`LinkRecovery.tell`, `InterfaceController.hideFailedParts`).

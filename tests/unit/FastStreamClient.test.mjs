@@ -2128,6 +2128,21 @@ describe('FastStreamClient, the qualities a page\'s player offers its file in', 
     return {client, player};
   }
 
+  it('offers none of them where the player could not be set up: a pick there would play nothing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const client = makeClient();
+    const levels = [];
+    client.interfaceController.updateQualityLevels = vi.fn(() => levels.push(client.getMenuVideoLevels().size));
+    client.playerLoader.createPlayer = vi.fn(async () => {
+      throw new Error('no player');
+    });
+    await client.setSource(makeSource(QUALITIES[2].url, {qualities: QUALITIES}));
+    await settle();
+    expect(client.interfaceController.failedToLoad).toHaveBeenCalled();
+    expect(client.player).toBe(null);
+    expect(levels.at(-1)).toBe(0);
+  });
+
   it('offers them in the menu, the one playing with its own size', async () => {
     const {client} = await playing(QUALITIES[2].url);
     const levels = Array.from(client.getMenuVideoLevels().values());
