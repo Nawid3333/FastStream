@@ -2804,6 +2804,12 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   the settings page is black whatever the system prefers. A stored or imported `colorTheme` is dropped like any option the
   defaults do not have. Its copy in localStorage goes on the update (`BackgroundUtils.forgetRemovedSettings`), and that of a
   framed player, whose storage is the site's own, when it starts there.
+- **The buttons used most have a colour each** (2026-12-25, the owner's wish): sources yellow, sound turquoise (it was a cyan
+  too close to the subtitles' blue), subtitles blue, download green, MPV purple. The rest stays white: quality and speed show
+  what they are by their text and icon, and with all of them coloured none stands out. Red is a failure only: the download
+  button turns red with a "!" after a failed save, until it is clicked or the next video comes (`SaveManager.showSaveFailed`); the sign
+  is for those who see red and green alike. The bar is darker behind the icons (85% from 20 px on), so that each has 3:1
+  over a white picture too (`themeColors.test.mjs`).
 - **A narrow player gets smaller buttons** (`--bar-button` in `fluidplayer.css`): the bar's two groups do not shrink, and with
   every button there the full size pushed the time of a film of over an hour into the next button, up to 750 px and below 577.
   From 701 px on they grow from 24 to 28 px at 765, from 540 on from 18 to 21 at 588: 16 buttons, so a sixteenth of what the

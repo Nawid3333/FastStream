@@ -720,6 +720,28 @@ body {
     color: var(--subtitles-toggle-color);
 }
 
+.main_download {
+    color: var(--download-button-color);
+}
+
+.fluid_button_mpv {
+    color: var(--mpv-button-color);
+}
+
+/* The last save failed (SaveManager.showSaveFailed): until the next one, or the next video. */
+.main_download.failed {
+    color: var(--download-failed-color);
+}
+
+.main_download.failed::after {
+    content: "!";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    font-size: calc(12px + var(--bar-growth) * 0.4);
+    font-weight: bold;
+}
+
 .fluid_button svg:hover {
     opacity: 1;
 }

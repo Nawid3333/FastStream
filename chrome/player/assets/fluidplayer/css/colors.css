@@ -2,7 +2,7 @@
    pixels stay off; white text, thin grey edges, a red accent. */
 body {
   --mainplayer-background-color: #000000;
-  --controls-background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.7) 35%, #000000 100%);
+  --controls-background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.85) 20px, #000000 100%);
   --progress-bar-background-color: rgba(255, 255, 255, 0.22);
   --progress-bar-current-progress-color: #ff2d2d;
   --progress-bar-knob-color: #ffffff;
@@ -69,13 +69,16 @@ body {
 
   --subtitle-tool-color: white;
   --linkui-toggle-color: #f2c94c;
-  --soundwave-toggle-color: rgb(4, 217, 255);
+  --soundwave-toggle-color: #2ee6d6;
 
   --status-success-color: rgb(15, 238, 75);
   --status-error-color: rgb(230, 30, 30);
   --status-warning-color: rgb(255, 255, 0);
 
-  --subtitles-toggle-color: rgb(51, 153, 255);
+  --subtitles-toggle-color: #4d94ff;
+  --download-button-color: #4ade80;
+  --download-failed-color: #ff5c5c;
+  --mpv-button-color: #b388ff;
   --subtitles-track-enabled-color: rgb(0, 255, 0);
   --subtitles-track-disabled-color: rgb(255, 100, 50);
 

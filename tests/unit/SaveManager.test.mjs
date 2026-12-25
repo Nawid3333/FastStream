@@ -5,7 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 // the page around it are stand-ins; Utils.revokeWhenDownloaded is the real one.
 
 vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({
-  DOMElements: {saveNotifBanner: {style: {}}, mpv: {}, mpvContentBanner: {style: {}}},
+  DOMElements: {saveNotifBanner: {style: {}}, download: {classList: {toggle: vi.fn()}}, mpv: {}, mpvContentBanner: {style: {}}},
 }));
 vi.mock('../../chrome/player/utils/AlertPolyfill.mjs', () => ({
   AlertPolyfill: {
@@ -436,8 +436,12 @@ describe('SaveManager.saveVideo: the answer to its download', () => {
   });
 
   it('says it failed when Firefox refuses the download, and leaves "complete" when it starts', async () => {
+    const {DOMElements} = await import('../../chrome/player/ui/DOMElements.mjs');
     expect(await saveAnswered(null)).toEqual(['save-video', 'player_savevideo_fail', 'error', 4000]);
+    // The button stays red, with its "!", until the next save.
+    expect(DOMElements.download.classList.toggle).toHaveBeenLastCalledWith('failed', true);
     expect(await saveAnswered(7)).toEqual(['save-video', 'player_savevideo_complete', 'info', 2000]);
+    expect(DOMElements.download.classList.toggle).toHaveBeenLastCalledWith('failed', false);
   });
 });
 

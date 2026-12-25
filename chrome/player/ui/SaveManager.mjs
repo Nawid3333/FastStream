@@ -331,6 +331,7 @@ export class SaveManager {
     // save: makingDownload is set only once the save begins, which clears this.
     if (this.askingToSave) return;
     this.askingToSave = true;
+    this.showSaveFailed(false);
     try {
       await this.saveVideoAsked(e, allowPartial);
     } finally {
@@ -465,6 +466,7 @@ export class SaveManager {
           console.error(e);
           this.setStatusMessage('save-video', Localize.getMessage('player_savevideo_cancelled'), 'info', 2000);
         } else {
+          this.showSaveFailed(true);
           if (await AlertPolyfill.confirm(Localize.getMessage('player_savevideo_failed_ask_archive'), 'error',
               Localize.getMessage('player_savevideo_archive_button'))) {
             if (!name) {
@@ -513,6 +515,7 @@ export class SaveManager {
 
       this.downloadURLDownload = await Utils.downloadURL(/** @type {string} */ (url), name + '.' + saveExtension);
       this.downloadURLDownloads.push(this.downloadURLDownload);
+      this.showSaveFailed(this.downloadURLDownload === null);
       // null: Firefox refused the download (no room, a folder it cannot write to), and after
       // "Save complete" nothing said so. false: the user cancelled its Save As, and nothing was saved.
       if (this.downloadURLDownload === null) {
@@ -614,6 +617,7 @@ export class SaveManager {
     this.setStatusMessage('save-video', Localize.getMessage('player_savevideo_start'), 'info');
     DOMElements.saveNotifBanner.style.display = '';
     DOMElements.saveNotifBanner.style.color = '';
+    this.showSaveFailed(false);
     let result;
     try {
       this.pendingSave = player.saveAudioTrack(levelId, {
@@ -639,6 +643,7 @@ export class SaveManager {
       const cancelled = /** @type {Error} */ (e)?.message === 'Cancelled';
       this.setStatusMessage('save-video', Localize.getMessage(cancelled ? 'player_savevideo_cancelled' : 'player_saveaudio_fail'),
           cancelled ? 'info' : 'error', cancelled ? 2000 : 4000);
+      this.showSaveFailed(!cancelled);
       return;
     } finally {
       DOMElements.saveNotifBanner.style.display = 'none';
@@ -709,6 +714,7 @@ export class SaveManager {
     } catch (e) {
       console.error(e);
       this.setStatusMessage('save-video', Localize.getMessage('player_archiver_fail'), 'error', 2000);
+      this.showSaveFailed(true);
       AlertPolyfill.errorSendToDeveloper(/** @type {Error} */ (e));
     }
   }
@@ -850,7 +856,13 @@ export class SaveManager {
     }
   }
 
+  /** @param {boolean} failed - Red with a "!" on the save button until it is clicked: its message is gone after seconds. */
+  showSaveFailed(failed) {
+    DOMElements.download.classList.toggle('failed', failed);
+  }
+
   reset() {
+    this.showSaveFailed(false);
     this.reuseDownloadURL = false;
     this.releaseDownloadURL();
 
