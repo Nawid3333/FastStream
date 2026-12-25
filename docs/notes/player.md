@@ -485,7 +485,8 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
 - **In a hidden page** (2026-12-25; a fullscreen mpv in front hides Firefox's window) the steps of a menu may take 25 s
   together for a switch: Firefox gives such a page an animation frame after 1 s, then each after twice the time, and
   timers once a second. Measured: on the live page 6 s after a minute hidden, 2 s for the next one 25 s later; on the
-  spec's page 10 s, then 24 s for a second pick at once, and a third in a row found the gaps too long. "Simplify" slides its settings away before it builds the list (framer-motion: two frames), so a pick in mpv
+  spec's page 10 s, then 24 s for a second pick at once, and a third in a row found the gaps too long; on the live
+  page a second pick 12 s after the first did (an empty answer after 27 s: mpv says so and plays on). "Simplify" slides its settings away before it builds the list (framer-motion: two frames), so a pick in mpv
   failed at 1.5 s; seen live. Finding a menu keeps 1.5 s: a next episode that loads hidden goes to mpv without the list
   of such a menu (a known limit; it would have to follow later, in a message mpv-config's script does not know yet).
 - **A menu that opens where it was left** ("Simplify" too, until its controls leave the page): closed on its list, it

@@ -1,5 +1,6 @@
 import vm from 'node:vm';
 import {describe, expect, it} from 'vitest';
+import pageObjectsSource from '../../chrome/page-objects.js?raw';
 import pageQualitiesSource from '../../chrome/page-qualities.js?raw';
 
 // chrome/page-qualities.js, a classic content script before content.js: the qualities a page's
@@ -7,6 +8,7 @@ import pageQualitiesSource from '../../chrome/page-qualities.js?raw';
 // objects; the e2e suites run it on real players.
 
 const context = vm.createContext({URL});
+vm.runInContext(pageObjectsSource, context, {filename: 'chrome/page-objects.js'});
 vm.runInContext(pageQualitiesSource, context, {filename: 'chrome/page-qualities.js'});
 const PageQualities = vm.runInContext('PageQualities', context);
 
@@ -230,6 +232,7 @@ describe('a page of very many <source> elements', () => {
       }
     };
     const counting = vm.createContext({URL: CountingURL});
+    vm.runInContext(pageObjectsSource, counting, {filename: 'chrome/page-objects.js'});
     vm.runInContext(pageQualitiesSource, counting, {filename: 'chrome/page-qualities.js'});
     const sources = Array.from({length: 5000}, (_, i) => element('source', {src: `/v/${i}.mp4`, label: `${i}p`}));
     const doc = documentOf([element('video', {}, sources)]);

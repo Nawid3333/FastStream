@@ -1,5 +1,6 @@
 import vm from 'node:vm';
 import {describe, expect, it} from 'vitest';
+import pageObjectsSource from '../../chrome/page-objects.js?raw';
 import pageQualitiesSource from '../../chrome/page-qualities.js?raw';
 import pageQualityControlSource from '../../chrome/page-quality-control.js?raw';
 import pageWrittenQualitiesSource from '../../chrome/page-written-qualities.js?raw';
@@ -9,6 +10,7 @@ import pageWrittenQualitiesSource from '../../chrome/page-written-qualities.js?r
 
 const context = vm.createContext({URL, console});
 for (const [file, source] of [
+  ['page-objects.js', pageObjectsSource],
   ['page-qualities.js', pageQualitiesSource],
   ['page-written-qualities.js', pageWrittenQualitiesSource],
   ['page-quality-control.js', pageQualityControlSource],

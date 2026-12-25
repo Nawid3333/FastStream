@@ -2,7 +2,7 @@
 // The quality lists a page wrote out itself, in its inline scripts and its elements' attributes, found by the file it
 // plays: a player no page variable holds, a menu of the page's own. For page-qualities.js.
 // docs/notes/player.md, "Lists the page wrote out itself".
-/* global PageQualityControl */
+/* global PageObjects, PageQualityControl */
 // eslint-disable-next-line no-unused-vars
 const PageWrittenQualities = (() => {
   /** @typedef {{url: *, label: *}} Entry */
@@ -43,7 +43,7 @@ const PageWrittenQualities = (() => {
    * @return {?string}
    */
   function qualityText(text, number = true) {
-    const plain = String(text ?? '').replace(/<[^<>]*>/g, '').trim();
+    const plain = PageObjects.plainText(text, 80);
     const label = PageQualityControl.qualityLabel(plain);
     return label && (number || !label.bare) ? plain : null;
   }

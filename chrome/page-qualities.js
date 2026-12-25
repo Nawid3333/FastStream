@@ -1,6 +1,6 @@
 // @ts-check
 // The qualities a page's own player offers as separate files, for content.js.
-/* global PageWrittenQualities */
+/* global PageObjects, PageWrittenQualities */
 // eslint-disable-next-line no-unused-vars
 const PageQualities = (() => {
   /** @typedef {{url: string, label: string, height: number}} Quality */
@@ -68,21 +68,6 @@ const PageQualities = (() => {
   }
 
   /**
-   * A label as plain text (Artplayer's are HTML). Tags go in a loop: one pass left "<scr<b>ipt>" a tag.
-   * @param {*} label
-   * @return {string}
-   */
-  function plainLabel(label) {
-    let text = String(label ?? '').slice(0, 400);
-    let previous;
-    do {
-      previous = text;
-      text = text.replace(/<[^<>]*>/g, '');
-    } while (text !== previous);
-    return text.replace(/[<>]/g, '').trim().slice(0, 40);
-  }
-
-  /**
    * One list's entries cleaned up: absolute URLs, each once, labels as text. One without a label is no quality: a
    * format of the same file.
    * @param {Array<{url: *, label: *}>} entries
@@ -95,7 +80,8 @@ const PageQualities = (() => {
     for (const entry of entries) {
       const url = absolute(entry.url, base);
       if (!url || list.some((e) => e.url === url)) continue;
-      let label = plainLabel(entry.label);
+      // Artplayer's are HTML.
+      let label = PageObjects.plainText(entry.label, 40);
       if (!label) continue;
       // A height alone (Plyr's size).
       if (/^\d{3,4}$/.test(label)) label += 'p';
