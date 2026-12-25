@@ -88,7 +88,8 @@ const session = {loads: 0, initial: '', current: ''};
 // While set, the worker's file answers a range past its first quarter only after this many
 // milliseconds: a save then takes long enough to be cancelled half-way.
 let storeDelayMs = 0;
-// The worker's file goes away for this many milliseconds, once, at the first range past its first quarter.
+// clip-5's file goes away for this many milliseconds, once, at the first of FastStream's ranges (a <video>'s have no end)
+// past its first quarter.
 let storeOutageMs = 0;
 let storeDownUntil = 0;
 
@@ -388,11 +389,12 @@ describe('A video only its page can load', function() {
           return;
         }
         const start = Number(/^bytes=(\d+)-/.exec(String(req.headers.range || ''))?.[1] ?? 0);
-        if (storeOutageMs && start > fs.statSync(FILM).size / 4) {
+        const outageClip = String(url.searchParams.get('for')).endsWith('clip-5');
+        if (storeOutageMs && outageClip && /-\d+$/.test(String(req.headers.range || '')) && start > fs.statSync(FILM).size / 4) {
           storeDownUntil = Date.now() + storeOutageMs;
           storeOutageMs = 0;
         }
-        if (Date.now() < storeDownUntil) {
+        if (outageClip && Date.now() < storeDownUntil) {
           // The worker's fetch fails, and with it its answer: a network error to who asked.
           note(req, url, 0);
           req.socket.destroy();
@@ -514,7 +516,7 @@ describe('A video only its page can load', function() {
       await browser.waitUntil(async () => (state = await parts()).failed > 0 || (state.total > 0 && state.loaded === state.total), {timeout: 40000, interval: 250})
           .catch(() => {});
       console.log('      parts:', JSON.stringify(state));
-      expect(seen.some((r) => r.status === 0)).toBe(true);
+      expect(seen.some((r) => r.status === 0 && /-\d+$/.test(r.range))).toBe(true);
       expect(state.failed).toBe(0);
       expect(state.loaded).toBe(state.total);
     } finally {

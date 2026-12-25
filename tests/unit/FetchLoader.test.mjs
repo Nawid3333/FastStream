@@ -1549,8 +1549,26 @@ describe('FetchLoader through the page', () => {
     await vi.runAllTimersAsync();
     expect(recorder.calls.map((c) => c.type)).toEqual(['onProgress', 'onSuccess']);
     expect(Array.from(new Uint8Array(recorder.calls[1].args[0].data))).toEqual([7]);
-    expect(recorder.onRefused).not.toHaveBeenCalled();
     expect(page.seen).toHaveLength(6);
+    // Asked for the link anew all the same, once: one that ran out can look like this to a page.
+    expect(recorder.onRefused).toHaveBeenCalledExactlyOnceWith(403, 'https://example.com/fragment.ts');
+  });
+
+  it('stops waiting for the page once the link came anew', async () => {
+    const page = pageAnswering([[206, {'content-type': 'video/mp4'}, [1]], ['error', 'NetworkError when attempting to fetch resource.']]);
+    PageFetch.configure({tabId: 1, frameId: 0}, page.connect);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('Forbidden', {status: 403})));
+    await load();
+    const recorder = makeCallbackRecorder();
+    const loader = new FetchLoader();
+    // As a player set up again with the new link does.
+    recorder.onRefused = vi.fn(() => loader.abort());
+    loader.addCallbacks(recorder);
+    loader.load(makeRequest(), makeConfig({maxRetry: 6}));
+    await vi.runAllTimersAsync();
+    expect(recorder.onRefused).toHaveBeenCalledTimes(1);
+    expect(recorder.calls).toEqual([]);
+    expect(page.seen).toHaveLength(3);
   });
 
   it('gives up on such a page after its last try, with the page\'s own reason', async () => {

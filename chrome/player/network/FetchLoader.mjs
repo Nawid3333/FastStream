@@ -233,6 +233,8 @@ export class FetchLoader {
     this.viaPage = false;
     // This attempt asks again with the stream address's key (StreamQuery).
     this.keyedRetry = false;
+    // The link's refusal was told once (tellRefused).
+    this.refusalTold = false;
     /** @type {any[]|null} */
     this.callbacks = [];
     /** @type {LoaderStats} */
@@ -506,8 +508,13 @@ export class FetchLoader {
         passing = {status: 0, text: this.pageFailure, retryAfter: null};
       }
       if (passing && PageFetch.proved(request.url)) {
-        // Tried again later: FastStream's own request is always refused there, which says nothing of the video.
+        // Tried again later: FastStream's own request is always refused there. A link that ran out can look the same
+        // (a page sees a refusal without CORS as no answer), so the link is asked for anew meanwhile.
         response.body?.cancel().catch(() => {});
+        if (!this.refusalTold) {
+          this.refusalTold = true;
+          if (!this.tellRefused(response.status)) return;
+        }
         this.pageFailure = null;
         this.viaPage = true;
         this.handleLoadFailure(passing.status, passing.text, passing.retryAfter);
@@ -786,13 +793,7 @@ export class FetchLoader {
       // onSlowDown may abort this loader synchronously (DownloadManager.slowDown).
       if (!this.callbacks) return;
     }
-    // 401, 403 and 410 refuse the link itself: the player may get it anew (FreshLink).
-    if (status === 401 || status === 403 || status === 410) {
-      this.callbacks?.forEach((callbacks) => {
-        callbacks?.onRefused?.(status, request.url);
-      });
-      if (!this.callbacks) return;
-    }
+    if (!this.tellRefused(status)) return;
     // The last try, or a 4xx other than 429, is final.
     if (
       stats.retry >= config.maxRetry ||
@@ -822,6 +823,21 @@ export class FetchLoader {
       // No answer at all: retryNow may send it early. A server's answer is waited out.
       this.retryOnNetwork = status === 0;
     }
+  }
+
+  /**
+   * 401, 403 and 410 refuse the link itself: the player may get it anew (FreshLink).
+   * @param {number} status
+   * @return {boolean} Whether this load goes on.
+   */
+  tellRefused(status) {
+    if (status === 401 || status === 403 || status === 410) {
+      this.callbacks?.forEach((callbacks) => {
+        callbacks?.onRefused?.(status, this.request.url);
+      });
+      if (!this.callbacks) return false;
+    }
+    return true;
   }
 
   retry() {

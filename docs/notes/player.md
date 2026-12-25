@@ -1772,9 +1772,10 @@ Only where its bytes come from changes, and only after FastStream's own request 
   (`PageFetchRelay`, "Firefox VPN" below): the page's request would go through the VPN. A server error, 429, 416 or a playlist answered as `text/html` is no refusal.
   **Where the page has loaded a host's media, its own failure is waited out** (2026-12-25, `PageFetch.proved`): a network error, a
   5xx or a 429 of the page's is tried again as any such answer. Before, the try after it went direct, got the refusal FastStream
-  always gets there, and took it for final. Measured (`page-fetch.e2e.mjs`), a worker's server away for 4 s: every part on its
-  way failed for good ("parts of the video failed to download", as in #1098) and the connections went from 6 to 1, one for each
-  failure; now none fails. abyss.to's worker holds a piece's failure against its video for 5 s (`chunk` addresses, read in its
+  always gets there, and took it for final. The refusal is still told at once (`tellRefused`), for the link's renewal: a link that
+  ran out can look the same, as a page sees a refusal without CORS as no answer. Measured (`page-fetch.e2e.mjs`), a worker's
+  server away for 4 s: every part on its way failed for good ("parts of the video failed to download", as in #1098) and the
+  connections went from 6 to 1, one for each failure; now none fails. abyss.to's worker holds a piece's failure against its video for 5 s (`chunk` addresses, read in its
   code; its `r2` addresses answer 502, which was waited out before too).
   (glm's review found the route-on-playlist, the routes kept across sources, and the head
   timeout that did not tell the page to stop.) A download that fails both ways keeps both
