@@ -1196,48 +1196,6 @@
     "options_general_minisize": {
         "message": "미니플레이어 크기"
     },
-    "options_general_color_theme": {
-        "message": "플레이어 색상 테마"
-    },
-    "options_general_color_theme_desc": {
-        "message": "플레이어 조작 요소와 메뉴의 색상입니다."
-    },
-    "options_general_color_theme_default": {
-        "message": "기본 다크"
-    },
-    "options_general_color_theme_arctic": {
-        "message": "아틱 라이트"
-    },
-    "options_general_color_theme_ocean": {
-        "message": "오션 블루"
-    },
-    "options_general_color_theme_neon": {
-        "message": "네온 나이트"
-    },
-    "options_general_color_theme_contrast": {
-        "message": "고대비"
-    },
-    "options_general_color_theme_sunset": {
-        "message": "노을빛"
-    },
-    "options_general_color_theme_forest": {
-        "message": "숲의 밤"
-    },
-    "options_general_color_theme_slate": {
-        "message": "슬레이트 모노"
-    },
-    "options_general_color_theme_amethyst": {
-        "message": "자수정 안개"
-    },
-    "options_general_color_theme_desert": {
-        "message": "사막 모래"
-    },
-    "options_general_color_theme_mint": {
-        "message": "상쾌한 민트"
-    },
-    "options_general_color_theme_oled": {
-        "message": "OLED 블랙"
-    },
     "options_export_header": {
         "message": "설정 가져오기/내보내기"
     },

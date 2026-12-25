@@ -89,6 +89,12 @@ describe('Options page number fields', function() {
     const saved = await browser.execute(() => JSON.parse(localStorage.getItem('options') || '{}').videoZoom);
     expect(saved === undefined || saved === 1).toBe(true);
   });
+
+  it('ends the sliders in line with the fields below them', async function() {
+    const [zoom, delay, ratio] = await browser.execute(() => ['.video-option .range', '#videoAspectRatio']
+        .flatMap((sel) => [...document.querySelectorAll(sel)].map((el) => Math.round(el.getBoundingClientRect().right))));
+    expect([zoom, delay]).toEqual([ratio, ratio]);
+  });
 });
 
 describe('Options page settings import', function() {

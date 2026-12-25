@@ -127,7 +127,6 @@ const CHECKED = [
   'chrome/player/options/OptionsStore.mjs',
   'chrome/player/options/defaults/AspectRatios.mjs',
   'chrome/player/options/defaults/ClickActions.mjs',
-  'chrome/player/options/defaults/ColorThemes.mjs',
   'chrome/player/options/defaults/DefaultKeybinds.mjs',
   'chrome/player/options/defaults/DefaultOptions.mjs',
   'chrome/player/options/defaults/DefaultQualities.mjs',
@@ -180,7 +179,6 @@ const CHECKED = [
   'chrome/player/players/mp4/SourceBufferWrapper.mjs',
   'chrome/player/players/mp4/StallWatchdog.mjs',
   'chrome/player/players/vm/VMPlayer.mjs',
-  'chrome/player/preload.mjs',
   'chrome/player/ui/ClickSequence.mjs',
   'chrome/player/ui/DOMElements.mjs',
   'chrome/player/ui/DownloadStatusText.mjs',
@@ -357,9 +355,8 @@ describe('type-checked files', () => {
 
   it('are all in the program tsc checks, asked of tsc itself', () => {
     // The pattern test above reads tsconfig.json's globs the way this file thinks tsc does,
-    // and only for classic scripts. Three modules passed it and were in no project:
-    // chrome/perms.mjs and chrome/player/preload.mjs, which their pages load
-    // and nothing imports, and the channel counter's worklet, which addModule() loads.
+    // and only for classic scripts. Two modules passed it and were in no project:
+    // chrome/perms.mjs, which its page loads and nothing imports, and the channel counter's worklet, which addModule() loads.
     // `pnpm run typecheck` was green without reading them (perms.mjs had 10 errors, the
     // worklet 8), and an editor opened them in a project of its own, without `strict` or
     // the extension's types. tsc's own list is what counts.

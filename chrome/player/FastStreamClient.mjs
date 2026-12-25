@@ -496,8 +496,8 @@ export class FastStreamClient extends EventEmitter {
     this.options.videoAspectRatio = options.videoAspectRatio || AspectRatios.AUTO;
     this.options.previewEnabled = options.previewEnabled;
     this.options.videoDelay = options.videoDelay;
-    document.body.dataset.theme = options.colorTheme;
-    WebStorage.set('local', 'faststream-color-theme', options.colorTheme);
+    // The colour theme's copy of 1.3.82.289 and before, here for a framed player: its storage is the site's own.
+    WebStorage.remove('local', 'faststream-color-theme');
 
     this.loadProgressData();
 

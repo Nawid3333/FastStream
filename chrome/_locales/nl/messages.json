@@ -1196,48 +1196,6 @@
     "options_general_minisize": {
         "message": "Grootte mini-speler"
     },
-    "options_general_color_theme": {
-        "message": "Kleurthema van de speler"
-    },
-    "options_general_color_theme_desc": {
-        "message": "De kleuren van de bedieningselementen en menu's van de speler."
-    },
-    "options_general_color_theme_default": {
-        "message": "Standaard donker"
-    },
-    "options_general_color_theme_arctic": {
-        "message": "Arctisch licht"
-    },
-    "options_general_color_theme_ocean": {
-        "message": "Oceaanblauw"
-    },
-    "options_general_color_theme_neon": {
-        "message": "Neonnacht"
-    },
-    "options_general_color_theme_contrast": {
-        "message": "Hoog contrast"
-    },
-    "options_general_color_theme_sunset": {
-        "message": "Zonsonderganggloed"
-    },
-    "options_general_color_theme_forest": {
-        "message": "Bosnacht"
-    },
-    "options_general_color_theme_slate": {
-        "message": "Leisteen mono"
-    },
-    "options_general_color_theme_amethyst": {
-        "message": "Amethistnevel"
-    },
-    "options_general_color_theme_desert": {
-        "message": "Woestijnzand"
-    },
-    "options_general_color_theme_mint": {
-        "message": "Frisse munt"
-    },
-    "options_general_color_theme_oled": {
-        "message": "OLED-zwart"
-    },
     "options_export_header": {
         "message": "Instellingen importeren/exporteren"
     },

@@ -5,7 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 // the page around it are stand-ins; Utils.revokeWhenDownloaded is the real one.
 
 vi.mock('../../chrome/player/ui/DOMElements.mjs', () => ({
-  DOMElements: {saveNotifBanner: {style: {}}, mpv: {}, mpvContentBanner: {style: {}}},
+  DOMElements: {saveNotifBanner: {style: {}}, download: {classList: {toggle: vi.fn()}}, mpv: {}, mpvContentBanner: {style: {}}},
 }));
 vi.mock('../../chrome/player/utils/AlertPolyfill.mjs', () => ({
   AlertPolyfill: {
@@ -436,8 +436,12 @@ describe('SaveManager.saveVideo: the answer to its download', () => {
   });
 
   it('says it failed when Firefox refuses the download, and leaves "complete" when it starts', async () => {
+    const {DOMElements} = await import('../../chrome/player/ui/DOMElements.mjs');
     expect(await saveAnswered(null)).toEqual(['save-video', 'player_savevideo_fail', 'error', 4000]);
+    // The button stays red, with its "!", until the next save.
+    expect(DOMElements.download.classList.toggle).toHaveBeenLastCalledWith('failed', true);
     expect(await saveAnswered(7)).toEqual(['save-video', 'player_savevideo_complete', 'info', 2000]);
+    expect(DOMElements.download.classList.toggle).toHaveBeenLastCalledWith('failed', false);
   });
 });
 
@@ -651,6 +655,16 @@ describe('SaveManager.saveAudioTrack', () => {
     player.saveAudioTrack = audioPlayer().saveAudioTrack;
     await manager.saveAudioTrack('1:1');
     expect(Utils.downloadURL).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the button when Firefox refuses the download, as a video\'s save does, until the next save', async () => {
+    const {DOMElements} = await import('../../chrome/player/ui/DOMElements.mjs');
+    const manager = new SaveManager(makeClient(audioPlayer()));
+    Utils.downloadURL.mockResolvedValueOnce(null);
+    await manager.saveAudioTrack('1:1');
+    expect(DOMElements.download.classList.toggle).toHaveBeenLastCalledWith('failed', true);
+    await manager.saveAudioTrack('1:1');
+    expect(DOMElements.download.classList.toggle).toHaveBeenLastCalledWith('failed', false);
   });
 
   it('cancels when asked again for the track it saves, and refuses another meanwhile', async () => {

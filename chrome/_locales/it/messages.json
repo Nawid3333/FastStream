@@ -1196,48 +1196,6 @@
     "options_general_minisize": {
         "message": "Dimensioni del miniplayer"
     },
-    "options_general_color_theme": {
-        "message": "Tema colore del lettore video"
-    },
-    "options_general_color_theme_desc": {
-        "message": "I colori dei controlli e dei menu del player."
-    },
-    "options_general_color_theme_default": {
-        "message": "Predefinito Scuro"
-    },
-    "options_general_color_theme_arctic": {
-        "message": "Luce Artica"
-    },
-    "options_general_color_theme_ocean": {
-        "message": "Blu Oceano"
-    },
-    "options_general_color_theme_neon": {
-        "message": "Notte Neon"
-    },
-    "options_general_color_theme_contrast": {
-        "message": "Alto Contrasto"
-    },
-    "options_general_color_theme_sunset": {
-        "message": "Bagliore del Tramonto"
-    },
-    "options_general_color_theme_forest": {
-        "message": "Notte nella Foresta"
-    },
-    "options_general_color_theme_slate": {
-        "message": "Ardesia Monocromatica"
-    },
-    "options_general_color_theme_amethyst": {
-        "message": "Foschia di Ametista"
-    },
-    "options_general_color_theme_desert": {
-        "message": "Sabbia del Deserto"
-    },
-    "options_general_color_theme_mint": {
-        "message": "Menta Fresca"
-    },
-    "options_general_color_theme_oled": {
-        "message": "Nero OLED"
-    },
     "options_export_header": {
         "message": "Importa/Esporta le Impostazioni"
     },

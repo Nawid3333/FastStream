@@ -249,10 +249,10 @@ describe('the options page once the saved options are read', () => {
 describe('the options page\'s controls', () => {
   it('names each menu on the <select> itself', () => {
     const selects = doc.querySelectorAll('select');
-    // The seven options.mjs builds (quality, two clicks, visibility, theme, aspect ratio, miniplayer
+    // The six options.mjs builds (quality, two clicks, visibility, aspect ratio, miniplayer
     // position), the six pickers of downloading and storage (ahead, largest size, behind, speed, RAM,
     // keep after a reload), and the unit of a custom RAM amount.
-    expect(selects.length).toBe(14);
+    expect(selects.length).toBe(13);
     for (const select of selects) {
       // A menu options.mjs builds takes its name from its wrapper; a unit picker written in
       // the page carries its own, which i18n.mjs applies.
@@ -374,7 +374,6 @@ describe('importing a settings file', () => {
       maximumDownloaders: 2.5,
       autoplayCountdown: 99,
       singleClickAction: 'nosuchaction',
-      colorTheme: 'nosuchtheme',
       miniPos: 'middle',
       doubleClickAction: 'pip',
     });
@@ -387,10 +386,18 @@ describe('importing a settings file', () => {
     expect(byId('seekstepsize').value).toBe(0.1);
     expect(byId('minisize').value).toBe(100);
     expect(saved.singleClickAction).toBe(DefaultOptions.singleClickAction);
-    expect(saved.colorTheme).toBe(DefaultOptions.colorTheme);
     expect(saved.miniPos).toBe(DefaultOptions.miniPos);
     // A choice the menu has stays.
     expect(saved.doubleClickAction).toBe('pip');
+  });
+
+  it('takes a file with a colour theme of an older version, and keeps none of it', async () => {
+    for (const colorTheme of ['arctic', 'oled', 7]) {
+      await importFile({colorTheme, seekStepSize: 3});
+      const saved = optionWrites().at(-1).value;
+      expect(saved.seekStepSize).toBe(3);
+      expect(saved).not.toHaveProperty('colorTheme');
+    }
   });
 
   it('keeps every number and choice that is within them as it is', async () => {
@@ -401,7 +408,6 @@ describe('importing a settings file', () => {
       maximumDownloaders: 6,
       autoplayCountdown: 0,
       singleClickAction: 'nothing',
-      colorTheme: 'oled',
       miniPos: 'topleft',
       visChangeAction: 'playpause',
       // The player takes any ratio and any height, beyond the menus' (VideoTransformUtils, LevelManager).

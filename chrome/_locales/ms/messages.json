@@ -1196,48 +1196,6 @@
     "options_general_minisize": {
         "message": "Saiz minipemain"
     },
-    "options_general_color_theme": {
-        "message": "Tema warna pemain"
-    },
-    "options_general_color_theme_desc": {
-        "message": "Warna kawalan dan menu pemain."
-    },
-    "options_general_color_theme_default": {
-        "message": "Gelap Lalai"
-    },
-    "options_general_color_theme_arctic": {
-        "message": "Cahaya Artik"
-    },
-    "options_general_color_theme_ocean": {
-        "message": "Biru Lautan"
-    },
-    "options_general_color_theme_neon": {
-        "message": "Malam Neon"
-    },
-    "options_general_color_theme_contrast": {
-        "message": "Kontras Tinggi"
-    },
-    "options_general_color_theme_sunset": {
-        "message": "Cahaya Senja"
-    },
-    "options_general_color_theme_forest": {
-        "message": "Malam Hutan"
-    },
-    "options_general_color_theme_slate": {
-        "message": "Slate Monokrom"
-    },
-    "options_general_color_theme_amethyst": {
-        "message": "Kabus Ametis"
-    },
-    "options_general_color_theme_desert": {
-        "message": "Pasir Gurun"
-    },
-    "options_general_color_theme_mint": {
-        "message": "Pudina Segar"
-    },
-    "options_general_color_theme_oled": {
-        "message": "Hitam OLED"
-    },
     "options_export_header": {
         "message": "Import/Eksport Tetapan"
     },

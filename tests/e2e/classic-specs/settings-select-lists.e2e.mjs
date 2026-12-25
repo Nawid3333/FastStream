@@ -1,4 +1,4 @@
-// An open drop-down in the player's settings window is readable in every theme.
+// An open drop-down in the player's settings window is readable.
 //
 // Firefox draws an open select list in its own chrome, judged over what is behind the select (white
 // here): read from the chrome context.
@@ -10,7 +10,6 @@ import {browser, expect} from '@wdio/globals';
 
 import {inChrome} from '../classic-helpers.mjs';
 import {openExtensionPage} from '../extension-page.mjs';
-import {ColorThemes} from '../../../chrome/player/options/defaults/ColorThemes.mjs';
 
 // WCAG's minimum for normal text.
 const MIN_CONTRAST = 4.5;
@@ -50,22 +49,6 @@ function contrast(a, b) {
   const luminance = (c) => 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (light + 0.05) / (dark + 0.05);
-}
-
-/**
- * Sets the colour theme through the options page, as the user does.
- * @param {string} theme - A ColorThemes value.
- * @return {Promise<void>}
- */
-async function chooseTheme(theme) {
-  await openExtensionPage('/player/options/index.html');
-  await browser.waitUntil(() => browser.execute(() => document.documentElement.dataset.optionsLoaded === 'true'),
-      {timeout: 20000, timeoutMsg: 'the options page never loaded'});
-  await browser.execute((t) => {
-    const select = document.querySelector('#colortheme select');
-    select.value = t;
-    select.dispatchEvent(new Event('change'));
-  }, theme);
 }
 
 /**
@@ -137,24 +120,19 @@ describe('The settings window\'s drop-down lists', function() {
     });
   });
 
-  for (const theme of Object.values(ColorThemes)) {
-    it(`are readable in the ${theme} theme`, async function() {
-      await chooseTheme(theme);
-      await openExtensionPage('/player/index.html');
-      await browser.waitUntil(() => browser.execute(() => !!window.fastStream?.interfaceController),
-          {timeout: 30000, timeoutMsg: 'the player never started'});
-      await browser.execute(() => window.fastStream.interfaceController.optionsWindow.openUI());
-      await browser.switchFrame(await browser.$('.options_frame'));
-      await browser.waitUntil(() => browser.execute(() => document.documentElement.dataset.optionsLoaded === 'true'),
-          {timeout: 20000, timeoutMsg: 'the player\'s settings never loaded'});
-      expect(await browser.execute(() => document.body.dataset.theme)).toBe(theme);
+  it('are readable', async function() {
+    await openExtensionPage('/player/index.html');
+    await browser.waitUntil(() => browser.execute(() => !!window.fastStream?.interfaceController),
+        {timeout: 30000, timeoutMsg: 'the player never started'});
+    await browser.execute(() => window.fastStream.interfaceController.optionsWindow.openUI());
+    await browser.switchFrame(await browser.$('.options_frame'));
+    await browser.waitUntil(() => browser.execute(() => document.documentElement.dataset.optionsLoaded === 'true'),
+        {timeout: 20000, timeoutMsg: 'the player\'s settings never loaded'});
 
-      const list = await openListColors();
-      const ratio = listContrast(list);
-      console.log(`      ${theme}: ${list.scheme} list, ${list.background} over ${list.base}, ` +
-          `text ${list.text}: ${ratio.toFixed(2)}:1`);
-      expect(ratio).toBeGreaterThanOrEqual(MIN_CONTRAST);
-      await browser.switchFrame(null);
-    });
-  }
+    const list = await openListColors();
+    const ratio = listContrast(list);
+    console.log(`      ${list.scheme} list, ${list.background} over ${list.base}, text ${list.text}: ${ratio.toFixed(2)}:1`);
+    expect(ratio).toBeGreaterThanOrEqual(MIN_CONTRAST);
+    await browser.switchFrame(null);
+  });
 });

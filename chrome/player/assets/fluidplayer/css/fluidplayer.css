@@ -5,17 +5,25 @@ body {
     overflow: hidden;
     background-color: black;
 
-    --font-size-small: 16px;
-    --font-size-medium: 18px;
+    /* The menus' text, times --ui-scale: 13 px in a player 640 px wide, 16 px from 960 on. */
+    --font-size-small: clamp(12px, calc(7px + var(--player-size) * 0.009375), 16px);
+    --font-size-medium: calc(var(--font-size-small) + 2px);
 
-    /* A button's size: 28 px from 765 px wide on. Below, all of them together leave the time the room it has at 701 px,
-       and the open volume control gives way too (control-bar-width.e2e.mjs). */
-    --bar-button: clamp(24px, calc(24px + (100vw - 701px) / 16), 28px);
-    --volume-block-width: clamp(150px, calc(100vw - 750px), 210px);
+    --volume-block-width: max(clamp(40px, calc(100vw - 210px), 100px), min(calc(100vw - 750px), 210px));
 
-    /* The control bar grows with a player wider than 1280 px, up to 1920: what its 28 px buttons gain. Everything above
-       the bar goes up with it. */
-    --bar-growth: clamp(0px, calc(1.875vw - 24px), 12px);
+    /* The player's size: its width, or the width its height has in 16:9 when that is less (a flat or very wide one). */
+    --player-size: min(100vw, 177.78vh);
+    /* A button's icon is 28 px in the smallest player and grows with it: 30 px at 640, 36 at 1280, 42 at 1920, 48 at 2560.
+       With its padding a click hits 32 to 70 px. --bar-growth is what the icon gains; everything above the bar goes up with it. */
+    --bar-button: 28px;
+    --bar-growth: clamp(0px, calc(var(--player-size) * 0.009375 - 4px), 36px);
+    /* The menus, the windows and the messages: 1 in the smallest player, 1.13 at 1280. A number: tan(atan2(a, b)) is a / b. */
+    --ui-scale: tan(atan2(calc(60px + var(--bar-growth)), 60px));
+}
+
+/* Full screen is watched from further away: 4 px more. */
+body:has(.fluid_control_fullscreen.out) {
+    --bar-growth: clamp(4px, calc(var(--player-size) * 0.009375), 40px);
 }
 
 .fluid_video_wrapper {
@@ -209,6 +217,7 @@ body {
 }
 
 .fluid_initial_play {
+    zoom: var(--ui-scale);
     width: 60px;
     height: 60px;
     border-radius: 50px;
@@ -239,7 +248,7 @@ body {
     display: inline-block;
     vertical-align: top;
     height: calc(24px + var(--bar-growth));
-    font-size: calc(var(--font-size-small) + var(--bar-growth) * 0.5);
+    font-size: calc(14px + var(--bar-growth) * 0.5);
     font-weight: normal;
     font-style: normal;
     text-align: left;
@@ -248,6 +257,18 @@ body {
     line-height: calc(22px + var(--bar-growth));
     padding: 0px 2px;
     cursor: pointer;
+    flex: none;
+}
+
+/* Open in a full bar, the volume control takes the message's room, then the time's: the time goes to a second row, below the
+   player's edge, rather than over the next button. The first row stays where it was: a button is higher than the bar's row. */
+.tools_container_left:has(>.volume_block:is(:hover, :focus)) {
+    flex: 0 1 auto;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    row-gap: 20px;
+    margin-top: calc(-2px - var(--bar-growth) * 0.2);
 }
 
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container {
@@ -292,6 +313,7 @@ body {
 /* OnScreenDisplay.mjs: a change made from the keyboard (the speed), top left over the
    video as mpv's OSD; shown at once, fading out when the text goes. */
 .osd {
+    zoom: var(--ui-scale);
     position: absolute;
     top: 12px;
     left: 12px;
@@ -366,11 +388,12 @@ body {
 .fluid_controls_right {
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: clamp(2px, var(--bar-growth), 5px);
 }
 
 .tools_container_left {
     height: 100%;
+    flex: none;
 }
 
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container {
@@ -697,7 +720,7 @@ body {
     flex: none;
     height: calc(var(--bar-button) + var(--bar-growth));
     width: calc(var(--bar-button) + var(--bar-growth));
-    padding: 2px;
+    padding: calc(2px + var(--bar-growth) * 0.1);
     color: var(--menu-text-color);
 }
 
@@ -718,6 +741,28 @@ body {
 
 .fluid_button_subtitles {
     color: var(--subtitles-toggle-color);
+}
+
+.main_download {
+    color: var(--download-button-color);
+}
+
+.fluid_button_mpv {
+    color: var(--mpv-button-color);
+}
+
+/* The last save failed (SaveManager.showSaveFailed): until the next one, or the next video. */
+.main_download.failed {
+    color: var(--download-failed-color);
+}
+
+.main_download.failed::after {
+    content: "!";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    font-size: calc(12px + var(--bar-growth) * 0.4);
+    font-weight: bold;
 }
 
 .fluid_button svg:hover {
@@ -821,7 +866,7 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: max(36px, calc(var(--bar-button) + 12px + var(--bar-growth) * 1.4));
+    width: calc(var(--bar-button) + 12px + var(--bar-growth) * 1.4);
     cursor: pointer;
 }
 
@@ -1071,7 +1116,9 @@ body {
     z-index: 888888;
     position: absolute;
     right: 0px;
-    bottom: calc(40px + var(--bar-growth));
+    /* zoom also multiplies a length of the element's own: those that measure the bar or the player are divided by it. */
+    zoom: var(--ui-scale);
+    bottom: calc((40px + var(--bar-growth)) / var(--ui-scale));
     white-space: normal;
     word-wrap: break-word;
     overflow-y: auto;
@@ -1085,12 +1132,12 @@ body {
 
 .rate_menu_container,
 .menu_container {
-    max-height: calc(100vh - 55px - var(--bar-growth));
+    max-height: calc((100vh - 55px - var(--bar-growth)) / var(--ui-scale));
 }
 
 .expanded .rate_menu_container,
 .expanded .menu_container {
-    max-height: calc(100vh - 135px - var(--bar-growth));
+    max-height: calc((100vh - 135px - var(--bar-growth)) / var(--ui-scale));
 }
 
 .status_message {
@@ -1098,12 +1145,13 @@ body {
     height: calc(24px + var(--bar-growth));
     line-height: calc(22px + var(--bar-growth));
     vertical-align: top;
-    font-size: calc(15px + var(--bar-growth) * 0.5);
+    font-size: calc(14px + var(--bar-growth) * 0.5);
     margin-left: 2px;
     overflow: hidden;
     text-overflow: ellipsis;
-    flex: 0 1 auto;
-    min-width: 50px;
+    /* It gives way before the tools do; ToolManager keeps some room for it. */
+    flex: 0 1000 auto;
+    min-width: 0;
 }
 
 .status_message.success {
@@ -1148,13 +1196,14 @@ body {
 
 /* StatusManager.updateFullText: a status message the bar cuts short, whole and wrapped above the bar. */
 .status_full_text {
+    zoom: var(--ui-scale);
     position: absolute;
-    left: 15px;
+    left: calc(15px / var(--ui-scale));
     bottom: 100%;
     margin-bottom: 4px;
     width: max-content;
     max-width: calc(100% - 30px);
-    max-height: calc(100vh - 65px - var(--bar-growth));
+    max-height: calc((100vh - 65px - var(--bar-growth)) / var(--ui-scale));
     overflow: hidden;
     box-sizing: border-box;
     padding: 4px 8px;
@@ -1175,7 +1224,7 @@ body {
 }
 
 .expanded.controls_visible .status_full_text {
-    max-height: calc(100vh - 145px - var(--bar-growth));
+    max-height: calc((100vh - 145px - var(--bar-growth)) / var(--ui-scale));
 }
 
 .status_announce {
@@ -1200,6 +1249,7 @@ body {
 }
 
 .reset_failed {
+    zoom: var(--ui-scale);
     color: var(--status-error-color);
     display: inline-block;
     height: 24px;
@@ -1262,6 +1312,7 @@ body {
 }
 
 .report_problem {
+    zoom: var(--ui-scale);
     flex: none;
     height: 22px;
     line-height: 20px;
@@ -1325,7 +1376,8 @@ body {
 .hide_button {
     color: var(--popbutton-text-color);
     position: absolute;
-    bottom: calc(50px + var(--bar-growth));
+    zoom: var(--ui-scale);
+    bottom: calc((50px + var(--bar-growth)) / var(--ui-scale));
     left: 12px;
     background-color: var(--popbutton-background-color);
     padding: 0px;
@@ -1349,7 +1401,8 @@ body {
 .next_video_button {
     color: var(--popbutton-text-color);
     position: absolute;
-    bottom: calc(50px + var(--bar-growth));
+    zoom: var(--ui-scale);
+    bottom: calc((50px + var(--bar-growth)) / var(--ui-scale));
     right: 52px;
     background-color: var(--popbutton-background-color);
     border: var(--popbutton-border);
@@ -1364,6 +1417,7 @@ body {
     position: absolute;
     top: 12px;
     left: 12px;
+    zoom: var(--ui-scale);
     max-width: calc(100% - 24px);
     box-sizing: border-box;
     background-color: var(--popbutton-background-color);
@@ -1383,14 +1437,15 @@ body {
 .fluid_video_wrapper.fluid_player_layout_default.expanded.controls_visible .hide_button,
 .fluid_video_wrapper.fluid_player_layout_default.expanded.controls_visible .next_video_button,
 .fluid_video_wrapper.fluid_player_layout_default.expanded.controls_visible .next_video_cancel {
-    bottom: calc(130px + var(--bar-growth));
+    bottom: calc((130px + var(--bar-growth)) / var(--ui-scale));
 }
 
 /* Beside the countdown: stops autoplay for this tab. */
 .next_video_cancel {
     color: var(--popbutton-text-color);
     position: absolute;
-    bottom: calc(50px + var(--bar-growth));
+    zoom: var(--ui-scale);
+    bottom: calc((50px + var(--bar-growth)) / var(--ui-scale));
     right: 12px;
     width: 34px;
     box-sizing: border-box;
@@ -1582,7 +1637,8 @@ body {
     border: var(--popwindow-border);
     position: absolute;
     top: 20px;
-    bottom: calc(60px + var(--bar-growth));
+    zoom: var(--ui-scale);
+    bottom: calc((60px + var(--bar-growth)) / var(--ui-scale));
     left: 10%;
     right: 10%;
     background-color: var(--popwindow-background-color);
@@ -1602,7 +1658,7 @@ body {
 }
 
 .expanded.controls_visible .popwindow {
-    bottom: calc(140px + var(--bar-growth));
+    bottom: calc((140px + var(--bar-growth)) / var(--ui-scale));
 }
 
 .dropdown {
@@ -1634,7 +1690,7 @@ body {
 
 .dropdown .items {
     overflow-y: auto;
-    max-height: calc(80vh - 50px);
+    max-height: calc((80vh - 50px) / var(--ui-scale));
     display: none;
     z-index: 1000;
 }
@@ -2234,10 +2290,11 @@ body {
 
 .rate_menu_container {
     position: absolute;
-    bottom: calc(40px + var(--bar-growth));
+    zoom: var(--ui-scale);
+    bottom: calc((40px + var(--bar-growth)) / var(--ui-scale));
     width: 60px;
     transform: translate(-50%, 0%);
-    left: calc(13px + var(--bar-growth) / 2);
+    left: 50%;
     overflow: hidden;
     border-top-right-radius: 4px;
     border-top-left-radius: 4px;
@@ -2464,12 +2521,12 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
 
 .fluid_controls_extra_tools .rate_menu_container,
 .fluid_controls_extra_tools .menu_container {
-    max-height: calc(100vh - 105px - var(--bar-growth) * 2);
+    max-height: calc((100vh - 105px - var(--bar-growth) * 2) / var(--ui-scale));
 }
 
 .expanded .fluid_controls_extra_tools .rate_menu_container,
 .expanded .fluid_controls_extra_tools .menu_container {
-    max-height: calc(100vh - 185px - var(--bar-growth) * 2);
+    max-height: calc((100vh - 185px - var(--bar-growth) * 2) / var(--ui-scale));
 }
 
 .loop_menu {
@@ -2533,7 +2590,7 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
 }
 
 /* With every button there, the bar has no room left for it beside the message: above the bar then. */
-@media screen and (max-width: 960px) {
+@media screen and (max-width: 1100px) {
     .report_problem {
         position: absolute;
         right: 0;
@@ -2550,35 +2607,13 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
 
 /* when screen is 700x or smaller */
 @media screen and (max-width: 700px) {
-    body {
-        --font-size-small: 13px;
-        --font-size-medium: 16px;
-        --bar-button: clamp(18px, calc(18px + (100vw - 540px) / 16), 21px);
-        --volume-block-width: clamp(100px, calc(100vw - 575px), 150px);
-    }
-
     .fluid_controls_right.reordering,
     .fluid_controls_extra_tools.reordering {
         min-width: 280px;
     }
 
-    .fluid_controls_extra_tools {
-        gap: 2px;
-    }
-
-    .fluid_controls_right,
-    .fluid_controls_left,
-    .tools_container_left {
-        gap: 2px;
-    }
-
-    .status_message,
-    .status_full_text,
-    .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_control_duration {
-        font-size: 13px;
-    }
-
     .status_full_text {
+        font-size: 13px;
         line-height: 18px;
     }
 
@@ -2608,37 +2643,12 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
     .rate-changer-list>div {
         width: 50px;
     }
-
-    .nextvideo_banner,
-    .volume_banner,
-    .rate_menu_banner {
-        font-size: 7px;
-    }
-
-    .count_banner {
-        font-size: 10px;
-        line-height: 12px;
-        padding: 0px 2px;
-    }
-
 }
 
 @media screen and (max-width: 500px) {
-
-    body {
-        --font-size-small: 9px;
-        --volume-block-width: 100px;
-    }
-
-    .fluid_controls_right:not(.reordering)>.fluid_button_soundwave,
-    .fluid_controls_right:not(.reordering)>.fluid_button_link,
-    .fluid_controls_right:not(.reordering)>.fluid_button_settings {
-        display: none !important;
-    }
-
     .loop_menu,
     .subtitles_menu {
-        width: 150px;
+        width: 180px;
     }
 
     .now_button {
