@@ -762,6 +762,23 @@ describe('several mpv windows', () => {
       expect(playOf(S2)).toMatchObject({window: WindowB});
     });
 
+    it('sends the declined stream of the episode shown once mpv gets there, also with a time in its address since', async () => {
+      await load([S1], true);
+      episodeLinks[1] = {hasNext: true, next: EP2, hasPrevious: false, previous: null, seriesEnd: false};
+      await pageLoads(1, EP1, S1);
+      const port = bg.ports[0];
+      port.mpv = {};
+      await pageLoads(1, EP2, S2);
+      choose(port, 'none');
+      await bg.wait(100);
+      expect(playOf(S2)).toBeUndefined();
+      await bg.navigated(1, `${EP2}?t=120`);
+      ends(port, playOf(S1).target);
+      await bg.wait(6500);
+      expect(playOf(S2)).toMatchObject({window: WindowB});
+      expect(bg.reloaded).toEqual([]);
+    });
+
     it('answers an offer a newer stream replaced with none, and ignores a choice for it', async () => {
       const port = await secondStream();
       const first = offerCommands(port)[0][2];

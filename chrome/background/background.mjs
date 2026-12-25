@@ -14,6 +14,7 @@ import {BackgroundUtils} from './BackgroundUtils.mjs';
 import {watchSettingsForCloud} from './CloudAutoUpload.mjs';
 import {bufferKey, BufferStash, nearKey} from './BufferStash.mjs';
 import {BufferKeepAlarm, keptBufferDisk} from './KeptBufferDisk.mjs';
+import {isSamePage} from './EpisodePage.mjs';
 import {fsblobRoot, GoneSessions} from './GoneSessions.mjs';
 import {bufferKeepMs} from '../player/options/BufferKeep.mjs';
 import {pruneSessions, STALE_MS} from '../player/network/SessionPrune.mjs';
@@ -560,6 +561,8 @@ BackgroundUtils.onTabUpdated(async (tabid, changeInfo, tabobj) => {
 
     // Only the fragment changed: the same page, whose player plays on.
     const samePage = BackgroundUtils.isSamePageUrlChange(tab.url, changeInfo.url);
+    // A time or a language put into the address: the streams seen are still this page's.
+    const sameShown = isSamePage(tab.url, changeInfo.url);
     tab.url = changeInfo.url;
 
     if (!samePage) {
@@ -587,7 +590,7 @@ BackgroundUtils.onTabUpdated(async (tabid, changeInfo, tabobj) => {
       }
       // The auto-open latch is per page: a second episode on the same site would find it set.
       tab.mpvPage++;
-      tab.mpvPageAt = Date.now();
+      if (!sameShown) tab.mpvPageAt = Date.now();
       tab.mpvAutoOpened = false;
       tab.mpvSentUrls.clear();
       tab.mpvError = null;

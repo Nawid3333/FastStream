@@ -1283,11 +1283,12 @@ export async function loadInto(target, options, fullscreen, ipcRequest, queue = 
  * Whether the open mpv's window is minimized: gpu-next can fail to start a file's video in one ("Could not initialize
  * video chain"), and mpv ends.
  * @param {(commands: Array<Object>) => ReturnType<typeof mpvIpcRequest>} ipcRequest - Bound to its pipe.
- * @return {Promise<boolean>} False without an answer.
+ * @return {Promise<boolean>} True without an answer: it may be. An error is one: mpv has no window then.
  */
 async function isMinimized(ipcRequest) {
   const {replies = []} = await ipcRequest([{command: ['get_property', 'window-minimized']}]);
-  return replies.some((reply) => /** @type {{data?: *}} */ (reply).data === true);
+  const [reply] = /** @type {Array<{data?: *}>} */ (replies);
+  return !reply || reply.data === true;
 }
 
 /**

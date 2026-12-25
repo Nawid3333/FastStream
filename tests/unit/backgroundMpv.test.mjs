@@ -2569,6 +2569,115 @@ describe('MPV autoplay: an episode\'s end, or mpv\'s key, goes on to the next on
         expect(navigations).toEqual([]);
       });
 
+      /** The tab's next lookups wait until the returned function is called, but the first ones. */
+      function holdLookups(after) {
+        const {get} = chrome.tabs;
+        let calls = 0;
+        /** @type {Array<() => void>} */
+        const held = [];
+        chrome.tabs.get = async (id) => {
+          if (++calls > after) await new Promise((resolve) => held.push(resolve));
+          return get(id);
+        };
+        return () => {
+          chrome.tabs.get = get;
+          held.forEach((resolve) => resolve());
+        };
+      }
+
+      // The lookups: the container, with the page's links, then the new tab's window.
+      it.each([['its links are read', 0], ['the window is looked up', 1]])(
+          'opens nothing when another stream of the tab took the window while %s', async (_, after) => {
+            const port = await movedTo(SERIES_B);
+            const {Tabs} = await import('../../chrome/background/background.mjs');
+            const {watchMpvFor} = await import('../../chrome/background/MpvMode.mjs');
+            const go = holdLookups(after);
+            port.emit({type: 'ended', path: S1});
+            await bg.wait(100);
+            watchMpvFor(Tabs.getTab(1), S3);
+            go();
+            await bg.wait(200);
+            expect(bg.createdTabs).toEqual([]);
+            expect(navigations).toEqual([]);
+          });
+
+      it.each([['its links are read', 0], ['the window is looked up', 1]])(
+          'goes on with nothing when MPV is switched off in the tab while %s', async (_, after) => {
+            const port = await movedTo(SERIES_B);
+            const {Tabs, userTurnedOff} = await import('../../chrome/background/background.mjs');
+            const tab = Tabs.getTab(1);
+            const go = holdLookups(after);
+            port.emit({type: 'ended', path: S1});
+            await bg.wait(100);
+            userTurnedOff(tab);
+            tab.isOn = false;
+            tab.isMpv = false;
+            go();
+            await bg.wait(200);
+            expect(bg.createdTabs).toEqual([]);
+            expect(navigations).toEqual([]);
+            expect(notices(port)).toEqual(['its tab is closed, or not in MPV mode']);
+          });
+
+      it('closes the new tab again when MPV is switched off in the tab while it is made', async () => {
+        const port = await movedTo(SERIES_B);
+        const {Tabs, userTurnedOff} = await import('../../chrome/background/background.mjs');
+        let made;
+        bg.chrome.tabs.create = (props) => new Promise((resolve) => {
+          made = () => resolve({id: 1500, ...props});
+        });
+        port.emit({type: 'ended', path: S1});
+        await bg.wait(100);
+        userTurnedOff(Tabs.getTab(1));
+        made();
+        await bg.wait(100);
+        expect(bg.removedTabs).toEqual([1500]);
+        expect(notices(port)).toEqual(['its tab is closed, or not in MPV mode']);
+        // The tab left is not taken for a closed one.
+        port.emit({type: 'request', action: 'next'});
+        await bg.wait(100);
+        expect(notices(port)).toHaveLength(2);
+      });
+
+      it('goes on from mpv\'s episode while the tab opened for the next brought no stream', async () => {
+        const port = await movedTo(SERIES_B, {}, {1: linksTo(EP2, EP0), 1000: linksTo(EP3, EP1)});
+        port.emit({type: 'ended', path: S1});
+        await bg.wait(100);
+        expect(bg.createdTabs.map((t) => t.url)).toEqual([EP2]);
+        // Before its address came, and after: the same tab still loads it.
+        port.emit({type: 'request', action: 'next'});
+        await bg.wait(100);
+        await bg.navigated(1000, EP2);
+        await bg.frameAdded(1000, 0, EP2, 'ep2');
+        port.emit({type: 'request', action: 'next'});
+        await bg.wait(100);
+        expect(bg.createdTabs).toHaveLength(1);
+        expect(bg.reloaded).toEqual([]);
+        expect(navigations).toEqual([]);
+        // Its minute is over: loaded again, not episode 3.
+        await bg.wait(61000);
+        port.emit({type: 'request', action: 'next'});
+        await bg.wait(500);
+        expect(bg.reloaded).toEqual([1000]);
+        expect(navigations).toEqual([]);
+        // Back is before episode 1, in a tab that takes the first one's place.
+        port.emit({type: 'request', action: 'previous'});
+        await bg.wait(200);
+        expect(bg.createdTabs.map((t) => t.url)).toEqual([EP2, EP0]);
+        expect(bg.removedTabs).toEqual([1000]);
+      });
+
+      it('opens the episode again when the tab opened for it was closed before its stream came', async () => {
+        const port = await movedTo(SERIES_B);
+        port.emit({type: 'ended', path: S1});
+        await bg.wait(100);
+        await bg.navigated(1000, EP2);
+        await bg.closed(1000);
+        port.emit({type: 'request', action: 'next'});
+        await bg.wait(100);
+        expect(bg.createdTabs.map((t) => t.url)).toEqual([EP2, EP2]);
+      });
+
       it('follows the other series once its stream went to mpv', async () => {
         const port = await movedTo(SERIES_B, {}, {1: linksTo(EP2, EP0)});
         await bg.frameAdded(1, 5, 'https://hoster.test/e/b', 'hosterB');

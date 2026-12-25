@@ -620,6 +620,21 @@ describe('playMpv', () => {
     expect(io.record.asks.flatMap((ask) => ask.commands)).toContainEqual(['set_property', 'fullscreen', true]);
   });
 
+  it('raises an open window for raise: false where mpv did not say whether it is minimized, not where it has none', async () => {
+    const answered = async (minimized) => {
+      const io = stand({
+        running: [basePipe],
+        answer: (commands) => (commands[0].command[1] === 'window-minimized' ? minimized : null),
+      });
+      await playMpv('mpv.exe', play({raise: false}), {ipcToken: token}, io);
+      return io.record.focused;
+    };
+    expect(await answered({ok: false, busy: true})).toEqual([4242]);
+    expect(await answered({ok: true, replies: []})).toEqual([4242]);
+    expect(await answered({ok: true, replies: [{request_id: 1, error: 'property unavailable'}]})).toEqual([]);
+    expect(await answered({ok: true, replies: [{request_id: 1, error: 'success', data: false}]})).toEqual([]);
+  });
+
   it('raises no window off Windows', async () => {
     const reuse = stand({running: [ipcPipeFor({ipcToken: token}, 'linux')]});
     expect(await playMpv('/usr/bin/mpv', play(), {ipcToken: token}, {...reuse, platform: 'linux'}))
