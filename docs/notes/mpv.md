@@ -879,15 +879,41 @@ page lists no files (`pageQualityChoice` found none): the page switches to the s
 and mpv gets the file it loads then. Not for the player's mpv button (it names `qualities`: what
 the player plays stays). The caps: the menu's answer within 2 s of the hand-off's start (a page
 without a menu adds at most that to it, less what the other waits take anyway), the switch within
-4 s of that answer; past either, the page's own file goes. mpv gets no list: the menu's other
-entries have no files, so mpv's own Quality menu cannot offer them (it would need the page to
-switch, which only the page can). The page plays the switched file after its switch, and in the
+4 s of that answer; past either, the page's own file goes. mpv gets the menu's entries ("A pick in
+mpv the page has to make" below). The page plays the switched file after its switch, and in the
 shortcut's MPV that play comes within the user's press and is reported: `sendPlayedToMpv` waits
 for a switch still running in the tab (`pageMenuSwitching`), and the send's record
 (`mpvLastPlaySend.also`) knows the switched file, so it counts as the same send. The allowlist's
 MPV sends nothing twice by its latch (`mpvAutoOpened`), and the window's watch follows the URL
 sent. Tested in `backgroundPageMenuQuality.test.mjs` with the background's real listeners and a
 stand-in page (each part red without its change); not tried live.
+
+**A pick in mpv the page has to make (2026-12-25, `MpvMenuQuality.mjs`).** The entries of such a menu
+have no files until the page's player switches, so mpv had no Quality menu there at all. They go in
+`fs-quality=` too: `{label, height, pick}`, a key in place of the url, for each the page has not played
+yet. mpv-config's `faststream-quality.lua` sends the key of the one picked as `script-message
+faststream-quality-pick <key>`, which the relay passes on (`quality`); the background has the page's
+player switch (`switchPageMenu`, as before a start) and answers `faststream-quality-file <key> <url>`,
+and the script loads the file as any other of the list: from where the video is by then, with the same
+headers, tags and subtitles. mpv plays on meanwhile (a few seconds, the page's 5 s for its new file at most
+and its menus' waits). No new helper: its allowlist lets `faststream-*` script messages through, and the
+script takes only http(s), only for the entry it asked for.
+- *The rules* are the player's: the file only from the played file's origin (it gets that one's headers),
+  only while the same page is in the frame, an empty answer otherwise, with a banner in mpv's window. A url over
+  2048 characters (the helper's limit for a message) counts as none. A page switches to one at a time: a second
+  pick waits, or its file would be taken for the first one's. A player that went on to another video in the
+  same page is left alone (`playing`: the files of the one mpv has). The new file is the stream sent
+  (`isSentStream`), so its end goes on to the next episode, and the page's play of it is no new video.
+- *The page* stays paused meanwhile (`HOLD_PAGE_MEDIA`, let go 3 s after its switch): its player starts the
+  new file by itself. Only with "Pause the page's video".
+- *Every way to mpv:* the allowlist's, the shortcut's, autoplay's next episode, a queued stream and the
+  player's button (its source's entries, only from the page frame it sits in). Each needs the watch: with
+  a window per stream, or an mpv setup without this script, the entries with files stay, the others are left out.
+- *Not done:* having the page switch through its whole menu before the hand-off, to know every address:
+  each switch loads a file and takes seconds, and the links may be made for one use.
+- *Tests:* `backgroundMpvMenuQuality.test.mjs` (the list, the switch, the hold, foreign and missing answers, a page
+  that went, the player's button; every command against the helper's allowlist), `MpvRelayWatch.test.mjs`. The script:
+  mpv-config's tests. The two sides together were not run with a real mpv.
 
 Host 14 also tells an end that mpv does not mark (his report, 2026-10-13: MPV autoplay did not
 start after skipping to the end; he had to go back and play the last seconds). A skip past

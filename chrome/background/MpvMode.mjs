@@ -8,6 +8,7 @@ import {BackgroundUtils} from './BackgroundUtils.mjs';
 import {isSamePage} from './EpisodePage.mjs';
 import {MpvBackend} from './MpvBackend.mjs';
 import {hlsPackage} from './MpvHlsPackage.mjs';
+import {offerMenu, pickInMpv} from './MpvMenuQuality.mjs';
 import {
   MaxTitleChars,
   WindowAskMs,
@@ -24,9 +25,10 @@ import {isMpvContentType, streamTitle} from './MpvTarget.mjs';
 import {MpvWindows} from './MpvWindows.mjs';
 import {UrlMatchList} from './UrlMatchList.mjs';
 import {youTubeVideo} from './YouTubeVideo.mjs';
-import {AutoEnableList, CaptionScrapeWaitMs, HlsQualitiesWaitMs, Lengths, Logging, Options, PageSubtitles, SourceLengthWaitMs, Tabs, VpnMirror, askFrame, closeReopenedTab, ensureOptions, hlsPackageIo, hlsQualityChoice, isSentStream, isTabOpen, newestOfLongest, notifySeriesEnd, openPlayersWithSources, pageQualityChoice, pauseTabMedia, saveOption, scrapeCaptionsTags, startPagePlayers, tabHasPlayer, tabTitle, takeScrapedCaptions, userTurnedOff} from './background.mjs';
+import {AutoEnableList, CaptionScrapeWaitMs, HlsQualitiesWaitMs, Lengths, Logging, Options, PageSubtitles, SourceLengthWaitMs, Tabs, VpnMirror, askFrame, closeReopenedTab, ensureOptions, hlsPackageIo, hlsQualityChoice, isSentStream, isTabOpen, newestOfLongest, notifySeriesEnd, openPlayersWithSources, pageQualityChoice, pauseTabMedia, saveOption, scrapeCaptionsTags, sendPageMediaHold, startPagePlayers, tabHasPlayer, tabTitle, takeScrapedCaptions, userTurnedOff} from './background.mjs';
 
 /** @typedef {import('./TabTracker.mjs').TabHolder} TabHolder */
+/** @typedef {import('./MpvMenuQuality.mjs').MpvQuality} MpvQuality */
 /** @typedef {import('./TabTracker.mjs').FrameHolder} FrameHolder */
 /** @typedef {import('./TabTracker.mjs').TrackedSource} TrackedSource */
 /** @typedef {import('./background.mjs').TabExtras} TabExtras */
@@ -415,7 +417,7 @@ export function tabSources(tab) {
 /**
  * A stream queued in an mpv window (mpv-config's queue): followed as the window's own once mpv plays it.
  * page and links: the page it was sent from, and that page's episodes (null until read).
- * @typedef {{tabId: number, url: string, qualities: ?Array<{url: string}>, local: ?string, page: string,
+ * @typedef {{tabId: number, url: string, qualities: ?MpvQuality[], local: ?string, page: string,
  *   links: ?EpisodeLinksOfTab}} QueuedStream
  */
 /**
@@ -425,7 +427,7 @@ export function tabSources(tab) {
  * whether the end of the window's stream was left to that queue (resumeHeldEnd); page the address of the page its
  * stream came from, and links that page's episodes: mpv's episode, whatever the tab shows since; opened the tab opened
  * for the episode after (or before) it, until its stream goes to mpv (left: the tab that stayed on another page); taken counts the streams that took the window.
- * @typedef {{window: string, tabId: number, url: string, qualities: ?Array<{url: string}>, local: ?string,
+ * @typedef {{window: string, tabId: number, url: string, qualities: ?MpvQuality[], local: ?string,
  *   usedAt: number, offer: ?import('./MpvOffer.mjs').PendingOffer, placing: Promise<void>, queued: Array<QueuedStream>,
  *   mpvQueued: number, heldEnd: boolean, alive: boolean, going: boolean, countdown: ?ReturnType<typeof setTimeout>, countdownAsks: number,
  *   stalled: ?ReturnType<typeof setTimeout>,
@@ -609,7 +611,7 @@ export function syncAllMpvAutoplay() {
  * Only mpv windows of the single-instance use: with a window per stream none is followed.
  * @param {TabHolder} tab
  * @param {string} url
- * @param {?Array<{url: string}>} [qualities]
+ * @param {?MpvQuality[]} [qualities]
  * @param {?string} [local] - The playlist file mpv plays the stream from (a stream's playlists), its path in mpv.
  * @param {string} [window] - The helper's id of the window it plays in, '' for the one on its own pipe.
  * @param {{page: string, links: ?EpisodeLinksOfTab}} [from] - The page it was sent from, and its episodes where they
@@ -712,7 +714,7 @@ const MaxQueuedStreams = 50;
  * @param {string} window
  * @param {?TabHolder} tab
  * @param {string} url
- * @param {?Array<{url: string}>} qualities
+ * @param {?MpvQuality[]} qualities
  * @param {?string} local
  * @param {string} [page] - The page it was sent from.
  */
@@ -916,6 +918,13 @@ export function onMpvWatchEvent(state, event) {
     goToEpisode(state, event.action);
   } else if (event.type === 'choice') {
     answerOffer(state, event.id, event.choice);
+  } else if (event.type === 'quality') {
+    pickInMpv(state, event.pick, {
+      hold: (frame, held) => {
+        if ((Options.mpvPausePage || !held) && isTabOpen(frame.tab)) sendPageMediaHold(frame.tab, held);
+      },
+      text: (key, label) => chrome.i18n.getMessage(key, [label]) || label,
+    }).catch((e) => console.error('A quality picked in mpv failed', e));
   } else if (event.type === 'queued') {
     const before = state.mpvQueued;
     state.mpvQueued = event.count;
@@ -1670,17 +1679,15 @@ export async function openInMpv(tabId, url, ...rest) {
   // The page's qualities: mpv gets the one the quality setting asks for, and the list; not for the player's button.
   if (tabId !== undefined && tabId >= 0 && !(rest[5] && 'qualities' in rest[5])) {
     const choice = await pageQualityChoice(Tabs.getTab(tabId), url);
+    const switched = !choice && menu ? await awaitMenuChoice(menu) : null;
     if (choice) {
       if (Logging && choice.url !== url) console.log('[MPV] the page\'s best quality instead:', choice.url);
       url = choice.url;
       rest[5] = {...(rest[5] || {}), qualities: choice.list};
-    } else if (menu) {
-      // No list goes to mpv: the menu's entries have no files.
-      const switched = await awaitMenuChoice(menu);
-      if (switched && switched.url !== url) {
-        if (Logging) console.log('[MPV] the page player\'s menu quality instead:', switched.url);
-        url = switched.url;
-      }
+    } else if (menu && switched) {
+      if (Logging && switched.url !== url) console.log('[MPV] the page player\'s menu quality instead:', switched.url);
+      url = switched.url;
+      rest[5] = {...(rest[5] || {}), qualities: offerMenu(menu.frame, url, switched.qualities, menu)};
     }
   }
   // An HLS stream: its master's quality for the setting, and the list; not for the player's button.

@@ -276,6 +276,12 @@ describe('fs-quality (faststream-quality.lua reads it)', () => {
     expect(tagged(target).some((entry) => entry.url === target.slice(0, target.indexOf('#')))).toBe(true);
   });
 
+  it('names one the page has yet to switch to by its key, without a url', async () => {
+    const list = [qualities[0], {url: null, label: '1080p', height: 1080, pick: 'ab12-1-2'}, {url: null, label: 'x', height: 1, pick: 'a b'}];
+    expect(tagged(await Target.mpvTargetUrl({url: qualities[0].url, qualities: list})))
+        .toEqual([qualities[0], {label: '1080p', height: 1080, pick: 'ab12-1-2'}]);
+  });
+
   it('keeps only http(s) files of at most 2048 characters, short plain labels, whole heights, of the first 12', () => {
     const lists = QUALITY_LISTS.map((list) => {
       const fragment = Target.qualityFragmentFor(list);

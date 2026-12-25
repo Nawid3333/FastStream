@@ -19,6 +19,7 @@ import {browser, expect} from '@wdio/globals';
 import {h264Encoder} from '../buildFixtures.mjs';
 import {inExtensionPage} from '../extension-page.mjs';
 import {byteRange, sendFile} from '../serveFile.mjs';
+import {EXTENSION_UUID} from '../wdio.extension.conf.mjs';
 
 const PORT = 41969;
 const SITE = `http://127.0.0.1:${PORT}`;
@@ -289,5 +290,36 @@ describe('A page player that makes a file only of the quality picked in its menu
       return {picked: window.picked, videos: videos.length, paused: videos.every((v) => v.paused)};
     });
     expect(page).toEqual({picked: '360p', videos: 1, paused: true});
+  });
+
+  it('leaves the page\'s player alone when a quality is picked for another video than it plays', async function() {
+    await enterPlayer();
+    const {file, control, frameId} = await browser.execute(() => {
+      const {url, qualities, pageFrameId} = window.fastStream.source;
+      return {file: url, control: qualities[0].control, frameId: pageFrameId};
+    });
+    await browser.switchFrame(null);
+    const page = await browser.getWindowHandle();
+    // As the background asks for a pick in mpv (MpvMenuQuality.mjs), from a page of the add-on beside it.
+    await browser.execute((url) => void window.open(url, '_blank'), `moz-extension://${EXTENSION_UUID}/player/index.html?t=${Date.now()}`);
+    const answers = [];
+    try {
+      await browser.waitUntil(async () => {
+        await browser.switchToWindow((await browser.getWindowHandles()).at(-1));
+        return browser.execute(() => typeof chrome !== 'undefined' && !!chrome.tabs?.query && document.readyState === 'complete').catch(() => false);
+      }, {timeout: 20000, interval: 200, timeoutMsg: 'the add-on\'s page never opened'});
+      for (const playing of [[`${HOSTER}/media/999.mp4`], [file]]) {
+        answers.push(await browser.execute(async (site, frameId, message) => {
+          const [tab] = await chrome.tabs.query({url: site + '/*'});
+          return chrome.tabs.sendMessage(tab.id, message, {frameId});
+        }, SITE, frameId, {type: 'PAGE_QUALITY_SELECT', ...control, playing}));
+      }
+    } finally {
+      if (await browser.getWindowHandle() !== page) await browser.closeWindow();
+      await browser.switchToWindow(page);
+    }
+    console.log('      answers:', JSON.stringify(answers));
+    expect(answers[0]).toEqual({changed: false, error: 'another video'});
+    expect(answers[1].error).not.toBe('another video');
   });
 });

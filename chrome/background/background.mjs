@@ -9,6 +9,7 @@ import {Utils} from '../player/utils/Utils.mjs';
 import {getAddressKey} from '../player/utils/AddressKey.mjs';
 import {EnvUtils} from '../player/utils/EnvUtils.mjs';
 import {desiredHeight, listForSource, pickQuality} from '../player/utils/PageQualityPick.mjs';
+import {playersQualities} from './MpvMenuQuality.mjs';
 import {startMenuChoice, withMenuQualities} from './PageMenuQuality.mjs';
 import {BackgroundUtils} from './BackgroundUtils.mjs';
 import {watchSettingsForCloud} from './CloudAutoUpload.mjs';
@@ -879,7 +880,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           // Known here whatever becomes of the tab.
           private: sender.tab?.incognito,
           // Given either way, so openInMpv sends the one the player plays.
-          qualities: Array.isArray(msg.qualities) ? msg.qualities : null,
+          qualities: playersQualities(msg, sender, sender.tab ? Tabs.getTab(/** @type {number} */ (sender.tab.id)) : null),
           whileAsked: pausePlayerWhileAsked(sender),
         })).then((result) => {
       if (Logging) console.log('[MPV] MPV_OPEN result:', JSON.stringify(result));
@@ -3104,15 +3105,15 @@ export function closeReopenedTab(tab) {
  * The URL as sent, as the URL parser writes it, before mpv's # tags; another quality sent along counts.
  * @param {*} path
  * @param {string} url
- * @param {?Array<{url: string}>} [qualities]
+ * @param {?Array<{url: ?string}>} [qualities]
  * @return {boolean}
  */
 export function isSentStream(path, url, qualities = null) {
   if (typeof path !== 'string' || typeof url !== 'string') return false;
   const playing = path.split('#')[0];
-  const parsedWithoutHash = /** @param {string} candidate */ (candidate) => {
+  const parsedWithoutHash = /** @param {?string} candidate */ (candidate) => {
     try {
-      const parsed = new URL(candidate);
+      const parsed = new URL(candidate || '');
       parsed.hash = '';
       return parsed.href;
     } catch (e) {
@@ -3420,8 +3421,9 @@ function showsNoVideo(source, frame) {
 /**
  * Opening a player pauses only what is inside its box: a site's player outside it played on.
  * @param {TabHolder} tab
+ * @param {boolean} [also] - Held whatever plays (a page's player switching its quality for mpv).
  */
-function sendPageMediaHold(tab) {
+export function sendPageMediaHold(tab, also = false) {
   for (const frameId of tab.playingPlayers) {
     if (!tab.getFrame(frameId)) {
       tab.playingPlayers.delete(frameId);
@@ -3429,7 +3431,7 @@ function sendPageMediaHold(tab) {
   }
   chrome.tabs.sendMessage(tab.tabId, {
     type: MessageTypes.HOLD_PAGE_MEDIA,
-    hold: tab.playingPlayers.size > 0,
+    hold: also || tab.playingPlayers.size > 0,
   }, () => {
     // A frame without a content script is normal here.
     BackgroundUtils.checkMessageError('hold_page_media', true);

@@ -503,6 +503,17 @@ describe('the relay watch', () => {
     ]);
   });
 
+  it('passes on a quality picked in mpv that only the page can switch to', () => {
+    const {events, mpv} = relaying();
+    mpv({event: 'client-message', args: ['faststream-quality-pick', 'ab12-1-2']});
+    // Its own answer comes back to it too.
+    mpv({event: 'client-message', args: ['faststream-quality-file', 'ab12-1-2', 'https://h.test/1080.mp4']});
+    mpv({event: 'client-message', args: ['faststream-quality-pick', '']});
+    mpv({event: 'client-message', args: ['faststream-quality-pick', 7]});
+    mpv({event: 'client-message', args: ['faststream-quality-pick']});
+    expect(events.filter((e) => e.type !== 'watching')).toEqual([{type: 'quality', pick: 'ab12-1-2'}]);
+  });
+
   it('tells how many wait in mpv-config\'s queue, as mpv publishes it; none published is none', () => {
     const {events, mpv} = relaying();
     const queued = (data) => mpv({

@@ -828,13 +828,16 @@ const PageQualityControl = (() => {
    * Switches the page's player to one of its qualities and says what it plays then.
    * @param {number} id - From probe.
    * @param {number} index - In its choices.
+   * @param {string[]} [playing] - The files of the video meant: none is switched when the player went on to another.
    * @return {Promise<{url?: string, width?: number, height?: number, changed: boolean, error?: string}>}
    */
-  function select(id, index) {
+  function select(id, index, playing) {
     return serial(async () => {
       const known = found.get(id);
       const label = known?.labels[index];
       if (!known || !label) return {changed: false, error: 'unknown'};
+      const file = known.video.currentSrc.replace(/#.*$/, '');
+      if (Array.isArray(playing) && /^https?:/.test(file) && !playing.includes(file)) return {changed: false, error: 'another video'};
       const root = playerRoot(known.video);
       const opener = () => known.path.length ? findStep(root, known.path[0]) : null;
       /** @type {Item[]|string} */

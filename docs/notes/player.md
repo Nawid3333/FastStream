@@ -506,8 +506,8 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   no step down from https), and, picked automatically, only when its real size (else its label's,
   for a file slow to load) gets closer to the setting. A pick by hand says that the page switches,
   and when it did not; any pick made during a switch (of the same source) is made once that one
-  is done, instead of what it brings. MPV gets a list only when every entry has its file, so never
-  one of a menu's.
+  is done, instead of what it brings. mpv gets the entries too, a key in place of a file for those without one
+  (docs/notes/mpv.md, "A pick in mpv the page has to make").
 - **Chosen once, before anything plays** (`chrome/background/PageMenuQuality.mjs`): the player's own
   probe started on the page's default file and rebuilt itself on the switched one about 2 s later
   (his report: a visible reload after pressing play). Now the background asks the page's frame as it
