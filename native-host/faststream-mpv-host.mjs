@@ -39,7 +39,7 @@ const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
 // The extension sends nothing but a ping to a helper below its RequiredHostVersion (chrome/background/MpvBackend.mjs).
 // Raise it with every change to this file or install.ps1, with tests/unit/mpvHostVersion.test.mjs.
-export const HostVersion = 34;
+export const HostVersion = 35;
 
 // The messages the extension may send, named in every answer: an extension from before host 32 sends play, ipc and
 // relay only to a helper that names them.
@@ -1280,6 +1280,17 @@ export async function loadInto(target, options, fullscreen, ipcRequest, queue = 
 }
 
 /**
+ * Whether the open mpv's window is minimized: gpu-next can fail to start a file's video in one ("Could not initialize
+ * video chain"), and mpv ends.
+ * @param {(commands: Array<Object>) => ReturnType<typeof mpvIpcRequest>} ipcRequest - Bound to its pipe.
+ * @return {Promise<boolean>} False without an answer.
+ */
+async function isMinimized(ipcRequest) {
+  const {replies = []} = await ipcRequest([{command: ['get_property', 'window-minimized']}]);
+  return replies.some((reply) => /** @type {{data?: *}} */ (reply).data === true);
+}
+
+/**
  * Quotes one argument for a Windows command line, per the rules
  * CommandLineToArgvW uses to take it apart again.
  * @param {string} value - The raw argument.
@@ -1483,7 +1494,7 @@ async function focusPid(pid) {
  * What a focus script (focusWindowLines) reported, as the open reply carries it.
  * @param {string} text - The script's output, or focusPid's FOCUS= line.
  * @return {{focus?: string, foreground?: string}} focus is the FOCUS= value ("True",
- *   "False", "nowindow", "quit", "gone", "error", "unknown"), foreground the FGOK= value
+ *   "False", "nowindow", "quit", "gone", "error", "unknown", "kept"), foreground the FGOK= value
  *   ("True", "False"); each only when the text has it.
  */
 export function focusOutcome(text) {
@@ -1888,6 +1899,8 @@ const PlayHeader = /^(referer|origin|user-agent): [ -~]{1,4096}$/i;
  * @property {boolean} paused - newWindow's waits, paused and minimized, not raised.
  * @property {string} window - The window to play in (WindowId), '' for the one on the helper's pipe.
  * @property {boolean} queue - Behind what that open window plays (loadInto); with no mpv open, it simply plays.
+ * @property {boolean} raise - Whether an open window comes to the front, and turns fullscreen where asked; a new or
+ *   minimized one always does.
  * @property {Array<{name: string, text: string}>|undefined} hls - The stream's playlists, played from files
  *   (checkHlsPackage).
  */
@@ -1971,6 +1984,10 @@ export function checkPlayMessage(message) {
   if (queue && (newWindow || fullscreen)) {
     return refuse('only a stream for an open window is queued');
   }
+  const raise = message.raise ?? true;
+  if (typeof raise !== 'boolean') {
+    return refuse('raise is a yes or no');
+  }
 
   let hls;
   if (message.hls !== undefined && message.hls !== null) {
@@ -1994,6 +2011,7 @@ export function checkPlayMessage(message) {
       paused,
       window: window.window,
       queue,
+      raise,
       hls,
     },
   };
@@ -2284,10 +2302,14 @@ async function playEntry(mpvPath, play, config, io, entry, subFiles) {
 async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
   const platform = io.platform || process.platform;
   const ipcRequest = io.ipcRequest || mpvIpcRequest;
-  const focus = io.focus || focusPid;
   const {records} = io;
   const openPipe = () => (records ? openPipeFor(config, window, records, platform) :
     ipcPipeFor(config, platform, undefined, window));
+  const raise = play.raise || await isMinimized((commands) => ipcRequest(commands, undefined, undefined, openPipe()));
+  // An open window left where it is says so, as a paused new one does.
+  const focus = raise ? io.focus || focusPid : async () => 'FOCUS=kept';
+  // Fullscreen would bring it over what the user looks at.
+  const fullscreenOpen = play.fullscreen && raise;
   const options = perFileOptions(play.headerFields, play.title, {start: play.start, subFiles});
   if (entry !== play.target) {
     Object.assign(options, hlsPlayOptions(entry));
@@ -2302,7 +2324,7 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
       (commands) => ipcRequest(commands, undefined, undefined, pipe), queue);
 
   if (!play.newWindow) {
-    const loaded = await load(openPipe(), play.fullscreen, play.queue);
+    const loaded = await load(openPipe(), fullscreenOpen, play.queue);
     if (loaded.ok && play.queue) markQueuedFolders(play, entry, subFiles, loaded.pid);
     const answer = await answerOfOpenMpv(loaded, focus, config, platform);
     if (answer) return loaded.busy ? {...answer, busy: true} : answer;
@@ -2328,7 +2350,7 @@ async function playWindow(mpvPath, play, config, io, entry, subFiles, window) {
     while (launchLockHeld(lockFile, io.lock) && now() < until) {
       await sleep(PipeWaitPollMs);
     }
-    const loaded = await load(openPipe(), play.fullscreen);
+    const loaded = await load(openPipe(), fullscreenOpen);
     if (loaded.ok) {
       let focused;
       if (loaded.pid && platform === 'win32') {

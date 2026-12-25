@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {MenuIds} from '../../chrome/background/ContextMenu.mjs';
 import {RequiredHostVersion} from '../../chrome/background/MpvBackend.mjs';
@@ -271,6 +271,11 @@ describe('several mpv windows', () => {
   let offers;
   // What a play does to the stand-in mpv windows.
   let onPlay;
+  // What each tab's page says its next and previous episodes are.
+  let episodeLinks;
+  beforeEach(() => {
+    episodeLinks = {};
+  });
 
   /**
    * The helper: a play without a window plays in the one on its own pipe, unless the test put its stream in window B
@@ -360,6 +365,7 @@ describe('several mpv windows', () => {
       onPortMessage: mpvAnswers,
       onTabMessage: ({tabId, frameId, message}) => {
         if (message.type === 'GET_VIDEO_SIZE') return frameId === 0 ? 640 * 360 : 0;
+        if (message.type === 'EPISODE_LINKS') return frameId === 0 ? episodeLinks[tabId] : undefined;
         if (message.type !== 'PLAYLIST_NAVIGATION') return undefined;
         navigations.push({tabId, direction: message.direction});
         return frameId === 0 ? 'clicked' : 'no_button';
@@ -1057,6 +1063,70 @@ describe('several mpv windows', () => {
             await bg.wait(5000);
             expect(navigations).toEqual([{tabId: 2, direction: 'next'}]);
           });
+
+      it('goes on after the page a stream was sent from, though the tab left it while mpv was starting', async () => {
+        // mpv takes seconds to start: the tab is on another series by the time the helper answers.
+        episodeLinks = {1: {page: 'other', hasNext: true, next: EP2, previous: null, seriesEnd: false}};
+        await load([], false);
+        onPlay = () => new Promise((resolve) => setTimeout(() => resolve({ok: true, ...Helper, window: ''}), 3000));
+        await pageLoads(1, EP1, S1);
+        await bg.wait(1000);
+        expect(playOf(S1)).toBeDefined();
+        await bg.navigated(1, ELSEWHERE);
+        await bg.frameAdded(1, 0, ELSEWHERE, 'elsewhere');
+        await bg.wait(3000);
+        const port = bg.ports[0];
+        ends(port, playOf(S1).target);
+        await bg.wait(6500);
+        expect(navigations).toEqual([]);
+        expect(bg.createdTabs.map((tab) => tab.url)).toEqual([EP2]);
+      });
+
+      it('goes on after a queued episode\'s own page, though its tab showed another by the time mpv got to it', async () => {
+        episodeLinks = {2: {hasNext: true, next: OTHER2, previous: null, seriesEnd: false}};
+        const port = await secondStream({[QueueCount]: 0});
+        choose(port, 'queue');
+        await bg.wait(100);
+        queued(port, 1);
+        episodeLinks = {2: {hasNext: true, next: 'https://site.test/elsewhere/2', previous: null, seriesEnd: false}};
+        await bg.navigated(2, ELSEWHERE);
+        await bg.frameAdded(2, 0, ELSEWHERE, 'elsewhere');
+        port.mpv = {[QueueCount]: 0, 'path': playOf(SX1).target, 'eof-reached': false};
+        queued(port, 0);
+        playing(port, playOf(SX1).target);
+        await bg.wait(100);
+        ends(port, playOf(SX1).target);
+        await bg.wait(6500);
+        expect(navigations).toEqual([]);
+        expect(bg.createdTabs.map((tab) => tab.url)).toEqual([OTHER2]);
+      });
+
+      it.each([
+        ['a page of its own', true],
+        ['the same document, its address changed by script', false],
+      ])('plays the episode it needs from the tab that shows it, offered before and not taken: %s', async (_, newDocument) => {
+        episodeLinks = {1: {hasNext: true, next: EP2, previous: null, seriesEnd: false}};
+        await load([S1], true);
+        await pageLoads(1, EP1, S1);
+        const port = bg.ports[0];
+        port.mpv = {[QueueCount]: 0};
+        await bg.navigated(1, EP2);
+        if (newDocument) await bg.frameAdded(1, 0, EP2, 'ep2');
+        await bg.wait(100);
+        await bg.request({tabId: 1, url: S2, frameId: 0});
+        await bg.wait(500);
+        choose(port, 'none');
+        await bg.wait(100);
+        expect(playOf(S2)).toBeUndefined();
+
+        ends(port, playOf(S1).target);
+        await bg.wait(6500);
+        expect(plays().at(-1).target.startsWith(S2 + '#')).toBe(true);
+        expect(playOf(S2)).toMatchObject({window: WindowB, raise: false});
+        expect(navigations).toEqual([]);
+        expect(bg.createdTabs).toEqual([]);
+        expect(bg.reloaded).toEqual([]);
+      });
 
       it('stops autoplay\'s countdown for what is queued during it, and counts down once more if the queue is emptied at that end',
           async () => {

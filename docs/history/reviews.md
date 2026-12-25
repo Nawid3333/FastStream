@@ -532,7 +532,8 @@ Looked at and left:
   opens in a tab that is not shown, as for a closed tab (his wish of 2026-10-27,
   `goToEpisodeFromSiteLeft`), and the countdown does not ask the foreign page either. A host,
   not a page: the series' next page, a reload, and an address the site's script changes all
-  stay on it. Tests: `backgroundMpv.test.mjs`, "goes on the same way when the tab went on to
+  stay on it. (Since 2026-12-24 the page counts, not the host: #1062, #1065; `docs/notes/mpv.md`, "The page the
+  stream came from".) Tests: `backgroundMpv.test.mjs`, "goes on the same way when the tab went on to
   another site" and its control.
 - **`mpvStandInPage` and `mpvPage` are kept over a wake** (`PersistedTabFields`). Without them, a
   woken background took the toolbar's click on an On that stands in for MPV (#671) for On -> MPV:

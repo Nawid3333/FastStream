@@ -11,7 +11,7 @@ const NativeHostName = 'com.faststream.mpv';
 
 // The helper this extension speaks to, at least: an older one gets no stream, only the update message (checkHost).
 // HostVersion in native-host/faststream-mpv-host.mjs; mpvHostVersion.test.mjs keeps it no higher.
-export const RequiredHostVersion = 34;
+export const RequiredHostVersion = 35;
 
 // The host's MaxMessageBytes, of the UTF-8 JSON: a bigger message is answered with an error.
 export const HostMaxMessageBytes = 16 * 1024 * 1024;
@@ -78,7 +78,7 @@ function messageBytes(message) {
 
 /**
  * @typedef {{type: 'play', target: string, title: string, start?: string, headers?: Array<string>,
- *   fullscreen?: boolean, newWindow?: boolean, window?: string, queue?: boolean,
+ *   fullscreen?: boolean, newWindow?: boolean, window?: string, queue?: boolean, raise?: boolean,
  *   subtitles?: Array<{label: string, srt: string}>, hls?: {files: Array<{name: string, text: string}>}}} PlayMessage
  */
 
@@ -122,7 +122,7 @@ function addSubtitles(message, subtitles) {
  *   subtitles?: Array<{label: string, srt: string}>,
  *   qualities?: Array<{url: string, label: string, height: number}>,
  *   hls?: {files: Array<{name: string, text: string}>}, window?: string, newWindow?: boolean,
- *   queue?: boolean}}} MpvStream
+ *   queue?: boolean, raise?: boolean}}} MpvStream
  */
 
 /**
@@ -510,6 +510,11 @@ export class MpvBackend {
         message.queue = true;
         delete message.fullscreen;
       }
+    }
+
+    if (extras.raise === false) {
+      // MPV autoplay's next episode: an open window stays where it is.
+      message.raise = false;
     }
 
     if (extras.hls) {

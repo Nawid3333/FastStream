@@ -512,6 +512,7 @@ describe('checkPlayMessage', () => {
       paused: false,
       window: '',
       queue: false,
+      raise: true,
     }});
   });
 
@@ -527,6 +528,7 @@ describe('checkPlayMessage', () => {
       paused: false,
       window: '',
       queue: false,
+      raise: true,
     }});
     for (const title of [undefined, null, '']) {
       expect(checkPlayMessage({target, title}).play.title).toBe('cdn.test');
@@ -545,6 +547,13 @@ describe('checkPlayMessage', () => {
         .toBe(true);
   });
 
+  it('raises an open window unless told not to', () => {
+    expect(checkPlayMessage({target}).play.raise).toBe(true);
+    expect(checkPlayMessage({target, raise: null}).play.raise).toBe(true);
+    expect(checkPlayMessage({target, raise: false}).play.raise).toBe(false);
+    expect(checkPlayMessage({target, raise: 'no'})).toEqual({ok: false, error: 'raise is a yes or no'});
+  });
+
   it('ignores fields it does not know', () => {
     const checked = checkPlayMessage({target, url: 'file:///x', extra: 1});
     expect(checked.ok).toBe(true);
@@ -556,6 +565,7 @@ describe('checkPlayMessage', () => {
           'newWindow',
           'paused',
           'queue',
+          'raise',
           'start',
           'subtitles',
           'target',
