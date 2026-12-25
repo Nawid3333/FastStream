@@ -135,6 +135,21 @@ export class WebUtils {
   }
 
   /**
+   * The number on a menu's button: how many choices its menu lists, in its label too.
+   * @param {HTMLElement} button
+   * @param {HTMLElement} banner - Its count_banner.
+   * @param {string} label - The button's, without the number.
+   * @param {number} count
+   * @param {number} [from] - The smallest number shown: one choice that plays already is none.
+   */
+  static setCount(button, banner, label, count, from = 2) {
+    const shown = count >= from;
+    banner.textContent = String(count);
+    banner.style.display = shown ? '' : 'none';
+    WebUtils.setLabels(button, shown ? `${label} (${count})` : label);
+  }
+
+  /**
    * @param {HTMLElement} elem
    * @return {number}
    */

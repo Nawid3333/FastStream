@@ -181,6 +181,10 @@ export class AudioQualityChanger extends EventEmitter {
     const canAddSound = !!client.player;
     this.hasChoice = audioLevels.length > 1 || canAddSound;
     DOMElements.audioTracksBtn.classList.toggle('hidden', !this.hasChoice && !canChooseOutput);
+    // The video's own sound is one, listed track by track or not; an added one Firefox cannot play is no choice.
+    const addedCount = canAddSound ? client.addedSounds?.sounds.filter((sound) => sound.playable).length || 0 : 0;
+    WebUtils.setCount(DOMElements.audioTracksBtn, DOMElements.audioTracksBanner, Localize.getMessage('player_audiotracks_label'),
+        Math.max(audioLevels.length, 1) + addedCount);
     this.enabled = this.hasChoice || canChooseOutput;
     // An open list kept the previous video's tracks.
     DOMElements.audioSourceList.replaceChildren();

@@ -688,8 +688,8 @@ body {
     display: inline-block;
     position: relative;
     flex: none;
-    height: 24px;
-    width: 24px;
+    height: 28px;
+    width: 28px;
     padding: 2px;
     color: var(--menu-text-color);
 }
@@ -774,7 +774,7 @@ body {
 
 .volume_banner,
 .rate_menu_banner,
-.subtitles_banner,
+.count_banner,
 .nextvideo_banner,
 #update_notif_banner,
 #save_notif_banner,
@@ -787,7 +787,7 @@ body {
     font-variant-numeric: tabular-nums;
     border-radius: 2px;
     z-index: 2;
-    font-size: 8px;
+    font-size: 9px;
     padding: 1px 2px;
 }
 
@@ -795,14 +795,15 @@ body {
     background-color: var(--nextvideo-badge-background-color);
 }
 
-/* Black or white, whichever the theme's badge color lets read: the icon's own color did not. */
-.subtitles_banner {
-    right: -2px;
-    bottom: -1px;
+/* How many choices the button's menu lists (WebUtils.setCount). Black or white, whichever the theme's badge color lets
+   read: the icon's own color did not. */
+.count_banner {
+    right: -3px;
+    bottom: 0;
     color: contrast-color(var(--button-badge-background-color));
-    font-size: 10px;
+    font-size: 12px;
     font-weight: bold;
-    line-height: 12px;
+    line-height: 14px;
     padding: 0px 3px;
 }
 
@@ -813,16 +814,16 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
+    width: 40px;
     cursor: pointer;
 }
 
 .fluid_autoplay_track {
     position: relative;
     display: block;
-    width: 28px;
-    height: 12px;
-    border-radius: 6px;
+    width: 32px;
+    height: 14px;
+    border-radius: 7px;
     background-color: color-mix(in srgb, var(--menu-text-color) 35%, transparent);
 }
 
@@ -837,8 +838,8 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
     background-color: var(--menu-text-color);
     color: var(--menu-background-color);
@@ -846,12 +847,12 @@ body {
 }
 
 .fluid_autoplay_switch.on .fluid_autoplay_knob {
-    transform: translateX(14px);
+    transform: translateX(16px);
 }
 
 .fluid_button .fluid_autoplay_knob svg {
-    width: 12px;
-    height: 12px;
+    width: 14px;
+    height: 14px;
     opacity: 1;
 }
 
@@ -2526,8 +2527,8 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
     }
 
     .fluid_button {
-        width: 18px;
-        height: 18px;
+        width: 21px;
+        height: 21px;
     }
 
     .fluid_controls_right,
@@ -2576,12 +2577,12 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
     .nextvideo_banner,
     .volume_banner,
     .rate_menu_banner {
-        font-size: 6px;
+        font-size: 7px;
     }
 
-    .subtitles_banner {
-        font-size: 9px;
-        line-height: 10px;
+    .count_banner {
+        font-size: 10px;
+        line-height: 12px;
         padding: 0px 2px;
     }
 
@@ -2615,5 +2616,17 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
 
     .disable-when-mini {
         display: none;
+    }
+}
+
+/* Smaller still, larger buttons would cover the time. */
+@media screen and (max-width: 480px) {
+    .fluid_button {
+        width: 18px;
+        height: 18px;
+    }
+
+    .fluid_button.fluid_autoplay_switch {
+        width: 36px;
     }
 }

@@ -188,7 +188,10 @@ export class VideoQualityChanger extends EventEmitter {
   updateQualityLevels(client) {
     // The page's own qualities when it offers its file in several (FastStreamClient.getMenuVideoLevels).
     const videoLevels = client.getMenuVideoLevels();
+    const showCount = (/** @type {number} */ count) => WebUtils.setCount(DOMElements.videoSource, DOMElements.videoSourceBanner,
+        Localize.getMessage('player_qualitymenu_label'), count);
     if (!videoLevels || videoLevels.size < 1) {
+      showCount(0);
       DOMElements.videoSource.classList.add('hidden');
       // An open list stayed open under no button, with the last video's qualities - a
       // click on one asked this video for a level it does not have (as the audio menu did).
@@ -201,6 +204,7 @@ export class VideoQualityChanger extends EventEmitter {
 
     const videoLevelsByDimensions = this.groupLevelsByDimensions(client.getLevelManager().filterVideoLevelsByLanguage(Array.from(videoLevels.values())));
     const currentVideoLevelID = client.getMenuVideoLevelID();
+    showCount(videoLevelsByDimensions.size);
 
     DOMElements.videoSourceList.replaceChildren();
 
