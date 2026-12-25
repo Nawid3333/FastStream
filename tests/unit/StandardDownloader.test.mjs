@@ -82,14 +82,16 @@ describe('StandardDownloader', () => {
     };
     try {
       expect(await waits()).toEqual([30000, 30000]);
-      // As answers come.
-      for (let i = 0; i < 3; i++) {
-        const downloader = new StandardDownloader(manager);
-        downloader.entry = {url, onSuccess: vi.fn()};
-        downloader.loader = {destroy: vi.fn()};
-        await downloader.onSuccess({}, {loaded: 0, loading: {start: 1000, first: 1080, body: 1100, end: 2000}}, downloader.entry);
+      // As answers come. A playlist says nothing of how long a file takes to begin.
+      for (const [responseType, first] of [['text', 30000], ['arraybuffer', 5000]]) {
+        for (let i = 0; i < 3; i++) {
+          const downloader = new StandardDownloader(manager);
+          downloader.entry = {url, responseType, onSuccess: vi.fn()};
+          downloader.loader = {destroy: vi.fn()};
+          await downloader.onSuccess({}, {loaded: 0, loading: {start: 1000, first: 1080, body: 1100, end: 2000}}, downloader.entry);
+        }
+        expect(await waits()).toEqual([first, 30000]);
       }
-      expect(await waits()).toEqual([5000, 30000]);
       expect(await waits({maxRetry: 2})).toEqual([5000, 30000]);
       expect(await waits({maxRetry: 0})).toBe(30000);
       expect(await waits({firstByteTimeout: 10000})).toBe(10000);

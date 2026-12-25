@@ -207,7 +207,8 @@ export class StandardDownloader {
   async onSuccess(response, stats, entry, xhr) {
     this.updateSpeed(stats);
     const current = /** @type {DownloadEntry} */ (this.entry);
-    if (stats.loading.body) this.manager.firstByteWait?.note(hostOf(current.url), stats.loading.body - stats.loading.start);
+    // A playlist may come at once where its files take long to begin.
+    if (stats.loading.body && current.responseType === 'arraybuffer') this.manager.firstByteWait?.note(hostOf(current.url), stats.loading.body - stats.loading.start);
     this.delivering = true;
     try {
       await current.onSuccess(response, stats, current, xhr);
