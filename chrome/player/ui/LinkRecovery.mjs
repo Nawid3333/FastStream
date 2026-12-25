@@ -165,6 +165,7 @@ export class LinkRecovery {
   tell(key) {
     if (this.told) return;
     this.told = true;
+    this.client.interfaceController.hideFailedParts();
     // A player in a tab of its own: its page is another tab's.
     if (window.top === window) this.say('player_error_link_reopen', 'error');
     else this.say(key, 'error', () => this.reloadPage(false));

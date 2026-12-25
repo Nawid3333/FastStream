@@ -236,6 +236,11 @@ export class InterfaceController {
     this.bufferKept.hide();
   }
 
+  /** Until the next look at them (updateFragmentsLoaded). */
+  hideFailedParts() {
+    DOMElements.resetFailed.style.display = 'none';
+  }
+
   tick() {
     if (this.client.player) {
       this.updateFragmentsLoaded();

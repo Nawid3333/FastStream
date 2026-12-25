@@ -43,7 +43,7 @@ function watching() {
     state: {playing: true, buffering: false},
     linkRenewals: {asking: false, times: []},
     downloadManager: {cameSince: vi.fn(() => false), failingHostWorkedSince: vi.fn(() => false)},
-    interfaceController: {failed: false, setStatusMessage: vi.fn(), showControlBarTemporarily: vi.fn(), saveManager: {makingDownload: false}},
+    interfaceController: {failed: false, setStatusMessage: vi.fn(), showControlBarTemporarily: vi.fn(), hideFailedParts: vi.fn(), saveManager: {makingDownload: false}},
     isLive: () => false,
     getFullscreenState: () => 'none',
     resetFailed: vi.fn(),
@@ -60,6 +60,16 @@ const asked = () => chrome.runtime.sendMessage.mock.calls.map(([message]) => mes
 const inRed = (key) => [[key, 'error']];
 
 describe('LinkRecovery after Firefox VPN was switched', () => {
+  it('takes the failed parts\' button away with its message, not a second later', async () => {
+    const {client, recovery, said} = watching();
+    client.interfaceController.saveManager.makingDownload = true;
+    recovery.note(MOVED);
+    expect(client.interfaceController.hideFailedParts).not.toHaveBeenCalled();
+    await recovery.afterSwitch(true);
+    expect(said()).toEqual(inRed('player_error_vpn_reload'));
+    expect(client.interfaceController.hideFailedParts).toHaveBeenCalledTimes(1);
+  });
+
   it('plays on with the page\'s new link, loading nothing again', async () => {
     const {client, recovery, said} = watching();
     client.renewSourceLink.mockResolvedValue(true);
