@@ -337,6 +337,49 @@ describe('FetchLoader', () => {
     expect(loader.retryNow()).toBe(false);
   });
 
+  describe('a server that gives no answer at all', () => {
+    const player = {timeout: 10000, maxRetry: 6, retryDelay: 1000, maxRetryDelay: 64000};
+    /** @return {Promise<{at: number[], calls: string[], retries: number}>} When it was asked, in s, and how it ended. */
+    const asked = async (config, answer) => {
+      const start = performance.now();
+      const at = [];
+      vi.stubGlobal('fetch', vi.fn(async () => {
+        at.push(Math.round((performance.now() - start) / 1000));
+        const status = answer(at.at(-1));
+        if (!status) throw new TypeError('NetworkError when attempting to fetch resource.');
+        return new Response(new Uint8Array([9]).buffer, {status});
+      }));
+      const loader = new FetchLoader();
+      const recorder = makeCallbackRecorder();
+      loader.addCallbacks(recorder);
+      loader.load(makeRequest(), makeConfig(config));
+      await vi.runAllTimersAsync();
+      return {at, calls: recorder.calls.map((call) => call.type), retries: loader.stats.retry};
+    };
+
+    it('is asked every 4 s at least, and given up as late as before', async () => {
+      // Waits of 8, 16 and 32 s: back after 18 s, it was asked again at 31 s.
+      const {at, calls, retries} = await asked(player, () => 0);
+      expect(at.slice(0, 7)).toEqual([0, 1, 3, 7, 11, 15, 19]);
+      expect(at.at(-1)).toBe(63);
+      expect(Math.max(...at.slice(1).map((time, i) => time - at[i]))).toBe(4);
+      expect(calls).toEqual(['onError']);
+      expect(retries).toBe(6);
+      expect((await asked(player, (time) => (time < 18 ? 0 : 200))).at.at(-1)).toBe(19);
+    });
+
+    it('waits out the time a server that answers is given, and counts it as the next retry', async () => {
+      expect((await asked(player, () => 502)).at).toEqual([0, 1, 3, 7, 15, 31, 63]);
+      // Answered within a longer wait, at 11 s: the next wait is the 16 s that would have come at 15 s.
+      expect((await asked(player, (time) => (time < 11 ? 0 : time < 20 ? 502 : 200))).at).toEqual([0, 1, 3, 7, 11, 27]);
+    });
+
+    it('is asked no more often where there are few retries', async () => {
+      expect((await asked({...player, maxRetry: 0}, () => 0)).at).toEqual([0]);
+      expect((await asked({...player, maxRetry: 2}, () => 0)).at).toEqual([0, 1, 3]);
+    });
+  });
+
   it('retryNow keeps a wait the server asked for (a 503 or 429 answer)', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('busy', {status: 503, headers: {'retry-after': '5'}})));
     const loader = new FetchLoader();

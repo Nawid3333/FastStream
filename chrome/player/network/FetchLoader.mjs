@@ -30,6 +30,8 @@ const REFUSALS = new Set([401, 403, 404, 410]);
 export const STALL_TIMEOUT_MS = 10000;
 // Until an answer's body starts: a server slow to begin (10 s and more) is no dead connection.
 export const FIRST_BYTE_TIMEOUT_MS = 30000;
+// A server that gave no answer may be back at any moment: tried this often within a longer wait.
+const NO_ANSWER_WAIT_MS = 4000;
 
 // One answer's bytes, which sit in memory until it ends: far above any real segment or playlist.
 const MAX_MEDIA_BYTES = 1024 * 1024 * 1024;
@@ -262,6 +264,8 @@ export class FetchLoader {
       },
     };
     this.retryDelay = 0;
+    // When the wait before the next counted retry is over (performance.now).
+    this.waitEnds = 0;
     // What the armed timeout waits, for its error.
     /** @type {number|undefined} */
     this.armedMs = undefined;
@@ -797,8 +801,9 @@ export class FetchLoader {
     }
     if (!this.tellRefused(status)) return;
     // The last try, or a 4xx other than 429, is final.
+    const noAnswer = status === 0;
     if (
-      stats.retry >= config.maxRetry ||
+      (stats.retry >= config.maxRetry && !(noAnswer && this.waits())) ||
             ((status >= 400 && status < 500) && status !== 429)
     ) {
       console.error(`${status} while loading ${request.url}`);
@@ -818,12 +823,10 @@ export class FetchLoader {
       if (retryAfter !== null) {
         this.retryDelay = Math.max(this.retryDelay, Math.min(retryAfter, config.maxRetryDelay));
       }
-      console.warn(
-          `${status} while loading ${request.url}, retrying in ${this.retryDelay}...`,
-      );
-      this.retry();
+      const wait = this.retry(noAnswer);
+      console.warn(`${status} while loading ${request.url}, retrying in ${wait}...`);
       // No answer at all: retryNow may send it early. A server's answer is waited out.
-      this.retryOnNetwork = status === 0;
+      this.retryOnNetwork = noAnswer;
     }
   }
 
@@ -842,22 +845,37 @@ export class FetchLoader {
     return true;
   }
 
-  retry() {
+  /** @return {boolean} Whether the wait before the next counted retry goes on (a timer may fire a moment early). */
+  waits() {
+    return this.waitEnds - self.performance.now() > 100;
+  }
+
+  /**
+   * @param {boolean} [noAnswer] - Tried within a longer wait too (NO_ANSWER_WAIT_MS), which counts as one retry.
+   * @return {number} In how many ms it goes out.
+   */
+  retry(noAnswer = false) {
     const {stats, config} = this;
     this.retryOnNetwork = false;
     // The attempt only: stats.aborted would swallow the retried attempt's own completion.
     this.teardownAttempt();
 
+    if (!noAnswer || !this.waits()) {
+      this.waitEnds = self.performance.now() + this.retryDelay;
+      this.retryDelay = Math.min(
+          2 * this.retryDelay,
+          config.maxRetryDelay,
+      );
+      stats.retry++;
+    }
+    const left = Math.max(0, Math.round(this.waitEnds - self.performance.now()));
+    const wait = noAnswer ? Math.min(left, NO_ANSWER_WAIT_MS) : left;
     self.clearTimeout(this.retryTimeout);
     this.retryTimeout = self.setTimeout(() => {
       this.retryTimeout = undefined;
       this.loadInternal();
-    }, this.retryDelay);
-    this.retryDelay = Math.min(
-        2 * this.retryDelay,
-        config.maxRetryDelay,
-    );
-    stats.retry++;
+    }, wait);
+    return wait;
   }
 
   /**

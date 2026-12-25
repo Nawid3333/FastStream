@@ -665,6 +665,12 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   the wait for an answer's first body byte stays 30 s (`firstByteTimeout`; with it 11.2 s, 2
   rounds). A 6 s first byte (`--ttfb 6000`, 4 rounds, the 10 s form) timed nothing out: every row
   the same. DASH segments keep their 10 s for both (`DashLoader`, as before).
+- **A server that gives no answer is asked again every 4 s at least (`NO_ANSWER_WAIT_MS`, 2026-12-25).** A load waits 1, 2, 4,
+  8, 16 and 32 s between its tries: a server back after 18 s was asked at 31 s. A wait of over 4 s now has tries within it. They
+  count as the one retry, so a load gives up when it did (63 s), and one with few retries is as before. Any answer (5xx, 429) has
+  its wait. The same for a network error of the page's (`PageFetch.proved`): the old moments are all kept, others added.
+  Simulated, 6 Mbit/s and a 5 Mbit/s video, stalled in all: away 9 s 14.6 -> 10.6 s, 18 s 30.6 -> 18.6 s, 40 s 62.7 -> 42.7 s.
+  Playback joining a download that waits sends it no sooner: tried, and it gained nothing beside this.
 - **`DashLoader`** - The loader dash.js extends has `resetInitialSettings`: HTTPLoader calls it
   when a decode error resets the MediaSource, and without it the reset threw and the stream never
   recovered. A segment it downloads itself gets the download manager's retries (dash.js retries
