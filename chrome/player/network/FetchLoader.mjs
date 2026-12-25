@@ -480,6 +480,8 @@ export class FetchLoader {
     // Not while Firefox VPN carries the page and FastStream may not use it (the background's relay refuses it).
     if (!viaPage && PageFetch.available() && await refuses(response, isArrayBuffer)) {
       if (isStale()) return;
+      // The page's own failure (no answer: 0, or its server's), where the page is known to get this host's media.
+      let passing = null;
       try {
         const fromPage = await PageFetch.fetch(request.url, {headers: pageHeaders, signal: controller.signal, priority: fetchPriorityOf(config)});
         if (isStale()) return;
@@ -493,11 +495,23 @@ export class FetchLoader {
         } else {
           this.pageFailure = fromPage.ok ? 'a web page' : 'HTTP ' + fromPage.status;
           fromPage.body?.cancel().catch(() => {});
+          if (fromPage.status >= 500 || fromPage.status === 429) {
+            passing = {status: fromPage.status, text: fromPage.statusText, retryAfter: retryAfterMs(fromPage.headers.get('retry-after'))};
+          }
         }
       } catch (e) {
         if (isStale()) return;
         this.pageFailure = /** @type {Error} */ (e)?.message || 'no answer';
         console.warn('The page could not load it either', this.pageFailure);
+        passing = {status: 0, text: this.pageFailure, retryAfter: null};
+      }
+      if (passing && PageFetch.proved(request.url)) {
+        // Tried again later: FastStream's own request is always refused there, which says nothing of the video.
+        response.body?.cancel().catch(() => {});
+        this.pageFailure = null;
+        this.viaPage = true;
+        this.handleLoadFailure(passing.status, passing.text, passing.retryAfter);
+        return;
       }
     }
 

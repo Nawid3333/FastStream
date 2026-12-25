@@ -114,6 +114,7 @@ export function problemReport(client, message) {
   const video = client.currentVideo;
   const buffered = video ? Array.from({length: video.buffered.length}, (_, i) =>
     `${time(video.buffered.start(i))}-${time(video.buffered.end(i))}`).join(', ') : '';
+  const downloads = client.downloadManager;
   const settings = Settings.filter((key) => client.options[key] !== DefaultOptions[key]).map((key) => `${key} ${client.options[key]}`);
   message = clean(message);
   const facts = [
@@ -125,6 +126,7 @@ export function problemReport(client, message) {
     navigator.userAgent,
     `changed settings: ${settings.join(', ') || 'none'}`,
     `buffered: ${buffered.slice(0, MaxLine) || 'nothing'}`,
+    `connections: ${downloads.downloaders?.length || 0} (${(downloads.getSpeed() * 8 / 1e6).toFixed(1)} Mbit/s)`,
   ];
   const lines = client.problemLog.lines();
   /**

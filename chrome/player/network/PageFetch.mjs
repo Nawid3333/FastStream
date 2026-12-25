@@ -172,6 +172,9 @@ class PageFetchRoutes {
     this.target = null;
     /** @type {Set<string>} */
     this.routed = new Set();
+    // Hosts whose media the page has loaded: a failure of the page's there is one to wait out, whatever the host says directly.
+    /** @type {Set<string>} */
+    this.proven = new Set();
   }
 
   /**
@@ -182,11 +185,17 @@ class PageFetchRoutes {
   configure(target, connect = defaultConnect) {
     const key = target && Number.isInteger(target.tabId) && target.tabId >= 0 && Number.isInteger(target.frameId) ?
       target.tabId + ':' + target.frameId : null;
-    this.routed.clear();
+    this.forget();
     if (key === this.target) return;
     this.channel?.close();
     this.target = key;
-    this.channel = key && target ? new PageFetchChannel(() => connect(target.tabId, target.frameId), () => this.routed.clear()) : null;
+    this.channel = key && target ? new PageFetchChannel(() => connect(target.tabId, target.frameId), () => this.forget()) : null;
+  }
+
+  /** Another source, or the page is gone. */
+  forget() {
+    this.routed.clear();
+    this.proven.clear();
   }
 
   /** @return {boolean} */
@@ -218,7 +227,19 @@ class PageFetchRoutes {
   /** @param {string} url */
   route(url) {
     const origin = this.originOf(url);
-    if (origin && this.channel) this.routed.add(origin);
+    if (origin && this.channel) {
+      this.routed.add(origin);
+      this.proven.add(origin);
+    }
+  }
+
+  /**
+   * @param {string} url
+   * @return {boolean} Whether the page, still there, has loaded this host's media for this source.
+   */
+  proved(url) {
+    const origin = this.originOf(url);
+    return !!origin && this.proven.has(origin);
   }
 
   /** @param {string} url */

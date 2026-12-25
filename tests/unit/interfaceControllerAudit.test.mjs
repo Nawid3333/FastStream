@@ -117,6 +117,7 @@ describe('InterfaceController, the report button', () => {
           currentTime: 238,
           duration: 1420,
           currentVideo: null,
+          downloadManager: {downloaders: [], getSpeed: () => 0},
           problemLog: new ProblemLog(),
         },
       });

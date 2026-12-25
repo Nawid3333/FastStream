@@ -1532,6 +1532,38 @@ describe('FetchLoader through the page', () => {
     expect(refused.calls[0].args[0].error.page).toBeUndefined();
   });
 
+  it('waits out a failure of the page\'s where the page has loaded this host\'s media, whatever the host says directly', async () => {
+    // It took the host's 403, which FastStream's own request always gets there, for final: a worker's server away for 4 s failed
+    // every part on its way for good, and took a connection away for each.
+    const lost = ['error', 'NetworkError when attempting to fetch resource.'];
+    const page = pageAnswering([[206, {'content-type': 'video/mp4'}, [1]], lost, lost, [502, {}, []], [429, {'retry-after': '1'}, []], [206, {'content-type': 'video/mp4'}, [7]]]);
+    PageFetch.configure({tabId: 1, frameId: 0}, page.connect);
+    const direct = vi.fn(async () => new Response('Forbidden', {status: 403}));
+    vi.stubGlobal('fetch', direct);
+    await load();
+    const recorder = makeCallbackRecorder();
+    recorder.onRefused = vi.fn();
+    const loader = new FetchLoader();
+    loader.addCallbacks(recorder);
+    loader.load(makeRequest(), makeConfig({maxRetry: 6}));
+    await vi.runAllTimersAsync();
+    expect(recorder.calls.map((c) => c.type)).toEqual(['onProgress', 'onSuccess']);
+    expect(Array.from(new Uint8Array(recorder.calls[1].args[0].data))).toEqual([7]);
+    expect(recorder.onRefused).not.toHaveBeenCalled();
+    expect(page.seen).toHaveLength(6);
+  });
+
+  it('gives up on such a page after its last try, with the page\'s own reason', async () => {
+    const page = pageAnswering([[206, {'content-type': 'video/mp4'}, [1]], ['error', 'NetworkError when attempting to fetch resource.']]);
+    PageFetch.configure({tabId: 1, frameId: 0}, page.connect);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('Forbidden', {status: 403})));
+    await load();
+    const failed = await load(makeRequest(), makeConfig({maxRetry: 2}));
+    expect(failed.calls.map((c) => c.type)).toEqual(['onError']);
+    expect(failed.calls[0].args[0].error).toEqual({code: 0, text: 'NetworkError when attempting to fetch resource.', viaPage: true});
+    expect(page.seen).toHaveLength(4);
+  });
+
   it('names no page in an error that never went through one', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('Forbidden', {status: 403})));
     const recorder = await load();

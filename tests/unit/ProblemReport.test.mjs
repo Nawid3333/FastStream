@@ -27,6 +27,7 @@ const client = (over = {}) => ({
   currentTime: 238,
   duration: 1420,
   currentVideo: {buffered: {length: 1, start: () => 218, end: () => 241}},
+  downloadManager: {downloaders: [{}], getSpeed: () => 550000},
   problemLog: new ProblemLog(),
   ...over,
 });
@@ -85,7 +86,7 @@ describe('a problem report', () => {
     expect(body).toContain('**Version:** FastStream 1.3.82.290');
     expect(body).toContain('Firefox/162.0');
     expect(body).toContain('changed settings: downloadAll false, bufferAhead 30');
-    expect(body).toContain('buffered: 03:38-04:01');
+    expect(body).toContain('buffered: 03:38-04:01\nconnections: 1 (4.4 Mbit/s)\n');
     expect(body).toContain('failed: cdn.example:8443: HTTP 403; through the page: HTTP 404');
     expect(address).not.toMatch(/secret|user|pass/);
   });

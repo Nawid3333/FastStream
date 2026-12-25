@@ -1770,12 +1770,25 @@ Only where its bytes come from changes, and only after FastStream's own request 
   the link's renewal as before. With no page (a player on its own tab, the web build), nothing
   changes. Nor while Firefox VPN carries the page and the "proxy" permission is off
   (`PageFetchRelay`, "Firefox VPN" below): the page's request would go through the VPN. A server error, 429, 416 or a playlist answered as `text/html` is no refusal.
+  **Where the page has loaded a host's media, its own failure is waited out** (2026-12-25, `PageFetch.proved`): a network error, a
+  5xx or a 429 of the page's is tried again as any such answer. Before, the try after it went direct, got the refusal FastStream
+  always gets there, and took it for final. Measured (`page-fetch.e2e.mjs`), a worker's server away for 4 s: every part on its
+  way failed for good ("parts of the video failed to download", as in #1098) and the connections went from 6 to 1, one for each
+  failure; now none fails. abyss.to's worker holds a piece's failure against its video for 5 s (`chunk` addresses, read in its
+  code; its `r2` addresses answer 502, which was waited out before too).
   (glm's review found the route-on-playlist, the routes kept across sources, and the head
   timeout that did not tell the page to stop.) A download that fails both ways keeps both
   causes (`stats.error.page`), and a range's error names them:
   `Range 2 failed to load (HTTP 403; through the page: The page did not answer)` (#732).
 - **abyss.to's addresses** are `abysscdn.com/#mp4/r2/1/<size>/<size>/<quality>/h264?maxChunkSize=5242880`
   since about 2026-11-17. Measured then: 403 direct, 206 for each 1 MB range through the page.
+- **How fast it loads (2026-12-25).** The worker loads 5 MB pieces, each once, one after the other for one request and side by side
+  for requests of different pieces, and looks every 100 ms whether it can answer. Our 1 MB ranges side by side lie in one piece, so
+  six connections are one or two at the CDN. Its own sample: 86-100 Mbit/s that way, the whole line, all from Cloudflare's cache.
+  - Where the server limits each connection, that costs speed (simulated: such a worker, 1 MB/s a connection, 12 s): 10 MB, and
+    26-27 MB with parallel ranges kept 8 MB apart.
+  - **Not built**: with a worker that passes each range on, ranges kept apart made playback worse (a 26 Mbit/s film, 2 MB/s a
+    connection: 13 s of 14 played, then 5-7 s, with 50 stalls). It would have to find out which kind of worker it has.
 - **#732 on the reporter's page (2026-11-17, 1.3.82.198).** Its "Voir 2" is abyss:
   - It plays, every range 206 through the page, also with the reporter's options (144p, 11 s
     ahead, download-all off).

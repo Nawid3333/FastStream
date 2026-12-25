@@ -148,9 +148,9 @@ for you:
 
 - "Report" beside a red message about the video: the message, the host and
   path of the page you are on, the kind of video and the host it comes from,
-  where in the video you were and which parts were buffered, a short log of
-  what happened to it (played, paused, which requests failed and how), the
-  playback settings you changed, the add-on's version and your browser's
+  where in the video you were, which parts were buffered and how fast it
+  downloaded, a short log of what happened to it (played, paused, which
+  requests failed and how), the playback settings you changed, the add-on's version and your browser's
   user-agent string. No other part of an address
   is in it. The log is kept in memory only, for the video in that tab, and is
   gone with it.
