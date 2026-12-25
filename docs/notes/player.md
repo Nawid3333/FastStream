@@ -593,6 +593,10 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   the playhead (reading less ahead when the SourceBuffer was full), and the third refusal in a row
   is its error. Refusals of segments appended before the last reload, or of SourceBuffers no
   longer in use, are that reload's business.
+- **Box types mp4box calls invalid (2026-12-25).** Outside QuickTime files it takes a type with a byte that is not
+  printable ASCII for damage and drops the whole `moov`: an MP4 from a phone, which names the place it was filmed in
+  `udta/©xyz`, went to Firefox's own player (DirectVideoPlayer), without FastStream's downloads. `allowInvalidBoxTypes`
+  (mp4box 2.5.0) reads on with a warning. `mp4-files.e2e.mjs`.
 - **`HLSDecrypter`** - `decrypter-worker.js` answers a failure (a wrong key, an IV that is not 16
   bytes, a download cut short) with 0 bytes and an error. No data is a failure, never a result:
   stored, it would be the segment, complete and empty. A worker that fails to load or throws
@@ -985,7 +989,9 @@ Firefox 161 with ffmpeg-made streams (`tests/e2e/specs/unplayable-audio.e2e.mjs`
   the track's end (`checkEndOfStream`).
 - **Which track:** a Dolby track is a level like any other (`getAudioLevels`), named by its codec in the sound
   menu ("Dolby Digital Plus (E-AC-3)"). `firstAudioTrack` keeps the usual choice, but takes a track Firefox plays
-  itself over a converted one of the same language (an AAC beside AC-3 plays as AAC).
+  itself over a converted one of the same language (an AAC beside AC-3 plays as AAC). Mediabunny finds it by its
+  place among the file's sound tracks (`soundNumber`): its `id` is not the file's (since 1.66.0), so a file whose
+  ids are not 1, 2, 3 in order played silent, or the wrong track. `dolby-sound.e2e.mjs` has such a file.
 - **Failure:** a read of the file that fails (the network) is tried again after 2, 4 and 8 s, as the picture's
   ranges are. A run that fails otherwise, or whose reads keep failing, turns the conversion off for the page
   (`soundConversionFailed`) and emits the player's error; `takeCodecReload()` is true once, so the client builds
@@ -1802,6 +1808,7 @@ Only where its bytes come from changes, and only after FastStream's own request 
 - **After a seek the new place is playback's to ask for (2026-12-25, `PLAYBACK_ASKS_MS`).** It asks for an MP4's range from the
   keyframe on (`tailFrom`). Each download the seek cancelled started the next one ahead, which took that range from its start
   before playback asked, where a server limits each connection. Now nothing is downloaded ahead for 50 ms unless playback has asked.
+  Not for HLS and DASH: a segment comes whole, so waiting only costs time.
 - **#732 on the reporter's page (2026-11-17, 1.3.82.198).** Its "Voir 2" is abyss:
   - It plays, every range 206 through the page, also with the reporter's options (144p, 11 s
     ahead, download-all off).

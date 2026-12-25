@@ -98,7 +98,7 @@ export class MP4Merger extends EventEmitter {
    */
   async pushFragment(defaultTrack, fragData, data) {
     data.fileStart = 0;
-    const mp4boxfile = createFile(false);
+    const mp4boxfile = createFile(false, undefined, {allowInvalidBoxTypes: true});
     mp4boxfile.onError = function(module, message) {
       console.log('mp4box error', module, message);
     };
@@ -482,7 +482,7 @@ function lastPresentedEnd(chunks) {
  * @return {ISOFile}
  */
 function parseInitSegment(buffer, what) {
-  const file = createFile(false);
+  const file = createFile(false, undefined, {allowInvalidBoxTypes: true});
   /** @type {MP4BoxBuffer} */ (buffer).fileStart = 0;
   file.appendBuffer(/** @type {MP4BoxBuffer} */ (buffer));
   file.flush();
