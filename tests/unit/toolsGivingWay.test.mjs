@@ -12,17 +12,21 @@ const shown = (...tools) => tools.map((tool) => ({tool, width: 30}));
 
 describe('the tools in a bar too narrow for them all', () => {
   it('all stay where there is room', () => {
-    expect(toolsGivingWay(shown('playpause', 'autoplay', 'sources', 'more'), 120)).toEqual([]);
+    expect(toolsGivingWay(shown('playpause', 'autoplay', 'sources', 'more'), 170)).toEqual([]);
   });
 
   it('give way one after the other, the least needed first, until the rest fits', () => {
     const tools = shown('playpause', 'autoplay', 'sources', 'subtitles', 'settings', 'playrate', 'more');
-    expect(toolsGivingWay(tools, 209)).toEqual(['autoplay']);
-    expect(toolsGivingWay(tools, 125)).toEqual(['autoplay', 'playrate', 'settings']);
+    // 50 px of the room are a message's.
+    expect(toolsGivingWay(tools, 259)).toEqual(['autoplay']);
+    expect(toolsGivingWay(tools, 175)).toEqual(['autoplay', 'playrate', 'settings']);
   });
 
-  it('never take play, the volume, the time, the subtitles, "more" and fullscreen along', () => {
-    expect(toolsGivingWay(shown('playpause', 'volume', 'duration', 'subtitles', 'more', 'fullscreen'), 10)).toEqual([]);
+  it('take the volume and the subtitles along only when the message\'s room is gone too, and never the rest', () => {
+    const last = shown('playpause', 'volume', 'duration', 'subtitles', 'more', 'fullscreen');
+    expect(toolsGivingWay(last, 180)).toEqual([]);
+    expect(toolsGivingWay(last, 179)).toEqual(['volume']);
+    expect(toolsGivingWay(last, 10)).toEqual(['volume', 'subtitles']);
   });
 
   it('keep their place in the saved order while they are away', () => {

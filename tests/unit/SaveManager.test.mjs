@@ -657,6 +657,16 @@ describe('SaveManager.saveAudioTrack', () => {
     expect(Utils.downloadURL).toHaveBeenCalledTimes(1);
   });
 
+  it('marks the button when Firefox refuses the download, as a video\'s save does, until the next save', async () => {
+    const {DOMElements} = await import('../../chrome/player/ui/DOMElements.mjs');
+    const manager = new SaveManager(makeClient(audioPlayer()));
+    Utils.downloadURL.mockResolvedValueOnce(null);
+    await manager.saveAudioTrack('1:1');
+    expect(DOMElements.download.classList.toggle).toHaveBeenLastCalledWith('failed', true);
+    await manager.saveAudioTrack('1:1');
+    expect(DOMElements.download.classList.toggle).toHaveBeenLastCalledWith('failed', false);
+  });
+
   it('cancels when asked again for the track it saves, and refuses another meanwhile', async () => {
     const alert = vi.spyOn(AlertPolyfill, 'alert');
     const cancel = vi.fn();

@@ -10,7 +10,7 @@ import {PressTracker} from './PressTracker.mjs';
 
 /**
  * Where the bar has no room for every tool at its size, these go to the "more" menu, the first of them first. Play, the
- * volume, the time, the subtitles, "more" and fullscreen stay.
+ * time, "more" and fullscreen always stay.
  */
 const GIVES_WAY = [
   'autoplay',
@@ -33,26 +33,33 @@ const GIVES_WAY = [
   'sources',
 ];
 
+// These only where the message beside the time has gone already.
+const GIVES_WAY_LAST = ['volume', 'subtitles'];
+
 // What "1:10:10 / 2:02:00" takes, in the time's font size.
 const TIME_WIDTH = 8;
-// The least a message beside the time takes, in px (.status_message): the start of its text, "45%".
+// Kept for a message beside the time (.status_message), in px: the start of its text, "45%".
 const MESSAGE_WIDTH = 50;
 
 /**
  * @param {Array<{tool: string, width: number}>} shown - The tools shown in the bar, "more" with them.
- * @param {number} room - What the bar has for them, in px.
+ * @param {number} room - What the bar has for them and a message, in px.
  * @return {string[]} The tools which give way, none when all fit.
  */
 export function toolsGivingWay(shown, room) {
   let needed = shown.reduce((sum, {width}) => sum + width, 0);
+  /** @type {string[]} */
   const gone = [];
-  for (const tool of GIVES_WAY) {
-    if (needed <= room) break;
-    const found = shown.find((entry) => entry.tool === tool);
-    if (!found) continue;
-    needed -= found.width;
-    gone.push(tool);
-  }
+  const leave = (/** @type {string[]} */ tools, /** @type {number} */ least) => {
+    for (const tool of tools) {
+      const found = needed > least && shown.find((entry) => entry.tool === tool);
+      if (!found) continue;
+      needed -= found.width;
+      gone.push(tool);
+    }
+  };
+  leave(GIVES_WAY, room - MESSAGE_WIDTH);
+  leave(GIVES_WAY_LAST, room);
   return gone;
 }
 
@@ -73,7 +80,11 @@ export class ToolManager {
 
   setupUI() {
     this.updateToolVisibility();
-    window.addEventListener('resize', () => this.fitBar());
+    window.addEventListener('resize', () => {
+      this.fitBar();
+      // What was cut short may fit now, and the other way round.
+      this.interfaceController.statusManager.updateStatusMessage();
+    });
     // The quality, sound and language menus show and hide their own buttons.
     const shown = new MutationObserver(() => this.fitBar());
     for (const tool of Object.values(this.toolElements())) shown.observe(tool, {attributeFilter: ['class']});
@@ -276,7 +287,7 @@ export class ToolManager {
     const shown = Object.entries(this.toolElements())
         .filter(([tool, element]) => tool === 'more' || (this.locationOf(tool) !== 'extra' && !element.classList.contains('hidden')))
         .map(([tool]) => ({tool, width: (widths[tool] ?? button) + gap}));
-    return toolsGivingWay(shown, bar.clientWidth - MESSAGE_WIDTH);
+    return toolsGivingWay(shown, bar.clientWidth);
   }
 
   /** The bar at another width, or with other tools: those which have no room, or have some again. */

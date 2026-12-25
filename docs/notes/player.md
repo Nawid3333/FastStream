@@ -2833,9 +2833,10 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   - A message cut short in the bar stands whole above it for its reading time, a failed video's reason as long as it stands,
     and its start in the bar goes meanwhile. The time is never cut by a message.
 - **What has no room in the bar goes to the "more" menu** (`ToolManager.fitBar`, `GIVES_WAY`): the buttons keep their size, and
-  those needed least leave first, the autoplay switch, the speed, the settings and so on, down to play, volume, time,
-  subtitles, "more" and fullscreen, which always stay. The saved order keeps their places. Up to 500 px three buttons were
-  just hidden before. The open volume control cuts the time in a full bar rather than pushing it over the next button.
+  those needed least leave first, the autoplay switch, the speed, the settings and so on. Some room stays for a message, whose
+  start gives way next, then the volume and the subtitles, below about 310 px. Play, the time, "more" and fullscreen always
+  stay. The saved order keeps their places. Up to 500 px three buttons were just hidden before. The open volume control takes
+  the message's room, then the time's: the time goes whole, never over the next button.
   `control-bar-width.e2e.mjs`, `toolsGivingWay.test.mjs`.
 - **TTML and DFXP subtitles** (`utils/TtmlSubtitles.mjs`, called by `SubtitleTrack.loadText`):
   one reader for both. A document whose root is `tt` (found by content, whatever the file is

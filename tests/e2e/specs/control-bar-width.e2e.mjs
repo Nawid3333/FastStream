@@ -4,7 +4,10 @@ import {browser, expect} from '@wdio/globals';
 
 // [width, height, what a click on a button hits]: 16:9 ones and two phones held upright, then a flat and a very wide one.
 const PLAYERS = [
+  [280, 158, 32],
+  [280, 600, 32],
   [320, 180, 32],
+  [320, 640, 32],
   [360, 640, 32],
   [412, 915, 32],
   [480, 270, 32.6],
@@ -42,6 +45,7 @@ describe('the control bar at the size of the player', () => {
     for (const tool of document.querySelectorAll('[data-tool]')) tool.classList.remove('hidden');
     document.querySelector('.fluid_control_duration').textContent = '1:10:10 / 2:02:00';
     manager.fitBar();
+    window.fastStream.interfaceController.setStatusMessage('download', '100% Buffered', 'success');
     const shown = [...document.querySelectorAll('.tools_container_left > *, .fluid_controls_right > *')]
         .map((tool) => ({tool: tool.dataset.tool, box: tool.getBoundingClientRect()})).filter(({box}) => box.width > 0);
     const covered = [];
@@ -49,12 +53,27 @@ describe('the control bar at the size of the player', () => {
       if (other.box.left < box.right - 0.5 && other.box.right > box.left + 0.5) covered.push(`${tool} ${other.tool}`);
     }));
     const time = document.querySelector('.fluid_control_duration');
+    // The open volume control: the time is whole beside it, or gone below the edge.
+    const volume = document.querySelector('.volume_block');
+    const icon = volume.firstElementChild.getBoundingClientRect().top;
+    volume.focus({preventScroll: true});
+    const open = [...document.querySelectorAll('.tools_container_left > *, .fluid_controls_right > *')]
+        .map((tool) => ({tool: tool.dataset.tool, box: tool.getBoundingClientRect()}))
+        .filter(({box}) => box.width > 0 && box.top < window.innerHeight);
+    const slider = document.querySelector('.fluid_control_volume_container').getBoundingClientRect().width;
+    const volumeCovers = open.flatMap(({tool, box}, i) => open.slice(i + 1)
+        .filter((other) => other.box.left < box.right - 0.5 && other.box.right > box.left + 0.5).map((other) => `${tool} ${other.tool}`));
+    const moved = Math.abs(volume.firstElementChild.getBoundingClientRect().top - icon);
+    volume.blur();
     return {
       width: window.innerWidth,
       button: Math.round(document.querySelector('.fluid_control_fullscreen').getBoundingClientRect().width * 10) / 10,
       covered,
       outside: shown.filter(({box}) => box.left < 0 || box.right > window.innerWidth).map(({tool}) => tool),
       timeCut: time.scrollWidth > time.clientWidth,
+      slider,
+      volumeCovers,
+      moved,
       bar: shown.map(({tool}) => tool),
       away: [...manager.gaveWay],
       inMore: [...document.querySelectorAll('.fluid_controls_extra_tools > *')].map((tool) => tool.dataset.tool),
@@ -83,9 +102,15 @@ describe('the control bar at the size of the player', () => {
     console.log(measured.map((m) => `${m.width} x ${m.height}: ${m.button} px, ${m.bar.length} in the bar, away: ${m.away.join(' ') || '-'}`).join('\n'));
     for (const m of measured) {
       const where = `${m.width} x ${m.height}`;
-      expect({where, covered: m.covered, outside: m.outside, timeCut: m.timeCut}).toEqual({where, covered: [], outside: [], timeCut: false});
+      expect({where, covered: m.covered, outside: m.outside, timeCut: m.timeCut, volumeCovers: m.volumeCovers})
+          .toEqual({where, covered: [], outside: [], timeCut: false, volumeCovers: []});
+      if (m.width >= 320) {
+        expect(m.bar).toEqual(expect.arrayContaining(['volume', 'subtitles']));
+        expect(m.slider).toBeGreaterThanOrEqual(100);
+      }
+      expect(m.moved).toBeLessThan(0.6);
       expect(Math.abs(m.button - m.expected)).toBeLessThan(0.3);
-      expect(m.bar).toEqual(expect.arrayContaining(['playpause', 'volume', 'duration', 'subtitles', 'more', 'fullscreen']));
+      expect(m.bar).toEqual(expect.arrayContaining(['playpause', 'duration', 'more', 'fullscreen']));
       expect(m.away.every((tool) => m.inMore.includes(tool))).toBe(true);
     }
     // From here on all of them have room, a message's start with them.

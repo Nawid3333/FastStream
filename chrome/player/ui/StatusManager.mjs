@@ -119,7 +119,7 @@ export class StatusManager {
       onClick: null,
       // Not shown yet: read out, and whole above the bar if the bar cuts it short.
       fresh: false,
-      // When it showed first, and until when it shows whole (0: it fits, or it is gone).
+      // When it showed first, and until when it shows whole if the bar cuts it short.
       readFrom: 0,
       readUntil: 0,
     };
@@ -240,13 +240,12 @@ export class StatusManager {
     this.displayed = toDisplayList;
     /** @type {string[]} */
     const news = [];
-    toDisplayList.forEach((level, index) => {
+    toDisplayList.forEach((level) => {
       if (!level?.fresh) return;
       level.fresh = false;
       level.readFrom = now;
       // A failed video's reason stays: there is nothing else to look at.
-      const reading = level.key === StatusTypes.ERROR ? Infinity : now + readingMs(level.message);
-      level.readUntil = isCutShort(elements[index]) ? reading : 0;
+      level.readUntil = level.key === StatusTypes.ERROR ? Infinity : now + readingMs(level.message);
       news.push(level.message);
     });
     if (news.length && DOMElements.statusAnnounce) DOMElements.statusAnnounce.textContent = news.join(' ');

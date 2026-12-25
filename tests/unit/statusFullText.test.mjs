@@ -73,6 +73,18 @@ describe('a status message the bar cuts short', () => {
     expect(elements[0].style.opacity).toBe('');
   });
 
+  it('goes and comes with the room the bar has for it', () => {
+    manager.setStatusMessage(StatusTypes.ERROR, LONG, 'error');
+    expect(shown()).toBe(false);
+    widths(0, 600);
+    manager.updateStatusMessage();
+    expect(shown()).toBe(true);
+    widths(0, 100);
+    manager.updateStatusMessage();
+    expect(shown()).toBe(false);
+    expect(elements[0].style.opacity).toBe('');
+  });
+
   it('stays above the bar as long as it stands, when the video failed', () => {
     widths(0, 600);
     manager.setStatusMessage(StatusTypes.ERROR, LONG, 'error');

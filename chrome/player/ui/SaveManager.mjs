@@ -669,6 +669,7 @@ export class SaveManager {
       return;
     }
     const download = await Utils.downloadURL(url, name + '.' + result.extension);
+    this.showSaveFailed(download === null);
     // null: Firefox refused it; false: the user cancelled its Save As (saveVideoAsked).
     if (download === null) {
       this.setStatusMessage('save-video', Localize.getMessage('player_saveaudio_fail'), 'error', 4000);
