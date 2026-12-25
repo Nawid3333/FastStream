@@ -12,6 +12,7 @@ import pageObjectsSource from '../../chrome/page-objects.js?raw';
 import pageQualitiesSource from '../../chrome/page-qualities.js?raw';
 import pageSubtitlesSource from '../../chrome/page-subtitles.js?raw';
 import pageQualityControlSource from '../../chrome/page-quality-control.js?raw';
+import pageWrittenQualitiesSource from '../../chrome/page-written-qualities.js?raw';
 import contentSource from '../../chrome/content.js?raw';
 
 const CAMEL_PROPERTIES = [
@@ -580,6 +581,7 @@ export function loadContentScript({
     ['chrome/page-qualities.js', pageQualitiesSource],
     ['chrome/page-objects.js', pageObjectsSource],
     ['chrome/page-subtitles.js', pageSubtitlesSource],
+    ['chrome/page-written-qualities.js', pageWrittenQualitiesSource],
     ['chrome/page-quality-control.js', pageQualityControlSource],
     ['chrome/content.js', contentSource],
   ]) {

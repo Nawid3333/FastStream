@@ -8,7 +8,7 @@ const PageQualityControl = (() => {
    * @typedef {{el: Element, target: HTMLElement, label: string, height: number, auto: boolean, selected: boolean}} Item
    * @typedef {{items: Item[], container: Element, opened: boolean}} Group
    * @typedef {{name: string, tag: string}} Step - A control found again by its name, for a later switch.
-   * @typedef {{video: HTMLVideoElement, path: Step[], labels: string[], selected: boolean[]}} Found
+   * @typedef {{video: HTMLVideoElement, path: Step[], labels: string[], selected: boolean[], files: Set<string>}} Found - files: the video's, as far as its player loaded them.
    */
 
   // Words a quality control or its row is named with, in FastStream's languages and the players' own.
@@ -147,6 +147,9 @@ const PageQualityControl = (() => {
   // The most elements a wake moves the mouse over.
   const MAX_WAKE = 200;
   const STEP_WAIT_MS = 1500;
+  // All steps together in a hidden page (behind a fullscreen mpv): Firefox draws a frame after 1 s, then each after twice
+  // the time, and a menu that slides from one list to the next needs two.
+  const HIDDEN_STEPS_WAIT_MS = 25000;
   const CHANGE_WAIT_MS = 5000;
   const METADATA_WAIT_MS = 3000;
 
@@ -518,14 +521,15 @@ const PageQualityControl = (() => {
    * @template T
    * @param {() => ?T} check
    * @param {number} ms
+   * @param {number} [hiddenMs] - While the page is hidden.
    * @return {Promise<?T>}
    */
-  async function waitFor(check, ms) {
-    const end = performance.now() + ms;
+  async function waitFor(check, ms, hiddenMs = ms) {
+    const start = performance.now();
     for (;;) {
       const value = check();
       if (value) return value;
-      if (performance.now() >= end) return null;
+      if (performance.now() - start >= (document.hidden ? hiddenMs : ms)) return null;
       await sleep(50);
     }
   }
@@ -675,12 +679,26 @@ const PageQualityControl = (() => {
 
   /**
    * @param {HTMLVideoElement} video
+   * @return {string} The file it plays, without a start time.
+   */
+  function fileOf(video) {
+    return video.currentSrc.replace(/#.*$/, '');
+  }
+
+  /**
+   * @param {HTMLVideoElement} video
    * @param {Step[]} path
    * @param {Group} group
    * @return {Found}
    */
   function foundOf(video, path, group) {
-    return {video, path, labels: group.items.map((item) => item.label), selected: group.items.map((item) => item.selected)};
+    return {
+      video,
+      path,
+      labels: group.items.map((item) => item.label),
+      selected: group.items.map((item) => item.selected),
+      files: new Set([fileOf(video)]),
+    };
   }
 
   /**
@@ -726,6 +744,8 @@ const PageQualityControl = (() => {
     const open = listWith(root, found.labels);
     if (open) return open.items;
     if (found.path.length === 0) return 'list';
+    const began = performance.now();
+    const hiddenMs = () => HIDDEN_STEPS_WAIT_MS - (performance.now() - began);
     let start = 0;
     for (let i = found.path.length - 1; i > 0; i--) {
       if (findStep(root, found.path[i])) {
@@ -736,11 +756,13 @@ const PageQualityControl = (() => {
     for (let i = start; i < found.path.length; i++) {
       wake(found.video);
       const step = found.path[i];
-      const el = await waitFor(() => findStep(root, step), STEP_WAIT_MS);
-      if (!el) return 'step ' + i;
-      press(el);
+      // A menu may open where it was left: with the list itself.
+      const next = await waitFor(() => listWith(root, found.labels) || findStep(root, step), STEP_WAIT_MS, hiddenMs());
+      if (!next) return 'step ' + i;
+      if ('items' in next) return next.items;
+      press(next);
     }
-    const group = await waitFor(() => listWith(root, found.labels), STEP_WAIT_MS);
+    const group = await waitFor(() => listWith(root, found.labels), STEP_WAIT_MS, hiddenMs());
     return group ? group.items : 'list';
   }
 
@@ -828,13 +850,18 @@ const PageQualityControl = (() => {
    * Switches the page's player to one of its qualities and says what it plays then.
    * @param {number} id - From probe.
    * @param {number} index - In its choices.
+   * @param {string[]} [playing] - Files of the video meant: none is switched when the player went on to another. The
+   *   quality in use already is answered with its file.
    * @return {Promise<{url?: string, width?: number, height?: number, changed: boolean, error?: string}>}
    */
-  function select(id, index) {
+  function select(id, index, playing) {
     return serial(async () => {
       const known = found.get(id);
       const label = known?.labels[index];
       if (!known || !label) return {changed: false, error: 'unknown'};
+      // A file this script did not switch to: the player went on to another video.
+      if (!known.files.has(fileOf(known.video))) known.files = new Set([fileOf(known.video)]);
+      if (Array.isArray(playing) && !playing.some((url) => known.files.has(url))) return {changed: false, error: 'another video'};
       const root = playerRoot(known.video);
       const opener = () => known.path.length ? findStep(root, known.path[0]) : null;
       /** @type {Item[]|string} */
@@ -851,6 +878,7 @@ const PageQualityControl = (() => {
         await closeMenus(opener(), isOpen(known));
         return {changed: false, error: 'menu: ' + (typeof items === 'string' ? items : 'item')};
       }
+      const inUse = known.selected[index];
       const before = new Map(pageVideos().map((video) => [video, video.currentSrc]));
       /** @type {?Event} */
       let reloaded = null;
@@ -863,7 +891,11 @@ const PageQualityControl = (() => {
       const now = await waitFor(() => playingVideo(known.video, before, root) || (reloaded ? known.video : null), CHANGE_WAIT_MS);
       known.video.removeEventListener('loadedmetadata', onReload);
       await closeMenus(opener(), isOpen(known));
-      if (!now) return {changed: false};
+      if (!now) {
+        const {currentSrc, videoWidth, videoHeight} = known.video;
+        return playing && inUse && /^https?:/.test(currentSrc) ?
+          {url: currentSrc, width: videoWidth, height: videoHeight, changed: false} : {changed: false};
+      }
       await waitFor(() => now.readyState >= 1 && now.videoHeight > 0, METADATA_WAIT_MS);
       const oldUrl = before.get(known.video);
       if (now !== known.video) {
@@ -873,6 +905,7 @@ const PageQualityControl = (() => {
         probed.set(now, id);
       }
       known.selected = known.labels.map((_, i) => i === index);
+      known.files.add(fileOf(now));
       const url = now.currentSrc;
       if (!/^https?:/.test(url)) return {changed: false, error: 'not a file'};
       return {url, width: now.videoWidth, height: now.videoHeight, changed: url !== oldUrl};

@@ -162,7 +162,7 @@
       /** @type {*[]} */
       let lists = [];
       try {
-        lists = PageQualities.find(document, /** @type {Window & {wrappedJSObject?: *}} */ (window).wrappedJSObject || window, document.baseURI || window.location.href);
+        lists = PageQualities.find(document, /** @type {Window & {wrappedJSObject?: *}} */ (window).wrappedJSObject || window, document.baseURI || window.location.href, Array.isArray(request.urls) ? request.urls : []);
       } catch (e) {
         console.warn('Reading the page player\'s qualities failed', e);
       }
@@ -182,7 +182,7 @@
         {...answer, width: video.videoWidth, height: video.videoHeight} : {none: true}), () => sendResponse(null));
       return true;
     } else if (request.type === MessageTypes.PAGE_QUALITY_SELECT) {
-      PageQualityControl.select(request.id, request.index).then(sendResponse, () => sendResponse({changed: false, error: 'failed'}));
+      PageQualityControl.select(request.id, request.index, request.playing).then(sendResponse, () => sendResponse({changed: false, error: 'failed'}));
       return true;
     } else if (request.type === MessageTypes.GET_PLAYED_VIDEO) {
       // Before the player linked up, the latest replaced (one player opens per frame at a time).

@@ -9,6 +9,7 @@ import {Utils} from '../player/utils/Utils.mjs';
 import {getAddressKey} from '../player/utils/AddressKey.mjs';
 import {EnvUtils} from '../player/utils/EnvUtils.mjs';
 import {desiredHeight, listForSource, pickQuality} from '../player/utils/PageQualityPick.mjs';
+import {playersQualities} from './MpvMenuQuality.mjs';
 import {startMenuChoice, withMenuQualities} from './PageMenuQuality.mjs';
 import {BackgroundUtils} from './BackgroundUtils.mjs';
 import {watchSettingsForCloud} from './CloudAutoUpload.mjs';
@@ -885,7 +886,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           // Known here whatever becomes of the tab.
           private: sender.tab?.incognito,
           // Given either way, so openInMpv sends the one the player plays.
-          qualities: Array.isArray(msg.qualities) ? msg.qualities : null,
+          qualities: playersQualities(msg, sender, sender.tab ? Tabs.getTab(/** @type {number} */ (sender.tab.id)) : null),
           whileAsked: pausePlayerWhileAsked(sender),
         })).then((result) => {
       if (Logging) console.log('[MPV] MPV_OPEN result:', JSON.stringify(result));
@@ -2152,13 +2153,15 @@ function isRepeatPiece(frame, url, mode) {
 /**
  * @param {TabHolder} tab
  * @param {number} frameId
+ * @param {Array<{url: string, requestedUrl?: string}>} sources - The frame's: lists found only by a file in them.
  * @return {Promise<Array<Array<{url: string, label: string, height: number}>>>}
  */
-function getPageQualities(tab, frameId) {
+function getPageQualities(tab, frameId, sources) {
   if (tab.tabId < 0 || typeof frameId !== 'number') return Promise.resolve([]);
+  const urls = [...new Set(sources.flatMap((source) => [source.url, source.requestedUrl || '']).filter(Boolean))];
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve([]), PageQualitiesWaitMs);
-    chrome.tabs.sendMessage(tab.tabId, {type: MessageTypes.GET_PAGE_QUALITIES}, {frameId}, (lists) => {
+    chrome.tabs.sendMessage(tab.tabId, {type: MessageTypes.GET_PAGE_QUALITIES, urls}, {frameId}, (lists) => {
       BackgroundUtils.checkMessageError('get_page_qualities');
       clearTimeout(timer);
       resolve(Array.isArray(lists) ? lists : []);
@@ -2173,7 +2176,8 @@ function getPageQualities(tab, frameId) {
  */
 async function attachPageQualities(tab, sources) {
   const frameIds = [...new Set(sources.map((source) => source.frameId))];
-  const answers = await Promise.all(frameIds.map((frameId) => getPageQualities(tab, frameId)));
+  const answers = await Promise.all(frameIds.map((frameId) =>
+    getPageQualities(tab, frameId, sources.filter((source) => source.frameId === frameId))));
   /** @type {Map<number, Array<Array<{url: string, label: string, height: number}>>>} */
   const lists = new Map();
   frameIds.forEach((frameId, i) => lists.set(frameId, answers[i]));
@@ -3221,15 +3225,15 @@ export function closeReopenedTab(tab) {
  * The URL as sent, as the URL parser writes it, before mpv's # tags; another quality sent along counts.
  * @param {*} path
  * @param {string} url
- * @param {?Array<{url: string}>} [qualities]
+ * @param {?Array<{url: ?string, before?: string[]}>} [qualities] - before: addresses an entry had earlier.
  * @return {boolean}
  */
 export function isSentStream(path, url, qualities = null) {
   if (typeof path !== 'string' || typeof url !== 'string') return false;
   const playing = path.split('#')[0];
-  const parsedWithoutHash = /** @param {string} candidate */ (candidate) => {
+  const parsedWithoutHash = /** @param {?string} candidate */ (candidate) => {
     try {
-      const parsed = new URL(candidate);
+      const parsed = new URL(candidate || '');
       parsed.hash = '';
       return parsed.href;
     } catch (e) {
@@ -3237,7 +3241,8 @@ export function isSentStream(path, url, qualities = null) {
     }
   };
   if (playing === url.split('#')[0] || playing === parsedWithoutHash(url)) return true;
-  return (Array.isArray(qualities) ? qualities : []).some((entry) => parsedWithoutHash(entry?.url) === playing);
+  return (Array.isArray(qualities) ? qualities : [])
+      .some((entry) => [entry?.url ?? null, ...(entry?.before ?? [])].some((file) => parsedWithoutHash(file) === playing));
 }
 
 /** @param {MpvWatch} state */
@@ -3537,8 +3542,9 @@ function showsNoVideo(source, frame) {
 /**
  * Opening a player pauses only what is inside its box: a site's player outside it played on.
  * @param {TabHolder} tab
+ * @param {boolean} [also] - Held whatever plays (a page's player switching its quality for mpv).
  */
-function sendPageMediaHold(tab) {
+export function sendPageMediaHold(tab, also = false) {
   for (const frameId of tab.playingPlayers) {
     if (!tab.getFrame(frameId)) {
       tab.playingPlayers.delete(frameId);
@@ -3546,7 +3552,7 @@ function sendPageMediaHold(tab) {
   }
   chrome.tabs.sendMessage(tab.tabId, {
     type: MessageTypes.HOLD_PAGE_MEDIA,
-    hold: tab.playingPlayers.size > 0,
+    hold: also || tab.playingPlayers.size > 0,
   }, () => {
     // A frame without a content script is normal here.
     BackgroundUtils.checkMessageError('hold_page_media', true);
@@ -3563,7 +3569,7 @@ export async function pageQualityChoice(tab, url) {
   for (const frame of tab.getFrames()) {
     const source = frame.getSources().find(/** @param {TrackedSource} s */ (s) => s.url === url || s.requestedUrl === url);
     if (!source) continue;
-    const list = listForSource(source, await getPageQualities(tab, frame.frameId));
+    const list = listForSource(source, await getPageQualities(tab, frame.frameId, [source]));
     if (!list) continue;
     const best = pickQuality(list, desiredHeight(Options.defaultQuality));
     return {url: best ? best.url : url, list};

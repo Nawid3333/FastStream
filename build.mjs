@@ -162,6 +162,7 @@ async function buildWeb() {
     'page-qualities.js',
     'page-objects.js',
     'page-subtitles.js',
+    'page-written-qualities.js',
     'page-quality-control.js',
     'page-fetch.js',
     'background',

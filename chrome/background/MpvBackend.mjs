@@ -2,7 +2,7 @@
 
 import {EnvUtils} from '../player/utils/EnvUtils.mjs';
 import {relayWatch} from './MpvRelayWatch.mjs';
-import {cutText, cutToLength, isStreamUrl, mpvTargetUrl, relayHeaderFields, startOf, streamTitle} from './MpvTarget.mjs';
+import {cutText, cutToLength, isPick, isStreamUrl, mpvTargetUrl, relayHeaderFields, startOf, streamTitle} from './MpvTarget.mjs';
 import {windowOf} from './MpvWindows.mjs';
 
 /** Native messaging client for the mpv helper; its messages: the top of native-host/faststream-mpv-host.mjs. */
@@ -50,13 +50,14 @@ const OutdatedUnixError = 'The mpv helper on this computer is out of date: updat
  * choice: mpv-config's answer to an offer (MpvOffer.mjs); queued: how many wait in mpv-config's queue.
  * @typedef {{type: 'watching'}|{type: 'path'|'ended', path: *}|{type: 'request', action: *}|
  *   {type: 'closed', reason: *}|{type: 'decoder', decoder: ?MpvDecoder}|{type: 'choice', id: string, choice: string}|
- *   {type: 'queued', count: number}} MpvWatchEvent
+ *   {type: 'queued', count: number}|{type: 'quality', pick: string}} MpvWatchEvent
  */
 
 /**
  * @typedef {{type: 'watching'}|{type: 'path'|'ended', path: string}|{type: 'request', action: string}|
  *   {type: 'closed', reason: string}|{type: 'decoder-replies', replies: Array<{error: string, data?: *}>}|
- *   {type: 'choice', id: string, choice: string}|{type: 'queued', count: number}} RelayEvent
+ *   {type: 'choice', id: string, choice: string}|{type: 'queued', count: number}|
+ *   {type: 'quality', pick: string}} RelayEvent
  */
 
 const FormatNames = new Map([
@@ -120,7 +121,7 @@ function addSubtitles(message, subtitles) {
  * @typedef {{url: string, headers?: Array<{name: string, value: string}>, contentType?: string,
  *   pageUrl?: string, pageTitle?: string, extras: {startTime?: number, private?: boolean,
  *   subtitles?: Array<{label: string, srt: string}>,
- *   qualities?: Array<{url: string, label: string, height: number}>,
+ *   qualities?: import('./MpvMenuQuality.mjs').MpvQuality[],
  *   hls?: {files: Array<{name: string, text: string}>}, window?: string, newWindow?: boolean,
  *   queue?: boolean, raise?: boolean}}} MpvStream
  */
@@ -266,17 +267,19 @@ export class MpvBackend {
   }
 
   /**
-   * Files of at most 2048 characters (the host's message limit), labels of 40, at most 12; none for fewer than two.
+   * Files of at most 2048 characters (the host's message limit), else the key the page is asked by (MpvMenuQuality.mjs);
+   * labels of 40, at most 12; none for fewer than two.
    * @param {*} qualities
-   * @return {?Array<{url: string, label: string, height: number}>}
+   * @return {?import('./MpvMenuQuality.mjs').MpvQuality[]}
    */
   static relayQualities(qualities) {
     if (!Array.isArray(qualities)) return null;
     const relayed = qualities
-        .filter((entry) => entry && MpvBackend.isStreamUrl(entry.url) && entry.url.length <= 2048)
+        .filter((entry) => entry && (entry.url ? MpvBackend.isStreamUrl(entry.url) && entry.url.length <= 2048 :
+          isPick(entry.pick)))
         .slice(0, 12)
         .map((entry) => ({
-          url: entry.url,
+          ...(entry.url ? {url: entry.url} : {url: null, pick: entry.pick}),
           label: typeof entry.label === 'string' ? cutText(entry.label, 40) : '',
           height: Number.isFinite(entry.height) && entry.height > 0 ? Math.round(entry.height) : 0,
         }));
