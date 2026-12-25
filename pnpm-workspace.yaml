@@ -82,6 +82,11 @@ overrides:
   # css-select 5.1.0 ask for ^6.1.0. 8.x is ESM only; their require() loads it on Node >= 20.19.
   # devDependencies only: addons-linter and webdriverio.
   css-what@6: ^8.1.0
+  # Dependabot #93 (high, parse5 7.0.0 - 8.1.0: two low surrogates in a row crash the parser;
+  # fixed in 8.1.1). cheerio 1.2.0 (newest), its htmlparser2 adapter and parser-stream ask for
+  # ^7. 8.x is ESM only; their require() loads it on Node >= 20.19. devDependencies only:
+  # addons-linter and webdriverio.
+  parse5@7: ^8.1.1
 allowBuilds:
   geckodriver: true
   esbuild: true

@@ -13,7 +13,7 @@ import http from 'node:http';
 
 import {browser, expect} from '@wdio/globals';
 
-import {NPM_FILE_TYPES, PLAYER_LIBRARIES, npmFile, npmPackage, playerLibraryFile} from '../npmPackages.mjs';
+import {NPM_FILE_TYPES, PLAYER_LIBRARIES, checkLibraryFiles, npmFile, npmPackage, playerLibraryFile} from '../npmPackages.mjs';
 import {setOptions} from '../extension-page.mjs';
 import {STREAMS, enterPlayer, pageVideos, playFor, seekAndPlay, waitPlayable} from './liveSite.mjs';
 
@@ -311,6 +311,7 @@ describe('Websites\' own players', function() {
       siteServer.closeAllConnections();
       await new Promise((resolve) => siteServer.close(resolve));
     }
+    checkLibraryFiles();
   });
 
   (PHASE && PHASE !== 'own' ? describe.skip : describe)('each page plays on its own, FastStream not enabled there', function() {

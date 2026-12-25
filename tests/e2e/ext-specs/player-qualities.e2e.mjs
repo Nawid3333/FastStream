@@ -22,7 +22,7 @@ import {browser, expect} from '@wdio/globals';
 import {h264Encoder} from '../buildFixtures.mjs';
 import {setOptions} from '../extension-page.mjs';
 import {ensureMp4Shape, fixturesDir} from '../mp4Shapes.mjs';
-import {NPM_FILE_TYPES, PLAYER_LIBRARIES, npmPackage, playerLibraryFile} from '../npmPackages.mjs';
+import {NPM_FILE_TYPES, PLAYER_LIBRARIES, checkLibraryFiles, npmPackage, playerLibraryFile} from '../npmPackages.mjs';
 import {byteRange, sendFile} from '../serveFile.mjs';
 
 const PORT = 41906;
@@ -392,6 +392,7 @@ describe('Player libraries\' qualities as files of their own', function() {
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
     }
+    checkLibraryFiles();
   });
 
   describe('each page\'s own menu offers the three, FastStream not enabled there', function() {

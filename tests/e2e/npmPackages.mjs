@@ -113,6 +113,18 @@ export async function npmFile(pkg, file) {
   return data;
 }
 
+const missingLibraryFiles = new Set();
+
+/**
+ * Throws when a page asked for a file its library does not have: a release that moved its files leaves a player
+ * without its style or parts, and the page may still play.
+ */
+export function checkLibraryFiles() {
+  if (missingLibraryFiles.size > 0) {
+    throw new Error(`not in the player library's release (player-libraries.json): ${[...missingLibraryFiles].join(', ')}`);
+  }
+}
+
 /**
  * A file of one of PLAYER_LIBRARIES (or the pinned hls.js), by its path under a page's /npm/.
  * @param {string} rest - "<package>/<file>", the package possibly scoped.
@@ -124,10 +136,12 @@ export async function playerLibraryFile(rest) {
   const file = parts.slice(pkg.split('/').length).join('/');
   // Own keys only: a path such as /npm/constructor/x would find Object.prototype's.
   const version = Object.hasOwn(PLAYER_LIBRARIES, pkg) ? PLAYER_LIBRARIES[pkg] : (pkg === 'hls.js' ? pinnedVersion('hls.js') : null);
-  if (!version) {
+  const data = version ? (await npmPackage(pkg, version)).get(file) : null;
+  if (!data) {
+    missingLibraryFiles.add(rest);
     return null;
   }
-  return (await npmPackage(pkg, version)).get(file) || null;
+  return data;
 }
 
 /** Content types of the files a page loads from /npm/, by extension. */
