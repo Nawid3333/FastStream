@@ -22,10 +22,13 @@ overrides:
   cross-spawn@7: ^7.1.0
   ws@8: ^8.23.0
   css-what@6: ^8.1.0
+  domutils@3: ^4.1.2
   parse5@7: ^8.1.1
 
 patchedDependencies:
   Coloris@0.26.0: 3e23c83685a9bb75e2543e541a25c6b953b745ef1e317797be8fb8c27eebb51e
+  cheerio-select@2.1.0: 54250ce58fa148460c2922a50f57e86d6145aa14ac3d4c25f439ca137f4559f7
+  css-select@5.1.0: 03485de058d1f7781eea438d9f5cea0ade02bbd3f7d3383f182316f5a9c2719e
   dashjs@5.3.0: 25dc80b9db14f7e28e9016ca49cfa06519cf42b49eb6acf69a495cad617471fd
   gif.js@0.2.0: 7f90135cc94c36690ec1e9725f81b9ec0386d2b62e08e8e6defbd864d58cc1ae
   hls.js@1.7.5: f3503d212be5fa4406b4577a5c0757df889a030a5adb3cfa2519e8c85ccd3840
@@ -1602,15 +1605,28 @@ packages:
   dom-serializer@2.0.0:
     resolution: {integrity: sha512-wIkAryiqt/nV5EQKqQpo3SToSOV9J0DnbJqwK7Wv/Trc92zIAYZ4FlMu+JPFW1DfGFt81ZTCGgDEabffXeLyJg==}
 
+  dom-serializer@3.2.0:
+    resolution: {integrity: sha512-qSwy2wBIDAEcElArdIvo2TIarfWJuyKrtmNFPQ43l3ADeEdvXxTcmjFKb+Xw+1ryolATMQLCsecVnypTnFeHKg==}
+    engines: {node: '>=20.19.0'}
+
   domelementtype@2.3.0:
     resolution: {integrity: sha512-OLETBj6w0OsagBwdXnPdN0cnMfF9opN69co+7ZrbfPGrdpPVNBUj02spi6B1N7wChLQiPn4CSH/zJvXw56gmHw==}
+
+  domelementtype@3.0.0:
+    resolution: {integrity: sha512-umCQid3jKbDmVjx8jGaW7uUykm4DEUeyV21hPxNMo2nV955DhUThwqyOIDtreepP31hl84X7G5U9ZfsWvIB3Pg==}
+    engines: {node: '>=20.19.0'}
 
   domhandler@5.0.3:
     resolution: {integrity: sha512-cgwlv/1iFQiFnU96XXgROh8xTeetsnJiDsTc7TYCLFd9+/WNkIqPTxiM/8pSd8VIrhXGTf1Ny1q1hquVqDJB5w==}
     engines: {node: '>= 4'}
 
-  domutils@3.2.2:
-    resolution: {integrity: sha512-6kZKyUajlDuqlHKVX1w7gyslj9MPIXzIFiz/rGu35uC1wMi+kMhQwGhl4lt9unC9Vb9INnY9Z3/ZA3+FhASLaw==}
+  domhandler@6.0.1:
+    resolution: {integrity: sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg==}
+    engines: {node: '>=20.19.0'}
+
+  domutils@4.1.2:
+    resolution: {integrity: sha512-oSgrKh9KaGyxAsJSThQksmgAExC1H+pns6jiR63KYshmOIO96L5mt77RwcjsVT9SyRH/AyjLOVqORK49HQ+XAg==}
+    engines: {node: '>=20.19.0'}
 
   dot-prop@9.0.0:
     resolution: {integrity: sha512-1gxPBJpI/pcjQhKgIU91II6Wkay+dLcN3M6rf2uwP8hRur3HtQXjVrdAK3sjC0piaEuxzMwjXChcETiJl47lAQ==}
@@ -2764,11 +2780,6 @@ packages:
   sax@1.6.1:
     resolution: {integrity: sha512-42tBVwLWnaQvW5zc4HbZrTuWccECCZfBi92FDuwtqxasH+JbPB3/FOKb1m222K42R4WxuxzzMsTswfzgtSu64Q==}
     engines: {node: '>=11.0.0'}
-
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
-    engines: {node: '>=10'}
-    hasBin: true
 
   semver@7.8.6:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
@@ -4151,7 +4162,7 @@ snapshots:
       get-port: 7.2.0
       image-size: 2.0.4
       picomatch: 4.0.7
-      semver: 7.8.5
+      semver: 7.8.6
       webdriverio: 10.2.0(supports-color@8.1.1)(yauzl@3.4.0)
       yargs: 18.2.0
     optionalDependencies:
@@ -4450,21 +4461,21 @@ snapshots:
 
   chardet@2.2.0: {}
 
-  cheerio-select@2.1.0:
+  cheerio-select@2.1.0(patch_hash=54250ce58fa148460c2922a50f57e86d6145aa14ac3d4c25f439ca137f4559f7):
     dependencies:
       boolbase: 1.0.0
-      css-select: 5.1.0
+      css-select: 5.1.0(patch_hash=03485de058d1f7781eea438d9f5cea0ade02bbd3f7d3383f182316f5a9c2719e)
       css-what: 8.1.0
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2
 
   cheerio@1.2.0:
     dependencies:
-      cheerio-select: 2.1.0
+      cheerio-select: 2.1.0(patch_hash=54250ce58fa148460c2922a50f57e86d6145aa14ac3d4c25f439ca137f4559f7)
       dom-serializer: 2.0.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2
       encoding-sniffer: 1.0.2
       htmlparser2: 10.1.0
       parse5: 8.1.1
@@ -4577,7 +4588,7 @@ snapshots:
       inquirer: 14.2.4(@types/node@26.6.12)
       normalize-package-data: 9.0.0
       read-package-up: 12.0.0
-      semver: 7.8.5
+      semver: 7.8.6
       type-fest: 5.10.0
       yargs: 18.2.0
     transitivePeerDependencies:
@@ -4589,12 +4600,12 @@ snapshots:
       shebang-command: 2.0.0
       which: 2.0.2
 
-  css-select@5.1.0:
+  css-select@5.1.0(patch_hash=03485de058d1f7781eea438d9f5cea0ade02bbd3f7d3383f182316f5a9c2719e):
     dependencies:
       boolbase: 1.0.0
       css-what: 8.1.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2
       nth-check: 2.1.1
 
   css-shorthand-properties@1.1.2: {}
@@ -4671,17 +4682,29 @@ snapshots:
       domhandler: 5.0.3
       entities: 4.5.0
 
+  dom-serializer@3.2.0:
+    dependencies:
+      domelementtype: 3.0.0
+      domhandler: 6.0.1
+      entities: 9.0.0
+
   domelementtype@2.3.0: {}
+
+  domelementtype@3.0.0: {}
 
   domhandler@5.0.3:
     dependencies:
       domelementtype: 2.3.0
 
-  domutils@3.2.2:
+  domhandler@6.0.1:
     dependencies:
-      dom-serializer: 2.0.0
-      domelementtype: 2.3.0
-      domhandler: 5.0.3
+      domelementtype: 3.0.0
+
+  domutils@4.1.2:
+    dependencies:
+      dom-serializer: 3.2.0
+      domelementtype: 3.0.0
+      domhandler: 6.0.1
 
   dot-prop@9.0.0:
     dependencies:
@@ -5113,7 +5136,7 @@ snapshots:
     dependencies:
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2
       entities: 7.0.1
 
   https-proxy-agent@9.1.0(supports-color@8.1.1):
@@ -5554,13 +5577,13 @@ snapshots:
   normalize-package-data@8.0.0:
     dependencies:
       hosted-git-info: 9.0.3
-      semver: 7.8.5
+      semver: 7.8.6
       validate-npm-package-license: 3.0.4
 
   normalize-package-data@9.0.0:
     dependencies:
       hosted-git-info: 10.1.1
-      semver: 7.8.5
+      semver: 7.8.6
       validate-npm-package-license: 3.0.4
 
   normalize-path@3.0.0: {}
@@ -5848,8 +5871,6 @@ snapshots:
   sax@1.2.1: {}
 
   sax@1.6.1: {}
-
-  semver@7.8.5: {}
 
   semver@7.8.6: {}
 
