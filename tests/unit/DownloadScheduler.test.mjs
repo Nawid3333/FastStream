@@ -256,11 +256,12 @@ describe('DownloadScheduler, a seek', () => {
     expect(kept.entry.status).toBe(DownloadStatus.DOWNLOAD_INITIATED);
   });
 
-  it('leaves the new place to playback, which knows where in it to begin, and downloads it itself if nothing asks', () => {
+  it('leaves a new place in an MP4 to playback, which knows where in it to begin, and downloads it itself if nothing asks', () => {
     vi.useFakeTimers();
     try {
-      const seeking = () => {
+      const seeking = ({ranges = true} = {}) => {
         const player = playing({time: 0, ahead: 0});
+        if (ranges) for (const fragment of player.fragments) fragment.rangeStart = fragment.sn * 1e6;
         player.manager.testing = false;
         player.manager.perConnection = true;
         player.client.currentVideo = {played: {length: 1}, seeking: true, paused: false, readyState: 1};
@@ -281,6 +282,11 @@ describe('DownloadScheduler, a seek', () => {
       silent.scheduler.predownloadFragments();
       vi.advanceTimersByTime(60);
       expect(silent.client.player.downloadFragment.mock.calls[0][0].sn).toBe(25);
+
+      // A segment comes whole whoever asks for it.
+      const segments = seeking({ranges: false});
+      segments.scheduler.predownloadFragments();
+      expect(segments.client.player.downloadFragment.mock.calls[0][0].sn).toBe(25);
 
       // The next video hears nothing of it.
       const replaced = seeking();

@@ -28,7 +28,7 @@ import {
 } from './PlayheadFirst.mjs';
 import {isTimed, untimedSpans} from './UntimedSpans.mjs';
 
-/** How long after a seek nothing is downloaded ahead unless playback has asked for its place. */
+/** How long after a seek in an MP4 nothing is downloaded ahead unless playback has asked for its place. */
 const PLAYBACK_ASKS_MS = 50;
 
 /** @typedef {import('../players/Fragment.mjs').Fragment} Fragment */
@@ -554,10 +554,11 @@ export class DownloadScheduler {
       (manager.playbackAsked() || !storeHoldsPlayhead([client.fragments, client.audioFragments], client.state.currentTime));
     const seeks = videoWaits && video.seeking;
     manager.holdTest(seeks);
-    // Playback asks for the new place itself in a moment, in an MP4 from the keyframe on. Asked for here before it, as each
-    // download cancelled for the seek led to, the range came from its start.
+    // Playback asks for an MP4's new place itself in a moment, from the keyframe on. Asked for here before it, as each
+    // download cancelled for the seek led to, the range came from its start. A segment comes whole either way.
     const asksUntil = this.seekedAt + PLAYBACK_ASKS_MS - performance.now();
-    if (seeks && !manager.playbackAsked() && asksUntil > 0) {
+    const isRange = /** @type {RangeFragment|null|undefined} */ (client.currentFragment)?.rangeStart !== undefined;
+    if (seeks && isRange && !manager.playbackAsked() && asksUntil > 0) {
       clearTimeout(this.seekTimer);
       this.seekTimer = setTimeout(() => {
         if (!client.destroyed) this.predownloadFragments();
