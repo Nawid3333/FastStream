@@ -7,7 +7,7 @@ import {StreamQuery} from './StreamQuery.mjs';
 
 // fetch() with stall timeouts, retries and byte ranges, for everything the player loads.
 
-/** @typedef {{aborted: boolean, timedout: boolean, loaded: number, total: number, retry: number, chunkCount: number, bwEstimate: number, loading: {start: number, first: number, end: number}, parsing: {start: number, end: number}, buffering: {start: number, first: number, end: number}, error?: {code: number, text: string, retryAfter?: number, page?: string, viaPage?: boolean}}} LoaderStats */
+/** @typedef {{aborted: boolean, timedout: boolean, loaded: number, total: number, retry: number, chunkCount: number, bwEstimate: number, loading: {start: number, first: number, body?: number, end: number}, parsing: {start: number, end: number}, buffering: {start: number, first: number, end: number}, error?: {code: number, text: string, retryAfter?: number, page?: string, viaPage?: boolean}}} LoaderStats */
 /** @typedef {{url: string, method?: string, headers?: Object<string, string>, body?: *, responseType?: string, rangeStart: number, rangeEnd: number, tailFrom?: number}} LoaderRequest */
 /** @typedef {{retryDelay: number, timeout: number, firstByteTimeout?: number, maxRetry: number, maxRetryDelay: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
 /** @typedef {{url: string, status: number, headers: Object<string, string>, data: string|ArrayBuffer}} LoaderResponse */
@@ -735,6 +735,8 @@ export class FetchLoader {
         throw new DOMException('The attempt was torn down.', 'AbortError');
       }
 
+      // Not the head's time (first): a service worker may answer before it has any of the file.
+      if (!receivedLength) stats.loading.body = self.performance.now();
       const chunkStart = receivedLength;
       receivedLength += value.byteLength;
       if (receivedLength > from) {

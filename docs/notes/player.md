@@ -1788,8 +1788,20 @@ Only where its bytes come from changes, and only after FastStream's own request 
   six connections are one or two at the CDN. Its own sample: 86-100 Mbit/s that way, the whole line, all from Cloudflare's cache.
   - Where the server limits each connection, that costs speed (simulated: such a worker, 1 MB/s a connection, 12 s): 10 MB, and
     26-27 MB with parallel ranges kept 8 MB apart.
-  - **Not built**: with a worker that passes each range on, ranges kept apart made playback worse (a 26 Mbit/s film, 2 MB/s a
-    connection: 13 s of 14 played, then 5-7 s, with 50 stalls). It would have to find out which kind of worker it has.
+  - Always keeping them apart made playback worse with a worker that passes each range on (a 26 Mbit/s film, 2 MB/s a
+    connection: 13 s of 14 played, then 5-7 s, with 50 stalls), and with any worker on one shared line. So `RangeOrder` finds out:
+    1. Neighbours asked for together that come one after the other, not at the same time: the page loads in pieces of its own.
+    2. A trial: the next four ranges 6 MB apart. Not while short of video, unless one connection brings less than the video plays.
+    3. Each about as fast as one was alone: apart for the rest of the video, on every connection, whatever the speed test found
+       (its downloads shared one connection). Slower: side by side for good.
+  - Two still run side by side at the playhead, and the gaps are filled once nothing farther is wanted
+    (`DownloadScheduler.getNextForward`). Only for what comes through the page; segments of their own keep their order.
+  - Simulated, 12 s, the 26 Mbit/s film, 16 Mbit/s a connection: 7.3 s played, 25 ranges and 94 stalls before; 8.7-9.5 s, 50 and
+    41-50 after. One line of 40 Mbit/s: no trial. A light film, 8 Mbit/s a connection: 18 MB, then 27-29. One line of 16 Mbit/s:
+    the trial says "together", as much loaded as before. A worker that passes ranges on: never tried.
+- **After a seek the new place is playback's to ask for (2026-12-25, `PLAYBACK_ASKS_MS`).** It asks for an MP4's range from the
+  keyframe on (`tailFrom`). Each download the seek cancelled started the next one ahead, which took that range from its start
+  before playback asked, where a server limits each connection. Now nothing is downloaded ahead for 50 ms unless playback has asked.
 - **#732 on the reporter's page (2026-11-17, 1.3.82.198).** Its "Voir 2" is abyss:
   - It plays, every range 206 through the page, also with the reporter's options (144p, 11 s
     ahead, download-all off).

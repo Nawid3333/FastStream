@@ -20,6 +20,7 @@ const {DownloadManager} = await import('../../chrome/player/network/DownloadMana
 const {EnvUtils} = await import('../../chrome/player/utils/EnvUtils.mjs');
 const {StandardDownloader} = await import('../../chrome/player/network/StandardDownloader.mjs');
 const {DownloadScheduler} = await import('../../chrome/player/network/DownloadScheduler.mjs');
+const {PageFetch} = await import('../../chrome/player/network/PageFetch.mjs');
 
 describe('DownloadManager', () => {
   beforeEach(() => {
@@ -59,6 +60,63 @@ describe('DownloadManager', () => {
     expect(manager.getIdentifier({...details, tailFrom: 40})).toBe(manager.getIdentifier(details));
     expect(await new DownloadEntry({...details, tailFrom: 40}).getRequest()).toMatchObject({rangeStart: 0, rangeEnd: 100, tailFrom: 40});
     expect(await new DownloadEntry(details).getRequest()).not.toHaveProperty('tailFrom');
+  });
+
+  describe('ranges the page answers one after the other', () => {
+    /**
+     * A manager told of finished ranges of 1 MB, 500 ms each: five that came in turn, then four of the trial.
+     * @param {{viaPage?: boolean, trialMs?: number, before?: (manager: Object) => void}} [setup]
+     */
+    const told = ({viaPage = true, trialMs = 500, before} = {}) => {
+      vi.spyOn(PageFetch, 'routes').mockReturnValue(viaPage);
+      const client = {updatePeers: vi.fn(), resetFailed: vi.fn()};
+      const manager = new DownloadManager(client, {predownloadFragments: vi.fn(), enforceMemoryBudget: vi.fn()});
+      manager.downloaders = Array.from({length: 3}, () => new StandardDownloader(manager));
+      before?.(manager);
+      const finish = (sn, asked, first, last) => {
+        const downloader = {stats: {loading: {start: asked, first: asked, body: first, end: last}, loaded: 1e6}, getSpeed: () => 0};
+        const entry = {url: 'https://cdn.example/v.mp4', rangeStart: sn * 1e6, rangeEnd: (sn + 1) * 1e6, status: DownloadStatus.DOWNLOAD_COMPLETE};
+        manager.onDownloaderFinished(downloader, entry);
+      };
+      const now = performance.now() + 1000;
+      for (let i = 0; i < 5; i++) finish(i, now, now + i * 500, now + (i + 1) * 500);
+      const apart = manager.rangesApart(false, 1e6);
+      for (let i = 0; i < 4; i++) finish(20 + i * 7, now, now + 100, now + 100 + trialMs);
+      return {manager, apart};
+    };
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('asks for them apart, on every connection, once a trial shows that each brings its own speed', () => {
+      const {manager, apart} = told();
+      expect(apart).toBeGreaterThan(5e6);
+      expect(manager.rangesApart(true, 0)).toBe(apart);
+      expect(manager.testing).toBe(false);
+      expect(manager.sharesLine()).toBe(false);
+      expect(manager.downloaders.length).toBe(manager.downloaderLimit());
+      expect(manager.urgentParallel()).toBe(manager.downloaderLimit());
+    });
+
+    it('leaves the speed test its verdict where the trial shows one shared line', () => {
+      const {manager} = told({trialMs: 2000});
+      expect(manager.rangesApart(false, 1e6)).toBe(0);
+      expect(manager.testing).toBe(true);
+    });
+
+    it('adds no connection a server has just asked to give up', () => {
+      const {manager} = told({before: (it) => it.slowDown(0)});
+      expect(manager.rangesApart(false, 1e6)).toBeGreaterThan(0);
+      expect(manager.downloaders.length).toBe(1);
+    });
+
+    it('takes no notice of ranges that do not come through the page, and forgets with the video', async () => {
+      expect(told({viaPage: false}).apart).toBe(0);
+      const {manager} = told();
+      await manager.reset();
+      expect(manager.rangesApart(false, 1e6)).toBe(0);
+    });
   });
 
   it('leaves no retry behind once destroyed', () => {

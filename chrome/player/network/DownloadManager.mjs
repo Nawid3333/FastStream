@@ -4,7 +4,9 @@ import {FSBlob} from '../modules/FSBlob.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {BufferHandOff} from './BufferHandOff.mjs';
 import {DownloadEntry} from './DownloadEntry.mjs';
+import {PageFetch} from './PageFetch.mjs';
 import {URGENT_PARALLEL} from './PlayheadFirst.mjs';
+import {RangeOrder} from './RangeOrder.mjs';
 import {hostOf, PLAYBACK_PRIORITY, StandardDownloader} from './StandardDownloader.mjs';
 
 /** @typedef {import('./DownloadEntry.mjs').DownloadRequest} DownloadRequest */
@@ -79,6 +81,7 @@ export class DownloadManager {
     this.perConnection = null;
     // Whether perConnection is a verdict: a test cut short leaves the guess of its last round.
     this.perConnectionFound = false;
+    this.rangeOrder = new RangeOrder();
     this.lastFailed = 0;
     this.stopping = false;
     this.droppedDownloaders = 0;
@@ -654,7 +657,7 @@ export class DownloadManager {
    */
   urgentParallel() {
     if (!this.downloaders) return URGENT_PARALLEL;
-    return this.testing || this.perConnection ? Math.max(URGENT_PARALLEL, this.downloaders.length) : URGENT_PARALLEL;
+    return this.testing || this.perConnection || this.rangeOrder.state === 'trying' ? Math.max(URGENT_PARALLEL, this.downloaders.length) : URGENT_PARALLEL;
   }
 
   /**
@@ -792,6 +795,36 @@ export class DownloadManager {
   }
 
   /**
+   * Only through the page: its service worker may load in pieces of its own (RangeOrder).
+   * @param {StandardDownloader} downloader
+   * @param {DownloadEntry} entry
+   */
+  noteRange(downloader, entry) {
+    const loading = downloader.stats?.loading;
+    const {rangeStart = 0, rangeEnd} = entry;
+    if (!rangeEnd || !loading?.body || !PageFetch.routes(entry.url)) return;
+    const answer = {start: rangeStart, end: rangeEnd, asked: loading.start, first: loading.body, last: loading.end};
+    if (!this.rangeOrder.note(answer)) return;
+    console.log('The page loads this file in pieces, each on a connection of its own: ranges apart from now on');
+    // Measured on the ranges themselves; the speed test had them share one connection.
+    this.testing = false;
+    this.endProbe(false);
+    this.perConnection = true;
+    this.perConnectionFound = true;
+    while (!this.throttled && this.downloaders.length < this.downloaderLimit()) this.downloaders.push(new StandardDownloader(this));
+  }
+
+  /**
+   * How far apart in the file ranges on their way at once should lie, in bytes; 0: side by side.
+   * @param {boolean} short - The player is short of video.
+   * @param {number} need - What the video plays, in bytes a second.
+   * @return {number}
+   */
+  rangesApart(short, need) {
+    return this.rangeOrder.distance(short, need);
+  }
+
+  /**
    * @param {number} time - performance.now's.
    * @return {boolean} Whether a file asked for since came.
    */
@@ -817,7 +850,10 @@ export class DownloadManager {
     if (this.paused || !this.downloaders || this.stopping) return;
 
     const failed = entry.status === DownloadStatus.DOWNLOAD_FAILED && !entry.aborted;
-    if (entry.status === DownloadStatus.DOWNLOAD_COMPLETE) this.receivedDone += downloader.stats?.loaded || 0;
+    if (entry.status === DownloadStatus.DOWNLOAD_COMPLETE) {
+      this.receivedDone += downloader.stats?.loaded || 0;
+      this.noteRange(downloader, entry);
+    }
     // A 429/503 was handled by slowDown when it came: no ordinary failure.
     const slowDownStatus = failed && /** @type {(number|undefined)[]} */ (DownloadManager.SlowDownStatuses).includes(downloader.stats?.error?.code);
     if (slowDownStatus) {
@@ -990,6 +1026,7 @@ export class DownloadManager {
     this.lastSpeed = 0;
     this.perConnection = null;
     this.perConnectionFound = false;
+    this.rangeOrder = new RangeOrder();
 
     this.failed = 0;
     this.holdUntil = 0;
