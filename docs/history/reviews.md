@@ -2290,5 +2290,9 @@ Rejected: **the first page after a click on a next button without an address may
 the click and the page it brings, well under a second, and mpv then only stays behind the browser. Telling them apart needs a
 signal from the content script through the whole hand-off.
 
+Codex on the player's buttons (#1086, #1088): **a source that failed to load kept the last video's quality, sound and
+language menus**, now with a number on them (`FastStreamClient.failedToLoad`; the menus alone did so before). Rejected: at 701
+to 714 px a video of ten hours or more has its time run about 14 px into the next button while the volume control is open.
+
 Found through the CI of #1086: the failed parts' button stood beside the message that the page must be loaded again for up to a
 second (`LinkRecovery.tell`, `InterfaceController.hideFailedParts`).

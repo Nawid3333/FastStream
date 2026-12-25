@@ -1742,6 +1742,9 @@ export class FastStreamClient extends EventEmitter {
   failedToLoad(reason, onClick = null) {
     this.downloadManager.removeAllDownloaders();
     this.interfaceController.failedToLoad(reason, onClick);
+    // A source that never loaded brings no levels: the menus and their counts were the last video's.
+    this.interfaceController.updateQualityLevels();
+    this.interfaceController.updateLanguageTracks();
     // The page may play its own media again.
     this.reportPlaying(false);
   }

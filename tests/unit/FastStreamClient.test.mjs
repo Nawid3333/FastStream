@@ -1108,6 +1108,23 @@ describe('FastStreamClient, a video codec that failed to decode for good', () =>
     expect(client.interfaceController.failedToLoad).toHaveBeenCalledTimes(1);
   });
 
+  it('takes the last video\'s menus down for a source that failed: it brought no levels of its own', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const client = makeClient();
+    const {interfaceController} = client;
+    const first = await setSource(client, makeSource('https://cdn.example/gone.m3u8'));
+    const levels = [];
+    interfaceController.updateQualityLevels = vi.fn(() => levels.push(client.getMenuVideoLevels().size));
+    interfaceController.updateLanguageTracks = vi.fn();
+    first.getVideoLevels = () => new Map();
+    client.playerLoader.createPlayer = vi.fn();
+    first.emit(DefaultPlayerEvents.ERROR, {}, 'manifest');
+    await settle();
+    expect(interfaceController.failedToLoad).toHaveBeenCalledTimes(1);
+    expect(levels).toEqual([0]);
+    expect(interfaceController.updateLanguageTracks).toHaveBeenCalledTimes(1);
+  });
+
   it('does not reload for a player already replaced', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const client = makeClient();
