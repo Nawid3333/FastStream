@@ -611,6 +611,34 @@ describe('several mpv windows', () => {
       expect(bg.ports).toHaveLength(1);
     });
 
+    it('leaves an episode\'s tab that took a new window as it is when MPV is switched off in the tab left', async () => {
+      await load([S1], true);
+      episodeLinks[1] = {hasNext: true, next: EP2, previous: null, seriesEnd: false};
+      await pageLoads(1, EP1, S1);
+      const port = bg.ports[0];
+      await bg.navigated(1, OTHER1);
+      await bg.frameAdded(1, 0, OTHER1, 'other');
+      key(port, 'next');
+      await bg.wait(100);
+      // The user looks at it, and its stream comes after the minute an episode has: mpv asks.
+      bg.tabs.push({id: 1000, url: EP2, active: true});
+      await bg.navigated(1000, EP2);
+      await bg.frameAdded(1000, 0, EP2, 'ep2');
+      await bg.wait(61000);
+      await bg.request({tabId: 1000, url: S2});
+      await bg.wait(1000);
+      choose(port, 'window');
+      await bg.wait(500);
+      expect(playOf(S2)).toMatchObject({newWindow: true});
+
+      const {stopMpv} = await import('../../chrome/background/MpvMode.mjs');
+      await stopMpv(await tabState(1));
+      key(bg.ports[1], 'next');
+      await bg.wait(100);
+      expect(await tabState(1000)).toMatchObject({isOn: true, isMpv: true});
+      expect(navigations).toEqual([{tabId: 1000, direction: 'next'}]);
+    });
+
     it('changes nothing for a second, late or unknown answer', async () => {
       const port = await secondStream();
       const id = offerCommands(port)[0][2];

@@ -795,6 +795,7 @@ function letGoOfTab(state) {
   state.tabId = NoTab;
   state.links = null;
   state.closedTab = null;
+  state.opened = null;
 }
 
 export const EpisodeLinksAgainMs = 10000;
