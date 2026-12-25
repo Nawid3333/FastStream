@@ -1,6 +1,6 @@
 import vm from 'node:vm';
 import {describe, expect, it} from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 // The script's text, as contentDom.mjs takes content.js's (?raw: CodeQL js/code-injection).
 import episodeLinksSource from '../../chrome/episode-links.js?raw';
 
@@ -9,6 +9,32 @@ import episodeLinksSource from '../../chrome/episode-links.js?raw';
 const context = vm.createContext({URL});
 vm.runInContext(episodeLinksSource, context, {filename: 'chrome/episode-links.js'});
 const EpisodeLinks = vm.runInContext('EpisodeLinks', context);
+
+describe('EpisodeLinks.pageOfEpisode', () => {
+  const S = 'https://a.test/series/show';
+  it.each([
+    [`${S}/staffel-1/episode-5`, `${S}/staffel-1/episode-5`, 'same'],
+    [`${S}/staffel-1/episode-5`, `${S}/staffel-1/episode-05`, 'same'],
+    [`${S}/staffel-1/episode-5`, `${S}/staffel-1/episode-5/?t=30#player`, 'same'],
+    [`${S}/staffel-1/episode-5`, `${S}/staffel-1/episode-5/hoster-2`, 'same'],
+    [`${S}/S01E05`, `${S}/s1e5`, 'same'],
+    [`${S}/1x05`, `${S}/1x5`, 'same'],
+    ['https://a.test/one-piece-episode-1000', 'https://a.test/one-piece-episode-1000?lang=de', 'same'],
+    [`${S}/staffel-1/episode-5`, `${S}/staffel-1/episode-6`, 'other'],
+    [`${S}/staffel-1/episode-5`, `${S}/staffel-2/episode-5`, 'other'],
+    [`${S}/S01E05`, `${S}/S02E05`, 'other'],
+    [`${S}/1x05`, `${S}/1x06`, 'other'],
+    ['https://a.test/one-piece-episode-1000', 'https://a.test/one-piece-episode-1001', 'other'],
+    [`${S}/staffel-1/episode-5`, `${S}/staffel-1`, 'other'],
+    [`${S}/staffel-1/episode-5`, `${S}/`, 'other'],
+    [`${S}/staffel-1/episode-5`, 'https://a.test/series/other/staffel-1/episode-5', 'other'],
+    [`${S}/staffel-1/episode-5`, 'https://a.test/', 'other'],
+    ['https://a.test/watch/48213', 'https://a.test/watch/48214', 'unknown'],
+    ['https://a.test/watch/48213', `${S}/staffel-1/episode-5`, 'unknown'],
+  ])('%s on %s: %s', (from, here, expected) => {
+    expect(EpisodeLinks.pageOfEpisode(from, here)).toBe(expected);
+  });
+});
 
 describe('EpisodeLinks.phraseScore', () => {
   it.each([
@@ -277,8 +303,8 @@ describe('EpisodeLinks.normalize', () => {
     '*',
   ];
 
-  it('gives what the regex gave, for any text', () => {
-    fc.assert(fc.property(fc.array(fc.constantFrom(...PIECES), {maxLength: 40}), (pieces) => {
+  it('gives what the regex gave, for any text', async () => {
+    await fc.assert(fc.property(fc.array(fc.constantFrom(...PIECES), {maxLength: 40}), (pieces) => {
       const text = pieces.join('');
       expect(EpisodeLinks.normalize(text)).toBe(oldNormalize(text));
     }), {numRuns: 3000});

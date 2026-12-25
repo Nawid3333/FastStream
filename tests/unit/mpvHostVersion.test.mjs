@@ -29,8 +29,8 @@ const installerFile = path.join(root, 'native-host/install.ps1');
 // chrome/background/MpvBackend.mjs to the same; then put the new values here (a failure
 // prints the hashes).
 const RECORDED = {
-  version: 34,
-  host: 'd06ecdee1f2beeefa0b7e9fef0810b37996a05dd81a69b0a3bb134e03b49a6c8',
+  version: 35,
+  host: '5ca22de5d86b88c3d2a6cae4b8c26d8f92927393dd23e593c19a534a77d90910',
   installer: '36cb5a34b2c6f027c5b375c0c242dbea00b36910396683082318100f6795190d',
 };
 

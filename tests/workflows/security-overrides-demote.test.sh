@@ -90,10 +90,25 @@ check 'succeeds' test "$status" -eq 0
 check 'marks it' contains "$LOG" '<!-- security-overrides: closed-by-run -->'
 
 scenario 'd3 an open issue for the package already -> the alerts join its marker, with a comment' 0 \
-  FX_OPEN='[{"number": 12, "title": "Security alert: minimist"}]' FX_ISSUE_BODY="$(printf 'text\n\n<!-- alerts: 55 -->')"
+  FX_OPEN='[{"number": 12, "title": "Security alert: minimist", "author": {"login": "app/github-actions"}}]' FX_ISSUE_BODY="$(printf 'text\n\n<!-- alerts: 55 -->')"
 check 'succeeds' test "$status" -eq 0
 check 'no second issue' lacks "$LOG" 'CREATE'
 check 'the marker holds both' contains "$LOG" '<!-- alerts: 55 60 61 -->'
+check 'the only marker' test "$(grep -cF -- '<!-- alerts:' "$LOG")" = 1
+check 'its text stays' contains "$LOG" 'text'
+check 'a row per alert, in the same edit' contains "$LOG" '| [61](https://github.com/o/r/security/dependabot/61) | low |'
+check 'and why' contains "$LOG" 'Why: nothing published satisfies it'
 check 'and a comment says so' contains "$LOG" 'COMMENT [12]'
+
+scenario 'd3b its marker is gone -> the issue gets one again' 0 \
+  FX_OPEN='[{"number": 12, "title": "Security alert: minimist", "author": {"login": "app/github-actions"}}]' FX_ISSUE_BODY=text
+check 'succeeds' test "$status" -eq 0
+check 'the marker' contains "$LOG" '<!-- alerts: 60 61 -->'
+
+scenario 'd4 an issue of that title that someone else wrote -> left alone, the alerts get their own' 0 \
+  FX_OPEN='[{"number": 12, "title": "Security alert: minimist", "author": {"login": "someone"}}]'
+check 'succeeds' test "$status" -eq 0
+check 'opens one' contains "$LOG" 'CREATE [--title] [Security alert: minimist]'
+check 'does not touch the other' lacks "$LOG" '[12]'
 
 finish

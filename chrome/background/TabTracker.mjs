@@ -260,6 +260,9 @@ export class TabHolder {
     this.mpvNextPickTimer = undefined;
     // The mpv window MPV autoplay went on from, which gets that next episode (the helper's id, '' for its own pipe's).
     this.mpvEpisodeWindow = '';
+    // The page MPV autoplay asked for by itself (awaitEpisodeStream), and the tab's page then; null for a key's.
+    /** @type {?{url: ?string, page: number}} */
+    this.mpvEpisodeAsked = null;
     // The mpv window the tab's last stream went to, while FastStream follows it. Not persisted: neither are the
     // windows followed (MpvMode.mjs, mpvWindows).
     /** @type {?string} */
@@ -289,6 +292,8 @@ export class TabHolder {
     // The host answers seconds later: an answer for a page the tab has left applies nothing.
     /** @type {number} */
     this.mpvPage = 0;
+    // When the page counted last came: a site that changes it by script keeps the one before's streams in the tab.
+    this.mpvPageAt = 0;
     // The page whose MPV went over to the in-page player (playHereInstead): there On counts as MPV. -1 for none.
     /** @type {number} */
     this.mpvStandInPage = -1;

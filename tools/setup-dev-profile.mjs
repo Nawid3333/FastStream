@@ -88,14 +88,24 @@ export async function download(url, dest, sha256) {
   return fs.statSync(dest).size;
 }
 
+/**
+ * Whether the profile holds the pinned release: an older one, from before the pin moved, is replaced.
+ * @param {string} file
+ * @param {string} sha256
+ * @return {boolean}
+ */
+export function isPinned(file, sha256) {
+  return fs.existsSync(file) && createHash('sha256').update(fs.readFileSync(file)).digest('hex') === sha256;
+}
+
 async function main() {
   fs.mkdirSync(EXT_DIR, {recursive: true});
 
   for (const addon of ADDONS) {
     // Firefox installs a profile add-on when the filename is its add-on ID.
     const dest = path.join(EXT_DIR, `${addon.id}.xpi`);
-    if (fs.existsSync(dest)) {
-      console.log(`${addon.name}: already present, skipping`);
+    if (isPinned(dest, addon.sha256)) {
+      console.log(`${addon.name} ${addon.version}: already present, skipping`);
       continue;
     }
     process.stdout.write(`${addon.name} ${addon.version}: downloading... `);

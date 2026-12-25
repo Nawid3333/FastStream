@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import {STILLS_LENGTH, StreamLength} from '../../chrome/player/utils/StreamLength.mjs';
 
@@ -28,8 +28,8 @@ function mediaPlaylist(durations, {type = null, endlist = true} = {}) {
 }
 
 describe('StreamLength.fromHls', () => {
-  it('adds up the EXTINF durations of a generated VOD playlist to their sum, within float tolerance', () => {
-    fc.assert(fc.property(fc.array(segmentDuration, {minLength: 1, maxLength: 20}), (durations) => {
+  it('adds up the EXTINF durations of a generated VOD playlist to their sum, within float tolerance', async () => {
+    await fc.assert(fc.property(fc.array(segmentDuration, {minLength: 1, maxLength: 20}), (durations) => {
       const result = StreamLength.fromHls(mediaPlaylist(durations, {type: 'VOD'}));
       const expected = durations.reduce((sum, d) => sum + d, 0);
       expect(result).not.toBeNull();
@@ -37,25 +37,25 @@ describe('StreamLength.fromHls', () => {
     }), {numRuns: 200});
   });
 
-  it('reads a single generated EXTINF duration back as exactly the number written', () => {
-    fc.assert(fc.property(segmentDuration, (d) => {
+  it('reads a single generated EXTINF duration back as exactly the number written', async () => {
+    await fc.assert(fc.property(segmentDuration, (d) => {
       const result = StreamLength.fromHls(mediaPlaylist([d]));
       expect(result.duration).toBe(d);
     }), {numRuns: 200});
   });
 
-  it('reports Infinity for a generated live playlist: segments with neither an end tag nor a VOD type', () => {
+  it('reports Infinity for a generated live playlist: segments with neither an end tag nor a VOD type', async () => {
     // Line 97: no ENDLIST and no VOD marker means live.
-    fc.assert(fc.property(fc.array(segmentDuration, {minLength: 1, maxLength: 20}), (durations) => {
+    await fc.assert(fc.property(fc.array(segmentDuration, {minLength: 1, maxLength: 20}), (durations) => {
       const result = StreamLength.fromHls(mediaPlaylist(durations, {endlist: false}));
       expect(result).not.toBeNull();
       expect(result.duration).toBe(Infinity);
     }), {numRuns: 200});
   });
 
-  it('returns STILLS_LENGTH wherever an images-only or keyframes-only tag sits among the segments', () => {
+  it('returns STILLS_LENGTH wherever an images-only or keyframes-only tag sits among the segments', async () => {
     // Lines 73-75: the tag short-circuits the whole scan, wherever it appears.
-    fc.assert(fc.property(
+    await fc.assert(fc.property(
         fc.array(segmentDuration, {minLength: 1, maxLength: 20}),
         fc.nat({max: 63}),
         fc.constantFrom('#EXT-X-IMAGES-ONLY', '#EXT-X-I-FRAMES-ONLY'),
@@ -68,20 +68,20 @@ describe('StreamLength.fromHls', () => {
     ), {numRuns: 200});
   });
 
-  it('returns the first URL after EXT-X-STREAM-INF as the variant, as written in the playlist', () => {
+  it('returns the first URL after EXT-X-STREAM-INF as the variant, as written in the playlist', async () => {
     // Lines 76-79: the first non-empty, non-comment line after the tag.
     const uriArb = fc.array(
         fc.constantFrom(...'abcdefghijkmnopqrstuvwxyz0123456789/._-'.split('')),
         {minLength: 1, maxLength: 24},
     ).map((chars) => 'seg' + chars.join(''));
-    fc.assert(fc.property(uriArb, (uri) => {
+    await fc.assert(fc.property(uriArb, (uri) => {
       const result = StreamLength.fromHls(
           '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1280000,RESOLUTION=1920x1080\n' + uri + '\n');
       expect(result).toEqual({variant: uri});
     }), {numRuns: 200});
   });
 
-  it('never throws on arbitrary text and returns null, a variant, or a duration that is STILLS_LENGTH, Infinity or finite and positive', () => {
+  it('never throws on arbitrary text and returns null, a variant, or a duration that is STILLS_LENGTH, Infinity or finite and positive', async () => {
     // Lines 73-97: durations accumulate only finite positive EXTINF values
     // (line 83), so neither NaN nor a negative finite length can come out.
     const arbitraryPlaylist = fc.oneof(
@@ -89,7 +89,7 @@ describe('StreamLength.fromHls', () => {
         fc.string({unit: 'binary'}).map((s) => '#EXTM3U\n' + s),
         fc.string({unit: 'binary'}).map((s) => '#EXTM3U\n#EXTINF:' + s),
     );
-    fc.assert(fc.property(arbitraryPlaylist, (text) => {
+    await fc.assert(fc.property(arbitraryPlaylist, (text) => {
       let result = 'threw';
       try {
         result = StreamLength.fromHls(text);
@@ -120,8 +120,8 @@ describe('StreamLength.fromHls with segments of any length', () => {
       fc.double({noNaN: false}).map(String),
   );
 
-  it('adds up only the finite positive durations, and lists nothing when there is none', () => {
-    fc.assert(fc.property(fc.array(extinf, {maxLength: 12}), (values) => {
+  it('adds up only the finite positive durations, and lists nothing when there is none', async () => {
+    await fc.assert(fc.property(fc.array(extinf, {maxLength: 12}), (values) => {
       const counted = values.map(parseFloat).filter((v) => Number.isFinite(v) && v > 0);
       const result = StreamLength.fromHls(mediaPlaylist(values));
       if (counted.length === 0) {
@@ -145,31 +145,31 @@ describe('StreamLength.fromDash and parseIsoDuration', () => {
     return {value, seconds: ((hours * 60 + minutes) * 60) + seconds};
   });
 
-  it('parses a generated PT#H#M#S duration back to its hours/minutes/seconds, on the raw string and inside a manifest', () => {
+  it('parses a generated PT#H#M#S duration back to its hours/minutes/seconds, on the raw string and inside a manifest', async () => {
     // Lines 386-393 for the parser; lines 105-119 read the same attribute.
-    fc.assert(fc.property(isoDuration, ({value, seconds}) => {
+    await fc.assert(fc.property(isoDuration, ({value, seconds}) => {
       expect(StreamLength.parseIsoDuration(value)).toBeCloseTo(seconds, 9);
       const mpd = '<MPD type="static" mediaPresentationDuration="' + value + '" minBufferTime="PT2S">';
       expect(StreamLength.fromDash(mpd)).toBeCloseTo(seconds, 9);
     }), {numRuns: 200});
   });
 
-  it('reports Infinity for a generated dynamic MPD, whatever duration it also carries', () => {
+  it('reports Infinity for a generated dynamic MPD, whatever duration it also carries', async () => {
     // Lines 112-114: type="dynamic" wins before any duration is read.
-    fc.assert(fc.property(isoDuration, ({value}) => {
+    await fc.assert(fc.property(isoDuration, ({value}) => {
       const mpd = '<MPD type="dynamic" mediaPresentationDuration="' + value + '">';
       expect(StreamLength.fromDash(mpd)).toBe(Infinity);
     }), {numRuns: 200});
   });
 
-  it('never throws on arbitrary text and returns null or a number that is neither NaN, zero nor negative', () => {
+  it('never throws on arbitrary text and returns null or a number that is neither NaN, zero nor negative', async () => {
     const arbitraryMpd = fc.oneof(
         fc.string({unit: 'binary'}),
         fc.string({unit: 'binary'}).map((s) => '<MPD ' + s + '>'),
         fc.string({unit: 'binary'}).map((s) => '<MPD type="static" mediaPresentationDuration="' + s + '">'),
         fc.string({unit: 'binary'}).map((s) => '<MPD type="static"><Period duration="' + s + '"/></MPD>'),
     );
-    fc.assert(fc.property(arbitraryMpd, (text) => {
+    await fc.assert(fc.property(arbitraryMpd, (text) => {
       let result = 'threw';
       try {
         result = StreamLength.fromDash(text);
@@ -186,9 +186,9 @@ describe('StreamLength.fromDash and parseIsoDuration', () => {
     }), {numRuns: 200});
   });
 
-  it('returns null or a positive number for an arbitrary duration string, never NaN or a negative', () => {
+  it('returns null or a positive number for an arbitrary duration string, never NaN or a negative', async () => {
     // Lines 388-393: a non-match or a non-positive total becomes null.
-    fc.assert(fc.property(fc.string({unit: 'binary'}), (value) => {
+    await fc.assert(fc.property(fc.string({unit: 'binary'}), (value) => {
       let parsed = 'threw';
       try {
         parsed = StreamLength.parseIsoDuration(value);

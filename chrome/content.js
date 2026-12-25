@@ -506,7 +506,8 @@
   }
 
   /**
-   * The next and previous episode's addresses for MPV autoplay (EPISODE_LINKS), own origin only.
+   * The next and previous episode's addresses for MPV autoplay (EPISODE_LINKS), own origin only: from this page, or
+   * from the episode at request.from, which this page may show no longer (page: EpisodeLinks.pageOfEpisode's).
    * @param {*} request
    * @param {*} sender
    * @param {Function} sendResponse
@@ -520,14 +521,19 @@
       }
     };
     try {
-      const nextButton = getNextOrPreviousButton(true);
-      const previousButton = getNextOrPreviousButton(false);
+      const page = typeof request.from === 'string' ? EpisodeLinks.pageOfEpisode(request.from, window.location.href) : null;
+      const from = page === 'other' ? request.from : window.location.href;
+      const nextButton = getNextOrPreviousButton(true, from);
+      const previousButton = getNextOrPreviousButton(false, from);
+      // From another episode, this page can be the next one itself.
+      const address = (/** @type {*} */ button) => button && (page === 'other' ? button.href : episodeLinkAddress(button));
       sendResponse({
-        next: nextButton ? ownSite(episodeLinkAddress(nextButton)) : null,
-        previous: previousButton ? ownSite(episodeLinkAddress(previousButton)) : null,
+        ...(page ? {page} : {}),
+        next: ownSite(address(nextButton)),
+        previous: ownSite(address(previousButton)),
         hasNext: nextButton !== null,
         hasPrevious: previousButton !== null,
-        seriesEnd: nextButton === null && isSeriesEnd(),
+        seriesEnd: nextButton === null && isSeriesEnd(from),
       });
     } catch (e) {
       sendResponse({
@@ -2424,24 +2430,26 @@
    * The page's links by trust: site (to this site); series (of those, this page's series);
    * own (of those, the ones opening in the page: a new-tab link is an ad's way).
    * @param {Array<HTMLAnchorElement>} aElements
+   * @param {string} from - The episode's address: this page's, or mpv's.
    * @return {{site: Array<HTMLAnchorElement>, series: Array<HTMLAnchorElement>, own: Array<HTMLAnchorElement>}}
    */
-  function episodeLinksOf(aElements) {
-    const seriesOfPage = EpisodeLinks.seriesOf(window.location.href);
+  function episodeLinksOf(aElements, from) {
+    const seriesOfPage = EpisodeLinks.seriesOf(from);
     const site = aElements.filter((a) => typeof a.href === 'string' && isLinkOnThisSite(a));
     const series = site.filter((a) => EpisodeLinks.inSeries(seriesOfPage, a.href));
     return {site, series, own: series.filter((a) => ownTarget(a) !== '_blank')};
   }
 
   /**
-   * Whether the page lists this season: it links the previous episode, or two other episodes.
+   * Whether the page lists the episode's season: it links the previous episode, or two other episodes.
    * @param {Array<HTMLAnchorElement>} links - episodeLinksOf's series links.
+   * @param {string} from - The episode's address.
    * @return {boolean}
    */
-  function listsThisSeason(links) {
-    const previous = EpisodeLinks.neighbourEpisodeUrls(window.location.href, false);
+  function listsThisSeason(links, from) {
+    const previous = EpisodeLinks.neighbourEpisodeUrls(from, false);
     if (links.some((a) => previous.includes(withoutHash(a.href)))) return true;
-    const here = EpisodeLinks.seasonEpisode(window.location.href);
+    const here = EpisodeLinks.seasonEpisode(from);
     if (!here) return false;
     const others = new Set();
     for (const a of links) {
@@ -2452,50 +2460,75 @@
   }
 
   /**
-   * Whether this page is its series' last episode, as far as its links tell.
+   * Whether an episode is its series' last, as far as this page's links tell.
+   * @param {string} [from] - Its address; this page's by default.
    * @return {boolean}
    */
-  function isSeriesEnd() {
-    if (!EpisodeLinks.seriesOf(window.location.href)) return false;
-    const links = episodeLinksOf(/** @type {HTMLAnchorElement[]} */ (querySelectorAllIncludingShadows('a')));
-    return listsThisSeason(links.series) && !linksLaterInSeason(links.site);
+  function isSeriesEnd(from = window.location.href) {
+    if (!EpisodeLinks.seriesOf(from)) return false;
+    const links = episodeLinksOf(/** @type {HTMLAnchorElement[]} */ (querySelectorAllIncludingShadows('a')), from);
+    return listsThisSeason(links.series, from) && !linksLaterInSeason(links.site, from);
   }
 
   /**
-   * Whether the page links a later episode of this page's season: a gap before it (a removed
+   * Whether the page links, or is, a later episode of the episode's season: a gap before it (a removed
    * episode) is no season's end.
    * @param {Array<HTMLAnchorElement>} siteLinks - episodeLinksOf's site links, into a new tab too.
+   * @param {string} from - The episode's address.
    * @return {boolean}
    */
-  function linksLaterInSeason(siteLinks) {
-    const here = EpisodeLinks.seasonEpisode(window.location.href);
+  function linksLaterInSeason(siteLinks, from) {
+    const here = EpisodeLinks.seasonEpisode(from);
     if (!here) return false;
-    return siteLinks.some((a) => {
-      const at = EpisodeLinks.seasonEpisode(a.href);
+    return [window.location.href, ...siteLinks.map((a) => a.href)].some((href) => {
+      const at = EpisodeLinks.seasonEpisode(href);
       return !!at && at.show === here.show && at.season === here.season && at.episode > here.episode;
     });
   }
 
-  function getNextOrPreviousButton(isNext = false) {
-    const aElements = /** @type {HTMLAnchorElement[]} */ (querySelectorAllIncludingShadows('a'));
-    const links = episodeLinksOf(aElements);
-    const ownLinks = links.own;
-    const series = EpisodeLinks.seriesOf(window.location.href);
+  /**
+   * @param {string} href
+   * @return {HTMLAnchorElement} A link to it, not in the page.
+   */
+  function linkTo(href) {
+    const a = document.createElement('a');
+    a.href = href;
+    return a;
+  }
 
-    // 1. This page's episode number +1 (or -1) where the page links it, new-tab links too.
-    for (const candidate of EpisodeLinks.neighbourEpisodeUrls(window.location.href, isNext)) {
+  /**
+   * The link or button of the next (or previous) episode.
+   * @param {boolean} [isNext]
+   * @param {string} [from] - The episode to go on from; this page's by default. From another one only the links that
+   *   name their season and episode tell (1, 1b): what says "next" here is after this page.
+   */
+  function getNextOrPreviousButton(isNext = false, from = window.location.href) {
+    const aElements = /** @type {HTMLAnchorElement[]} */ (querySelectorAllIncludingShadows('a'));
+    const links = episodeLinksOf(aElements, from);
+    const ownLinks = links.own;
+    const series = EpisodeLinks.seriesOf(from);
+    const elsewhere = from !== window.location.href;
+
+    // 1. The episode's number +1 (or -1) where the page links it, new-tab links too, or is it.
+    for (const candidate of EpisodeLinks.neighbourEpisodeUrls(from, isNext)) {
+      if (elsewhere && EpisodeLinks.pageOfEpisode(candidate, window.location.href) === 'same') {
+        return linkTo(window.location.href);
+      }
       const hit = links.series.find((a) => withoutHash(url_to_absolute(a.href)) === candidate);
       if (hit) return hit;
     }
 
     // A page that names its series and lists its season tells by its links alone.
-    const structured = !!series && listsThisSeason(links.series);
+    const structured = !!series && listsThisSeason(links.series, from);
 
     // 1b. A season's last episode: the next season's first, unless a later one of this season is linked.
-    if (isNext && structured && !linksLaterInSeason(links.site)) {
-      const here = EpisodeLinks.seasonEpisode(window.location.href);
-      const next = EpisodeLinks.nextSeason(window.location.href);
+    if (isNext && structured && !linksLaterInSeason(links.site, from)) {
+      const here = EpisodeLinks.seasonEpisode(from);
+      const next = EpisodeLinks.nextSeason(from);
       if (here && next) {
+        if (elsewhere && EpisodeLinks.pageOfEpisode(next.first, window.location.href) === 'same') {
+          return linkTo(window.location.href);
+        }
         const ofNext = /** @type {Array<{a: HTMLAnchorElement, at: *}>} */ (links.series.map((a) => ({a, at: EpisodeLinks.seasonEpisode(a.href)}))
             .filter(({at}) => !!at && at.show === here.show && at.season === here.season + 1));
         const linked = ofNext.find(({at}) => at.episode === 1) || ofNext.find(({at}) => at.episode === here.episode + 1);
@@ -2505,12 +2538,11 @@
           return path.startsWith(next.season) && !/^\d/.test(path.slice(next.season.length));
         };
         if (ofNext.length > 0 || links.site.some(linksSeason)) {
-          const first = document.createElement('a');
-          first.href = next.first;
-          return first;
+          return linkTo(next.first);
         }
       }
     }
+    if (elsewhere) return null;
 
     // 2. An episode phrase in a link's text, aria-label or title, or on a button.
     const buttons = structured ? [] : /** @type {Array<HTMLElement & {disabled?: boolean}>} */ (querySelectorAllIncludingShadows('button, [role="button"]'))

@@ -41,7 +41,7 @@ async function openPlayer() {
 
 // The number on the subtitles button as it is seen, null without one, and the button's tooltip.
 const button = () => browser.execute(() => {
-  const banner = document.querySelector('.mainplayer .subtitles_banner');
+  const banner = document.querySelector('.mainplayer .fluid_button_subtitles .count_banner');
   return {count: banner.getClientRects().length ? banner.textContent : null, title: banner.parentElement.title};
 });
 

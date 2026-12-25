@@ -63,7 +63,7 @@ body[data-theme="default"] {
   --status-success-color: rgb(15, 238, 75);
   --status-error-color: rgb(203, 10, 10);
   --status-warning-color: rgb(255, 255, 0);
-  --subtitles-toggle-color: rgb(212, 169, 255);
+  --subtitles-toggle-color: rgb(51, 153, 255);
   --subtitles-track-enabled-color: rgb(0, 255, 0);
   --subtitles-track-disabled-color: rgb(255, 100, 50);
   --button-badge-background-color: rgb(180, 0, 0);
@@ -167,7 +167,7 @@ body[data-theme="contrast"] {
   --status-error-color: #ff1744;
   --status-warning-color: #ffeb3b;
 
-  --subtitles-toggle-color: rgb(196, 84, 223);
+  --subtitles-toggle-color: rgb(51, 153, 255);
   --subtitles-track-enabled-color: #00ff64;
   --subtitles-track-disabled-color: #ff6e40;
 
@@ -1258,7 +1258,7 @@ body[data-theme="oled"] {
   --status-error-color: rgb(230, 30, 30);
   --status-warning-color: rgb(255, 255, 0);
 
-  --subtitles-toggle-color: rgb(212, 169, 255);
+  --subtitles-toggle-color: rgb(51, 153, 255);
   --subtitles-track-enabled-color: rgb(0, 255, 0);
   --subtitles-track-disabled-color: rgb(255, 100, 50);
 

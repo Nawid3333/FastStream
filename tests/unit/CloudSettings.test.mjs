@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {describe, expect, it} from 'vitest';
 import {
   CloudCopyError,
@@ -52,8 +52,8 @@ function large(count) {
 const chunkKeys = (area) => Object.keys(area.data).filter((key) => key !== META_KEY).sort();
 
 describe('splitForSync', () => {
-  it('cuts any text into items within 8000 bytes, key and JSON escapes counted, never inside a surrogate pair', () => {
-    fc.assert(fc.property(
+  it('cuts any text into items within 8000 bytes, key and JSON escapes counted, never inside a surrogate pair', async () => {
+    await fc.assert(fc.property(
         // size 'max': else fast-check keeps to a few characters, and nothing is cut.
         fc.string({unit: fc.constantFrom(...AWKWARD, 'a', 'b'), maxLength: 30000, size: 'max'}),
         (text) => {

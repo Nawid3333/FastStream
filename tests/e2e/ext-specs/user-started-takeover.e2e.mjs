@@ -8,7 +8,7 @@ import http from 'node:http';
 import {browser, expect} from '@wdio/globals';
 
 import {setOptions} from '../extension-page.mjs';
-import {NPM_FILE_TYPES, playerLibraryFile} from '../npmPackages.mjs';
+import {NPM_FILE_TYPES, checkLibraryFiles, playerLibraryFile} from '../npmPackages.mjs';
 
 const PORT = 41871;
 const SITE = `http://127.0.0.1:${PORT}`;
@@ -196,6 +196,7 @@ describe('A video the user started in the page, taken over by FastStream', funct
     await browser.switchFrame(null);
     await setOptions({});
     await new Promise((resolve) => server.close(resolve));
+    checkLibraryFiles();
   });
 
   it('plays on in a player laid over the page, and F goes fullscreen without a click in it', async function() {

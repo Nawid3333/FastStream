@@ -2755,6 +2755,23 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   too, and goes with the last one. The button's tooltip and name carry it as well ("Open subtitles menu (2)"), for a
   screen reader. A stream's own subtitle renditions are not read (below), so they are not counted.
   `subtitlesButtonCount.test.mjs`, `subtitle-load.e2e.mjs`.
+- **The quality, sound and language buttons show how many choices their menus list** (2026-12-24, #1061, #1063;
+  `WebUtils.setCount`), in the number, the tooltip and the button's name, from two on: one plays already, so a 1 says
+  nothing (subtitles are off until chosen, so theirs shows from 1). Quality counts the menu's groups, one for each resolution and page's
+  name for it, not the versions in one;
+  sound counts the tracks of the language that plays, with the added sounds Firefox can play; language counts languages.
+  The buttons are 28 px (21 up to 700 px wide; 24 and 18 before) and the numbers 12 px (10 up to 700), for reading them from a distance,
+  and the CC button is blue in the default, oled and contrast themes; the others keep the color of their palette.
+  `menuButtonCount.test.mjs`.
+- **A narrow player gets smaller buttons** (`--bar-button` in `fluidplayer.css`): the bar's two groups do not shrink, and with
+  every button there the full size pushed the time of a film of over an hour into the next button, up to 750 px and below 577.
+  From 701 px on they grow from 24 to 28 px at 765, from 540 on from 18 to 21 at 588: 16 buttons, so a sixteenth of what the
+  width gains, and the time keeps its room. The open volume control is shorter there too. `control-bar-width.e2e.mjs`.
+- **The control bar grows with the player** (2026-12-25, the owner's wish; `--bar-growth` in `fluidplayer.css`): nothing up to
+  1280 px wide, then steadily to 12 px more at 1920 and no further, so a button goes from 28 to 40 px. The numbers, the time, the
+  status line, the autoplay switch and the progress bar take a share of it. Whatever stands on the bar (menus, tools, pop-ups,
+  subtitles at their default place, the fine timeline) adds it to its distance: a new one has to as well. The width alone counts,
+  as in the steps for a small player. The menus' own text keeps its size.
 - **TTML and DFXP subtitles** (`utils/TtmlSubtitles.mjs`, called by `SubtitleTrack.loadText`):
   one reader for both. A document whose root is `tt` (found by content, whatever the file is
   called: any namespace or prefix, so TTML1/2, IMSC text, EBU-TT, the 2006 DFXP namespaces and

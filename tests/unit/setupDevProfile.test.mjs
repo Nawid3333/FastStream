@@ -4,7 +4,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest';
-import {ADDONS, download} from '../../tools/setup-dev-profile.mjs';
+import {ADDONS, download, isPinned} from '../../tools/setup-dev-profile.mjs';
 
 // tools/setup-dev-profile.mjs (pnpm run profile:setup) puts uBlock Origin into the dev
 // Firefox profile. It took AMO's `latest` file, whatever that was, with no check. Imported,
@@ -42,6 +42,17 @@ describe('download', () => {
     const dest = path.join(tmp, 'addon.xpi');
     await expect(download(`${base}/addon.xpi`, dest, '0'.repeat(64))).rejects.toThrow(/SHA-256/);
     expect(fs.readdirSync(tmp)).toEqual([]);
+  });
+});
+
+describe('isPinned', () => {
+  it('takes only the pinned release for present, so an older one is downloaded over', async () => {
+    const dest = path.join(tmp, 'addon.xpi');
+    expect(isPinned(dest, payloadSha256)).toBe(false);
+    fs.writeFileSync(dest, 'the release before');
+    expect(isPinned(dest, payloadSha256)).toBe(false);
+    await download(`${base}/addon.xpi`, dest, payloadSha256);
+    expect(isPinned(dest, payloadSha256)).toBe(true);
   });
 });
 

@@ -532,7 +532,8 @@ Looked at and left:
   opens in a tab that is not shown, as for a closed tab (his wish of 2026-10-27,
   `goToEpisodeFromSiteLeft`), and the countdown does not ask the foreign page either. A host,
   not a page: the series' next page, a reload, and an address the site's script changes all
-  stay on it. Tests: `backgroundMpv.test.mjs`, "goes on the same way when the tab went on to
+  stay on it. (Since 2026-12-24 the page counts, not the host: #1062, #1065; `docs/notes/mpv.md`, "The page the
+  stream came from".) Tests: `backgroundMpv.test.mjs`, "goes on the same way when the tab went on to
   another site" and its control.
 - **`mpvStandInPage` and `mpvPage` are kept over a wake** (`PersistedTabFields`). Without them, a
   woken background took the toolbar's click on an On that stands in for MPV (#671) for On -> MPV:
@@ -2270,3 +2271,57 @@ in about 10 pairs of switches before, none in 10 after).
 
 Found on the way: the red message stood in the control bar, which hides while a video plays, so nobody saw it
 (a screenshot; the test had only read its text); a click on the whole text above the bar paused the video under it.
+
+## CodeRabbit's and Codex's reviews of the December pull requests, 2026-12-25
+
+CodeRabbit on #1085 (MPV autoplay from mpv's episode), each with a test in `backgroundMpv.test.mjs`, `backgroundMpvThin.test.mjs`
+or `mpvThinHost.test.mjs` that fails without the fix:
+
+- **A `?t=` in the address dropped the episode's stream**, and the page was loaded again (`mpvPageAt`).
+- **Another stream of the same tab** could take the window while the continuation waited for Firefox: the old episode's next
+  still opened. Only the tab was compared (`MpvWatch.taken`).
+- **MPV switched off in the tab** during those waits was not honoured (`turnedOffHere`).
+- **The tab opened for the next episode counted as mpv's page at once**: with no stream there, the next key skipped an episode
+  (`MpvWatch.opened`). Codex on that fix: the key pressed again started the wait anew, and a short episode's stream that had
+  come before no longer counted.
+- **No answer about `window-minimized` was taken for "not minimized"** (the helper).
+
+CodeRabbit on the whole batch (#1096), each with a test as well:
+
+- **The tab went to another page while its links were read**: the answer was still taken for the page shown (`episodeLeft`).
+- **MPV switched off in the tab** left a tab already opened for the next episode loading (`dropOpenedEpisode`), and the page
+  that shows the episode was still loaded again (`playEpisodeShown`).
+- **The page shown is the next season's first episode** and links neither itself nor its season: "the series ended"
+  (`getNextOrPreviousButton`).
+- **fast-check 5 returns a promise from every `fc.assert`**: 72 checks ended before their result was in. All are awaited, and
+  a lint rule keeps it so.
+- **The security route's two checks** hung on one another: each is started by its own runs now
+  (`security-overrides-dispatch.test.sh`).
+
+Its second review, and Codex on the fixes of the first:
+
+- **A tab opened for the next episode that took a new mpv window** was switched off with the tab left (`letGoOfTab`).
+- **A page whose site put a hoster into its address while mpv was starting** had its episode links not kept, so a closed tab
+  ended the series; the same for a queued stream (`rememberEpisodeLinks`, `noteQueued`).
+- **A tab opened for the next episode that the site sent on** was not known any more: the key opened another
+  (`noteEpisodeRedirect`).
+- **MPV mode switched off while that tab was made** left it in MPV mode (`goToEpisodeInNewTab`).
+- **The page's qualities stayed in the menu where the player could not be set up**, and a pick did nothing
+  (`getPageQualityLevels`).
+- **The larger buttons covered the time**, measured with every button shown: 28 px at 720 px wide for a film of over an hour,
+  where the old ones left 36 px free (`--bar-button`, `control-bar-width.e2e.mjs`).
+
+Rejected: **a page in the hash (`#/episode-2`) keeps the last episode's streams**: a hash route counts as a new page
+(`isSamePageUrlChange`), now with a test. **A video in the query beside an address that names the episode**: the same season and
+episode in the path are the same episode, and `?video=2` there is a hoster; no supported site was named.
+
+Rejected: **the first page after a click on a next button without an address may be the user's own pick**. It takes a pick between
+the click and the page it brings, well under a second, and mpv then only stays behind the browser. Telling them apart needs a
+signal from the content script through the whole hand-off.
+
+Codex on the player's buttons (#1086, #1088): **a source that failed to load kept the last video's quality, sound and
+language menus**, now with a number on them (`FastStreamClient.failedToLoad`; the menus alone did so before). Its hint that the
+time runs into the next button at 701 to 714 px was put aside as one for videos of ten hours: wrong, see the second review below.
+
+Found through the CI of #1086: the failed parts' button stood beside the message that the page must be loaded again for up to a
+second (`LinkRecovery.tell`, `InterfaceController.hideFailedParts`).

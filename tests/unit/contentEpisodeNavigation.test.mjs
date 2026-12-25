@@ -39,6 +39,61 @@ function episodePage() {
   return {p, link, base, next, assigned, clicked};
 }
 
+describe('the episodes after and before mpv\'s, asked of a page that shows another', () => {
+  const S = 'https://site.example/series/example-series';
+  /** What the page at `here`, linking `hrefs`, says about the episode at `from`. */
+  const ask = (here, hrefs, from) => {
+    const {p, link} = episodePage();
+    p.window.location.href = here;
+    for (const href of hrefs) link(href, 'x');
+    // What this page itself calls its next: never the answer for another episode.
+    link('https://site.example/elsewhere', 'Next episode');
+    return p.send({type: 'EPISODE_LINKS', from});
+  };
+  const season = (n, count) => Array.from({length: count}, (_, i) => `${S}/season-${n}/episode-${i + 1}`);
+
+  it('are the ones its season list links', async () => {
+    expect(await ask(`${S}/season-1/episode-9`, season(1, 12), `${S}/season-1/episode-4`))
+        .toMatchObject({page: 'other', next: `${S}/season-1/episode-5`, previous: `${S}/season-1/episode-3`, seriesEnd: false});
+  });
+
+  it('can be the page itself, which need not link itself', async () => {
+    const others = season(1, 12).filter((href) => !href.endsWith('-5'));
+    expect(await ask(`${S}/season-1/episode-5`, others, `${S}/season-1/episode-4`))
+        .toMatchObject({page: 'other', next: `${S}/season-1/episode-5`});
+  });
+
+  it('go over a season\'s end, and end with the series\' last episode, not with the page\'s', async () => {
+    const seasons = [`${S}/season-1`, `${S}/season-2`];
+    expect(await ask(`${S}/season-1/episode-3`, [...season(1, 12), ...seasons], `${S}/season-1/episode-12`))
+        .toMatchObject({page: 'other', next: `${S}/season-2/episode-1`});
+    expect(await ask(`${S}/season-1/episode-3`, season(1, 12), `${S}/season-1/episode-12`))
+        .toMatchObject({page: 'other', next: null, previous: `${S}/season-1/episode-11`, seriesEnd: true});
+    // The page is the next season's first, which nothing on it links.
+    expect(await ask(`${S}/season-2/episode-1`, season(1, 12), `${S}/season-1/episode-12`))
+        .toMatchObject({page: 'other', next: `${S}/season-2/episode-1`, seriesEnd: false});
+    // mpv plays 11, the page is the last one, 12, and does not link itself.
+    expect(await ask(`${S}/season-1/episode-12`, season(1, 11), `${S}/season-1/episode-11`))
+        .toMatchObject({page: 'other', next: `${S}/season-1/episode-12`, seriesEnd: false});
+  });
+
+  it('are none on another series\' page', async () => {
+    const other = 'https://site.example/series/other-series';
+    expect(await ask(`${other}/season-1/episode-4`, [`${other}/season-1/episode-5`, `${other}/season-1/episode-3`],
+        `${S}/season-1/episode-4`)).toMatchObject({page: 'other', next: null, previous: null, seriesEnd: false});
+  });
+
+  it('are the page\'s own on the same episode under another address', async () => {
+    expect(await ask(`${S}/season-1/episode-04/hoster-2`, season(1, 12), `${S}/season-1/episode-4`))
+        .toMatchObject({page: 'same'});
+  });
+
+  it('are not told by an address without numbers of a series', async () => {
+    expect(await ask('https://site.example/watch/7', ['https://site.example/watch/6'], 'https://site.example/watch/5'))
+        .toMatchObject({page: 'unknown'});
+  });
+});
+
 describe('the next episode\'s link', () => {
   it('is followed by its address in this frame', async () => {
     const {link, next, assigned, clicked} = episodePage();

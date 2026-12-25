@@ -23,6 +23,17 @@ export function patchedDependencies(yaml) {
 }
 
 /**
+ * The patched libraries package.json names. A patch of a development tool's own dependency goes with that tool's
+ * update: pnpm stops at a patch nothing uses.
+ * @param {string} yaml
+ * @param {Object<string, string>} declared - package.json's dependencies and devDependencies.
+ * @return {Array<{name: string, version: string}>}
+ */
+export function watchedLibraries(yaml, declared) {
+  return patchedDependencies(yaml).filter(({name}) => Object.hasOwn(declared, name));
+}
+
+/**
  * sync-vendor's patched libraries whose patch pnpm does not apply: no entry, or another installed version.
  * @param {Array<{name: string, patched?: boolean}>} vendor
  * @param {string} yaml
@@ -117,9 +128,9 @@ async function main() {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const specs = {...pkg.dependencies, ...pkg.devDependencies};
 
-  const libraries = patchedDependencies(yaml);
+  const libraries = watchedLibraries(yaml, specs);
   if (libraries.length === 0) {
-    throw new Error('no patchedDependencies found in pnpm-workspace.yaml');
+    throw new Error('no patchedDependencies of package.json\'s found in pnpm-workspace.yaml');
   }
 
   const results = [];

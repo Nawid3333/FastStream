@@ -8,7 +8,14 @@ body {
     --font-size-small: 16px;
     --font-size-medium: 18px;
 
-    --volume-block-width: 210px;
+    /* A button's size: 28 px from 765 px wide on. Below, all of them together leave the time the room it has at 701 px,
+       and the open volume control gives way too (control-bar-width.e2e.mjs). */
+    --bar-button: clamp(24px, calc(24px + (100vw - 701px) / 16), 28px);
+    --volume-block-width: clamp(150px, calc(100vw - 750px), 210px);
+
+    /* The control bar grows with a player wider than 1280 px, up to 1920: what its 28 px buttons gain. Everything above
+       the bar goes up with it. */
+    --bar-growth: clamp(0px, calc(1.875vw - 24px), 12px);
 }
 
 .fluid_video_wrapper {
@@ -231,14 +238,14 @@ body {
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_control_duration {
     display: inline-block;
     vertical-align: top;
-    height: 24px;
-    font-size: var(--font-size-small);
+    height: calc(24px + var(--bar-growth));
+    font-size: calc(var(--font-size-small) + var(--bar-growth) * 0.5);
     font-weight: normal;
     font-style: normal;
     text-align: left;
     text-decoration: none;
     font-variant-numeric: tabular-nums;
-    line-height: 22px;
+    line-height: calc(22px + var(--bar-growth));
     padding: 0px 2px;
     cursor: pointer;
 }
@@ -250,7 +257,7 @@ body {
     left: 0;
     right: 0;
     background: var(--controls-background);
-    height: 53px;
+    height: calc(53px + var(--bar-growth));
     z-index: 3;
 }
 
@@ -259,19 +266,19 @@ body {
     top: 20px;
     left: 15px;
     right: 15px;
-    height: 30px;
+    height: calc(30px + var(--bar-growth));
     display: flex;
     white-space: nowrap;
 }
 
 .expanded.controls_visible .fluid_controls_container {
-    height: 133px;
+    height: calc(133px + var(--bar-growth));
 }
 
 .fluid_subtitles_container {
     color: white;
     position: absolute;
-    bottom: 40px;
+    bottom: calc(40px + var(--bar-growth));
     height: auto;
     z-index: 1;
     text-align: center;
@@ -279,7 +286,7 @@ body {
 }
 
 .controls_visible.expanded .fluid_subtitles_container {
-    bottom: 120px;
+    bottom: calc(120px + var(--bar-growth));
 }
 
 /* OnScreenDisplay.mjs: a change made from the keyboard (the speed), top left over the
@@ -386,12 +393,12 @@ body {
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container .fluid_controls_progress,
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container .fluid_controls_progress .fluid_controls_currentprogress {
     position: absolute;
-    height: 3px;
+    height: calc(3px + var(--bar-growth) / 6);
 }
 
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container:hover .fluid_controls_progress {
     margin-top: -1px;
-    height: 5px;
+    height: calc(5px + var(--bar-growth) / 6);
 }
 
 .fluid_controls_currentprogress {
@@ -399,16 +406,16 @@ body {
 }
 
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container:hover .fluid_controls_progress .fluid_controls_currentprogress {
-    height: 5px;
+    height: calc(5px + var(--bar-growth) / 6);
 }
 
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.freeze .fluid_controls_progress {
     margin-top: -1px;
-    height: 5px;
+    height: calc(5px + var(--bar-growth) / 6);
 }
 
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.freeze .fluid_controls_progress .fluid_controls_currentprogress {
-    height: 5px;
+    height: calc(5px + var(--bar-growth) / 6);
 }
 
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_slider .fluid_controls_progress .fluid_controls_currentprogress .fluid_controls_currentpos {
@@ -494,10 +501,10 @@ body {
 }
 
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container .fluid_controls_progress .fluid_controls_currentpos {
-    width: 9px;
-    height: 9px;
+    width: calc(9px + var(--bar-growth) / 4);
+    height: calc(9px + var(--bar-growth) / 4);
     position: absolute;
-    top: -2px;
+    top: calc(-2px - var(--bar-growth) / 24);
     border-radius: 50%;
 }
 
@@ -688,8 +695,8 @@ body {
     display: inline-block;
     position: relative;
     flex: none;
-    height: 24px;
-    width: 24px;
+    height: calc(var(--bar-button) + var(--bar-growth));
+    width: calc(var(--bar-button) + var(--bar-growth));
     padding: 2px;
     color: var(--menu-text-color);
 }
@@ -774,7 +781,7 @@ body {
 
 .volume_banner,
 .rate_menu_banner,
-.subtitles_banner,
+.count_banner,
 .nextvideo_banner,
 #update_notif_banner,
 #save_notif_banner,
@@ -787,7 +794,7 @@ body {
     font-variant-numeric: tabular-nums;
     border-radius: 2px;
     z-index: 2;
-    font-size: 8px;
+    font-size: calc(9px + var(--bar-growth) * 0.35);
     padding: 1px 2px;
 }
 
@@ -795,14 +802,15 @@ body {
     background-color: var(--nextvideo-badge-background-color);
 }
 
-/* Black or white, whichever the theme's badge color lets read: the icon's own color did not. */
-.subtitles_banner {
-    right: -2px;
-    bottom: -1px;
+/* How many choices the button's menu lists (WebUtils.setCount). Black or white, whichever the theme's badge color lets
+   read: the icon's own color did not. */
+.count_banner {
+    right: -3px;
+    bottom: 0;
     color: contrast-color(var(--button-badge-background-color));
-    font-size: 10px;
+    font-size: calc(12px + var(--bar-growth) * 0.4);
     font-weight: bold;
-    line-height: 12px;
+    line-height: calc(14px + var(--bar-growth) * 0.4);
     padding: 0px 3px;
 }
 
@@ -813,16 +821,16 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
+    width: max(36px, calc(var(--bar-button) + 12px + var(--bar-growth) * 1.4));
     cursor: pointer;
 }
 
 .fluid_autoplay_track {
     position: relative;
     display: block;
-    width: 28px;
-    height: 12px;
-    border-radius: 6px;
+    width: calc(32px + var(--bar-growth) * 1.15);
+    height: calc(14px + var(--bar-growth) * 0.5);
+    border-radius: calc(7px + var(--bar-growth) * 0.25);
     background-color: color-mix(in srgb, var(--menu-text-color) 35%, transparent);
 }
 
@@ -832,13 +840,13 @@ body {
 
 .fluid_autoplay_knob {
     position: absolute;
-    top: -3px;
+    top: calc(-3px - var(--bar-growth) * 0.1);
     left: -2px;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 18px;
+    width: calc(20px + var(--bar-growth) * 0.7);
+    height: calc(20px + var(--bar-growth) * 0.7);
     border-radius: 50%;
     background-color: var(--menu-text-color);
     color: var(--menu-background-color);
@@ -846,12 +854,12 @@ body {
 }
 
 .fluid_autoplay_switch.on .fluid_autoplay_knob {
-    transform: translateX(14px);
+    transform: translateX(calc(16px + var(--bar-growth) * 0.45));
 }
 
 .fluid_button .fluid_autoplay_knob svg {
-    width: 12px;
-    height: 12px;
+    width: calc(14px + var(--bar-growth) * 0.5);
+    height: calc(14px + var(--bar-growth) * 0.5);
     opacity: 1;
 }
 
@@ -869,7 +877,7 @@ body {
 #mpv_content_banner {
     background: none;
     font-weight: bold;
-    font-size: 12px;
+    font-size: calc(12px + var(--bar-growth) * 0.4);
     padding: 0px;
 }
 
@@ -1063,7 +1071,7 @@ body {
     z-index: 888888;
     position: absolute;
     right: 0px;
-    bottom: 40px;
+    bottom: calc(40px + var(--bar-growth));
     white-space: normal;
     word-wrap: break-word;
     overflow-y: auto;
@@ -1077,20 +1085,20 @@ body {
 
 .rate_menu_container,
 .menu_container {
-    max-height: calc(100vh - 55px);
+    max-height: calc(100vh - 55px - var(--bar-growth));
 }
 
 .expanded .rate_menu_container,
 .expanded .menu_container {
-    max-height: calc(100vh - 135px);
+    max-height: calc(100vh - 135px - var(--bar-growth));
 }
 
 .status_message {
     display: inline-block;
-    height: 24px;
-    line-height: 22px;
+    height: calc(24px + var(--bar-growth));
+    line-height: calc(22px + var(--bar-growth));
     vertical-align: top;
-    font-size: 15px;
+    font-size: calc(15px + var(--bar-growth) * 0.5);
     margin-left: 2px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1146,7 +1154,7 @@ body {
     margin-bottom: 4px;
     width: max-content;
     max-width: calc(100% - 30px);
-    max-height: calc(100vh - 65px);
+    max-height: calc(100vh - 65px - var(--bar-growth));
     overflow: hidden;
     box-sizing: border-box;
     padding: 4px 8px;
@@ -1167,7 +1175,7 @@ body {
 }
 
 .expanded.controls_visible .status_full_text {
-    max-height: calc(100vh - 145px);
+    max-height: calc(100vh - 145px - var(--bar-growth));
 }
 
 .status_announce {
@@ -1301,7 +1309,7 @@ body {
 .hide_button {
     color: var(--popbutton-text-color);
     position: absolute;
-    bottom: 50px;
+    bottom: calc(50px + var(--bar-growth));
     left: 12px;
     background-color: var(--popbutton-background-color);
     padding: 0px;
@@ -1325,7 +1333,7 @@ body {
 .next_video_button {
     color: var(--popbutton-text-color);
     position: absolute;
-    bottom: 50px;
+    bottom: calc(50px + var(--bar-growth));
     right: 52px;
     background-color: var(--popbutton-background-color);
     border: var(--popbutton-border);
@@ -1359,14 +1367,14 @@ body {
 .fluid_video_wrapper.fluid_player_layout_default.expanded.controls_visible .hide_button,
 .fluid_video_wrapper.fluid_player_layout_default.expanded.controls_visible .next_video_button,
 .fluid_video_wrapper.fluid_player_layout_default.expanded.controls_visible .next_video_cancel {
-    bottom: 130px;
+    bottom: calc(130px + var(--bar-growth));
 }
 
 /* Beside the countdown: stops autoplay for this tab. */
 .next_video_cancel {
     color: var(--popbutton-text-color);
     position: absolute;
-    bottom: 50px;
+    bottom: calc(50px + var(--bar-growth));
     right: 12px;
     width: 34px;
     box-sizing: border-box;
@@ -1558,7 +1566,7 @@ body {
     border: var(--popwindow-border);
     position: absolute;
     top: 20px;
-    bottom: 60px;
+    bottom: calc(60px + var(--bar-growth));
     left: 10%;
     right: 10%;
     background-color: var(--popwindow-background-color);
@@ -1578,7 +1586,7 @@ body {
 }
 
 .expanded.controls_visible .popwindow {
-    bottom: 140px;
+    bottom: calc(140px + var(--bar-growth));
 }
 
 .dropdown {
@@ -1829,7 +1837,7 @@ body {
 
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_timeline_syncer {
     position: absolute;
-    top: 53px;
+    top: calc(53px + var(--bar-growth));
     height: 80px;
     left: 13px;
     right: 13px;
@@ -2210,10 +2218,10 @@ body {
 
 .rate_menu_container {
     position: absolute;
-    bottom: 40px;
+    bottom: calc(40px + var(--bar-growth));
     width: 60px;
     transform: translate(-50%, 0%);
-    left: 13px;
+    left: calc(13px + var(--bar-growth) / 2);
     overflow: hidden;
     border-top-right-radius: 4px;
     border-top-left-radius: 4px;
@@ -2412,7 +2420,7 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
     align-content: center;
     position: absolute;
     right: 0px;
-    bottom: 45px;
+    bottom: calc(45px + var(--bar-growth));
     background-color: var(--menu-background-color);
     border-radius: 4px;
     border: var(--menu-border);
@@ -2440,12 +2448,12 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
 
 .fluid_controls_extra_tools .rate_menu_container,
 .fluid_controls_extra_tools .menu_container {
-    max-height: calc(100vh - 105px);
+    max-height: calc(100vh - 105px - var(--bar-growth) * 2);
 }
 
 .expanded .fluid_controls_extra_tools .rate_menu_container,
 .expanded .fluid_controls_extra_tools .menu_container {
-    max-height: calc(100vh - 185px);
+    max-height: calc(100vh - 185px - var(--bar-growth) * 2);
 }
 
 .loop_menu {
@@ -2513,7 +2521,8 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
     body {
         --font-size-small: 13px;
         --font-size-medium: 16px;
-        --volume-block-width: 150px;
+        --bar-button: clamp(18px, calc(18px + (100vw - 540px) / 16), 21px);
+        --volume-block-width: clamp(100px, calc(100vw - 575px), 150px);
     }
 
     .fluid_controls_right.reordering,
@@ -2523,11 +2532,6 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
 
     .fluid_controls_extra_tools {
         gap: 2px;
-    }
-
-    .fluid_button {
-        width: 18px;
-        height: 18px;
     }
 
     .fluid_controls_right,
@@ -2576,12 +2580,12 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
     .nextvideo_banner,
     .volume_banner,
     .rate_menu_banner {
-        font-size: 6px;
+        font-size: 7px;
     }
 
-    .subtitles_banner {
-        font-size: 9px;
-        line-height: 10px;
+    .count_banner {
+        font-size: 10px;
+        line-height: 12px;
         padding: 0px 2px;
     }
 

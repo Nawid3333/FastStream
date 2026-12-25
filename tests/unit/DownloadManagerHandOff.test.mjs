@@ -219,6 +219,27 @@ describe('BufferHandOff.adopt', () => {
     expect(handOff.session).not.toBe(manager.blobStore.opfsManager.sessionName);
   });
 
+  it('deletes the old session only once the last of its files is moved', async () => {
+    const manager = new DownloadManager(null);
+    manager.downloaders = [];
+    /** @type {Array<() => void>} */
+    const moves = [];
+    manager.blobStore.adoptStoredFile.mockImplementation(() => new Promise((resolve) => moves.push(() => resolve(true))));
+    const file = (n) => ({url: seg(n), responseType: 'arraybuffer', dataSize: 1, file: `f${n}`});
+    // More than are moved at once.
+    const entries = Array.from({length: 10}, (_, i) => file(i + 1));
+    const {onDisk} = manager.bufferHandOff.adopt({...handOff, entries}, OLD);
+    let moved = 0;
+    while (moved < entries.length) {
+      expect(moves.length).toBeGreaterThan(moved);
+      expect(manager.blobStore.dropSession).not.toHaveBeenCalled();
+      moves[moved++]();
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    expect(await onDisk).toBe(entries.length);
+    expect(manager.blobStore.dropSession).toHaveBeenCalledExactlyOnceWith(handOff.session);
+  });
+
   it('hands over in its turn what it took back, a second reload in a row: its own session and names', async () => {
     const taker = new DownloadManager(null);
     taker.downloaders = [];

@@ -50,7 +50,10 @@ export const DOMElements = {
 
   progressLoadedContainer: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .progress_loaded_container')),
 
-  subtitlesBanner: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .subtitles_banner')),
+  subtitlesBanner: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .fluid_button_subtitles .count_banner')),
+  audioTracksBanner: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .fluid_button_soundwave .count_banner')),
+  videoSourceBanner: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .fluid_button_video_source .count_banner')),
+  languageBanner: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .fluid_button_language .count_banner')),
   subtitlesMenu: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .subtitles_menu')),
   subtitlesView: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .subtitles_view')),
   subtitlesOptions: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .subtitles_options')),

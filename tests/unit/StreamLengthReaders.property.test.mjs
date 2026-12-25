@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {describe, expect, it} from 'vitest';
 
 import {PIECE_LENGTH, StreamLength} from '../../chrome/player/utils/StreamLength.mjs';
@@ -92,8 +92,8 @@ const dashText = fc.oneof(fc.string({maxLength: 300}), fc.array(fc.oneof(fc.cons
     .map((parts) => parts.join('')));
 
 describe('The length reads of what a server sends', () => {
-  it('fromFile: any start of a file is a length, where to read next, or nothing', () => {
-    fc.assert(fc.property(fc.oneof(mp4, fc.uint8Array({maxLength: 200})), fc.nat({max: 1e9}), fc.boolean(), (bytes, offset, ended) => {
+  it('fromFile: any start of a file is a length, where to read next, or nothing', async () => {
+    await fc.assert(fc.property(fc.oneof(mp4, fc.uint8Array({maxLength: 200})), fc.nat({max: 1e9}), fc.boolean(), (bytes, offset, ended) => {
       const result = StreamLength.fromFile(bytes, offset, ended);
       if (result === null) return;
       if ('duration' in result) {
@@ -107,8 +107,8 @@ describe('The length reads of what a server sends', () => {
     }), {numRuns: 3000});
   });
 
-  it('fromWebm: any start of a file is a length or nothing', () => {
-    fc.assert(fc.property(fc.oneof(ebml, fc.uint8Array({maxLength: 200})), fc.boolean(), (bytes, ended) => {
+  it('fromWebm: any start of a file is a length or nothing', async () => {
+    await fc.assert(fc.property(fc.oneof(ebml, fc.uint8Array({maxLength: 200})), fc.boolean(), (bytes, ended) => {
       const result = StreamLength.fromWebm(bytes, ended);
       if (result !== null) {
         // Seconds, or PIECE_LENGTH for an init segment.
@@ -117,8 +117,8 @@ describe('The length reads of what a server sends', () => {
     }), {numRuns: 3000});
   });
 
-  it('hlsVariants, hlsProtected, hlsAttributes: any playlist text answers in its shape', () => {
-    fc.assert(fc.property(hlsText, (text) => {
+  it('hlsVariants, hlsProtected, hlsAttributes: any playlist text answers in its shape', async () => {
+    await fc.assert(fc.property(hlsText, (text) => {
       const parsed = StreamLength.hlsVariants(text);
       if (parsed !== null) {
         expect(Array.isArray(parsed.variants)).toBe(true);
@@ -137,8 +137,8 @@ describe('The length reads of what a server sends', () => {
     }), {numRuns: 3000});
   });
 
-  it('dashProtected: any manifest text is protected or not', () => {
-    fc.assert(fc.property(dashText, (text) => {
+  it('dashProtected: any manifest text is protected or not', async () => {
+    await fc.assert(fc.property(dashText, (text) => {
       expect(typeof StreamLength.dashProtected(text)).toBe('boolean');
     }), {numRuns: 3000});
   });

@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {describe, expect, it} from 'vitest';
 
 import {INIT_URGENT_MS, loopDelay, PAUSED_LOOP_MS, STEADY_LOOP_MS, URGENT_LOOP_MS} from '../../chrome/player/players/mp4/LoopPace.mjs';
@@ -32,7 +32,7 @@ describe('The MP4 player\'s loop pace', () => {
     expect(loopDelay({...start, seeking: true, sinceProgress: 60000})).toBe(STEADY_LOOP_MS);
   });
 
-  it('never waits longer than paused, nor more than the steady pace while a start goes on', () => {
+  it('never waits longer than paused, nor more than the steady pace while a start goes on', async () => {
     const state = fc.record({
       ended: fc.boolean(),
       paused: fc.boolean(),
@@ -41,7 +41,7 @@ describe('The MP4 player\'s loop pace', () => {
       needsInit: fc.boolean(),
       sinceProgress: fc.nat({max: 1e7}),
     });
-    fc.assert(fc.property(state, (s) => {
+    await fc.assert(fc.property(state, (s) => {
       const delay = loopDelay(s);
       expect([URGENT_LOOP_MS, STEADY_LOOP_MS, PAUSED_LOOP_MS]).toContain(delay);
       if (s.needsInit && !s.ended) expect(delay).toBeLessThanOrEqual(STEADY_LOOP_MS);

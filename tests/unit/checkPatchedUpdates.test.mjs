@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {compareVersions, githubRepo, patchedDependencies} from '../../tools/check-patched-updates.mjs';
+import {compareVersions, githubRepo, patchedDependencies, watchedLibraries} from '../../tools/check-patched-updates.mjs';
 
 // The patched libraries are left out of Dependabot, and this script is what still notices
 // their updates. Reading the list wrongly, or comparing versions as text, would hide an
 // update without a word.
 
 const yaml = fs.readFileSync(new URL('../../pnpm-workspace.yaml', import.meta.url), 'utf8');
+const pkg = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+const declared = {...pkg.dependencies, ...pkg.devDependencies};
 
 describe('patchedDependencies', () => {
   it('reads every patched library with the version its patch is cut against', () => {
@@ -35,9 +37,7 @@ describe('patchedDependencies', () => {
   it('pins each patched library in package.json to exactly the version its patch is cut against', () => {
     // A range ("^1.7.3") lets any non-frozen install take 1.7.4, which the patch is not keyed
     // to: pnpm then fails, or ships the library unpatched.
-    const pkg = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
-    const declared = {...pkg.dependencies, ...pkg.devDependencies};
-    for (const {name, version} of patchedDependencies(yaml)) {
+    for (const {name, version} of watchedLibraries(yaml, declared)) {
       // An exact version, or a git spec pinned to that version's tag (Coloris: github:…#v0.25.0).
       const spec = declared[name] || '';
       const exact = spec === version || spec.endsWith(`#v${version}`) || spec.endsWith(`#${version}`);
@@ -48,7 +48,13 @@ describe('patchedDependencies', () => {
   it('is the list Dependabot is told to ignore', () => {
     const dependabot = fs.readFileSync(new URL('../../.github/dependabot.yml', import.meta.url), 'utf8');
     const ignored = [...dependabot.matchAll(/dependency-name: '([^']+)'/g)].map((match) => match[1]).sort();
-    expect(ignored).toEqual(patchedDependencies(yaml).map(({name}) => name).sort());
+    expect(ignored).toEqual(watchedLibraries(yaml, declared).map(({name}) => name).sort());
+  });
+
+  it('leaves out only the patches of a development tool\'s own dependencies', () => {
+    // A shipped library missing here would get no update any more, and nobody would hear of it.
+    const watched = new Set(watchedLibraries(yaml, declared).map(({name}) => name));
+    expect(patchedDependencies(yaml).map(({name}) => name).filter((name) => !watched.has(name))).toEqual(['cheerio-select', 'css-select']);
   });
 
   it('leaves the other libraries the build copies to Dependabot\'s shipped group', () => {
