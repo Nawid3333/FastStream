@@ -1271,7 +1271,7 @@ describe('DownloadManager', () => {
       expect(manager.slowDowns).toBe(0);
     });
 
-    describe('how many downloads the server took (ceiling)', () => {
+    describe('how many downloads the server took (ServerLimit)', () => {
       /** @param {number} running - A manager with this many downloaders, all downloading. */
       const refusedAt = (running) => {
         const manager = new DownloadManager(client());
@@ -1309,20 +1309,89 @@ describe('DownloadManager', () => {
         vi.advanceTimersByTime(DownloadManager.SlowDownSettleMs);
         manager.slowDown(0);
         expect(manager.downloaders).toHaveLength(2);
-        expect(manager.ceiling).toBe(null);
+        expect(manager.serverLimit.count).toBe(null);
         probe(manager);
         expect(manager.downloaders).toHaveLength(6);
       });
 
       it('takes none from a download refused alone, and forgets it with the key and the next video', async () => {
-        expect(refusedAt(1).ceiling).toBe(null);
+        expect(refusedAt(1).serverLimit.count).toBe(null);
         const manager = refusedAt(4);
-        expect(manager.ceiling).toBe(3);
+        expect(manager.serverLimit.count).toBe(3);
         manager.addDownloader();
-        expect(manager.ceiling).toBe(null);
+        expect(manager.serverLimit.count).toBe(null);
         const next = refusedAt(4);
         await next.reset();
-        expect(next.ceiling).toBe(null);
+        expect(next.serverLimit.count).toBe(null);
+      });
+
+      /** One file that came, asked for beside as many as there are downloaders. */
+      const comes = (manager) => {
+        const last = manager.downloaders.at(-1);
+        last.beside = manager.downloaders.length;
+        manager.onDownloaderFinished(last, {status: DownloadStatus.DOWNLOAD_COMPLETE});
+      };
+
+      it('tries one more after a calm time: a server busy for a moment gets all again', () => {
+        // Refused once with two running: one connection for the rest of the video.
+        const manager = refusedAt(2);
+        probe(manager);
+        expect(manager.downloaders).toHaveLength(1);
+        comes(manager);
+        expect(manager.downloaders).toHaveLength(2);
+        expect(manager.testing).toBe(false);
+        // The second one's file came: the test goes on from there.
+        comes(manager);
+        expect(manager.serverLimit.count).toBe(null);
+        expect(manager.testing).toBe(true);
+        for (let i = 0; i < 40 && manager.testing; i++) {
+          manager.downloaders.slice().forEach((d) => {
+            d.getSpeed = () => 1e6;
+            manager.countDownloaded(1e6, 1000);
+            manager.onDownloaderFinished(d, {status: DownloadStatus.DOWNLOAD_COMPLETE});
+          });
+        }
+        expect(manager.downloaders).toHaveLength(6);
+        expect(manager.limitedPerConnection()).toBe(true);
+      });
+
+      it('loses only the one more when that is refused again, and waits longer each time', () => {
+        const manager = refusedAt(4);
+        probe(manager);
+        comes(manager);
+        const waits = [];
+        for (let i = 0; i < 4; i++) {
+          // One past the limit since the last file, all downloading.
+          expect(manager.downloaders).toHaveLength(4);
+          manager.downloaders.forEach((d) => Object.assign(d, {entry: {}, retire: vi.fn()}));
+          const refused = Date.now();
+          manager.slowDown(0);
+          expect(manager.downloaders).toHaveLength(3);
+          expect(manager.throttled).toBe(false);
+          expect(manager.limitedPerConnection()).toBe(true);
+          while (manager.downloaders.length < 4) {
+            vi.advanceTimersByTime(5000);
+            comes(manager);
+          }
+          waits.push((Date.now() - refused) / 1000);
+        }
+        expect(waits).toEqual([60, 120, 120, 120]);
+      });
+
+      it('learns nothing from a refusal of as many as came before, or beside another host\'s downloads', () => {
+        const manager = new DownloadManager(client());
+        const from = (host) => Object.assign(finished(), {beside: 2, stats: {loading: {start: 0}}, entry: {url: `https://${host}/a.ts`, responseType: 'arraybuffer'}});
+        manager.downloaders = [from('cdn.example'), from('cdn.example')];
+        manager.noteHost(manager.downloaders[1], {...manager.downloaders[1].entry, status: DownloadStatus.DOWNLOAD_COMPLETE});
+        manager.slowDown(0, 'cdn.example');
+        expect(manager.downloaders).toHaveLength(1);
+        expect(manager.serverLimit.count).toBe(null);
+
+        const mixed = new DownloadManager(client());
+        mixed.downloaders = [from('cdn.example'), from('cdn.example'), from('keys.example')];
+        mixed.slowDown(0, 'keys.example');
+        expect(mixed.downloaders).toHaveLength(1);
+        expect(mixed.serverLimit.count).toBe(null);
       });
     });
 

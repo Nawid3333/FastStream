@@ -108,6 +108,7 @@ const CHECKED = [
   'chrome/player/network/PlayerTurns.mjs',
   'chrome/player/network/PlayheadFirst.mjs',
   'chrome/player/network/RangeOrder.mjs',
+  'chrome/player/network/ServerLimit.mjs',
   'chrome/player/network/SpeedSteps.mjs',
   'chrome/player/network/SpeedTracker.mjs',
   'chrome/player/network/SessionPrune.mjs',
