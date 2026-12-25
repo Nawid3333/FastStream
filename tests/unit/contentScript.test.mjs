@@ -110,6 +110,67 @@ describe('SCRAPE_CAPTIONS', () => {
     expect(tracks.map((track) => track.source)).toEqual(['https://cdn.example/cc.vtt']);
   });
 
+  it('reads what the page\'s player lists too, the one it shows first, and each file once', async () => {
+    const page = loadContentScript({responses: {
+      'https://cdn.example/en.vtt': 'WEBVTT en',
+      'https://cdn.example/de.vtt': 'WEBVTT de',
+      'https://cdn.example/fr.vtt': 'WEBVTT fr',
+    }});
+    addTrack(page, 'https://cdn.example/en.vtt');
+    page.window.jwplayer = () => ({
+      getPlaylistItem: () => ({tracks: [
+        {file: 'https://cdn.example/en.vtt', label: 'English', kind: 'captions'},
+        {file: 'https://cdn.example/de.vtt', label: 'Deutsch', kind: 'captions'},
+        {file: 'https://cdn.example/fr.vtt', label: 'Français', kind: 'captions'},
+      ]}),
+      getCaptionsList: () => [{label: 'Off'}, {label: 'Français'}],
+      getCurrentCaptions: () => 1,
+    });
+    const tracks = await page.send({type: 'SCRAPE_CAPTIONS'});
+    expect(tracks.map(({label, data, chosen}) => [label, data, chosen])).toEqual([
+      ['Français', 'WEBVTT fr', true],
+      ['https://cdn.example/en.vtt', 'WEBVTT en', false],
+      ['Deutsch', 'WEBVTT de', false],
+    ]);
+  });
+
+  it('does not ask again for a file the background has', async () => {
+    const asked = [];
+    const file = (name) => () => {
+      asked.push(name);
+      return new Response('WEBVTT', {status: 200});
+    };
+    const page = loadContentScript({responses: {'https://cdn.example/en.vtt': file('en'), 'https://cdn.example/de.vtt': file('de')}});
+    addTrack(page, 'https://cdn.example/en.vtt');
+    addTrack(page, 'https://cdn.example/de.vtt');
+    const tracks = await page.send({type: 'SCRAPE_CAPTIONS', known: ['https://cdn.example/en.vtt']});
+    expect(tracks.map((track) => track.source)).toEqual(['https://cdn.example/de.vtt']);
+    expect(asked).toEqual(['de']);
+    expect(await page.send({type: 'SCRAPE_CAPTIONS', known: ['https://cdn.example/en.vtt', 'https://cdn.example/de.vtt']})).toEqual([]);
+  });
+
+  it('answers in the time it is given with what it has read by then, and names what is still on its way', async () => {
+    const page = loadContentScript({responses: {'https://cdn.example/en.vtt': 'WEBVTT', 'https://cdn.example/slow.vtt': () => new Promise(() => {})}});
+    addTrack(page, 'https://cdn.example/slow.vtt');
+    addTrack(page, 'https://cdn.example/en.vtt');
+    addTrack(page, 'https://cdn.example/refused.vtt');
+    const answer = page.send({type: 'SCRAPE_CAPTIONS', withinMs: 900});
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    page.advance(900);
+    expect((await answer).map(({source, data}) => [source, data])).toEqual([
+      ['https://cdn.example/slow.vtt', undefined],
+      ['https://cdn.example/en.vtt', 'WEBVTT'],
+    ]);
+  });
+
+  it('takes the cues of a track whose file is gone: a blob: the page revoked', async () => {
+    const page = loadContentScript();
+    const track = addTrack(page, 'blob:https://site.example/0b6f');
+    track.track = {kind: 'subtitles', mode: 'showing', cues: [{startTime: 1, endTime: 2, text: 'Hello'}]};
+    const tracks = await page.send({type: 'SCRAPE_CAPTIONS'});
+    expect(tracks).toMatchObject([{source: 'blob:https://site.example/0b6f', data: 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello\n', chosen: true}]);
+  });
+
   // A page must not send the background any number of files of any size.
   it('reads at most 64 tracks', async () => {
     const responses = {};

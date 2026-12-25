@@ -292,9 +292,8 @@ describe('a page whose own player fetches a stream\'s pieces', () => {
     expect(sources.map((s) => s.duration)).toEqual([1200, ...Array(20).fill(PIECE_LENGTH)]);
   });
 
-  it('asks a page that is off for its captions once for them, and again for another stream', async () => {
-    bg = await loadBackground({tabs: [{id: 1, url: PAGE}]});
-    await bg.frameAdded(1, 0, PAGE, 'page-1');
+  it('asks its page for the captions once for them, and again for another stream', async () => {
+    await onPage();
     for (let n = 1; n <= 20; n++) {
       await bg.request({tabId: 1, url: piece(n)}, MP4);
     }
@@ -309,9 +308,8 @@ describe('a page whose own player fetches a stream\'s pieces', () => {
     expect(bg.sent('SCRAPE_CAPTIONS')).toHaveLength(3);
   });
 
-  it('asks again for a file like the last that comes long after it, in a page that is off', async () => {
-    bg = await loadBackground({tabs: [{id: 1, url: PAGE}]});
-    await bg.frameAdded(1, 0, PAGE, 'page-1');
+  it('asks again for a file like the last that comes long after it, its length not known', async () => {
+    await onPage({fetch: async () => response('', 404)});
     // A stream's pieces, one every six seconds for two minutes: asked once.
     for (let n = 1; n <= 20; n++) {
       await bg.request({tabId: 1, url: piece(n)}, MP4);
@@ -366,6 +364,99 @@ describe('a page whose own player fetches a stream\'s pieces', () => {
     await bg.wait(2000);
     expect(bg.sent('OPEN_PLAYER')).toHaveLength(1);
     expect(bg.sent('SCRAPE_CAPTIONS')).toHaveLength(1);
+  });
+});
+
+describe('the captions of a page', () => {
+  const EN = {data: 'WEBVTT\n\n00:01.000 --> 00:02.000\nHello\n', source: 'https://site.test/en.vtt', label: 'English', language: 'en'};
+  const DE = {...EN, source: 'https://site.test/de.vtt', label: 'Deutsch', language: 'de'};
+  const STREAM = 'https://cdn.test/v/film.mp4';
+  const MP4 = {responseHeaders: [{name: 'Content-Type', value: 'video/mp4'}]};
+  let listed;
+
+  /** A page with FastStream off, whose content script answers with `listed`. */
+  async function offPage() {
+    listed = [EN];
+    bg = await loadBackground({
+      tabs: [{id: 1, url: PAGE}],
+      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ? listed.filter((sub) => !message.known.includes(sub.source)) : undefined,
+    });
+    await bg.frameAdded(1, 0, PAGE, 'page-1');
+    await bg.request({tabId: 1, url: STREAM}, MP4);
+    await bg.wait(2000);
+  }
+
+  it('are not asked for while FastStream is off, and are at the moment it is switched on, before its player opens', async () => {
+    await offPage();
+    expect(bg.sent('SCRAPE_CAPTIONS')).toEqual([]);
+    await bg.click(1);
+    await bg.wait(200);
+    // An answer within a second: the player waits for it.
+    expect(bg.sent('SCRAPE_CAPTIONS').map(({message}) => message)).toEqual([{type: 'SCRAPE_CAPTIONS', known: [], withinMs: 900}]);
+    const types = bg.sentToTabs.map(({message}) => message.type);
+    expect(types.indexOf('OPEN_PLAYER')).toBeGreaterThan(types.indexOf('SCRAPE_CAPTIONS'));
+    await sourcesForPlayer();
+    expect(bg.sent('SOURCES')[0].message.subtitles).toMatchObject([EN]);
+  });
+
+  it('that the page lists only once its video runs reach the open player, each once, and a player loading again', async () => {
+    await offPage();
+    await bg.click(1);
+    await bg.wait(200);
+    await sourcesForPlayer();
+    // Its first look found nothing new.
+    expect(bg.sent('LATE_SUBTITLES')).toEqual([]);
+    listed = [EN, DE];
+    await bg.wait(12000);
+    expect(bg.sent('SCRAPE_CAPTIONS').at(-1).message.known).toContain(EN.source);
+    expect(bg.sent('LATE_SUBTITLES').map(({message, frameId}) => ({frameId, subtitles: message.subtitles}))).toEqual([{frameId: 5, subtitles: [DE]}]);
+    bg.sentToTabs.length = 0;
+    await bg.message({type: 'REQUEST_SOURCES'}, {tabId: 1, frameId: 5});
+    await bg.wait(100);
+    expect(bg.sent('SOURCES')[0].message.subtitles.map((sub) => sub.label)).toEqual(['English', 'Deutsch']);
+  });
+
+  it('hold the player back a second at most, however slow their files', async () => {
+    bg = await loadBackground({
+      options: {autoEnableURLs: ['https://site.test/']},
+      tabs: [{id: 1, url: PAGE}],
+      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ? new Promise(() => {}) : undefined,
+    });
+    await bg.navigated(1, PAGE);
+    await bg.frameAdded(1, 0, PAGE, 'page-1');
+    await bg.request({tabId: 1, url: STREAM}, MP4);
+    await bg.wait(900);
+    expect(bg.sent('OPEN_PLAYER')).toEqual([]);
+    expect(bg.sent('SCRAPE_CAPTIONS')[0].message.withinMs).toBe(900);
+    await bg.wait(800);
+    expect(bg.sent('OPEN_PLAYER')).toHaveLength(1);
+  });
+
+  it('name a file the network saw, while the page is still reading it, and no address only the page names', async () => {
+    await offPage();
+    await bg.request({tabId: 1, url: 'https://cdn.test/s/slow.vtt'}, {responseHeaders: [{name: 'Content-Type', value: 'text/vtt'}]});
+    const slow = {source: 'https://cdn.test/s/slow.vtt', label: 'Español', language: 'es', chosen: true};
+    listed = [slow, {...slow, source: 'https://router.test/x.vtt'}];
+    await bg.click(1);
+    await bg.wait(200);
+    await sourcesForPlayer();
+    expect(bg.sent('SOURCES')[0].message.subtitles).toEqual([expect.objectContaining(slow)]);
+    expect(bg.sent('SOURCES')[0].message.subtitles[0].headers).toBeDefined();
+  });
+
+  it('are not asked for again once the page went on to another', async () => {
+    await offPage();
+    await bg.click(1);
+    await bg.wait(200);
+    await bg.message({type: 'PLAYER_LOADED', url: PLAYER_IN_PAGE, parentFrameId: 0}, {tabId: 1, frameId: 5});
+    await bg.message({type: 'REQUEST_SOURCES'}, {tabId: 1, frameId: 5});
+    await bg.wait(100);
+    listed = [EN, DE];
+    await bg.frameAdded(1, 0, PAGE, 'page-2');
+    bg.sentToTabs.length = 0;
+    await bg.wait(12000);
+    expect(bg.sent('SCRAPE_CAPTIONS')).toEqual([]);
+    expect(bg.sent('LATE_SUBTITLES')).toEqual([]);
   });
 });
 

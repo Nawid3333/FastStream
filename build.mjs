@@ -160,6 +160,8 @@ async function buildWeb() {
     'overlay-guard.js',
     'episode-links.js',
     'page-qualities.js',
+    'page-objects.js',
+    'page-subtitles.js',
     'page-quality-control.js',
     'page-fetch.js',
     'background',

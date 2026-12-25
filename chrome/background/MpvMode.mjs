@@ -195,7 +195,7 @@ export function inheritMpv(openerTab, tabId) {
 
 /**
  * Read beside the hand-off's other waits; what the page added meanwhile is read when they are done. A frame
- * that does not tell its <track> elements within CaptionScrapeWaitMs keeps those it had.
+ * that does not tell its subtitles within CaptionScrapeWaitMs keeps those it had.
  * @param {TabHolder} tab
  * @return {() => Promise<Array<{label: string, srt: string}>>} The subtitles once the hand-off goes.
  */
@@ -211,7 +211,7 @@ export function pageSubtitlesForMpv(tab) {
   const scrape = async (frame, waitMs) => {
     let timer;
     const subs = await Promise.race([
-      scrapeCaptionsTags(frame),
+      scrapeCaptionsTags(frame, {waitMs}),
       new Promise((resolve) => {
         timer = setTimeout(() => resolve(null), waitMs);
       }),

@@ -59,6 +59,9 @@ if (EnvUtils.isExtension()) {
             sendResponse('sources_recieved');
           });
           return true;
+        } else if (request.type === MessageTypes.LATE_SUBTITLES && window.fastStream) {
+          // Turned on by itself only while none is: the user may have picked one meanwhile.
+          addSubtitles(request.subtitles, window.fastStream.interfaceController.subtitlesManager.activeTracks.length === 0).catch((e) => console.error('Taking late subtitles failed', e));
         } else if (request.type === MessageTypes.VPN_ALLOWED && window.fastStream) {
           window.fastStream.vpnPrompt.onAllowed();
         } else if (request.type === MessageTypes.MPV_ASKING && window.fastStream) {
@@ -127,8 +130,7 @@ async function recieveSources(request, sendResponse) {
     request.forceAutoplay = true;
   }
 
-  /** @type {import('./utils/SubtitleFetch.mjs').SentSubtitle[]|SubtitleData[]|undefined} */
-  let subs = request.subtitles;
+  const subs = request.subtitles;
   /** @type {SentSource[]} */
   const sources = request.sources;
 
@@ -223,32 +225,36 @@ async function recieveSources(request, sendResponse) {
   }
 
   // Subtitles last: the steps above are the ones the user waits for.
-  if (subs) {
-    // Cleared while they were fetched (the next video set, or the user's "clear"): they are the video before's.
-    const generation = /** @type {FastStreamWindow} */ (window).fastStream.subtitlesGeneration;
-    const {subtitleDownloadController} = /** @type {FastStreamWindow} */ (window).fastStream.interfaceController.subtitlesManager;
-    subs = await loadSubtitles(subs, subtitleDownloadController.signal);
-    const sorted = await sortSubtitles(/** @type {SubtitleData[]} */ (subs));
-    subs = generation === /** @type {FastStreamWindow} */ (window).fastStream.subtitlesGeneration ? sorted : /** @type {SubtitleData[]} */ ([]);
+  if (subs) await addSubtitles(subs, request.autoSetSource);
 
+  sendResponse('sources_recieved');
+}
+
+/**
+ * Fetches those that came as an address, and lists them all, the user's language first.
+ * @param {import('./utils/SubtitleFetch.mjs').SentSubtitle[]} subs
+ * @param {boolean} [autoset] - Whether the best may be turned on by itself.
+ * @return {Promise<void>}
+ */
+async function addSubtitles(subs, autoset) {
+  const {fastStream} = /** @type {FastStreamWindow} */ (window);
+  // Cleared while they were fetched (the next video set, or the user's "clear"): they are the video before's.
+  const generation = fastStream.subtitlesGeneration;
+  const {subtitleDownloadController} = fastStream.interfaceController.subtitlesManager;
+  const loaded = await loadSubtitles(subs, subtitleDownloadController.signal);
+  const sorted = await sortSubtitles(/** @type {SubtitleData[]} */ (loaded));
+  if (generation !== fastStream.subtitlesGeneration) return;
+  for (const sub of sorted) {
+    const track = new SubtitleTrack(sub.label, sub.language);
     try {
-      subs.forEach((sub, i) => {
-        const track = new SubtitleTrack(sub.label, sub.language);
-        try {
-          track.loadText(sub.data);
-          if (track.cues.length > 0) {
-            /** @type {FastStreamWindow} */ (window).fastStream.loadSubtitleTrack(track, request.autoSetSource);
-          }
-        } catch (e) {
-          console.error(e);
-        }
-      });
+      track.loadText(sub.data);
+      if (track.cues.length > 0) {
+        fastStream.loadSubtitleTrack(track, autoset);
+      }
     } catch (e) {
       console.error(e);
     }
   }
-
-  sendResponse('sources_recieved');
 }
 
 /**
@@ -266,6 +272,8 @@ async function sortSubtitles(subs) {
     defLang = subtitlesSettings.defaultLanguage;
   }
 
+  // Before the languages found below join.
+  const named = new Set(subs.filter((sub) => sub.language));
   await Promise.all(subs.map((sub) => {
     return /** @type {Promise<void>} */ (new Promise((resolve, reject)=>{
       chrome.i18n.detectLanguage(sub.data, (result) => {
@@ -297,8 +305,9 @@ async function sortSubtitles(subs) {
     }));
   }));
 
+  // Of the same subtitles found twice the first is listed: the one its page names, not the one named by its address.
   subs.sort((a, b) => {
-    return /** @type {number} */ (b.score) - /** @type {number} */ (a.score);
+    return /** @type {number} */ (b.score) - /** @type {number} */ (a.score) || Number(named.has(b)) - Number(named.has(a));
   });
 
   return subs;

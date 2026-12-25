@@ -69,6 +69,28 @@ describe('MPV mode and the page\'s subtitles', () => {
     expect(opens()[0]).toMatchObject({url: EPISODE, subtitles: [{label: 'Deutsch', srt: SRT}]});
   });
 
+  it('sends what the page\'s player lists, of more than mpv takes the shown one and the user\'s language', async () => {
+    const listed = (label, language, chosen = false) => ({
+      data: VTT.replace('Hello', label),
+      source: `https://site.test/subs/${label}.vtt`,
+      label,
+      language,
+      chosen,
+    });
+    await allowlistedPage({
+      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ?
+        [...Array.from({length: 20}, (_, i) => listed(`Other ${i}`, 'ar')), listed('Deutsch', 'de'), listed('Suomi', 'fi', true)] : undefined,
+    });
+    bg.local.subtitlesSettings = JSON.stringify({defaultLanguage: 'de'});
+    await bg.request({tabId: 1, url: EPISODE});
+    await bg.wait(1000);
+    expect(opens()).toHaveLength(1);
+    expect(opens()[0].subtitles).toHaveLength(8);
+    expect(opens()[0].subtitles.slice(0, 3)).toEqual(['Suomi', 'Deutsch', 'Other 0'].map((label) => ({label, srt: SRT.replace('Hello', label)})));
+    // Asked to answer before the hand-off's own deadline.
+    expect(bg.sent('SCRAPE_CAPTIONS')[0].message.withinMs).toBe(900);
+  });
+
   it('sends a subtitle file the page asked for while the hand-off still read the stream', async () => {
     await allowlistedPage({fetch: (url) => {
       if (url === SUB) return response(VTT);

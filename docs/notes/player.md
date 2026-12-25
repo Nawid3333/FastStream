@@ -6,7 +6,7 @@
 
 Sections, by area:
 
-- Player core: "Player core: what the loaders tell the libraries", "Which version of a height gets picked", "A quality lowered when the computer drops frames", "The audio output", "The qualities a page's own player offers".
+- Player core: "Player core: what the loaders tell the libraries", "Which version of a height gets picked", "A quality lowered when the computer drops frames", "The audio output", "The qualities a page's own player offers", "The subtitles a page's own player offers".
 - Player engines: "Player engines: reasons behind the code", "MP4Player and its MediaSource", "MP4 from servers that do not answer ranges", "An MP4 paused, at its end, and played again", "An MP4's audio tracks", "A file is what its bytes are, and Firefox's own player keeps the page's headers", "AAC in a channel layout of its own, on Windows".
 - Downloads and network: "Downloads between players, after seeks and errors", "Players in several tabs take turns", "Loading through the page", "Firefox VPN", "A copy-protected video stays in the page's player".
 - Background: "Background: reasons behind the code", "The background's questions to a frame have a time limit", "The background analyses and hostile subtitle files", "A page loaded again keeps FastStream's player".
@@ -553,6 +553,41 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   while waiting run only during a probe or a switch, a few seconds; a hidden list is clicked as it
   is (the second review wanted it opened first: Plyr, Video.js, DPlayer and others keep theirs hidden
   in the page, and a script's click reaches it; the library suite passes so).
+
+## The subtitles a page's own player offers
+
+Until 2026-12-25 FastStream had a page's `<track>` elements and the subtitle files seen on the network. Many players
+keep their list elsewhere and ask only for the file they show, so the menu had one language or none. The owner's
+wish: know where the players keep them, for FastStream's menu and for mpv.
+
+- **Reading them** (`chrome/page-subtitles.js`, a content script before content.js; `page-objects.js` holds the safe
+  reading of page objects, which page-qualities.js has copies of): content.js answers `SCRAPE_CAPTIONS`
+  with them, so both the player and an mpv hand-off get them. Only what the page holds: nothing is clicked, no
+  menu opened, no `mode` set. Names checked against each release's typings or source:
+  JW Player (`getPlaylistItem().tracks`, kind captions; `@types/jwplayer`), Video.js (`remoteTextTracks()`: in
+  Firefox its tracks are its own objects, not the `<video>`'s), Artplayer (`option.subtitle`, and the `selector`
+  lists of `option.settings`/`controls` whose address is a subtitle file's), DPlayer (its menu's items carry
+  `data-subtitle`; the one it plays is a `<track>` of kind `metadata`), Playerjs (`subtitle:"[English]url,..."` in the
+  page's scripts), Vidstack (`<media-player>.textTracks`), OvenPlayer (the playing item's `tracks`), xgplayer
+  (`config.texttrack`, of a player in one of the page's variables only: its menu names no files). Plyr,
+  MediaElement, OpenPlayerJS and Clappr (`externalTracks`) keep `<track>` elements. Not read: subtitles inside a
+  stream (Shaka, hls.js, dash.js: "TTML and DFXP subtitles" below), `.ass` files.
+- **Cues the page has read itself** (a home-made player, a `blob:`): the `<video>`'s text tracks are
+  written out as WebVTT. hls.js and dash.js put a stream's own subtitles there too, only as far as the page has
+  loaded: for a video through MSE, cues count only when they span 75% of its length, and never for a live one.
+- **Bounds:** 64 files and 64 MB as for `<track>` elements, http(s) only, asked with the page's own rights (the content
+  script's fetch), 16 tracks of cues of 2 MB. Labels are text.
+- **When:** as the page's stream is found, and only while FastStream is on (a page it was off on had
+  every `<track>` file fetched for each new stream), else at the moment it is switched on. The player waits 1 s at
+  most for them (before, for every track, up to 12 s). It is asked again 3 s and 10 s after the player opened, for the
+  slower files and for a page that lists its subtitles late (`LATE_SUBTITLES`). A file the background has is not
+  asked for again (`known`). A frame with an answer due (`withinMs`) gives what it has read by then: before, one slow
+  file lost mpv all of them.
+- **Not covered:** a list only the player's own closed script state holds ("A subtitle file at a download address").
+- **Tests:** `pageSubtitles.test.mjs` (each player's shape, hostile pages), `contentScript.test.mjs`,
+  `backgroundDetection.test.mjs` ("the captions of a page"), `backgroundMpvSubtitles.test.mjs` (the play message), and
+  `player-subtitles.e2e.mjs`: the libraries' pinned releases, each set up as its docs say, FastStream's menu read.
+  JW Player and Playerjs have no npm release: the first by its typings only, the second by its setup string.
 
 ## Player engines: reasons behind the code
 

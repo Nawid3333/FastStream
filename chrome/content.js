@@ -901,39 +901,70 @@
   const ScrapedBytesMax = 64 * 1024 * 1024;
 
   /**
-   * @param {*} request
+   * The page's <track> elements and what its player lists (page-subtitles.js), the one it shows first.
+   * @param {{known?: string[], withinMs?: number}} request - Files not to read again, and when to answer with those
+   *   read by then.
    * @param {*} sender
    * @param {Function} sendResponse
    */
   function handleCaptionsScrape(request, sender, sendResponse) {
-    // All counted before any is asked for: a request can fail at once, inside the loop.
     const trackElements = /** @type {HTMLTrackElement[]} */ (querySelectorAllIncludingShadows('track'))
         .filter((track) => track.src && ScrapedTrackKinds.includes(track.kind))
         .slice(0, ScrapedTracksMax);
+    /** @type {{files: Array<{url: string, label: string, language: string, chosen: boolean, track?: TextTrack}>, texts: Array<*>}} */
+    let offered = {files: [], texts: []};
+    try {
+      offered = PageSubtitles.find(document, /** @type {Window & {wrappedJSObject?: *}} */ (window).wrappedJSObject || window,
+          document.baseURI || window.location.href, /** @type {HTMLVideoElement[]} */ (querySelectorAllIncludingShadows('video')), trackElements);
+    } catch (e) {
+      console.warn('Reading the page player\'s subtitles failed', e);
+    }
+    const seen = new Set(request.known);
+    // All counted before any is asked for: a request can fail at once, inside the loop.
+    const files = [
+      ...trackElements.map((element) => ({
+        url: element.src,
+        label: element.label,
+        language: element.srclang,
+        chosen: element.track?.mode === 'showing',
+        track: element.track,
+      })),
+      ...offered.files,
+    ].filter(({url}) => !seen.has(url) && seen.add(url))
+        .sort((a, b) => Number(b.chosen) - Number(a.chosen)).slice(0, ScrapedTracksMax);
+
+    /** @type {{data: string, source: string, label: string, language: string, chosen: boolean}[]} */
+    const texts = offered.texts.map(({id, text, label, language, chosen}) => ({data: text, source: id, label, language, chosen}));
+    /** @type {Array<?{data?: string, source: string, label: string, language: string, chosen: boolean}>} By the file's place, null for one that failed. */
+    const read = files.map(({url, label, language, chosen}) => ({source: url, label, language, chosen}));
+    let answered = false;
+    const answer = () => {
+      if (answered) return;
+      answered = true;
+      // Those still on their way go without their text: the network may have seen them, and knows no name.
+      sendResponse([...read.filter(Boolean), ...texts]);
+    };
+    if (files.length === 0) {
+      answer();
+      return true;
+    }
+    if (request.withinMs) setTimeout(answer, request.withinMs);
+
     // Shared by the requests, which run at once.
     const budget = {left: ScrapedBytesMax};
-    const pending = trackElements.length;
     let done = 0;
-    /** @type {{data: string, source: string, label: string, language: string}[]} */
-    const tracks = [];
-    for (let i = 0; i < trackElements.length; i++) {
-      const track = trackElements[i];
-      const source = track.src;
-      httpRequest(source, (/** @type {*} */ err, /** @type {*} */ req, /** @type {*} */ body) => {
-        done++;
-        if (body) {
-          tracks.push({
-            data: body,
-            source: source,
-            label: track.label,
-            language: track.srclang,
-          });
+    files.forEach(({url, label, language, chosen, track}, i) => {
+      httpRequest(url, (/** @type {*} */ err, /** @type {*} */ req, /** @type {*} */ body) => {
+        let data = body;
+        if (!data && track) {
+          // A file gone since the page read it (a blob: it revoked): the cues it has.
+          data = PageSubtitles.textOf(track);
+          if (data && (budget.left -= data.length) < 0) data = null;
         }
-        if (done === pending) sendResponse(tracks);
+        read[i] = data ? {data, source: url, label, language, chosen} : null;
+        if (++done === files.length) answer();
       }, budget);
-    }
-    if (pending === 0) sendResponse(tracks);
-
+    });
     return true;
   }
 

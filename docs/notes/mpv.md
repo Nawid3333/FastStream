@@ -221,7 +221,7 @@ now carries what the player knows (`MpvHlsPackage.mjs`, started by `openInMpv` b
   protection, VPN, page-only) or whose page or MPV goes meanwhile (`wanted()`, checked every 250 ms)
   stops the reading. Past either, the address goes as before. The page's subtitles are read from the
   start of `openInMpv`, beside these waits, not after them; when they are done, a subtitle file the page
-  asked for meanwhile is read too, and the frames that answered are asked again for their <track> elements
+  asked for meanwhile is read too, and the frames that answered are asked again for what they list
   (at most 250 ms; a frame silent the first time is not asked again).
 - *What:* the playlist mpv would get (the variant the quality setting picked, or the master with its
   variants and renditions; every other tag with an address left out: I-frame playlists, session keys
@@ -1397,6 +1397,9 @@ countdown seconds), `mpvThinHost.test.mjs` (`loadInto` and `playMpv` with queue,
   track (`MaxSubtitleChars`, 1,048,576 characters): a larger one could not be sent anyway, and parsing it would
   hold up the background and every tab's detection. The parser is imported when first needed,
   because vtt.js takes its window from the global scope when it loads.
+  The helper takes 8 tracks, and a page can list 60 by the alphabet (measured, English the tenth): the one its player
+  shows goes first, then the user's subtitle language (by its tag, else by the label: "German", "Deutsch"), then the
+  page's order (2026-12-25; before, whichever eight had answered first). The same subtitles found two ways go once.
 - **`MpvBackend.addSubtitles`** - A track over the helper's 1,048,576 UTF-16 units
   (`MaxSubtitleChars` there and here) is left out: the helper refuses the whole play message for
   one. A message may be 16 MB and has room for such a track, where the 1 MB of a message without

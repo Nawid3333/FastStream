@@ -156,6 +156,7 @@ export const Lengths = new StreamLengths({
   setHeaders: (url, commands) => ruleManager.addHeaderRule(url, chrome.tabs.TAB_ID_NONE, commands),
 });
 export const PageSubtitles = new MpvSubtitles({
+  language: async () => /** @type {{defaultLanguage?: string}} */ (await Utils.getSubtitlesSettingsFromStorage()).defaultLanguage,
   setHeaders: (url, commands) => ruleManager.addHeaderRule(url, chrome.tabs.TAB_ID_NONE, commands),
 });
 /**
@@ -191,6 +192,10 @@ chrome.runtime.onConnect.addListener((port) => {
 });
 // content.js waits up to 10 s per track (HttpRequestTimeoutMs): a little longer.
 const CaptionsAnswerWaitMs = 12000;
+// A player opens with the captions read by then: the slower ones, of a list of 60 perhaps, come after (LateCaptionsAtMs).
+const OpeningCaptionsWaitMs = 1000;
+// A page's player may list its subtitles only once its video runs: asked again this long after FastStream's opened.
+const LateCaptionsAtMs = [3000, 10000];
 const PageQualitiesWaitMs = 1000;
 export const HlsQualitiesWaitMs = 1500;
 // The page's word comes before the video has data: the request's own headers (an Origin) may still come after it.
@@ -2532,17 +2537,55 @@ async function sendSources(frame) {
 
   if (frame.parent && sources.length) {
     frame.parent.noteHandedToPlayer(frame.frameId, {subtitles, sources, video});
+    sendLateCaptions(frame, frame.parent, subtitles);
   }
   send(subtitles, sources, video, await userStarted === true);
 }
 
-/** @param {FrameHolder} frame */
-export async function scrapeCaptionsTags(frame) {
+/**
+ * @param {FrameHolder} player
+ * @param {FrameHolder} page - The frame it sits in.
+ * @param {Array<{source?: string, data?: string}>} handed - What it got; the late ones join it, for a player loading again.
+ */
+function sendLateCaptions(player, page, handed) {
+  const {documentKey} = page;
+  // Not once the page or the player went, or the player got another video's.
+  const open = () => player.isTracked() && page.isTracked() && page.documentKey === documentKey &&
+    player.tab.isOn && page.handedTo(player.frameId)?.subtitles === handed;
+  for (const ms of LateCaptionsAtMs) {
+    setTimeout(async () => {
+      if (!open()) return;
+      const subs = await scrapeCaptionsTags(page, {known: handed});
+      if (!Array.isArray(subs) || !open()) return;
+      const late = subs.filter((sub) => sub?.data && !handed.some((known) => known.source === sub.source && known.data));
+      if (late.length === 0) return;
+      handed.push(...late);
+      chrome.tabs.sendMessage(player.tab.tabId, {type: MessageTypes.LATE_SUBTITLES, subtitles: late}, {frameId: player.frameId}, () => {
+        BackgroundUtils.checkMessageError('late_subtitles');
+      });
+    }, ms);
+  }
+}
+
+/**
+ * The frame's <track> elements and what its page's player lists, read by content.js: not again what is known.
+ * @param {FrameHolder} frame
+ * @param {{waitMs?: number, known?: Array<{source?: string, data?: string}>}} [options] - waitMs: what is read by
+ *   then is the answer.
+ * @return {Promise<*>} Undefined when the page did not answer.
+ */
+export async function scrapeCaptionsTags(frame, {waitMs, known = []} = {}) {
   const tabId = frame.tab.tabId;
   const frameId = frame.frameId;
   if (tabId < 0) return null;
 
-  return askFrame(tabId, {type: MessageTypes.SCRAPE_CAPTIONS}, {frameId: frameId}, 'scrape_captions', CaptionsAnswerWaitMs);
+  const read = [...frame.getSubtitles(), ...known].filter((sub) => 'data' in sub && sub.data).map((sub) => sub.source);
+  return askFrame(tabId, {
+    type: MessageTypes.SCRAPE_CAPTIONS,
+    known: read,
+    // Its answer takes a moment to get here.
+    ...(waitMs ? {withinMs: waitMs - 100} : {}),
+  }, {frameId: frameId}, 'scrape_captions', waitMs || CaptionsAnswerWaitMs);
 }
 
 // content.js reads at most 64 MB at a time but asks again for each new stream: kept without end otherwise.
@@ -2550,6 +2593,7 @@ export const ScrapedCaptionsKeptMax = 64 * 1024 * 1024;
 
 /**
  * Past ScrapedCaptionsKeptMax, read tracks go oldest first, this answer's last; files seen loaded (no text) stay.
+ * One the page is still reading only names a file seen loaded: an address the page alone names is not fetched from here.
  * @param {FrameHolder} frame
  * @param {*} subs
  */
@@ -2560,7 +2604,9 @@ export function takeScrapedCaptions(frame, subs) {
   const subtitles = frame.getSubtitles();
   subs.forEach((s) => {
     const index = subtitles.findIndex((ss) => ss.source === s.source);
-    if (index === -1) {
+    if (!s.data) {
+      if (index !== -1) Object.assign(subtitles[index], s, {label: s.label || subtitles[index].label});
+    } else if (index === -1) {
       subtitles.push(s);
     } else {
       subtitles[index] = s;
@@ -2862,10 +2908,15 @@ async function openPlayerIfVideo(frame) {
   }
 }
 
+/** @return {boolean} Whether a tab is FastStream's player itself, which lists the other tabs' streams. */
+function hasPlayerTab() {
+  return Array.from(Tabs.tabs.values()).some((tab) => tab.isOn && tab.getMainPlayer());
+}
+
 /** @param {FrameHolder} frame */
 async function sendSourcesToMainFramePlayers(frame) {
   // Runs for every stream detected: the tabs are queried only when one has a main player.
-  if (!Array.from(Tabs.tabs.values()).some((tab) => tab.isOn && tab.getMainPlayer())) {
+  if (!hasPlayerTab()) {
     return;
   }
   const tabs = await BackgroundUtils.queryTabs();
@@ -2957,16 +3008,20 @@ async function onSourceRecieved(details, frame, mode) {
   const detected = frame.tab.isOn && !isKnownPiece(frame, url) ? getSourceFromURL(frame, url) : null;
   if (detected) startMenuChoice(frame, detected, desiredHeight(Options.defaultQuality));
 
-  // Another piece of the same stream: the first piece's captions answer is reused, not asked again.
-  let scrape = frame.captionsScrape;
-  if (!scrape || scrape.document !== frame.documentKey || !isRepeatPiece(frame, url, mode)) {
-    scrape = {
-      document: frame.documentKey,
-      taken: scrapeCaptionsTags(frame).then((subs) => takeScrapedCaptions(frame, subs)),
-    };
-    frame.captionsScrape = scrape;
+  // Not for a page FastStream is off on (openPlayersWithSources asks once it is on), unless a player tab lists its streams.
+  if (frame.tab.isOn || hasPlayerTab()) {
+    // Another piece of the same stream: the first piece's captions answer is reused, not asked again.
+    let scrape = frame.captionsScrape;
+    if (!scrape || scrape.document !== frame.documentKey || !isRepeatPiece(frame, url, mode)) {
+      scrape = {
+        document: frame.documentKey,
+        // A player tab gets no late ones: with none of its own to open, the page's are waited for.
+        taken: scrapeCaptionsTags(frame, frame.tab.isOn ? {waitMs: OpeningCaptionsWaitMs} : {}).then((subs) => takeScrapedCaptions(frame, subs)),
+      };
+      frame.captionsScrape = scrape;
+    }
+    await scrape.taken;
   }
-  await scrape.taken;
 
   if (frame.tab.isOn) {
     clearTimeout(frame.openTimeout);
@@ -3004,7 +3059,10 @@ export async function openPlayersWithSources(tab, foundBefore = Infinity) {
     framesWithSources = (await Promise.all(framesWithSources.map(async (frame) => {
       // The page measured: a new one in the frame keeps the frame (reset in place).
       const documentKey = frame.documentKey;
-      return await hasVideoSource(frame) ? {frame, documentKey, videoSize: await getVideoSize(frame)} : null;
+      if (!await hasVideoSource(frame) || !tab.isOn) return null;
+      const [videoSize, subs] = await Promise.all([getVideoSize(frame), scrapeCaptionsTags(frame, {waitMs: OpeningCaptionsWaitMs})]);
+      if (frame.documentKey === documentKey) takeScrapedCaptions(frame, subs);
+      return {frame, documentKey, videoSize};
     }))).filter((entry) => entry !== null);
 
     // A click meanwhile that turned the tab off or to MPV decides.
