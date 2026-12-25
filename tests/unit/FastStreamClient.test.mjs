@@ -1913,7 +1913,7 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
     expect(client.scheduler.wantsNetwork()).toBe(false);
   });
 
-  /** Whether the RAM budget counts this player full, holding this many bytes in RAM. */
+  /** Whether the RAM budget counts this player full, holding this many bytes in RAM, some on their way to the disk. */
   function ramFull(ramBudget, held, toDisk = true) {
     const client = makeClient({ramBudget, bufferToDisk: toDisk});
     client.state.playing = true;
@@ -1921,7 +1921,7 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
     client.downloadManager = {
       blobStore: {},
       ramBytes: () => held,
-      spillingBytes: () => 0,
+      spillingBytes: () => toDisk ? 1 : 0,
       canSpill: () => toDisk,
       ramBytesOf: () => 0,
     };
@@ -2062,6 +2062,20 @@ describe('FastStreamClient, the RAM budget while writes to disk are slow', () =>
     expect(client.scheduler.memoryFull).toBe(true);
     finishWrites();
     await settle();
+    expect(client.scheduler.memoryFull).toBe(false);
+    expect(predownload).toHaveBeenCalled();
+  });
+
+  it('downloads ahead to the disk with a share smaller than the next seconds, which stay in RAM', async () => {
+    const {client, manager, finishWrites} = clientWithSlowDisk(5 * BYTES);
+    client.player = {};
+    const predownload = vi.spyOn(client.scheduler, 'predownloadFragments').mockReturnValue(false);
+    client.scheduler.keepWithinMemoryBudget();
+    expect(client.scheduler.memoryFull).toBe(true);
+    finishWrites();
+    await settle();
+    // Before: the first 10 s alone are over the share, so it was full for good.
+    expect(manager.ramBytes()).toBeGreaterThan(5 * BYTES);
     expect(client.scheduler.memoryFull).toBe(false);
     expect(predownload).toHaveBeenCalled();
   });

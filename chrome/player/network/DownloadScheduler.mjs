@@ -338,7 +338,11 @@ export class DownloadScheduler {
       }
     }
     const keep = toDisk ? KEEP_ON_DISK_WINDOW : KEEP_IN_RAM_ONLY_WINDOW;
-    for (const {fragment} of chooseToRelease(candidates, time, keep, held - leaving - share * LOW)) {
+    const chosen = chooseToRelease(candidates, time, keep, held - leaving - share * LOW);
+    // Only the next seconds are left, more than the share by themselves: nothing would end "full" any more, and what
+    // comes ahead goes to the disk.
+    if (holdDownloads && toDisk && !leaving && !chosen.length) this.memoryFull = false;
+    for (const {fragment} of chosen) {
       if (toDisk) {
         // One that cannot go to disk (the disk full) is let go of instead of staying in RAM; kept for good is kept on
         // disk, so with the disk full that goes too, or RAM stays full for the rest of the video.
