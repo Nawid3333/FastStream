@@ -593,6 +593,11 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   the playhead (reading less ahead when the SourceBuffer was full), and the third refusal in a row
   is its error. Refusals of segments appended before the last reload, or of SourceBuffers no
   longer in use, are that reload's business.
+- **Another sound track of an HLS stream (2026-12-25).** `hls.audioTrack` empties the audio buffer first: the picture stood
+  still without sound until the new track's segment was in. Once the video plays the player sets `hls.nextAudioTrack` (hls.js
+  1.7.0), which lets the last track sound until then. Measured, every answer 800 ms late: a pause of 0.7 s, none now; the new
+  track is heard after 2.8 s instead of 1.8. A seek right after the switch takes as long as before. Sound inside the video's
+  own segments switches as before.
 - **Box types mp4box calls invalid (2026-12-25).** Outside QuickTime files it takes a type with a byte that is not
   printable ASCII for damage and drops the whole `moov`: an MP4 from a phone, which names the place it was filmed in
   `udta/©xyz`, went to Firefox's own player (DirectVideoPlayer), without FastStream's downloads. `allowInvalidBoxTypes`
