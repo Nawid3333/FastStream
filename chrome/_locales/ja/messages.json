@@ -1196,48 +1196,6 @@
     "options_general_minisize": {
         "message": "ミニプレーヤーのサイズ"
     },
-    "options_general_color_theme": {
-        "message": "プレーヤーのカラーテーマ"
-    },
-    "options_general_color_theme_desc": {
-        "message": "プレーヤーの操作ボタンやメニューの色です。"
-    },
-    "options_general_color_theme_default": {
-        "message": "デフォルト ダーク"
-    },
-    "options_general_color_theme_arctic": {
-        "message": "北極ライト"
-    },
-    "options_general_color_theme_ocean": {
-        "message": "オーシャンブルー"
-    },
-    "options_general_color_theme_neon": {
-        "message": "ネオンナイト"
-    },
-    "options_general_color_theme_contrast": {
-        "message": "高コントラスト"
-    },
-    "options_general_color_theme_sunset": {
-        "message": "夕焼けの輝き"
-    },
-    "options_general_color_theme_forest": {
-        "message": "森の夜"
-    },
-    "options_general_color_theme_slate": {
-        "message": "スレート単色"
-    },
-    "options_general_color_theme_amethyst": {
-        "message": "アメジストの霞"
-    },
-    "options_general_color_theme_desert": {
-        "message": "砂漠の砂"
-    },
-    "options_general_color_theme_mint": {
-        "message": "フレッシュミント"
-    },
-    "options_general_color_theme_oled": {
-        "message": "OLEDブラック"
-    },
     "options_export_header": {
         "message": "設定のインポート/エクスポート"
     },

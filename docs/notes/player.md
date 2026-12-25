@@ -2798,9 +2798,12 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   nothing (subtitles are off until chosen, so theirs shows from 1). Quality counts the menu's groups, one for each resolution and page's
   name for it, not the versions in one;
   sound counts the tracks of the language that plays, with the added sounds Firefox can play; language counts languages.
-  The buttons are 28 px (21 up to 700 px wide; 24 and 18 before) and the numbers 12 px (10 up to 700), for reading them from a distance,
-  and the CC button is blue in the default, oled and contrast themes; the others keep the color of their palette.
+  The buttons are 28 px (21 up to 700 px wide; 24 and 18 before) and the numbers 12 px (10 up to 700), for reading them from a distance.
   `menuButtonCount.test.mjs`.
+- **One colour theme, black** (2026-12-25, the owner's choice; `colors.css`): the eleven others and the setting are gone, and
+  the settings page is black whatever the system prefers. A stored or imported `colorTheme` is dropped like any option the
+  defaults do not have. Its copy in localStorage goes on the update (`BackgroundUtils.forgetRemovedSettings`), and that of a
+  framed player, whose storage is the site's own, when it starts there.
 - **A narrow player gets smaller buttons** (`--bar-button` in `fluidplayer.css`): the bar's two groups do not shrink, and with
   every button there the full size pushed the time of a film of over an hour into the next button, up to 750 px and below 577.
   From 701 px on they grow from 24 to 28 px at 765, from 540 on from 18 to 21 at 588: 16 buttons, so a sixteenth of what the

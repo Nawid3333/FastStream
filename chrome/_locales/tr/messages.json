@@ -1196,48 +1196,6 @@
     "options_general_minisize": {
         "message": "Miniplayer boyutu"
     },
-    "options_general_color_theme": {
-        "message": "Oynatıcı renk teması"
-    },
-    "options_general_color_theme_desc": {
-        "message": "Oynatıcının kontrollerinin ve menülerinin renkleri."
-    },
-    "options_general_color_theme_default": {
-        "message": "Varsayılan Koyu"
-    },
-    "options_general_color_theme_arctic": {
-        "message": "Arktik Açık"
-    },
-    "options_general_color_theme_ocean": {
-        "message": "Okyanus Mavisi"
-    },
-    "options_general_color_theme_neon": {
-        "message": "Neon Gece"
-    },
-    "options_general_color_theme_contrast": {
-        "message": "Yüksek Kontrast"
-    },
-    "options_general_color_theme_sunset": {
-        "message": "Günbatımı Işıltısı"
-    },
-    "options_general_color_theme_forest": {
-        "message": "Orman Gecesi"
-    },
-    "options_general_color_theme_slate": {
-        "message": "Antrasit Mono"
-    },
-    "options_general_color_theme_amethyst": {
-        "message": "Ametist Sis"
-    },
-    "options_general_color_theme_desert": {
-        "message": "Çöl Kumu"
-    },
-    "options_general_color_theme_mint": {
-        "message": "Taze Nane"
-    },
-    "options_general_color_theme_oled": {
-        "message": "OLED Siyah"
-    },
     "options_export_header": {
         "message": "Ayarları İçe/Dışa Aktar"
     },

@@ -1,6 +1,7 @@
 // @ts-check
 import {EnvUtils} from '../player/utils/EnvUtils.mjs';
 import {URLUtils} from '../player/utils/URLUtils.mjs';
+import {WebStorage} from '../player/utils/WebStorage.mjs';
 import {MpvBackend} from './MpvBackend.mjs';
 import {isSubtitles} from './StreamDetection.mjs';
 
@@ -70,7 +71,7 @@ export class BackgroundUtils {
 
   /**
    * What removed features kept, forgotten once on an update: the audio settings window's storage and IndexedDB
-   * files, and the options page's list of sites where autoplay got stuck.
+   * files, the options page's list of sites where autoplay got stuck, and the colour theme's copy.
    */
   static forgetRemovedSettingsOnUpdate() {
     chrome.runtime.onInstalled.addListener((details) => {
@@ -81,6 +82,7 @@ export class BackgroundUtils {
 
   /** @return {Promise<void>} */
   static forgetRemovedSettings() {
+    WebStorage.remove('local', 'faststream-color-theme');
     const profiles = Promise.resolve().then(() => chrome.storage.local.remove(['audioProfiles', 'currentAudioProfile', 'siteProblems']))
         .catch((e) => console.warn('Could not forget the removed settings', e));
     // A tab of the old version holding the database open blocks the delete until it closes.

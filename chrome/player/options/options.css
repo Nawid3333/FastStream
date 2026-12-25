@@ -19,26 +19,8 @@ body {
   --font-size-1: 14px;
   --line-height: 1.5;
 
-  /* colors (light) */
-  --color-bg: #ffffff;
-  --color-bg-muted: #f6f8fa;
-  --color-text: #1f2328;
-  --color-muted: #57606a;
-  --color-border: #d0d7de;
-  --color-elev: #ffffff;
-  --color-primary: #0969da;
-  --color-primary-contrast: #ffffff;
-  --color-focus: #1f6feb;
-  --color-warning: #9a6700;
-
-  /* controls */
-  --control-height: 28px;
-  --control-pad-y: 4px;
-  --control-pad-x: 8px;
-}
-
-/* The OLED black theme chosen: the settings page is true black too. */
-body[data-theme="oled"]:not(.frame) {
+  /* colors: black, as the player (colors.css) */
+  color-scheme: dark;
   --color-bg: #000000;
   --color-bg-muted: #000000;
   --color-text: #e5e7eb;
@@ -49,21 +31,11 @@ body[data-theme="oled"]:not(.frame) {
   --color-primary-contrast: #000000;
   --color-focus: #7aa2ff;
   --color-warning: #e3b341;
-}
 
-@media (prefers-color-scheme: dark) {
-  body:not(.frame):not([data-theme="oled"]) {
-    --color-bg: #23212a;
-    --color-bg-muted: #0f1720;
-    --color-text: #e5e7eb;
-    --color-muted: #9ca3af;
-    --color-border: #273041;
-    --color-elev: #111826;
-    --color-primary: #60a5fa;
-    --color-primary-contrast: #0b0f14;
-    --color-focus: #7aa2ff;
-    --color-warning: #e3b341;
-  }
+  /* controls */
+  --control-height: 28px;
+  --control-pad-y: 4px;
+  --control-pad-x: 8px;
 }
 
 * {
@@ -104,15 +76,6 @@ body.frame textarea {
   border: var(--input-border);
   background-color: var(--input-background-color);
   color: var(--input-text-color);
-}
-
-/* Default Dark's inputs are 20% black. Firefox draws an open select's list on a light or
-   dark base, chosen from the select's colour over what is behind it in this page - nothing,
-   so white - and paints that colour on top: white options on light grey, 1.6:1 (#458).
-   An opaque grey, about what the 20% black shows over the settings window, gives the list a
-   dark base. Every other theme's list measured 14:1 or better. */
-body.frame:is(:not([data-theme]), [data-theme="default"]) select {
-  background-color: rgb(40, 40, 40);
 }
 
 body.frame input:focus-visible,

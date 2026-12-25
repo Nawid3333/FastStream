@@ -556,7 +556,7 @@ uBlock Origin): smart defaults; a dependent setting greyed with its reason, not 
 exclusive choices as radio buttons with a line each; plain units instead of raw numbers; an
 explicit "No limit" instead of 0 or an empty field; a marker on what differs from the default.
 
-- **Sections.** General became Video (with the colour theme), Playback, Download and storage,
+- **Sections.** General became Video, Playback, Download and storage,
   Subtitles, Mouse and window, and Opening videos; the seek step went to Keyboard, the takeover
   delay to Auto-enable URLs. Every row has a line saying what it does (`*_desc`). A row's
   `data-keys` names its options: a dot after the label marks one that differs from the default
