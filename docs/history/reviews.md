@@ -2271,3 +2271,24 @@ in about 10 pairs of switches before, none in 10 after).
 
 Found on the way: the red message stood in the control bar, which hides while a video plays, so nobody saw it
 (a screenshot; the test had only read its text); a click on the whole text above the bar paused the video under it.
+
+## CodeRabbit's and Codex's reviews of the December pull requests, 2026-12-25
+
+CodeRabbit on #1085 (MPV autoplay from mpv's episode), each with a test in `backgroundMpv.test.mjs`, `backgroundMpvThin.test.mjs`
+or `mpvThinHost.test.mjs` that fails without the fix:
+
+- **A `?t=` in the address dropped the episode's stream**, and the page was loaded again (`mpvPageAt`).
+- **Another stream of the same tab** could take the window while the continuation waited for Firefox: the old episode's next
+  still opened. Only the tab was compared (`MpvWatch.taken`).
+- **MPV switched off in the tab** during those waits was not honoured (`turnedOffHere`).
+- **The tab opened for the next episode counted as mpv's page at once**: with no stream there, the next key skipped an episode
+  (`MpvWatch.opened`). Codex on that fix: the key pressed again started the wait anew, and a short episode's stream that had
+  come before no longer counted.
+- **No answer about `window-minimized` was taken for "not minimized"** (the helper).
+
+Rejected: **the first page after a click on a next button without an address may be the user's own pick**. It takes a pick between
+the click and the page it brings, well under a second, and mpv then only stays behind the browser. Telling them apart needs a
+signal from the content script through the whole hand-off.
+
+Found through the CI of #1086: the failed parts' button stood beside the message that the page must be loaded again for up to a
+second (`LinkRecovery.tell`, `InterfaceController.hideFailedParts`).

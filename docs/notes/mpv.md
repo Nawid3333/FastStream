@@ -45,7 +45,8 @@ the next hand-off on the owner's PC shows the "!" until `update-local.cmd` (or
 **Host 35 (2026-12-24, #1076; RequiredHostVersion 35).** A `play` may carry `raise: false`, which MPV autoplay's next
 episode does: an open window takes the stream where it is, behind the browser, and the answer says `focus: 'kept'`. The
 helper leaves out `fullscreen` then too: the window has what the user gave it since. A new window (none was open on the
-helper's pipe) is raised and fullscreen as ever, and so is a minimized one (`window-minimized`, asked before the load):
+helper's pipe) is raised and fullscreen as ever, and so is a minimized one (`window-minimized`, asked before the load), or
+one that gave no answer to that (an error is an answer: mpv has no window then):
 gpu-next can fail to start a file's video while minimized ("Could not initialize video chain", see Host 30), and mpv ends.
 Whether Windows itself brings a window to the front on `loadfile` was not measured. The extension sends it only for the page autoplay
 itself asked for ("The page the stream came from" below); a click, mpv's own next and previous keys and the queue raise as
@@ -988,7 +989,12 @@ stream was sent from (`MpvWatch.page`, taken as the hand-off starts; a queued st
   tells nothing: the page is asked for its own next, as before.
 - Where it loads (the owner's choice): in the tab when that shows the episode needed already (`playEpisodeShown`: the stream
   its page brought, else the page loaded again; streams of the page before, which a site that changes pages by script leaves in
-  the tab, do not count: `mpvPageAt`), else in a tab not shown, as for a closed one. MPV switched off in the tab: nothing.
+  the tab, do not count: `mpvPageAt`, which a `?t=` put into the address does not move), else in a tab not shown, as for a
+  closed one. MPV switched off in the tab: nothing, also while the page or its window is looked up (`turnedOffHere`). Another
+  stream that takes the window meanwhile ends the continuation, one of the same tab too (`MpvWatch.taken`).
+- **A tab opened for the next episode is not mpv's yet** (2026-12-25): `page` and `links` stay those of the episode mpv plays
+  until the new one's stream went to mpv (`followPage`). `MpvWatch.opened` names the tab meanwhile: the same key again waits on,
+  and after the minute loads that tab again; the other key goes on from mpv's episode, and the tab it leaves is closed.
 - **Autoplay's own page** (`isAutoplaysPage`, for `raise: false`): `awaitEpisodeStream` notes the address autoplay asked for,
   followed through the site's redirects (`noteEpisodeRedirect`). A stream from any other page the tab shows while the episode
   is waited for is the user's pick, and raises mpv. The next page is not known where the page's own button was clicked: the

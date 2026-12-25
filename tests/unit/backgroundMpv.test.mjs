@@ -2667,6 +2667,21 @@ describe('MPV autoplay: an episode\'s end, or mpv\'s key, goes on to the next on
         expect(bg.removedTabs).toEqual([1000]);
       });
 
+      it('sends a short episode whose stream came before the key was pressed again, and raises mpv for the key', async () => {
+        const port = await movedTo(SERIES_B);
+        port.emit({type: 'ended', path: S1});
+        await bg.wait(100);
+        await newTabLoads(1000, EP2, SHORT);
+        // A stream this short waits for a longer one.
+        expect(bg.toMpv()).toEqual([S1]);
+        await bg.wait(10000);
+        port.emit({type: 'request', action: 'next'});
+        await bg.wait(50000);
+        expect(bg.toMpv()).toEqual([S1, SHORT]);
+        expect(playOf(SHORT)).not.toHaveProperty('raise');
+        expect(notices(port)).toEqual(['loading in mpv', 'loading in mpv']);
+      });
+
       it('opens the episode again when the tab opened for it was closed before its stream came', async () => {
         const port = await movedTo(SERIES_B);
         port.emit({type: 'ended', path: S1});

@@ -1052,7 +1052,12 @@ export async function goToEpisode(state, direction, autoplay = false) {
   }
   if (tab && isOpenedFor(state, tab, direction)) {
     if (!(tab.mpvNextEpisodeUntil > Date.now())) return playEpisodeShown(state, tab, title, autoplay);
-    awaitEpisodeStream(state, tab, title, autoplay ? {url: tab.url || state.opened?.url || null} : null);
+    // On its way: the wait goes on, not anew, or a stream that came already would no longer count.
+    if (!autoplay) {
+      tab.mpvEpisodeAsked = null;
+      if (isTabOpen(tab)) Tabs.saveTabState(tab);
+    }
+    notifyEpisodeLoading(state, title);
     return;
   }
   if (tab && !onWatchedPage(state, tab)) {
@@ -1126,6 +1131,14 @@ export async function goToEpisode(state, direction, autoplay = false) {
 export function notifyEpisodeUnavailable(state, title) {
   state.watcher?.notify(title, chrome.i18n.getMessage('mpv_episode_unavailable') ||
     'its tab is closed, or not in MPV mode', MpvNoticeSeconds);
+}
+
+/**
+ * @param {MpvWatch} state
+ * @param {string} title
+ */
+function notifyEpisodeLoading(state, title) {
+  state.watcher?.notify(title, chrome.i18n.getMessage('mpv_episode_loading') || 'loading in mpv', MpvNoticeSeconds);
 }
 
 /**
@@ -1394,8 +1407,7 @@ export function awaitEpisodeStream(state, tab, title, asked) {
   tab.mpvEpisodeAsked = asked ? {url: asked.url, page: tab.mpvPage} : null;
   // Not for a tab closed meanwhile: its state would go back into storage.
   if (isTabOpen(tab)) Tabs.saveTabState(tab);
-  state.watcher?.notify(title, chrome.i18n.getMessage('mpv_episode_loading') || 'loading in mpv',
-      MpvNoticeSeconds);
+  notifyEpisodeLoading(state, title);
   // The page had its minute and brought no stream: mpv says so.
   if (state.stalled) clearTimeout(state.stalled);
   state.stalled = setTimeout(() => {

@@ -5,6 +5,11 @@ reviewer can read (`pnpm-workspace.yaml`, `patchedDependencies`; why:
 `docs/vendored-libraries.md`). A patch is keyed to one exact version, so Dependabot leaves
 these alone and the **Patched libraries** workflow watches them instead, once a day.
 
+`cheerio-select` and `css-select` have a patch too, but nothing of them ships: they belong to the linter's cheerio, and
+`package.json` does not name them, so the workflow leaves them out (`watchedLibraries`). Why: the `domutils@3` override in
+`pnpm-workspace.yaml`. When an update of addons-linter brings another cheerio, `pnpm install` stops at the unused patch: take
+out both patches and that override.
+
 ## When a new version comes out
 
 The workflow tries the update itself, with `tools/recut-patch.mjs`, and tells you,
