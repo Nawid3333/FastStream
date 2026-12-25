@@ -244,7 +244,9 @@ export class StatusManager {
       if (!level?.fresh) return;
       level.fresh = false;
       level.readFrom = now;
-      level.readUntil = isCutShort(elements[index]) ? now + readingMs(level.message) : 0;
+      // A failed video's reason stays: there is nothing else to look at.
+      const reading = level.key === StatusTypes.ERROR ? Infinity : now + readingMs(level.message);
+      level.readUntil = isCutShort(elements[index]) ? reading : 0;
       news.push(level.message);
     });
     if (news.length && DOMElements.statusAnnounce) DOMElements.statusAnnounce.textContent = news.join(' ');
@@ -260,8 +262,14 @@ export class StatusManager {
     if (this.pointedAt && toDisplayList[this.pointedAt.index]) {
       candidates.unshift({level: toDisplayList[this.pointedAt.index], index: this.pointedAt.index});
     }
-    const level = candidates.find(({index}) => isCutShort(elements[index]))?.level ?? null;
+    const shown = candidates.find(({index}) => isCutShort(elements[index]));
+    const level = shown?.level ?? null;
     if (!bubble) return;
+    // Once is enough: its start in the bar goes while the whole of it stands above, not under the pointer. Unseen only: it
+    // keeps its place and its click.
+    elements.forEach((element, index) => {
+      element.style.opacity = index === shown?.index && index !== this.pointedAt?.index ? '0' : '';
+    });
     if (!level) {
       bubble.style.display = 'none';
       return;

@@ -1699,7 +1699,7 @@ itself, the user decides each time, and it stays light.
   every text (`clean`), up to the next space: brackets and quotes can be part of an address.
 - **7,500 characters at most**, as GitHub refuses an address past about 8,000: the oldest lines go first.
 - Not beside the notices of a save, a screenshot or mpv: they are gone after 2 to 6 s.
-- **Up to 960 px it stands above the bar, at the right edge**: with every button a page can bring, the bar has no room left for
+- **Up to 1100 px it stands above the bar, at the right edge**: with every button a page can bring, the bar has no room left for
   it and it lay on the link button (seen at 760 px). `failed-load.e2e.mjs` measures seven widths, 520 to 1920 px, with every
   button shown.
 - The list of sites where autoplay got stuck (in the options, removed 2026-11-27) was another thing: it kept a list
@@ -2798,7 +2798,6 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   nothing (subtitles are off until chosen, so theirs shows from 1). Quality counts the menu's groups, one for each resolution and page's
   name for it, not the versions in one;
   sound counts the tracks of the language that plays, with the added sounds Firefox can play; language counts languages.
-  The buttons are 28 px (21 up to 700 px wide; 24 and 18 before) and the numbers 12 px (10 up to 700), for reading them from a distance.
   `menuButtonCount.test.mjs`.
 - **One colour theme, black** (2026-12-25, the owner's choice; `colors.css`): the eleven others and the setting are gone, and
   the settings page is black whatever the system prefers. A stored or imported `colorTheme` is dropped like any option the
@@ -2810,15 +2809,34 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   button turns red with a "!" after a failed save, until it is clicked or the next video comes (`SaveManager.showSaveFailed`); the sign
   is for those who see red and green alike. The bar is darker behind the icons (85% from 20 px on), so that each has 3:1
   over a white picture too (`themeColors.test.mjs`).
-- **A narrow player gets smaller buttons** (`--bar-button` in `fluidplayer.css`): the bar's two groups do not shrink, and with
-  every button there the full size pushed the time of a film of over an hour into the next button, up to 750 px and below 577.
-  From 701 px on they grow from 24 to 28 px at 765, from 540 on from 18 to 21 at 588: 16 buttons, so a sixteenth of what the
-  width gains, and the time keeps its room. The open volume control is shorter there too. `control-bar-width.e2e.mjs`.
-- **The control bar grows with the player** (2026-12-25, the owner's wish; `--bar-growth` in `fluidplayer.css`): nothing up to
-  1280 px wide, then steadily to 12 px more at 1920 and no further, so a button goes from 28 to 40 px. The numbers, the time, the
-  status line, the autoplay switch and the progress bar take a share of it. Whatever stands on the bar (menus, tools, pop-ups,
-  subtitles at their default place, the fine timeline) adds it to its distance: a new one has to as well. The width alone counts,
-  as in the steps for a small player. The menus' own text keeps its size.
+- **The controls follow the player's size** (2026-12-25, the owner's choice from pictures; `--player-size`, `--bar-growth` and
+  `--ui-scale` in `fluidplayer.css`): one line from small to 4K. The width counts, or what the height is the 9 of 16:9 to when
+  that is less: a flat or very wide player gets no huge bar. Full screen adds 4 px to an icon: the size alone hardly tells it
+  from a window as wide as the screen. CSS px hold Windows' scaling already. What a click on a button hits, in px
+  (`controlSize.test.mjs`, `control-bar-width.e2e.mjs`):
+
+  | Player's width | 480 | 640 | 960 | 1280 | 1920 | 2560 | 3840 | 1280 full (Full HD at 150%) | 1920 full | 2560 full |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | up to 1.3.82.289 | 22 | 25 | 32 | 32 | 44 | 44 | 44 | 32 | 44 | 44 |
+  | now | 32.6 | 34.4 | 38 | 41.6 | 48.8 | 56 | 70.4 | 46.4 | 53.6 | 60.8 |
+
+  - Others, for comparison: WCAG 2.2 asks for 24 px (2.5.8), 44 at its highest level (2.5.5). YouTube's style sheet of
+    November 2024: 36 in a small player, 48, 54 in a big one. Vidstack: 38, 42 in full screen. media-chrome: 44 at any size.
+    Plyr: 32. mpv's uosc: 32, times 1.3 in full screen. mpv's own controls grow with the window.
+  - `--bar-growth` is what an icon gains over 28 px. Whatever stands on the bar (menus, tools, pop-ups, subtitles at their
+    default place, the fine timeline) adds it to its distance: a new one has to as well.
+  - `--ui-scale` is the `zoom` of the menus, the windows (the settings with them), the messages and Report, and the dialogs'
+    font size: 1.13 at 1280 px, 1.4 in full screen at 2560. A zoomed element's own px and vh are multiplied too, so its
+    distance from the bar and its largest height are divided by it.
+  - The menus' text grows less than the buttons, for a menu has to fit: 13 px at 640, 18 at 1280, 20 at 1920, 22 in full screen
+    at 2560. One longer than the player is high scrolls.
+  - A message cut short in the bar stands whole above it for its reading time, a failed video's reason as long as it stands,
+    and its start in the bar goes meanwhile. The time is never cut by a message.
+- **What has no room in the bar goes to the "more" menu** (`ToolManager.fitBar`, `GIVES_WAY`): the buttons keep their size, and
+  those needed least leave first, the autoplay switch, the speed, the settings and so on, down to play, volume, time,
+  subtitles, "more" and fullscreen, which always stay. The saved order keeps their places. Up to 500 px three buttons were
+  just hidden before. The open volume control cuts the time in a full bar rather than pushing it over the next button.
+  `control-bar-width.e2e.mjs`, `toolsGivingWay.test.mjs`.
 - **TTML and DFXP subtitles** (`utils/TtmlSubtitles.mjs`, called by `SubtitleTrack.loadText`):
   one reader for both. A document whose root is `tt` (found by content, whatever the file is
   called: any namespace or prefix, so TTML1/2, IMSC text, EBU-TT, the 2006 DFXP namespaces and

@@ -60,6 +60,8 @@ describe('a status message the bar cuts short', () => {
     expect(shown()).toBe(true);
     expect(bubble.textContent).toBe(LONG);
     expect(bubble.className).toBe('status_full_text warning');
+    // Not twice: its start in the bar comes back when the whole text goes.
+    expect(elements[0].style.opacity).toBe('0');
 
     // 101 characters, 60 ms each.
     vi.setSystemTime(1_000_000 + 5_900);
@@ -67,6 +69,18 @@ describe('a status message the bar cuts short', () => {
     expect(shown()).toBe(true);
     vi.setSystemTime(1_000_000 + 6_200);
     manager.updateStatusMessage();
+    expect(shown()).toBe(false);
+    expect(elements[0].style.opacity).toBe('');
+  });
+
+  it('stays above the bar as long as it stands, when the video failed', () => {
+    widths(0, 600);
+    manager.setStatusMessage(StatusTypes.ERROR, LONG, 'error');
+    vi.setSystemTime(1_000_000 + 600_000);
+    manager.updateStatusMessage();
+    expect(shown()).toBe(true);
+    expect(elements[0].style.opacity).toBe('0');
+    manager.setStatusMessage(StatusTypes.ERROR, null, 'error');
     expect(shown()).toBe(false);
   });
 
