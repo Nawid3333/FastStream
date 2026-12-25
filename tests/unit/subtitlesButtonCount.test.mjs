@@ -92,9 +92,12 @@ describe('the number on the subtitles button', () => {
     it('takes the text that comes with a later look at the page', () => {
       const one = unread(async () => '');
       manager.addTrack(one);
+      // Moved by the user meanwhile.
+      one.shift(0.4);
       const read = Object.assign(track('Suomi', 'Hei'), {source: one.source});
       expect(manager.addTrack(read)).toBe(one);
-      expect(one.cues).toBe(read.cues);
+      expect(one.cues).toMatchObject([{startTime: 0.4, endTime: 1.4, text: 'Hei'}]);
+      expect(one.shiftTotal).toBe(0.4);
       expect(one.readText).toBe(null);
       expect(shown()).toBe('1');
     });

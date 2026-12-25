@@ -20,6 +20,14 @@ export function isSubtitles(ext) {
   return SUBTITLE_EXTENSIONS.includes(ext);
 }
 
+/**
+ * @param {string} name - A server's.
+ * @return {string} As a menu can show it: no control or direction characters, no markup, no end of its own.
+ */
+function plainName(name) {
+  return name.replace(/[\p{Cc}\p{Cf}<>/\\]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+
 /** @type {ResponseKind} */
 const IGNORE = Object.freeze({kind: 'ignore'});
 
@@ -62,9 +70,11 @@ export function classifyResponse(details, first, matcher) {
   }
   if (!mode) {
     // A download address (/file/1957543328, sent as application/force-download): only the server's name for it tells.
-    const [, name, nameType] = /^(.*)\.(\w+)$/.exec(fileNameOf(details.responseHeaders)) || [];
+    // For a player's fetch or a <track> only: any other is the user's own download, or no text.
+    const [, name, nameType] = (details.type === 'xmlhttprequest' || details.type === 'media') &&
+      /^(.*)\.(\w+)$/s.exec(fileNameOf(details.responseHeaders)) || [];
     if (nameType && isSubtitles(nameType.toLowerCase())) {
-      return {kind: 'subtitles', name};
+      return {kind: 'subtitles', name: plainName(name)};
     }
     if (details.type === 'media') {
       mode = modeFromMediaType(details.responseHeaders);

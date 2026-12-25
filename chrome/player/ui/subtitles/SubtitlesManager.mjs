@@ -95,7 +95,7 @@ export class SubtitlesManager extends EventEmitter {
     if (existing) {
       // Listed by its name before, and read since.
       if (existing.readText && !track.readText) {
-        Object.assign(existing, {cues: track.cues, regions: track.regions, readText: null});
+        existing.fill(track);
         this.updateTrackList();
       }
       return existing;

@@ -222,7 +222,9 @@ now carries what the player knows (`MpvHlsPackage.mjs`, started by `openInMpv` b
   stops the reading. Past either, the address goes as before. The page's subtitles are read from the
   start of `openInMpv`, beside these waits, not after them; when they are done, a subtitle file the page
   asked for meanwhile is read too, and the frames that answered are asked again for what they list
-  (at most 250 ms; a frame silent the first time is not asked again).
+  (at most 250 ms; a frame silent the first time is not asked again). A file slower than the first look is read on by
+  the page and is in the second; one the background could not fetch itself (it has no cookies of the page's) goes with
+  the page's text. What the page no longer lists at the end, the video before's, does not go.
 - *What:* the playlist mpv would get (the variant the quality setting picked, or the master with its
   variants and renditions; every other tag with an address left out: I-frame playlists, session keys
   and data, which the helper would refuse), every address absolute and, on the key's server only, keyed. Fetched with the page's Origin/Referer, never truncated (12 MB).

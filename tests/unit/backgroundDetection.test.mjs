@@ -352,15 +352,17 @@ describe('a page whose own player fetches a stream\'s pieces', () => {
     expect(sources.map((s) => s.duration)).toEqual([600, 600]);
   });
 
-  it('still opens the player after the page\'s captions came', async () => {
+  it('opens the player once for them, not held back by the page\'s captions', async () => {
     const track = {data: 'WEBVTT\n', source: 'https://site.test/en.vtt', label: 'English', language: 'en'};
     await onPage({onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ?
       new Promise((resolve) => setTimeout(() => resolve([track]), 2000)) : undefined});
     await bg.request({tabId: 1, url: piece(1)}, MP4);
     await bg.request({tabId: 1, url: piece(2)}, MP4);
-    // Past the opening delay (replaceDelay, 500 ms), before the captions' answer.
-    await bg.wait(1000);
+    await bg.wait(400);
     expect(bg.sent('OPEN_PLAYER')).toEqual([]);
+    // Past the opening delay (replaceDelay, 500 ms), before the captions' answer.
+    await bg.wait(200);
+    expect(bg.sent('OPEN_PLAYER')).toHaveLength(1);
     await bg.wait(2000);
     expect(bg.sent('OPEN_PLAYER')).toHaveLength(1);
     expect(bg.sent('SCRAPE_CAPTIONS')).toHaveLength(1);
@@ -379,22 +381,21 @@ describe('the captions of a page', () => {
     listed = [EN];
     bg = await loadBackground({
       tabs: [{id: 1, url: PAGE}],
-      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ? listed.filter((sub) => !message.known.includes(sub.source)) : undefined,
+      // As content.js: the page's whole list, without the text the background has.
+      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ? listed.map(({data, ...sub}) => ({...sub, ...(data && !message.known.includes(sub.source) ? {data} : {})})) : undefined,
     });
     await bg.frameAdded(1, 0, PAGE, 'page-1');
     await bg.request({tabId: 1, url: STREAM}, MP4);
     await bg.wait(2000);
   }
 
-  it('are not asked for while FastStream is off, and are at the moment it is switched on, before its player opens', async () => {
+  it('are not asked for while FastStream is off, and are at the moment it is switched on, beside the opening', async () => {
     await offPage();
     expect(bg.sent('SCRAPE_CAPTIONS')).toEqual([]);
     await bg.click(1);
     await bg.wait(200);
-    // An answer within a second: the player waits for it.
     expect(bg.sent('SCRAPE_CAPTIONS').map(({message}) => message)).toEqual([{type: 'SCRAPE_CAPTIONS', known: [], playing: [STREAM], language: 'en', names: ['english'], withinMs: 900}]);
-    const types = bg.sentToTabs.map(({message}) => message.type);
-    expect(types.indexOf('OPEN_PLAYER')).toBeGreaterThan(types.indexOf('SCRAPE_CAPTIONS'));
+    expect(bg.sent('OPEN_PLAYER')).toHaveLength(1);
     await sourcesForPlayer();
     expect(bg.sent('SOURCES')[0].message.subtitles).toMatchObject([EN]);
   });
@@ -408,7 +409,8 @@ describe('the captions of a page', () => {
     expect(bg.sent('LATE_SUBTITLES')).toEqual([]);
     listed = [EN, DE];
     await bg.wait(12000);
-    expect(bg.sent('SCRAPE_CAPTIONS').at(-1).message).toMatchObject({known: [EN.source], playing: [STREAM]});
+    // The page tells by late that it must still have the video of the opening.
+    expect(bg.sent('SCRAPE_CAPTIONS').at(-1).message).toMatchObject({late: true, known: [EN.source], playing: [STREAM]});
     expect(bg.sent('LATE_SUBTITLES').map(({message, frameId}) => ({frameId, subtitles: message.subtitles}))).toEqual([{frameId: 5, subtitles: [{...DE, frameId: 0}]}]);
     bg.sentToTabs.length = 0;
     await bg.message({type: 'REQUEST_SOURCES'}, {tabId: 1, frameId: 5});
@@ -416,20 +418,108 @@ describe('the captions of a page', () => {
     expect(bg.sent('SOURCES')[0].message.subtitles.map((sub) => sub.label)).toEqual(['English', 'Deutsch']);
   });
 
-  it('hold the player back a second at most, however slow their files', async () => {
-    bg = await loadBackground({
-      options: {autoEnableURLs: ['https://site.test/']},
-      tabs: [{id: 1, url: PAGE}],
-      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ? new Promise(() => {}) : undefined,
-    });
+  it('never hold the player back: it opens at once, and they follow when the page has answered', async () => {
+    const slow = {onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ? new Promise((resolve) => setTimeout(() => resolve([EN]), 900)) : undefined};
+    // Opened by the stream.
+    bg = await loadBackground({options: {autoEnableURLs: ['https://site.test/'], replaceDelay: 0}, tabs: [{id: 1, url: PAGE}], ...slow});
     await bg.navigated(1, PAGE);
     await bg.frameAdded(1, 0, PAGE, 'page-1');
     await bg.request({tabId: 1, url: STREAM}, MP4);
-    await bg.wait(900);
-    expect(bg.sent('OPEN_PLAYER')).toEqual([]);
-    expect(bg.sent('SCRAPE_CAPTIONS')[0].message.withinMs).toBe(900);
-    await bg.wait(800);
+    await bg.wait(50);
+    expect(bg.sent('SCRAPE_CAPTIONS')).toHaveLength(1);
     expect(bg.sent('OPEN_PLAYER')).toHaveLength(1);
+
+    // Switched on by the user.
+    bg = await loadBackground({tabs: [{id: 1, url: PAGE}], ...slow});
+    await bg.frameAdded(1, 0, PAGE, 'page-1');
+    await bg.request({tabId: 1, url: STREAM}, MP4);
+    await bg.wait(2000);
+    await bg.click(1);
+    await bg.wait(50);
+    expect(bg.sent('OPEN_PLAYER')).toHaveLength(1);
+    await bg.message({type: 'PLAYER_LOADED', url: PLAYER_IN_PAGE, parentFrameId: 0}, {tabId: 1, frameId: 5});
+    await bg.message({type: 'REQUEST_SOURCES'}, {tabId: 1, frameId: 5});
+    await bg.wait(100);
+    expect(bg.sent('SOURCES')[0].message.subtitles).toEqual([]);
+    await bg.wait(1000);
+    expect(bg.sent('LATE_SUBTITLES').map(({message}) => message.subtitles)).toEqual([[{...EN, frameId: 0}]]);
+    bg.sentToTabs.length = 0;
+    await bg.message({type: 'REQUEST_SOURCES'}, {tabId: 1, frameId: 5});
+    await bg.wait(100);
+    expect(bg.sent('SOURCES')[0].message.subtitles.map((sub) => sub.label)).toEqual(['English']);
+  });
+
+  it('go by the page\'s names, also a file the network saw that the page is still reading as the player opens', async () => {
+    const sent = [];
+    bg = await loadBackground({
+      options: {autoEnableURLs: ['https://site.test/'], replaceDelay: 0},
+      tabs: [{id: 1, url: PAGE}],
+      onTabMessage: ({message}) => {
+        if (message.type === 'SOURCES') sent.push(message.subtitles.length);
+        return message.type === 'SCRAPE_CAPTIONS' ? new Promise((resolve) => setTimeout(() => resolve([{...EN, data: undefined}]), 900)) : undefined;
+      },
+    });
+    await bg.navigated(1, PAGE);
+    await bg.frameAdded(1, 0, PAGE, 'page-1');
+    await bg.request({tabId: 1, url: EN.source}, {responseHeaders: [{name: 'Content-Type', value: 'text/vtt'}]});
+    await bg.request({tabId: 1, url: STREAM}, MP4);
+    await sourcesForPlayer();
+    expect(sent).toEqual([0]);
+    // Named, for the player to read.
+    expect(bg.sent('LATE_SUBTITLES').map(({message}) => message.subtitles)).toMatchObject([[{source: EN.source, label: 'English', language: 'en'}]]);
+  });
+
+  it('are those of the video the page has now, not of the one before in the same page', async () => {
+    bg = await loadBackground({
+      tabs: [{id: 1, url: PAGE}],
+      options: {autoEnableURLs: ['https://site.test/'], replaceDelay: 60000},
+      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ? listed : undefined,
+    });
+    await bg.navigated(1, PAGE);
+    await bg.frameAdded(1, 0, PAGE, 'page-1');
+    const {Tabs} = await import('../../chrome/background/background.mjs');
+    const kept = () => Tabs.getTab(1).getFrame(0).getSubtitles().map((sub) => sub.label);
+    const vtt = {responseHeaders: [{name: 'Content-Type', value: 'text/vtt'}]};
+    // Asked for by the page's own player too, and one its player lists nowhere.
+    await bg.request({tabId: 1, url: EN.source}, vtt);
+    await bg.request({tabId: 1, url: 'https://site.test/seen.vtt'}, vtt);
+    listed = [EN, DE];
+    await bg.request({tabId: 1, url: STREAM}, MP4);
+    await bg.wait(200);
+    expect(kept()).toEqual(['English', 'seen', 'Deutsch']);
+    listed = [{...EN, source: 'https://site.test/2/en.vtt', label: 'English 2'}];
+    await bg.request({tabId: 1, url: 'https://cdn.test/v/another.m3u8'}, {responseHeaders: [{name: 'Content-Type', value: 'application/vnd.apple.mpegurl'}]});
+    await bg.wait(200);
+    expect(kept()).toEqual(['seen', 'English 2']);
+  });
+
+  it('of the video before go to no player of the next: they wait for the page\'s answer, and what only the network saw is out', async () => {
+    const labels = (message) => message.subtitles.map((sub) => sub.label);
+    const sent = [];
+    let answer = (resolve) => resolve([EN]);
+    bg = await loadBackground({
+      tabs: [{id: 1, url: PAGE}],
+      options: {autoEnableURLs: ['https://site.test/'], replaceDelay: 3000},
+      onTabMessage: ({message}) => {
+        // As sent: the background adds the late ones to its list.
+        if (message.type === 'SOURCES') sent.push(labels(message));
+        return message.type === 'SCRAPE_CAPTIONS' ? new Promise((resolve) => answer(resolve)) : undefined;
+      },
+    });
+    await bg.navigated(1, PAGE);
+    await bg.frameAdded(1, 0, PAGE, 'page-1');
+    const vtt = (time) => ({timeStamp: time, responseHeaders: [{name: 'Content-Type', value: 'text/vtt'}]});
+    await bg.request({tabId: 1, url: 'https://site.test/seen.vtt'}, vtt(Date.now()));
+    await bg.request({tabId: 1, url: STREAM}, MP4);
+    await bg.wait(2000);
+    // The next video in place, its list slow to come.
+    await bg.navigated(1, 'https://site.test/watch/another');
+    answer = (resolve) => setTimeout(() => resolve([DE]), 800);
+    await bg.request({tabId: 1, url: 'https://site.test/seen-2.vtt'}, vtt(Date.now()));
+    await bg.request({tabId: 1, url: 'https://cdn.test/v/another.m3u8'}, {responseHeaders: [{name: 'Content-Type', value: 'application/vnd.apple.mpegurl'}]});
+    await sourcesForPlayer();
+    expect(sent).toEqual([[]]);
+    expect(bg.sent('LATE_SUBTITLES').map(({message}) => labels(message))).toEqual([['seen-2', 'Deutsch']]);
   });
 
   it('name a file the network saw, while the page is still reading it, and no address only the page names', async () => {
@@ -852,7 +942,9 @@ describe('a frame\'s read <track> files', () => {
     const subtitles = [{source: 'https://site.test/seen.vtt'}];
     const frame = /** @type {*} */ ({getSubtitles: () => subtitles});
     const size = 20 * 1024 * 1024;
-    for (let n = 1; n <= 6; n++) takeScrapedCaptions(frame, [track(n, size)]);
+    // The page's list grows: those read before are named only.
+    const named = (n) => ({...track(n, 0), data: undefined});
+    for (let n = 1; n <= 6; n++) takeScrapedCaptions(frame, [...Array.from({length: n - 1}, (_, i) => named(i + 1)), track(n, size)]);
     // The address the frame was seen to load has no text, and stays.
     expect(subtitles.map((s) => s.source)).toEqual(['https://site.test/seen.vtt', ...[4, 5, 6].map((n) => `https://site.test/${n}.vtt`)]);
     // 3 x 20M characters: under the bound, a fourth would be over it.
@@ -877,7 +969,7 @@ describe('a frame\'s read <track> files', () => {
     const subtitles = [];
     const frame = /** @type {*} */ ({getSubtitles: () => subtitles});
     takeScrapedCaptions(frame, [track(1, 3), track(2, 3)]);
-    takeScrapedCaptions(frame, [track(1, 5)]);
+    takeScrapedCaptions(frame, [track(1, 5), {...track(2, 0), data: undefined}]);
     expect(subtitles.map((s) => [s.label, s.data.length])).toEqual([['1', 5], ['2', 3]]);
   });
 });

@@ -79,6 +79,8 @@ describe('the player page and the background', () => {
   describe('takes the subtitles the page listed late', () => {
     const late = {source: 'https://site.test/en.vtt', label: 'English', language: 'en', data: 'WEBVTT'};
 
+    let sendSources;
+
     afterEach(() => vi.doUnmock('../../chrome/player/SubtitleTrack.mjs'));
 
     /** @return {Promise<{client: Object, subtitlesManager: Object, send: Function}>} A player that has its stream and no subtitles yet. */
@@ -103,7 +105,8 @@ describe('the player page and the background', () => {
       });
       const listener = chrome.runtime.onMessage.addListener.mock.calls[0][0];
       const send = (message) => listener(message, {}, vi.fn());
-      send({type: 'SOURCES', subtitles: [], sources: [{url: 'https://a.test/film.m3u8', mode: 'accelerated_hls', frameId: 0}], autoSetSource: true});
+      sendSources = (subtitles = []) => send({type: 'SOURCES', subtitles, sources: [{url: 'https://a.test/film.m3u8', mode: 'accelerated_hls', frameId: 0}], autoSetSource: true});
+      sendSources();
       await vi.waitFor(() => expect(client.addSource).toHaveBeenCalled());
       await vi.advanceTimersByTimeAsync(100);
       return {client, subtitlesManager, send: async () => {
@@ -116,6 +119,14 @@ describe('the player page and the background', () => {
     it('to turn one on when there was none before', async () => {
       const {send} = await openPlayer();
       expect(await send()).toEqual([['English', true]]);
+    });
+
+    it('after those that came with the stream, still being read', async () => {
+      const {send, client, subtitlesManager} = await openPlayer();
+      client.loadSubtitleTrack.mockImplementation(() => subtitlesManager.tracks.push({readText: null}));
+      sendSources([{...late, source: 'https://site.test/de.vtt', label: 'Deutsch'}]);
+      // After those, and none turned on beside one of them.
+      expect(await send()).toEqual([['Deutsch', true], ['English', false]]);
     });
 
     it('but turns none on beside those it had, which the user may have turned off', async () => {

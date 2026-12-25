@@ -49,6 +49,18 @@ describe('classifyResponse', () => {
     ['a stream whose download name is a subtitle file\'s', response('https://cdn.test/v/master.m3u8', {headers: {'Content-Disposition': 'attachment; filename="en.srt"'}}), null, HLS],
     ['another file by its download name', response('https://dl.test/file/10', {headers: {'Content-Type': 'application/force-download', 'Content-Disposition': 'attachment; filename="Some.Film.srt.zip"'}}), null, IGNORE],
     ['a download name with no type', response('https://dl.test/file/11', {headers: {'Content-Disposition': 'attachment; filename="srt"'}}), null, IGNORE],
+    ...['main_frame', 'sub_frame', 'image', 'script', 'font', 'stylesheet', 'object', 'ping', 'other'].map((type) => [
+      `a download that is no player's fetch: ${type}`,
+      response('https://dl.test/file/13', {type, headers: {'Content-Disposition': 'attachment; filename="a.srt"'}}),
+      null,
+      IGNORE,
+    ]),
+    [
+      'a download name with control characters, markup and no end',
+      response('https://dl.test/file/14', {headers: {'Content-Disposition': `attachment; filename*=UTF-8''%1B%E2%80%AE%3Cb%3EFilm%0A%00%20%202${'x'.repeat(500)}.srt`}}),
+      null,
+      {kind: 'subtitles', name: `bFilm 2${'x'.repeat(73)}`},
+    ],
     ['a refused subtitle download', response('https://dl.test/file/12', {statusCode: 410, headers: {'Content-Disposition': 'attachment; filename="a.srt"'}}), null, IGNORE],
     ['other XML at an address that names no type', response('https://cdn.test/api/7', {headers: {'Content-Type': 'application/xml'}}), null, IGNORE],
     ['a client or server error', response('https://cdn.test/v/master.m3u8', {statusCode: 404}), null, IGNORE],

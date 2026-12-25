@@ -578,7 +578,8 @@ wish: know where the players keep them, for FastStream's menu and for mpv.
   `<video>` often has only a `blob:`. Unclear means none.
 - **What the shape cannot reach:** JW Player, Artplayer and OvenPlayer keep their players in a closure: their own call
   opens it (`opened`), the shape does the rest. DPlayer is on no element: its menu's `data-subtitle`. Playerjs has one
-  string, `subtitle:"[English]url,..."`, read from the page's scripts. Not read: Vue's components (only React's
+  string, `subtitle:"[English]url,..."`, read from the page's scripts (those up to 512 KB, 64 KB of a string, within the
+  look's 30 ms: "[x]" repeated without an address took 0.5 s). Not read: Vue's components (only React's
   were seen on a real page), subtitles inside a stream (Shaka, hls.js, dash.js: "TTML and DFXP subtitles" below),
   `.ass` files. Plyr, MediaElement, OpenPlayerJS and Clappr keep `<track>` elements.
 - **Long lists:** up to 8 files are read whole, as `<track>` elements always were. Of a longer list (an API's, which may
@@ -591,11 +592,18 @@ wish: know where the players keep them, for FastStream's menu and for mpv.
 - **Bounds:** 64 files and 64 MB as for `<track>` elements, http(s) only, asked with the page's own rights (the content
   script's fetch), 16 tracks of cues of 2 MB. Labels are text.
 - **When:** as the page's stream is found, and only while FastStream is on (a page it was off on had
-  every `<track>` file fetched for each new stream), else at the moment it is switched on. The player waits 1 s at
-  most for them (before, for every track, up to 12 s). It is asked again 3 s and 10 s after the player opened, for the
-  slower files and for a page that lists its subtitles late (`LATE_SUBTITLES`). A file the background has is not
-  asked for again (`known`). A frame with an answer due (`withinMs`) gives what it has read by then: before, one slow
-  file lost mpv all of them.
+  every `<track>` file fetched for each new stream), else at the moment it is switched on. **No opening waits for
+  them** (before, a detected stream's did, for every track, up to 12 s): a player that asks while the page's answer
+  is due gets none, then all at once and by the page's names (`LATE_SUBTITLES`). The page is asked again 3 s and 10 s
+  after the player opened, for slower files and for a page that lists its subtitles late. An answer comes after 0.9 s
+  at most (`withinMs`) with what is read by then; a slower file is read on and is in the next. mpv's hand-off waits as
+  long as it did (1 s, and 250 ms at its end).
+- **Whose they are, in a page that goes on to its next video without loading anew:** each answer is the page's whole
+  list (named only: a file the background has, `known`), and what an earlier answer had besides goes (`listedCaptions`).
+  A late look counts only while the page has the address and the video it had at the opening (`subtitlesOf`), so the
+  next video's never come into a player that still shows this one; that video is the one the player took, which may be
+  out of the page by then. A file only the network saw goes by the time of the tab's last address change
+  (`subtitlesOfVideo`).
 - **Tests:** `pageSubtitles.test.mjs` (each player's shape, other videos' lists, hostile pages), `contentScript.test.mjs`,
   `backgroundDetection.test.mjs` ("the captions of a page"), `backgroundMpvSubtitles.test.mjs` (the play message), and
   `player-subtitles.e2e.mjs`: the libraries' pinned releases, each set up as its docs say, a page's own player in React,
@@ -2012,7 +2020,9 @@ API (40 languages), and only the one picked is asked for, from an address that n
 (`/download/subencoding-utf8/.../file/1957543328`), sent as `application/force-download`; only
 `Content-Disposition: attachment; filename="....srt"` says what it is. `classifyResponse` went by the address and the
 Content-Type and dropped it. Where both tell nothing it now takes the server's name for the file (`fileNameOf`,
-RFC 6266's two forms), and the track is listed under that name: the address's last part was "1957543328". `text/vtt`
+RFC 6266's two forms), and the track is listed under that name: the address's last part was "1957543328". Only for a
+player's fetch or a `<track>` (`xmlhttprequest`, `media`): an image, a script or a file the user saves can carry such a
+name too, and the add-on fetches what it lists with more rights than the page has. `text/vtt`
 at such an address is left out on purpose: seek-bar thumbnails and an HLS stream's subtitle pieces come as that too.
 The list itself, before a subtitle is picked, is in the state of a React component around the `<video>` ("The subtitles
 a page's own player offers"): 36 files of an API that counts downloads (its answer: `download-quota: 200`), so not all

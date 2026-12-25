@@ -37,7 +37,7 @@ const video = (textTracks = [], more = {}) => ({tagName: 'VIDEO', currentSrc: 'h
  * @param {Array<string>} [on.playing] - The streams the page asked for.
  * @return {{files: Array<Object>, texts: Array<Object>}}
  */
-const find = ({doc = documentOf(), page = {}, videos = [video()], elements = [], playing}) => PageSubtitles.find(doc, page, BASE, videos, elements, playing);
+const find = ({doc = documentOf(), page = {}, videos = [video()], elements = [], playing}) => PageSubtitles.find(doc, page, BASE, videos, elements, {playing});
 
 /** @param {Array<Object>} files @return {Array<Array<*>>} */
 const rows = (files) => files.map(({url, label, language, chosen}) => [url, label, language, chosen]);
@@ -149,6 +149,16 @@ describe('PageSubtitles.find, the files a player lists', () => {
     for (const text of ['subtitle: "Subtitles"', 'subtitle: "[b]Hello, [i]you"', 'subtitle: "A story. In 3 parts"']) {
       expect(find({doc: documentOf(scripts(text))}).files, text).toEqual([]);
     }
+  });
+
+  it('Playerjs: ends in time on a script that never ends', () => {
+    for (const text of [`subtitle:"${'[x]'.repeat(3e6)}"`, `subtitle:"${'[x]y,'.repeat(1e6)}"`, 'subtitle:"[x]y,",'.repeat(5e5), `subtitle:${' '.repeat(5e6)}`]) {
+      const start = performance.now();
+      expect(find({doc: documentOf(scripts(text, text, text))}).files).toEqual([]);
+      expect(performance.now() - start, text.slice(0, 20)).toBeLessThan(100);
+    }
+    // A bundle before the setup is passed over, not the end of the look.
+    expect(find({doc: documentOf(scripts('x'.repeat(3e6), 'subtitle:"[English]/en.vtt"'))}).files).toHaveLength(1);
   });
 
   it('lists each file once, only http(s) ones, at most 64, their labels as text', () => {

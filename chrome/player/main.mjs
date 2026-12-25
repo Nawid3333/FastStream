@@ -42,6 +42,8 @@ let OPTIONS = null;
 /** @type {number|null} */ let optionSendTime = null;
 /** @type {number|undefined} The client's subtitlesGeneration as the page's subtitles came. */
 let listedGeneration;
+/** Settled once the last sources are taken, the page's subtitles with them. */
+let sourcesTaken = Promise.resolve();
 if (EnvUtils.isExtension()) {
   chrome.runtime.onMessage.addListener(
       (request, sender, sendResponse) => {
@@ -56,13 +58,13 @@ if (EnvUtils.isExtension()) {
           return;
         } else if (request.type === MessageTypes.SOURCES && window.fastStream) {
           // Answered whatever happens: the background waits for it.
-          recieveSources(request, sendResponse).catch((e) => {
+          sourcesTaken = recieveSources(request, sendResponse).catch((e) => {
             console.error('Taking the sources failed', e);
             sendResponse('sources_recieved');
           });
           return true;
         } else if (request.type === MessageTypes.LATE_SUBTITLES && window.fastStream) {
-          addLateSubtitles(request.subtitles).catch((e) => console.error('Taking late subtitles failed', e));
+          sourcesTaken.then(() => addLateSubtitles(request.subtitles)).catch((e) => console.error('Taking late subtitles failed', e));
         } else if (request.type === MessageTypes.VPN_ALLOWED && window.fastStream) {
           window.fastStream.vpnPrompt.onAllowed();
         } else if (request.type === MessageTypes.MPV_ASKING && window.fastStream) {

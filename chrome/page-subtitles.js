@@ -8,6 +8,7 @@ const PageSubtitles = (() => {
    * @typedef {{id: string, text: string, label: string, language: string, chosen: boolean}} SubtitleText
    */
   const {field, call, number, items, globals, plainText, look, walk, around} = PageObjects;
+  /** @typedef {ReturnType<typeof look>} Look */
   /** @typedef {{object: *, key: string, up: ?Place, entry: boolean, depth: number}} Place */
 
   const MAX_FILES = 64;
@@ -15,6 +16,9 @@ const PageSubtitles = (() => {
   const MAX_CUES = 20000;
   // Characters of one track's text.
   const MAX_TEXT = 2 * 1024 * 1024;
+  // Characters of a script (longer: a bundle written into the page, no setup), and of a setup string in one.
+  const MAX_SCRIPT = 512 * 1024;
+  const MAX_SETUP = 64 * 1024;
   const KINDS = ['subtitles', 'captions'];
   // What FastStream reads; no .ass.
   const FILE_NAME = /\.(vtt|srt|ttml|dfxp)$/i;
@@ -174,7 +178,9 @@ const PageSubtitles = (() => {
   function parsePlayerjsSubtitle(text) {
     if (!text.startsWith('[')) return FILE_NAME.test(fileOf(text)) ? [{url: text, label: ''}] : [];
     const entries = [];
-    for (const [, label, urls] of text.matchAll(/\[([^\]]{0,80})\]\s*([^,\s[][^,]*)/g)) {
+    let tried = 0;
+    for (const [, label, urls] of text.slice(0, MAX_SETUP).matchAll(/\[([^\]]{0,80})\]\s*([^,\s[][^,]*)/g)) {
+      if (++tried > 2 * MAX_FILES) break;
       const url = urls.split(/\s+or\s+/)[0].trim();
       // A bracket in other words is no list.
       if (/^(https?:)?\//.test(url) || FILE_NAME.test(fileOf(url))) entries.push({url, label});
@@ -187,15 +193,18 @@ const PageSubtitles = (() => {
    * Playerjs: its setup string, in a script; it is a string to its player too.
    * @param {Document} doc
    * @param {Files} files
+   * @param {Look} left
    */
-  function fromScripts(doc, files) {
+  function fromScripts(doc, files, left) {
     // subtitle:"..." in a script, "subtitle":"..." in JSON.
-    const pattern = /\bsubtitle["']?\s*:\s*(?:"([^"\n]+)"|'([^'\n]+)')/g;
+    const pattern = /\bsubtitle["']?\s{0,20}:\s{0,20}(?:"([^"\n]+)"|'([^'\n]+)')/g;
     for (const script of doc.querySelectorAll('script:not([src])')) {
       const text = script.textContent || '';
-      if (!text.includes('subtitle')) continue;
+      if (performance.now() > left.until) return;
+      if (text.length > MAX_SCRIPT || !text.includes('subtitle')) continue;
       for (const match of text.matchAll(pattern)) {
-        parsePlayerjsSubtitle((match[1] || match[2]).replace(/\\\//g, '/')).forEach((entry) => files.add(entry));
+        if (performance.now() > left.until) return;
+        parsePlayerjsSubtitle((match[1] || match[2]).slice(0, MAX_SETUP).replace(/\\\//g, '/')).forEach((entry) => files.add(entry));
       }
     }
   }
@@ -273,14 +282,14 @@ const PageSubtitles = (() => {
    * @param {Document} doc
    * @param {*} page - The page's own window, or null.
    * @param {string} base - The page's address, for relative URLs.
-   * @param {Array<HTMLVideoElement>} videos
+   * @param {Array<HTMLVideoElement>} videos - The one that counts first.
    * @param {Array<HTMLTrackElement>} trackElements - Whose files content.js reads.
-   * @param {Array<string>} [playing] - The streams the page asked for.
+   * @param {{playing?: Array<string>, standIn?: ?Element}} [known] - playing: the streams the page asked for; standIn:
+   *   what took the first video's place in the page.
    * @return {{files: Array<SubtitleFile>, texts: Array<SubtitleText>}}
    */
-  function find(doc, page, base, videos, trackElements, playing = []) {
-    const size = (/** @type {HTMLVideoElement} */ video) => number(video.clientWidth) * number(video.clientHeight);
-    const video = videos.toSorted((a, b) => size(b) - size(a))[0];
+  function find(doc, page, base, videos, trackElements, {playing = [], standIn = null} = {}) {
+    const video = videos[0];
     const files = new Files(base, [...playing, video?.currentSrc || '']);
     const left = look();
     const search = (/** @type {Array<*>} */ roots) => {
@@ -289,13 +298,14 @@ const PageSubtitles = (() => {
       files.settle();
     };
     const readers = [
+      // Quick, and before the walks, which may take all the time there is.
+      () => fromMenu(doc, files),
+      () => fromScripts(doc, files, left),
       () => {
-        if (video && page) for (const roots of around(video, left)) if (!files.listed) search(roots);
+        if (video && page) for (const roots of around(video, left, standIn)) if (!files.listed) search(roots);
       },
       () => page && search(opened(page)),
       () => page && search([globals(page)]),
-      () => fromMenu(doc, files),
-      () => fromScripts(doc, files),
     ];
     for (const read of readers) {
       try {

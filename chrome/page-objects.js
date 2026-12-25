@@ -193,14 +193,20 @@ const PageObjects = (() => {
    * library's player), then the components around it.
    * @param {*} element
    * @param {Look} left
+   * @param {*} [standIn] - What took its place in the page, if it is out of it.
    * @return {Generator<Array<*>>} Roots, for a walk each.
    */
-  function* around(element, left) {
-    const start = field(element, 'wrappedJSObject') || element;
+  function* around(element, left, standIn = null) {
+    const pageSide = (/** @type {*} */ of) => field(of, 'wrappedJSObject') || of;
+    const start = pageSide(element);
     let node = start;
     for (let i = 0; node && i < MAX_CHAIN; i++) {
       yield [node];
       node = field(node, 'parentNode') || field(node, 'host');
+      if (!node && standIn) {
+        node = field(pageSide(standIn), 'parentNode');
+        standIn = null;
+      }
     }
     yield* reactAround(start, left);
   }
@@ -217,7 +223,7 @@ const PageObjects = (() => {
       previous = text;
       text = text.replace(/<[^<>]*>/g, '');
     } while (text !== previous);
-    return text.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+    return text.replace(/\s+/g, ' ').replace(/[<>\p{Cc}\p{Cf}]/gu, '').trim().slice(0, max);
   }
 
   return {field, call, number, items, globals, plainText, look, walk, around};

@@ -31,7 +31,17 @@ export class SubtitleTrack {
   }
 
   /**
-   * Gets the text of one listed without it, once; a shift made meanwhile holds.
+   * The cues of one listed without them, moved by the shift made meanwhile.
+   * @param {{cues: Array<TrackCue>, regions: Array<VTTRegion>}} read
+   */
+  fill({cues, regions}) {
+    const by = this.shiftTotal;
+    Object.assign(this, {cues, regions, readText: null, shiftTotal: 0});
+    if (by) this.shift(by);
+  }
+
+  /**
+   * Gets the text of one listed without it, once.
    * @return {Promise<void>}
    */
   ready() {
@@ -41,10 +51,7 @@ export class SubtitleTrack {
       if (!this.readText) return;
       this.loadText(text);
       this.checkHasCues();
-      const by = this.shiftTotal;
-      this.shiftTotal = 0;
-      this.shift(by);
-      this.readText = null;
+      this.fill(this);
     }).finally(() => {
       this.reading = null;
     });

@@ -139,6 +139,45 @@ describe('MPV mode and the page\'s subtitles', () => {
     expect(opens()[0]).toMatchObject({url: EPISODE, subtitles: [{label: 'Deutsch', srt: SRT}]});
   });
 
+  it('sends a file the page took long to read: read on meanwhile, and handed over at the second look', async () => {
+    let looks = 0;
+    const slow = {source: 'https://site.test/subs/slow.vtt', label: 'Suomi', language: 'fi', chosen: true};
+    await allowlistedPage({
+      // The page's own player asks for it too: refused without the page's cookies.
+      fetch: (url) => url === EPISODE ?
+        new Promise((resolve) => setTimeout(() => resolve(response(hlsPlaylist(1400))), 1400)) : response('', 403),
+      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ?
+        (++looks === 1 ? new Promise((resolve) => setTimeout(() => resolve([slow]), 900)) : [{...slow, data: VTT}]) : undefined,
+    });
+    await bg.request({tabId: 1, url: slow.source}, {responseHeaders: [{name: 'Content-Type', value: 'text/vtt'}]});
+    await bg.request({tabId: 1, url: EPISODE});
+    await bg.wait(2500);
+    expect(opens()).toHaveLength(1);
+    expect(opens()[0].subtitles).toEqual([{label: 'Suomi', srt: SRT}]);
+  });
+
+  it('sends only what the page has for its video now, not what it had for the one before', async () => {
+    const of = (n, count) => Array.from({length: count}, (_, i) => ({
+      data: VTT.replace('Hello', `${n}.${i}`),
+      source: `https://site.test/${n}/${i}.vtt`,
+      label: `${n}.${i}`,
+      language: '',
+    }));
+    let listed = of(1, 8);
+    await allowlistedPage({
+      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ? listed : undefined,
+      fetch: async (url) => response(url.endsWith('.vtt') ? VTT : ''),
+    });
+    await bg.request({tabId: 1, url: EPISODE});
+    await bg.wait(1500);
+    await bg.request({tabId: 1, url: 'https://site.test/subs/seen.vtt'}, {timeStamp: Date.now() - 5000, responseHeaders: [{name: 'Content-Type', value: 'text/vtt'}]});
+    await bg.navigated(1, `${PAGE}/2`);
+    listed = of(2, 5);
+    const {openInMpv} = await import('../../chrome/background/MpvMode.mjs');
+    await Promise.all([openInMpv(1, 'https://cdn.test/v/episode-2.mp4'), bg.wait(3000)]);
+    expect(opens().at(-1).subtitles.map((sub) => sub.label)).toEqual(['2.0', '2.1', '2.2', '2.3', '2.4']);
+  });
+
   it('sends those read of a long list, and asks for none of the others', async () => {
     const fetched = [];
     await allowlistedPage({

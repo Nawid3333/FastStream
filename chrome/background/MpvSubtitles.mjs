@@ -73,42 +73,51 @@ export class MpvSubtitles {
    * The one the page's player shows first, then those in the user's language: a page can list more than mpv takes.
    * @param {Array<{source?: string, data?: string, headers?: Array<{name: string, value: string}>, label?: string,
    *   language?: string, chosen?: boolean, unread?: boolean}>} subs
+   * @param {Map<string, ?{label: string, srt: string}>} [made] - Of an earlier call, by source: not read twice.
    * @return {Promise<Array<{label: string, srt: string}>>}
    */
-  async toSrt(subs) {
-    const seen = new Set();
-    /** @type {typeof subs} */
-    const tracks = [];
+  async toSrt(subs, made = new Map()) {
+    /** @type {Map<string, typeof subs[0]>} */
+    const byKey = new Map();
     for (const sub of Array.isArray(subs) ? subs : []) {
       const key = sub && (sub.source || sub.data);
-      if (typeof key !== 'string' || !key || seen.has(key) || sub.unread) continue;
-      seen.add(key);
-      tracks.push(sub);
+      if (typeof key !== 'string' || !key || byKey.has(key) || sub.unread) continue;
+      byKey.set(key, sub);
     }
     const {language, names} = await this.wanted();
-    const rank = (/** @type {typeof tracks[0]} */ {chosen, language: own, label}) => (chosen === true ? 100 : 0) +
+    const rank = (/** @type {typeof subs[0]} */ {chosen, language: own, label}) => (chosen === true ? 100 : 0) +
       (Localize.getLanguageMatchLevel(typeof own === 'string' ? own : '', language) ||
         Number(typeof label === 'string' && names.some((name) => label.toLowerCase().startsWith(name))));
-    tracks.sort((a, b) => rank(b) - rank(a));
-    const read = await Promise.all(tracks.slice(0, MAX_READS).map(async (sub) => {
-      try {
-        // A string has at most as many UTF-16 units as its UTF-8 has bytes: longer is over the cap.
-        if (typeof sub.data === 'string' && sub.data.length > MAX_FILE_BYTES) return null;
-        const text = typeof sub.data === 'string' && sub.data ? sub.data : await this.fetchText(sub.source, sub.headers);
-        if (!text) return null;
-        const label = typeof sub.label === 'string' ? sub.label : '';
-        const language = typeof sub.language === 'string' ? sub.language : '';
-        const track = await this.loadTrack(text, label, language);
-        if (!track.cues.length) return null;
-        return {label: label || language, srt: SubtitleUtils.cuesToSrt(track.cues)};
-      } catch (e) {
-        console.warn('A subtitle track could not be read for mpv', sub.source, e);
-        return null;
-      }
+    const best = [...byKey].sort(([, a], [, b]) => rank(b) - rank(a)).slice(0, MAX_READS);
+    const read = await Promise.all(best.map(async ([key, sub]) => {
+      // One that could not be read is tried again only with the text the page has read since.
+      if (!made.get(key) && (!made.has(key) || sub.data)) made.set(key, await this.readTrack(sub));
+      return made.get(key) ?? null;
     }));
     // The same subtitles by two ways, a file the page asked for and its player's cues: once.
     const texts = new Set();
     return read.filter((track) => track !== null).filter(({srt}) => !texts.has(srt) && texts.add(srt)).slice(0, MAX_TRACKS);
+  }
+
+  /**
+   * @param {{source?: string, data?: string, headers?: Array<{name: string, value: string}>, label?: string, language?: string}} sub
+   * @return {Promise<?{label: string, srt: string}>}
+   */
+  async readTrack(sub) {
+    try {
+      // A string has at most as many UTF-16 units as its UTF-8 has bytes: longer is over the cap.
+      if (typeof sub.data === 'string' && sub.data.length > MAX_FILE_BYTES) return null;
+      const text = typeof sub.data === 'string' && sub.data ? sub.data : await this.fetchText(sub.source, sub.headers);
+      if (!text) return null;
+      const label = typeof sub.label === 'string' ? sub.label : '';
+      const language = typeof sub.language === 'string' ? sub.language : '';
+      const track = await this.loadTrack(text, label, language);
+      if (!track.cues.length) return null;
+      return {label: label || language, srt: SubtitleUtils.cuesToSrt(track.cues)};
+    } catch (e) {
+      console.warn('A subtitle track could not be read for mpv', sub.source, e);
+      return null;
+    }
   }
 
   /**
