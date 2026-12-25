@@ -31,45 +31,21 @@ function element(tag, attributes = {}, children = [], text = '') {
 }
 
 /**
- * A document of videos and inline scripts, and of other elements by their selector.
+ * A document of videos, and of other elements by their selector.
  * @param {Array<Object>} videos
- * @param {Array<string>} [scripts] - Inline scripts' text.
  * @param {Object<string, Array<Object>>} [others] - Elements by the selector that finds them.
  * @return {Object}
  */
-function documentOf(videos, scripts = [], others = {}) {
+function documentOf(videos, others = {}) {
   return {
     querySelectorAll: (selector) => {
       if (selector === 'video') return videos;
-      if (selector === 'script:not([src])') return scripts.map((text) => element('script', {}, [], text));
       return others[selector] || [];
     },
   };
 }
 
-// A hoster's page: four Playerjs set-ups, one per kind of device, each with the same file string.
-const HOSTER_FILE = '[360p]https://www.film-hoster.example/get_file/9/0b57/100000/100001/100001_360p.mp4/,' +
-  '[720p]https://www.film-hoster.example/get_file/9/64bf/100000/100001/100001_720p.mp4/,' +
-  '[1080p]https://www.film-hoster.example/get_file/9/48f1/100000/100001/100001.mp4/';
-const HOSTER_SCRIPT = `
-  if(isMobile.iOS()){
-    var player = new Playerjs({ id: 'Video100001', subtitle: "",
-      file:"${HOSTER_FILE}",
-      default_quality: "360p", preroll: "//ads.example/vast or //ads2.example/vast" });
-  } else {
-    var player = new Playerjs({ id: 'Video100001', subtitle: "",
-      file:"${HOSTER_FILE}",
-      default_quality: "360p" });
-  }`;
-
 describe('PageQualities.find', () => {
-  it('reads a hoster\'s Playerjs file string, once', () => {
-    const lists = PageQualities.find(documentOf([], [HOSTER_SCRIPT]), null, BASE);
-    expect(lists).toHaveLength(1);
-    expect(lists[0].map((q) => [q.label, q.height])).toEqual([['360p', 360], ['720p', 720], ['1080p', 1080]]);
-    expect(lists[0][2].url).toBe('https://www.film-hoster.example/get_file/9/48f1/100000/100001/100001.mp4/');
-  });
-
   it('reads a <source> list by the attribute each player uses', () => {
     const plyr = element('video', {}, [
       element('source', {src: '/v-576.mp4', size: '576'}),
@@ -157,6 +133,30 @@ describe('PageQualities.find', () => {
     ]);
   });
 
+  it('reads every JW Player of the page', () => {
+    const jw = [['https://j.example/ad.mp4'], ['https://j.example/480.mp4', 'https://j.example/720.mp4']];
+    const asked = [];
+    const page = {
+      // As JW Player's own: a number past the last player gives an object with registerPlugin alone.
+      jwplayer: (query) => {
+        asked.push(query);
+        return jw[query] ? {getPlaylistItem: () => ({sources: jw[query].map((file) =>
+          ({file, type: 'mp4', default: false, label: /(\d+)\.mp4/.exec(file)?.[1]}))})} : {registerPlugin() {}};
+      },
+    };
+    const lists = PageQualities.find(documentOf([]), page, BASE);
+    expect(lists.map((list) => list.map((q) => `${q.label}=${q.height}`))).toEqual([['480p=480', '720p=720']]);
+    expect(asked).toEqual([0, 1, 2]);
+  });
+
+  it('takes sources without a label for formats, not qualities', () => {
+    const page = {jwplayer: (i) => (i === 0 ? {getPlaylistItem: () => ({sources: [
+      {file: 'https://j.example/a.mp4', type: 'mp4'},
+      {file: 'https://j.example/b.mp4', type: 'mp4'},
+    ]})} : {})};
+    expect(PageQualities.find(documentOf([]), page, BASE)).toEqual([]);
+  });
+
   it('runs no getter of the page\'s globals while looking for a DPlayer', () => {
     let read = false;
     const page = {
@@ -169,21 +169,17 @@ describe('PageQualities.find', () => {
     expect(read).toBe(false);
   });
 
-  it('reads a Vidstack player\'s sized sources and xgplayer\'s definition menu', () => {
+  it('reads a Vidstack player\'s sized sources', () => {
     const vidstack = {wrappedJSObject: {qualities: [
       {id: '720p', src: 'https://v.example/720.mp4', width: 1280, height: 720},
       {id: '360p', src: 'https://v.example/360.mp4', width: 640, height: 360},
     ]}};
     // An HLS stream's renditions: no file of their own.
     const hls = {wrappedJSObject: {qualities: [{id: 'hls-0', width: 1280, height: 720}, {id: 'hls-1', width: 640, height: 360}]}};
-    const option = (url, definition, text) => element('li', {url, definition}, [], text);
-    const xgMenu = {querySelectorAll: (selector) => (selector === 'li[url]' ?
-      [option('/x/480.mp4', '480p', ' 480P '), option('/x/240.mp4', '240p', '')] : [])};
-    const doc = documentOf([], [], {'media-player': [vidstack, hls], '.xgplayer-definition': [xgMenu]});
+    const doc = documentOf([], {'media-player': [vidstack, hls]});
     const lists = PageQualities.find(doc, null, 'https://site.example/watch/1');
     expect(lists.map((list) => list.map((q) => `${q.label}=${q.height} ${q.url}`))).toEqual([
       ['720p=720 https://v.example/720.mp4', '360p=360 https://v.example/360.mp4'],
-      ['480P=480 https://site.example/x/480.mp4', '240p=240 https://site.example/x/240.mp4'],
     ]);
   });
 
@@ -211,10 +207,14 @@ describe('PageQualities.find', () => {
   });
 
   it('keeps only http(s) files, each once, and no list of more than 12', () => {
-    const many = Array.from({length: 13}, (_, i) => `[${200 + i * 10}p]https://x.example/${i}.mp4`).join(',');
-    const script = `file:"[360p]https://x.example/a.mp4,[360p]https://x.example/a.mp4,[720p]javascript:alert(1)";
-      other = {file:"${many}"};`;
-    expect(PageQualities.find(documentOf([], [script]), null, BASE)).toEqual([]);
+    const many = Array.from({length: 13}, (_, i) => ({html: `${200 + i * 10}p`, url: `https://x.example/${i}.mp4`}));
+    const few = [
+      {html: '360p', url: 'https://x.example/a.mp4'},
+      {html: '360p', url: 'https://x.example/a.mp4'},
+      {html: '720p', url: 'javascript:alert(1)'},
+    ];
+    const page = {Artplayer: {instances: [few, many].map((quality) => ({option: {quality}}))}};
+    expect(PageQualities.find(documentOf([]), page, BASE)).toEqual([]);
   });
 });
 
@@ -260,13 +260,10 @@ describe('a page of very many <source> elements', () => {
 });
 
 describe('PageQualities.parsePlayerjsFile', () => {
-  it('takes the first of an entry\'s backups, and escaped slashes from JSON', () => {
+  it('takes the first of an entry\'s backups', () => {
     const list = PageQualities.parsePlayerjsFile('[480p]https://a.example/480.mp4 or https://b.example/480.mp4,' +
       '[720p]https://a.example/720.mp4', BASE);
     expect(list.map((q) => q.url)).toEqual(['https://a.example/480.mp4', 'https://a.example/720.mp4']);
-    const doc = documentOf([], ['var o = {"file":"[480p]https:\\/\\/a.example\\/480.mp4,[720p]https:\\/\\/a.example\\/720.mp4"};']);
-    expect(PageQualities.find(doc, null, BASE)[0].map((q) => q.url))
-        .toEqual(['https://a.example/480.mp4', 'https://a.example/720.mp4']);
   });
 
   it('does not read an encoded file string', () => {

@@ -46,6 +46,8 @@ const doc = (head, body) => `<!doctype html><html><head><meta charset="utf-8"><t
 ${head}</head><body style="margin: 0"><h1>A video</h1>
 ${body}</body></html>`;
 
+// A list the page fetches: no text of the page holds it, only the player (page-qualities.js, fromPlayers).
+const FETCHED = `const files = await (await fetch('/files.json')).json();`;
 const BOX = '<div id="v" style="width: 800px; height: 450px"></div>';
 const VIDEO = 'id="v" muted autoplay playsinline controls preload="auto" width="800" height="450"';
 
@@ -73,15 +75,12 @@ const LIBRARIES = {
     `<video ${VIDEO} class="video-js"></video>
       <script src="/npm/video.js/dist/video.min.js"></script>
       <script src="/npm/@silvermine/videojs-quality-selector/dist/js/silvermine-videojs-quality-selector.min.js"></script>
-      <script>
+      <script type="module">
+        ${FETCHED}
         const player = videojs('v', {muted: true, autoplay: 'muted', controlBar: {children: [
           'playToggle', 'progressControl', 'volumePanel', 'qualitySelector', 'fullscreenToggle']}});
-        player.src(${JSON.stringify(HEIGHTS.slice().reverse().map((h) => ({
-          src: media(h),
-          type: 'video/mp4',
-          label: `${h}P`,
-          ...(h === HEIGHTS[0] ? {selected: true} : {}),
-        })))});
+        player.src(files.reverse().map(({height, url}) =>
+          ({src: url, type: 'video/mp4', label: height + 'P', ...(height === ${HEIGHTS[0]} ? {selected: true} : {})})));
       </script>`),
     menu: () => Array.from(document.querySelectorAll('.vjs-quality-selector .vjs-menu-item-text')).map((item) => item.textContent.trim()),
   },
@@ -90,13 +89,15 @@ const LIBRARIES = {
     packages: ['artplayer'],
     page: () => doc('', `${BOX}
       <script src="/npm/artplayer/dist/artplayer.js"></script>
-      <script>
-        new Artplayer({container: '#v', url: '${media(240)}', muted: true, autoplay: true,
-          quality: ${JSON.stringify(HEIGHTS.map((h) => ({...(h === HEIGHTS[0] ? {default: true} : {}), html: `${h}P`, url: media(h)})))}});
+      <script type="module">
+        ${FETCHED}
+        new Artplayer({container: '#v', url: files[0].url, muted: true, autoplay: true,
+          quality: files.map(({height, url}, i) => ({default: i === 0, html: height + 'P', url}))});
       </script>`),
     menu: () => Array.from(document.querySelectorAll('.art-control-quality .art-selector-item')).map((item) => item.textContent.trim()),
   },
-  // video.quality [{name, url}] and video.defaultQuality, the instance in a const as in its docs.
+  // video.quality [{name, url}] and video.defaultQuality, the instance in a const as in its docs: read in the page's
+  // script (page-written-qualities.js).
   dplayer: {
     packages: ['dplayer'],
     page: () => doc('', `${BOX}
@@ -141,9 +142,10 @@ const LIBRARIES = {
     packages: ['ovenplayer'],
     page: () => doc('', `${BOX}
       <script src="/npm/ovenplayer/dist/ovenplayer.js"></script>
-      <script>
+      <script type="module">
+        ${FETCHED}
         OvenPlayer.create('v', {autoStart: true, mute: true,
-          sources: ${JSON.stringify(HEIGHTS.map((h) => ({type: 'mp4', file: media(h), label: `${h}p`})))}});
+          sources: files.map(({height, url}) => ({type: 'mp4', file: url, label: height + 'p'}))});
       </script>`),
     menu: () => {
       // The source panel's items: the settings panel's own item for it says "Source".
@@ -178,14 +180,48 @@ const LIBRARIES = {
       </media-player>
       <script type="module">
         import '/npm/vidstack/cdn/vidstack.js';
-        document.querySelector('media-player').src = ${JSON.stringify(HEIGHTS.map((h) => ({
-          src: media(h),
-          type: 'video/mp4',
-          width: Math.round(h * 16 / 9),
-          height: h,
-        })))};
+        ${FETCHED}
+        document.querySelector('media-player').src = files.map(({height, url}) =>
+          ({src: url, type: 'video/mp4', width: Math.round(height * 16 / 9), height}));
       </script>`),
     menu: () => Array.from(document.querySelector('media-player')?.qualities ?? []).map((quality) => `${quality.height}p`),
+  },
+  // No library: buttons of the page's own that name their files in an attribute.
+  buttons: {
+    packages: [],
+    page: () => doc('', `<div style="width: 800px"><video ${VIDEO} src="${media(HEIGHTS[0])}"></video>
+      <ul class="versions">${HEIGHTS.map((h) => `<li><button type="button" data-stream="${media(h)}">${h}p</button></li>`).join('')}</ul></div>
+      <script>
+        for (const button of document.querySelectorAll('.versions button')) {
+          button.onclick = () => {
+            const video = document.getElementById('v');
+            const time = video.currentTime;
+            video.src = button.dataset.stream;
+            video.currentTime = time;
+            video.play();
+          };
+        }
+      </script>`),
+    menu: () => Array.from(document.querySelectorAll('.versions button')).map((item) => item.textContent.trim()),
+  },
+  // No library: the page's saved state maps each quality to its file, and its script builds the menu from it.
+  state: {
+    packages: [],
+    page: () => doc(`<script id="state" type="application/json">${JSON.stringify({page: {id: 7, files:
+      Object.fromEntries(HEIGHTS.map((h) => [`${h}p`, SITE + media(h)]))}}).replaceAll('/', '\\/')}</script>`,
+    `<div style="width: 800px"><video ${VIDEO}></video><div id="menu"></div></div>
+      <script>
+        const {files} = JSON.parse(document.getElementById('state').textContent).page;
+        const video = document.getElementById('v');
+        video.src = files['${HEIGHTS[0]}p'];
+        for (const name of Object.keys(files)) {
+          const button = document.createElement('button');
+          button.textContent = name;
+          button.onclick = () => { video.src = files[name]; video.play(); };
+          document.getElementById('menu').append(button);
+        }
+      </script>`),
+    menu: () => Array.from(document.querySelectorAll('#menu button')).map((item) => item.textContent.trim()),
   },
 };
 
@@ -260,7 +296,10 @@ async function answer(req, res) {
   }
   let body = null;
   let type = 'text/html; charset=utf-8';
-  if (pathname.startsWith('/npm/')) {
+  if (pathname === '/files.json') {
+    body = JSON.stringify(HEIGHTS.map((height) => ({height, url: media(height)})));
+    type = 'application/json';
+  } else if (pathname.startsWith('/npm/')) {
     body = await playerLibraryFile(decodeURIComponent(pathname.slice('/npm/'.length)));
     type = NPM_FILE_TYPES[pathname.split('.').pop()] || 'application/octet-stream';
   } else if (pathname.startsWith('/p/')) {
@@ -332,7 +371,8 @@ function playerState() {
     if (video?.paused && video.readyState >= 2) client.play().catch(() => {});
     return {
       url: client?.source?.url ?? null,
-      qualities: (client?.source?.qualities || []).map((quality) => ({height: quality.height, label: quality.label})),
+      qualities: (client?.source?.qualities || []).map((quality) =>
+        ({height: quality.height, label: quality.label, file: quality.url ? new URL(quality.url).pathname : null})),
       height: video?.videoHeight ?? 0,
       readyState: video?.readyState ?? 0,
       time: video?.currentTime ?? 0,
@@ -425,6 +465,8 @@ describe('Player libraries\' qualities as files of their own', function() {
         const best = await waitPlaying(HEIGHTS[HEIGHTS.length - 1], name);
         console.log(`      ${name}:`, JSON.stringify(best));
         expect(best.qualities.map((quality) => quality.height).sort((a, b) => a - b)).toEqual(HEIGHTS);
+        // Each with its file: mpv's quality menu can load it as it is (faststream-quality.lua).
+        for (const quality of best.qualities) expect(quality.file).toBe(media(quality.height));
         const index = (height) => best.qualities.findIndex((quality) => quality.height === height);
         expect(best.level).toBe(`page-quality:${index(HEIGHTS[HEIGHTS.length - 1])}`);
         for (const height of HEIGHTS.slice(0, -1)) {

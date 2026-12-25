@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
+import {PlayerModes} from '../../chrome/player/enums/PlayerModes.mjs';
 import {desiredHeight, listForSource, pickQuality} from '../../chrome/player/utils/PageQualityPick.mjs';
 
 // Which of a page's own qualities is played (page-qualities.js lists them): the background
@@ -68,6 +69,24 @@ describe('listForSource', () => {
     // on another host gave no list, and the player's own list after them was never looked at.
     const sources = [LIST[0], {url: 'https://mirror.test/1_360p.mp4', label: '360p', height: 360}];
     expect(listForSource({url: LIST[0].url}, [sources, LIST])).toEqual(LIST);
+  });
+
+  it('knows a file whose address names a start time', () => {
+    expect(listForSource({url: LIST[0].url + '#t=0.1'}, [LIST])).toEqual(LIST);
+  });
+
+  it('leaves the qualities to a manifest the page calls Auto', () => {
+    // Taken for a list of its own, the page's 1080p playlist played alone, in place of all with their sound tracks.
+    const list = [
+      {url: 'https://h.test/master.m3u8', label: 'Auto', height: 0},
+      {url: 'https://h.test/1080.m3u8', label: '1080p', height: 1080},
+      {url: 'https://h.test/720.m3u8', label: '720p', height: 720},
+    ];
+    expect(listForSource({url: list[0].url, mode: PlayerModes.ACCELERATED_HLS}, [list])).toBe(null);
+    expect(listForSource({url: list[2].url, mode: PlayerModes.ACCELERATED_HLS}, [list])).toEqual(list);
+    // A file called so is one file.
+    const files = list.map((entry) => ({...entry, url: entry.url.replace('.m3u8', '.mp4')}));
+    expect(listForSource({url: files[0].url, mode: PlayerModes.ACCELERATED_MP4}, [files])).toEqual(files);
   });
 
   it('takes no list that does not hold the stream\'s file', () => {

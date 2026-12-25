@@ -376,24 +376,22 @@ test Firefox: `player.api("qualities")` gives only the labels (`["360p","720p","
 links are only in the page's script. FastStream had the 360p file twice (the link, from the
 video's `loadedmetadata`, and the CDN's address) and played the CDN's.
 
-- **Reading them** (`chrome/page-qualities.js`, a content script before content.js; the
-  background asks with `GET_PAGE_QUALITIES`): `<source>` lists with a quality attribute (Plyr's
-  `size`, Video.js's `label`/`res`, Fluid Player's and OpenPlayerJS's `title`, MediaElement's
-  `data-quality`), Artplayer's instances (`option.quality`, checked against its 5.4.0 typings),
-  JW Player's playlist item (`sources` with labels), Video.js players' labelled sources
-  (`videojs.getPlayers()`, `currentSources()`: @silvermine/videojs-quality-selector), OvenPlayer's
-  instances (`getPlayerList()`, `getSources()`), a Vidstack `<media-player>`'s qualities from
-  sized sources (only those have a `src`), xgplayer's definition menu (each item carries its
-  entry's `url` as an attribute, from the video's `canplay` on), a DPlayer in any of the page's
-  global variables (it keeps no list of its instances; data properties only, so no getter of
-  the window runs), and Playerjs's file string in the page's scripts. A page method is called
+- **Reading them** (the background asks with `GET_PAGE_QUALITIES`): `<source>` elements that name their
+  quality (Plyr's `size`, Video.js's `label`/`res`, Fluid Player's and OpenPlayerJS's `title`, MediaElement's
+  `data-quality`); whatever the page wrote out, for any player ("Lists the page wrote out itself" below); and
+  `fromPlayers`, the list a player holds now, only for one fetched or made at run time, which no text of the page has:
+  `Artplayer.instances`, every `jwplayer(n)`, `videojs.getPlayers()`, `OvenPlayer.getPlayerList()`, a DPlayer in any
+  global variable (data properties only, so no getter of the window runs), a `<media-player>`'s `qualities`. One shape
+  for all: `{url|file|src, label|html|name|res|height}`. A page method is called
   with this script's `Reflect.apply`: the page's `Function.prototype.apply` cannot read the
   content script's argument list, and every call came back empty. Only what the page holds; no
-  guessed sibling URLs. A list counts with 2 to 12 files.
+  guessed sibling URLs. A list counts with 2 to 12 files, each with a label (sources without one are formats of the
+  same file: JW Player's `[{file: "a.mp4"}, {file: "b.mp4"}]` was a menu of two empty rows).
 - **Tying them to the stream** (`PageQualityPick.listForSource`): the stream's URL, or the address
   its request was first made to (`TabHolder.noteRedirect`, from `webRequest.onBeforeRedirect`; the
-  source keeps it as `requestedUrl`). `sendSources` asks each frame the streams came from
-  (`attachPageQualities`, 1 s at most) and sends the list as `qualities`.
+  source keeps it as `requestedUrl`), a start time (`#t=0.1`) left out. `sendSources` asks each frame the streams came
+  from (`attachPageQualities`, 1 s at most) and sends the list as `qualities`. No list for a manifest the page calls
+  "Auto": it holds the qualities itself, and Auto took the page's 1080p playlist in its place.
 - **Playing them** (main.mjs): the stream played is the entry the quality setting asks for
   (`pickQuality`: the smallest at or above it, Auto the highest; none when no entry says its
   height). The quality menu lists them (`FastStreamClient.getMenuVideoLevels`, ids
@@ -407,7 +405,7 @@ video's `loadedmetadata`, and the CDN's address) and played the CDN's.
   the host message as `qualities` (`MpvBackend.relayQualities`). Host 11 ignores the field; mpv
   offering the list is the next step (docs/notes/mpv.md). The player's own mpv button is not
   overridden.
-- **Tests:** `pageQualities.test.mjs` (the hoster's real file string, each player's shape),
+- **Tests:** `pageQualities.test.mjs` (the hoster's real file string, each player's shape), `pageWrittenQualities.test.mjs`,
   `PageQualityPick.test.mjs`, the menu and the switch in `FastStreamClient.test.mjs`, MPV in
   `backgroundMpv.test.mjs` (the hoster's redirect; two fail without the pick), and
   `page-qualities.e2e.mjs`: the hoster rebuilt locally (a cross-origin frame, the file string,
@@ -422,8 +420,10 @@ video's `loadedmetadata`, and the CDN's address) and played the CDN's.
   360p through `setCurrentVideoLevelID('page-quality:<i>')`. Covered: Plyr (`<source size>`),
   Video.js 8 with @silvermine/videojs-quality-selector, Artplayer, xgplayer (`definition`),
   MediaElement with mediaelement-plugins' quality feature, OvenPlayer, OpenPlayerJS (`title` and
-  its levels control), Vidstack (sized sources), and DPlayer through its menu
-  (page-quality-control.js: its docs' `const dp` is on no window, and its menu names no files).
+  its levels control), Vidstack (sized sources), DPlayer (its docs' `const dp` is on no window: read in the page's
+  script), and two pages without a library (2026-12-25): buttons that name their files in an attribute, and a saved
+  state (JSON) the page builds its menu from. Artplayer's, Video.js's, OvenPlayer's and Vidstack's pages fetch their
+  list, so that only the player holds it. Each entry must come with its file, which is what mpv gets.
   The libraries are the releases
   `live-specs/player-libraries.json` pins, from the npm registry (`tests/e2e/npmPackages.mjs`,
   integrity-checked, in memory; no Actions cache: `pnpm install` needs the registry anyway), so
@@ -433,6 +433,39 @@ video's `loadedmetadata`, and the CDN's address) and played the CDN's.
   (its npm package holds only sources for a bundler), and those whose quality menus list only
   HLS/DASH renditions (Shaka, Clappr, Media Chrome, Video.js 10, hls-video-element).
   `QUALITY_PLAYERS=plyr,xgplayer` narrows a run.
+
+### Lists the page wrote out itself (2026-12-25)
+
+A player in a `const` or a module (DPlayer's docs, every bundled one) is on no window, and a page's own menu is no
+library's; both were known by their menu only, so mpv got no list. `page-written-qualities.js` reads what such a page
+wrote, starting from the file it plays (`GET_PAGE_QUALITIES` names the frame's files; without one nothing is read):
+- **Scripts** (inline, JSON too) and **settings in an attribute** (`data-setup='{"sources": [...]}'`) that hold the
+  file's name: arrays of plain objects (`{file: "...", label: "720p"}`, any key), objects that map a quality to its
+  file, and Playerjs's file string in a variable. Read as text, never run.
+- **A menu's entry** that names the file in any attribute (XPath: every attribute that holds its name): the entries
+  beside it with the same attribute (`<button data-src>`, `<option value>`).
+- **One video's qualities, not several videos.** The whole label must be a quality ("720p", "HD 1080", a bare "720"
+  only in a field for it), each once. What differs between the entries may only be technical (type, size, bitrate, a
+  backup file): a title, a poster, a length or a page that differs says they are different films with a quality each,
+  and Auto would have played the other film. A list that cannot be read whole (`file: hdUrl`, an object inside) is
+  none: the entry left out may be the best.
+- **Bounds:** scripts up to 4 MB that hold the file's name, 50 attributes, 200 entries, 12 files; objects up to 4096
+  characters; the patterns take one pass (`pageWrittenQualities.test.mjs`, "stays quick on a script made to be slow").
+- **Left out:** addresses a page puts together or decrypts in its code, and Bitmovin's, THEOplayer's and Flowplayer's
+  API (their qualities are HLS or DASH renditions; Bitmovin's `progressive` list is read where a script writes it out).
+
+Which way each player's qualities come (FastStream and mpv alike; HLS and DASH: from the manifest itself):
+
+| player | several files, read from |
+|---|---|
+| Plyr, MediaElement, OpenPlayerJS, Fluid Player, Video.js's `<source>` | the `<source>` elements |
+| Playerjs, xgplayer, DPlayer, a page's own menu, any player set up in the page | what the page wrote out |
+| Artplayer, JW Player, Video.js, OvenPlayer, Vidstack, a global DPlayer | the same, else the player's own list |
+| a menu that makes a file only of the entry picked | the menu (below) |
+| Shaka, Clappr, Media Chrome, Video.js 10, Bitmovin, THEOplayer, Flowplayer, bare hls.js and dash.js | HLS and DASH only |
+
+Readers of their own for Playerjs, xgplayer's menu and videojs-resolution-switcher were dropped for this one (2026-12-25):
+`player-qualities.e2e.mjs` and `page-qualities.e2e.mjs` pass without them.
 
 ### Qualities only the page player's menu knows (2026-11-27)
 

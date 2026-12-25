@@ -2132,13 +2132,15 @@ function isRepeatPiece(frame, url, mode) {
 /**
  * @param {TabHolder} tab
  * @param {number} frameId
+ * @param {Array<{url: string, requestedUrl?: string}>} sources - The frame's: lists found only by a file in them.
  * @return {Promise<Array<Array<{url: string, label: string, height: number}>>>}
  */
-function getPageQualities(tab, frameId) {
+function getPageQualities(tab, frameId, sources) {
   if (tab.tabId < 0 || typeof frameId !== 'number') return Promise.resolve([]);
+  const urls = [...new Set(sources.flatMap((source) => [source.url, source.requestedUrl || '']).filter(Boolean))];
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve([]), PageQualitiesWaitMs);
-    chrome.tabs.sendMessage(tab.tabId, {type: MessageTypes.GET_PAGE_QUALITIES}, {frameId}, (lists) => {
+    chrome.tabs.sendMessage(tab.tabId, {type: MessageTypes.GET_PAGE_QUALITIES, urls}, {frameId}, (lists) => {
       BackgroundUtils.checkMessageError('get_page_qualities');
       clearTimeout(timer);
       resolve(Array.isArray(lists) ? lists : []);
@@ -2153,7 +2155,8 @@ function getPageQualities(tab, frameId) {
  */
 async function attachPageQualities(tab, sources) {
   const frameIds = [...new Set(sources.map((source) => source.frameId))];
-  const answers = await Promise.all(frameIds.map((frameId) => getPageQualities(tab, frameId)));
+  const answers = await Promise.all(frameIds.map((frameId) =>
+    getPageQualities(tab, frameId, sources.filter((source) => source.frameId === frameId))));
   /** @type {Map<number, Array<Array<{url: string, label: string, height: number}>>>} */
   const lists = new Map();
   frameIds.forEach((frameId, i) => lists.set(frameId, answers[i]));
@@ -3443,7 +3446,7 @@ export async function pageQualityChoice(tab, url) {
   for (const frame of tab.getFrames()) {
     const source = frame.getSources().find(/** @param {TrackedSource} s */ (s) => s.url === url || s.requestedUrl === url);
     if (!source) continue;
-    const list = listForSource(source, await getPageQualities(tab, frame.frameId));
+    const list = listForSource(source, await getPageQualities(tab, frame.frameId, [source]));
     if (!list) continue;
     const best = pickQuality(list, desiredHeight(Options.defaultQuality));
     return {url: best ? best.url : url, list};

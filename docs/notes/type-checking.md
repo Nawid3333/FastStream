@@ -125,7 +125,7 @@ not use webextension-polyfill at all.
 
 ### The classic scripts, read at last (2026-11-07)
 
-`content.js`, `overlay-guard.js`, `page-qualities.js`, `episode-links.js`, the four site
+`content.js`, `overlay-guard.js`, `page-qualities.js` (and `page-written-qualities.js`), `episode-links.js`, the four site
 scripts in `chrome/custom/` and `player/modules/decrypter-worker.js` had `// @ts-check` and
 were in typeChecked.test's list, but tsc never read them: an ES module is reached through
 its imports, and nothing imports a classic script, and no `include` named them. `content.js`

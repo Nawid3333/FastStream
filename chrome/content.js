@@ -161,7 +161,7 @@
       /** @type {*[]} */
       let lists = [];
       try {
-        lists = PageQualities.find(document, /** @type {Window & {wrappedJSObject?: *}} */ (window).wrappedJSObject || window, document.baseURI || window.location.href);
+        lists = PageQualities.find(document, /** @type {Window & {wrappedJSObject?: *}} */ (window).wrappedJSObject || window, document.baseURI || window.location.href, Array.isArray(request.urls) ? request.urls : []);
       } catch (e) {
         console.warn('Reading the page player\'s qualities failed', e);
       }

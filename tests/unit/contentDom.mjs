@@ -10,6 +10,7 @@ import overlayGuardSource from '../../chrome/overlay-guard.js?raw';
 import episodeLinksSource from '../../chrome/episode-links.js?raw';
 import pageQualitiesSource from '../../chrome/page-qualities.js?raw';
 import pageQualityControlSource from '../../chrome/page-quality-control.js?raw';
+import pageWrittenQualitiesSource from '../../chrome/page-written-qualities.js?raw';
 import contentSource from '../../chrome/content.js?raw';
 
 const CAMEL_PROPERTIES = [
@@ -575,6 +576,7 @@ export function loadContentScript({
     ['chrome/overlay-guard.js', overlayGuardSource],
     ['chrome/episode-links.js', episodeLinksSource],
     ['chrome/page-qualities.js', pageQualitiesSource],
+    ['chrome/page-written-qualities.js', pageWrittenQualitiesSource],
     ['chrome/page-quality-control.js', pageQualityControlSource],
     ['chrome/content.js', contentSource],
   ]) {

@@ -54,6 +54,7 @@ const CHECKED = [
   'chrome/overlay-guard.js',
   'chrome/page-qualities.js',
   'chrome/page-quality-control.js',
+  'chrome/page-written-qualities.js',
   'chrome/page-fetch.js',
   'chrome/perms.mjs',
   'chrome/player/FastStreamClient.mjs',
