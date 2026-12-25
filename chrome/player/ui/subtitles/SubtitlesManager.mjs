@@ -93,6 +93,11 @@ export class SubtitlesManager extends EventEmitter {
   addTrack(track) {
     const existing = this.tracks.find((t) => t.equals(track));
     if (existing) {
+      // Listed by its name before, and read since.
+      if (existing.readText && !track.readText) {
+        Object.assign(existing, {cues: track.cues, regions: track.regions, readText: null});
+        this.updateTrackList();
+      }
       return existing;
     }
 
@@ -103,6 +108,26 @@ export class SubtitlesManager extends EventEmitter {
     this.client.interfaceController.queueControlsHide(1000);
 
     return track;
+  }
+
+  /**
+   * @param {SubtitleTrack} track - One of the tracks listed.
+   * @return {Promise<boolean>} Whether it has its text: one of a page's long list gets it when it is first used.
+   */
+  async readTrack(track) {
+    if (!track.readText) return true;
+    try {
+      await track.ready();
+      this.updateTrackList();
+      return true;
+    } catch (e) {
+      // Cleared meanwhile: nobody waits for it.
+      if (this.tracks.includes(track)) {
+        AlertPolyfill.toast('error', Localize.getMessage('player_subtitles_addtrack_error'), /** @type {Error|undefined} */ (e)?.message);
+        this.deactivateTrack(track);
+      }
+      return false;
+    }
   }
 
   /** @param {SubtitleTrack} track - One of the tracks listed. */
@@ -459,9 +484,10 @@ export class SubtitlesManager extends EventEmitter {
     const svgIconHourglass = WebUtils.createSVGIcon('assets/fluidplayer/static/icons.svg#hourglass');
     resyncTool.appendChild(svgIconHourglass);
 
-    resyncTool.addEventListener('click', (e) => {
-      this.subtitleSyncer.toggleTrack(this.tracks[i]);
+    resyncTool.addEventListener('click', async (e) => {
       e.stopPropagation();
+      const track = this.tracks[i];
+      if (!track.readText || await this.readTrack(track)) this.subtitleSyncer.toggleTrack(track);
     }, true);
 
     const downloadTrack = document.createElement('div');
@@ -479,7 +505,7 @@ export class SubtitlesManager extends EventEmitter {
       // Taken now: the prompt below waits, and tracks that changed meanwhile (a new video)
       // had another track saved under this one's name, or an emptied list threw.
       const track = this.tracks[i];
-      if (!track) {
+      if (!track || !await this.readTrack(track)) {
         return;
       }
       // The track's name, as its tooltip has it: the row shows it cut to 30 characters and,
@@ -633,6 +659,8 @@ export class SubtitlesManager extends EventEmitter {
 
     this.updateButton();
     this.renderSubtitles();
+    // Shown by a click, a key or by itself: each comes here.
+    for (const track of this.activeTracks) if (track.readText && !track.reading) this.readTrack(track);
   }
 
   /** @param {HTMLElement} trackContainer */

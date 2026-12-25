@@ -139,6 +139,24 @@ describe('MPV mode and the page\'s subtitles', () => {
     expect(opens()[0]).toMatchObject({url: EPISODE, subtitles: [{label: 'Deutsch', srt: SRT}]});
   });
 
+  it('sends those read of a long list, and asks for none of the others', async () => {
+    const fetched = [];
+    await allowlistedPage({
+      fetch: (url) => {
+        fetched.push(url);
+        return url === EPISODE ? response(hlsPlaylist(1400)) : response('', 404);
+      },
+      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ? [
+        {data: VTT, source: 'https://api.test/file/1', label: 'English 1', language: '', chosen: false},
+        ...Array.from({length: 30}, (_, i) => ({source: `https://api.test/file/${i + 2}`, label: `Other ${i}`, language: '', chosen: false, unread: true})),
+      ] : undefined,
+    });
+    await bg.request({tabId: 1, url: EPISODE});
+    await bg.wait(1800);
+    expect(opens()[0].subtitles).toEqual([{label: 'English 1', srt: SRT}]);
+    expect(fetched.filter((url) => url.startsWith('https://api.test/'))).toEqual([]);
+  });
+
   it('sends a stream whose page has no subtitles as before', async () => {
     await allowlistedPage();
     await bg.request({tabId: 1, url: EPISODE});

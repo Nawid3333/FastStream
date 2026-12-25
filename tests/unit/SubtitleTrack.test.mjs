@@ -123,6 +123,37 @@ describe('SubtitleTrack.equals', () => {
   });
 });
 
+describe('SubtitleTrack.ready, of one listed without its text', () => {
+  const listed = (readText) => Object.assign(new SubtitleTrack('Suomi', 'fi'), {source: 'https://api.example/7', readText});
+
+  it('gets the text once, moved by the shift made before it came', async () => {
+    const readText = vi.fn(async () => 'WEBVTT\n\n00:01.000 --> 00:02.000\nHei\n');
+    const track = listed(readText);
+    track.shift(0.5);
+    await Promise.all([track.ready(), track.ready()]);
+    await track.ready();
+    expect(readText).toHaveBeenCalledTimes(1);
+    expect(track.cues.map((cue) => [cue.startTime, cue.endTime, cue.text])).toEqual([[1.5, 2.5, 'Hei']]);
+    expect(track.shiftTotal).toBe(0.5);
+  });
+
+  it('can be tried again when it failed, a file without a cue among the failures', async () => {
+    const readText = vi.fn().mockRejectedValueOnce(new Error('Bad status code: 403')).mockResolvedValueOnce('<html></html>')
+        .mockResolvedValueOnce('WEBVTT\n\n00:01.000 --> 00:02.000\nHei\n');
+    const track = listed(readText);
+    await expect(track.ready()).rejects.toThrow('403');
+    await expect(track.ready()).rejects.toThrow();
+    await track.ready();
+    expect(track.cues).toHaveLength(1);
+  });
+
+  it('is the same track only by its file: it has no cues to compare', () => {
+    const other = Object.assign(listed(async () => ''), {source: 'https://api.example/8'});
+    expect(listed(async () => '').equals(other)).toBe(false);
+    expect(listed(async () => '').equals(listed(null))).toBe(true);
+  });
+});
+
 describe('SubtitleTrack.loadURL', () => {
   // An embedding page's subtitle link that answered 404 was read as a file without cues.
   it('says the server refused the file', async () => {

@@ -163,6 +163,54 @@ describe('SCRAPE_CAPTIONS', () => {
     ]);
   });
 
+  describe('with a long list', () => {
+    const file = (i) => `https://api.example/subtitle/file/${i}`;
+    const LABELS = ['English 1', 'English 2', 'Deutsch', 'Suomi', ...Array.from({length: 32}, (_, i) => `Other ${i}`)];
+    const request = {type: 'SCRAPE_CAPTIONS', language: 'en', names: ['english']};
+    let asked;
+
+    /** A page whose player lists LABELS, the third refused. */
+    function pageWithList() {
+      asked = [];
+      const responses = Object.fromEntries(LABELS.map((label, i) => [file(i), () => {
+        asked.push(label);
+        return new Response(`WEBVTT ${label}`, {status: label === 'Deutsch' ? 403 : 200});
+      }]));
+      const page = loadContentScript({responses});
+      page.window.player = {config: {subtitles: LABELS.map((label, i) => ({label, url: file(i), default: label === 'Suomi'}))}};
+      return page;
+    }
+
+    it('reads the one the page shows and those in the user\'s language, and names the rest', async () => {
+      const tracks = await pageWithList().send(request);
+      expect(asked).toEqual(['Suomi', 'English 1', 'English 2']);
+      expect(tracks.map((track) => track.label)).toEqual(['Suomi', ...LABELS.filter((label) => label !== 'Suomi')]);
+      expect(tracks[1]).toMatchObject({label: 'English 1', data: 'WEBVTT English 1'});
+      expect(tracks[3]).toEqual({source: file(2), label: 'Deutsch', language: '', chosen: false, unread: true});
+    });
+
+    it('reads one when it is picked, and says why it could not', async () => {
+      const page = pageWithList();
+      await page.send(request);
+      asked = [];
+      expect(await page.send({type: 'READ_SUBTITLE', url: file(9)})).toEqual({data: 'WEBVTT Other 5', status: 200});
+      expect(await page.send({type: 'READ_SUBTITLE', url: file(2)})).toEqual({data: null, status: 403});
+      expect(asked).toEqual(['Other 5', 'Deutsch']);
+      // Only what the page named.
+      expect(await page.send({type: 'READ_SUBTITLE', url: 'https://router.example/'})).toBe(null);
+    });
+
+    it('reads at most eight of a language, a later look included', async () => {
+      const page = pageWithList();
+      const other = {...request, language: 'xx', names: ['other']};
+      const tracks = await page.send(other);
+      expect(asked).toHaveLength(8);
+      const known = tracks.filter((track) => track.data).map((track) => track.source);
+      await page.send({...other, known});
+      expect(asked).toHaveLength(8);
+    });
+  });
+
   it('takes the cues of a track whose file is gone: a blob: the page revoked', async () => {
     const page = loadContentScript();
     const track = addTrack(page, 'blob:https://site.example/0b6f');

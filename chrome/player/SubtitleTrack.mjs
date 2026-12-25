@@ -22,6 +22,33 @@ export class SubtitleTrack {
     /** @type {Array<VTTRegion>} */
     this.regions = [];
     this.shiftTotal = 0;
+    /** @type {string|undefined} The address of the file, of one a page gave. */
+    this.source = undefined;
+    /** @type {?(() => Promise<string>)} Gets the text of one that is listed without it. */
+    this.readText = null;
+    /** @type {?Promise<void>} */
+    this.reading = null;
+  }
+
+  /**
+   * Gets the text of one listed without it, once; a shift made meanwhile holds.
+   * @return {Promise<void>}
+   */
+  ready() {
+    if (this.reading || !this.readText) return this.reading || Promise.resolve();
+    this.reading = this.readText().then((text) => {
+      // Come another way meanwhile.
+      if (!this.readText) return;
+      this.loadText(text);
+      this.checkHasCues();
+      const by = this.shiftTotal;
+      this.shiftTotal = 0;
+      this.shift(by);
+      this.readText = null;
+    }).finally(() => {
+      this.reading = null;
+    });
+    return this.reading;
   }
 
   /**
@@ -132,11 +159,14 @@ export class SubtitleTrack {
   }
 
   /**
-   * Whether two tracks are the same subtitles: the same cues, unless the name and the language both differ.
+   * Whether two tracks are the same subtitles: the same file, or the same cues, unless the name and the language both differ.
    * @param {SubtitleTrack} otherTrack
    * @return {boolean}
    */
   equals(otherTrack) {
+    if (this.source && this.source === otherTrack.source) return true;
+    if (this.readText || otherTrack.readText) return false;
+
     if (this.label !== otherTrack.label && this.language !== otherTrack.language) {
       return false;
     }

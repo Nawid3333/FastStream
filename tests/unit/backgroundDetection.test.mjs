@@ -392,7 +392,7 @@ describe('the captions of a page', () => {
     await bg.click(1);
     await bg.wait(200);
     // An answer within a second: the player waits for it.
-    expect(bg.sent('SCRAPE_CAPTIONS').map(({message}) => message)).toEqual([{type: 'SCRAPE_CAPTIONS', known: [], withinMs: 900}]);
+    expect(bg.sent('SCRAPE_CAPTIONS').map(({message}) => message)).toEqual([{type: 'SCRAPE_CAPTIONS', known: [], playing: [STREAM], language: 'en', names: ['english'], withinMs: 900}]);
     const types = bg.sentToTabs.map(({message}) => message.type);
     expect(types.indexOf('OPEN_PLAYER')).toBeGreaterThan(types.indexOf('SCRAPE_CAPTIONS'));
     await sourcesForPlayer();
@@ -408,8 +408,8 @@ describe('the captions of a page', () => {
     expect(bg.sent('LATE_SUBTITLES')).toEqual([]);
     listed = [EN, DE];
     await bg.wait(12000);
-    expect(bg.sent('SCRAPE_CAPTIONS').at(-1).message.known).toContain(EN.source);
-    expect(bg.sent('LATE_SUBTITLES').map(({message, frameId}) => ({frameId, subtitles: message.subtitles}))).toEqual([{frameId: 5, subtitles: [DE]}]);
+    expect(bg.sent('SCRAPE_CAPTIONS').at(-1).message).toMatchObject({known: [EN.source], playing: [STREAM]});
+    expect(bg.sent('LATE_SUBTITLES').map(({message, frameId}) => ({frameId, subtitles: message.subtitles}))).toEqual([{frameId: 5, subtitles: [{...DE, frameId: 0}]}]);
     bg.sentToTabs.length = 0;
     await bg.message({type: 'REQUEST_SOURCES'}, {tabId: 1, frameId: 5});
     await bg.wait(100);
@@ -442,6 +442,41 @@ describe('the captions of a page', () => {
     await sourcesForPlayer();
     expect(bg.sent('SOURCES')[0].message.subtitles).toEqual([expect.objectContaining(slow)]);
     expect(bg.sent('SOURCES')[0].message.subtitles[0].headers).toBeDefined();
+  });
+
+  it('of a long list go by their names, and the page reads one the user picks', async () => {
+    await offPage();
+    const unread = {source: 'https://api.test/file/7', label: 'Suomi', language: '', chosen: false, unread: true};
+    listed = [EN, unread];
+    await bg.click(1);
+    await bg.wait(200);
+    await sourcesForPlayer();
+    expect(bg.sent('SOURCES')[0].message.subtitles).toMatchObject([EN, {...unread, frameId: 0}]);
+    // Its later looks bring it no second time.
+    await bg.wait(12000);
+    expect(bg.sent('LATE_SUBTITLES')).toEqual([]);
+
+    const pick = {type: 'READ_SUBTITLE', url: unread.source, frameId: 0};
+    await bg.message(pick, {tabId: 1, frameId: 5});
+    expect(bg.sent('READ_SUBTITLE')).toEqual([{tabId: 1, frameId: 0, message: {type: 'READ_SUBTITLE', url: unread.source}}]);
+    // For a player in a tab of its own: the page's tab.
+    await bg.message({...pick, tabId: 1}, {tabId: 9, frameId: 0});
+    expect(bg.sent('READ_SUBTITLE').at(-1)).toMatchObject({tabId: 1, frameId: 0});
+    bg.sentToTabs.length = 0;
+    // Only for FastStream's own pages, and only by a page's frame.
+    await bg.message({...pick, frameId: 5}, {tabId: 1, frameId: 5});
+    await bg.message(pick, {tabId: 1, frameId: 0, url: PAGE});
+    expect(bg.sent('READ_SUBTITLE')).toEqual([]);
+  });
+
+  it('of a long list that the page asks for itself is the one it shows', async () => {
+    await offPage();
+    listed = [EN, {source: 'https://cdn.test/s/fi.vtt', label: 'Suomi', language: 'fi', chosen: false, unread: true}];
+    await bg.click(1);
+    await bg.wait(200);
+    await bg.request({tabId: 1, url: 'https://cdn.test/s/fi.vtt'}, {responseHeaders: [{name: 'Content-Type', value: 'text/vtt'}]});
+    await sourcesForPlayer();
+    expect(bg.sent('SOURCES')[0].message.subtitles[1]).toMatchObject({label: 'Suomi', chosen: true, unread: false});
   });
 
   it('are not asked for again once the page went on to another', async () => {

@@ -40,6 +40,37 @@ const videojs = (script) => doc('<link rel="stylesheet" href="/npm/video.js/dist
       };
       ${script}
     </script>`);
+/**
+ * A page's own player in React: its list is only in the state of a component around the video. The other episodes
+ * have theirs further out.
+ * @param {string} list - Where it gets it.
+ * @return {string}
+ */
+const inReact = (list) => doc('', `<div id="root"></div>
+    <script type="module">
+      const modules = {};
+      for (const [name, file] of [['react', '/npm/react/cjs/react.production.js'], ['scheduler', '/npm/scheduler/cjs/scheduler.production.js'],
+        ['react-dom', '/npm/react-dom/cjs/react-dom.production.js'], ['react-dom/client', '/npm/react-dom/cjs/react-dom-client.production.js']]) {
+        const module = modules[name] = {exports: {}};
+        new Function('module', 'exports', 'require', await (await fetch(file)).text())(module, module.exports, (needed) => modules[needed].exports);
+      }
+      const {createElement, useEffect, useState} = modules.react.exports;
+      const season = [1, 2].map((n) => ({title: 'Episode ' + n, subtitles: [{label: 'English', url: '/other/' + n + '.vtt'}]}));
+      function Player() {
+        const [answer, setAnswer] = useState({status: 'pending'});
+        useEffect(() => {
+          fetch('${list}').then((response) => response.json()).then((data) => setAnswer({status: 'success', data}));
+        }, []);
+        return createElement('div', {style: {width: 800, height: 450}},
+            createElement('video', {src: '${file()}', muted: true, autoPlay: true, playsInline: true, controls: true, width: 800, height: 450}),
+            createElement('button', null, answer.status));
+      }
+      function App() {
+        const [episodes] = useState(season);
+        return createElement('main', null, createElement(Player), episodes.map((episode) => createElement('p', {key: episode.title}, episode.title)));
+      }
+      modules['react-dom/client'].exports.createRoot(document.getElementById('root')).render(createElement(App));
+    </script>`);
 
 /**
  * Each page: the packages it loads from /npm/, and the page as the library's docs set subtitles up.
@@ -48,7 +79,7 @@ const videojs = (script) => doc('<link rel="stylesheet" href="/npm/video.js/dist
 const PAGES = {
   videojs: {packages: ['video.js'], page: () => videojs('addSubtitles();')},
   // The page gets its list after the video, as from an API.
-  late: {packages: ['video.js'], page: () => videojs('player.one("playing", () => setTimeout(addSubtitles, 2500));')},
+  late: {packages: ['video.js'], page: () => videojs('setTimeout(addSubtitles, 5000);')},
   artplayer: {
     packages: ['artplayer'],
     page: () => doc('', `${BOX}
@@ -135,6 +166,7 @@ const PAGES = {
           playback: {externalTracks: [{lang: 'en', label: 'English', src: '/subs/en', kind: 'subtitles'}, {lang: 'de', label: 'Deutsch', src: '/subs/de', kind: 'subtitles'}]}});
       </script>`),
   },
+  react: {packages: ['react', 'react-dom', 'scheduler'], page: () => inReact('/api/list')},
   // Playerjs has no npm release: its setup string is what FastStream reads.
   playerjs: {
     packages: [],
@@ -174,7 +206,13 @@ async function answer(req, res) {
     res.writeHead(200, {'Content-Type': type, 'Cache-Control': 'no-store'});
     res.end(body);
   };
-  const language = Object.keys(TEXTS).find((known) => pathname === `/subs/${known}` || pathname === `/subs/${known}.vtt`);
+  const language = Object.keys(TEXTS).find((known) => pathname === `/subs/${known}` || pathname === `/subs/${known}.vtt` ||
+    pathname === `/api/subtitle-file/1/${known}`);
+  if (!language && pathname.startsWith('/api/subtitle-file/')) {
+    asked.push(pathname);
+    res.writeHead(403);
+    return res.end();
+  }
   if (language) {
     asked.push(language);
     return send('text/vtt; charset=utf-8', vtt(language));
@@ -183,10 +221,16 @@ async function answer(req, res) {
     return send('application/json', JSON.stringify([['English', 'en'], ['Deutsch', 'de']]
         .map(([label, tag]) => ({label, language: tag, lines: [[0.5, 4, TEXTS[tag]]]}))));
   }
+  if (pathname === '/api/list' || pathname === '/api/long-list') {
+    const others = pathname === '/api/list' ? [] : Array.from({length: 38}, (_, i) => [`x${i}`, `Language ${i}`]);
+    return send('application/json', JSON.stringify([['en', 'English'], ['de', 'Deutsch'], ...others]
+        .map(([tag, display], i) => ({id: `${tag}-${i}`, display, file: `/api/subtitle-file/1/${tag}`}))));
+  }
   if (pathname.startsWith('/npm/')) {
     const body = await playerLibraryFile(decodeURIComponent(pathname.slice('/npm/'.length)));
     if (body) return send(NPM_FILE_TYPES[pathname.split('.').pop()] || 'application/octet-stream', body);
   }
+  if (pathname === '/p/long') return send('text/html; charset=utf-8', inReact('/api/long-list'));
   const name = NAMES.find((known) => pathname === `/p/${known}`);
   if (name) return send('text/html; charset=utf-8', PAGES[name].page());
   res.writeHead(404);
@@ -287,8 +331,8 @@ describe('the subtitles a page\'s player offers', function() {
       const name = NAMES.includes('dplayer') ? 'dplayer' : NAMES[0];
       await openPage(name);
       await browser.pause(3000);
-      // Only what the page's player asked for: DPlayer loads the one it shows.
-      if (name === 'dplayer') expect([...new Set(asked)]).toEqual(['en']);
+      // None but the one DPlayer shows, which it asks for itself.
+      if (name === 'dplayer') expect(asked).not.toContain('de');
       await clickToolbar();
       expect(await subtitleMenu(name)).toEqual(expected(name));
     });
@@ -305,6 +349,32 @@ describe('the subtitles a page\'s player offers', function() {
         const tracks = await subtitleMenu(name);
         console.log(`      ${name}:`, JSON.stringify(tracks));
         expect(tracks).toEqual(expected(name));
+      });
+    }
+
+    if (NAMES.includes('react')) {
+      it('all of a long list, each read once it is picked', async function() {
+        await openPage('long');
+        expect(await subtitleMenu('long')).toHaveLength(40);
+        // The read ones first, then as the page has them.
+        expect(await browser.execute(() => window.fastStream.interfaceController.subtitlesManager.tracks.slice(0, 3).map((track) => track.label)))
+            .toEqual(['English', 'Deutsch', 'Language 0']);
+        // The user's language only.
+        expect([...new Set(asked)]).toEqual(['en']);
+        const pick = (label) => browser.execute((label) => {
+          [...document.querySelectorAll('.subtitle-track-name')].find((row) => row.textContent.endsWith(label)).click();
+        }, label);
+        const active = () => browser.execute(() => window.fastStream.interfaceController.subtitlesManager.activeTracks
+            .map((track) => `${track.label}: ${track.cues.map((cue) => cue.text)}`));
+        await pick('Deutsch');
+        await browser.waitUntil(async () => (await active()).includes(`Deutsch: ${TEXTS.de}`),
+            {timeout: 5000, interval: 100, timeoutMsg: 'the picked track never got its text'});
+        // The site refuses it.
+        await pick('Language 7');
+        await browser.waitUntil(() => browser.execute(() => !!document.querySelector('.fs-toast-error')?.textContent.includes('403')),
+            {timeout: 5000, interval: 100, timeoutMsg: 'nothing said that the file was refused'});
+        expect((await active()).filter((track) => track.startsWith('Language'))).toEqual([]);
+        expect([...new Set(asked)]).toEqual(['en', 'de', '/api/subtitle-file/1/x7']);
       });
     }
   });

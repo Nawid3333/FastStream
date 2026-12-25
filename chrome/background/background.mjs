@@ -730,6 +730,7 @@ export const MessageSenders = {
   [MessageTypes.REQUEST_PLAYLIST_POLL]: 'own',
   [MessageTypes.PAGE_QUALITY_PROBE]: 'own',
   [MessageTypes.PAGE_QUALITY_SELECT]: 'own',
+  [MessageTypes.READ_SUBTITLE]: 'own',
   [MessageTypes.MPV_USER_PLAY]: 'any',
   [MessageTypes.SHORTCUT_CANCELLED]: 'any',
   [MessageTypes.FRAME_ADDED]: 'any',
@@ -1055,6 +1056,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       sendPageMediaHold(tab);
     }
+  } else if (msg.type === MessageTypes.READ_SUBTITLE) {
+    // The page that named the file reads it: with its own rights, not with FastStream's.
+    const pageTab = typeof msg.tabId === 'number' ? Tabs.getTab(msg.tabId) : tab;
+    const page = typeof msg.frameId === 'number' ? pageTab?.getFrame(msg.frameId) : null;
+    if (!page || page.isPlayer) {
+      sendResponse(null);
+      return;
+    }
+    askFrame(page.tab.tabId, {type: msg.type, url: msg.url}, {frameId: page.frameId}, 'read_subtitle', CaptionsAnswerWaitMs)
+        .then((answer) => sendResponse(answer ?? null)).catch(() => sendResponse(null));
+    return true;
   } else if (msg.type === MessageTypes.PAGE_QUALITY_PROBE || msg.type === MessageTypes.PAGE_QUALITY_SELECT) {
     // To the page frame the player's source came from: the one the player is in. What the page loads for a quality
     // it switches to is no new stream: a frame with a player is not watched (onHeadersReceived).
@@ -2052,10 +2064,12 @@ async function loadCustomPatternsFile(matcher, fileStr) {
  * @param {string} [name] - The file's, where its address does not tell it.
  */
 function handleSubtitles(url, frame, headers, time = Date.now(), name = '') {
-  const subtitles = frame.getSubtitles();
-  if (subtitles.find((a) => {
-    return a.source === url;
-  })) return;
+  const known = /** @type {*} */ (frame.getSubtitles().find((a) => a.source === url));
+  if (known) {
+    // One of a long list, now asked for by the page: its player shows it.
+    if (known.unread) Object.assign(known, {headers, time, unread: false, chosen: true});
+    return;
+  }
 
   if (Logging) console.log('Found subtitle', url);
   const u = (new URL(url)).pathname.split('/').pop() || '';
@@ -2555,9 +2569,10 @@ function sendLateCaptions(player, page, handed) {
   for (const ms of LateCaptionsAtMs) {
     setTimeout(async () => {
       if (!open()) return;
-      const subs = await scrapeCaptionsTags(page, {known: handed});
+      const subs = await scrapeCaptionsTags(page, {known: handed, sources: /** @type {*} */ (page.handedTo(player.frameId)?.sources)});
       if (!Array.isArray(subs) || !open()) return;
-      const late = subs.filter((sub) => sub?.data && !handed.some((known) => known.source === sub.source && known.data));
+      const late = subs.filter((sub) => sub && (sub.data ? !handed.some((known) => known.source === sub.source && known.data) :
+        sub.unread && !handed.some((known) => known.source === sub.source))).map((sub) => ({...sub, frameId: page.frameId}));
       if (late.length === 0) return;
       handed.push(...late);
       chrome.tabs.sendMessage(player.tab.tabId, {type: MessageTypes.LATE_SUBTITLES, subtitles: late}, {frameId: player.frameId}, () => {
@@ -2570,19 +2585,24 @@ function sendLateCaptions(player, page, handed) {
 /**
  * The frame's <track> elements and what its page's player lists, read by content.js: not again what is known.
  * @param {FrameHolder} frame
- * @param {{waitMs?: number, known?: Array<{source?: string, data?: string}>}} [options] - waitMs: what is read by
- *   then is the answer.
+ * @param {{waitMs?: number, known?: Array<{source?: string, data?: string}>, sources?: Array<{url: string}>}} [options] -
+ *   waitMs: what is read by then is the answer; sources: streams of the page that a player has taken.
  * @return {Promise<*>} Undefined when the page did not answer.
  */
-export async function scrapeCaptionsTags(frame, {waitMs, known = []} = {}) {
+export async function scrapeCaptionsTags(frame, {waitMs, known = [], sources = []} = {}) {
   const tabId = frame.tab.tabId;
   const frameId = frame.frameId;
   if (tabId < 0) return null;
 
   const read = [...frame.getSubtitles(), ...known].filter((sub) => 'data' in sub && sub.data).map((sub) => sub.source);
+  const {language, names} = await PageSubtitles.wanted();
   return askFrame(tabId, {
     type: MessageTypes.SCRAPE_CAPTIONS,
     known: read,
+    // Which of a page's videos the subtitles must be of.
+    playing: [...frame.getSources(), ...sources].map(({url}) => url),
+    language,
+    names,
     // Its answer takes a moment to get here.
     ...(waitMs ? {withinMs: waitMs - 100} : {}),
   }, {frameId: frameId}, 'scrape_captions', waitMs || CaptionsAnswerWaitMs);
@@ -2593,7 +2613,8 @@ export const ScrapedCaptionsKeptMax = 64 * 1024 * 1024;
 
 /**
  * Past ScrapedCaptionsKeptMax, read tracks go oldest first, this answer's last; files seen loaded (no text) stay.
- * One the page is still reading only names a file seen loaded: an address the page alone names is not fetched from here.
+ * One without its text only names a file seen loaded: an address the page alone names is not fetched from here. Of a
+ * long list (unread) it stays, for the page to read once it is picked.
  * @param {FrameHolder} frame
  * @param {*} subs
  */
@@ -2604,10 +2625,10 @@ export function takeScrapedCaptions(frame, subs) {
   const subtitles = frame.getSubtitles();
   subs.forEach((s) => {
     const index = subtitles.findIndex((ss) => ss.source === s.source);
-    if (!s.data) {
-      if (index !== -1) Object.assign(subtitles[index], s, {label: s.label || subtitles[index].label});
-    } else if (index === -1) {
-      subtitles.push(s);
+    if (index === -1) {
+      if (s.data || s.unread) subtitles.push(s);
+    } else if (!s.data) {
+      Object.assign(subtitles[index], {label: s.label || subtitles[index].label, language: s.language, chosen: s.chosen});
     } else {
       subtitles[index] = s;
     }
@@ -2937,7 +2958,8 @@ async function sendSourcesToMainFramePlayers(frame) {
       const since = (/** @type {object} */ found) => !tab.clearedSources.has(found);
       chrome.tabs.sendMessage(tab.tabId, {
         type: MessageTypes.SOURCES,
-        subtitles: frame.getSubtitles().filter(since),
+        // Whose page reads one that is only named (READ_SUBTITLE).
+        subtitles: frame.getSubtitles().filter(since).map((sub) => ({...sub, tabId: frame.tab.tabId, frameId: frame.frameId})),
         sources: frame.getSources().filter(since),
         autoSetSource: false,
       }, () => {

@@ -1399,7 +1399,8 @@ countdown seconds), `mpvThinHost.test.mjs` (`loadInto` and `playMpv` with queue,
   because vtt.js takes its window from the global scope when it loads.
   The helper takes 8 tracks, and a page can list 60 by the alphabet (measured, English the tenth): the one its player
   shows goes first, then the user's subtitle language (by its tag, else by the label: "German", "Deutsch"), then the
-  page's order (2026-12-25; before, whichever eight had answered first). The same subtitles found two ways go once.
+  page's order (2026-12-25; before, whichever eight had answered first). The same subtitles found two ways go once. Of
+  a list longer than eight only the read ones go (`player.md`, "The subtitles a page's own player offers").
 - **`MpvBackend.addSubtitles`** - A track over the helper's 1,048,576 UTF-16 units
   (`MaxSubtitleChars` there and here) is left out: the helper refuses the whole play message for
   one. A message may be 16 MB and has room for such a track, where the 1 MB of a message without

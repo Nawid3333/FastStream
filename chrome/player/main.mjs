@@ -10,7 +10,7 @@ import {EnvUtils} from './utils/EnvUtils.mjs';
 import {resumesIn} from './utils/ReloadedVideo.mjs';
 import {STILLS_LENGTH, StreamLength} from './utils/StreamLength.mjs';
 import {StreamPick} from './utils/StreamPick.mjs';
-import {loadSubtitles} from './utils/SubtitleFetch.mjs';
+import {bySubtitleOrder, loadSubtitles, readFromPage} from './utils/SubtitleFetch.mjs';
 import {desiredHeight, pickQuality} from './utils/PageQualityPick.mjs';
 import {URLUtils} from './utils/URLUtils.mjs';
 import {Utils} from './utils/Utils.mjs';
@@ -34,12 +34,14 @@ const PlayerNoticeMs = 12000;
 
 /**
  * A subtitle track once loadSubtitles() fetched its text; score is sortSubtitles()'s for its language.
- * @typedef {{label: string, language: string, data: string, score?: number}} SubtitleData
+ * @typedef {{label: string, language: string, data: string, score?: number, source?: string, chosen?: boolean}} SubtitleData
  */
 
 /** @type {typeof import('./options/defaults/DefaultOptions.mjs').DefaultOptions|null} */
 let OPTIONS = null;
 /** @type {number|null} */ let optionSendTime = null;
+/** @type {number|undefined} The client's subtitlesGeneration as the page's subtitles came. */
+let listedGeneration;
 if (EnvUtils.isExtension()) {
   chrome.runtime.onMessage.addListener(
       (request, sender, sendResponse) => {
@@ -60,8 +62,7 @@ if (EnvUtils.isExtension()) {
           });
           return true;
         } else if (request.type === MessageTypes.LATE_SUBTITLES && window.fastStream) {
-          // Turned on by itself only while none is: the user may have picked one meanwhile.
-          addSubtitles(request.subtitles, window.fastStream.interfaceController.subtitlesManager.activeTracks.length === 0).catch((e) => console.error('Taking late subtitles failed', e));
+          addLateSubtitles(request.subtitles).catch((e) => console.error('Taking late subtitles failed', e));
         } else if (request.type === MessageTypes.VPN_ALLOWED && window.fastStream) {
           window.fastStream.vpnPrompt.onAllowed();
         } else if (request.type === MessageTypes.MPV_ASKING && window.fastStream) {
@@ -225,9 +226,23 @@ async function recieveSources(request, sendResponse) {
   }
 
   // Subtitles last: the steps above are the ones the user waits for.
+  listedGeneration = /** @type {FastStreamWindow} */ (window).fastStream.subtitlesGeneration;
   if (subs) await addSubtitles(subs, request.autoSetSource);
 
   sendResponse('sources_recieved');
+}
+
+/**
+ * What the page listed only later, or read slowly. Not once the list was cleared, by the user or for the next video;
+ * and one is turned on by itself only when none could be before: the user may have turned it off.
+ * @param {import('./utils/SubtitleFetch.mjs').SentSubtitle[]} subs
+ * @return {Promise<void>}
+ */
+async function addLateSubtitles(subs) {
+  const {fastStream} = /** @type {FastStreamWindow} */ (window);
+  if (fastStream.subtitlesGeneration !== listedGeneration) return;
+  const {tracks, activeTracks} = fastStream.interfaceController.subtitlesManager;
+  await addSubtitles(subs, activeTracks.length === 0 && tracks.every((/** @type {SubtitleTrack} */ track) => track.readText));
 }
 
 /**
@@ -241,11 +256,12 @@ async function addSubtitles(subs, autoset) {
   // Cleared while they were fetched (the next video set, or the user's "clear"): they are the video before's.
   const generation = fastStream.subtitlesGeneration;
   const {subtitleDownloadController} = fastStream.interfaceController.subtitlesManager;
-  const loaded = await loadSubtitles(subs, subtitleDownloadController.signal);
+  const loaded = await loadSubtitles(subs.filter((sub) => !sub?.unread), subtitleDownloadController.signal);
   const sorted = await sortSubtitles(/** @type {SubtitleData[]} */ (loaded));
   if (generation !== fastStream.subtitlesGeneration) return;
   for (const sub of sorted) {
     const track = new SubtitleTrack(sub.label, sub.language);
+    track.source = sub.source;
     try {
       track.loadText(sub.data);
       if (track.cues.length > 0) {
@@ -254,6 +270,12 @@ async function addSubtitles(subs, autoset) {
     } catch (e) {
       console.error(e);
     }
+  }
+  for (const sub of subs.filter((sub) => sub?.unread)) {
+    const track = new SubtitleTrack(sub.label, sub.language);
+    track.source = sub.source;
+    track.readText = () => readFromPage(sub);
+    fastStream.loadSubtitleTrack(track, false);
   }
 }
 
@@ -272,7 +294,8 @@ async function sortSubtitles(subs) {
     defLang = subtitlesSettings.defaultLanguage;
   }
 
-  // Before the languages found below join.
+  // Before the languages found below join. Of the same subtitles found twice the first is listed: the one its page
+  // names, not the one named by its address.
   const named = new Set(subs.filter((sub) => sub.language));
   await Promise.all(subs.map((sub) => {
     return /** @type {Promise<void>} */ (new Promise((resolve, reject)=>{
@@ -305,12 +328,7 @@ async function sortSubtitles(subs) {
     }));
   }));
 
-  // Of the same subtitles found twice the first is listed: the one its page names, not the one named by its address.
-  subs.sort((a, b) => {
-    return /** @type {number} */ (b.score) - /** @type {number} */ (a.score) || Number(named.has(b)) - Number(named.has(a));
-  });
-
-  return subs;
+  return subs.sort((a, b) => bySubtitleOrder(a, b) || Number(named.has(b)) - Number(named.has(a)));
 }
 
 async function loadOptions() {

@@ -8,7 +8,7 @@ import pageSubtitlesSource from '../../chrome/page-subtitles.js?raw';
 // player-libraries.json pins; JW Player's from @types/jwplayer 8.31, Playerjs's from the setups sites use);
 // player-subtitles.e2e.mjs runs it on the real ones.
 
-const context = vm.createContext({URL, console});
+const context = vm.createContext({URL, console, performance});
 vm.runInContext(pageObjectsSource, context, {filename: 'chrome/page-objects.js'});
 vm.runInContext(pageSubtitlesSource, context, {filename: 'chrome/page-subtitles.js'});
 const PageSubtitles = vm.runInContext('PageSubtitles', context);
@@ -34,9 +34,10 @@ const video = (textTracks = [], more = {}) => ({tagName: 'VIDEO', currentSrc: 'h
  * @param {Object} [on.page]
  * @param {Array<Object>} [on.videos]
  * @param {Array<Object>} [on.elements] - The page's <track> elements.
+ * @param {Array<string>} [on.playing] - The streams the page asked for.
  * @return {{files: Array<Object>, texts: Array<Object>}}
  */
-const find = ({doc = documentOf(), page = null, videos = [video()], elements = []}) => PageSubtitles.find(doc, page, BASE, videos, elements);
+const find = ({doc = documentOf(), page = {}, videos = [video()], elements = [], playing}) => PageSubtitles.find(doc, page, BASE, videos, elements, playing);
 
 /** @param {Array<Object>} files @return {Array<Array<*>>} */
 const rows = (files) => files.map(({url, label, language, chosen}) => [url, label, language, chosen]);
@@ -63,13 +64,15 @@ describe('PageSubtitles.find, the files a player lists', () => {
   });
 
   it('Video.js: its remote text tracks, and the cues of one the page filled itself', () => {
-    const tracks = {
-      length: 3,
-      0: {src: '/subs/en.vtt', label: 'English', language: 'en', kind: 'captions', mode: 'disabled', cues: null},
-      1: {src: '/thumbs.vtt', label: '', language: '', kind: 'metadata', mode: 'hidden'},
-      2: {label: 'Own', language: 'fr', kind: 'subtitles', mode: 'showing', cues: {length: 1, 0: cue(1, 2, 'Bonjour')}},
-    };
-    const found = find({page: {videojs: Object.assign(() => {}, {getPlayers: () => ({v: {remoteTextTracks: () => tracks}, gone: null})})}});
+    // Its tracks tell all but the address by getters.
+    const track = (src, more, cues = null) => Object.defineProperties({...(src ? {src} : {}), cues_: cues || []},
+        Object.fromEntries(Object.entries({...more, cues}).map(([key, value]) => [key, {get: () => value}])));
+    const player = {remoteTextTracks_: {tracks_: [
+      track('/subs/en.vtt', {label: 'English', language: 'en', kind: 'captions', mode: 'disabled'}),
+      track('/thumbs.vtt', {label: '', language: '', kind: 'metadata', mode: 'hidden'}),
+      track('', {label: 'Own', language: 'fr', kind: 'subtitles', mode: 'showing'}, [cue(1, 2, 'Bonjour')]),
+    ]}};
+    const found = find({videos: [video([], {parentNode: {player}})]});
     expect(rows(found.files)).toEqual([['https://site.example/subs/en.vtt', 'English', 'en', false]]);
     expect(found.texts).toMatchObject([{text: 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nBonjour\n', label: 'Own', language: 'fr', chosen: true}]);
   });
@@ -77,7 +80,7 @@ describe('PageSubtitles.find, the files a player lists', () => {
   it('Artplayer: option.subtitle and the subtitle lists of its settings and controls, no quality\'s', () => {
     const art = {option: {
       subtitle: {url: '/subs/en.srt', type: 'srt', name: 'English'},
-      settings: [{html: 'Subtitle', selector: [{html: 'Off'}, {html: '<b>English</b>', url: '/subs/en.srt'}, {html: 'Deutsch', url: '/subs/de.srt?v=2'}]}],
+      settings: [{html: 'Subtitle', selector: [{html: 'Off'}, {html: '<b>English</b>', name: 'setting-1', url: '/subs/en.srt'}, {html: 'Deutsch', name: 'setting-2', url: '/subs/de.srt?v=2'}]}],
       controls: [{html: 'Quality', selector: [{html: '720p', url: '/720.mp4'}]}],
     }};
     expect(rows(find({page: {Artplayer: {instances: [art]}}}).files)).toEqual([
@@ -93,23 +96,21 @@ describe('PageSubtitles.find, the files a player lists', () => {
         {file: 'https://cdn.example/ko.vtt', label: 'Korean', lang: 'ko', kind: 'captions'},
       ]}],
       getCurrentPlaylist: () => 1,
-      getCaptionList: () => [{file: 'https://cdn.example/ko.vtt'}],
-      getCurrentCaption: () => 0,
     };
     expect(rows(find({page: {OvenPlayer: {getPlayerList: () => [player]}}}).files)).toEqual([
       ['https://cdn.example/en.vtt', 'English', 'en', false],
-      ['https://cdn.example/ko.vtt', 'Korean', 'ko', true],
+      ['https://cdn.example/ko.vtt', 'Korean', 'ko', false],
     ]);
   });
 
   it('xgplayer: the texttrack list of one in a variable of the page, as an array or as its plugin\'s config', () => {
     const list = [{url: '/en.vtt', language: 'en', text: 'English', isDefault: true}, {src: '/zh.vtt', srclang: 'zh', label: '中文'}];
-    const expected = [['https://site.example/en.vtt', 'English', 'en', true], ['https://site.example/zh.vtt', '中文', 'zh', false]];
     for (const config of [{texttrack: list}, {textTrack: {list}}]) {
-      expect(rows(find({page: {player: {config, media: {tagName: 'VIDEO'}}}}).files)).toEqual(expected);
+      expect(rows(find({page: {player: {config}}}).files)).toEqual([
+        ['https://site.example/en.vtt', 'English', 'en', true],
+        ['https://site.example/zh.vtt', '中文', 'zh', false],
+      ]);
     }
-    // Another object with such a field is no player.
-    expect(find({page: {settings: {config: {texttrack: list}}}}).files).toEqual([]);
   });
 
   it('DPlayer: its menu\'s items, and the one it plays, in a <track> of kind "metadata"', () => {
@@ -132,9 +133,7 @@ describe('PageSubtitles.find, the files a player lists', () => {
       {src: 'https://cdn.example/en.vtt', label: 'English', language: 'en-US', kind: 'subtitles', mode: 'showing'},
       {src: 'https://cdn.example/chapters.vtt', label: 'Chapters', language: 'en', kind: 'chapters', mode: 'hidden'},
     ];
-    // Where a custom element keeps its properties, seen from a content script.
-    const doc = documentOf({'media-player': [{wrappedJSObject: {textTracks}}]});
-    expect(rows(find({doc}).files)).toEqual([['https://cdn.example/en.vtt', 'English', 'en-US', true]]);
+    expect(rows(find({videos: [video([], {parentNode: {textTracks}})]}).files)).toEqual([['https://cdn.example/en.vtt', 'English', 'en-US', true]]);
   });
 
   it('Playerjs: the subtitle string of its setup, in a script or as JSON', () => {
@@ -179,20 +178,18 @@ describe('PageSubtitles.find, the files a player lists', () => {
         throw new Error('mine');
       },
     });
-    const good = {remoteTextTracks: () => [{src: 'https://cdn.example/en.vtt', kind: 'subtitles', label: 'English'}]};
+    const good = {tracks: [{src: 'https://cdn.example/en.vtt', kind: 'subtitles', label: 'English'}]};
     const page = {
       Artplayer: {instances: throwing},
       jwplayer: () => {
         throw new Error('no player');
       },
       OvenPlayer: {getPlayerList: () => ({length: 1e12})},
-      videojs: {getPlayers: () => ({
-        a: throwing,
-        c: {remoteTextTracks: () => [{kind: 'subtitles', cues: [cue({valueOf() {
-          throw new Error('mine');
-        }}, Symbol('end'), 'x')]}]},
-        b: good,
-      })},
+      a: throwing,
+      c: {kind: 'subtitles', cues: [cue({valueOf() {
+        throw new Error('mine');
+      }}, Symbol('end'), 'x')]},
+      good,
       other: throwing,
     };
     expect(find({page}).files.map((file) => file.label)).toEqual(['English']);
@@ -207,6 +204,148 @@ describe('PageSubtitles.find, the files a player lists', () => {
     }});
     find({page});
     expect(ran).toBe(false);
+  });
+});
+
+// A page with a player of its own, in React: the list is in no library and on no element, only in the state of the
+// component around the <video>. The shapes are those of React 19 and of a film page seen on 2026-12-25.
+describe('PageSubtitles.find, the list a page\'s own components hold', () => {
+  const LIST = [
+    {id: 'en-0', display: 'English 1', file: 'https://dl.subtitles.example/en/download/src-api/file/1957'},
+    {id: 'ar-2', display: 'Arabic 1', file: 'https://dl.subtitles.example/en/download/src-api/file/1958'},
+  ];
+  const LISTED = LIST.map(({display, file}) => [file, display, '', false]);
+  const hooks = (...states) => states.reduceRight((next, memoizedState) => ({memoizedState, baseState: null, baseQueue: null, queue: null, next}), null);
+
+  /**
+   * A <video> in React components, the nearest first.
+   * @param {...{props?: Object, hooks?: Array<*>, state?: Object, before?: Array<*>}} components - before: the hooks
+   *   of its twin, the render before.
+   * @return {Object}
+   */
+  function inReact(...components) {
+    const root = {current: null};
+    const top = {memoizedProps: null, memoizedState: {element: null}, stateNode: root, return: null, child: null};
+    root.current = top;
+    let parent = top;
+    let old = top;
+    for (const {props = {}, hooks: own = [], state, before} of components.toReversed()) {
+      const fiber = {memoizedProps: props, memoizedState: state || hooks(...own), stateNode: null, return: parent, sibling: null, child: null, alternate: null};
+      if (before) {
+        fiber.alternate = {memoizedProps: {}, memoizedState: hooks(...before), alternate: fiber, return: old, sibling: null, child: null};
+        old = fiber.alternate;
+      } else {
+        old = fiber;
+      }
+      parent.child = {memoizedProps: {}, memoizedState: null, return: parent, sibling: fiber, child: null, alternate: null};
+      parent = fiber;
+    }
+    // An element keeps the fiber it was made with: the twin, after an odd number of renders.
+    return video([], {currentSrc: 'blob:https://site.example/1', ['__reactFiber$x1']: old});
+  }
+  const listed = (components, more = {}) => rows(find({videos: [inReact(...components)], ...more}).files);
+
+  it('is found in a hook\'s state, though no address names a type and nothing names the list', () => {
+    expect(listed([{}, {hooks: [0, true, {status: 'success', data: LIST}]}, {props: {id: 1}}])).toEqual(LISTED);
+  });
+
+  it('is found in properties, a class\'s state, a context\'s value and what is handed to children', () => {
+    const element = (props, key = null) => ({$$typeof: Symbol.for('react.element'), key, props});
+    for (const component of [
+      {props: {subtitles: LIST}},
+      {state: {queue: [], subtitles: LIST}},
+      {props: {value: {player: {subtitles: LIST}}, children: null}},
+      {props: {children: [element({}), element({tracks: LIST})]}},
+    ]) expect(listed([{}, component])).toEqual(LISTED);
+  });
+
+  it('is found in what a hook keeps computed, beside a video address that is not the one asked for', () => {
+    const setup = {src: '/api/stream.m3u8', subtitles: LIST};
+    // useMemo's [value, what it came from], and an effect's.
+    expect(listed([{hooks: [{tag: 9, deps: [setup]}, [setup, [1]]]}])).toEqual(LISTED);
+    expect(listed([{hooks: [[LIST, null]]}])).toEqual(LISTED);
+    // A state of two files is no such pair.
+    expect(listed([{hooks: [LIST]}])).toEqual(LISTED);
+  });
+
+  it('is two lists when a component has two: the page\'s own and an API\'s', () => {
+    const own = [{label: 'Deutsch', file: '/own/de.vtt'}];
+    expect(listed([{hooks: [LIST, [own, [1]]]}])).toEqual([...LISTED, ['https://site.example/own/de.vtt', 'Deutsch', '', false]]);
+  });
+
+  it('is the nearest one', () => {
+    const outer = [{label: 'Deutsch', file: '/other.vtt'}];
+    expect(listed([{props: {tracks: LIST}}, {props: {tracks: outer}}])).toEqual(LISTED);
+  });
+
+  it('is not the film before\'s, which the twin of the render before still holds', () => {
+    const before = [{label: 'Deutsch', file: '/before.vtt'}];
+    expect(listed([{hooks: [{data: LIST}], before: [{data: before}]}, {hooks: [1], before: [0]}])).toEqual(LISTED);
+    expect(listed([{hooks: [null], before: [{data: before}]}, {hooks: [1], before: [0]}])).toEqual([]);
+  });
+
+  const episode = (n, more) => ({title: `Episode ${n}`, subtitles: [{label: 'English', file: `/e${n}/en.vtt`}, {label: 'Deutsch', file: `/e${n}/de.vtt`}], ...more});
+  const OF_2 = [['https://site.example/e2/en.vtt', 'English', '', false], ['https://site.example/e2/de.vtt', 'Deutsch', '', false]];
+
+  it('is no other episode\'s: of a season only the list of the one that names what plays', () => {
+    const season = [1, 2, 3].map((n) => episode(n, {sources: [{file: `https://cdn.example/e${n}/master.m3u8?token=1`}]}));
+    const components = [{}, {props: {season}}];
+    expect(listed(components, {playing: ['https://cdn.example/e2/master.m3u8?token=9']})).toEqual(OF_2);
+    expect(listed(components, {playing: ['https://cdn.example/e9/master.m3u8']})).toEqual([]);
+    expect(listed(components)).toEqual([]);
+    // One entry with subtitles, of another video.
+    expect(listed([{props: {season: [episode(1, {file: '/e1.mp4'}), {title: 'Episode 2', file: '/e2.mp4'}]}}])).toEqual([]);
+  });
+
+  it('is no other episode\'s when none names its video, and none of those to come', () => {
+    expect(listed([{props: {season: [episode(1), episode(2)]}}])).toEqual([]);
+    // Kept by their ids.
+    expect(listed([{props: {episodes: {e760517: episode(1), e760518: episode(2)}}}])).toEqual([]);
+    for (const key of ['nextEpisode', 'upcoming', 'related', 'recommendations']) expect(listed([{props: {[key]: episode(3)}}]), key).toEqual([]);
+    // The one in the component of the video itself.
+    expect(listed([{props: {episode: episode(2)}}, {props: {season: [episode(1), episode(2)]}}])).toEqual(OF_2);
+  });
+
+  it('is no grid\'s: the films of a page, as data and as the components drawn from it', () => {
+    const films = [1, 2, 3].map((n) => episode(n, {video: `/film${n}.mp4`}));
+    const cards = films.map((film, i) => ({$$typeof: Symbol.for('react.element'), key: String(i), props: {film}}));
+    expect(listed([{}, {props: {films, children: cards}}])).toEqual([]);
+    expect(listed([{}, {props: {children: cards}}], {playing: ['https://site.example/film2.mp4']})).toEqual(OF_2);
+  });
+
+  it('is no other list with names and addresses', () => {
+    for (const other of [
+      // A page's links, its qualities, its languages to hear, its pictures, its cue files that are no subtitles.
+      [{label: 'Subtitles', url: '/subtitles'}, {label: 'Home', url: '/'}],
+      [{label: 'Best subtitles of 2026', href: '/news/subtitles/2026'}],
+      [{title: 'Episode 12', url: '/show-12-eng-sub'}, {title: 'Episode 13', url: 'https://eng-sub.example/show-13'}],
+      [{label: '1080p', file: 'https://cdn.example/1080/index.m3u8'}, {label: '720p', file: 'https://cdn.example/720'}],
+      [{language: 'en', label: 'English', url: 'https://cdn.example/audio/1'}],
+      [{label: 'English', src: 'https://subtitles.example/flags/1.png'}],
+      [{label: 'Thumbnails', file: '/sprite/thumbs.vtt'}, {label: 'Chapters', file: '/c.vtt', kind: 'chapters'}],
+      [{label: 'English', file: '/en.ass'}],
+    ]) expect(listed([{props: {items: other}}]), JSON.stringify(other)).toEqual([]);
+    expect(listed([{props: {previewThumbnails: {label: 'x', src: '/x.vtt'}}}])).toEqual([]);
+    expect(listed([{props: {subs: [{name: 'A channel', url: '/channel/1'}]}}])).toEqual([]);
+    // Every link of a site that has the word in its name.
+    const page = [video([], {parentNode: {menu: [{title: 'Episode 12', url: '/watch/12'}]}})];
+    expect(PageSubtitles.find(documentOf(), {}, 'https://best-subtitles.example/watch/11', page, []).files).toEqual([]);
+  });
+
+  it('ends in time, however much the page holds, and does not run in circles', () => {
+    const circle = {label: 'x'};
+    circle.self = {circle, bytes: new Uint8Array(5e6)};
+    const deep = (n) => n ? Array.from({length: 40}, () => ({a: deep(n - 1), b: {n}})) : circle;
+    const start = performance.now();
+    expect(listed([{props: {store: deep(3)}}, {props: {circle}}])).toEqual([]);
+    expect(performance.now() - start).toBeLessThan(1500);
+
+    // The climb to the components counts as well: 300 of them with 300 hooks each, every one a list of 100.
+    const many = Array.from({length: 299}, () => ({hooks: Array.from({length: 299}, () => Array.from({length: 100}, () => 'x'))}));
+    const videos = [inReact(...many)];
+    const climb = performance.now();
+    find({videos});
+    expect(performance.now() - climb).toBeLessThan(300);
   });
 });
 
@@ -269,8 +408,9 @@ describe('PageSubtitles.find, cues the page has read itself', () => {
     expect(PageSubtitles.textOf(track({length: 1e9, 0: cue(1, 2, 'one')}))).toContain('one');
     expect(find({videos: [video(Array.from({length: 40}, () => track([cue(1, 2, 'x')])))]}).texts).toHaveLength(16);
     // Tracks read for nothing count too, tracks without cues do not.
-    const [none, broken, good] = [track(null), track([cue(2, 1, 'x')]), track([cue(1, 2, 'x')])];
-    expect(find({videos: [video([...Array(40).fill(none), good])]}).texts).toHaveLength(1);
-    expect(find({videos: [video([...Array(16).fill(broken), good])]}).texts).toEqual([]);
+    const [none, broken] = [track(null), track([cue(2, 1, 'x')])];
+    const before = (one, length) => [...Array.from({length}, () => ({...one})), track([cue(1, 2, 'x')])];
+    expect(find({videos: [video(before(none, 40))]}).texts).toHaveLength(1);
+    expect(find({videos: [video(before(broken, 16))]}).texts).toEqual([]);
   });
 });

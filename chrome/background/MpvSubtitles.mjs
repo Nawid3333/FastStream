@@ -34,7 +34,8 @@ async function loadTrack(text, label, language) {
 function languageNames(language) {
   if (!language) return [];
   try {
-    return ['en', language].map((locale) => (new Intl.DisplayNames([locale], {type: 'language'}).of(language) || '').toLowerCase()).filter(Boolean);
+    const names = ['en', language].map((locale) => (new Intl.DisplayNames([locale], {type: 'language'}).of(language) || '').toLowerCase());
+    return [...new Set(names)].filter(Boolean);
   } catch (e) {
     return []; // No language tag.
   }
@@ -62,10 +63,16 @@ export class MpvSubtitles {
     this.loadTrack = load;
   }
 
+  /** @return {Promise<{language: string, names: string[]}>} The user's subtitle language, and what a player's list calls it. */
+  async wanted() {
+    const language = await this.language().catch(() => undefined) || '';
+    return {language, names: languageNames(language)};
+  }
+
   /**
    * The one the page's player shows first, then those in the user's language: a page can list more than mpv takes.
    * @param {Array<{source?: string, data?: string, headers?: Array<{name: string, value: string}>, label?: string,
-   *   language?: string, chosen?: boolean}>} subs
+   *   language?: string, chosen?: boolean, unread?: boolean}>} subs
    * @return {Promise<Array<{label: string, srt: string}>>}
    */
   async toSrt(subs) {
@@ -74,12 +81,11 @@ export class MpvSubtitles {
     const tracks = [];
     for (const sub of Array.isArray(subs) ? subs : []) {
       const key = sub && (sub.source || sub.data);
-      if (typeof key !== 'string' || !key || seen.has(key)) continue;
+      if (typeof key !== 'string' || !key || seen.has(key) || sub.unread) continue;
       seen.add(key);
       tracks.push(sub);
     }
-    const language = await this.language().catch(() => undefined);
-    const names = languageNames(language);
+    const {language, names} = await this.wanted();
     const rank = (/** @type {typeof tracks[0]} */ {chosen, language: own, label}) => (chosen === true ? 100 : 0) +
       (Localize.getLanguageMatchLevel(typeof own === 'string' ? own : '', language) ||
         Number(typeof label === 'string' && names.some((name) => label.toLowerCase().startsWith(name))));

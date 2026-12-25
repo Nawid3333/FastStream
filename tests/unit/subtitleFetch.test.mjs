@@ -7,9 +7,38 @@ vi.mock('../../chrome/player/utils/RequestUtils.mjs', () => ({RequestUtils: {req
 vi.mock('../../chrome/player/utils/SubtitleUtils.mjs', () => ({
   SubtitleUtils: {decodeSubtitleBytes: (bytes) => `text of ${bytes}`},
 }));
-const {loadSubtitles} = await import('../../chrome/player/utils/SubtitleFetch.mjs');
+const {bySubtitleOrder, loadSubtitles, readFromPage} = await import('../../chrome/player/utils/SubtitleFetch.mjs');
 
 const answer = (status, body) => ({status, response: body, getResponseHeader: () => 'text/vtt'});
+
+describe('bySubtitleOrder', () => {
+  const order = (subs) => subs.toSorted(bySubtitleOrder).map((sub) => sub.label);
+
+  it('puts the one the page shows first, then the user\'s language, else keeps the page\'s order', () => {
+    expect(order([
+      {label: 'Suomi', score: 0},
+      {label: 'English 1', score: 98},
+      {label: 'English 2, 30 lines', score: 100},
+      {label: 'English and Deutsch', score: 60},
+      {label: 'Deutsch', score: 0, chosen: true},
+    ])).toEqual(['Deutsch', 'English 1', 'English 2, 30 lines', 'English and Deutsch', 'Suomi']);
+  });
+});
+
+describe('readFromPage', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('gets the text from the page\'s frame, or says why not', async () => {
+    const answers = [{data: 'WEBVTT', status: 200}, {data: null, status: 403}, null];
+    const sendMessage = vi.fn(async () => answers.shift());
+    vi.stubGlobal('chrome', {runtime: {sendMessage}});
+    const sub = {source: 'https://api.example/7', frameId: 3, label: 'Suomi', unread: true};
+    expect(await readFromPage(sub)).toBe('WEBVTT');
+    expect(sendMessage.mock.calls).toEqual([[{type: 'READ_SUBTITLE', url: sub.source, tabId: undefined, frameId: 3}]]);
+    await expect(readFromPage(sub)).rejects.toThrow('Bad status code: 403');
+    await expect(readFromPage(sub)).rejects.toThrow(Error);
+  });
+});
 
 describe('loadSubtitles', () => {
   beforeEach(() => {
