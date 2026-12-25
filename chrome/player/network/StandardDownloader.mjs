@@ -1,6 +1,7 @@
 // @ts-check
 import {DownloadStatus} from '../enums/DownloadStatus.mjs';
 import {isLocalDetour} from '../utils/LocalAddress.mjs';
+import {PageFetch} from './PageFetch.mjs';
 import {SpeedTracker} from './SpeedTracker.mjs';
 import {FIRST_BYTE_TIMEOUT_MS, FetchLoader, STALL_TIMEOUT_MS} from './FetchLoader.mjs';
 
@@ -92,7 +93,7 @@ export class StandardDownloader {
 
     const defaultConfig = {
       timeout: STALL_TIMEOUT_MS,
-      firstByteTimeout: FIRST_BYTE_TIMEOUT_MS,
+      firstByteTimeout: this.firstByteWait(entry),
       maxRetry: 6,
       retryDelay: 1000,
       maxRetryDelay: 64000,
@@ -118,6 +119,18 @@ export class StandardDownloader {
       console.error('Failed to get request for entry:', err);
       this.fail(this.loader.stats, {code: 0, text: String(err?.message || err)});
     });
+  }
+
+  /**
+   * The first try of a load that has others gives up sooner where the host's answers begin soon. Not through the page: its
+   * worker may load a large piece before it answers.
+   * @param {DownloadEntry} entry
+   * @return {number|((retries: number) => number)}
+   */
+  firstByteWait(entry) {
+    const wait = this.manager?.firstByteWait;
+    if (!wait || (entry.config?.maxRetry ?? Infinity) < 2) return FIRST_BYTE_TIMEOUT_MS;
+    return (retries) => (retries || PageFetch.routes(entry.url) ? FIRST_BYTE_TIMEOUT_MS : wait.of(hostOf(entry.url), FIRST_BYTE_TIMEOUT_MS));
   }
 
   /**
@@ -194,6 +207,7 @@ export class StandardDownloader {
   async onSuccess(response, stats, entry, xhr) {
     this.updateSpeed(stats);
     const current = /** @type {DownloadEntry} */ (this.entry);
+    if (stats.loading.body) this.manager.firstByteWait?.note(hostOf(current.url), stats.loading.body - stats.loading.start);
     this.delivering = true;
     try {
       await current.onSuccess(response, stats, current, xhr);

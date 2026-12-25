@@ -665,6 +665,11 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   the wait for an answer's first body byte stays 30 s (`firstByteTimeout`; with it 11.2 s, 2
   rounds). A 6 s first byte (`--ttfb 6000`, 4 rounds, the 10 s form) timed nothing out: every row
   the same. DASH segments keep their 10 s for both (`DashLoader`, as before).
+- **A first try waits less for its first byte where the host answers soon (`FirstByteWait`, 2026-12-25).** A connection that
+  never answered cost playback the 30 s above. After three answers of a host a load's first try gets 8 times the slowest of the
+  last 8, 5 to 30 s, also one that went out before those answers; every later try has the 30 s, so a server that turned slow still
+  plays. Not a load without a second try, nor one through the page (its worker may load a large piece before it answers).
+  Simulated, 1 answer in 15 silent, stalled in all: 39.7 -> 2.1 s (3 Mbit/s a connection), 32.0 -> 4.8 s (6 Mbit/s shared); a server with 3 s to its first byte the same.
 - **A server that gives no answer is asked again every 4 s at least (`NO_ANSWER_WAIT_MS`, 2026-12-25).** A load waits 1, 2, 4,
   8, 16 and 32 s between its tries: a server back after 18 s was asked at 31 s. A wait of over 4 s now has tries within it. They
   count as the one retry, so a load gives up when it did (63 s), and one with few retries is as before. Any answer (5xx, 429) has

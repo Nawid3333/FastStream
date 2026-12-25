@@ -9,7 +9,7 @@ import {StreamQuery} from './StreamQuery.mjs';
 
 /** @typedef {{aborted: boolean, timedout: boolean, loaded: number, total: number, retry: number, chunkCount: number, bwEstimate: number, loading: {start: number, first: number, body?: number, end: number}, parsing: {start: number, end: number}, buffering: {start: number, first: number, end: number}, error?: {code: number, text: string, retryAfter?: number, page?: string, viaPage?: boolean}}} LoaderStats */
 /** @typedef {{url: string, method?: string, headers?: Object<string, string>, body?: *, responseType?: string, rangeStart: number, rangeEnd: number, tailFrom?: number}} LoaderRequest */
-/** @typedef {{retryDelay: number, timeout: number, firstByteTimeout?: number, maxRetry: number, maxRetryDelay: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
+/** @typedef {{retryDelay: number, timeout: number, firstByteTimeout?: number|((retries: number) => number), maxRetry: number, maxRetryDelay: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
 /** @typedef {{url: string, status: number, headers: Object<string, string>, data: string|ArrayBuffer}} LoaderResponse */
 /** @typedef {{onError: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onProgress?: (stats: LoaderStats, request: LoaderRequest, data: string|ArrayBuffer, networkDetails: null) => void, onSuccess: (response: LoaderResponse, stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onTimeout: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onSlowDown?: (retryAfter: number|null) => void, onRefused?: (status: number, url: string) => void, onChunk?: (chunk: Uint8Array, offset: number, answer: PartialAnswer) => void}} LoaderCallbacks */
 /** @typedef {{status: number, contentRange: string, headers: Object<string, string>}} PartialAnswer */
@@ -30,6 +30,7 @@ const REFUSALS = new Set([401, 403, 404, 410]);
 export const STALL_TIMEOUT_MS = 10000;
 // Until an answer's body starts: a server slow to begin (10 s and more) is no dead connection.
 export const FIRST_BYTE_TIMEOUT_MS = 30000;
+const FIRST_BYTE_LOOK_MS = 1000;
 // A server that gave no answer may be back at any moment: tried this often within a longer wait.
 const NO_ANSWER_WAIT_MS = 4000;
 
@@ -346,9 +347,25 @@ export class FetchLoader {
     );
   }
 
-  /** @return {number} How long an attempt may wait for its body's first byte. */
-  firstByteTimeout() {
-    return this.config.firstByteTimeout ?? this.config.timeout;
+  /** Arms the wait for the body's first byte. One that goes by the host's other answers is looked at again as they come. */
+  awaitFirstByte() {
+    const wait = this.config.firstByteTimeout ?? this.config.timeout;
+    if (typeof wait !== 'function') {
+      this.rearmTimeout(wait);
+      return;
+    }
+    const since = self.performance.now();
+    const look = () => {
+      this.armedMs = wait(this.stats.retry);
+      const left = Math.ceil(since + this.armedMs - self.performance.now());
+      if (left > 0) {
+        this.requestTimeout = self.setTimeout(look, Math.min(left, FIRST_BYTE_LOOK_MS));
+      } else {
+        this.loadtimeout();
+      }
+    };
+    self.clearTimeout(this.requestTimeout);
+    look();
   }
 
   async loadInternal() {
@@ -420,7 +437,7 @@ export class FetchLoader {
     // A torn-down attempt's AbortError is no failure of the load: counted, it would retry twice.
     const isStale = () => stats.aborted || controller.signal.aborted;
 
-    this.rearmTimeout(this.firstByteTimeout());
+    this.awaitFirstByte();
 
     const isArrayBuffer = request.responseType === 'arraybuffer';
     const viaPage = PageFetch.routes(request.url);
@@ -529,7 +546,7 @@ export class FetchLoader {
     if (stats.loading.first === 0) {
       stats.loading.first = Math.max(self.performance.now(), stats.loading.start);
     }
-    this.rearmTimeout(this.firstByteTimeout());
+    this.awaitFirstByte();
 
     const status = response.status;
     if (tail && !resume && (status === 416 || (status >= 200 && status < 300 && !this.takesTail(response, tail, request)))) {

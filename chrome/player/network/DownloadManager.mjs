@@ -4,6 +4,7 @@ import {FSBlob} from '../modules/FSBlob.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {BufferHandOff} from './BufferHandOff.mjs';
 import {DownloadEntry} from './DownloadEntry.mjs';
+import {FirstByteWait} from './FirstByteWait.mjs';
 import {PageFetch} from './PageFetch.mjs';
 import {URGENT_PARALLEL} from './PlayheadFirst.mjs';
 import {RangeOrder} from './RangeOrder.mjs';
@@ -69,6 +70,7 @@ export class DownloadManager {
     this.failedFiles = new Map();
     // This video's downloads let go of, however they ended (downloaded()).
     this.downloadedDone = 0;
+    this.firstByteWait = new FirstByteWait();
     // Players on one host share Firefox's connections to it (PlayerTurns.leavesRoom).
     this.lastHost = '';
     // How long downloads ran, those let go of (busyMs), and both amounts as the speed test's round began.

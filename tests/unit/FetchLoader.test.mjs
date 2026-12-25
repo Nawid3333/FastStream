@@ -633,6 +633,42 @@ describe('FetchLoader', () => {
     expect(plain.stats.error).toEqual({code: 0, text: 'No data for 0.2 s'});
   });
 
+  it('asks how long the first byte may take before each try', async () => {
+    const times = [];
+    vi.stubGlobal('fetch', vi.fn(() => {
+      times.push(Date.now());
+      return new Promise(() => {});
+    }));
+    const loader = new FetchLoader();
+    const recorder = makeCallbackRecorder();
+    loader.addCallbacks(recorder);
+    const start = Date.now();
+    loader.load(makeRequest(), makeConfig({timeout: 10000, firstByteTimeout: (retries) => (retries ? 30000 : 5000), maxRetry: 2, retryDelay: 1000}));
+    await vi.runAllTimersAsync();
+    // Nothing for 5 s, a second's wait, then the usual 30 s.
+    expect(times.map((time) => time - start)).toEqual([0, 6000]);
+    expect(Date.now() - start).toBe(36000);
+    expect(recorder.calls.map((c) => c.type)).toEqual(['onTimeout']);
+  });
+
+  it('gives a try up at once when the wait for its first byte is over by what came meanwhile', async () => {
+    const times = [];
+    vi.stubGlobal('fetch', vi.fn(() => {
+      times.push(Date.now());
+      return times.length === 1 ? new Promise(() => {}) : Promise.resolve(new Response(new Uint8Array([9]).buffer, {status: 200}));
+    }));
+    const loader = new FetchLoader();
+    const recorder = makeCallbackRecorder();
+    loader.addCallbacks(recorder);
+    const start = Date.now();
+    // Nothing known of the host at first; its other answers have come after 6.5 s.
+    const wait = () => (Date.now() - start < 6500 ? 30000 : 5000);
+    loader.load(makeRequest(), makeConfig({timeout: 10000, firstByteTimeout: wait, maxRetry: 6, retryDelay: 1000}));
+    await vi.runAllTimersAsync();
+    expect(times.map((time) => time - start)).toEqual([0, 8000]);
+    expect(recorder.calls.map((c) => c.type)).toContain('onSuccess');
+  });
+
   it('gives up with onTimeout once retry.maxRetry/2 stall-retries are exhausted', async () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
 
