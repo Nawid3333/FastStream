@@ -3340,6 +3340,8 @@ answer is cut or left silent, never both. `--http2` serves the media over HTTP/2
 made in memory at each start (`tests/e2e/bench/selfSignedCert.mjs`, valid two days, never
 written to disk), and the e2e Firefox takes it (`acceptInsecureCerts`). The line is shaped per
 answer as before: each stream of the one connection books the shared line as a connection did.
+`--mute M` (2026-12-25): M % of the answers never begin, chosen and kept open as `--hang`'s; `--max-conn N`: a server gives N
+media answers at a time, and one more a 503.
 Over HTTP/2 `--hang` silences one stream, not its connection: the other streams, and a retry on the
 same connection, go on. It measures a silent answer there, not a dead HTTP/2 connection.
 HTTP/3 is left out: Node (26.14) has no QUIC or HTTP/3 server (`node:quic` is not there), and

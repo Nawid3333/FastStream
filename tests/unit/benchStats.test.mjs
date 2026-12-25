@@ -99,17 +99,17 @@ describe('A/B benchmark numbers', () => {
     expect(report).toContain('- hls branch round 2: timed out');
   });
 
-  it('names HTTP/2 and the silent answers in the line', () => {
+  it('names HTTP/2, the silent answers and the connection limit in the line', () => {
     const report = renderReport({
       labels: {A: 'main', B: 'branch'},
       rounds: 1,
       warmup: 1,
       failures: [],
       results: {},
-      line: {rateMbit: 6, ttfbMs: 100, dropPct: 5, hangPct: 10, http2: true},
+      line: {rateMbit: 6, ttfbMs: 100, dropPct: 5, hangPct: 10, mutePct: 20, maxConn: 3, http2: true},
     });
     expect(report).toContain('media: HTTP/2, 6 Mbit/s shared line, 100 ms to first byte, 5 % of answers cut part-way, ' +
-      '10 % of answers silent part-way, their connection left open.');
+      '10 % of answers silent part-way, their connection left open, 20 % of answers never begun, at most 3 answers at a time.');
   });
 });
 

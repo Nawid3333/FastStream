@@ -12,6 +12,8 @@
 //                       retry gets through)
 //   --hang H            H percent of answers go silent part-way and keep their connection open,
 //                       as a dead one does (other answers than --drop's; a retry gets through)
+//   --mute M            M percent of answers never begin, chosen and kept open as --hang's
+//   --max-conn N        a server gives N media answers at a time, and one more a 503
 //   --http2             the servers speak HTTP/2 over TLS (a certificate made for the run, in
 //                       memory), as most video hosts do; the line options apply the same way
 //   --stall-ms S        how long the stall-* scenarios play before their seeks (60000)
@@ -43,6 +45,8 @@ const {values: args} = parseArgs({options: {
   'conn': {type: 'string', default: '0'},
   'drop': {type: 'string', default: '0'},
   'hang': {type: 'string', default: '0'},
+  'mute': {type: 'string', default: '0'},
+  'max-conn': {type: 'string', default: '0'},
   'http2': {type: 'boolean', default: false},
   'stall-ms': {type: 'string', default: '60000'},
   'trees': {type: 'string'},
@@ -189,6 +193,8 @@ const run = spawnSync(process.execPath, [wdio, 'run', path.join(root, 'tests', '
     BENCH_DROP_PCT: args.drop,
     BENCH_STALL_MS: args['stall-ms'],
     BENCH_HANG_PCT: args.hang,
+    BENCH_MUTE_PCT: args.mute,
+    BENCH_MAX_CONN: args['max-conn'],
     BENCH_HTTP2: args.http2 ? '1' : '0',
   },
 });
