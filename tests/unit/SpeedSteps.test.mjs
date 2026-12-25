@@ -43,6 +43,27 @@ describe('SpeedSteps', () => {
     expect(test((count, round) => (round < 1 ? 3 : 9)).verdict).toBe(false);
   });
 
+  it('ends rounds that brought nothing at all, and compares with none of them', () => {
+    expect(test(() => 0)).toEqual({verdict: null, counts: [3, 4, 5, 6]});
+    // Twice nothing after a gain.
+    expect(test((count, round) => (round < 2 ? count : 0))).toEqual({verdict: false, counts: [3, 4, 5, 5]});
+    // The first measured nothing: the verdict is the later ones'.
+    expect(test((count, round) => (round ? count : 0))).toEqual({verdict: true, counts: [3, 4, 5, 6]});
+    const steps = new SpeedSteps();
+    steps.round(3, 3);
+    steps.round(0, 3);
+    steps.round(4, 4);
+    steps.round(5, 5);
+    expect(steps.perConnection()).toBe(true);
+  });
+
+  it('ends once a connection more was lost twice', () => {
+    // A server that refuses the fourth with a 403: tried again and again otherwise.
+    const steps = new SpeedSteps();
+    expect([steps.round(3, 3), steps.round(3, 3), steps.round(3, 3)]).toEqual(['more', 'more', 'end']);
+    expect(steps.perConnection()).toBe(null);
+  });
+
   it('starts from the round after a connection went, and says nothing with nothing compared', () => {
     const steps = new SpeedSteps();
     expect(steps.round(3, 3)).toBe('more');

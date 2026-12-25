@@ -13,8 +13,10 @@ export class SpeedSteps {
     // What the connections added since the first round brought, and would with a speed of their own, as factors.
     this.gain = 1;
     this.due = 1;
-    /** A round that brought nothing after others did, measured once more. */
-    this.flat = 0;
+    /** @type {?number} A round that brought nothing after others did, measured once more. */
+    this.flat = null;
+    /** How often one connection more was lost before its round was over: a server may refuse it (403). */
+    this.lost = 0;
   }
 
   /**
@@ -23,25 +25,24 @@ export class SpeedSteps {
    * @return {'more'|'again'|'end'} What comes next: one more connection, the same round again, or the verdict.
    */
   round(speed, count) {
-    // One went meanwhile (a failed download): nothing to compare with.
-    if (count <= this.count) {
+    // The first, or one went meanwhile (a failed download), or the round before measured nothing: nothing to compare with.
+    if (count <= this.count || !this.speed) {
+      if (count <= this.count) this.lost++;
       this.speed = speed;
       this.count = count;
-      this.flat = 0;
-      return 'more';
+      this.flat = null;
+      return this.lost < 2 ? 'more' : 'end';
     }
-    if (speed <= this.speed && this.due > 1 && !this.flat) {
+    if (speed <= this.speed && this.due > 1 && this.flat === null) {
       this.flat = speed;
       return 'again';
     }
-    if (this.flat) speed = (speed + this.flat) / 2;
-    this.flat = 0;
-    if (this.count) {
-      // No more than they can bring: a line that got faster meanwhile is no proof.
-      const due = count / this.count;
-      this.gain *= Math.min(speed / this.speed, due);
-      this.due *= due;
-    }
+    if (this.flat !== null) speed = (speed + this.flat) / 2;
+    this.flat = null;
+    // No more than they can bring: a line that got faster meanwhile is no proof.
+    const due = count / this.count;
+    this.gain *= Math.min(speed / this.speed, due);
+    this.due *= due;
     if (speed <= this.speed) return 'end';
     this.speed = speed;
     this.count = count;

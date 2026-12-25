@@ -1457,6 +1457,8 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
   2. All steps together must bring 60 % of what the added connections would. No step counts for more than its due, so a line
      that got three times faster during the test is still told as shared.
   3. A round that brought nothing after others did is measured once more.
+  4. A connection more that is lost twice before its round is over ends the test (a server that answers one too many with a
+     403): it was tried again and again. Simulated, a 403 to the fifth at 1.5 Mbit/s each: 29.8 -> 6.5 s stalled.
 
   Simulated with the real downloader classes, 180 s with a seek at 90 s, a 4 Mbit/s video, eight servers that limit each
   connection (steady, and rates varying by 30 and 60 %), 20 runs each: 94 of 160 verdicts wrong before, 11 now. At 1.2 Mbit/s a
