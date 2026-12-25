@@ -2321,7 +2321,7 @@ signal from the content script through the whole hand-off.
 
 Codex on the player's buttons (#1086, #1088): **a source that failed to load kept the last video's quality, sound and
 language menus**, now with a number on them (`FastStreamClient.failedToLoad`; the menus alone did so before). Its hint that the
-time runs into the next button at 701 to 714 px was put aside as one for videos of ten hours: wrong, see the second review below.
+time runs into the next button at 701 to 714 px was put aside as one for videos of ten hours: wrong, see the second review above.
 
 Found through the CI of #1086: the failed parts' button stood beside the message that the page must be loaded again for up to a
 second (`LinkRecovery.tell`, `InterfaceController.hideFailedParts`).
