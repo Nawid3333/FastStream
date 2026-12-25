@@ -314,7 +314,7 @@ button:focus-visible {
 }
 
 .video-option .range {
-  width: 100%;
+  width: calc(100% - var(--space-2));
   grid-column: 3;
   accent-color: var(--color-primary);
 }
