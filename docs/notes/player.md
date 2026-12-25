@@ -1958,6 +1958,19 @@ hoster hides it three ways, all common among streaming hosters:
   `wrappedSegments.test.mjs` builds each shape (the PNGs' rows filtered with all five filters);
   `hidden-streams.e2e.mjs` plays gzip-in-pixels PNG segments in Firefox, and fails on 1.3.82.277.
 
+**A subtitle file at a download address (2026-12-25).** On a film page the owner named, the player draws its
+subtitles itself: no `<track>`, no text track on its `<video>`. Its menu is a JSON list from a subtitle
+API (40 languages), and only the one picked is asked for, from an address that names no type
+(`/download/subencoding-utf8/.../file/1957543328`), sent as `application/force-download`; only
+`Content-Disposition: attachment; filename="....srt"` says what it is. `classifyResponse` went by the address and the
+Content-Type and dropped it. Where both tell nothing it now takes the server's name for the file (`fileNameOf`,
+RFC 6266's two forms), and the track is listed under that name: the address's last part was "1957543328". `text/vtt`
+at such an address is left out on purpose: seek-bar thumbnails and an HLS stream's subtitle pieces come as that too.
+Not covered: the list itself, before a subtitle is picked. Nothing in the page holds it but the player's closed
+script state, so it takes reading the page's JSON answers, on every site and before a video is known; and the player
+and mpv would ask for all 40 files, of an API that counts downloads a day and address (its answer: `download-quota: 200`).
+`StreamDetection.test.mjs`, `page-subtitles.e2e.mjs` (a page with such a list and menu).
+
 **Frames with no address of their own.** A player script often builds its frame itself: an
 `<iframe>` without `src` that it writes into (`about:blank`), or one with `srcdoc`. Firefox
 injects content scripts there only with `match_about_blank` (its schema: "about:blank and
