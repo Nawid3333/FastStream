@@ -64,6 +64,10 @@ export class DownloadManager {
     /** @type {Map<string, number>} When the newest file that came from each host was asked for (performance.now). */
     this.filesCame = new Map();
     this.failingHost = '';
+    /** @type {Map<string, number[]>} When a file last came from each host (performance.now), by how many downloads ran as it was asked for. */
+    this.cameBeside = new Map();
+    /** @type {Map<string, {at: number, dropped: boolean}>} This video's files that failed: when last, and whether a downloader went for it. */
+    this.failedFiles = new Map();
     // This video's downloads let go of, however they ended (downloaded()).
     this.downloadedDone = 0;
     // Players on one host share Firefox's connections to it (PlayerTurns.leavesRoom).
@@ -792,6 +796,37 @@ export class DownloadManager {
     // A playlist may come where its files are refused.
     if (entry.status !== DownloadStatus.DOWNLOAD_COMPLETE || entry.responseType !== 'arraybuffer') return;
     this.filesCame.set(host, Math.max(this.filesCame.get(host) ?? 0, downloader.stats?.loading.start ?? 0));
+    const came = this.cameBeside.get(host) ?? [];
+    came[downloader.beside] = performance.now();
+    this.cameBeside.set(host, came);
+  }
+
+  /**
+   * Notes a failed file, and whether it is itself at fault: it failed before, and another file of its host came since,
+   * asked for beside as many downloads. A server that refuses one connection too many lets none of those through.
+   * @param {StandardDownloader} downloader
+   * @param {DownloadEntry} entry
+   * @return {{at: number, dropped: boolean, atFault: boolean}}
+   */
+  noteFailedFile(downloader, entry) {
+    const file = this.getIdentifier(entry);
+    const before = this.failedFiles.get(file);
+    const atFault = !!before && (this.cameBeside.get(hostOf(entry.url)) ?? [])
+        .some((at, beside) => beside >= downloader.beside && at > before.at);
+    const noted = {at: performance.now(), dropped: before?.dropped ?? false, atFault};
+    this.failedFiles.set(file, noted);
+    return noted;
+  }
+
+  /** A downloader taken away comes back; the speed test may have filled the limit meanwhile, or the option lowered it. */
+  giveDownloaderBack() {
+    if (this.droppedDownloaders <= 0) return;
+    this.droppedDownloaders--;
+    if (this.downloaders.length < this.downloaderLimit()) {
+      this.downloaders.push(new StandardDownloader(this));
+    } else {
+      this.droppedDownloaders = 0;
+    }
   }
 
   /**
@@ -852,12 +887,20 @@ export class DownloadManager {
     const failed = entry.status === DownloadStatus.DOWNLOAD_FAILED && !entry.aborted;
     if (entry.status === DownloadStatus.DOWNLOAD_COMPLETE) {
       this.receivedDone += downloader.stats?.loaded || 0;
+      this.failedFiles.delete(this.getIdentifier(entry));
       this.noteRange(downloader, entry);
     }
     // A 429/503 was handled by slowDown when it came: no ordinary failure.
     const slowDownStatus = failed && /** @type {(number|undefined)[]} */ (DownloadManager.SlowDownStatuses).includes(downloader.stats?.error?.code);
+    const failedFile = failed && !slowDownStatus && navigator.onLine ? this.noteFailedFile(downloader, entry) : null;
     if (slowDownStatus) {
-    } else if (navigator.onLine && failed) {
+    } else if (failedFile?.atFault) {
+      // Its fragment stays failed: asked for again, it took one downloader after the other away. Playback still asks.
+      if (failedFile.dropped) {
+        failedFile.dropped = false;
+        this.giveDownloaderBack();
+      }
+    } else if (failedFile) {
       this.lastFailed = Date.now();
 
       if (this.downloaders.length > 1) {
@@ -865,6 +908,7 @@ export class DownloadManager {
         if (ind !== -1) {
           this.downloaders.splice(ind, 1);
           this.droppedDownloaders++;
+          failedFile.dropped = true;
           this.client.resetFailed();
           console.log('Downloader failed, removing downloader and trying again');
         }
@@ -875,13 +919,7 @@ export class DownloadManager {
     } else if (entry.status === DownloadStatus.DOWNLOAD_COMPLETE && this.droppedDownloaders > 0 &&
         Date.now() - this.lastFailed > DownloadManager.FailureRecoveryMs) {
       // Each success brings back one downloader a failure took away.
-      this.droppedDownloaders--;
-      // The speed test may have filled the limit meanwhile, or the option lowered it.
-      if (this.downloaders.length < this.downloaderLimit()) {
-        this.downloaders.push(new StandardDownloader(this));
-      } else {
-        this.droppedDownloaders = 0;
-      }
+      this.giveDownloaderBack();
     }
 
     // Past the calm period, a successful download starts the speed test again.
@@ -900,7 +938,7 @@ export class DownloadManager {
 
     if (this.testing && !this.testHeld) {
       const ind = this.downloaders.indexOf(downloader);
-      if (ind !== -1) {
+      if (ind !== -1 && !failedFile?.atFault) {
         if (entry.status === DownloadStatus.DOWNLOAD_FAILED && !entry.aborted) {
           this.failed++;
           if (this.failed >= 4) {
@@ -1016,6 +1054,7 @@ export class DownloadManager {
     const resetting = this.resetting = {};
     this.abortAll();
     this.failedOffline = false;
+    this.failedFiles.clear();
 
     this.testing = true;
     this.testHeld = false;

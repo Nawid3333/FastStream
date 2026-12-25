@@ -1433,6 +1433,14 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
     not) the same; HLS and DASH the same there, and every measure the same on the 6 Mbit/s line,
     with 3 connections capped, with 20 % of answers cut, and on the 3 Mbit/s line falling to a
     quarter (preview, stalls and seeks). A first DASH +21 ms (p 0.032) did not repeat.
+- **A file that keeps failing costs no connection (2026-12-25).** A failed download takes a downloader away (the server may
+  refuse one connection too many) and sets every failed fragment waiting again. A segment gone from the server (404) was asked
+  for again by that, once for each downloader: simulated with 3 Mbit/s a connection, 6 connections went to 1 in 22 s and stayed
+  there for 20 s more, 68 s of video ahead became 33. Now its second failure is its own fault when another file of its host came
+  since, asked for beside as many downloads (`noteFailedFile`): nothing taken away, the first one given back, no second's hold,
+  and its fragment stays failed (the "failed to download" button names it). Playback still asks for it, in its player's own way.
+  A server that lets no more than four through answers the fifth with 403 every time, and no file asked for as the fifth comes:
+  downloaders go as before. 429 and 503 are `slowDown`'s.
 - **A seek into what it has downloaded keeps the downloads going (2026-12-04, the owner's report).**
   A click on the progress bar inside the downloaded part took the green part (the downloads
   running) away until the video played at the new place. Two causes, both general:

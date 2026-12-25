@@ -33,6 +33,8 @@ export class StandardDownloader {
     this.entry = null;
     /** @type {(LoaderStats & {lastUpdate?: number})|null} */
     this.stats = null;
+    // How many downloads ran as this one was asked for, itself included.
+    this.beside = 0;
     // While entry.onSuccess is awaited a slow-down must not take this downloader away.
     this.delivering = false;
   }
@@ -82,6 +84,7 @@ export class StandardDownloader {
       },
     };
     this.entry = entry;
+    this.beside = this.manager?.runningCount?.() ?? 1;
     // The manager reads a 429 or 503 from the stats: the last download's are not this one's.
     this.stats = null;
 

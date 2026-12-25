@@ -244,6 +244,92 @@ describe('DownloadManager', () => {
     vi.restoreAllMocks();
   });
 
+  describe('a file that keeps failing', () => {
+    const file = (name) => ({url: `https://cdn.example/${name}`, rangeStart: undefined, rangeEnd: undefined, responseType: 'arraybuffer'});
+    /** @param {Object} [options] - A manager with six downloaders, each asked beside all of them. */
+    const failing = (options = {}) => {
+      vi.stubGlobal('navigator', {onLine: true});
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+      const client = {resetFailed: vi.fn(), options};
+      const manager = new DownloadManager(client, {predownloadFragments: vi.fn(), enforceMemoryBudget: vi.fn()});
+      manager.testing = false;
+      manager.downloaders = Array.from({length: 6}, idleDownloader);
+      const finish = (name, status, beside = manager.downloaders.length) => {
+        vi.advanceTimersByTime(100);
+        const downloader = manager.downloaders.at(-1);
+        downloader.beside = beside;
+        downloader.getSpeed = () => 1;
+        manager.onDownloaderFinished(downloader, {...file(name), status});
+      };
+      const comes = (name, beside) => finish(name, DownloadStatus.DOWNLOAD_COMPLETE, beside);
+      const fails = (name, beside) => finish(name, DownloadStatus.DOWNLOAD_FAILED, beside);
+      return {client, manager, comes, fails};
+    };
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it('costs no downloader once the others of its host come', () => {
+      // A segment gone from the server (404) was asked for again after each failure, until one downloader was left.
+      const {client, manager, comes, fails} = failing();
+      fails('gone.ts');
+      expect(manager.downloaders).toHaveLength(5);
+      expect(client.resetFailed).toHaveBeenCalledTimes(1);
+
+      comes('1.ts');
+      const held = manager.lastFailed;
+      fails('gone.ts');
+      expect(manager.downloaders).toHaveLength(6);
+      expect(client.resetFailed).toHaveBeenCalledTimes(1);
+      expect(manager.lastFailed).toBe(held);
+
+      // Asked for again later (playback, another file's failure): given back once only.
+      comes('2.ts');
+      fails('gone.ts');
+      expect(manager.downloaders).toHaveLength(6);
+      expect(manager.droppedDownloaders).toBe(0);
+    });
+
+    it('takes downloaders away while a server refuses one connection too many, each time the nearest file', () => {
+      // Four connections allowed, 403 to any more: files come, but none asked for beside as many as the refused one.
+      const {client, manager, comes, fails} = failing();
+      fails('5.ts');
+      comes('1.ts', 4);
+      fails('5.ts');
+      comes('2.ts', 4);
+      expect(manager.downloaders).toHaveLength(4);
+      expect(client.resetFailed).toHaveBeenCalledTimes(2);
+      // A different file each time as well.
+      fails('6.ts');
+      expect(manager.downloaders).toHaveLength(3);
+    });
+
+    it('counts a file that came in between as well again, and starts anew with the next video', async () => {
+      const {manager, comes, fails} = failing();
+      fails('a.ts');
+      comes('a.ts');
+      comes('b.ts');
+      fails('a.ts');
+      expect(manager.downloaders).toHaveLength(4);
+      manager.downloaders = [];
+      await manager.reset();
+      expect(manager.failedFiles.size).toBe(0);
+    });
+
+    it('does not end the speed test', () => {
+      const {manager, comes, fails} = failing();
+      manager.testing = true;
+      fails('gone.ts');
+      for (let i = 0; i < 5; i++) {
+        comes(`${i}.ts`);
+        fails('gone.ts');
+      }
+      expect(manager.testing).toBe(true);
+    });
+  });
+
   it('gives none back past the most downloaders allowed', () => {
     // The speed test went on adding up to the limit after the failure, and the one given back
     // made one more than the option allows.
