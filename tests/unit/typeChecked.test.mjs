@@ -244,6 +244,7 @@ const CHECKED = [
   'chrome/player/utils/PageQualityMenu.mjs',
   'chrome/player/utils/PageQualityPick.mjs',
   'chrome/player/utils/PlayerErrorUtils.mjs',
+  'chrome/player/utils/ProblemReport.mjs',
   'chrome/player/utils/ReloadedVideo.mjs',
   'chrome/player/utils/RequestUtils.mjs',
   'chrome/player/utils/SearchUtils.mjs',

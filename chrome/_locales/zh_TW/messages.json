@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "影片的 $1 個片段下載失敗。點擊以重試。"
     },
+    "player_report": {
+        "message": "回報"
+    },
+    "player_report_label": {
+        "message": "回報此問題：開啟已填好的 GitHub 頁面；在您送出之前不會發布任何內容"
+    },
     "player_fragment_allbuffered": {
         "message": "已緩衝 100%"
     },

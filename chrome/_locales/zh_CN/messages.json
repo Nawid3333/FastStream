@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "$1 个视频分片下载失败。点击重试。"
     },
+    "player_report": {
+        "message": "报告"
+    },
+    "player_report_label": {
+        "message": "报告此问题：打开已填好的 GitHub 页面；在您提交之前不会发布任何内容"
+    },
     "player_fragment_allbuffered": {
         "message": "已缓冲 100%"
     },

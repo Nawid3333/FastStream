@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "$1 partes do vídeo não foram baixadas. Clique para tentar novamente."
     },
+    "player_report": {
+        "message": "Relatar"
+    },
+    "player_report_label": {
+        "message": "Relatar este problema: abre o GitHub com tudo preenchido; nada é publicado até você enviar lá"
+    },
     "player_fragment_allbuffered": {
         "message": "100% Armazenado"
     },

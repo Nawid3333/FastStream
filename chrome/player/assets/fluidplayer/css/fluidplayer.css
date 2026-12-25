@@ -1261,6 +1261,22 @@ body {
     height: 14px;
 }
 
+.report_problem {
+    flex: none;
+    height: 22px;
+    line-height: 20px;
+    margin: 0 3px;
+    padding: 0 6px;
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+    border-radius: 4px;
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.report_problem:hover,
+.report_problem:focus-visible,
 .buffer_kept_again:hover,
 .buffer_kept_again:focus-visible {
     border-color: color-mix(in srgb, currentColor 85%, transparent);
@@ -2513,6 +2529,22 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
 @media screen and (max-width: 1000px) {
     div:not(.controls_visible) .fluid_subtitles_container {
         bottom: 0px;
+    }
+}
+
+/* With every button there, the bar has no room left for it beside the message: above the bar then. */
+@media screen and (max-width: 960px) {
+    .report_problem {
+        position: absolute;
+        right: 0;
+        bottom: calc(100% + 24px);
+        margin: 0;
+        border: var(--menu-border);
+        background-color: var(--menu-background-color);
+    }
+
+    .fluid_controls_container:has(.report_problem:not([style*="none"])) .status_full_text {
+        max-width: calc(100% - 140px);
     }
 }
 

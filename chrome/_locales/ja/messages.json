@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "動画の部分が $1 個ダウンロードに失敗しました。クリックして再試行してください。"
     },
+    "player_report": {
+        "message": "報告"
+    },
+    "player_report_label": {
+        "message": "この問題を報告: すべて入力済みの GitHub を開きます。そこで送信するまで何も公開されません"
+    },
     "player_fragment_allbuffered": {
         "message": "100% バッファー済み"
     },

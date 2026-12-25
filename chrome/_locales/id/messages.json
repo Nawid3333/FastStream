@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "$1 bagian video gagal diunduh. Klik untuk mencoba lagi."
     },
+    "player_report": {
+        "message": "Laporkan"
+    },
+    "player_report_label": {
+        "message": "Laporkan masalah ini: membuka GitHub dengan semua sudah terisi; tidak ada yang dipublikasikan sampai Anda mengirimnya di sana"
+    },
     "player_fragment_allbuffered": {
         "message": "100% Terbuffer"
     },

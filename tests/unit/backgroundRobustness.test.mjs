@@ -469,6 +469,15 @@ describe('the settings page a framed page asks for', () => {
   });
 });
 
+describe('the page a player is in', () => {
+  it('is told to the player for a report, not to a content script', async () => {
+    bg = await loadBackground({tabs: [{id: 1, url: PAGE}]});
+    const from = (url) => ({tab: {id: 1, index: 0, url: PAGE}, frameId: 3, url});
+    expect(await bg.message({type: 'PAGE_ADDRESS'}, from('moz-extension://bg-test/player/index.html'))).toBe(PAGE);
+    expect(await bg.message({type: 'PAGE_ADDRESS'}, from(PAGE))).toBe(undefined);
+  });
+});
+
 describe('a web page a player in a page opens', () => {
   // A framed player has no chrome.tabs: the background opens external URLs for it.
   const PLAYER_FRAME = 'moz-extension://bg-test/player/index.html#https://site.test/video.mp4';

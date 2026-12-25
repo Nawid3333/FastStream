@@ -9,6 +9,7 @@ import {VisChangeActions} from '../options/defaults/VisChangeActions.mjs';
 import {SKIP_BUTTON_SECONDS, keyDisplayName} from '../options/KeybindUtils.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {InterfaceUtils} from '../utils/InterfaceUtils.mjs';
+import {problemReportURL} from '../utils/ProblemReport.mjs';
 import {StringUtils} from '../utils/StringUtils.mjs';
 import {URLUtils} from '../utils/URLUtils.mjs';
 import {Utils} from '../utils/Utils.mjs';
@@ -74,6 +75,8 @@ export class InterfaceController {
     this.hidden = false;
     this.lastTime = 0;
     this.lastSpeed = 0;
+    /** The red message about the video shown now, '' for none. */
+    this.redMessage = '';
     this.mouseOverControls = false;
     this.controlsVisible = true;
     // Which mouse moves are the user's (PointerMoves): those bring the controls back.
@@ -222,6 +225,28 @@ export class InterfaceController {
    */
   setStatusMessage(key, message, type, expiry, onClick = null) {
     this.statusManager.setStatusMessage(key, message, type, expiry, onClick);
+    if (key !== StatusTypes.ERROR) return;
+    this.redMessage = message && type === 'error' ? message : '';
+    if (this.redMessage) this.client.problemLog?.note(`shown: ${this.redMessage}`);
+    this.updateReportButton();
+  }
+
+  /** Beside a red message about the video. */
+  updateReportButton() {
+    DOMElements.reportProblem.style.display = this.redMessage || DOMElements.resetFailed.style.display !== 'none' ? '' : 'none';
+  }
+
+  /** Opens GitHub's form for a new issue, filled in (ProblemReport): the user reads and submits it there. */
+  async reportProblem() {
+    const message = this.redMessage || DOMElements.resetFailed.textContent || '';
+    /** @type {?string} */
+    let page = null;
+    try {
+      page = await chrome.runtime.sendMessage({type: MessageTypes.PAGE_ADDRESS});
+    } catch (e) {
+      console.warn('The page\'s address is not known for the report', e);
+    }
+    EnvUtils.openExternalURL(problemReportURL(this.client, message, page));
   }
 
   /**
@@ -239,6 +264,7 @@ export class InterfaceController {
   /** Until the next look at them (updateFragmentsLoaded). */
   hideFailedParts() {
     DOMElements.resetFailed.style.display = 'none';
+    this.updateReportButton();
   }
 
   tick() {
@@ -289,7 +315,7 @@ export class InterfaceController {
     // And its "all buffered" was the next one's: one buffered from the start never said so.
     this.shownDownloadComplete = false;
     // The next video may never have fragments to count, and then nothing else hides it.
-    DOMElements.resetFailed.style.display = 'none';
+    this.hideFailedParts();
     this.stopProgressLoop();
     this.state.playing = false;
     this.updatePlayPauseButton();
@@ -420,6 +446,7 @@ export class InterfaceController {
     } else {
       DOMElements.resetFailed.style.display = 'none';
     }
+    this.updateReportButton();
   }
 
   setupDOM() {
@@ -623,6 +650,12 @@ export class InterfaceController {
       e.stopPropagation();
     });
     WebUtils.setupTabIndex(DOMElements.resetFailed);
+
+    DOMElements.reportProblem.addEventListener('click', (e) => {
+      this.reportProblem();
+      e.stopPropagation();
+    });
+    WebUtils.setupTabIndex(DOMElements.reportProblem);
 
     DOMElements.pip.addEventListener('click', (e) => {
       this.pipToggle();

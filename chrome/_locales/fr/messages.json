@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "$1 parties de la vidéo n'ont pas pu être téléchargées. Cliquez pour réessayer."
     },
+    "player_report": {
+        "message": "Signaler"
+    },
+    "player_report_label": {
+        "message": "Signaler ce problème : ouvre GitHub, tout est prérempli ; rien n'est publié tant que vous ne l'envoyez pas là-bas"
+    },
     "player_fragment_allbuffered": {
         "message": "100% mis en mémoire tampon"
     },

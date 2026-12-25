@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "$1 bahagian video gagal dimuat turun. Klik untuk mencuba semula."
     },
+    "player_report": {
+        "message": "Laporkan"
+    },
+    "player_report_label": {
+        "message": "Laporkan masalah ini: membuka GitHub dengan semuanya sudah diisi; tiada apa diterbitkan sehingga anda menghantarnya di sana"
+    },
     "player_fragment_allbuffered": {
         "message": "100% Ditimbal"
     },

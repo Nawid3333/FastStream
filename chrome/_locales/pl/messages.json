@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "Nieudane fragmenty wideo: $1. Kliknij, aby spróbować ponownie."
     },
+    "player_report": {
+        "message": "Zgłoś"
+    },
+    "player_report_label": {
+        "message": "Zgłoś ten problem: otwiera GitHub z wypełnionym zgłoszeniem; nic nie zostanie opublikowane, dopóki go tam nie wyślesz"
+    },
     "player_fragment_allbuffered": {
         "message": "100% zbuforowane"
     },

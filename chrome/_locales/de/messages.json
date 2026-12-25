@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "$1 Teile des Videos konnten nicht heruntergeladen werden. Klicke, um es erneut zu versuchen."
     },
+    "player_report": {
+        "message": "Melden"
+    },
+    "player_report_label": {
+        "message": "Dieses Problem melden: öffnet GitHub, alles schon ausgefüllt; veröffentlicht wird erst, wenn du es dort absendest"
+    },
     "player_fragment_allbuffered": {
         "message": "100% gepuffert"
     },

@@ -36,6 +36,8 @@ import {MessageTypes} from './enums/MessageTypes.mjs';
 import {LevelManager} from './players/LevelManager.mjs';
 import {VpnPrompt} from './ui/VpnPrompt.mjs';
 import {describePlayerError, isNetworkFailure} from './utils/PlayerErrorUtils.mjs';
+import {ProblemLog, hostOnly} from './utils/ProblemReport.mjs';
+import {StringUtils} from './utils/StringUtils.mjs';
 import {isDecodeError, isSamePlace, pastBrokenMedia} from './utils/BrokenMedia.mjs';
 import {PlayerPeers} from './network/PlayerPeers.mjs';
 import {PageFetch} from './network/PageFetch.mjs';
@@ -158,6 +160,7 @@ export class FastStreamClient extends EventEmitter {
   constructor() {
     super();
     this.version = EnvUtils.getVersion();
+    this.problemLog = new ProblemLog();
     /** @type {?{tabId: number, frameId: number}} */
     this.page = null;
     // A switch of the page player's quality waiting for the page (switchPageQuality): one at a time, and the
@@ -982,6 +985,8 @@ export class FastStreamClient extends EventEmitter {
     /** @type {*} */
     let built = null;
     try {
+      if (source.identifier !== this.source?.identifier) this.problemLog.start();
+      this.problemLog.note(`video: ${source.mode} from ${hostOnly(source.url)}`);
       source = source.copy();
 
       /** @type {string|number|null} */
@@ -2046,6 +2051,7 @@ export class FastStreamClient extends EventEmitter {
     this.context.on(DefaultPlayerEvents.ERROR, (/** @type {unknown} */ reason) => {
       console.error('ERROR', reason);
       if (!this.isCurrentAttempt(player)) return;
+      this.problemLog.note(`player error: ${describePlayerError(reason) || 'no reason given'}`);
       // A codec that failed for good: the same source again without it (only DashPlayer has takeCodecReload).
       if (/** @type {Player & {takeCodecReload?: () => boolean}} */ (player).takeCodecReload?.() && this.reloadWithoutFailedCodec(player)) {
         return;
@@ -2107,6 +2113,7 @@ export class FastStreamClient extends EventEmitter {
 
 
     this.context.on(DefaultPlayerEvents.PAUSE, (/** @type {undefined} */ event) => {
+      this.problemLog.note(`paused at ${StringUtils.formatTime(this.currentTime)}`);
       this.cancelEndStall();
       this.interfaceController.pause();
       this.reportPlaying(false);
@@ -2116,6 +2123,7 @@ export class FastStreamClient extends EventEmitter {
 
 
     this.context.on(DefaultPlayerEvents.PLAY, (/** @type {undefined} */ event) => {
+      this.problemLog.note(`plays at ${StringUtils.formatTime(this.currentTime)}`);
       // Started, by autoplay or by the user after a blocked autoplay: a rebuild that was paused stays paused.
       this.state.autoPlayTriggered = true;
       this.interfaceController.play();

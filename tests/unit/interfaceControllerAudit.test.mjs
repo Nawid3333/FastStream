@@ -52,6 +52,7 @@ const {AlertPolyfill} = await import('../../chrome/player/utils/AlertPolyfill.mj
 const {SubtitleTrack} = await import('../../chrome/player/SubtitleTrack.mjs');
 const {OptionsStore} = await import('../../chrome/player/options/OptionsStore.mjs');
 const {WebStorage} = await import('../../chrome/player/utils/WebStorage.mjs');
+const {ProblemLog} = await import('../../chrome/player/utils/ProblemReport.mjs');
 vi.unstubAllGlobals();
 
 /**
@@ -79,7 +80,7 @@ describe('InterfaceController.reset', () => {
   it('takes the last video\'s notices down: "Resumed at 0:30" stayed over a next video that starts at 0', () => {
     DOMElements.videoContainer.replaceChildren = () => {};
     const noop = () => {};
-    const self = withMethods(InterfaceController, ['reset'], {
+    const self = withMethods(InterfaceController, ['reset', 'hideFailedParts', 'updateReportButton'], {
       setStatusMessage: vi.fn(),
       resetPreviewVideo: noop,
       progressBar: {reset: noop},
@@ -103,10 +104,77 @@ describe('InterfaceController.reset', () => {
   });
 });
 
+describe('InterfaceController, the report button', () => {
+  /** @return {Object} */
+  const controller = () => withMethods(InterfaceController,
+      ['setStatusMessage', 'updateReportButton', 'reportProblem', 'hideFailedParts'], {
+        statusManager: {setStatusMessage: vi.fn()},
+        redMessage: '',
+        client: {
+          version: '1.2.3',
+          options: {},
+          source: {mode: 'accelerated_mp4', url: 'https://cdn.example/v.mp4?token=secret'},
+          currentTime: 238,
+          duration: 1420,
+          currentVideo: null,
+          problemLog: new ProblemLog(),
+        },
+      });
+  const button = DOMElements.reportProblem;
+
+  beforeEach(() => {
+    DOMElements.resetFailed.style.display = 'none';
+    button.style.display = 'none';
+  });
+
+  it('stands beside a red message about the video, and goes with it', () => {
+    const self = controller();
+    self.setStatusMessage('error', 'It broke', 'error', 0);
+    expect(button.style.display).toBe('');
+    self.setStatusMessage('error', null, 'error');
+    expect(button.style.display).toBe('none');
+    // Not beside a notice in its place, nor another part's message.
+    self.setStatusMessage('error', 'Loading the page again', 'warning', 0);
+    self.setStatusMessage('save-video', 'It broke', 'error', 0);
+    expect(button.style.display).toBe('none');
+  });
+
+  it('stands beside the failed parts\' button too', () => {
+    const self = controller();
+    DOMElements.resetFailed.style.display = '';
+    self.updateReportButton();
+    expect(button.style.display).toBe('');
+    self.hideFailedParts();
+    expect(button.style.display).toBe('none');
+  });
+
+  it('opens GitHub\'s form filled in with the message, and with the page\'s address where it is known', async () => {
+    const open = vi.spyOn(EnvUtils, 'openExternalURL').mockImplementation(() => {});
+    for (const answer of [async () => 'https://site.example/watch/5?session=secret#x', async () => {
+      throw new Error('no background');
+    }]) {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.stubGlobal('chrome', {runtime: {sendMessage: vi.fn(answer)}});
+      const self = controller();
+      self.setStatusMessage('error', 'It broke', 'error', 0);
+      expect(open).not.toHaveBeenCalled();
+      await self.reportProblem();
+      const address = open.mock.calls.at(-1)[0];
+      expect(address).toMatch(/^https:\/\/github\.com\/Nawid3333\/FastStream\/issues\/new\?title=/);
+      const body = new URL(address).searchParams.get('body');
+      expect(body).toContain('**Message:** It broke');
+      expect(body.includes('**Page:** site.example/watch/5\n')).toBe(warn.mock.calls.length === 0);
+      expect(body).not.toContain('secret');
+      open.mockClear();
+      warn.mockRestore();
+    }
+  });
+});
+
 describe('InterfaceController.updateDownloadStatus', () => {
   it('shows the failed parts\' button until a message takes its place, and not again while that stands', () => {
     const vpnPrompt = {recovery: {told: false}, checkFailure() {}, downloadsThroughVpn: () => false};
-    const self = withMethods(InterfaceController, ['updateDownloadStatus', 'hideFailedParts'], {
+    const self = withMethods(InterfaceController, ['updateDownloadStatus', 'hideFailedParts', 'updateReportButton'], {
       client: {downloadManager: {paused: false, getSpeed: () => 0, runningCount: () => 1, downloaded: () => 0}, vpnPrompt},
       progressBar: {getFragmentCounts: () => ({loaded: 5, total: 10, failed: 2})},
       setStatusMessage() {},
@@ -125,7 +193,7 @@ describe('InterfaceController.updateDownloadStatus', () => {
   it('says all is buffered again after a pause, not "paused" for good', () => {
     const manager = {paused: false, getSpeed: () => 0, runningCount: () => 0, downloaded: () => 0};
     const status = vi.fn();
-    const self = withMethods(InterfaceController, ['updateDownloadStatus'], {
+    const self = withMethods(InterfaceController, ['updateDownloadStatus', 'updateReportButton'], {
       client: {downloadManager: manager},
       progressBar: {getFragmentCounts: () => ({loaded: 10, total: 10, failed: 0})},
       setStatusMessage: status,
@@ -144,7 +212,7 @@ describe('InterfaceController.updateDownloadStatus', () => {
     const manager = {paused: false, getSpeed: () => 1.2e6, runningCount: () => 3, downloaded: () => 1.24e9};
     const counts = {loaded: 5, total: 10, failed: 0};
     const status = vi.fn();
-    const self = withMethods(InterfaceController, ['updateDownloadStatus'], {
+    const self = withMethods(InterfaceController, ['updateDownloadStatus', 'updateReportButton'], {
       client: {downloadManager: manager},
       progressBar: {getFragmentCounts: () => counts},
       setStatusMessage: status,
@@ -162,7 +230,7 @@ describe('InterfaceController.updateDownloadStatus', () => {
     Localize.getMessage.mockImplementation((key, subs) => (subs ? key + ':' + subs.join('|') : key));
     const status = vi.fn();
     const keybindMap = new Map([['PauseDownloaders', 'BracketLeft']]);
-    const self = withMethods(InterfaceController, ['updateDownloadStatus'], {
+    const self = withMethods(InterfaceController, ['updateDownloadStatus', 'updateReportButton'], {
       client: {downloadManager: {paused: true}, keybindManager: {keybindMap}},
       setStatusMessage: status,
       shownDownloadComplete: false,

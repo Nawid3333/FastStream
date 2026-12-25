@@ -701,6 +701,7 @@ export const MessageSenders = {
   [MessageTypes.RELOAD_PAGE]: 'own',
   [MessageTypes.OPEN_OPTIONS_PAGE]: 'own',
   [MessageTypes.OPEN_EXTERNAL_URL]: 'own',
+  [MessageTypes.PAGE_ADDRESS]: 'own',
   [MessageTypes.LOAD_OPTIONS]: 'own',
   [MessageTypes.MPV_TEST]: 'own',
   [MessageTypes.MPV_OPEN]: 'own',
@@ -796,6 +797,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     // A page framed in a web page has no runtime.openOptionsPage (EnvUtils.openOptionsPage).
     chrome.runtime.openOptionsPage().catch((e) => console.error('Opening the settings page failed', e));
     sendResponse(true);
+    return;
+  } else if (msg.type === MessageTypes.PAGE_ADDRESS) {
+    sendResponse(sender.tab?.url || null);
     return;
   } else if (msg.type === MessageTypes.OPEN_EXTERNAL_URL) {
     // A player framed in a page has no chrome.tabs. Web pages only: tabs.create opens extension pages too. No opener: the tab takes no MPV mode from the page's (inheritMpv).

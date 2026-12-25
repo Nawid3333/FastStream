@@ -817,6 +817,7 @@ export class DownloadManager {
     if (this.paused || !this.downloaders || this.stopping) return;
 
     const failed = entry.status === DownloadStatus.DOWNLOAD_FAILED && !entry.aborted;
+    if (failed) this.client.problemLog?.failed(entry, downloader.stats?.error);
     if (entry.status === DownloadStatus.DOWNLOAD_COMPLETE) this.receivedDone += downloader.stats?.loaded || 0;
     // A 429/503 was handled by slowDown when it came: no ordinary failure.
     const slowDownStatus = failed && /** @type {(number|undefined)[]} */ (DownloadManager.SlowDownStatuses).includes(downloader.stats?.error?.code);

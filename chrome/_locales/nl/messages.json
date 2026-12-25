@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "$1 delen van de video konden niet worden gedownload. Klik om opnieuw te proberen."
     },
+    "player_report": {
+        "message": "Melden"
+    },
+    "player_report_label": {
+        "message": "Dit probleem melden: opent GitHub met alles al ingevuld; er wordt niets gepubliceerd tot je het daar verstuurt"
+    },
     "player_fragment_allbuffered": {
         "message": "100% gebufferd"
     },

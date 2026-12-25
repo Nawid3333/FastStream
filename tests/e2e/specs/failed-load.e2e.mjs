@@ -44,6 +44,58 @@ describe('A stream that cannot be loaded', function() {
     });
   }
 
+  it('has a button beside the error that opens GitHub\'s form, filled in', async function() {
+    await openPlayer(`${globalThis.__E2E_FIXTURES_ORIGIN__}/fixtures/missing/video.mp4?token=secret`);
+    await browser.waitUntil(async () => browser.execute(() => !!window.fastStream?.interfaceController?.failed),
+        {timeout: 90000, interval: 500, timeoutMsg: 'the stream never failed'});
+    const button = await browser.$('.report_problem');
+    await browser.execute(() => {
+      window.__opened = [];
+      window.open = (url) => {
+        window.__opened.push(url);
+        return null;
+      };
+      window.fastStream.interfaceController.showControlBarTemporarily(30000);
+    });
+    await button.waitForDisplayed({timeout: 5000});
+    const before = await browser.getWindowSize();
+    try {
+      // In a narrow player too, with every button a page can bring: it covers none, and none covers it.
+      for (const width of [1920, 1280, 980, 940, 760, 640, 520]) {
+        await browser.setWindowSize(width, 480);
+        const place = await browser.execute(() => {
+          for (const tool of document.querySelectorAll('.tools_container_left > *, .fluid_controls_right > *')) {
+            tool.classList.remove('hidden');
+            if (getComputedStyle(tool).display === 'none') tool.style.display = 'inline-block';
+          }
+          const button = document.querySelector('.report_problem');
+          const box = button.getBoundingClientRect();
+          const others = document.querySelectorAll('.tools_container_left > *, .fluid_controls_right > *, .fluid_controls_progress_container, .status_full_text');
+          const covers = Array.from(others).filter((other) => {
+            const b = other.getBoundingClientRect();
+            return b.width > 0 && b.height > 0 && b.left < box.right - 0.5 && b.right > box.left + 0.5 && b.top < box.bottom - 0.5 && b.bottom > box.top + 0.5;
+          }).map((other) => other.className);
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === button;
+          return {page: innerWidth, width: Math.round(box.width), left: Math.round(box.left), top: Math.round(box.top), covers, hit};
+        });
+        console.log(`      ${JSON.stringify(place)}`);
+        expect(place).toMatchObject({covers: [], hit: true});
+        expect(place.width).toBeGreaterThan(20);
+      }
+    } finally {
+      await browser.setWindowSize(before.width, before.height);
+    }
+    expect(await browser.execute(() => window.__opened)).toEqual([]);
+    await button.click();
+    await browser.waitUntil(async () => browser.execute(() => window.__opened.length === 1), {timeout: 5000});
+    const [address] = await browser.execute(() => window.__opened);
+    const body = new URL(address).searchParams.get('body');
+    expect(address).toMatch(/^https:\/\/github\.com\/Nawid3333\/FastStream\/issues\/new\?title=/);
+    expect(body).toMatch(/failed: 127\.0\.0\.1:\d+.*HTTP 404/);
+    expect(body).toContain('shown: ');
+    expect(address).not.toContain('secret');
+  });
+
   it('shows the load error for a javascript: source, which never reaches the video', async function() {
     // CodeQL's js/xss: the address went to video.src unchecked (DirectVideoPlayer).
     await openPlayer('javascript:document.title=%22ran%22');

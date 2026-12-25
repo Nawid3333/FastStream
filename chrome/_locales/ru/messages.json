@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "Не удалось загрузить частей видео: $1. Нажмите, чтобы повторить попытку."
     },
+    "player_report": {
+        "message": "Сообщить"
+    },
+    "player_report_label": {
+        "message": "Сообщить об этой проблеме: открывает GitHub с уже заполненной формой; ничего не публикуется, пока вы её там не отправите"
+    },
     "player_fragment_allbuffered": {
         "message": "Буферизовано 100%"
     },

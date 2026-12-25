@@ -73,6 +73,7 @@ const {MessageTypes} = await import('../../chrome/player/enums/MessageTypes.mjs'
 const {Fragment} = await import('../../chrome/player/players/Fragment.mjs');
 const {LevelManager} = await import('../../chrome/player/players/LevelManager.mjs');
 const {DroppedFrameWatch} = await import('../../chrome/player/players/DroppedFrameWatch.mjs');
+const {ProblemLog} = await import('../../chrome/player/utils/ProblemReport.mjs');
 const {Localize} = await import('../../chrome/player/modules/Localize.mjs');
 const {StringUtils} = await import('../../chrome/player/utils/StringUtils.mjs');
 const {URLUtils} = await import('../../chrome/player/utils/URLUtils.mjs');
@@ -223,6 +224,7 @@ function makeClient(options = {}) {
     audioContext: null,
     audioSource: null,
     progressMemory: null,
+    problemLog: new ProblemLog(),
     droppedFrameWatch: new DroppedFrameWatch(),
     droppedSampledAt: 0,
     interfaceController: {
@@ -1016,6 +1018,26 @@ function answerNavigations(...answers) {
 }
 
 describe('FastStreamClient, the page\'s own media', () => {
+  it('notes for a report what happened to the video, and nothing of the last one', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const client = makeClient();
+    const player = await setSource(client, makeSource('https://cdn.example/one.m3u8?token=secret'));
+    player.emit(DefaultPlayerEvents.PLAY);
+    player.emit(DefaultPlayerEvents.PAUSE);
+    player.emit(DefaultPlayerEvents.ERROR, 'Range 4 failed to load (HTTP 403)');
+    await settle();
+    const said = () => client.problemLog.events.map(({text}) => text);
+    expect(said()).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^video: \S+ from cdn\.example$/),
+      expect.stringMatching(/^plays at /),
+      expect.stringMatching(/^paused at /),
+      'player error: Range 4 failed to load (HTTP 403)',
+    ]));
+    expect(said().join()).not.toContain('secret');
+    await setSource(client, makeSource('https://cdn.example/two.m3u8'));
+    expect(said()).toEqual([expect.stringMatching(/^video: \S+ from cdn\.example$/)]);
+  });
+
   // A stream that fails while playing lets the page's own player play again.
   it('may play again once the player has failed', () => {
     const client = makeClient();

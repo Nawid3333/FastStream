@@ -1681,6 +1681,27 @@ hand and is what the "no site-specific code" rule keeps out. What a measurement 
 is remembering a host's verdict for the next video from it (it is measured again for each video
 now, which costs the first seconds on three connections): a behaviour change, asked of the owner.
 
+## The report button
+
+"Report" stands beside a red message about the video (`StatusTypes.ERROR`, and the failed parts' button) and opens a new GitHub
+issue, filled in (`ProblemReport.mjs`; the owner's wish with #1098, 2026-12-25). His conditions: nothing is collected or sent by
+itself, the user decides each time, and it stays light.
+
+- **One click, then GitHub's own form**: the user reads, changes and submits it there. A token to post it from the add-on could
+  be read out of the add-on by anyone, and an address can bring no attached file, so the log is in the issue, folded in.
+- **`ProblemLog`** holds the last 80 events of the video in memory (`client.problemLog`): its source, play and pause, each failed
+  download with its reason (`describeLoadError`, the page's answer too), player errors, the red messages. The same event again
+  only counts. Another video starts it anew.
+- **Addresses**: of the page its host and path, of everything else the host only. A query, a login or the add-on's id is cut from
+  every text (`clean`).
+- **7,500 characters at most**, as GitHub refuses an address past about 8,000: the oldest lines go first.
+- Not beside the notices of a save, a screenshot or mpv: they are gone after 2 to 6 s.
+- **Up to 960 px it stands above the bar, at the right edge**: with every button a page can bring, the bar has no room left for
+  it and it lay on the link button (seen at 760 px). `failed-load.e2e.mjs` measures seven widths, 520 to 1920 px, with every
+  button shown.
+- The list of sites where autoplay got stuck (in the options, removed 2026-11-27) was another thing: it kept a list
+  on the disk, and nobody but the owner used it.
+
 ## Loading through the page
 
 abyss.to's player (abyssplayer.com, embedded as an iframe) played in the page and never in

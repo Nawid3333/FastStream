@@ -151,14 +151,23 @@ nothing more.
 ## Reporting a problem or an error
 
 Two buttons open a new GitHub issue for this project in a tab, filled in
-for you: "Report" beside a site on the options page's "Problems" list (the
-site's host and path, what went wrong, whether in the player or MPV mode,
-how often, the first and last date, the add-on's version and your browser's
-user-agent string), and the report button of an error
-message in the player (the add-on's version, the error message and its
-stack trace, with the add-on's per-profile address removed). Nothing is
-sent when you click: GitHub shows you the text, and only you submit it,
-after reading and editing it. GitHub issues are public.
+for you:
+
+- "Report" beside a red message about the video: the message, the host and
+  path of the page you are on, the host the video comes from, where in the
+  video you were, a short log of what happened to it (played, paused, which
+  requests failed and how), the playback settings you changed, the add-on's
+  version and your browser's user-agent string. No other part of an address
+  is in it. The log is kept in memory only, for the video in that tab, and is
+  gone with it.
+- The report button of an error dialog in the player: the add-on's version,
+  the error message and its stack trace, with the add-on's per-profile
+  address removed.
+
+Without your click, nothing leaves the player. The click opens GitHub's form
+with the text in its address, so GitHub receives it then; it is posted only
+when you submit it there, after reading and editing it. GitHub issues are
+public.
 
 ## The mpv helper (optional)
 

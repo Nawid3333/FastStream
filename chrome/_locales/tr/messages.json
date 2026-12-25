@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "Videonun $1 parçası indirilemedi. Tekrar denemek için tıklayın."
     },
+    "player_report": {
+        "message": "Bildir"
+    },
+    "player_report_label": {
+        "message": "Bu sorunu bildir: GitHub'ı her şey doldurulmuş olarak açar; orada gönderene kadar hiçbir şey yayımlanmaz"
+    },
     "player_fragment_allbuffered": {
         "message": "%100 önbelleğe alındı"
     },

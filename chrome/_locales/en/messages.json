@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "$1 parts of the video failed to download. Click to try again."
     },
+    "player_report": {
+        "message": "Report"
+    },
+    "player_report_label": {
+        "message": "Report this problem: opens GitHub with everything filled in; nothing is posted until you submit it there"
+    },
     "player_fragment_allbuffered": {
         "message": "100% Buffered"
     },

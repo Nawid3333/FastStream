@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "$1 parti del video non sono state scaricate correttamente. Fai clic per riprovare."
     },
+    "player_report": {
+        "message": "Segnala"
+    },
+    "player_report_label": {
+        "message": "Segnala questo problema: apre GitHub con tutto già compilato; nulla viene pubblicato finché non lo invii lì"
+    },
     "player_fragment_allbuffered": {
         "message": "Messo in buffer al 100%"
     },
