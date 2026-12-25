@@ -1038,6 +1038,36 @@ describe('FastStreamClient, the page\'s own media', () => {
     expect(said()).toEqual([expect.stringMatching(/^video: \S+ from cdn\.example$/)]);
   });
 
+  it('starts a video\'s notes once the last one\'s player is gone, and goes on with them for the next stream tried', async () => {
+    const client = makeClient();
+    const said = () => client.problemLog.events.map(({text}) => text);
+    const player = await setSource(client, makeSource('https://one.example/v.m3u8'));
+    let saveEnded = () => {};
+    client.interfaceController.saveManager = {
+      makingDownload: true,
+      downloadCancel: vi.fn(),
+      pendingSave: new Promise((resolve) => {
+        saveEnded = resolve;
+      }),
+      resetMpvContentType: vi.fn(),
+    };
+    const change = setSource(client, makeSource('https://two.example/v.m3u8'));
+    // Still the last video's, while its save ends.
+    player.emit(DefaultPlayerEvents.PAUSE);
+    expect(said()).toEqual([expect.stringMatching(/^video: \S+ from one\.example$/), expect.stringMatching(/^paused at /)]);
+    client.interfaceController.saveManager.makingDownload = false;
+    saveEnded();
+    await change;
+    expect(said()).toEqual([expect.stringMatching(/^video: \S+ from two\.example$/)]);
+
+    const next = makeSource('https://three.example/v.m3u8');
+    client.problemLog.note('failed: two.example: HTTP 403');
+    client.fallbacks.next = next;
+    await setSource(client, next);
+    expect(said().map((text) => text.replace(/^video: \S+/, 'video'))).toEqual(
+        ['video from two.example', 'failed: two.example: HTTP 403', 'video from three.example']);
+  });
+
   // A stream that fails while playing lets the page's own player play again.
   it('may play again once the player has failed', () => {
     const client = makeClient();

@@ -115,9 +115,21 @@ export class StandardDownloader {
       // Aborted while its request was being made: this downloader may run the next entry now.
       if (!shouldContinue) return;
       console.error('Failed to get request for entry:', err);
-      /** @type {DownloadEntry} */ (this.entry).onFail(this.loader.stats, /** @type {DownloadEntry} */ (this.entry), null);
-      this.cleanup();
+      this.fail(this.loader.stats, {code: 0, text: String(err?.message || err)});
     });
+  }
+
+  /**
+   * @param {LoaderStats|undefined} stats
+   * @param {LoaderStats['error']} [error]
+   */
+  fail(stats, error = stats?.error) {
+    if (this.entry) {
+      // Noted first: a player that hears of it may give up, which stops this downloader as if on purpose.
+      this.manager.client?.problemLog?.failed(this.entry, error);
+      this.entry.onFail(stats, this.entry, null);
+    }
+    this.cleanup();
   }
 
   abort() {
@@ -199,8 +211,7 @@ export class StandardDownloader {
    */
   onError(stats, entry, xhr) {
     this.updateSpeed(stats);
-    this.entry?.onFail(stats, this.entry, xhr);
-    this.cleanup();
+    this.fail(stats);
   }
 
   /**
@@ -230,7 +241,6 @@ export class StandardDownloader {
    */
   onTimeout(stats, entry, xhr) {
     this.updateSpeed(stats);
-    this.entry?.onFail(stats, this.entry, xhr);
-    this.cleanup();
+    this.fail(stats);
   }
 };

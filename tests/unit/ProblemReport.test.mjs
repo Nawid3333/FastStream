@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-const {ProblemLog, hostOnly, problemReportURL} = await import('../../chrome/player/utils/ProblemReport.mjs');
+const {ProblemLog, hostOnly, problemReport} = await import('../../chrome/player/utils/ProblemReport.mjs');
 const {DefaultOptions} = await import('../../chrome/player/options/defaults/DefaultOptions.mjs');
 
 // A report is a GitHub issue the user reads and submits: public, so nothing in it may name more than it must.
@@ -59,7 +59,13 @@ describe('the log of a problem report', () => {
   it('cuts every address in a text to its host, the add-on\'s own too', () => {
     const log = new ProblemLog();
     log.note('GET https://user:pass@cdn.example/a/b?token=secret failed (see moz-extension://1234-secret/player/main.mjs:3)');
-    expect(log.lines()[0]).toBe('00:00 GET cdn.example failed (see moz-extension)');
+    expect(log.lines()[0]).toBe('00:00 GET cdn.example failed (see moz-extension');
+    // Brackets and quotes can be part of an address: what follows them is too.
+    for (const sign of [')', ']', '\'', '"', '<', '>', '`']) {
+      log.start();
+      log.note(`Segment https://cdn.example/a${sign}b?token=secret#secret failed`);
+      expect(log.lines()).toEqual(['00:00 Segment cdn.example failed']);
+    }
     expect([hostOnly('https://a.example/x'), hostOnly('blob:https://a.example/x'), hostOnly(''), hostOnly(null)])
         .toEqual(['a.example', 'blob', 'unknown', 'unknown']);
   });
@@ -69,7 +75,7 @@ describe('a problem report', () => {
   it('fills in what happened, and names the video\'s host only', () => {
     const c = client({options: {...DefaultOptions, bufferAhead: 30, downloadAll: false}});
     c.problemLog.failed({url: c.source.url}, REFUSED);
-    const address = problemReportURL(c, '3 parts of the video failed to download', 'https://site.example/watch/5?session=secret#frag');
+    const address = problemReport(c, '3 parts of the video failed to download')('https://site.example/watch/5?session=secret#frag');
     expect(address.startsWith('https://github.com/Nawid3333/FastStream/issues/new?title=')).toBe(true);
     expect(new URL(address).searchParams.get('title')).toBe('Problem on site.example: 3 parts of the video failed to download');
     const body = bodyOf(address);
@@ -85,14 +91,14 @@ describe('a problem report', () => {
   });
 
   it('goes without a page, a video or a length', () => {
-    const body = bodyOf(problemReportURL(client({source: null, currentVideo: null, duration: NaN}), 'It broke', 'moz-extension://id/player/index.html'));
+    const body = bodyOf(problemReport(client({source: null, currentVideo: null, duration: NaN}), 'It broke')('moz-extension://id/player/index.html'));
     expect(body).not.toContain('**Page:**');
     expect(body).not.toContain('**Video:**');
     expect(body).toContain('changed settings: none');
   });
 
   it('stays short enough with a long page address and message, and nothing in the log', () => {
-    const address = problemReportURL(client(), '視'.repeat(400), `https://site.example/${'фильм/'.repeat(500)}`);
+    const address = problemReport(client(), '視'.repeat(400))(`https://site.example/${'фильм/'.repeat(500)}`);
     expect(address.length).toBeLessThanOrEqual(7500);
     expect(bodyOf(address)).toContain('**Page:** site.example/%D1%84');
   });
@@ -100,7 +106,7 @@ describe('a problem report', () => {
   it('stays short enough for GitHub: the oldest lines go, the newest stay', () => {
     const c = client();
     for (let i = 0; i < 80; i++) c.problemLog.note(`event ${i} ${'ü'.repeat(60)}`);
-    const address = problemReportURL(c, 'It broke', 'https://site.example/');
+    const address = problemReport(c, 'It broke')('https://site.example/');
     expect(address.length).toBeLessThanOrEqual(7500);
     expect(address.length).toBeGreaterThan(6500);
     expect(bodyOf(address)).toContain('event 79');

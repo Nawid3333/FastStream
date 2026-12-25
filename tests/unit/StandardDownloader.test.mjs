@@ -63,6 +63,22 @@ describe('StandardDownloader', () => {
     }
   });
 
+  it('notes why a download failed before its player hears of it, which may stop every downloader', () => {
+    const noted = [];
+    const manager = {onDownloaderFinished: vi.fn(), countDownloaded: vi.fn(), client: {problemLog: {
+      failed: (entry, error) => noted.push([entry.url, entry.aborted, error.code]),
+    }}};
+    for (const event of ['onError', 'onTimeout']) {
+      const downloader = new StandardDownloader(manager);
+      // As a player that gives up does (failedToLoad).
+      const entry = {url: 'https://cdn.example/4.m4s', aborted: false, onFail: vi.fn(() => downloader.abort()), onAbort: vi.fn(), getRequest: () => new Promise(() => {})};
+      downloader.run(entry);
+      downloader[event]({loaded: 0, loading: {start: 0}, error: {code: 403, text: 'Forbidden'}}, entry, null);
+      expect(entry.onFail).toHaveBeenCalledTimes(1);
+    }
+    expect(noted).toEqual([['https://cdn.example/4.m4s', false, 403], ['https://cdn.example/4.m4s', false, 403]]);
+  });
+
   it('fails at once, without a request, for a local address a stream of the internet names', async () => {
     const fetch = vi.fn(() => new Promise(() => {}));
     vi.stubGlobal('fetch', fetch);

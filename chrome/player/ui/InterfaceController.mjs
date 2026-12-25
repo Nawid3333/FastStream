@@ -9,7 +9,7 @@ import {VisChangeActions} from '../options/defaults/VisChangeActions.mjs';
 import {SKIP_BUTTON_SECONDS, keyDisplayName} from '../options/KeybindUtils.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {InterfaceUtils} from '../utils/InterfaceUtils.mjs';
-import {problemReportURL} from '../utils/ProblemReport.mjs';
+import {problemReport} from '../utils/ProblemReport.mjs';
 import {StringUtils} from '../utils/StringUtils.mjs';
 import {URLUtils} from '../utils/URLUtils.mjs';
 import {Utils} from '../utils/Utils.mjs';
@@ -238,7 +238,7 @@ export class InterfaceController {
 
   /** Opens GitHub's form for a new issue, filled in (ProblemReport): the user reads and submits it there. */
   async reportProblem() {
-    const message = this.redMessage || DOMElements.resetFailed.textContent || '';
+    const report = problemReport(this.client, this.redMessage || DOMElements.resetFailed.textContent || '');
     /** @type {?string} */
     let page = null;
     try {
@@ -246,7 +246,7 @@ export class InterfaceController {
     } catch (e) {
       console.warn('The page\'s address is not known for the report', e);
     }
-    EnvUtils.openExternalURL(problemReportURL(this.client, message, page));
+    EnvUtils.openExternalURL(report(page));
   }
 
   /**

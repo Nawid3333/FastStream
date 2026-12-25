@@ -1691,9 +1691,12 @@ itself, the user decides each time, and it stays light.
   be read out of the add-on by anyone, and an address can bring no attached file, so the log is in the issue, folded in.
 - **`ProblemLog`** holds the last 80 events of the video in memory (`client.problemLog`): its source, play and pause, each failed
   download with its reason (`describeLoadError`, the page's answer too), player errors, the red messages. The same event again
-  only counts. Another video starts it anew.
+  only counts. Another video starts it anew, once the last one's player is gone (a save can hold that up); the next stream tried
+  for the same video goes on in it. A download's failure is noted before its player hears of it (`StandardDownloader.fail`): one
+  that gives up stops every downloader, and the last reason was lost.
+- **What is known at the click** goes in (`problemReport`): another video may play by the time the background names the page.
 - **Addresses**: of the page its host and path, of everything else the host only. A query, a login or the add-on's id is cut from
-  every text (`clean`).
+  every text (`clean`), up to the next space: brackets and quotes can be part of an address.
 - **7,500 characters at most**, as GitHub refuses an address past about 8,000: the oldest lines go first.
 - Not beside the notices of a save, a screenshot or mpv: they are gone after 2 to 6 s.
 - **Up to 960 px it stands above the bar, at the right edge**: with every button a page can bring, the bar has no room left for

@@ -169,6 +169,24 @@ describe('InterfaceController, the report button', () => {
       warn.mockRestore();
     }
   });
+
+  it('reports the video of the click, though another one plays before the page\'s address is there', async () => {
+    const open = vi.spyOn(EnvUtils, 'openExternalURL').mockImplementation(() => {});
+    const self = controller();
+    self.client.problemLog.note('failed: cdn.example: HTTP 403');
+    self.setStatusMessage('error', 'It broke', 'error', 0);
+    vi.stubGlobal('chrome', {runtime: {sendMessage: vi.fn(async () => {
+      self.client.source = {mode: 'hls', url: 'https://other.example/v.m3u8'};
+      self.client.problemLog.start();
+      self.client.problemLog.note('video: hls from other.example');
+      return 'https://site.example/watch/5';
+    })}});
+    await self.reportProblem();
+    const body = new URL(open.mock.calls.at(-1)[0]).searchParams.get('body');
+    expect(body).toContain('accelerated_mp4 from cdn.example');
+    expect(body).toContain('failed: cdn.example: HTTP 403');
+    expect(body).not.toContain('other.example');
+  });
 });
 
 describe('InterfaceController.updateDownloadStatus', () => {

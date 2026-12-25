@@ -14,7 +14,7 @@ you click a report button (see "Reporting a problem or an error").
 Everything it stores stays in your browser profile on your own machine, unless
 you click "Export to cloud" (see below). There is no FastStream account, no
 analytics, no crash reporting, no usage counter, and nothing is sent about you
-or what you watch.
+or what you watch, unless you click a report button.
 
 The add-on's manifest declares this to Firefox as
 `data_collection_permissions: {"required": ["none"], "optional": ["authenticationInfo"]}`.

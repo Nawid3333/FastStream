@@ -52,10 +52,11 @@ function pagePlace(url) {
 
 /**
  * @param {string} text
- * @return {string} In one line, every address cut to its host, nothing that ends the log's code block.
+ * @return {string} In one line, every address cut to its host, nothing that ends the log's code block. An address goes to the
+ *   next space: brackets and quotes can be part of it.
  */
 function clean(text) {
-  return text.replace(/[a-z][a-z+.-]*:\/\/[^\s"'<>)\]]+/gi, (url) => hostOnly(url)).replace(/\s+/g, ' ').replaceAll('`', '\'')
+  return text.replace(/[a-z][a-z+.-]*:\/\/\S+/gi, (url) => hostOnly(url)).replace(/\s+/g, ' ').replaceAll('`', '\'')
       .trim().slice(0, MaxLine).toWellFormed();
 }
 
@@ -102,22 +103,21 @@ export class ProblemLog {
 }
 
 /**
+ * What is known at the click; the page's address is the background's to tell, and another video may play by then.
  * @param {import('../FastStreamClient.mjs').FastStreamClient} client
  * @param {string} message - The red text.
- * @param {string|undefined|null} pageUrl
- * @return {string} The address of GitHub's form, filled in.
+ * @return {(pageUrl: string|undefined|null) => string} Gives the address of GitHub's form, filled in.
  */
-export function problemReportURL(client, message, pageUrl) {
+export function problemReport(client, message) {
   const {source} = client;
   const time = StringUtils.formatTime;
-  const page = pagePlace(pageUrl);
   const video = client.currentVideo;
   const buffered = video ? Array.from({length: video.buffered.length}, (_, i) =>
     `${time(video.buffered.start(i))}-${time(video.buffered.end(i))}`).join(', ') : '';
   const settings = Settings.filter((key) => client.options[key] !== DefaultOptions[key]).map((key) => `${key} ${client.options[key]}`);
+  message = clean(message);
   const facts = [
-    page && `**Page:** ${page}`,
-    `**Message:** ${clean(message)}`,
+    `**Message:** ${message}`,
     source && `**Video:** ${source.mode} from ${hostOnly(source.url)}, at ${time(client.currentTime || 0)} of ${time(client.duration || 0)}`,
     `**Version:** FastStream ${client.version}`,
   ].filter(Boolean).join('\n');
@@ -127,15 +127,21 @@ export function problemReportURL(client, message, pageUrl) {
     `buffered: ${buffered.slice(0, MaxLine) || 'nothing'}`,
   ];
   const lines = client.problemLog.lines();
-  /** @param {number} skip */
-  const address = (skip) => {
+  /**
+   * @param {string} page
+   * @param {number} skip
+   */
+  const address = (page, skip) => {
     const log = [...about, ...(skip ? ['...'] : []), ...lines.slice(skip)].join('\n');
     const body = '<!-- This issue will be public: take out what you do not want to share. -->\n' +
-      `**What happened?**\n\n\n${facts}\n\n<details><summary>Log</summary>\n\n\`\`\`\n${log}\n\`\`\`\n</details>\n`;
-    return `${NewIssue}title=${encodeURIComponent(`Problem${page ? ` on ${page.split('/')[0]}` : ''}: ${clean(message).slice(0, 80)}`.toWellFormed())}` +
+      `**What happened?**\n\n\n${page && `**Page:** ${page}\n`}${facts}\n\n<details><summary>Log</summary>\n\n\`\`\`\n${log}\n\`\`\`\n</details>\n`;
+    return `${NewIssue}title=${encodeURIComponent(`Problem${page ? ` on ${page.split('/')[0]}` : ''}: ${message.slice(0, 80)}`.toWellFormed())}` +
       `&body=${encodeURIComponent(body)}`;
   };
-  let skip = 0;
-  while (skip < lines.length && address(skip).length > MaxAddress) skip++;
-  return address(skip);
+  return (pageUrl) => {
+    const page = pagePlace(pageUrl);
+    let skip = 0;
+    while (skip < lines.length && address(page, skip).length > MaxAddress) skip++;
+    return address(page, skip);
+  };
 }

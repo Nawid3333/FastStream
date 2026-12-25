@@ -985,8 +985,8 @@ export class FastStreamClient extends EventEmitter {
     /** @type {*} */
     let built = null;
     try {
-      if (source.identifier !== this.source?.identifier) this.problemLog.start();
-      this.problemLog.note(`video: ${source.mode} from ${hostOnly(source.url)}`);
+      // The same video, or the next stream tried for it: what failed before belongs to its report.
+      const goesOn = source.identifier === this.source?.identifier || source === this.fallbacks.next;
       source = source.copy();
 
       /** @type {string|number|null} */
@@ -1026,6 +1026,9 @@ export class FastStreamClient extends EventEmitter {
       // The player's module (hls.js's or dash.js's the most of the start) loads while the last player goes.
       this.playerLoader.load(source.mode).catch(() => {});
       await this.resetPlayer();
+      // Only now: until its player is gone, the last video's events still come in.
+      if (!goesOn) this.problemLog.start();
+      this.problemLog.note(`video: ${source.mode} from ${hostOnly(source.url)}`);
       if (!start.rebuild) this.playedSource = null;
       this.restoreCarriedDecodeFailures(source);
       this.source = source;
