@@ -56,6 +56,10 @@ export const bench = {
     // Answers that go silent part-way and stay open, as a dead connection does, in percent: chosen
     // as the cut ones are (other requests), the first time only.
     hangPct: boundedNumber('BENCH_HANG_PCT', 0, 50),
+    // Answers that never begin, chosen and kept open the same way.
+    mutePct: boundedNumber('BENCH_MUTE_PCT', 0, 50),
+    // Media answers a server gives at a time; one more gets a 503 (0: any number).
+    maxConn: boundedNumber('BENCH_MAX_CONN', 0, 100),
     http2,
   },
   // How long the stall scenarios play before their seeks.

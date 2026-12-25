@@ -1,4 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
+import {FirstByteWait} from '../../chrome/player/network/FirstByteWait.mjs';
+import {PageFetch} from '../../chrome/player/network/PageFetch.mjs';
 import {StandardDownloader} from '../../chrome/player/network/StandardDownloader.mjs';
 
 // A downloader is free for the next download once cleanup() has run. On a successful
@@ -58,6 +60,44 @@ describe('StandardDownloader', () => {
         return loaded;
       });
       expect(configs.map(({timeout, firstByteTimeout}) => [timeout, firstByteTimeout])).toEqual([[10000, 30000], [20000, 30000], [10000, 10000]]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('gives a first try less time where the host\'s answers begin soon, but not a load without others or through the page', async () => {
+    globalThis.self = globalThis;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    const firstByteWait = new FirstByteWait();
+    const manager = {onDownloaderFinished: vi.fn(), countDownloaded: vi.fn(), firstByteWait};
+    const url = 'https://cdn.example/a.ts';
+    /** @return {Promise<*>} How long a first try and a second may wait. */
+    const waits = async (config = {}) => {
+      const downloader = new StandardDownloader(manager);
+      downloader.run({url, priority: 0, config, onAbort: vi.fn(), getRequest: async () => ({url, responseType: 'arraybuffer', headers: {}})});
+      await vi.waitFor(() => expect(downloader.loader?.config).toBeTruthy());
+      const wait = downloader.loader.config.firstByteTimeout;
+      downloader.abort();
+      return typeof wait === 'function' ? [wait(0), wait(1)] : wait;
+    };
+    try {
+      expect(await waits()).toEqual([30000, 30000]);
+      // As answers come. A playlist says nothing of how long a file takes to begin.
+      for (const [responseType, first] of [['text', 30000], ['arraybuffer', 5000]]) {
+        for (let i = 0; i < 3; i++) {
+          const downloader = new StandardDownloader(manager);
+          downloader.entry = {url, responseType, onSuccess: vi.fn()};
+          downloader.loader = {destroy: vi.fn()};
+          await downloader.onSuccess({}, {loaded: 0, loading: {start: 1000, first: 1080, body: 1100, end: 2000}}, downloader.entry);
+        }
+        expect(await waits()).toEqual([first, 30000]);
+      }
+      expect(await waits({maxRetry: 2})).toEqual([5000, 30000]);
+      expect(await waits({maxRetry: 0})).toBe(30000);
+      expect(await waits({firstByteTimeout: 10000})).toBe(10000);
+      const routes = vi.spyOn(PageFetch, 'routes').mockReturnValue(true);
+      expect(await waits()).toEqual([30000, 30000]);
+      routes.mockRestore();
     } finally {
       vi.unstubAllGlobals();
     }

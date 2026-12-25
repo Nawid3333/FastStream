@@ -244,6 +244,92 @@ describe('DownloadManager', () => {
     vi.restoreAllMocks();
   });
 
+  describe('a file that keeps failing', () => {
+    const file = (name) => ({url: `https://cdn.example/${name}`, rangeStart: undefined, rangeEnd: undefined, responseType: 'arraybuffer'});
+    /** @param {Object} [options] - A manager with six downloaders, each asked beside all of them. */
+    const failing = (options = {}) => {
+      vi.stubGlobal('navigator', {onLine: true});
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+      const client = {resetFailed: vi.fn(), options};
+      const manager = new DownloadManager(client, {predownloadFragments: vi.fn(), enforceMemoryBudget: vi.fn()});
+      manager.testing = false;
+      manager.downloaders = Array.from({length: 6}, idleDownloader);
+      const finish = (name, status, beside = manager.downloaders.length) => {
+        vi.advanceTimersByTime(100);
+        const downloader = manager.downloaders.at(-1);
+        downloader.beside = beside;
+        downloader.getSpeed = () => 1;
+        manager.onDownloaderFinished(downloader, {...file(name), status});
+      };
+      const comes = (name, beside) => finish(name, DownloadStatus.DOWNLOAD_COMPLETE, beside);
+      const fails = (name, beside) => finish(name, DownloadStatus.DOWNLOAD_FAILED, beside);
+      return {client, manager, comes, fails};
+    };
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it('costs no downloader once the others of its host come', () => {
+      // A segment gone from the server (404) was asked for again after each failure, until one downloader was left.
+      const {client, manager, comes, fails} = failing();
+      fails('gone.ts');
+      expect(manager.downloaders).toHaveLength(5);
+      expect(client.resetFailed).toHaveBeenCalledTimes(1);
+
+      comes('1.ts');
+      const held = manager.lastFailed;
+      fails('gone.ts');
+      expect(manager.downloaders).toHaveLength(6);
+      expect(client.resetFailed).toHaveBeenCalledTimes(1);
+      expect(manager.lastFailed).toBe(held);
+
+      // Asked for again later (playback, another file's failure): given back once only.
+      comes('2.ts');
+      fails('gone.ts');
+      expect(manager.downloaders).toHaveLength(6);
+      expect(manager.droppedDownloaders).toBe(0);
+    });
+
+    it('takes downloaders away while a server refuses one connection too many, each time the nearest file', () => {
+      // Four connections allowed, 403 to any more: files come, but none asked for beside as many as the refused one.
+      const {client, manager, comes, fails} = failing();
+      fails('5.ts');
+      comes('1.ts', 4);
+      fails('5.ts');
+      comes('2.ts', 4);
+      expect(manager.downloaders).toHaveLength(4);
+      expect(client.resetFailed).toHaveBeenCalledTimes(2);
+      // A different file each time as well.
+      fails('6.ts');
+      expect(manager.downloaders).toHaveLength(3);
+    });
+
+    it('counts a file that came in between as well again, and starts anew with the next video', async () => {
+      const {manager, comes, fails} = failing();
+      fails('a.ts');
+      comes('a.ts');
+      comes('b.ts');
+      fails('a.ts');
+      expect(manager.downloaders).toHaveLength(4);
+      manager.downloaders = [];
+      await manager.reset();
+      expect(manager.failedFiles.size).toBe(0);
+    });
+
+    it('does not end the speed test', () => {
+      const {manager, comes, fails} = failing();
+      manager.testing = true;
+      fails('gone.ts');
+      for (let i = 0; i < 5; i++) {
+        comes(`${i}.ts`);
+        fails('gone.ts');
+      }
+      expect(manager.testing).toBe(true);
+    });
+  });
+
   it('gives none back past the most downloaders allowed', () => {
     // The speed test went on adding up to the limit after the failure, and the one given back
     // made one more than the option allows.
@@ -606,10 +692,15 @@ describe('DownloadManager', () => {
     const finished = (code, retryAfter) => Object.assign(idleDownloader(), {
       getSpeed: () => 1e6,
       abort: vi.fn(),
-      resetSpeed: vi.fn(),
       stats: code ? {error: {code, text: '', ...(retryAfter !== undefined ? {retryAfter} : {})}} : {},
     });
     const failedEntry = {status: DownloadStatus.DOWNLOAD_FAILED};
+    /** A download of 1 s ends there, which brought so many bytes. */
+    const brings = (manager, downloader, bytes) => {
+      downloader.getSpeed = () => bytes;
+      manager.countDownloaded(bytes, 1000);
+      manager.onDownloaderFinished(downloader, {status: DownloadStatus.DOWNLOAD_COMPLETE});
+    };
 
     beforeEach(() => {
       vi.stubGlobal('navigator', {onLine: true});
@@ -644,13 +735,10 @@ describe('DownloadManager', () => {
       // each round (every downloader heard) is a sample
       const manager = new DownloadManager(client());
       manager.downloaders = [finished(), finished(), finished()];
-      const round = () => manager.downloaders.slice().forEach((d) => manager.onDownloaderFinished(d, {status: DownloadStatus.DOWNLOAD_COMPLETE}));
-      round();
+      const round = (bytes) => manager.downloaders.slice().forEach((d) => brings(manager, d, bytes));
+      round(1e6);
       expect(manager.downloaders).toHaveLength(4);
-      manager.downloaders.forEach((d) => {
-        d.getSpeed = () => 2e6;
-      });
-      round();
+      round(2e6);
       expect(manager.downloaders).toHaveLength(5);
     });
 
@@ -661,7 +749,7 @@ describe('DownloadManager', () => {
       manager.downloaders[0].getSpeed = () => 0;
       manager.onDownloaderFinished(manager.downloaders[0], {status: DownloadStatus.DOWNLOAD_COMPLETE});
       manager.downloaders[0].getSpeed = () => 1e6;
-      const round = () => manager.downloaders.slice(0, 3).forEach((d) => manager.onDownloaderFinished(d, {status: DownloadStatus.DOWNLOAD_COMPLETE}));
+      const round = () => manager.downloaders.slice(0, 3).forEach((d) => brings(manager, d, 1e6));
       round();
       round();
       expect(manager.downloaders).toHaveLength(4);
@@ -672,10 +760,10 @@ describe('DownloadManager', () => {
       const manager = new DownloadManager(client());
       const [a, b, c] = [finished(), finished(), finished()];
       manager.downloaders = [a, b, c];
-      manager.onDownloaderFinished(b, {status: DownloadStatus.DOWNLOAD_COMPLETE});
+      brings(manager, b, 1e6);
       manager.onDownloaderFinished(a, failedEntry);
       expect(manager.downloaders).toEqual([b, c]);
-      manager.onDownloaderFinished(c, {status: DownloadStatus.DOWNLOAD_COMPLETE});
+      brings(manager, c, 1e6);
       // The round closed: its sample decided, and a downloader came in for the one dropped.
       expect(manager.downloaders).toHaveLength(3);
     });
@@ -688,10 +776,7 @@ describe('DownloadManager', () => {
       const runTest = (manager, total) => {
         for (let i = 0; i < 40 && manager.testing; i++) {
           const count = manager.downloaders.length;
-          manager.downloaders.slice().forEach((d) => {
-            d.getSpeed = () => total(count) / count;
-            manager.onDownloaderFinished(d, {status: DownloadStatus.DOWNLOAD_COMPLETE});
-          });
+          manager.downloaders.slice().forEach((d) => brings(manager, d, total(count) / count));
         }
       };
       const fresh = () => {
@@ -715,15 +800,14 @@ describe('DownloadManager', () => {
         // A round with a dropped downloader is not read as one more's share (no 0.5 / 0).
         const manager = new DownloadManager(client());
         manager.downloaders = [finished()];
-        manager.downloaders[0].getSpeed = () => 2e5;
-        manager.onDownloaderFinished(manager.downloaders[0], {status: DownloadStatus.DOWNLOAD_COMPLETE});
+        brings(manager, manager.downloaders[0], 2e5);
         const [first, second] = manager.downloaders;
         expect(second).toBeDefined();
         // The first fails (dropped), and the one left is a little faster than the first sample.
         manager.onDownloaderFinished(first, failedEntry);
         expect(manager.downloaders).toEqual([second]);
         second.getSpeed = () => 2.2e5;
-        manager.onDownloaderFinished(second, {status: DownloadStatus.DOWNLOAD_COMPLETE});
+        brings(manager, second, 2.2e5);
         runTest(manager, (count) => count * 2.2e5);
         expect(manager.downloaders).toHaveLength(6);
         expect(manager.urgentParallel()).toBe(6);
@@ -759,10 +843,7 @@ describe('DownloadManager', () => {
         let rounds = 0;
         for (; rounds < 40 && early.testing && early.perConnection !== true; rounds++) {
           const count = early.downloaders.length;
-          early.downloaders.slice().forEach((d) => {
-            d.getSpeed = () => (count === 3 ? 1.5e6 : 2.1e6) / count;
-            early.onDownloaderFinished(d, {status: DownloadStatus.DOWNLOAD_COMPLETE});
-          });
+          early.downloaders.slice().forEach((d) => brings(early, d, (count === 3 ? 1.5e6 : 2.1e6) / count));
         }
         // Mid-test, after the gain: perConnection is true, and nobody is told so yet.
         expect(early.testing).toBe(true);
@@ -781,10 +862,7 @@ describe('DownloadManager', () => {
         const cut = fresh();
         for (let i = 0; i < 40 && cut.testing && cut.perConnection !== true; i++) {
           const count = cut.downloaders.length;
-          cut.downloaders.slice().forEach((d) => {
-            d.getSpeed = () => (count === 3 ? 1.5e6 : 2.1e6) / count;
-            cut.onDownloaderFinished(d, {status: DownloadStatus.DOWNLOAD_COMPLETE});
-          });
+          cut.downloaders.slice().forEach((d) => brings(cut, d, (count === 3 ? 1.5e6 : 2.1e6) / count));
         }
         expect(cut.perConnection).toBe(true);
         cut.removeDownloader();
@@ -810,44 +888,40 @@ describe('DownloadManager', () => {
       });
 
       it('stands still while the video waits during it, and measures afresh after (holdTest)', () => {
-        // A round taken while playback's request downloads alone (idle ones read slow) is no shared
-        // line.
-        const perConnection = (count) => count * 2e5;
-        const diluted = (manager) => manager.downloaders.slice().forEach((d) => {
-          d.getSpeed = () => 1e5;
-          manager.onDownloaderFinished(d, {status: DownloadStatus.DOWNLOAD_COMPLETE});
-        });
+        // Playback's request alone has a shared line to itself: a round taken then reads as if each connection had so much.
+        const line = 1.5e6;
+        const alone = (manager) => manager.downloaders.slice().forEach((d) => brings(manager, d, line));
         const firstRound = (manager) => {
-          manager.downloaders.slice().forEach((d) => {
-            d.getSpeed = () => perConnection(3) / 3;
-            manager.onDownloaderFinished(d, {status: DownloadStatus.DOWNLOAD_COMPLETE});
-          });
+          manager.downloaders.slice().forEach((d) => brings(manager, d, line / 3));
           expect(manager.downloaders).toHaveLength(4);
         };
 
-        // What the hold prevents: the diluted round ends the test with the wrong verdict.
+        // What the hold prevents: one more connection for a gain that was none.
         const unheld = fresh();
         firstRound(unheld);
-        diluted(unheld);
-        expect(unheld.testing).toBe(false);
-        expect(unheld.sharesLine()).toBe(true);
+        alone(unheld);
+        expect(unheld.downloaders).toHaveLength(5);
+        expect(unheld.perConnection).toBe(true);
 
         const held = fresh();
         firstRound(held);
         held.holdTest(true);
-        diluted(held);
+        alone(held);
         expect(held.testing).toBe(true);
         expect(held.downloaders).toHaveLength(4);
-        for (const downloader of held.downloaders) {
-          if (!vi.isMockFunction(downloader.resetSpeed)) vi.spyOn(downloader, 'resetSpeed');
-        }
         held.holdTest(false);
-        // Every downloader measures afresh: the idle time is not the line's.
-        for (const downloader of held.downloaders) expect(downloader.resetSpeed).toHaveBeenCalledTimes(1);
-        runTest(held, perConnection);
-        expect(held.downloaders).toHaveLength(6);
-        expect(held.sharesLine()).toBe(false);
-        expect(held.urgentParallel()).toBe(6);
+        runTest(held, () => line);
+        expect(held.downloaders).toHaveLength(4);
+        expect(held.sharesLine()).toBe(true);
+
+        // Nor does it take anything from a server that limits each connection.
+        const limited = fresh();
+        limited.downloaders.slice().forEach((d) => brings(limited, d, 2e5));
+        limited.holdTest(true);
+        limited.holdTest(false);
+        runTest(limited, (count) => count * 2e5);
+        expect(limited.sharesLine()).toBe(false);
+        expect(limited.urgentParallel()).toBe(6);
       });
 
       it('holds nothing once the speed test is over (holdTest)', () => {
@@ -877,10 +951,7 @@ describe('DownloadManager', () => {
         const midway = fresh();
         for (let round = 0; round < 2; round++) {
           const count = midway.downloaders.length;
-          midway.downloaders.slice().forEach((downloader) => {
-            downloader.getSpeed = () => (1.5e6 + count * 1e4) / count;
-            midway.onDownloaderFinished(downloader, {status: DownloadStatus.DOWNLOAD_COMPLETE});
-          });
+          midway.downloaders.slice().forEach((downloader) => brings(midway, downloader, (1.5e6 + count * 1e4) / count));
         }
         expect(midway.testing).toBe(true);
         expect(midway.perConnection).toBe(false);
@@ -1189,6 +1260,7 @@ describe('DownloadManager', () => {
       for (let i = 0; i < 40 && manager.testing; i++) {
         manager.downloaders.slice().forEach((d) => {
           d.getSpeed = () => 1e6;
+          manager.countDownloaded(1e6, 1000);
           manager.onDownloaderFinished(d, {status: DownloadStatus.DOWNLOAD_COMPLETE});
         });
       }
@@ -1197,6 +1269,130 @@ describe('DownloadManager', () => {
       expect(manager.probing).toBe(false);
       expect(manager.throttled).toBe(false);
       expect(manager.slowDowns).toBe(0);
+    });
+
+    describe('how many downloads the server took (ServerLimit)', () => {
+      /** @param {number} running - A manager with this many downloaders, all downloading. */
+      const refusedAt = (running) => {
+        const manager = new DownloadManager(client());
+        manager.downloaders = Array.from({length: running}, () => Object.assign(finished(), {entry: {}}));
+        manager.slowDown(0);
+        return manager;
+      };
+      const probe = (manager) => {
+        vi.advanceTimersByTime(DownloadManager.MaxCalmPeriodMs);
+        for (const downloader of manager.downloaders) downloader.entry = null;
+        manager.onDownloaderFinished(manager.downloaders[0], {status: DownloadStatus.DOWNLOAD_COMPLETE});
+        expect(manager.probing).toBe(true);
+        for (let i = 0; i < 40 && manager.testing; i++) {
+          manager.downloaders.slice().forEach((d) => {
+            d.getSpeed = () => 1e6;
+            manager.countDownloaded(1e6, 1000);
+            manager.onDownloaderFinished(d, {status: DownloadStatus.DOWNLOAD_COMPLETE});
+          });
+        }
+      };
+
+      it('climbs back to it and stays, instead of asking for one too many each time', () => {
+        // A server allowing four connections (503 to a fifth): each probe went past it and halved them, down to two or one.
+        const manager = refusedAt(5);
+        expect(manager.downloaders).toHaveLength(2);
+        probe(manager);
+        expect(manager.downloaders).toHaveLength(4);
+        expect(manager.throttled).toBe(false);
+        expect(manager.limitedPerConnection()).toBe(true);
+      });
+
+      it('forgets it where the server refuses that many too: it counts something else', () => {
+        const manager = refusedAt(5);
+        manager.downloaders = Array.from({length: 4}, () => Object.assign(finished(), {entry: {}}));
+        vi.advanceTimersByTime(DownloadManager.SlowDownSettleMs);
+        manager.slowDown(0);
+        expect(manager.downloaders).toHaveLength(2);
+        expect(manager.serverLimit.count).toBe(null);
+        probe(manager);
+        expect(manager.downloaders).toHaveLength(6);
+      });
+
+      it('takes none from a download refused alone, and forgets it with the key and the next video', async () => {
+        expect(refusedAt(1).serverLimit.count).toBe(null);
+        const manager = refusedAt(4);
+        expect(manager.serverLimit.count).toBe(3);
+        manager.addDownloader();
+        expect(manager.serverLimit.count).toBe(null);
+        const next = refusedAt(4);
+        await next.reset();
+        expect(next.serverLimit.count).toBe(null);
+      });
+
+      /** One file that came, asked for beside as many as there are downloaders. */
+      const comes = (manager) => {
+        const last = manager.downloaders.at(-1);
+        last.beside = manager.downloaders.length;
+        manager.onDownloaderFinished(last, {status: DownloadStatus.DOWNLOAD_COMPLETE});
+      };
+
+      it('tries one more after a calm time: a server busy for a moment gets all again', () => {
+        // Refused once with two running: one connection for the rest of the video.
+        const manager = refusedAt(2);
+        probe(manager);
+        expect(manager.downloaders).toHaveLength(1);
+        comes(manager);
+        expect(manager.downloaders).toHaveLength(2);
+        expect(manager.testing).toBe(false);
+        // The second one's file came: the test goes on from there.
+        comes(manager);
+        expect(manager.serverLimit.count).toBe(null);
+        expect(manager.testing).toBe(true);
+        for (let i = 0; i < 40 && manager.testing; i++) {
+          manager.downloaders.slice().forEach((d) => {
+            d.getSpeed = () => 1e6;
+            manager.countDownloaded(1e6, 1000);
+            manager.onDownloaderFinished(d, {status: DownloadStatus.DOWNLOAD_COMPLETE});
+          });
+        }
+        expect(manager.downloaders).toHaveLength(6);
+        expect(manager.limitedPerConnection()).toBe(true);
+      });
+
+      it('loses only the one more when that is refused again, and waits longer each time', () => {
+        const manager = refusedAt(4);
+        probe(manager);
+        comes(manager);
+        const waits = [];
+        for (let i = 0; i < 4; i++) {
+          // One past the limit since the last file, all downloading.
+          expect(manager.downloaders).toHaveLength(4);
+          manager.downloaders.forEach((d) => Object.assign(d, {entry: {}, retire: vi.fn()}));
+          const refused = Date.now();
+          manager.slowDown(0);
+          expect(manager.downloaders).toHaveLength(3);
+          expect(manager.throttled).toBe(false);
+          expect(manager.limitedPerConnection()).toBe(true);
+          while (manager.downloaders.length < 4) {
+            vi.advanceTimersByTime(5000);
+            comes(manager);
+          }
+          waits.push((Date.now() - refused) / 1000);
+        }
+        expect(waits).toEqual([60, 120, 120, 120]);
+      });
+
+      it('learns nothing from a refusal of as many as came before, or beside another host\'s downloads', () => {
+        const manager = new DownloadManager(client());
+        const from = (host) => Object.assign(finished(), {beside: 2, stats: {loading: {start: 0}}, entry: {url: `https://${host}/a.ts`, responseType: 'arraybuffer'}});
+        manager.downloaders = [from('cdn.example'), from('cdn.example')];
+        manager.noteHost(manager.downloaders[1], {...manager.downloaders[1].entry, status: DownloadStatus.DOWNLOAD_COMPLETE});
+        manager.slowDown(0, 'cdn.example');
+        expect(manager.downloaders).toHaveLength(1);
+        expect(manager.serverLimit.count).toBe(null);
+
+        const mixed = new DownloadManager(client());
+        mixed.downloaders = [from('cdn.example'), from('cdn.example'), from('keys.example')];
+        mixed.slowDown(0, 'keys.example');
+        expect(mixed.downloaders).toHaveLength(1);
+        expect(mixed.serverLimit.count).toBe(null);
+      });
     });
 
     it('doubles the calm period per slow-down in a row, up to MaxCalmPeriodMs, never below Retry-After', () => {
@@ -1320,6 +1516,7 @@ describe('DownloadManager', () => {
       for (let i = 0; i < 40 && manager.testing; i++) {
         manager.downloaders.slice().forEach((d) => {
           d.getSpeed = () => 1e6;
+          manager.countDownloaded(1e6, 1000);
           manager.onDownloaderFinished(d, {status: DownloadStatus.DOWNLOAD_COMPLETE});
         });
       }

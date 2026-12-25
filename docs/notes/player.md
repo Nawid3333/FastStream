@@ -179,9 +179,14 @@ What each review and audit found, fixed and rejected is in
   loaded (`handleFragLoadAborted`): a stream whose first segment failed said "Loading..."
   with no error for good (a hoster refusing every segment with 403, measured 4 min). A failed
   download's stats say `aborted` too, so an abort by hls.js is kept apart (`abortedByHls`):
-  only then is the segment not asked for again. (`FetchLoader` itself
-  does not retry a segment hls.js asks for: hls.js's `maxRetry` for it is 0. The six retries
-  are those of a download ahead, and of DASH and MP4; corrected 2026-11-14.) From the third
+  only then is the segment not asked for again. Since 2026-12-25 `FetchLoader` retries a
+  segment's first load twice, after 1 and 2 s, and goes on at the byte it was cut
+  (`segmentConfig`); before, hls.js's `maxRetry` of 0 held for it, and one cut connection was a
+  failed download: the segment from byte 0 after 2 s and a downloader less. Simulated, a seek
+  whose segment is cut at 60 %: 10.8 -> 6.5 s (3 Mbit/s a connection), 5.4 -> 3.9 s (6 Mbit/s for
+  all). Later loads of one that failed have none, as hls.js retries it itself, so a dead server's
+  error comes 3 s later and a refused link's (4xx, never retried) when it did. A download ahead,
+  DASH and MP4 have six. From the third
   failure in a row of the same one it gets
   `onError` (`SEGMENT_FAILURES_BEFORE_ERROR`), so hls.js retries it by its own policy and
   fails the player once it gives up: measured, the error shows 43 s after a refused first
@@ -669,6 +674,19 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   the wait for an answer's first body byte stays 30 s (`firstByteTimeout`; with it 11.2 s, 2
   rounds). A 6 s first byte (`--ttfb 6000`, 4 rounds, the 10 s form) timed nothing out: every row
   the same. DASH segments keep their 10 s for both (`DashLoader`, as before).
+- **A first try waits less for its first byte where the host answers soon (`FirstByteWait`, 2026-12-25).** A connection that
+  never answered cost playback the 30 s above. After three files of a host (a playlist may come at once where its files take
+  long) a load's first try gets 8 times the slowest of the last 8, 5 to 30 s, also one that went out before those answers; every
+  later try has the 30 s, so a server that turned slow still plays. Not a load without a second try, nor one through the page (its
+  worker may load a large piece before it answers). Simulated, 1 answer in 15 silent, stalled in all: 39.7 -> 2.1 s (3 Mbit/s a
+  connection), 32.0 -> 4.8 s (6 Mbit/s shared); a server with 3 s to its first byte the same.
+- **A server that gives no answer is asked again every 4 s at least (`NO_ANSWER_WAIT_MS`, 2026-12-25).** A load waits 1, 2, 4,
+  8, 16 and 32 s between its tries: a server back after 18 s was asked at 31 s. A wait of over 4 s now has tries within it. They
+  count as the one retry, so a load gives up when it did (63 s), and one with few retries is as before. Any answer (5xx, 429) has
+  its wait, and after a Retry-After every later one of that load is held whole. The same for a network error of the page's
+  (`PageFetch.proved`): the old moments are all kept, others added.
+  Simulated, 6 Mbit/s and a 5 Mbit/s video, stalled in all: away 9 s 14.6 -> 10.6 s, 18 s 30.6 -> 18.6 s, 40 s 62.7 -> 42.7 s.
+  Playback joining a download that waits sends it no sooner: tried, and it gained nothing beside this.
 - **`DashLoader`** - The loader dash.js extends has `resetInitialSettings`: HTTPLoader calls it
   when a decode error resets the MediaSource, and without it the reset threw and the stream never
   recovered. A segment it downloads itself gets the download manager's retries (dash.js retries
@@ -1347,8 +1365,8 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
   afterwards when each downloader the test added brought at least half its share of speed
   (`perConnection`, a server that limits each connection); two on a line the downloads share
   (one more added nothing or little), after a 429/503 until a probe finds more, and when the
-  test could not tell. Every step must gain: a one-off jump (other players stepping aside in the
-  middle of the test) does not count. Only a sample with exactly one downloader more than the
+  test could not tell. Every step had to gain (all together since 2026-12-25, `SpeedSteps` below): a
+  one-off jump (other players stepping aside in the middle of the test) does not count. Only a sample with exactly one downloader more than the
   last one's is judged (`lastSpeedCount`): one dropped for a failure in between made the next
   gain read as one more's share, and with a single one left that share was 0.5 / 0, so "they
   share the line" stuck for the rest of the video (glm's review, 2026-10-23; the unit test went
@@ -1422,8 +1440,8 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
     above, and the test is held meanwhile (`DownloadManager.holdTest`): idle downloaders read
     slower for 10 s (`SpeedTracker`), and a round taken then read as a line they share, which on
     a server limiting each connection would have meant two downloads for the rest of the video.
-    Nothing measured while held counts; on release the round starts again and every downloader
-    measures afresh. A/B, seek at 2 s: HLS 3140 -> 1217 ms, MP4 3556 -> 1606 ms (6 Mbit/s),
+    Nothing measured while held counts; on release the round starts again. (Since 2026-12-25 idle
+    time does not count, but one download alone has a shared line to itself: still held.) A/B, seek at 2 s: HLS 3140 -> 1217 ms, MP4 3556 -> 1606 ms (6 Mbit/s),
     3047 -> 1922 / 3512 -> 2696 ms with each connection capped at 3 Mbit/s, 2194 -> 1171 /
     2954 -> 1529 ms with 20 % of answers cut, MP4 6802 -> 3932 ms on a steady 3 Mbit/s line
     (p 0.008 / 0.029). Holding stalls too, as a first version did, gave 3 -> 5 HLS stalls on a
@@ -1444,6 +1462,40 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
     not) the same; HLS and DASH the same there, and every measure the same on the 6 Mbit/s line,
     with 3 connections capped, with 20 % of answers cut, and on the 3 Mbit/s line falling to a
     quarter (preview, stalls and seeks). A first DASH +21 ms (p 0.032) did not repeat.
+- **How the speed test tells a limit per connection (2026-12-25, `SpeedSteps`).** Until then each step from three connections to
+  six had to bring half its share, measured on finished downloads over the last 10 s. The sixth brings a fifth more at best, so a
+  step fell short by noise, and segments of over 10 s were not in the window: "a shared line" for the rest of the video, two
+  downloads while short, one while waiting. Now:
+  1. A round's speed is what arrived in it, running downloads too, per second a download ran, times the downloaders.
+  2. All steps together must bring 60 % of what the added connections would. No step counts for more than its due, so a line
+     that got three times faster during the test is still told as shared.
+  3. A round that brought nothing after others did is measured once more.
+  4. A connection more that is lost twice before its round is over ends the test (a server that answers one too many with a
+     403): it was tried again and again. Simulated, a 403 to the fifth at 1.5 Mbit/s each: 29.8 -> 6.5 s stalled.
+
+  Simulated with the real downloader classes, 180 s with a seek at 90 s, a 4 Mbit/s video, eight servers that limit each
+  connection (steady, and rates varying by 30 and 60 %), 20 runs each: 94 of 160 verdicts wrong before, 11 now. At 1.2 Mbit/s a
+  connection, steady, 43.4 -> 10.8 s stalled. Six shared lines, 20 runs each: none wrong before or after, stalls and seeks the
+  same. Not told apart: a limit per connection on a line that five of them fill. Tried and left out: a second look while short of
+  video, which put right most wrong verdicts and cost 7 s of stalls on a line that swings.
+- **A server that takes so many connections and no more gets that many (2026-12-25, `ServerLimit`).** Each 429 or 503 halves the
+  downloaders, and the probe after the calm period climbed past the same limit again. nginx answers one connection too many with
+  503 by default (`limit_conn`). The player remembers one fewer than ran at the refusal, and the next probe stops there. 30 s
+  after the refusal it tries one more: a file that comes beside as many ends the limit, and the speed test goes on from there. A
+  second refusal costs only that one, no halving and no verdict, and the next try waits twice as long, up to 120 s. No limit is
+  learned from a refusal where that many came before or at the limit or below it (it counts something else: requests a minute, or
+  it was busy for a moment), nor while downloads from other hosts run (a key server, a sound track elsewhere): the number is for
+  all downloads together. The next video and the add-downloader key forget it. Simulated, 180 s of a 4 Mbit/s video, stalled in
+  all: two connections allowed at 3 Mbit/s each 31.0 -> 6.7 s (146 -> 246 s of video loaded), four at 1.5 Mbit/s 15.0 -> 8.5 s; a
+  503 for one second at 2 Mbit/s a connection 9.0 -> 3.9 s, 286 -> 480 s loaded. Limits on requests per time: the same.
+- **A file that keeps failing costs no connection (2026-12-25).** A failed download takes a downloader away (the server may
+  refuse one connection too many) and sets every failed fragment waiting again. A segment gone from the server (404) was asked
+  for again by that, once for each downloader: simulated with 3 Mbit/s a connection, 6 connections went to 1 in 22 s and stayed
+  there for 20 s more, 68 s of video ahead became 33. Now its second failure is its own fault when another file of its host came
+  since, asked for beside as many downloads (`noteFailedFile`): nothing taken away, the first one given back, no second's hold,
+  and its fragment stays failed (the "failed to download" button names it). Playback still asks for it, in its player's own way.
+  A server that lets no more than four through answers the fifth with 403 every time, and no file asked for as the fifth comes:
+  downloaders go as before. 429 and 503 are `slowDown`'s.
 - **A seek into what it has downloaded keeps the downloads going (2026-12-04, the owner's report).**
   A click on the progress bar inside the downloaded part took the green part (the downloads
   running) away until the video played at the new place. Two causes, both general:
@@ -3336,6 +3388,8 @@ answer is cut or left silent, never both. `--http2` serves the media over HTTP/2
 made in memory at each start (`tests/e2e/bench/selfSignedCert.mjs`, valid two days, never
 written to disk), and the e2e Firefox takes it (`acceptInsecureCerts`). The line is shaped per
 answer as before: each stream of the one connection books the shared line as a connection did.
+`--mute M` (2026-12-25): M % of the answers never begin, chosen and kept open as `--hang`'s; `--max-conn N`: a server gives N
+media answers at a time, and one more a 503.
 Over HTTP/2 `--hang` silences one stream, not its connection: the other streams, and a retry on the
 same connection, go on. It measures a silent answer there, not a dead HTTP/2 connection.
 HTTP/3 is left out: Node (26.14) has no QUIC or HTTP/3 server (`node:quic` is not there), and

@@ -199,9 +199,13 @@ describe('a change of a tab other than its address', () => {
     await bg.tabChanged(1, {favIconUrl: 'https://site.test/favicon.ico'});
     await bg.tabChanged(1, {audible: true});
     expect([...bg.titles.keys(), ...bg.badges.keys()]).toEqual([]);
-    // An address change still does, and a load without one (a reload: Firefox resets the
-    // button on every new document).
+    // Nor for an address while FastStream is off: the look Firefox gives every new document's button.
     await bg.navigated(1, 'https://site.test/watch/2');
+    expect(bg.titles.has(1)).toBe(false);
+    // While it is on, an address change does, and a load without one (a reload).
+    await bg.click(1);
+    bg.titles.clear();
+    await bg.navigated(1, 'https://site.test/watch/3');
     expect(bg.titles.has(1)).toBe(true);
     bg.titles.clear();
     await bg.tabChanged(1, {status: 'loading'});

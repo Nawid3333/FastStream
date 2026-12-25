@@ -12,6 +12,7 @@ const PlayerURL = chrome.runtime.getURL('player/index.html');
 /**
  * @typedef {Object} TabIconExtras
  * @property {ReturnType<typeof setTimeout>} [tabIconTimeout]
+ * @property {boolean} [iconOff] - The button looks as for Off, without the badge.
  */
 
 /**
@@ -117,6 +118,10 @@ export class BackgroundUtils {
    */
   static updateTabIcon(tab, skipNotify) {
     clearTimeout(tab.tabIconTimeout);
+    const plainOff = !tab.isOn && !!skipNotify;
+    // Firefox gives a new page's button its default, which is Off's look: Off needs no telling twice, any other look does.
+    if (plainOff && tab.iconOff) return;
+    tab.iconOff = plainOff;
     if (tab.isOn && tab.isMpv) {
       // MPV: no state badge, or say the last hand-off failed (refused for an outdated helper: what to run).
       setAction('setBadgeText', {
@@ -198,6 +203,7 @@ export class BackgroundUtils {
             text: '',
             tabId: tab.tabId,
           });
+          tab.iconOff = true;
         }, 1000);
       }
     }
