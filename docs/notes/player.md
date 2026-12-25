@@ -458,10 +458,10 @@ Which way each player's qualities come (FastStream and mpv alike; HLS and DASH: 
 
 | player | several files, read from |
 |---|---|
-| Plyr, MediaElement, OpenPlayerJS, Fluid Player, Video.js's `<source>` | the `<source>` elements |
+| Plyr, OpenPlayerJS, Fluid Player, Video.js's `<source>` | the `<source>` elements |
 | Playerjs, xgplayer, DPlayer, a page's own menu, any player set up in the page | what the page wrote out |
 | Artplayer, JW Player, Video.js, OvenPlayer, Vidstack, a global DPlayer | the same, else the player's own list |
-| a menu that makes a file only of the entry picked | the menu (below) |
+| a menu that makes a file only of the entry picked; MediaElement, whose page keeps only the `<source>` in use | the menu (below) |
 | Shaka, Clappr, Media Chrome, Video.js 10, Bitmovin, THEOplayer, Flowplayer, bare hls.js and dash.js | HLS and DASH only |
 
 Readers of their own for Playerjs, xgplayer's menu and videojs-resolution-switcher were dropped for this one (2026-12-25):
@@ -477,6 +477,11 @@ each built on its click (framer-motion); Escape closes nothing; a new `<video>` 
 "1080p" is the 854x480 file. Script clicks (`element.click()`, no user activation) and synthetic
 mouse moves work on it, also after the takeover shrank the player to 0x0.
 
+- **In a hidden page** (2026-12-25; a fullscreen mpv in front hides Firefox's window) a step of the menu may take 7.5 s
+  for a switch: Firefox gives such a page an animation frame after 1 s, then 2 s and 4 s later, and timers once a
+  second. "Simplify" slides its settings away before it builds the list (framer-motion: two frames), so a pick in mpv
+  failed at 1.5 s; seen live. Finding a menu keeps 1.5 s: a next episode that loads hidden goes to mpv without the list
+  of such a menu.
 - **Reading the menu** (`chrome/page-quality-control.js`, a content script before content.js;
   `PAGE_QUALITY_PROBE`): a list already in the page around the video, else one opened through its
   controls: buttons named after quality, then settings (FastStream's languages and the players'

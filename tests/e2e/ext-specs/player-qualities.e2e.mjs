@@ -465,8 +465,11 @@ describe('Player libraries\' qualities as files of their own', function() {
         const best = await waitPlaying(HEIGHTS[HEIGHTS.length - 1], name);
         console.log(`      ${name}:`, JSON.stringify(best));
         expect(best.qualities.map((quality) => quality.height).sort((a, b) => a - b)).toEqual(HEIGHTS);
-        // Each with its file: mpv's quality menu can load it as it is (faststream-quality.lua).
-        for (const quality of best.qualities) expect(quality.file).toBe(media(quality.height));
+        // Each with its file: mpv's quality menu can load it as it is (faststream-quality.lua). MediaElement's page keeps
+        // only the <source> in use: from its menu, the one not played yet has none (MpvMenuQuality.mjs).
+        for (const quality of best.qualities) {
+          expect(quality.file).toBe(name === 'mediaelement' && quality.height === 360 ? null : media(quality.height));
+        }
         const index = (height) => best.qualities.findIndex((quality) => quality.height === height);
         expect(best.level).toBe(`page-quality:${index(HEIGHTS[HEIGHTS.length - 1])}`);
         for (const height of HEIGHTS.slice(0, -1)) {

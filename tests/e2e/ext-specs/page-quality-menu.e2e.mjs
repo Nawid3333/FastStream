@@ -5,8 +5,8 @@
 // one picked is turned into a file; controls that leave the page when the mouse rests; a gear,
 // then a "Quality" row, then the list, each built only on its click; Escape closes nothing; a new
 // <video> for each file; and a "1080p" that is the 480p file. Here the page makes a link on the
-// click, as that one decrypts it; each entry is a button in a wrapper of its own, and a small
-// teaser video plays beside the player.
+// click, as that one decrypts it; each entry is a button in a wrapper of its own, the list slides in
+// by animation frames, and a small teaser video plays beside the player.
 
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -28,6 +28,8 @@ const FIXTURES = path.resolve(import.meta.dirname, '../fixtures');
 
 let server;
 let workDir;
+// The first file FastStream played.
+let first;
 const files = {};
 
 /**
@@ -109,11 +111,21 @@ function embedPage() {
         mount();
       })));
     }
+    // As framer-motion: its first frame sets the start, a later one ends it.
+    function slideToList() {
+      let start = 0;
+      const frame = (now) => {
+        start ||= now;
+        if (now - start < 150) requestAnimationFrame(frame);
+        else if (panel) showList();
+      };
+      requestAnimationFrame(frame);
+    }
     function openPanel() {
       panel = document.createElement('div');
       panel.setAttribute('role', 'menu');
       panel.style.cssText = 'position:absolute;right:0;bottom:40px;width:200px';
-      for (const [name, value, onClick] of [['Speed', 'Normal', () => {}], ['Quality', QUALITIES[current][0], () => setTimeout(showList, 150)]]) {
+      for (const [name, value, onClick] of [['Speed', 'Normal', () => {}], ['Quality', QUALITIES[current][0], slideToList]]) {
         const row = document.createElement('div');
         row.tabIndex = 0;
         row.className = 'row';
@@ -269,6 +281,7 @@ describe('A page player that makes a file only of the quality picked in its menu
     const state = await playingHeight(480);
     console.log(`      first picture ${pictured} ms after the page was asked for, the 480p file ${Date.now() - started} ms`);
     expect(state.source).toContain('/media/480.mp4?key=');
+    first = state.source;
     expect(state.menu).toEqual(['240p', '360p', '1080p']);
     expect(state.current).toBe('page-quality:2');
     // Chosen before it started: no second start on the switched file (PageMenuQuality.mjs).
@@ -292,11 +305,11 @@ describe('A page player that makes a file only of the quality picked in its menu
     expect(page).toEqual({picked: '360p', videos: 1, paused: true});
   });
 
-  it('leaves the page\'s player alone when a quality is picked for another video than it plays', async function() {
+  it('switches it for a pick in mpv too, its tab hidden, and never when it plays another video than mpv', async function() {
     await enterPlayer();
-    const {file, control, frameId} = await browser.execute(() => {
-      const {url, qualities, pageFrameId} = window.fastStream.source;
-      return {file: url, control: qualities[0].control, frameId: pageFrameId};
+    const {control, frameId} = await browser.execute(() => {
+      const {qualities, pageFrameId} = window.fastStream.source;
+      return {control: qualities[0].control, frameId: pageFrameId};
     });
     await browser.switchFrame(null);
     const page = await browser.getWindowHandle();
@@ -308,9 +321,10 @@ describe('A page player that makes a file only of the quality picked in its menu
         await browser.switchToWindow((await browser.getWindowHandles()).at(-1));
         return browser.execute(() => typeof chrome !== 'undefined' && !!chrome.tabs?.query && document.readyState === 'complete').catch(() => false);
       }, {timeout: 20000, interval: 200, timeoutMsg: 'the add-on\'s page never opened'});
-      for (const playing of [[`${HOSTER}/media/999.mp4`], [file]]) {
+      // mpv has the first file; the player went on to the 360p one above.
+      for (const playing of [[`${HOSTER}/media/999.mp4`], [first]]) {
         answers.push(await browser.execute(async (site, frameId, message) => {
-          const [tab] = await chrome.tabs.query({url: site + '/*'});
+          const tab = (await chrome.tabs.query({})).find((open) => open.url.startsWith(site));
           return chrome.tabs.sendMessage(tab.id, message, {frameId});
         }, SITE, frameId, {type: 'PAGE_QUALITY_SELECT', ...control, playing}));
       }
@@ -320,6 +334,6 @@ describe('A page player that makes a file only of the quality picked in its menu
     }
     console.log('      answers:', JSON.stringify(answers));
     expect(answers[0]).toEqual({changed: false, error: 'another video'});
-    expect(answers[1].error).not.toBe('another video');
+    expect(answers[1]).toEqual({url: expect.stringContaining('/media/240.mp4?key='), width: 426, height: 240, changed: true});
   });
 });

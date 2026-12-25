@@ -902,7 +902,8 @@ script takes only http(s), only for the entry it asked for.
   only while the same page is in the frame, an empty answer otherwise, with a banner in mpv's window. A url over
   2048 characters (the helper's limit for a message) counts as none. A page switches to one at a time: a second
   pick waits, or its file would be taken for the first one's. A player that went on to another video in the
-  same page is left alone (`playing`: the files of the one mpv has). The new file is the stream sent
+  same page is left alone (`playing`: files of the one mpv has; the page knows which files its player loaded for one
+  video, so a pick in FastStream's own menu in between is no other video). The new file is the stream sent
   (`isSentStream`), so its end goes on to the next episode, and the page's play of it is no new video.
 - *The page* stays paused meanwhile (`HOLD_PAGE_MEDIA`, let go 3 s after its switch): its player starts the
   new file by itself. Only with "Pause the page's video".
