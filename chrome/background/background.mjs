@@ -3105,7 +3105,7 @@ export function closeReopenedTab(tab) {
  * The URL as sent, as the URL parser writes it, before mpv's # tags; another quality sent along counts.
  * @param {*} path
  * @param {string} url
- * @param {?Array<{url: ?string}>} [qualities]
+ * @param {?Array<{url: ?string, before?: string[]}>} [qualities] - before: addresses an entry had earlier.
  * @return {boolean}
  */
 export function isSentStream(path, url, qualities = null) {
@@ -3121,7 +3121,8 @@ export function isSentStream(path, url, qualities = null) {
     }
   };
   if (playing === url.split('#')[0] || playing === parsedWithoutHash(url)) return true;
-  return (Array.isArray(qualities) ? qualities : []).some((entry) => parsedWithoutHash(entry?.url) === playing);
+  return (Array.isArray(qualities) ? qualities : [])
+      .some((entry) => [entry?.url ?? null, ...(entry?.before ?? [])].some((file) => parsedWithoutHash(file) === playing));
 }
 
 /** @param {MpvWatch} state */

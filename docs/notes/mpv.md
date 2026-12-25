@@ -905,6 +905,10 @@ script takes only http(s), only for the entry it asked for.
   same page is left alone (`playing`: files of the one mpv has; the page knows which files its player loaded for one
   video, so a pick in FastStream's own menu in between is no other video). The new file is the stream sent
   (`isSentStream`), so its end goes on to the next episode, and the page's play of it is no new video.
+- *Asked again* for the same entry (its address did not open: signed ones run out), the page switches again, and
+  mpv gets the new address; the earlier ones still count as the stream sent (`before`). A page that stands on that
+  quality already answers with the file it plays. One that cannot switch: an empty answer, never the old address, whose
+  failed load would end the video mpv plays.
 - *The page* stays paused meanwhile (`HOLD_PAGE_MEDIA`, let go 3 s after its switch): its player starts the
   new file by itself. Only with "Pause the page's video".
 - *Every way to mpv:* the allowlist's, the shortcut's, autoplay's next episode, a queued stream and the

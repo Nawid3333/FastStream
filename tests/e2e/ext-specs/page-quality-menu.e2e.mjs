@@ -110,9 +110,11 @@ function embedPage() {
       onList = true;
       panel.textContent = '';
       QUALITIES.forEach(([label], i) => panel.appendChild(item(label, i === current, () => {
-        current = i;
         onList = false;
         closePanel();
+        // The one in use loads nothing anew.
+        if (i === current) return;
+        current = i;
         mount();
       })));
     }
@@ -328,8 +330,8 @@ describe('A page player that makes a file only of the quality picked in its menu
         await browser.switchToWindow((await browser.getWindowHandles()).at(-1));
         return browser.execute(() => typeof chrome !== 'undefined' && !!chrome.tabs?.query && document.readyState === 'complete').catch(() => false);
       }, {timeout: 20000, interval: 200, timeoutMsg: 'the add-on\'s page never opened'});
-      // mpv has the first file; the player went on to the 360p one above.
-      for (const playing of [[`${HOSTER}/media/999.mp4`], [first]]) {
+      // mpv has the first file; the player went on to the 360p one above. The last: asked for again.
+      for (const playing of [[`${HOSTER}/media/999.mp4`], [first], [first]]) {
         answers.push(await browser.execute(async (site, frameId, message) => {
           const tab = (await chrome.tabs.query({})).find((open) => open.url.startsWith(site));
           return chrome.tabs.sendMessage(tab.id, message, {frameId});
@@ -342,5 +344,6 @@ describe('A page player that makes a file only of the quality picked in its menu
     console.log('      answers:', JSON.stringify(answers));
     expect(answers[0]).toEqual({changed: false, error: 'another video'});
     expect(answers[1]).toEqual({url: expect.stringContaining('/media/240.mp4?key='), width: 426, height: 240, changed: true});
+    expect(answers[2]).toEqual({...answers[1], changed: false});
   });
 });

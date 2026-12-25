@@ -10,7 +10,10 @@ import {switchPageMenu} from './PageMenuQuality.mjs';
 /** @typedef {import('./TabTracker.mjs').TabHolder} TabHolder */
 /** @typedef {import('./PageMenuQuality.mjs').MenuChoice} MenuChoice */
 /** @typedef {import('../player/utils/PageQualityMenu.mjs').PageQuality} PageQuality */
-/** @typedef {{url: ?string, label: string, height: number, pick?: string}} MpvQuality - pick: its key, without a url. */
+/**
+ * pick: its key, without a url; url is what the page said last, before the ones it said earlier (isSentStream).
+ * @typedef {{url: ?string, label: string, height: number, pick?: string, before?: string[]}} MpvQuality
+ */
 
 /**
  * @typedef {Object} Offer
@@ -95,15 +98,14 @@ function offerOf(pick) {
 }
 
 /**
- * The file of a quality picked in mpv: the page's player switches to it.
+ * The file of a quality picked in mpv: the page's player switches to it, also when it did before. mpv asks again only
+ * for an address it does not have any more, or that did not open (signed ones run out).
  * @param {Offer} offer
  * @param {number} index
  * @param {(frame: FrameHolder, hold: boolean) => void} hold - Keeps the page's media paused meanwhile.
  * @return {Promise<?string>}
  */
 async function fileOf({frame, document, files, choice, from}, index, hold) {
-  const known = from[index].url;
-  if (known) return known;
   const control = from[index].control;
   if (!control || !frame.isTracked() || (frame.documentKey ?? null) !== document) return null;
   clearTimeout(Releases.get(frame));
@@ -113,7 +115,7 @@ async function fileOf({frame, document, files, choice, from}, index, hold) {
     const switched = await switchPageMenu(frame, control, [], choice, playing);
     if (!switched) return null;
     files.push(switched.url);
-    return playableSwitch(switched.url, files[0]) ? switched.url : null;
+    return playableSwitch(switched.url, files[0]) ? switched.url.replace(/#.*$/, '') : null;
   } finally {
     Releases.set(frame, setTimeout(() => hold(frame, false), PageHoldMs));
   }
@@ -126,7 +128,6 @@ async function fileOf({frame, document, files, choice, from}, index, hold) {
  * @return {Promise<?string>} fileOf's, once the page is done with the one before.
  */
 function fileInTurn(offer, index, hold) {
-  if (offer.from[index].url) return Promise.resolve(offer.from[index].url);
   const file = (Switching.get(offer.frame) ?? Promise.resolve()).then(() => fileOf(offer, index, hold)).catch((e) => {
     console.warn('The page\'s player did not switch for mpv', e);
     return null;
@@ -158,9 +159,9 @@ export async function pickInMpv(state, pick, {hold, text}) {
   if (!state.alive || !state.qualities?.includes(entry)) return;
   const taken = url && url.length <= MaxUrlChars ? url : '';
   if (taken) {
-    // Before mpv plays it: its path is the stream sent (isSentStream).
+    // Before mpv plays it: its path is the stream sent (isSentStream), and the one it still plays stays one.
+    if (entry.url && entry.url !== taken) entry.before = [...(entry.before ?? []), entry.url];
     entry.url = taken;
-    found.offer.from[found.index].url = taken;
   } else {
     state.watcher?.notify(entry.label, text('player_page_quality_failed', entry.label), 5);
   }

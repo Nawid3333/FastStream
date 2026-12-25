@@ -848,7 +848,8 @@ const PageQualityControl = (() => {
    * Switches the page's player to one of its qualities and says what it plays then.
    * @param {number} id - From probe.
    * @param {number} index - In its choices.
-   * @param {string[]} [playing] - Files of the video meant: none is switched when the player went on to another.
+   * @param {string[]} [playing] - Files of the video meant: none is switched when the player went on to another. The
+   *   quality in use already is answered with its file.
    * @return {Promise<{url?: string, width?: number, height?: number, changed: boolean, error?: string}>}
    */
   function select(id, index, playing) {
@@ -875,6 +876,7 @@ const PageQualityControl = (() => {
         await closeMenus(opener(), isOpen(known));
         return {changed: false, error: 'menu: ' + (typeof items === 'string' ? items : 'item')};
       }
+      const inUse = known.selected[index];
       const before = new Map(pageVideos().map((video) => [video, video.currentSrc]));
       /** @type {?Event} */
       let reloaded = null;
@@ -887,7 +889,11 @@ const PageQualityControl = (() => {
       const now = await waitFor(() => playingVideo(known.video, before, root) || (reloaded ? known.video : null), CHANGE_WAIT_MS);
       known.video.removeEventListener('loadedmetadata', onReload);
       await closeMenus(opener(), isOpen(known));
-      if (!now) return {changed: false};
+      if (!now) {
+        const {currentSrc, videoWidth, videoHeight} = known.video;
+        return playing && inUse && /^https?:/.test(currentSrc) ?
+          {url: currentSrc, width: videoWidth, height: videoHeight, changed: false} : {changed: false};
+      }
       await waitFor(() => now.readyState >= 1 && now.videoHeight > 0, METADATA_WAIT_MS);
       const oldUrl = before.get(known.video);
       if (now !== known.video) {

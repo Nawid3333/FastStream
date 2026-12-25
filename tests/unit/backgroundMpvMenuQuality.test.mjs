@@ -91,11 +91,6 @@ describe('a page menu\'s qualities in mpv\'s quality menu', () => {
     expect(notices(port).at(-1)[0]).toBe('480p');
     // The helper lets all of it through.
     expect(commands(port).map(ipcCommandRefusal).filter(Boolean)).toEqual([]);
-    // Picked again (another way back to it): known by now, the page is not asked.
-    picks(port, pickOf(list, '480p'));
-    await bg.wait(100);
-    expect(bg.sent('PAGE_QUALITY_SELECT')).toHaveLength(1);
-    expect(answers(port)).toHaveLength(2);
     // One play message only: mpv loads the file itself, with the position.
     expect(bg.played()).toHaveLength(1);
   });
@@ -110,6 +105,25 @@ describe('a page menu\'s qualities in mpv\'s quality menu', () => {
     expect(holds()).toEqual([true, 'switch']);
     await bg.wait(PageHoldMs);
     expect(holds()).toEqual([true, 'switch', false]);
+  });
+
+  it('asks the page anew for one that did not open: a new address, and the old one stays the stream sent', async () => {
+    const signed = (n) => `${file('480p')}?sign=${n}`;
+    let switches = 0;
+    const {port, list} = await inMpv({select: (index) => index === 2 ? FILES[2] : switches < 2 ?
+      {...FILES[1], url: signed(++switches) + '#t=0.1'} : {changed: false, error: 'another video'}}, {mpvAutoplayNext: true, autoplayCountdown: 0});
+    const pick = pickOf(list, '480p');
+    for (let i = 0; i < 3; i++) {
+      picks(port, pick);
+      await bg.wait(100);
+    }
+    // The third time the page cannot: no old address, which would end the video mpv plays.
+    expect(answers(port)).toEqual([[pick, signed(1)], [pick, signed(2)], [pick, '']]);
+    // mpv plays on with the first address meanwhile: its end is the stream's.
+    port.emit({type: 'mpv', data: {event: 'property-change', id: 1, name: 'path', data: signed(1) + '#fs-id=x'}});
+    port.emit({type: 'mpv', data: {event: 'end-file', reason: 'eof'}});
+    await bg.wait(500);
+    expect(bg.sent('PLAYLIST_NAVIGATION').length).toBeGreaterThan(0);
   });
 
   it('switches the page to one at a time: a second pick waits, and each gets its own file', async () => {
