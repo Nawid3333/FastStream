@@ -647,6 +647,8 @@ export class InterfaceController {
 
     DOMElements.resetFailed.addEventListener('click', (e) => {
       this.client.resetFailed();
+      // While the downloads are paused nothing else takes it down.
+      this.hideFailedParts();
       e.stopPropagation();
     });
     WebUtils.setupTabIndex(DOMElements.resetFailed);

@@ -124,7 +124,7 @@ export function problemReportURL(client, message, pageUrl) {
   const about = [
     navigator.userAgent,
     `changed settings: ${settings.join(', ') || 'none'}`,
-    `buffered: ${buffered || 'nothing'}`,
+    `buffered: ${buffered.slice(0, MaxLine) || 'nothing'}`,
   ];
   const lines = client.problemLog.lines();
   /** @param {number} skip */

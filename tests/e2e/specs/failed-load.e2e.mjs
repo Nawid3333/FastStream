@@ -96,6 +96,25 @@ describe('A stream that cannot be loaded', function() {
     expect(address).not.toContain('secret');
   });
 
+  it('takes the failed parts\' message down on its click, while the downloads are paused too', async function() {
+    await openPlayer(`${globalThis.__E2E_FIXTURES_ORIGIN__}/fixtures/hls-ts/index.m3u8`);
+    await browser.waitUntil(async () => browser.execute(() => window.fastStream?.interfaceController?.progressBar.getFragmentCounts().total > 0),
+        {timeout: 30000, interval: 200, timeoutMsg: 'the video never had parts'});
+    const shown = () => browser.execute(() => ['.reset_failed', '.report_problem'].map((name) => getComputedStyle(document.querySelector(name)).display !== 'none'));
+    await browser.execute(() => {
+      const client = window.fastStream;
+      Object.values(client.fragmentsStore).flat().filter(Boolean)[0].status = 4; // DownloadStatus.DOWNLOAD_FAILED
+      client.interfaceController.updateFragmentsLoaded();
+      client.interfaceController.showControlBarTemporarily(30000);
+    });
+    expect(await shown()).toEqual([true, true]);
+    await browser.execute(() => {
+      window.fastStream.downloadManager.pause();
+    });
+    await (await browser.$('.reset_failed')).click();
+    expect(await shown()).toEqual([false, false]);
+  });
+
   it('shows the load error for a javascript: source, which never reaches the video', async function() {
     // CodeQL's js/xss: the address went to video.src unchecked (DirectVideoPlayer).
     await openPlayer('javascript:document.title=%22ran%22');
