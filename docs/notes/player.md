@@ -1347,8 +1347,8 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
   afterwards when each downloader the test added brought at least half its share of speed
   (`perConnection`, a server that limits each connection); two on a line the downloads share
   (one more added nothing or little), after a 429/503 until a probe finds more, and when the
-  test could not tell. Every step must gain: a one-off jump (other players stepping aside in the
-  middle of the test) does not count. Only a sample with exactly one downloader more than the
+  test could not tell. Every step had to gain (all together since 2026-12-25, `SpeedSteps` below): a
+  one-off jump (other players stepping aside in the middle of the test) does not count. Only a sample with exactly one downloader more than the
   last one's is judged (`lastSpeedCount`): one dropped for a failure in between made the next
   gain read as one more's share, and with a single one left that share was 0.5 / 0, so "they
   share the line" stuck for the rest of the video (glm's review, 2026-10-23; the unit test went
@@ -1422,8 +1422,8 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
     above, and the test is held meanwhile (`DownloadManager.holdTest`): idle downloaders read
     slower for 10 s (`SpeedTracker`), and a round taken then read as a line they share, which on
     a server limiting each connection would have meant two downloads for the rest of the video.
-    Nothing measured while held counts; on release the round starts again and every downloader
-    measures afresh. A/B, seek at 2 s: HLS 3140 -> 1217 ms, MP4 3556 -> 1606 ms (6 Mbit/s),
+    Nothing measured while held counts; on release the round starts again. (Since 2026-12-25 idle
+    time does not count, but one download alone has a shared line to itself: still held.) A/B, seek at 2 s: HLS 3140 -> 1217 ms, MP4 3556 -> 1606 ms (6 Mbit/s),
     3047 -> 1922 / 3512 -> 2696 ms with each connection capped at 3 Mbit/s, 2194 -> 1171 /
     2954 -> 1529 ms with 20 % of answers cut, MP4 6802 -> 3932 ms on a steady 3 Mbit/s line
     (p 0.008 / 0.029). Holding stalls too, as a first version did, gave 3 -> 5 HLS stalls on a
@@ -1444,6 +1444,20 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
     not) the same; HLS and DASH the same there, and every measure the same on the 6 Mbit/s line,
     with 3 connections capped, with 20 % of answers cut, and on the 3 Mbit/s line falling to a
     quarter (preview, stalls and seeks). A first DASH +21 ms (p 0.032) did not repeat.
+- **How the speed test tells a limit per connection (2026-12-25, `SpeedSteps`).** Until then each step from three connections to
+  six had to bring half its share, measured on finished downloads over the last 10 s. The sixth brings a fifth more at best, so a
+  step fell short by noise, and segments of over 10 s were not in the window: "a shared line" for the rest of the video, two
+  downloads while short, one while waiting. Now:
+  1. A round's speed is what arrived in it, running downloads too, per second a download ran, times the downloaders.
+  2. All steps together must bring 60 % of what the added connections would. No step counts for more than its due, so a line
+     that got three times faster during the test is still told as shared.
+  3. A round that brought nothing after others did is measured once more.
+
+  Simulated with the real downloader classes, 180 s with a seek at 90 s, a 4 Mbit/s video, eight servers that limit each
+  connection (steady, and rates varying by 30 and 60 %), 20 runs each: 94 of 160 verdicts wrong before, 11 now. At 1.2 Mbit/s a
+  connection, steady, 43.4 -> 10.8 s stalled. Six shared lines, 20 runs each: none wrong before or after, stalls and seeks the
+  same. Not told apart: a limit per connection on a line that five of them fill. Tried and left out: a second look while short of
+  video, which put right most wrong verdicts and cost 7 s of stalls on a line that swings.
 - **A server that takes so many connections and no more gets that many (2026-12-25, `ceiling`).** Each 429 or 503 halves the
   downloaders, and the probe after the calm period climbed past the same limit again. nginx answers one connection too many with
   503 by default (`limit_conn`). The player remembers one fewer than ran at the refusal, and the next probe stops there. Refused

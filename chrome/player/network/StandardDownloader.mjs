@@ -35,6 +35,8 @@ export class StandardDownloader {
     this.stats = null;
     // How many downloads ran as this one was asked for, itself included.
     this.beside = 0;
+    // Since when its download runs (performance.now).
+    this.since = 0;
     // While entry.onSuccess is awaited a slow-down must not take this downloader away.
     this.delivering = false;
   }
@@ -64,11 +66,6 @@ export class StandardDownloader {
     return this.speedTracker.getSpeed();
   }
 
-  /** Idle time reads as slow for 10 s (SpeedTracker), which the speed test would take for the line. */
-  resetSpeed() {
-    this.speedTracker = new SpeedTracker();
-  }
-
   /** @param {DownloadEntry} entry */
   run(entry) {
     if (this.loader != null) {
@@ -85,6 +82,7 @@ export class StandardDownloader {
     };
     this.entry = entry;
     this.beside = this.manager?.runningCount?.() ?? 1;
+    this.since = performance.now();
     // The manager reads a 429 or 503 from the stats: the last download's are not this one's.
     this.stats = null;
 
@@ -170,9 +168,9 @@ export class StandardDownloader {
     }
   }
 
-  /** The loader it lets go of keeps what it brought in the video's downloaded amount. */
+  /** The loader it lets go of keeps what it brought, and how long it took, in the video's amounts. */
   countReceived() {
-    this.manager.countDownloaded(this.loader?.stats?.loaded || 0);
+    this.manager.countDownloaded(this.loader?.stats?.loaded || 0, performance.now() - this.since);
   }
 
   destroy() {

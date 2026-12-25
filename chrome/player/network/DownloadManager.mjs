@@ -7,6 +7,7 @@ import {DownloadEntry} from './DownloadEntry.mjs';
 import {PageFetch} from './PageFetch.mjs';
 import {URGENT_PARALLEL} from './PlayheadFirst.mjs';
 import {RangeOrder} from './RangeOrder.mjs';
+import {SpeedSteps} from './SpeedSteps.mjs';
 import {hostOf, PLAYBACK_PRIORITY, StandardDownloader} from './StandardDownloader.mjs';
 
 /** @typedef {import('./DownloadEntry.mjs').DownloadRequest} DownloadRequest */
@@ -17,8 +18,6 @@ export class DownloadManager {
 
   /** Downloaders a video starts with, the limit allowing; one after a server throttled. */
   static StartDownloaders = 3;
-  /** Speed samples averaged before the test adds a downloader. */
-  static SamplesPerStep = 1;
   static SlowDownStatuses = [429, 503];
   /** The longest a server's Retry-After holds every download back. */
   static MaxRetryAfterMs = 30000;
@@ -72,14 +71,14 @@ export class DownloadManager {
     this.downloadedDone = 0;
     // Players on one host share Firefox's connections to it (PlayerTurns.leavesRoom).
     this.lastHost = '';
-    /** @type {number[]} */
-    this.speedTestBuffer = [];
+    // How long downloads ran, those let go of (busyMs), and both amounts as the speed test's round began.
+    this.busyDone = 0;
+    this.round = {bytes: 0, busy: 0};
+    this.speedSteps = new SpeedSteps();
     /** @type {Set<StandardDownloader>} */
     this.speedTestSeen = new Set();
     this.testing = true;
     this.testHeld = false;
-    this.lastSpeed = 0;
-    this.lastSpeedCount = 0;
     // The speed test's verdict: true for a server limiting each connection, false for a shared line.
     /** @type {boolean|null} */
     this.perConnection = null;
@@ -631,9 +630,37 @@ export class DownloadManager {
   /**
    * A downloader let go of its download (done, failed, stopped or handed back): what it brought stays counted.
    * @param {number} bytes
+   * @param {number} [ms] - How long it ran.
    */
-  countDownloaded(bytes) {
+  countDownloaded(bytes, ms = 0) {
     this.downloadedDone += bytes;
+    this.busyDone += ms;
+  }
+
+  /** @return {number} How long downloads ran, all downloaders' time added up, in ms. */
+  busyMs() {
+    const now = performance.now();
+    let ms = this.busyDone;
+    for (const downloader of [...(this.downloaders || []), ...this.retiring]) {
+      if (downloader.entry) ms += now - downloader.since;
+    }
+    return ms;
+  }
+
+  /** The speed test's next round: over once every downloader is heard again. */
+  startRound() {
+    this.round = {bytes: this.downloaded(), busy: this.busyMs()};
+    this.speedTestSeen = new Set();
+  }
+
+  /**
+   * What a connection brought in this round while it downloaded, times the downloaders: idle time and downloads not
+   * finished yet leave it as it is.
+   * @return {number} Bytes a second.
+   */
+  roundSpeed() {
+    const ms = this.busyMs() - this.round.busy;
+    return ms > 0 ? Math.max(0, this.downloaded() - this.round.bytes) / ms * 1000 * this.downloaders.length : 0;
   }
 
   /**
@@ -692,19 +719,15 @@ export class DownloadManager {
   }
 
   /**
-   * Idle downloaders read slower for 10 s, which the test would take for a shared line:
-   * nothing measured while held counts, and the speeds start afresh when it ends.
+   * One connection alone has a shared line to itself: nothing measured while held counts, and the round starts afresh
+   * when it ends.
    * @param {boolean} held
    */
   holdTest(held) {
     held = held && this.testing;
     if (held === this.testHeld) return;
     this.testHeld = held;
-    this.speedTestBuffer = [];
-    this.speedTestSeen = new Set();
-    if (!held) {
-      for (const downloader of this.downloaders || []) downloader.resetSpeed();
-    }
+    this.startRound();
   }
 
   /** @return {boolean} */
@@ -941,13 +964,12 @@ export class DownloadManager {
       this.testing = true;
       this.perConnectionFound = false;
       this.failed = 0;
-      this.speedTestBuffer = [];
-      this.speedTestSeen = new Set();
-      this.lastSpeed = 0;
+      this.speedSteps = new SpeedSteps();
+      this.startRound();
+      // Heard, unless it is the only one: its round has nothing in it yet.
+      if (this.downloaders.length > 1) this.speedTestSeen.add(downloader);
       console.log('Calm period over, probing the server speed');
-    }
-
-    if (this.testing && !this.testHeld) {
+    } else if (this.testing && !this.testHeld) {
       const ind = this.downloaders.indexOf(downloader);
       if (ind !== -1 && !failedFile?.atFault) {
         if (entry.status === DownloadStatus.DOWNLOAD_FAILED && !entry.aborted) {
@@ -964,39 +986,21 @@ export class DownloadManager {
           }
 
           if (this.downloaders.every((d) => this.speedTestSeen.has(d))) {
-            let speed = this.getSpeed();
-
-            this.speedTestBuffer.push(speed);
-            this.speedTestSeen = new Set();
-
-            if (this.speedTestBuffer.length >= DownloadManager.SamplesPerStep) {
-              speed = this.speedTestBuffer.reduce((a, b) => a + b, 0) / this.speedTestBuffer.length;
-              this.speedTestBuffer = [];
-
-              if (speed > this.lastSpeed) {
-                // Each one added brought at least half its share; only a round of exactly one more tells.
-                if (this.lastSpeed > 0 && this.downloaders.length === this.lastSpeedCount + 1) {
-                  const share = speed >= this.lastSpeed * (1 + 0.5 / this.lastSpeedCount);
-                  this.perConnection = this.perConnection !== false && share;
-                }
-                if (this.downloaders.length < this.mostDownloaders()) {
-                  console.log('Adding downloader, speed: ' + speed);
-                  this.lastSpeedCount = this.downloaders.length;
-                  this.downloaders.push(new StandardDownloader(this));
-                  this.lastSpeed = speed;
-                } else {
-                  this.testing = false;
-                  this.perConnectionFound = true;
-                  this.endProbe(true);
-                  console.log('Speed test finished (maxed out), speed: ' + this.getSpeed());
-                }
-              } else {
-                console.log('Speed test finished, speed: ' + speed);
-                this.testing = false;
-                this.perConnection = false;
-                this.perConnectionFound = true;
-                this.endProbe(true);
+            const speed = this.roundSpeed();
+            const next = this.speedSteps.round(speed, this.downloaders.length);
+            const full = this.downloaders.length >= this.mostDownloaders();
+            if (next !== 'again') this.perConnection = this.speedSteps.perConnection();
+            if (next === 'end' || (next === 'more' && full)) {
+              console.log('Speed test finished' + (full ? ' (maxed out)' : '') + ', speed: ' + speed);
+              this.testing = false;
+              this.perConnectionFound = true;
+              this.endProbe(true);
+            } else {
+              if (next === 'more') {
+                console.log('Adding downloader, speed: ' + speed);
+                this.downloaders.push(new StandardDownloader(this));
               }
+              this.startRound();
             }
           }
         }
@@ -1071,9 +1075,7 @@ export class DownloadManager {
     this.testHeld = false;
     this.downloaders = [];
     this.droppedDownloaders = 0;
-    this.speedTestBuffer = [];
-    this.speedTestSeen = new Set();
-    this.lastSpeed = 0;
+    this.speedSteps = new SpeedSteps();
     this.perConnection = null;
     this.perConnectionFound = false;
     this.rangeOrder = new RangeOrder();
@@ -1103,6 +1105,7 @@ export class DownloadManager {
     for (let i = 0; i < start; i++) {
       this.downloaders?.push(new StandardDownloader(this));
     }
+    this.startRound();
     // A player set up during the reset's await may have queued its manifest: nothing else starts it.
     if (this.downloaders) this.queueNext();
   }
