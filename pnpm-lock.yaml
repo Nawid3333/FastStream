@@ -35,8 +35,8 @@ importers:
   .:
     dependencies:
       '@mediabunny/ac3':
-        specifier: 1.66.7
-        version: 1.66.7(mediabunny@1.66.7)
+        specifier: 1.66.8
+        version: 1.66.8(mediabunny@1.66.8)
     devDependencies:
       '@stylistic/eslint-plugin':
         specifier: ^6.1.0
@@ -105,8 +105,8 @@ importers:
         specifier: ^5.6.1
         version: 5.6.1
       mediabunny:
-        specifier: 1.66.7
-        version: 1.66.7
+        specifier: 1.66.8
+        version: 1.66.8
       mp4box:
         specifier: 2.6.0
         version: 2.6.0(patch_hash=1e8e732a2be85e74b3f108086fcff7be41616a4e5a04b07ac163a2e09775e401)
@@ -114,8 +114,8 @@ importers:
         specifier: 1.15.7
         version: 1.15.7
       tldts:
-        specifier: 7.6.8
-        version: 7.6.8
+        specifier: 7.6.10
+        version: 7.6.10
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
@@ -599,8 +599,8 @@ packages:
   '@mdn/browser-compat-data@8.1.10':
     resolution: {integrity: sha512-hz+rLSYXWOcBI8OF+xMzVpA1vxbtYbYSPLPiw/IhKMTiKL7L5+YuyGDPr+QKhnRsgYERxvi4MYc0J74JTakD7A==}
 
-  '@mediabunny/ac3@1.66.7':
-    resolution: {integrity: sha512-FOUlBoXNt7qnZuanrh9+0cDzv74PhZG5kvahzVih36tsphz/ThstszJDlIpUGHMPoIRBi2jsnsoHMDXQlffiFw==}
+  '@mediabunny/ac3@1.66.8':
+    resolution: {integrity: sha512-CCQPIRmLTiWP0/uNpc4N69o65bsYPm6XKDSZD7gh9sUBCEg6QyEBPWQQatv8QELILvYujeV1uM8xawqSnc6CDQ==}
     peerDependencies:
       mediabunny: ^1.0.0
 
@@ -2406,8 +2406,8 @@ packages:
   mdn-data@2.27.1:
     resolution: {integrity: sha512-9Yubnt3e8A0OKwxYSXyhLymGW4sCufcLG6VdiDdUGVkPhpqLxlvP5vl1983gQjJl3tqbrM731mjaZaP68AgosQ==}
 
-  mediabunny@1.66.7:
-    resolution: {integrity: sha512-5/3j+YXAq0/SfF8jkaCNC9GMoukCGe/hPZxlzGYDubp275Tn3SE8OqfvcESXc5eWCEMBISYz8rSDXCUzfjEJiA==}
+  mediabunny@1.66.8:
+    resolution: {integrity: sha512-/1FZuI/nWLOxvDSNTyTh5dYaVenQvAzfBm3c+jkVCiaPeuR1rSoEKS5plM8l8cJxp2TLD3BhNNtYVp4lHkh4Og==}
 
   minimatch@11.0.10:
     resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
@@ -2964,11 +2964,11 @@ packages:
     resolution: {integrity: sha512-LgO3D9yZJjApUiuUfl9iFAwrtaX4+lok3wJIqttGoKCHlWUqHqbQpnxCf82L8FjgKsh4iGo78hqJwgL8F6To2A==}
     engines: {node: '>=14.0.0'}
 
-  tldts-core@7.6.8:
-    resolution: {integrity: sha512-CChhaCa8RBvOIB7nSEntIWHyh9OBUr0ZrrBEDRhBf8BqCeXqzZcDQMEArtwdMRPrgWNXNMburI7RbkPnrcaKQg==}
+  tldts-core@7.6.10:
+    resolution: {integrity: sha512-vzgx1/xfJPXPeq9CsQn1iWvAAlwRiMuy62EXUNo8Sxgb5T2BHKhSt0uFLmx0OCTIECZS5qwaRz1IdolM4UneRA==}
 
-  tldts@7.6.8:
-    resolution: {integrity: sha512-ThrKz/7EJkhuYCHG89H9uWdrC22NGdmCVe741AiKpOTqVak56tpcx5U6GZGVS91tpOeuyNkrmlbuV5PumPgNdg==}
+  tldts@7.6.10:
+    resolution: {integrity: sha512-wtF8fVtodOhD/V/JmDIE9HrE1y6tTaLWlCQXHiJ3C7dMEMQqd6QPVMnY4zHlYaLwHZ27vrNSMkb2HAGgPobH7Q==}
     hasBin: true
 
   tmp@0.2.7:
@@ -3659,9 +3659,9 @@ snapshots:
 
   '@mdn/browser-compat-data@8.1.10': {}
 
-  '@mediabunny/ac3@1.66.7(mediabunny@1.66.7)':
+  '@mediabunny/ac3@1.66.8(mediabunny@1.66.8)':
     dependencies:
-      mediabunny: 1.66.7
+      mediabunny: 1.66.8
 
   '@oxc-project/types@0.163.0': {}
 
@@ -5488,7 +5488,7 @@ snapshots:
 
   mdn-data@2.27.1: {}
 
-  mediabunny@1.66.7:
+  mediabunny@1.66.8:
     dependencies:
       '@types/dom-mediacapture-transform': 0.1.12
       '@types/dom-webcodecs': 0.1.13
@@ -6034,11 +6034,11 @@ snapshots:
 
   tinyrainbow@3.2.0: {}
 
-  tldts-core@7.6.8: {}
+  tldts-core@7.6.10: {}
 
-  tldts@7.6.8:
+  tldts@7.6.10:
     dependencies:
-      tldts-core: 7.6.8
+      tldts-core: 7.6.10
 
   tmp@0.2.7: {}
 
