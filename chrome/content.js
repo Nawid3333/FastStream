@@ -980,7 +980,7 @@
 
   /**
    * The page's <track> elements and what its player lists (page-subtitles.js), the one it shows first. The whole list each
-   * time; without text: one the background has, one still on its way, or one of a long list (unread).
+   * time; without text: one the background has, one still on its way or refused, or one of a long list (unread).
    * @param {{known?: string[], playing?: string[], language?: string, names?: string[], withinMs?: number, late?: boolean}} request -
    *   The files the background has, the page's streams, the user's language and its names, and when to answer with what
    *   is read by then. late: another look for the same video, none once the page went on to the next.
@@ -1020,7 +1020,7 @@
       ...offered.files,
     ].filter(({url}) => !seen.has(url) && seen.add(url))
         .sort((a, b) => Number(b.chosen) - Number(a.chosen)).slice(0, ScrapedTracksMax);
-    files.forEach(({url, track}) => offeredSubtitles.set(url, {...offeredSubtitles.get(url), track}));
+    files.forEach(({url, track}) => offeredSubtitles.set(url, Object.assign(offeredSubtitles.get(url) || {}, {track})));
 
     const own = (request.language || '').split('-')[0].toLowerCase();
     const isOwn = (/** @type {{label: string, language: string}} */ {label, language}) => !!own &&
@@ -1029,16 +1029,16 @@
     const long = files.length > ListReadWhole;
     const wanted = new Set((long ? files.filter((file) => file.chosen || isOwn(file)).slice(0, ListReadWhole) : files).map(({url}) => url));
 
-    /** @type {Array<?{data?: string, unread?: boolean, source: string, label: string, language: string, chosen: boolean}>} By the file's place, null for one that failed. */
+    /** @type {Array<{data?: string, unread?: boolean, source: string, label: string, language: string, chosen: boolean}>} */
     const answers = files.map(({url, label, language, chosen}) =>
       ({source: url, label, language, chosen, ...(wanted.has(url) || known.has(url) ? {} : {unread: true})}));
     let answered = false;
     const answer = () => {
       if (answered) return;
       answered = true;
-      answers.forEach((entry) => entry?.data && forgetReading(entry.source));
+      answers.forEach((entry) => entry.data && forgetReading(entry.source));
       const texts = offered.texts.map(({id, text, label, language, chosen}) => ({data: text, source: id, label, language, chosen}));
-      sendResponse([...answers.filter(Boolean), ...texts]);
+      sendResponse([...answers, ...texts]);
     };
     if (request.withinMs) setTimeout(answer, request.withinMs);
 
@@ -1047,9 +1047,9 @@
     Promise.all(files.map(async ({url}, i) => {
       if (!wanted.has(url) || known.has(url)) return;
       const {data} = await readSubtitle(url, budget);
-      const entry = /** @type {NonNullable<typeof answers[0]>} */ (answers[i]);
+      if (data) answers[i].data = data;
       // One that failed can still be picked from a long list: the user sees why it fails.
-      answers[i] = data ? {...entry, data} : long ? {...entry, unread: true} : null;
+      else if (long) answers[i].unread = true;
     })).then(answer).catch(console.error);
     return true;
   }

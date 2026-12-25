@@ -48,14 +48,17 @@ function addTrack(page, src, kind = 'subtitles') {
 }
 
 // SCRAPE_CAPTIONS: a track request that fails at once must not end the loop before the next track.
+/** @param {Array<Object>} tracks - An answer. @return {Array<Object>} Those read: one refused is only named. */
+const read = (tracks) => tracks.filter((track) => track.data);
+
 describe('SCRAPE_CAPTIONS', () => {
   it('waits for every track when one request fails at once', async () => {
     const page = loadContentScript({responses: {'https://cdn.example/en.vtt': 'WEBVTT'}});
     addTrack(page, 'http://[bad');
     addTrack(page, 'https://cdn.example/en.vtt');
     const tracks = await page.send({type: 'SCRAPE_CAPTIONS'});
-    expect(tracks.map((track) => track.source)).toEqual(['https://cdn.example/en.vtt']);
-    expect(tracks[0].data).toBe('WEBVTT');
+    expect(read(tracks).map((track) => track.source)).toEqual(['https://cdn.example/en.vtt']);
+    expect(read(tracks)[0].data).toBe('WEBVTT');
   });
 
   it('asks for a track with a plain GET of its own address', async () => {
@@ -75,12 +78,12 @@ describe('SCRAPE_CAPTIONS', () => {
     expect(await page.send({type: 'SCRAPE_CAPTIONS'})).toEqual([]);
   });
 
-  it('leaves out a track whose request does not answer 200', async () => {
+  it('only names a track whose request does not answer 200', async () => {
     const page = loadContentScript({responses: {'https://cdn.example/en.vtt': 'WEBVTT'}});
     addTrack(page, 'https://cdn.example/missing.vtt');
     addTrack(page, 'https://cdn.example/en.vtt');
     const tracks = await page.send({type: 'SCRAPE_CAPTIONS'});
-    expect(tracks.map((track) => track.source)).toEqual(['https://cdn.example/en.vtt']);
+    expect(read(tracks).map((track) => track.source)).toEqual(['https://cdn.example/en.vtt']);
   });
 
   it('stops a track whose body stalls, and answers with the others', async () => {
@@ -99,7 +102,7 @@ describe('SCRAPE_CAPTIONS', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     page.advance(2000);
     const tracks = await answer;
-    expect(tracks.map((track) => track.source)).toEqual(['https://cdn.example/en.vtt']);
+    expect(read(tracks).map((track) => track.source)).toEqual(['https://cdn.example/en.vtt']);
   });
 
   it('leaves out tracks that are not text to read', async () => {
@@ -203,6 +206,7 @@ describe('SCRAPE_CAPTIONS', () => {
     expect((await answer).map(({source, data}) => [source, data])).toEqual([
       ['https://cdn.example/slow.vtt', undefined],
       ['https://cdn.example/en.vtt', 'WEBVTT'],
+      ['https://cdn.example/refused.vtt', undefined],
     ]);
     // Read on meanwhile: the next look has it, asked for once.
     come(new Response('WEBVTT slow', {status: 200}));
@@ -210,6 +214,22 @@ describe('SCRAPE_CAPTIONS', () => {
     const next = await page.send({type: 'SCRAPE_CAPTIONS', known: ['https://cdn.example/en.vtt']});
     expect(next.find((track) => track.source.includes('slow')).data).toBe('WEBVTT slow');
     expect(asked).toBe(1);
+  });
+
+  it('asks again for a file that failed, also when two looks waited for it', async () => {
+    const answers = [];
+    const page = loadContentScript({responses: {'https://cdn.example/en.vtt': () => new Promise((resolve) => answers.push(resolve))}});
+    addTrack(page, 'https://cdn.example/en.vtt');
+    const looks = [page.send({type: 'SCRAPE_CAPTIONS'}), page.send({type: 'SCRAPE_CAPTIONS'})];
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(answers).toHaveLength(1);
+    answers[0](new Response('', {status: 503}));
+    expect((await Promise.all(looks)).map(read)).toEqual([[], []]);
+    const next = page.send({type: 'SCRAPE_CAPTIONS'});
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(answers).toHaveLength(2);
+    answers[1](new Response('WEBVTT', {status: 200}));
+    expect(read(await next)).toHaveLength(1);
   });
 
   describe('with a long list', () => {
@@ -294,8 +314,7 @@ describe('SCRAPE_CAPTIONS', () => {
     addTrack(page, 'https://cdn.example/a.vtt');
     addTrack(page, 'https://cdn.example/b.vtt');
     const tracks = await page.send({type: 'SCRAPE_CAPTIONS'});
-    expect(tracks).toHaveLength(1);
-    expect(tracks[0].data).toHaveLength(40 * 1024 * 1024);
+    expect(read(tracks).map((track) => track.data.length)).toEqual([40 * 1024 * 1024]);
   }, 30000);
 
   it('gives the bytes of a track that stalled back to the others', async () => {
@@ -335,7 +354,7 @@ describe('SCRAPE_CAPTIONS', () => {
     await settle();
     gates[1].resolve();
     const tracks = await answer;
-    expect(tracks.map((track) => [track.source, track.data.length])).toEqual([['https://cdn.example/b.vtt', 6 * 1024 * 1024]]);
+    expect(read(tracks).map((track) => [track.source, track.data.length])).toEqual([['https://cdn.example/b.vtt', 6 * 1024 * 1024]]);
   }, 30000);
 });
 

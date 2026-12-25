@@ -487,6 +487,11 @@ describe('the captions of a page', () => {
     await bg.request({tabId: 1, url: STREAM}, MP4);
     await bg.wait(200);
     expect(kept()).toEqual(['English', 'seen', 'Deutsch']);
+    // A look at which the page could not read one of its own: still its.
+    listed = [{...EN, data: undefined}, DE];
+    await bg.request({tabId: 1, url: 'https://cdn.test/v/film-de.m3u8'}, {responseHeaders: [{name: 'Content-Type', value: 'application/vnd.apple.mpegurl'}]});
+    await bg.wait(200);
+    expect(kept()).toEqual(['English', 'seen', 'Deutsch']);
     listed = [{...EN, source: 'https://site.test/2/en.vtt', label: 'English 2'}];
     await bg.request({tabId: 1, url: 'https://cdn.test/v/another.m3u8'}, {responseHeaders: [{name: 'Content-Type', value: 'application/vnd.apple.mpegurl'}]});
     await bg.wait(200);
