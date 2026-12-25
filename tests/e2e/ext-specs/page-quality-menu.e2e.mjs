@@ -330,13 +330,25 @@ describe('A page player that makes a file only of the quality picked in its menu
         await browser.switchToWindow((await browser.getWindowHandles()).at(-1));
         return browser.execute(() => typeof chrome !== 'undefined' && !!chrome.tabs?.query && document.readyState === 'complete').catch(() => false);
       }, {timeout: 20000, interval: 200, timeoutMsg: 'the add-on\'s page never opened'});
-      // mpv has the first file; the player went on to the 360p one above. The last: asked for again.
-      for (const playing of [[`${HOSTER}/media/999.mp4`], [first], [first]]) {
+      // mpv has the first file; the player went on to the 360p one above.
+      for (const playing of [[`${HOSTER}/media/999.mp4`], [first]]) {
         answers.push(await browser.execute(async (site, frameId, message) => {
           const tab = (await chrome.tabs.query({})).find((open) => open.url.startsWith(site));
           return chrome.tabs.sendMessage(tab.id, message, {frameId});
         }, SITE, frameId, {type: 'PAGE_QUALITY_SELECT', ...control, playing}));
       }
+      // Asked for again, its tab in front: the one in use loads nothing anew.
+      const tool = await browser.getWindowHandle();
+      await browser.execute((site, frameId, message) => {
+        setTimeout(async () => {
+          const tab = (await chrome.tabs.query({})).find((open) => open.url.startsWith(site));
+          window.again = await chrome.tabs.sendMessage(tab.id, message, {frameId});
+        }, 1500);
+      }, SITE, frameId, {type: 'PAGE_QUALITY_SELECT', ...control, playing: [first]});
+      await browser.switchToWindow(page);
+      await browser.pause(10000);
+      await browser.switchToWindow(tool);
+      answers.push(await browser.execute(() => window.again));
     } finally {
       if (await browser.getWindowHandle() !== page) await browser.closeWindow();
       await browser.switchToWindow(page);

@@ -477,9 +477,10 @@ each built on its click (framer-motion); Escape closes nothing; a new `<video>` 
 "1080p" is the 854x480 file. Script clicks (`element.click()`, no user activation) and synthetic
 mouse moves work on it, also after the takeover shrank the player to 0x0.
 
-- **In a hidden page** (2026-12-25; a fullscreen mpv in front hides Firefox's window) a step of the menu may take 7.5 s
-  for a switch: Firefox gives such a page an animation frame after 1 s, then 2 s and 4 s later, and timers once a
-  second. "Simplify" slides its settings away before it builds the list (framer-motion: two frames), so a pick in mpv
+- **In a hidden page** (2026-12-25; a fullscreen mpv in front hides Firefox's window) the steps of a menu may take 25 s
+  together for a switch: Firefox gives such a page an animation frame after 1 s, then each after twice the time, and
+  timers once a second. Measured: on the live page 6 s after a minute hidden, 2 s for the next one 25 s later; on the
+  spec's page 10 s, then 24 s for a second pick at once, and a third in a row found the gaps too long. "Simplify" slides its settings away before it builds the list (framer-motion: two frames), so a pick in mpv
   failed at 1.5 s; seen live. Finding a menu keeps 1.5 s: a next episode that loads hidden goes to mpv without the list
   of such a menu (a known limit; it would have to follow later, in a message mpv-config's script does not know yet).
 - **A menu that opens where it was left** ("Simplify" too, until its controls leave the page): closed on its list, it

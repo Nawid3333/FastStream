@@ -147,9 +147,9 @@ const PageQualityControl = (() => {
   // The most elements a wake moves the mouse over.
   const MAX_WAKE = 200;
   const STEP_WAIT_MS = 1500;
-  // A hidden page (behind a fullscreen mpv): Firefox draws a frame after 1 s, then after 2 s and 4 s more, and a menu
-  // that slides from one list to the next needs two.
-  const HIDDEN_STEP_WAIT_MS = 7500;
+  // All steps together in a hidden page (behind a fullscreen mpv): Firefox draws a frame after 1 s, then each after twice
+  // the time, and a menu that slides from one list to the next needs two.
+  const HIDDEN_STEPS_WAIT_MS = 25000;
   const CHANGE_WAIT_MS = 5000;
   const METADATA_WAIT_MS = 3000;
 
@@ -744,6 +744,8 @@ const PageQualityControl = (() => {
     const open = listWith(root, found.labels);
     if (open) return open.items;
     if (found.path.length === 0) return 'list';
+    const began = performance.now();
+    const hiddenMs = () => HIDDEN_STEPS_WAIT_MS - (performance.now() - began);
     let start = 0;
     for (let i = found.path.length - 1; i > 0; i--) {
       if (findStep(root, found.path[i])) {
@@ -755,12 +757,12 @@ const PageQualityControl = (() => {
       wake(found.video);
       const step = found.path[i];
       // A menu may open where it was left: with the list itself.
-      const next = await waitFor(() => listWith(root, found.labels) || findStep(root, step), STEP_WAIT_MS, HIDDEN_STEP_WAIT_MS);
+      const next = await waitFor(() => listWith(root, found.labels) || findStep(root, step), STEP_WAIT_MS, hiddenMs());
       if (!next) return 'step ' + i;
       if ('items' in next) return next.items;
       press(next);
     }
-    const group = await waitFor(() => listWith(root, found.labels), STEP_WAIT_MS, HIDDEN_STEP_WAIT_MS);
+    const group = await waitFor(() => listWith(root, found.labels), STEP_WAIT_MS, hiddenMs());
     return group ? group.items : 'list';
   }
 
