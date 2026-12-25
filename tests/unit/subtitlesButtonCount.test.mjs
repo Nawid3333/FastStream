@@ -1,6 +1,5 @@
-import fs from 'node:fs';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {FakeDocument} from './helpers/fakeDom.mjs';
+import {FakeDocument, loadPage} from './helpers/fakeDom.mjs';
 
 // The subtitles button shows how many tracks its menu lists, wherever they came from, and nothing without one. A text
 // over the video said so before.
@@ -97,8 +96,7 @@ describe('the number on the subtitles button', () => {
   });
 
   it('has its place in the page, hidden until a track is listed', () => {
-    const html = fs.readFileSync(new URL('../../chrome/player/index.html', import.meta.url), 'utf8');
-    const button = new FakeDocument(html).querySelector('.fluid_button_subtitles');
+    const button = loadPage('chrome/player/index.html').querySelector('.fluid_button_subtitles');
     expect(button.querySelector('.count_banner').style.display).toBe('none');
   });
 });
