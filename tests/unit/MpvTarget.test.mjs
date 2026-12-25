@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import {afterEach, describe, expect, it} from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import * as Host from '../../native-host/faststream-mpv-host.mjs';
 import * as Target from '../../chrome/background/MpvTarget.mjs';

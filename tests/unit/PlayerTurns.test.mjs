@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {describe, expect, it} from 'vitest';
 
 import {END_ROOM_S, LIVE_SHORT_S, PlayerPeers, SPEED_WINDOW_MS, STUCK_MS} from '../../chrome/player/network/PlayerPeers.mjs';

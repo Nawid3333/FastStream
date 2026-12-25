@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {RangeTimes, addKeyframes, minTimeIn, sortKeyframes} from '../../chrome/player/players/mp4/SampleIndex.mjs';
 
 // A fragmented MP4's keyframe index (MP4Player.refreshSampleIndex) is brought up to date with

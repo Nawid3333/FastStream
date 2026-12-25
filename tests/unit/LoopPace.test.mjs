@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {describe, expect, it} from 'vitest';
 
 import {INIT_URGENT_MS, loopDelay, PAUSED_LOOP_MS, STEADY_LOOP_MS, URGENT_LOOP_MS} from '../../chrome/player/players/mp4/LoopPace.mjs';

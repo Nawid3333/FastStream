@@ -1,7 +1,7 @@
 import {PassThrough} from 'node:stream';
 
 import {describe, expect, it} from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import {MaxMessageBytes, TooLarge, readMessage} from '../../native-host/faststream-mpv-host.mjs';
 
