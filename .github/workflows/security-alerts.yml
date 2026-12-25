@@ -668,16 +668,23 @@ jobs:
           # moved since.
           # A pull_request run of a pull request this token opened waits for an approval and never
           # runs (action_required): it covers nothing.
-          runs=$(HEAD_SHA="$head_sha" gh run list --workflow ci.yml --branch "$BRANCH" --limit 20 --json headSha,conclusion \
-                   --jq '[.[] | select(.headSha == env.HEAD_SHA and .conclusion != "action_required" and .conclusion != "skipped")] | length') || runs=0
-          if [ "$runs" -eq 0 ]; then
-            # What the lockfile brings in, before the merge: the same review a pull_request run gets.
-            # Before ci.yml, whose run is what keeps the next publish from starting the two again.
-            gh workflow run dependency-review.yml --ref "$BRANCH"
-            gh workflow run ci.yml --ref "$BRANCH"
-            echo "Dispatched dependency-review.yml and ci.yml on $BRANCH (head ${head_sha:0:8})."
-          else
-            echo "ci.yml covers head ${head_sha:0:8} already; not dispatching."
+          # dependency-review.yml (what the lockfile brings in) the same way. Each by its own runs: one
+          # that could not be started neither keeps the other from starting nor counts as started.
+          failed=
+          for workflow in ci.yml dependency-review.yml; do
+            runs=$(HEAD_SHA="$head_sha" gh run list --workflow "$workflow" --branch "$BRANCH" --limit 20 --json headSha,conclusion \
+                     --jq '[.[] | select(.headSha == env.HEAD_SHA and .conclusion != "action_required" and .conclusion != "skipped")] | length') || runs=0
+            if [ "$runs" -ne 0 ]; then
+              echo "$workflow covers head ${head_sha:0:8} already; not dispatching."
+            elif gh workflow run "$workflow" --ref "$BRANCH"; then
+              echo "Dispatched $workflow on $BRANCH (head ${head_sha:0:8})."
+            else
+              failed="$failed $workflow"
+            fi
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::Could not start on $BRANCH:$failed. The next run tries again."
+            exit 1
           fi
       - name: Demote the alerts pnpm refused
         if: steps.decide.outputs.mode == 'demote'

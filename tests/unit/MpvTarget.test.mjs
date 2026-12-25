@@ -387,8 +387,8 @@ describe('for any input (fast-check)', () => {
         }), {numRuns: 300});
   });
 
-  it('gives a title and header fields the helper takes', () => {
-    fc.assert(fc.property(fc.string({unit: 'grapheme', maxLength: 260}), text, (title, value) => {
+  it('gives a title and header fields the helper takes', async () => {
+    await fc.assert(fc.property(fc.string({unit: 'grapheme', maxLength: 260}), text, (title, value) => {
       const clean = Target.streamTitle({url: 'https://cdn.test/a', title});
       expect([...new Intl.Segmenter(undefined, {granularity: 'grapheme'}).segment(clean)].length).toBeLessThanOrEqual(200);
       const headers = Target.relayHeaderFields([{name: 'Referer', value}, {name: 'Origin', value: value + BACKSLASH}])
@@ -398,13 +398,13 @@ describe('for any input (fast-check)', () => {
     }), {numRuns: 300});
   });
 
-  it('lists at most 12 qualities, each an http(s) file without a fragment, a plain label and a whole height', () => {
+  it('lists at most 12 qualities, each an http(s) file without a fragment, a plain label and a whole height', async () => {
     const entry = fc.record({
       url: fc.oneof(text.map((t) => 'https://h.test/' + t), text),
       label: fc.oneof(text, fc.integer()),
       height: fc.oneof(fc.integer({min: -10, max: 20000}), fc.double()),
     });
-    fc.assert(fc.property(fc.array(entry, {maxLength: 14}), (list) => {
+    await fc.assert(fc.property(fc.array(entry, {maxLength: 14}), (list) => {
       const fragment = Target.qualityFragmentFor(list);
       if (fragment === undefined) return;
       const listed = JSON.parse(decodeURIComponent(fragment));

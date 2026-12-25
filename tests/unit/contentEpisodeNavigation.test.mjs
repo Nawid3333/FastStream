@@ -69,6 +69,9 @@ describe('the episodes after and before mpv\'s, asked of a page that shows anoth
         .toMatchObject({page: 'other', next: `${S}/season-2/episode-1`});
     expect(await ask(`${S}/season-1/episode-3`, season(1, 12), `${S}/season-1/episode-12`))
         .toMatchObject({page: 'other', next: null, previous: `${S}/season-1/episode-11`, seriesEnd: true});
+    // The page is the next season's first, which nothing on it links.
+    expect(await ask(`${S}/season-2/episode-1`, season(1, 12), `${S}/season-1/episode-12`))
+        .toMatchObject({page: 'other', next: `${S}/season-2/episode-1`, seriesEnd: false});
     // mpv plays 11, the page is the last one, 12, and does not link itself.
     expect(await ask(`${S}/season-1/episode-12`, season(1, 11), `${S}/season-1/episode-11`))
         .toMatchObject({page: 'other', next: `${S}/season-1/episode-12`, seriesEnd: false});

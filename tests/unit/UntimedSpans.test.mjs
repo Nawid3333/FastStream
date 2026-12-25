@@ -60,7 +60,7 @@ describe('untimedSpans', () => {
     expect(untimedSpans(fragments).get(4)).toEqual({start: 40, end: 50});
   });
 
-  it('places every range without times, in order, and none that has them (any list)', () => {
+  it('places every range without times, in order, and none that has them (any list)', async () => {
     // A level's ranges: the parsed ones at rising times, any of them missing their times.
     const lists = fc.array(fc.record({gap: fc.double({min: 0.5, max: 60, noNaN: true}), parsed: fc.boolean()}),
         {minLength: 0, maxLength: 60}).map((entries) => {
@@ -71,7 +71,7 @@ describe('untimedSpans', () => {
         return parsed ? {start, end: at} : untimed();
       });
     });
-    fc.assert(fc.property(lists, (fragments) => {
+    await fc.assert(fc.property(lists, (fragments) => {
       const spans = untimedSpans(fragments);
       const parsed = fragments.filter(isTimed).length;
       const starts = new Set(fragments.filter(isTimed).map((fragment) => fragment.start));

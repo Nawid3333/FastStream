@@ -29,10 +29,10 @@ const word = (minLength, maxLength) =>
   fc.array(fc.constantFrom(...ALNUM), {minLength, maxLength}).map((chars) => chars.join(''));
 
 describe('URLUtils never throws', () => {
-  it('answers any arbitrary string with a value of the right type from every function', () => {
+  it('answers any arbitrary string with a value of the right type from every function', async () => {
     // Every entry point either wraps its URL parsing in try/catch or does
     // plain string work (URLUtils.mjs lines 17-125).
-    fc.assert(fc.property(fc.string(), fc.string(), (url, name) => {
+    await fc.assert(fc.property(fc.string(), fc.string(), (url, name) => {
       expect(typeof URLUtils.is_url(url)).toBe('boolean');
       expect(URLUtils.get_url_params(url)).toBeInstanceOf(Map);
       const param = URLUtils.get_param(url, name);
@@ -49,9 +49,9 @@ describe('URLUtils never throws', () => {
     }), {numRuns: 200});
   });
 
-  it('accepts every generated web URL and reads a generated query parameter back through both readers', () => {
+  it('accepts every generated web URL and reads a generated query parameter back through both readers', async () => {
     // Lines 17-46: new URL() in a try/catch, then URLSearchParams.
-    fc.assert(fc.property(fc.webUrl(), word(1, 8), word(1, 8), (url, key, value) => {
+    await fc.assert(fc.property(fc.webUrl(), word(1, 8), word(1, 8), (url, key, value) => {
       const withParam = URLUtils.strip_queryhash(url) + '?' + key + '=' + value;
       expect(URLUtils.is_url(withParam)).toBe(true);
       expect(URLUtils.get_param(withParam, key)).toBe(value);
@@ -61,11 +61,11 @@ describe('URLUtils never throws', () => {
 });
 
 describe('strip_queryhash', () => {
-  it('cuts everything from the first ? or #, and appending a query or fragment never changes the cut', () => {
+  it('cuts everything from the first ? or #, and appending a query or fragment never changes the cut', async () => {
     // Lines 47-49: url.split(/[#?]/)[0]. The first separator of url + suffix is
     // either one already in url or the appended one; either way the same
     // prefix comes out.
-    fc.assert(fc.property(fc.string(), (url) => {
+    await fc.assert(fc.property(fc.string(), (url) => {
       const stripped = URLUtils.strip_queryhash(url);
       expect(stripped.includes('?')).toBe(false);
       expect(stripped.includes('#')).toBe(false);
@@ -78,10 +78,10 @@ describe('strip_queryhash', () => {
 });
 
 describe('get_url_extension', () => {
-  it('gives the lowercase extension of the last path segment, with no ? # / or . left in it', () => {
+  it('gives the lowercase extension of the last path segment, with no ? # / or . left in it', async () => {
     // strip_queryhash first, then what follows the last dot of the last path segment,
     // trimmed and lowercased.
-    fc.assert(fc.property(fc.string(), (url) => {
+    await fc.assert(fc.property(fc.string(), (url) => {
       const ext = URLUtils.get_url_extension(url);
       expect(ext).toBe(ext.toLowerCase());
       for (const c of ['?', '#', '/', '.']) {
@@ -90,8 +90,8 @@ describe('get_url_extension', () => {
     }), {numRuns: 200});
   });
 
-  it('reads nothing from the host of a web URL, whatever its dots', () => {
-    fc.assert(fc.property(fc.webUrl({withQueryParameters: true, withFragments: true}), (url) => {
+  it('reads nothing from the host of a web URL, whatever its dots', async () => {
+    await fc.assert(fc.property(fc.webUrl({withQueryParameters: true, withFragments: true}), (url) => {
       const {origin} = new URL(url);
       expect(URLUtils.get_url_extension(origin)).toBe('');
       expect(URLUtils.get_url_extension(origin + '/')).toBe('');
@@ -100,11 +100,11 @@ describe('get_url_extension', () => {
 });
 
 describe('mode detection', () => {
-  it('is stable for the known extensions under an added query, fragment, letter case and edge whitespace', () => {
+  it('is stable for the known extensions under an added query, fragment, letter case and edge whitespace', async () => {
     // strip_queryhash (line 47) cuts before the extension is read, and the
     // extension read (line 64) trims and lowercases, so every variant lands on
     // the same ModesMap entry.
-    fc.assert(fc.property(
+    await fc.assert(fc.property(
         fc.constantFrom(...KNOWN_EXTENSIONS),
         fc.string({maxLength: 10}),
         (ext, junk) => {
@@ -119,10 +119,10 @@ describe('mode detection', () => {
     ), {numRuns: 200});
   });
 
-  it('produces one of the player modes, never undefined, for an arbitrary extension', () => {
+  it('produces one of the player modes, never undefined, for an arbitrary extension', async () => {
     // Line 73: the || PlayerModes.DIRECT fallback; the map itself only holds
     // modes from the list above (lines 4-11).
-    fc.assert(fc.property(fc.string({maxLength: 12}), (ext) => {
+    await fc.assert(fc.property(fc.string({maxLength: 12}), (ext) => {
       const mode = URLUtils.getModeFromURL('https://e.com/file.' + ext);
       expect(PLAYER_MODES.includes(mode)).toBe(true);
     }), {numRuns: 200});
@@ -130,10 +130,10 @@ describe('mode detection', () => {
 });
 
 describe('hostnameMatches', () => {
-  it('matches a generated URL against its own hostname, stays stable under an added query or fragment, and refuses an x-prefixed host', () => {
+  it('matches a generated URL against its own hostname, stays stable under an added query or fragment, and refuses an x-prefixed host', async () => {
     // Lines 54-61: hostname === domain, or ends with '.' + domain. 'x' + host
     // can neither equal it nor end with '.' + host.
-    fc.assert(fc.property(fc.webUrl(), (url) => {
+    await fc.assert(fc.property(fc.webUrl(), (url) => {
       const hostname = new URL(url).hostname;
       expect(URLUtils.hostnameMatches(url, hostname)).toBe(true);
       expect(URLUtils.hostnameMatches(url + '?a=1', hostname)).toBe(true);
@@ -158,11 +158,11 @@ describe('header strings', () => {
     return withColon ? text + ': ' + text : text;
   });
 
-  it('round-trips a generated object through objToHeadersString and headersStringToObj, validating as well-formed on the way', () => {
+  it('round-trips a generated object through objToHeadersString and headersStringToObj, validating as well-formed on the way', async () => {
     // Lines 97-112 Pascal-case each name, lines 114-125 trim and lowercase it
     // back -- the identity holds for these lowercase keys; line 87's non-empty
     // name and value are satisfied by every generated line.
-    fc.assert(fc.property(fc.array(fc.record({key: keyArb, value: valueArb}), {minLength: 1, maxLength: 5}), (entries) => {
+    await fc.assert(fc.property(fc.array(fc.record({key: keyArb, value: valueArb}), {minLength: 1, maxLength: 5}), (entries) => {
       const obj = {};
       for (const {key, value} of entries) {
         obj[key] = value;
@@ -173,10 +173,10 @@ describe('header strings', () => {
     }), {numRuns: 200});
   });
 
-  it('rejects a generated line with no colon, with an empty name or with an empty value', () => {
+  it('rejects a generated line with no colon, with an empty name or with an empty value', async () => {
     // Lines 84-91: a split-less line, an empty name or an empty value refuses
     // the whole string.
-    fc.assert(fc.property(keyArb, (name) => {
+    await fc.assert(fc.property(keyArb, (name) => {
       expect(URLUtils.validateHeadersString(name)).toBe(false);
       expect(URLUtils.validateHeadersString(name + ':')).toBe(false);
       expect(URLUtils.validateHeadersString(':' + name)).toBe(false);

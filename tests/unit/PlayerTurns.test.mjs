@@ -72,7 +72,7 @@ describe('PlayerTurns: the order', () => {
     expect(goesBefore(turn({id: 'b'}), turn({id: 'a'}))).toBe(false);
   });
 
-  it('is total: of two players with different ids, exactly one goes before the other', () => {
+  it('is total: of two players with different ids, exactly one goes before the other', async () => {
     const state = fc.record({
       id: fc.string({minLength: 1, maxLength: 4}),
       visible: fc.boolean(),
@@ -80,12 +80,12 @@ describe('PlayerTurns: the order', () => {
       seen: fc.oneof(fc.constant(0), fc.integer({min: 0, max: 5}), fc.constant(NaN), fc.constant(undefined)),
       born: fc.oneof(fc.integer({min: 0, max: 5}), fc.constant(undefined)),
     });
-    fc.assert(fc.property(state, state, (a, b) => {
+    await fc.assert(fc.property(state, state, (a, b) => {
       fc.pre(a.id !== b.id);
       expect(goesBefore(a, b)).toBe(!goesBefore(b, a));
     }), {numRuns: 2000});
     // And transitive: a before b before c means a before c.
-    fc.assert(fc.property(state, state, state, (a, b, c) => {
+    await fc.assert(fc.property(state, state, state, (a, b, c) => {
       fc.pre(a.id !== b.id && b.id !== c.id && a.id !== c.id);
       if (goesBefore(a, b) && goesBefore(b, c)) expect(goesBefore(a, c)).toBe(true);
     }), {numRuns: 2000});
@@ -144,7 +144,7 @@ describe('PlayerTurns: who waits', () => {
     expect(mustWait(third, [done, second], true)).toBe(true);
   });
 
-  it('never leaves everyone waiting: of the players that want the network, one downloads', () => {
+  it('never leaves everyone waiting: of the players that want the network, one downloads', async () => {
     const state = fc.record({
       visible: fc.boolean(),
       playing: fc.boolean(),
@@ -157,7 +157,7 @@ describe('PlayerTurns: who waits', () => {
       host: fc.constantFrom('', 'a.example', 'b.example'),
       waiting: fc.boolean(),
     });
-    fc.assert(fc.property(fc.array(state, {minLength: 1, maxLength: 7}), (list) => {
+    await fc.assert(fc.property(fc.array(state, {minLength: 1, maxLength: 7}), (list) => {
       const players = list.map((fields, index) => ({...fields, id: 'p' + index}));
       const wanting = players.filter((own) => own.wants);
       fc.pre(wanting.length > 0);
@@ -180,8 +180,8 @@ describe('PlayerTurns: who waits', () => {
     }), {numRuns: 3000});
   });
 
-  it('does not throw on what is not a peer\'s state', () => {
-    fc.assert(fc.property(fc.array(fc.anything(), {maxLength: 5}), fc.boolean(), (peers, waiting) => {
+  it('does not throw on what is not a peer\'s state', async () => {
+    await fc.assert(fc.property(fc.array(fc.anything(), {maxLength: 5}), fc.boolean(), (peers, waiting) => {
       expect(typeof mustWait(turn({}), /** @type {any} */ (peers.filter((peer) => peer && typeof peer === 'object')), waiting)).toBe('boolean');
     }), {numRuns: 1000});
   });

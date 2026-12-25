@@ -85,8 +85,8 @@ describe('formatTimestamp / vttTimeFormat / srtTimeFormat', () => {
       fc.nat({max: 999}), // milliseconds
   );
 
-  it('writes generated hour/minute/second/millisecond values so they re-parse to the same seconds', () => {
-    fc.assert(fc.property(timeParts, ([h, m, s, ms]) => {
+  it('writes generated hour/minute/second/millisecond values so they re-parse to the same seconds', async () => {
+    await fc.assert(fc.property(timeParts, ([h, m, s, ms]) => {
       const seconds = h * 3600 + m * 60 + s + ms / 1000;
       const parsed = secondsOfVttTimestamp(SubtitleUtils.vttTimeFormat(seconds));
       expect(parsed).not.toBeNull();
@@ -94,26 +94,26 @@ describe('formatTimestamp / vttTimeFormat / srtTimeFormat', () => {
     }), {numRuns: 200});
   });
 
-  it('rounds a generated arbitrary time to the nearest millisecond, never more than half a millisecond away', () => {
+  it('rounds a generated arbitrary time to the nearest millisecond, never more than half a millisecond away', async () => {
     // Line 107 uses Math.round; the comment at lines 99-101 documents why.
-    fc.assert(fc.property(fc.nat({max: 0x7FFFFFFF}).map((n) => (n / 0x80000000) * 86400), (sec) => {
+    await fc.assert(fc.property(fc.nat({max: 0x7FFFFFFF}).map((n) => (n / 0x80000000) * 86400), (sec) => {
       const parsed = secondsOfVttTimestamp(SubtitleUtils.vttTimeFormat(sec));
       expect(parsed).not.toBeNull();
       expect(Math.abs(parsed - sec)).toBeLessThanOrEqual(0.0005 + 1e-6);
     }), {numRuns: 200});
   });
 
-  it('writes every negative time as zero, as the function documents', () => {
+  it('writes every negative time as zero, as the function documents', async () => {
     // Line 103: "a negative time is written as zero"; line 107 clamps it.
-    fc.assert(fc.property(fc.nat({max: 1000000}).map((n) => -(n / 1000) - 0.001), (sec) => {
+    await fc.assert(fc.property(fc.nat({max: 1000000}).map((n) => -(n / 1000) - 0.001), (sec) => {
       expect(SubtitleUtils.vttTimeFormat(sec)).toBe('00:00:00.000');
       expect(SubtitleUtils.srtTimeFormat(sec)).toBe('00:00:00,000');
     }), {numRuns: 200});
   });
 
-  it('differs from srtTimeFormat only by the millisecond separator', () => {
+  it('differs from srtTimeFormat only by the millisecond separator', async () => {
     // Lines 119-121 and 128-130: the same formatter with a different separator.
-    fc.assert(fc.property(fc.nat({max: 86399999}).map((ms) => ms / 1000), (sec) => {
+    await fc.assert(fc.property(fc.nat({max: 86399999}).map((ms) => ms / 1000), (sec) => {
       expect(SubtitleUtils.srtTimeFormat(sec))
           .toBe(SubtitleUtils.vttTimeFormat(sec).replace('.', ','));
     }), {numRuns: 200});
@@ -121,10 +121,10 @@ describe('formatTimestamp / vttTimeFormat / srtTimeFormat', () => {
 });
 
 describe('convertSrtCue', () => {
-  it('never throws on arbitrary input, and any non-empty result carries a timestamp arrow and ends with a blank line', () => {
+  it('never throws on arbitrary input, and any non-empty result carries a timestamp arrow and ends with a blank line', async () => {
     // Lines 232-245: without a matchable timestamp the cue is dropped (''),
     // otherwise the returned cue always holds ' --> ' and ends with '\n\n'.
-    fc.assert(fc.property(arbitraryCaption, (caption) => {
+    await fc.assert(fc.property(arbitraryCaption, (caption) => {
       let out = null;
       try {
         out = SubtitleUtils.convertSrtCue(caption);
@@ -139,7 +139,7 @@ describe('convertSrtCue', () => {
     }), {numRuns: 200});
   });
 
-  it('re-encodes generated loose SRT timestamps so they re-parse to the same finite seconds, with start never after end', () => {
+  it('re-encodes generated loose SRT timestamps so they re-parse to the same finite seconds, with start never after end', async () => {
     // The timestamp line (lines 3-5) accepts one-digit minutes and seconds, a
     // missing millisecond field, ',' or '.', and short or long millisecond
     // fields read as a number of milliseconds (lines 152-153, 160-163).
@@ -168,7 +168,7 @@ describe('convertSrtCue', () => {
     const expectedSeconds = (p) =>
       p.hours * 3600 + p.minutes * 60 + p.seconds + readMs(writtenMs(p.ms, p.style)) / 1000;
 
-    fc.assert(fc.property(fc.record({start: stampParts, end: stampParts}), ({start, end}) => {
+    await fc.assert(fc.property(fc.record({start: stampParts, end: stampParts}), ({start, end}) => {
       const [first, second] = expectedSeconds(start) <= expectedSeconds(end) ?
         [start, end] : [end, start];
       const cue = '1\n' + writtenStamp(first) + ' --> ' + writtenStamp(second) + '\nCue text';
@@ -190,10 +190,10 @@ describe('convertSrtCue', () => {
 });
 
 describe('srt2webvtt', () => {
-  it('never throws on arbitrary input; a non-empty result starts with the WEBVTT header and holds no carriage return', () => {
+  it('never throws on arbitrary input; a non-empty result starts with the WEBVTT header and holds no carriage return', async () => {
     // Line 59 strips every '\r'; lines 68-73 emit the header whenever any cue
     // block was found, even if all of them convert to ''.
-    fc.assert(fc.property(arbitrarySrt, (data) => {
+    await fc.assert(fc.property(arbitrarySrt, (data) => {
       let out = null;
       try {
         out = SubtitleUtils.srt2webvtt(data);
@@ -208,7 +208,7 @@ describe('srt2webvtt', () => {
     }), {numRuns: 200});
   });
 
-  it('round-trips generated cues: cuesToSrt then srt2webvtt gives the same cue count, times within a millisecond and the same text', () => {
+  it('round-trips generated cues: cuesToSrt then srt2webvtt gives the same cue count, times within a millisecond and the same text', async () => {
     const cueArb = fc.record({
       startMs: fc.nat({max: 86399999}),
       durationMs: fc.nat({max: 35999999}),
@@ -220,7 +220,7 @@ describe('srt2webvtt', () => {
       text,
     }));
 
-    fc.assert(fc.property(fc.array(cueArb, {minLength: 1, maxLength: 6}), (cues) => {
+    await fc.assert(fc.property(fc.array(cueArb, {minLength: 1, maxLength: 6}), (cues) => {
       const vtt = SubtitleUtils.srt2webvtt(SubtitleUtils.cuesToSrt(cues));
       const parsed = parseVttCues(vtt);
       expect(parsed.length).toBe(cues.length);
@@ -234,9 +234,9 @@ describe('srt2webvtt', () => {
 });
 
 describe('splitAtCueStarts', () => {
-  it('never throws on arbitrary input and returns blocks that are non-empty with a non-blank last line', () => {
+  it('never throws on arbitrary input and returns blocks that are non-empty with a non-blank last line', async () => {
     // Lines 179-186: trailing blank lines are popped and empty blocks dropped.
-    fc.assert(fc.property(fc.string({unit: 'binary'}), (block) => {
+    await fc.assert(fc.property(fc.string({unit: 'binary'}), (block) => {
       let cues = null;
       try {
         cues = SubtitleUtils.splitAtCueStarts(block);
@@ -253,9 +253,9 @@ describe('splitAtCueStarts', () => {
 });
 
 describe('translateXMLEntities', () => {
-  it('never throws on arbitrary strings and returns them unchanged when no & appears', () => {
+  it('never throws on arbitrary strings and returns them unchanged when no & appears', async () => {
     // Lines 25-28: with no captured reference the input comes back as it is.
-    fc.assert(fc.property(fc.string({unit: 'binary'}).map((s) => s.replace(/&/g, '.')), (s) => {
+    await fc.assert(fc.property(fc.string({unit: 'binary'}).map((s) => s.replace(/&/g, '.')), (s) => {
       let out = null;
       try {
         out = SubtitleUtils.translateXMLEntities(s);
@@ -266,13 +266,13 @@ describe('translateXMLEntities', () => {
     }), {numRuns: 200});
   });
 
-  it('resolves generated decimal and hexadecimal numeric references to the character of that code point', () => {
+  it('resolves generated decimal and hexadecimal numeric references to the character of that code point', async () => {
     // '#' numeric references, 'x' hexadecimal, 0..0x10FFFF; a surrogate code point, which
     // is no character, becomes U+FFFD as in HTML.
     const character = (code) => code >= 0xD800 && code <= 0xDFFF ?
       String.fromCharCode(0xFFFD) : String.fromCodePoint(code);
     const codes = fc.oneof(fc.nat({max: 0x10FFFF}), fc.integer({min: 0xD7F0, max: 0xE00F}));
-    fc.assert(fc.property(codes, (code) => {
+    await fc.assert(fc.property(codes, (code) => {
       expect(SubtitleUtils.translateXMLEntities('&#' + code + ';'))
           .toBe(character(code));
       expect(SubtitleUtils.translateXMLEntities('&#x' + code.toString(16) + ';'))
@@ -291,8 +291,8 @@ describe('translateXMLEntities', () => {
 });
 
 describe('convertSubtitleFormatting', () => {
-  it('never throws on arbitrary strings and always returns a string', () => {
-    fc.assert(fc.property(fc.string({unit: 'binary'}), (text) => {
+  it('never throws on arbitrary strings and always returns a string', async () => {
+    await fc.assert(fc.property(fc.string({unit: 'binary'}), (text) => {
       let out = null;
       try {
         out = SubtitleUtils.convertSubtitleFormatting(text);
@@ -303,10 +303,10 @@ describe('convertSubtitleFormatting', () => {
     }), {numRuns: 200});
   });
 
-  it('leaves text without braces or backslashes byte for byte unchanged', () => {
+  it('leaves text without braces or backslashes byte for byte unchanged', async () => {
     // Every replacement at lines 266-280 needs a tag's '{' or a '\h' hard
     // space; neither can occur in the generated text.
-    fc.assert(fc.property(
+    await fc.assert(fc.property(
         fc.array(fc.constantFrom(...PLAIN_TEXT_CHARS), {minLength: 0, maxLength: 32})
             .map((chars) => chars.join('')),
         (text) => {

@@ -2760,7 +2760,7 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   nothing (subtitles are off until chosen, so theirs shows from 1). Quality counts the menu's groups, one for each resolution and page's
   name for it, not the versions in one;
   sound counts the tracks of the language that plays, with the added sounds Firefox can play; language counts languages.
-  The buttons are 28 px (21 up to 700 px wide; 24 and 18 before; still 18 up to 480, or they cover the time) and the numbers 12 px, for reading them from a distance,
+  The buttons are 28 px (21 up to 700 px wide; 24 and 18 before; still 18 up to 480, or they cover the time) and the numbers 12 px (10 up to 700), for reading them from a distance,
   and the CC button is blue in the default, oled and contrast themes; the others keep the color of their palette.
   `menuButtonCount.test.mjs`.
 - **The control bar grows with the player** (2026-12-25, the owner's wish; `--bar-growth` in `fluidplayer.css`): nothing up to

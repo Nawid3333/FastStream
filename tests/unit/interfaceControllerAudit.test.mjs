@@ -104,6 +104,24 @@ describe('InterfaceController.reset', () => {
 });
 
 describe('InterfaceController.updateDownloadStatus', () => {
+  it('shows the failed parts\' button until a message takes its place, and not again while that stands', () => {
+    const vpnPrompt = {recovery: {told: false}, checkFailure() {}, downloadsThroughVpn: () => false};
+    const self = withMethods(InterfaceController, ['updateDownloadStatus', 'hideFailedParts'], {
+      client: {downloadManager: {paused: false, getSpeed: () => 0, runningCount: () => 1, downloaded: () => 0}, vpnPrompt},
+      progressBar: {getFragmentCounts: () => ({loaded: 5, total: 10, failed: 2})},
+      setStatusMessage() {},
+      lastSpeed: 0,
+    });
+    const button = DOMElements.resetFailed;
+    self.updateDownloadStatus();
+    expect(button.style.display).toBe('');
+    vpnPrompt.recovery.told = true;
+    self.hideFailedParts();
+    expect(button.style.display).toBe('none');
+    self.updateDownloadStatus();
+    expect(button.style.display).toBe('none');
+  });
+
   it('says all is buffered again after a pause, not "paused" for good', () => {
     const manager = {paused: false, getSpeed: () => 0, runningCount: () => 0, downloaded: () => 0};
     const status = vi.fn();

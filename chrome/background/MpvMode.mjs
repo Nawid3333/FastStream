@@ -424,13 +424,13 @@ export function tabSources(tab) {
  * streams sent to its queue, oldest first; mpvQueued how many wait in mpv-config's queue, as mpv last said; heldEnd
  * whether the end of the window's stream was left to that queue (resumeHeldEnd); page the address of the page its
  * stream came from, and links that page's episodes: mpv's episode, whatever the tab shows since; opened the tab opened
- * for the episode after (or before) it, until its stream goes to mpv; taken counts the streams that took the window.
+ * for the episode after (or before) it, until its stream goes to mpv (left: the tab that stayed on another page); taken counts the streams that took the window.
  * @typedef {{window: string, tabId: number, url: string, qualities: ?Array<{url: string}>, local: ?string,
  *   usedAt: number, offer: ?import('./MpvOffer.mjs').PendingOffer, placing: Promise<void>, queued: Array<QueuedStream>,
  *   mpvQueued: number, heldEnd: boolean, alive: boolean, going: boolean, countdown: ?ReturnType<typeof setTimeout>, countdownAsks: number,
  *   stalled: ?ReturnType<typeof setTimeout>,
  *   links: ?EpisodeLinksOfTab, closedTab: ?{links: EpisodeLinksOfTab, windowId: number, windowClosing: boolean},
- *   opened: ?{tabId: number, url: string, direction: 'next'|'previous'}, taken: number,
+ *   opened: ?{tabId: number, url: string, direction: 'next'|'previous', left: ?number, title: string}, taken: number,
  *   page: string, watcher: ?import('./MpvRelayWatch.mjs').MpvWatcher}} MpvWatch
  */
 /** @type {MpvWindows<MpvWatch>} */
@@ -1206,7 +1206,7 @@ export async function goToEpisodeInNewTab(state, direction, title, autoplay, lef
   state.links = {...closed.links, tabId: created.id};
   state.closedTab = null;
   state.tabId = created.id;
-  state.opened = {tabId: created.id, url, direction};
+  state.opened = {tabId: created.id, url, direction, left: left ? left.tabId : null, title};
   // MPV, as the closed tab was: matched by the allowlist, its own start would send the page's first stream too.
   const tab = Tabs.getTabOrCreate(created.id);
   tab.isOn = true;
@@ -1267,6 +1267,31 @@ function turnedOffHere(state, tab) {
 }
 
 /**
+ * MPV was switched off in the tab mpv's episode came from while a tab opened for the next one still loads: that one goes.
+ * @param {TabHolder} tab
+ */
+export function dropOpenedEpisode(tab) {
+  for (const state of mpvWindows.all()) {
+    const opened = state.opened;
+    if (!opened || opened.left !== tab.tabId || !turnedOffHere(state, tab)) continue;
+    const loading = Tabs.getTab(opened.tabId);
+    state.opened = null;
+    state.tabId = tab.tabId;
+    if (state.links) state.links = {...state.links, tabId: tab.tabId};
+    if (state.stalled) clearTimeout(state.stalled);
+    state.stalled = null;
+    if (loading) {
+      loading.isOn = false;
+      loading.isMpv = false;
+      // Left open where the user looks at it.
+      BackgroundUtils.updateTabIcon(loading);
+      tabLeftWindow(loading, state.window);
+    }
+    notifyEpisodeUnavailable(state, opened.title);
+  }
+}
+
+/**
  * What to go on from where the tab shows another page than mpv's episode: the links kept at the hand-off, else what
  * this page tells about mpv's episode. Null where its own next (or previous) is the one: it shows mpv's episode under
  * another address, or nothing tells the two apart and no link was kept.
@@ -1281,7 +1306,10 @@ async function episodeLeft(state, tab, direction) {
   if (siteOf(state.page) !== siteOf(tab.url)) return {links: kept};
   // As on the episode's own page, nothing goes on; also where it was switched off while the page was asked.
   if (turnedOffHere(state, tab)) return null;
+  const page = tab.mpvPage;
   const told = await readEpisodeLinks(tab, state.page);
+  // The user went on meanwhile: what the page before said is not this one's.
+  if (isTabOpen(tab) && tab.mpvPage !== page) return episodeLeft(state, tab, direction);
   if (told.page === 'same' || turnedOffHere(state, tab)) return null;
   if (kept && (kept[direction] || (direction === 'next' && kept.seriesEnd))) return {links: kept};
   return told.page === 'other' ? {links: told} : null;
@@ -1357,7 +1385,7 @@ async function playEpisodeShown(state, tab, title, autoplay) {
   await Lengths.settle(ofPage, SourceLengthWaitMs);
   // Left meanwhile, or a stream that came just now went.
   if (!isTabOpen(tab) || tab.mpvPage !== page || tab.mpvAutoOpened || !(tab.mpvNextEpisodeUntil > Date.now()) ||
-      state.tabId !== tab.tabId || !state.alive) {
+      state.tabId !== tab.tabId || !state.alive || !tab.isOn || !tab.isMpv || !Options.mpvMode) {
     return;
   }
   const source = newestOfLongest(ofPage());

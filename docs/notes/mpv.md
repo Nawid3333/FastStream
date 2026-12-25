@@ -993,7 +993,8 @@ stream was sent from (`MpvWatch.page`, taken as the hand-off starts; a queued st
   closed one. MPV switched off in the tab: nothing, also while the page or its window is looked up (`turnedOffHere`). Another
   stream that takes the window meanwhile ends the continuation, one of the same tab too (`MpvWatch.taken`).
 - **A tab opened for the next episode is not mpv's yet** (2026-12-25): `page` and `links` stay those of the episode mpv plays
-  until the new one's stream went to mpv (`followPage`). `MpvWatch.opened` names the tab meanwhile: the same key again waits on,
+  until the new one's stream went to mpv (`followPage`), and MPV switched off in the tab mpv's episode came from still ends it
+  (`dropOpenedEpisode`). `MpvWatch.opened` names the tab meanwhile: the same key again waits on,
   and after the minute loads that tab again; the other key goes on from mpv's episode, and the tab it leaves is closed.
 - **Autoplay's own page** (`isAutoplaysPage`, for `raise: false`): `awaitEpisodeStream` notes the address autoplay asked for,
   followed through the site's redirects (`noteEpisodeRedirect`). A stream from any other page the tab shows while the episode

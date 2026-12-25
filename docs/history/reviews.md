@@ -2286,6 +2286,18 @@ or `mpvThinHost.test.mjs` that fails without the fix:
   come before no longer counted.
 - **No answer about `window-minimized` was taken for "not minimized"** (the helper).
 
+CodeRabbit on the whole batch (#1096), each with a test as well:
+
+- **The tab went to another page while its links were read**: the answer was still taken for the page shown (`episodeLeft`).
+- **MPV switched off in the tab** left a tab already opened for the next episode loading (`dropOpenedEpisode`), and the page
+  that shows the episode was still loaded again (`playEpisodeShown`).
+- **The page shown is the next season's first episode** and links neither itself nor its season: "the series ended"
+  (`getNextOrPreviousButton`).
+- **fast-check 5 returns a promise from every `fc.assert`**: 72 checks ended before their result was in. All are awaited, and
+  a lint rule keeps it so.
+- **The security route's two checks** hung on one another: each is started by its own runs now
+  (`security-overrides-dispatch.test.sh`).
+
 Rejected: **the first page after a click on a next button without an address may be the user's own pick**. It takes a pick between
 the click and the page it brings, well under a second, and mpv then only stays behind the browser. Telling them apart needs a
 signal from the content script through the whole hand-off.

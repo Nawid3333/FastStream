@@ -164,8 +164,8 @@ module.exports = [
       'no-restricted-syntax': [
         'error',
         {
-          selector: 'ExpressionStatement > CallExpression[callee.object.name="fc"][callee.property.name="assert"][arguments.0.callee.property.name="asyncProperty"]',
-          message: 'await (or return) fc.assert of an fc.asyncProperty, or its failures name no test.',
+          selector: 'ExpressionStatement > CallExpression[callee.object.name="fc"][callee.property.name="assert"]',
+          message: 'await (or return) fc.assert: it returns a promise (fast-check 5), and its failures name no test otherwise.',
         },
         {
           selector: 'CallExpression[callee.property.name=/^execute/] > ArrowFunctionExpression > CallExpression.body[callee.object.name="window"][callee.property.name="open"]',

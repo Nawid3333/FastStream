@@ -30,8 +30,8 @@ const address = fc.oneof(fc.webUrl({withQueryParameters: true, withFragments: tr
 const MODES = fc.constantFrom('m3u8', 'mpd', 'mp4', 'vtt');
 
 describe('Parsers of what a server or page sends', () => {
-  it('ContainerSniff: any bytes are an MP4\'s start or not', () => {
-    fc.assert(fc.property(bytes(64), (data) => {
+  it('ContainerSniff: any bytes are an MP4\'s start or not', async () => {
+    await fc.assert(fc.property(bytes(64), (data) => {
       expect(typeof startsLikeMp4(data)).toBe('boolean');
     }), {numRuns: 2000});
   });
@@ -46,8 +46,8 @@ describe('Parsers of what a server or page sends', () => {
     }), {numRuns: 2000});
   });
 
-  it('AacLayout: any bytes come back as long as they were, or not at all', () => {
-    fc.assert(fc.property(bytes(48), (data) => {
+  it('AacLayout: any bytes come back as long as they were, or not at all', async () => {
+    await fc.assert(fc.property(bytes(48), (data) => {
       const before = Uint8Array.from(data);
       const made = windowsAacLayout(data);
       expect(data).toEqual(before);
@@ -60,7 +60,7 @@ describe('Parsers of what a server or page sends', () => {
     }), {numRuns: 4000});
   });
 
-  it('RangeAnswers: any first answer tells a length the player can make ranges of', () => {
+  it('RangeAnswers: any first answer tells a length the player can make ranges of', async () => {
     const answer = fc.record({
       status: fc.constantFrom(200, 206, 416, 0, 304),
       headers: fc.oneof(fc.constant(null), fc.dictionary(fc.constantFrom('content-range', 'content-length', 'x'),
@@ -70,7 +70,7 @@ describe('Parsers of what a server or page sends', () => {
     });
     // The range is the player's own: its first, from the file's start or near it.
     const range = fc.nat({max: 2 ** 21}).chain((start) => fc.record({start: fc.constant(start), end: fc.integer({min: start + 1, max: start + 2 ** 21})}));
-    fc.assert(fc.property(answer, range, (a, r) => {
+    await fc.assert(fc.property(answer, range, (a, r) => {
       const told = lengthFromAnswer(a, r);
       expect(Number.isSafeInteger(told.length)).toBe(true);
       expect(told.length).toBeGreaterThanOrEqual(0);
@@ -81,7 +81,7 @@ describe('Parsers of what a server or page sends', () => {
     }), {numRuns: 4000});
   });
 
-  it('ManifestTypes and StreamDetection: any answer is a stream in a known mode, a subtitle file or nothing', () => {
+  it('ManifestTypes and StreamDetection: any answer is a stream in a known mode, a subtitle file or nothing', async () => {
     const matcher = new MultiRegexMatcher();
     matcher.compile();
     const details = fc.record({
@@ -92,7 +92,7 @@ describe('Parsers of what a server or page sends', () => {
       type: fc.constantFrom(undefined, 'media', 'main_frame', 'sub_frame', 'xmlhttprequest', 'other'),
       responseHeaders: headers,
     });
-    fc.assert(fc.property(details, fc.oneof(fc.constant(null), address), (d, first) => {
+    await fc.assert(fc.property(details, fc.oneof(fc.constant(null), address), (d, first) => {
       expect(typeof contentTypeOf(d.responseHeaders)).toBe('string');
       expect(contentTypeOf(d.responseHeaders)).toBe(contentTypeOf(d.responseHeaders).toLowerCase());
       expect(['string', 'undefined']).toContain(typeof modeFromContentType(d.responseHeaders));
@@ -113,10 +113,10 @@ describe('Parsers of what a server or page sends', () => {
     }), {numRuns: 4000});
   });
 
-  it('CustomSourcePatterns and the matcher: any text of patterns makes a matcher that answers any address', () => {
+  it('CustomSourcePatterns and the matcher: any text of patterns makes a matcher that answers any address', async () => {
     const line = fc.oneof(fc.string({maxLength: 30}), fc.tuple(MODES, fc.string({maxLength: 20})).map(([ext, regex]) => `${ext}: /${regex}/i`),
         fc.constantFrom('m3u8: /\\.php\\?stream=/', 'mp4: /(a+)+$/', 'mpd: /[/', '// comment', ''));
-    fc.assert(fc.property(fc.array(line, {maxLength: 6}), address, (lines, url) => {
+    await fc.assert(fc.property(fc.array(line, {maxLength: 6}), address, (lines, url) => {
       const parsed = parseCustomSourcePatterns(lines.join('\n'));
       expect(Array.isArray(parsed.patterns)).toBe(true);
       const matcher = new MultiRegexMatcher();
@@ -128,10 +128,10 @@ describe('Parsers of what a server or page sends', () => {
     }), {numRuns: 2000});
   });
 
-  it('UrlMatchList: any entry the user types and any address a tab has match or do not', () => {
+  it('UrlMatchList: any entry the user types and any address a tab has match or do not', async () => {
     const entry = fc.oneof(fc.string({maxLength: 40}), address, fc.constantFrom('-site.test', '~^https://site\\.test/', '~(', '*.site.test', 'user@site.test',
         'https://site.test/*', 'xn--', 'münchen.test', '[::1]', '~^(a+)+$'));
-    fc.assert(fc.property(fc.array(entry, {maxLength: 5}), address, (entries, url) => {
+    await fc.assert(fc.property(fc.array(entry, {maxLength: 5}), address, (entries, url) => {
       for (const raw of entries) {
         const parsed = UrlMatchList.parseEntry(raw);
         if (parsed) expect(typeof UrlMatchList.entryMatches(parsed, url.toLowerCase())).toBe('boolean');
@@ -139,10 +139,10 @@ describe('Parsers of what a server or page sends', () => {
     }), {numRuns: 3000});
   });
 
-  it('MediaTitle: any page title tells a name, and a year, season and episode that are numbers or nothing', () => {
+  it('MediaTitle: any page title tells a name, and a year, season and episode that are numbers or nothing', async () => {
     const title = fc.oneof(fc.string({maxLength: 120}), fc.array(fc.constantFrom('S01E02', 'Season 1', 'Episode', '(2024)', '1080p', '-', '|', ' ', 'x264',
         'Watch', 'online', '2x05', '[', ']', '.', 'Staffel 2', 'Folge 3', '‮', '😀'), {maxLength: 30}).map((parts) => parts.join(' ')));
-    fc.assert(fc.property(title, fc.oneof(fc.domain(), fc.string({maxLength: 20})), (text, host) => {
+    await fc.assert(fc.property(title, fc.oneof(fc.domain(), fc.string({maxLength: 20})), (text, host) => {
       const info = guessMediaInfo(text, host, 2026);
       expect(typeof info.name).toBe('string');
       for (const key of /** @type {const} */ (['year', 'season', 'episode'])) {

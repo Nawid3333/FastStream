@@ -303,8 +303,8 @@ describe('EpisodeLinks.normalize', () => {
     '*',
   ];
 
-  it('gives what the regex gave, for any text', () => {
-    fc.assert(fc.property(fc.array(fc.constantFrom(...PIECES), {maxLength: 40}), (pieces) => {
+  it('gives what the regex gave, for any text', async () => {
+    await fc.assert(fc.property(fc.array(fc.constantFrom(...PIECES), {maxLength: 40}), (pieces) => {
       const text = pieces.join('');
       expect(EpisodeLinks.normalize(text)).toBe(oldNormalize(text));
     }), {numRuns: 3000});

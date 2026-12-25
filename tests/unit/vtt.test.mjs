@@ -163,11 +163,11 @@ describe('convertCueToDOMTree: the tag regex', () => {
     expect(elapsed).toBeLessThan(250);
   });
 
-  it('accepts and captures exactly what the upstream regex does', () => {
+  it('accepts and captures exactly what the upstream regex does', async () => {
     const shipped = shippedTagRegex();
     const alphabet = ['<', '>', '.', ' ', '\t', '/', '0', '7', 'a', 'b', 'c', 'v', BACKSLASH, ':'];
     const tag = fc.array(fc.constantFrom(...alphabet), {maxLength: 14}).map((chars) => '<' + chars.join(''));
-    fc.assert(fc.property(tag, (t) => {
+    await fc.assert(fc.property(tag, (t) => {
       expect(shipped.exec(t)).toEqual(UPSTREAM_TAG.exec(t));
     }), {numRuns: 5000});
     for (const t of [
@@ -237,7 +237,7 @@ describe('Parser: cue text', () => {
 });
 
 describe('convertCueToDOMTree: arbitrary cue text', () => {
-  it('never throws, and builds only WebVTT\'s elements with no class names', () => {
+  it('never throws, and builds only WebVTT\'s elements with no class names', async () => {
     const pieces = [
       '<',
       '>',
@@ -269,7 +269,7 @@ describe('convertCueToDOMTree: arbitrary cue text', () => {
         fc.array(fc.constantFrom(...pieces), {maxLength: 24}).map((parts) => parts.join('')),
     );
     const allowed = new Set(['div', 'span', 'i', 'b', 'u', 'ruby', 'rt']);
-    fc.assert(fc.property(text, (t) => {
+    await fc.assert(fc.property(text, (t) => {
       const tree = WebVTT.convertCueToDOMTree(window, t);
       if (!t) {
         expect(tree).toBeNull();

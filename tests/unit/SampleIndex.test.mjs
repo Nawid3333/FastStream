@@ -35,8 +35,8 @@ describe('addKeyframes', () => {
     expect(addKeyframes(sorted, samples, 1).map((s) => s.id)).toEqual([2, 0, 1, 3]);
   });
 
-  it('gives what sorting every sample again gives, for any samples added in any steps', () => {
-    fc.assert(fc.property(
+  it('gives what sorting every sample again gives, for any samples added in any steps', async () => {
+    await fc.assert(fc.property(
         fc.array(fc.tuple(fc.integer({min: 0, max: 50}), fc.boolean()), {maxLength: 200}),
         fc.array(fc.nat({max: 200}), {maxLength: 10}),
         (all, cuts) => {
@@ -72,8 +72,8 @@ describe('RangeTimes', () => {
     return inRange.length ? Math.min(...inRange.map((s) => s.cts)) / 1000 : null;
   };
 
-  it('gives the earliest time in every range, at every step, for any samples in any order', () => {
-    fc.assert(fc.property(
+  it('gives the earliest time in every range, at every step, for any samples in any order', async () => {
+    await fc.assert(fc.property(
         // Offsets, mostly rising (a file read on), sometimes going back (a seek back).
         fc.array(fc.tuple(fc.integer({min: -60, max: 80}), fc.integer({min: 0, max: 5000})), {minLength: 1, maxLength: 150}),
         fc.array(fc.nat({max: 150}), {maxLength: 8}),

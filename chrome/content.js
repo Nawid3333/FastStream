@@ -2526,6 +2526,9 @@
       const here = EpisodeLinks.seasonEpisode(from);
       const next = EpisodeLinks.nextSeason(from);
       if (here && next) {
+        if (elsewhere && EpisodeLinks.pageOfEpisode(next.first, window.location.href) === 'same') {
+          return linkTo(window.location.href);
+        }
         const ofNext = /** @type {Array<{a: HTMLAnchorElement, at: *}>} */ (links.series.map((a) => ({a, at: EpisodeLinks.seasonEpisode(a.href)}))
             .filter(({at}) => !!at && at.show === here.show && at.season === here.season + 1));
         const linked = ofNext.find(({at}) => at.episode === 1) || ofNext.find(({at}) => at.episode === here.episode + 1);
