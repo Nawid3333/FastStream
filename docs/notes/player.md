@@ -179,9 +179,14 @@ What each review and audit found, fixed and rejected is in
   loaded (`handleFragLoadAborted`): a stream whose first segment failed said "Loading..."
   with no error for good (a hoster refusing every segment with 403, measured 4 min). A failed
   download's stats say `aborted` too, so an abort by hls.js is kept apart (`abortedByHls`):
-  only then is the segment not asked for again. (`FetchLoader` itself
-  does not retry a segment hls.js asks for: hls.js's `maxRetry` for it is 0. The six retries
-  are those of a download ahead, and of DASH and MP4; corrected 2026-11-14.) From the third
+  only then is the segment not asked for again. Since 2026-12-25 `FetchLoader` retries a
+  segment's first load twice, after 1 and 2 s, and goes on at the byte it was cut
+  (`segmentConfig`); before, hls.js's `maxRetry` of 0 held for it, and one cut connection was a
+  failed download: the segment from byte 0 after 2 s and a downloader less. Simulated, a seek
+  whose segment is cut at 60 %: 10.8 -> 6.5 s (3 Mbit/s a connection), 5.4 -> 3.9 s (6 Mbit/s for
+  all). Later loads of one that failed have none, as hls.js retries it itself, so a dead server's
+  error comes 3 s later and a refused link's (4xx, never retried) when it did. A download ahead,
+  DASH and MP4 have six. From the third
   failure in a row of the same one it gets
   `onError` (`SEGMENT_FAILURES_BEFORE_ERROR`), so hls.js retries it by its own policy and
   fails the player once it gives up: measured, the error shows 43 s after a refused first
