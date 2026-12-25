@@ -754,9 +754,11 @@ const PageQualityControl = (() => {
     for (let i = start; i < found.path.length; i++) {
       wake(found.video);
       const step = found.path[i];
-      const el = await waitFor(() => findStep(root, step), STEP_WAIT_MS, HIDDEN_STEP_WAIT_MS);
-      if (!el) return 'step ' + i;
-      press(el);
+      // A menu may open where it was left: with the list itself.
+      const next = await waitFor(() => listWith(root, found.labels) || findStep(root, step), STEP_WAIT_MS, HIDDEN_STEP_WAIT_MS);
+      if (!next) return 'step ' + i;
+      if ('items' in next) return next.items;
+      press(next);
     }
     const group = await waitFor(() => listWith(root, found.labels), STEP_WAIT_MS, HIDDEN_STEP_WAIT_MS);
     return group ? group.items : 'list';

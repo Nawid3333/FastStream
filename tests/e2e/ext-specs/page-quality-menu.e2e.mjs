@@ -6,7 +6,8 @@
 // then a "Quality" row, then the list, each built only on its click; Escape closes nothing; a new
 // <video> for each file; and a "1080p" that is the 480p file. Here the page makes a link on the
 // click, as that one decrypts it; each entry is a button in a wrapper of its own, the list slides in
-// by animation frames, and a small teaser video plays beside the player.
+// by animation frames, closed there the menu opens there again, and a small teaser video plays beside
+// the player.
 
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -79,6 +80,8 @@ function embedPage() {
     const screen = player.querySelector('.screen');
     let controls = null;
     let panel = null;
+    // The menu stands on its list, until its controls leave.
+    let onList = false;
     let idle = 0;
     function mount() {
       screen.textContent = '';
@@ -104,9 +107,11 @@ function embedPage() {
       return el;
     }
     function showList() {
+      onList = true;
       panel.textContent = '';
       QUALITIES.forEach(([label], i) => panel.appendChild(item(label, i === current, () => {
         current = i;
+        onList = false;
         closePanel();
         mount();
       })));
@@ -135,6 +140,7 @@ function embedPage() {
         row.addEventListener('click', onClick);
         panel.appendChild(row);
       }
+      if (onList) showList();
       player.appendChild(panel);
     }
     function showControls() {
@@ -143,6 +149,7 @@ function embedPage() {
         if (panel) return;
         controls?.remove();
         controls = null;
+        onList = false;
       }, 2000);
       if (controls) return;
       controls = document.createElement('div');

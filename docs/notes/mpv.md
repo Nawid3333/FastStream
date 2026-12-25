@@ -914,7 +914,15 @@ script takes only http(s), only for the entry it asked for.
   each switch loads a file and takes seconds, and the links may be made for one use.
 - *Tests:* `backgroundMpvMenuQuality.test.mjs` (the list, the switch, the hold, foreign and missing answers, a page
   that went, the player's button; every command against the helper's allowlist), `MpvRelayWatch.test.mjs`. The script:
-  mpv-config's tests. The two sides together were not run with a real mpv.
+  mpv-config's tests. The two sides together were not run with a real mpv; on the real page the messages were
+  recorded with the helper cut off, and a pick brought its file, also with the tab hidden (7 s).
+- *Known limit:* an episode that loads while Firefox is hidden goes to mpv without such a list: reading the menu takes
+  longer there than the hand-off waits (docs/notes/player.md, "In a hidden page").
+
+**Open: an advert's video before the film (seen once, 2026-12-25).** The allowlist's MPV sends the first stream a page
+detects, and that was one in an advert's frame of another site; it did not come again in two loads. Not built: such a
+video waiting a moment for one in a bigger frame. Go by the frame's size: `checkVisibility` said "not shown" for the
+film itself, under the page's advert layer.
 
 Host 14 also tells an end that mpv does not mark (his report, 2026-10-13: MPV autoplay did not
 start after skipping to the end; he had to go back and play the last seconds). A skip past
