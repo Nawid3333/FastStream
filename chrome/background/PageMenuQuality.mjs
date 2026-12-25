@@ -34,6 +34,7 @@ const MaxNoMenu = 100;
 
 /**
  * @typedef {Object} MenuChoice
+ * @property {FrameHolder} frame
  * @property {string} url - The page's file it was asked for.
  * @property {?string} document - The frame's page then.
  * @property {?string} origin - The frame's page's origin: the hoster whose player's menu it asks.
@@ -44,8 +45,8 @@ const MaxNoMenu = 100;
  * @property {?number} answeredAt - When the page's menu answered.
  * @property {Promise<?PageQuality[]>} entries - The menu's entries; null without a menu.
  * @property {Promise<?MenuResult>} result - Null without a menu.
- * @property {?string} pageFile - The file the page plays after its switch, taken or not.
- * @property {Array<(url: string) => void>} listeners - Told pageFile once known.
+ * @property {string[]} pageFiles - The files the page played after a switch, taken or not.
+ * @property {Array<(url: string) => void>} listeners - Told each of them.
  */
 
 /** @type {WeakMap<FrameHolder, MenuChoice[]>} */
@@ -155,7 +156,55 @@ function choicesOf(frame) {
  * @return {boolean}
  */
 export function isPageMenuFile(frame, url) {
-  return choicesOf(frame).some((choice) => choice.pageFile === url);
+  return choicesOf(frame).some((choice) => choice.pageFiles.includes(url));
+}
+
+/**
+ * Has the page's player switch to an entry of its menu. A play the page reports meanwhile waits (pageMenuSwitching).
+ * @param {FrameHolder} frame
+ * @param {{id: number, index: number}} control
+ * @param {string[]} own - The addresses of the file it plays.
+ * @param {?MenuChoice} choice - The file the page loads is noted as its.
+ * @param {string[]} [playing] - The video's files: the page's player on another one is left alone.
+ * @return {Promise<?{url: string, width: number, height: number}>} Null when it loads no other file.
+ */
+export function switchPageMenu(frame, control, own, choice, playing) {
+  const tab = frame.tab;
+  const select = askPage(tab.tabId, {
+    type: MessageTypes.PAGE_QUALITY_SELECT,
+    id: control.id,
+    index: control.index,
+    ...(playing && {playing}),
+  }, frame.frameId).then((switched) => {
+    const next = typeof switched?.url === 'string' && /^https?:/.test(switched.url) && !own.includes(switched.url) ?
+      switched.url : null;
+    if (!next) return null;
+    if (choice) notePageFile(choice, next);
+    return {url: next, width: Number(switched.width) || 0, height: Number(switched.height) || 0};
+  });
+  // Settled whatever the switch does: a play waiting for it is sent then.
+  /** @type {Promise<void>} */
+  const note = within(select, MenuSwitchNoteMs).catch(() => null).then(() => {
+    if (Switching.get(tab) === note) Switching.delete(tab);
+  });
+  Switching.set(tab, note);
+  return select;
+}
+
+/**
+ * @param {MenuChoice} choice
+ * @param {string} url
+ */
+function notePageFile(choice, url) {
+  if (choice.pageFiles.includes(url)) return;
+  choice.pageFiles.push(url);
+  for (const listener of choice.listeners) {
+    try {
+      listener(url);
+    } catch (e) {
+      console.warn('Telling the file the page switched to failed', e);
+    }
+  }
 }
 
 /**
@@ -179,6 +228,7 @@ export function startMenuChoice(frame, source, wanted) {
   const origin = originOf(frame);
   /** @type {MenuChoice} */
   const choice = {
+    frame,
     url: source.url,
     document: frame.documentKey ?? null,
     origin,
@@ -191,7 +241,7 @@ export function startMenuChoice(frame, source, wanted) {
       gotEntries = resolve;
     }),
     result: Promise.resolve(null),
-    pageFile: null,
+    pageFiles: [],
     listeners: [],
   };
   choice.result = makeChoice(choice, frame, source.requestedUrl || null, wanted, gotEntries).catch((e) => {
@@ -229,8 +279,7 @@ export function menuChoiceFor(tab, url, wanted) {
  * @return {Promise<?MenuResult>}
  */
 async function makeChoice(choice, frame, requested, wanted, gotEntries) {
-  const tab = frame.tab;
-  const answer = await askPage(tab.tabId, {type: MessageTypes.PAGE_QUALITY_PROBE, url: requested || choice.url},
+  const answer = await askPage(frame.tab.tabId, {type: MessageTypes.PAGE_QUALITY_PROBE, url: requested || choice.url},
       frame.frameId);
   choice.answeredAt = Date.now();
   const width = Number(answer?.width) || 0;
@@ -248,32 +297,7 @@ async function makeChoice(choice, frame, requested, wanted, gotEntries) {
   // Found after its cap: what plays started on the page's file already, and its player's own probe may switch.
   if (choice.gaveUp || choice.answeredAt - choice.started > MenuProbeCapMs) return kept;
   const own = /** @type {string[]} */ ([choice.url, requested].filter(Boolean));
-  const select = askPage(tab.tabId, {
-    type: MessageTypes.PAGE_QUALITY_SELECT,
-    id: pick.control.id,
-    index: pick.control.index,
-  }, frame.frameId).then((switched) => {
-    const next = typeof switched?.url === 'string' && /^https?:/.test(switched.url) && !own.includes(switched.url) ?
-      switched.url : null;
-    if (next) {
-      choice.pageFile = next;
-      for (const listener of choice.listeners) {
-        try {
-          listener(next);
-        } catch (e) {
-          console.warn('Telling the file the page switched to failed', e);
-        }
-      }
-    }
-    return next ? {url: next, width: Number(switched.width) || 0, height: Number(switched.height) || 0} : null;
-  });
-  // Settled whatever the switch does: a play waiting for it is sent then.
-  /** @type {Promise<void>} */
-  const note = within(select, MenuSwitchNoteMs).catch(() => null).then(() => {
-    if (Switching.get(tab) === note) Switching.delete(tab);
-  });
-  Switching.set(tab, note);
-  const switched = await select;
+  const switched = await switchPageMenu(frame, pick.control, own, choice);
   if (!switched || !own.some((played) => playableSwitch(switched.url, played))) return kept;
   // Without the page's size (a file slow to load), its label's: a label may name a file no bigger.
   const next = switched.height > 0 ? sizeClass(switched.width, switched.height) : pick.height;
@@ -283,14 +307,14 @@ async function makeChoice(choice, frame, requested, wanted, gotEntries) {
 }
 
 /**
- * Tells the file the page switched to for a choice, now or once it does: the page plays it, and its play is the
+ * Tells each file the page switches to for a choice, now or once it does: the page plays it, and its play is the
  * choice's file.
  * @param {MenuChoice} choice
  * @param {(url: string) => void} listener
  */
 export function onPageMenuFile(choice, listener) {
-  if (choice.pageFile) listener(choice.pageFile);
-  else choice.listeners.push(listener);
+  choice.pageFiles.forEach((url) => listener(url));
+  choice.listeners.push(listener);
 }
 
 /**
@@ -337,7 +361,7 @@ export async function withMenuQualities(tab, sources, played = null) {
    * @return {boolean} Whether url is the file the page switched to from one of the batch.
    */
   const switchedFromGiven = (frame, url) => !!url &&
-    choicesOf(frame).some((choice) => choice.pageFile === url && given.has(choice.url));
+    choicesOf(frame).some((choice) => choice.pageFiles.includes(url) && given.has(choice.url));
   const switched = new Set();
   sources.forEach((source, i) => {
     const result = chosen[i];

@@ -76,6 +76,72 @@ afterEach(() => {
 });
 
 describe('the player page and the background', () => {
+  describe('takes the subtitles the page listed late', () => {
+    const late = {source: 'https://site.test/en.vtt', label: 'English', language: 'en', data: 'WEBVTT'};
+
+    let sendSources;
+
+    afterEach(() => vi.doUnmock('../../chrome/player/SubtitleTrack.mjs'));
+
+    /** @return {Promise<{client: Object, subtitlesManager: Object, send: Function}>} A player that has its stream and no subtitles yet. */
+    async function openPlayer() {
+      vi.doMock('../../chrome/player/SubtitleTrack.mjs', () => ({SubtitleTrack: class {
+        constructor(label) {
+          Object.assign(this, {label, cues: [{}]});
+        }
+        loadText() {}
+      }}));
+      const {client} = await loadPlayerPage(0);
+      const subtitlesManager = {tracks: [], activeTracks: [], subtitleDownloadController: new AbortController()};
+      Object.assign(client, {
+        source: null,
+        options: {},
+        addSource: vi.fn(),
+        clearSubtitles: vi.fn(),
+        setAutoPlay: vi.fn(),
+        loadSubtitleTrack: vi.fn(),
+        subtitlesGeneration: 1,
+        interfaceController: {subtitlesManager},
+      });
+      const listener = chrome.runtime.onMessage.addListener.mock.calls[0][0];
+      const send = (message) => listener(message, {}, vi.fn());
+      sendSources = (subtitles = []) => send({type: 'SOURCES', subtitles, sources: [{url: 'https://a.test/film.m3u8', mode: 'accelerated_hls', frameId: 0}], autoSetSource: true});
+      sendSources();
+      await vi.waitFor(() => expect(client.addSource).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(100);
+      return {client, subtitlesManager, send: async () => {
+        send({type: 'LATE_SUBTITLES', subtitles: [late]});
+        await vi.advanceTimersByTimeAsync(100);
+        return client.loadSubtitleTrack.mock.calls.map(([track, autoset]) => [track.label, autoset]);
+      }};
+    }
+
+    it('to turn one on when there was none before', async () => {
+      const {send} = await openPlayer();
+      expect(await send()).toEqual([['English', true]]);
+    });
+
+    it('after those that came with the stream, still being read', async () => {
+      const {send, client, subtitlesManager} = await openPlayer();
+      client.loadSubtitleTrack.mockImplementation(() => subtitlesManager.tracks.push({readText: null}));
+      sendSources([{...late, source: 'https://site.test/de.vtt', label: 'Deutsch'}]);
+      // After those, and none turned on beside one of them.
+      expect(await send()).toEqual([['Deutsch', true], ['English', false]]);
+    });
+
+    it('but turns none on beside those it had, which the user may have turned off', async () => {
+      const {send, subtitlesManager} = await openPlayer();
+      subtitlesManager.tracks.push({readText: null});
+      expect(await send()).toEqual([['English', false]]);
+    });
+
+    it('but not into a list the user has cleared', async () => {
+      const {send, client} = await openPlayer();
+      client.subtitlesGeneration = 2;
+      expect(await send()).toEqual([]);
+    });
+  });
+
   it('pauses while mpv asks about the stream its MPV button sent', async () => {
     const {client} = await loadPlayerPage(10);
     const whileMpvAsks = vi.fn();

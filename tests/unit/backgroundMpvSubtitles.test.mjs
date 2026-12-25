@@ -69,6 +69,28 @@ describe('MPV mode and the page\'s subtitles', () => {
     expect(opens()[0]).toMatchObject({url: EPISODE, subtitles: [{label: 'Deutsch', srt: SRT}]});
   });
 
+  it('sends what the page\'s player lists, of more than mpv takes the shown one and the user\'s language', async () => {
+    const listed = (label, language, chosen = false) => ({
+      data: VTT.replace('Hello', label),
+      source: `https://site.test/subs/${label}.vtt`,
+      label,
+      language,
+      chosen,
+    });
+    await allowlistedPage({
+      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ?
+        [...Array.from({length: 20}, (_, i) => listed(`Other ${i}`, 'ar')), listed('Deutsch', 'de'), listed('Suomi', 'fi', true)] : undefined,
+    });
+    bg.local.subtitlesSettings = JSON.stringify({defaultLanguage: 'de'});
+    await bg.request({tabId: 1, url: EPISODE});
+    await bg.wait(1000);
+    expect(opens()).toHaveLength(1);
+    expect(opens()[0].subtitles).toHaveLength(8);
+    expect(opens()[0].subtitles.slice(0, 3)).toEqual(['Suomi', 'Deutsch', 'Other 0'].map((label) => ({label, srt: SRT.replace('Hello', label)})));
+    // Asked to answer before the hand-off's own deadline.
+    expect(bg.sent('SCRAPE_CAPTIONS')[0].message.withinMs).toBe(900);
+  });
+
   it('sends a subtitle file the page asked for while the hand-off still read the stream', async () => {
     await allowlistedPage({fetch: (url) => {
       if (url === SUB) return response(VTT);
@@ -115,6 +137,63 @@ describe('MPV mode and the page\'s subtitles', () => {
     expect(asked).toBe(2);
     expect(opens()).toHaveLength(1);
     expect(opens()[0]).toMatchObject({url: EPISODE, subtitles: [{label: 'Deutsch', srt: SRT}]});
+  });
+
+  it('sends a file the page took long to read: read on meanwhile, and handed over at the second look', async () => {
+    let looks = 0;
+    const slow = {source: 'https://site.test/subs/slow.vtt', label: 'Suomi', language: 'fi', chosen: true};
+    await allowlistedPage({
+      // The page's own player asks for it too: refused without the page's cookies.
+      fetch: (url) => url === EPISODE ?
+        new Promise((resolve) => setTimeout(() => resolve(response(hlsPlaylist(1400))), 1400)) : response('', 403),
+      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ?
+        (++looks === 1 ? new Promise((resolve) => setTimeout(() => resolve([slow]), 900)) : [{...slow, data: VTT}]) : undefined,
+    });
+    await bg.request({tabId: 1, url: slow.source}, {responseHeaders: [{name: 'Content-Type', value: 'text/vtt'}]});
+    await bg.request({tabId: 1, url: EPISODE});
+    await bg.wait(2500);
+    expect(opens()).toHaveLength(1);
+    expect(opens()[0].subtitles).toEqual([{label: 'Suomi', srt: SRT}]);
+  });
+
+  it('sends only what the page has for its video now, not what it had for the one before', async () => {
+    const of = (n, count) => Array.from({length: count}, (_, i) => ({
+      data: VTT.replace('Hello', `${n}.${i}`),
+      source: `https://site.test/${n}/${i}.vtt`,
+      label: `${n}.${i}`,
+      language: '',
+    }));
+    let listed = of(1, 8);
+    await allowlistedPage({
+      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ? listed : undefined,
+      fetch: async (url) => response(url.endsWith('.vtt') ? VTT : ''),
+    });
+    await bg.request({tabId: 1, url: EPISODE});
+    await bg.wait(1500);
+    await bg.request({tabId: 1, url: 'https://site.test/subs/seen.vtt'}, {timeStamp: Date.now() - 5000, responseHeaders: [{name: 'Content-Type', value: 'text/vtt'}]});
+    await bg.navigated(1, `${PAGE}/2`);
+    listed = of(2, 5);
+    const {openInMpv} = await import('../../chrome/background/MpvMode.mjs');
+    await Promise.all([openInMpv(1, 'https://cdn.test/v/episode-2.mp4'), bg.wait(3000)]);
+    expect(opens().at(-1).subtitles.map((sub) => sub.label)).toEqual(['2.0', '2.1', '2.2', '2.3', '2.4']);
+  });
+
+  it('sends those read of a long list, and asks for none of the others', async () => {
+    const fetched = [];
+    await allowlistedPage({
+      fetch: (url) => {
+        fetched.push(url);
+        return url === EPISODE ? response(hlsPlaylist(1400)) : response('', 404);
+      },
+      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ? [
+        {data: VTT, source: 'https://api.test/file/1', label: 'English 1', language: '', chosen: false},
+        ...Array.from({length: 30}, (_, i) => ({source: `https://api.test/file/${i + 2}`, label: `Other ${i}`, language: '', chosen: false, unread: true})),
+      ] : undefined,
+    });
+    await bg.request({tabId: 1, url: EPISODE});
+    await bg.wait(1800);
+    expect(opens()[0].subtitles).toEqual([{label: 'English 1', srt: SRT}]);
+    expect(fetched.filter((url) => url.startsWith('https://api.test/'))).toEqual([]);
   });
 
   it('sends a stream whose page has no subtitles as before', async () => {

@@ -21,6 +21,7 @@ const {WebUtils} = await import('../../chrome/player/utils/WebUtils.mjs');
 vi.spyOn(WebUtils, 'createSVGIcon').mockImplementation(() => doc.createElement('svg'));
 const {SubtitlesManager} = await import('../../chrome/player/ui/subtitles/SubtitlesManager.mjs');
 const {SubtitleTrack} = await import('../../chrome/player/SubtitleTrack.mjs');
+const {AlertPolyfill} = await import('../../chrome/player/utils/AlertPolyfill.mjs');
 
 const dom = globalThis.__subtitlesButtonDom;
 
@@ -53,6 +54,52 @@ describe('the number on the subtitles button', () => {
       subtitleSyncer: {stop() {}, toggleTrack() {}},
       renderSubtitles() {},
       emit() {},
+    });
+  });
+
+  describe('with a track of a long list, listed without its text', () => {
+    const unread = (readText) => Object.assign(new SubtitleTrack('Suomi', 'fi'), {source: 'https://api.example/7', readText});
+
+    it('reads it when it is switched on, by the menu or the key, and not before', async () => {
+      const readText = vi.fn(async () => 'text');
+      const one = unread(readText);
+      one.loadText = () => one.cues.push({startTime: 0, endTime: 1, text: 'Hei'});
+      manager.addTrack(track('English', 'Hello'));
+      manager.addTrack(one);
+      expect(shown()).toBe('2');
+      expect(readText).not.toHaveBeenCalled();
+      manager.cycleSubtitles();
+      manager.cycleSubtitles();
+      expect(manager.activeTracks).toEqual([one]);
+      await vi.waitFor(() => expect(one.readText).toBe(null));
+      manager.updateTrackList();
+      expect(readText).toHaveBeenCalledTimes(1);
+      expect(one.cues).toHaveLength(1);
+    });
+
+    it('says when it cannot be read, and switches it off', async () => {
+      const toast = vi.spyOn(AlertPolyfill, 'toast').mockResolvedValue({});
+      const one = unread(async () => {
+        throw new Error('Bad status code: 403');
+      });
+      manager.addTrack(one);
+      manager.activateTrack(one);
+      await vi.waitFor(() => expect(manager.activeTracks).toEqual([]));
+      expect(toast.mock.calls).toEqual([['error', 'player_subtitles_addtrack_error', 'Bad status code: 403']]);
+      expect(manager.tracks).toEqual([one]);
+    });
+
+    it('takes the text that comes with a later look at the page', () => {
+      const one = unread(async () => '');
+      manager.addTrack(one);
+      // Moved by the user meanwhile.
+      one.shift(0.4);
+      const read = Object.assign(track('Suomi', 'Hei'), {source: one.source});
+      expect(manager.addTrack(read)).toBe(one);
+      expect(one.cues).toMatchObject([{startTime: 0.4, endTime: 1.4, text: 'Hei'}]);
+      expect(one.shiftTotal).toBe(0.4);
+      expect(one.readText).toBe(null);
+      expect(shown()).toBe('1');
     });
   });
 

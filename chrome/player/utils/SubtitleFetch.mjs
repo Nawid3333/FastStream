@@ -4,9 +4,11 @@ import {RequestUtils} from './RequestUtils.mjs';
 import {SubtitleUtils} from './SubtitleUtils.mjs';
 
 /**
- * A subtitle track as the SOURCES message carries it.
+ * A subtitle track as the SOURCES message carries it. unread: one of a page's long list, read by the page's frame once
+ * it is picked (tabId: of another tab, for a player in a tab of its own).
  * @typedef {{source: string, headers?: Array<{name: string, value?: string}>, data?: string,
- *   label: string, language?: string}} SentSubtitle
+ *   label: string, language?: string, chosen?: boolean, unread?: boolean,
+ *   tabId?: number, frameId?: number}} SentSubtitle
  */
 
 // Far above real files: an ASS file with its typesetting takes tens of MB at most.
@@ -24,6 +26,28 @@ export function subtitleRequestOptions(signal) {
     maxResponseBytes: SubtitleMaxBytes,
     signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
   };
+}
+
+/**
+ * The one the page shows first, then the user's language, else as they came. By tens: a percent more or less is the
+ * language detector's noise, and put a file of 30 lines before the whole one.
+ * @param {{chosen?: boolean, score?: number}} a - score: how much of it is in the user's language, 0 to 100.
+ * @param {{chosen?: boolean, score?: number}} b
+ * @return {number}
+ */
+export function bySubtitleOrder(a, b) {
+  const tens = (/** @type {{score?: number}} */ {score = 0}) => Math.round(score / 10);
+  return Number(!!b.chosen) - Number(!!a.chosen) || tens(b) - tens(a);
+}
+
+/**
+ * @param {SentSubtitle} sub - An unread one.
+ * @return {Promise<string>} Its text.
+ */
+export async function readFromPage({source, tabId, frameId}) {
+  const answer = await chrome.runtime.sendMessage({type: MessageTypes.READ_SUBTITLE, url: source, tabId, frameId});
+  if (!answer?.data) throw new Error(answer?.status ? 'Bad status code: ' + answer.status : undefined);
+  return answer.data;
 }
 
 /**

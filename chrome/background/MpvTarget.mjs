@@ -139,7 +139,16 @@ const MaxQualities = 12;
 const MaxQualityUrlChars = 2048;
 
 /**
- * A percent-encoded JSON array of {label, height, url} for faststream-quality.lua, at least two.
+ * @param {*} pick - A quality's key (MpvMenuQuality.mjs).
+ * @return {boolean}
+ */
+export function isPick(pick) {
+  return typeof pick === 'string' && /^[\w-]{1,64}$/.test(pick);
+}
+
+/**
+ * A percent-encoded JSON array of {label, height, url} for faststream-quality.lua, at least two; one that only the
+ * page's player can switch to has a pick in place of its url.
  * @param {*} qualities
  * @return {string|undefined}
  */
@@ -149,12 +158,16 @@ export function qualityFragmentFor(qualities) {
   }
   const list = [];
   for (const entry of qualities.slice(0, MaxQualities)) {
-    if (!entry || !isStreamUrl(entry.url) || entry.url.length > MaxQualityUrlChars) {
+    if (!entry || (entry.url ? !isStreamUrl(entry.url) || entry.url.length > MaxQualityUrlChars : !isPick(entry.pick))) {
       continue;
     }
     const label = typeof entry.label === 'string' ?
       cutText(entry.label.replace(/[\x00-\x1f\x7f]/g, ' ').trim(), 40) : '';
     const height = Number.isInteger(entry.height) && entry.height > 0 && entry.height <= 10000 ? entry.height : 0;
+    if (!entry.url) {
+      list.push({label, height, pick: entry.pick});
+      continue;
+    }
     const parsed = new URL(entry.url);
     parsed.hash = '';
     list.push({label, height, url: parsed.href});

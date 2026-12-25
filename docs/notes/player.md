@@ -6,7 +6,7 @@
 
 Sections, by area:
 
-- Player core: "Player core: what the loaders tell the libraries", "Which version of a height gets picked", "A quality lowered when the computer drops frames", "The audio output", "The qualities a page's own player offers".
+- Player core: "Player core: what the loaders tell the libraries", "Which version of a height gets picked", "A quality lowered when the computer drops frames", "The audio output", "The qualities a page's own player offers", "The subtitles a page's own player offers".
 - Player engines: "Player engines: reasons behind the code", "MP4Player and its MediaSource", "MP4 from servers that do not answer ranges", "An MP4 paused, at its end, and played again", "An MP4's audio tracks", "A file is what its bytes are, and Firefox's own player keeps the page's headers", "AAC in a channel layout of its own, on Windows".
 - Downloads and network: "Downloads between players, after seeks and errors", "Players in several tabs take turns", "Loading through the page", "Firefox VPN", "A copy-protected video stays in the page's player".
 - Background: "Background: reasons behind the code", "The background's questions to a frame have a time limit", "The background analyses and hostile subtitle files", "A page loaded again keeps FastStream's player".
@@ -381,24 +381,22 @@ test Firefox: `player.api("qualities")` gives only the labels (`["360p","720p","
 links are only in the page's script. FastStream had the 360p file twice (the link, from the
 video's `loadedmetadata`, and the CDN's address) and played the CDN's.
 
-- **Reading them** (`chrome/page-qualities.js`, a content script before content.js; the
-  background asks with `GET_PAGE_QUALITIES`): `<source>` lists with a quality attribute (Plyr's
-  `size`, Video.js's `label`/`res`, Fluid Player's and OpenPlayerJS's `title`, MediaElement's
-  `data-quality`), Artplayer's instances (`option.quality`, checked against its 5.4.0 typings),
-  JW Player's playlist item (`sources` with labels), Video.js players' labelled sources
-  (`videojs.getPlayers()`, `currentSources()`: @silvermine/videojs-quality-selector), OvenPlayer's
-  instances (`getPlayerList()`, `getSources()`), a Vidstack `<media-player>`'s qualities from
-  sized sources (only those have a `src`), xgplayer's definition menu (each item carries its
-  entry's `url` as an attribute, from the video's `canplay` on), a DPlayer in any of the page's
-  global variables (it keeps no list of its instances; data properties only, so no getter of
-  the window runs), and Playerjs's file string in the page's scripts. A page method is called
+- **Reading them** (the background asks with `GET_PAGE_QUALITIES`): `<source>` elements that name their
+  quality (Plyr's `size`, Video.js's `label`/`res`, Fluid Player's and OpenPlayerJS's `title`, MediaElement's
+  `data-quality`); whatever the page wrote out, for any player ("Lists the page wrote out itself" below); and
+  `fromPlayers`, the list a player holds now, only for one fetched or made at run time, which no text of the page has:
+  `Artplayer.instances`, every `jwplayer(n)`, `videojs.getPlayers()`, `OvenPlayer.getPlayerList()`, a DPlayer in any
+  global variable (data properties only, so no getter of the window runs), a `<media-player>`'s `qualities`. One shape
+  for all: `{url|file|src, label|html|name|res|height}`. A page method is called
   with this script's `Reflect.apply`: the page's `Function.prototype.apply` cannot read the
   content script's argument list, and every call came back empty. Only what the page holds; no
-  guessed sibling URLs. A list counts with 2 to 12 files.
+  guessed sibling URLs. A list counts with 2 to 12 files, each with a label (sources without one are formats of the
+  same file: JW Player's `[{file: "a.mp4"}, {file: "b.mp4"}]` was a menu of two empty rows).
 - **Tying them to the stream** (`PageQualityPick.listForSource`): the stream's URL, or the address
   its request was first made to (`TabHolder.noteRedirect`, from `webRequest.onBeforeRedirect`; the
-  source keeps it as `requestedUrl`). `sendSources` asks each frame the streams came from
-  (`attachPageQualities`, 1 s at most) and sends the list as `qualities`.
+  source keeps it as `requestedUrl`), a start time (`#t=0.1`) left out. `sendSources` asks each frame the streams came
+  from (`attachPageQualities`, 1 s at most) and sends the list as `qualities`. No list for a manifest the page calls
+  "Auto": it holds the qualities itself, and Auto took the page's 1080p playlist in its place.
 - **Playing them** (main.mjs): the stream played is the entry the quality setting asks for
   (`pickQuality`: the smallest at or above it, Auto the highest; none when no entry says its
   height). The quality menu lists them (`FastStreamClient.getMenuVideoLevels`, ids
@@ -412,7 +410,7 @@ video's `loadedmetadata`, and the CDN's address) and played the CDN's.
   the host message as `qualities` (`MpvBackend.relayQualities`). Host 11 ignores the field; mpv
   offering the list is the next step (docs/notes/mpv.md). The player's own mpv button is not
   overridden.
-- **Tests:** `pageQualities.test.mjs` (the hoster's real file string, each player's shape),
+- **Tests:** `pageQualities.test.mjs` (the hoster's real file string, each player's shape), `pageWrittenQualities.test.mjs`,
   `PageQualityPick.test.mjs`, the menu and the switch in `FastStreamClient.test.mjs`, MPV in
   `backgroundMpv.test.mjs` (the hoster's redirect; two fail without the pick), and
   `page-qualities.e2e.mjs`: the hoster rebuilt locally (a cross-origin frame, the file string,
@@ -427,8 +425,10 @@ video's `loadedmetadata`, and the CDN's address) and played the CDN's.
   360p through `setCurrentVideoLevelID('page-quality:<i>')`. Covered: Plyr (`<source size>`),
   Video.js 8 with @silvermine/videojs-quality-selector, Artplayer, xgplayer (`definition`),
   MediaElement with mediaelement-plugins' quality feature, OvenPlayer, OpenPlayerJS (`title` and
-  its levels control), Vidstack (sized sources), and DPlayer through its menu
-  (page-quality-control.js: its docs' `const dp` is on no window, and its menu names no files).
+  its levels control), Vidstack (sized sources), DPlayer (its docs' `const dp` is on no window: read in the page's
+  script), and two pages without a library (2026-12-25): buttons that name their files in an attribute, and a saved
+  state (JSON) the page builds its menu from. Artplayer's, Video.js's, OvenPlayer's and Vidstack's pages fetch their
+  list, so that only the player holds it. Each entry must come with its file, which is what mpv gets.
   The libraries are the releases
   `live-specs/player-libraries.json` pins, from the npm registry (`tests/e2e/npmPackages.mjs`,
   integrity-checked, in memory; no Actions cache: `pnpm install` needs the registry anyway), so
@@ -438,6 +438,39 @@ video's `loadedmetadata`, and the CDN's address) and played the CDN's.
   (its npm package holds only sources for a bundler), and those whose quality menus list only
   HLS/DASH renditions (Shaka, Clappr, Media Chrome, Video.js 10, hls-video-element).
   `QUALITY_PLAYERS=plyr,xgplayer` narrows a run.
+
+### Lists the page wrote out itself (2026-12-25)
+
+A player in a `const` or a module (DPlayer's docs, every bundled one) is on no window, and a page's own menu is no
+library's; both were known by their menu only, so mpv got no list. `page-written-qualities.js` reads what such a page
+wrote, starting from the file it plays (`GET_PAGE_QUALITIES` names the frame's files; without one nothing is read):
+- **Scripts** (inline, JSON too) and **settings in an attribute** (`data-setup='{"sources": [...]}'`) that hold the
+  file's name: arrays of plain objects (`{file: "...", label: "720p"}`, any key), objects that map a quality to its
+  file, and Playerjs's file string in a variable. Read as text, never run.
+- **A menu's entry** that names the file in any attribute (XPath: every attribute that holds its name): the entries
+  beside it with the same attribute (`<button data-src>`, `<option value>`).
+- **One video's qualities, not several videos.** The whole label must be a quality ("720p", "HD 1080", a bare "720"
+  only in a field for it), each once. What differs between the entries may only be technical (type, size, bitrate, a
+  backup file): a title, a poster, a length or a page that differs says they are different films with a quality each,
+  and Auto would have played the other film. A list that cannot be read whole (`file: hdUrl`, an object inside) is
+  none: the entry left out may be the best.
+- **Bounds:** scripts up to 4 MB that hold the file's name, 50 attributes, 200 entries, 12 files; objects up to 4096
+  characters; the patterns take one pass (`pageWrittenQualities.test.mjs`, "stays quick on a script made to be slow").
+- **Left out:** addresses a page puts together or decrypts in its code, and Bitmovin's, THEOplayer's and Flowplayer's
+  API (their qualities are HLS or DASH renditions; Bitmovin's `progressive` list is read where a script writes it out).
+
+Which way each player's qualities come (FastStream and mpv alike; HLS and DASH: from the manifest itself):
+
+| player | several files, read from |
+|---|---|
+| Plyr, OpenPlayerJS, Fluid Player, Video.js's `<source>` | the `<source>` elements |
+| Playerjs, xgplayer, DPlayer, a page's own menu, any player set up in the page | what the page wrote out |
+| Artplayer, JW Player, Video.js, OvenPlayer, Vidstack, a global DPlayer | the same, else the player's own list |
+| a menu that makes a file only of the entry picked; MediaElement, whose page keeps only the `<source>` in use | the menu (below) |
+| Shaka, Clappr, Media Chrome, Video.js 10, Bitmovin, THEOplayer, Flowplayer, bare hls.js and dash.js | HLS and DASH only |
+
+Readers of their own for Playerjs, xgplayer's menu and videojs-resolution-switcher were dropped for this one (2026-12-25):
+`player-qualities.e2e.mjs` and `page-qualities.e2e.mjs` pass without them.
 
 ### Qualities only the page player's menu knows (2026-11-27)
 
@@ -449,6 +482,16 @@ each built on its click (framer-motion); Escape closes nothing; a new `<video>` 
 "1080p" is the 854x480 file. Script clicks (`element.click()`, no user activation) and synthetic
 mouse moves work on it, also after the takeover shrank the player to 0x0.
 
+- **In a hidden page** (2026-12-25; a fullscreen mpv in front hides Firefox's window) the steps of a menu may take 25 s
+  together for a switch: Firefox gives such a page an animation frame after 1 s, then each after twice the time, and
+  timers once a second. Measured: on the live page 6 s after a minute hidden, 2 s for the next one 25 s later; on the
+  spec's page 10 s, then 24 s for a second pick at once, and a third in a row found the gaps too long; on the live
+  page a second pick 12 s after the first did (an empty answer after 27 s: mpv says so and plays on). "Simplify" slides its settings away before it builds the list (framer-motion: two frames), so a pick in mpv
+  failed at 1.5 s; seen live. Finding a menu keeps 1.5 s: a next episode that loads hidden goes to mpv without the list
+  of such a menu (a known limit; it would have to follow later, in a message mpv-config's script does not know yet).
+- **A menu that opens where it was left** ("Simplify" too, until its controls leave the page): closed on its list, it
+  shows the list at once, not the settings with the "Source quality" row. A switch within about 2 s of the first read
+  waited for that row; now each step also ends with the list.
 - **Reading the menu** (`chrome/page-quality-control.js`, a content script before content.js;
   `PAGE_QUALITY_PROBE`): a list already in the page around the video, else one opened through its
   controls: buttons named after quality, then settings (FastStream's languages and the players'
@@ -478,8 +521,8 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   no step down from https), and, picked automatically, only when its real size (else its label's,
   for a file slow to load) gets closer to the setting. A pick by hand says that the page switches,
   and when it did not; any pick made during a switch (of the same source) is made once that one
-  is done, instead of what it brings. MPV gets a list only when every entry has its file, so never
-  one of a menu's.
+  is done, instead of what it brings. mpv gets the entries too, a key in place of a file for those without one
+  (docs/notes/mpv.md, "A pick in mpv the page has to make").
 - **Chosen once, before anything plays** (`chrome/background/PageMenuQuality.mjs`): the player's own
   probe started on the page's default file and rebuilt itself on the switched one about 2 s later
   (his report: a visible reload after pressing play). Now the background asks the page's frame as it
@@ -558,6 +601,62 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   while waiting run only during a probe or a switch, a few seconds; a hidden list is clicked as it
   is (the second review wanted it opened first: Plyr, Video.js, DPlayer and others keep theirs hidden
   in the page, and a script's click reaches it; the library suite passes so).
+
+## The subtitles a page's own player offers
+
+Until 2026-12-25 FastStream had a page's `<track>` elements and the subtitle files seen on the network. Many players
+keep their list elsewhere and ask only for the file they show, so the menu had one language or none. The owner's
+wish: know where the players keep them, for FastStream's menu and for mpv.
+
+- **By shape, not by library** (`chrome/page-subtitles.js`, a content script before content.js): a subtitle list looks the
+  same everywhere, so one rule finds it (`Files.meet`). An entry has an address that names a subtitle file, or that is
+  spoken of as one (by the key it is under, its `kind`, the address itself), and beside it a name or a language. Bare
+  "sub" is no such word: films are "eng sub", channels have "subs". The first version had a reader for each of eight
+  libraries: the shape took the place of six, three of which keep a line to open them, and it finds a page's own
+  player too, which no reader can know.
+- **Where it looks, the nearest to the video first** (`page-objects.js`: `around`, `walk`, `look`): what hangs on the
+  `<video>` and the elements around it (Video.js, Vidstack), React's components around it with their properties and
+  hooks, the page's variables (xgplayer). The first list found ends the search. Data properties only, so no getter of
+  the page's runs on the way (of a match the name and language are read by getter too: Video.js has them so); one look
+  ends after 30 ms or 20,000 objects. On the film page above it took 3 to 10 ms and met 944 objects. React keeps a twin of every component from
+  the render before, with the film before's list: which one counts is told from the root's `current` down.
+- **Another video's list is the danger** (`Files.settle`): next episodes, the other films of a page. An entry of a list
+  (or of an object that keeps things by id) that names a video which does not play, or one of several entries with
+  subtitles of their own, does not count. What plays comes from the background (`playing`, the page's streams): the
+  `<video>` often has only a `blob:`. Unclear means none.
+- **What the shape cannot reach:** JW Player, Artplayer and OvenPlayer keep their players in a closure: their own call
+  opens it (`opened`), the shape does the rest. DPlayer is on no element: its menu's `data-subtitle`. Playerjs has one
+  string, `subtitle:"[English]url,..."`, read from the page's scripts (those up to 512 KB, 64 KB of a string, within the
+  look's 30 ms: "[x]" repeated without an address took 0.5 s). Not read: Vue's components (only React's
+  were seen on a real page), subtitles inside a stream (Shaka, hls.js, dash.js: "TTML and DFXP subtitles" below),
+  `.ass` files. Plyr, MediaElement, OpenPlayerJS and Clappr keep `<track>` elements.
+- **Long lists:** up to 8 files are read whole, as `<track>` elements always were. Of a longer list (an API's, which may
+  count downloads) only the one the page shows and those in the user's subtitle language are read, 8 at most. The menu
+  lists the others by name (`unread`), and one is read when it is first switched on, saved or resynced: by the page's
+  frame with the page's rights (`READ_SUBTITLE`), and only an address that frame named itself. mpv gets the read ones.
+- **Cues the page has read itself** (a home-made player, a `blob:`): the `<video>`'s text tracks are
+  written out as WebVTT. hls.js and dash.js put a stream's own subtitles there too, only as far as the page has
+  loaded: for a video through MSE, cues count only when they span 75% of its length, and never for a live one.
+- **Bounds:** 64 files and 64 MB as for `<track>` elements, http(s) only, asked with the page's own rights (the content
+  script's fetch), 16 tracks of cues of 2 MB. Labels are text.
+- **When:** as the page's stream is found, and only while FastStream is on (a page it was off on had
+  every `<track>` file fetched for each new stream), else at the moment it is switched on. **No opening waits for
+  them** (before, a detected stream's did, for every track, up to 12 s): a player that asks while the page's answer
+  is due gets none, then all at once and by the page's names (`LATE_SUBTITLES`). The page is asked again 3 s and 10 s
+  after the player opened, for slower files and for a page that lists its subtitles late. An answer comes after 0.9 s
+  at most (`withinMs`) with what is read by then; a slower file is read on and is in the next. mpv's hand-off waits as
+  long as it did (1 s, and 250 ms at its end).
+- **Whose they are, in a page that goes on to its next video without loading anew:** each answer is the page's whole
+  list (named only: a file the background has, `known`), and what an earlier answer had besides goes (`listedCaptions`).
+  A late look counts only while the page has the address and the video it had at the opening (`subtitlesOf`), so the
+  next video's never come into a player that still shows this one; that video is the one the player took, which may be
+  out of the page by then. A file only the network saw goes by the time of the tab's last address change
+  (`subtitlesOfVideo`).
+- **Tests:** `pageSubtitles.test.mjs` (each player's shape, other videos' lists, hostile pages), `contentScript.test.mjs`,
+  `backgroundDetection.test.mjs` ("the captions of a page"), `backgroundMpvSubtitles.test.mjs` (the play message), and
+  `player-subtitles.e2e.mjs`: the libraries' pinned releases, each set up as its docs say, a page's own player in React,
+  and a list of 40. JW Player and Playerjs have no npm release: the first by its typings only, the second by its setup
+  string.
 
 ## Player engines: reasons behind the code
 
@@ -2033,6 +2132,21 @@ hoster hides it three ways, all common among streaming hosters:
   wide PNG in 16-28 ms; the real JPEG-wrapped segment in 1.6 ms; 8 MB holding no media in 45 ms.
   `wrappedSegments.test.mjs` builds each shape (the PNGs' rows filtered with all five filters);
   `hidden-streams.e2e.mjs` plays gzip-in-pixels PNG segments in Firefox, and fails on 1.3.82.277.
+
+**A subtitle file at a download address (2026-12-25).** On a film page the owner named, the player draws its
+subtitles itself: no `<track>`, no text track on its `<video>`. Its menu is a JSON list from a subtitle
+API (40 languages), and only the one picked is asked for, from an address that names no type
+(`/download/subencoding-utf8/.../file/1957543328`), sent as `application/force-download`; only
+`Content-Disposition: attachment; filename="....srt"` says what it is. `classifyResponse` went by the address and the
+Content-Type and dropped it. Where both tell nothing it now takes the server's name for the file (`fileNameOf`,
+RFC 6266's two forms), and the track is listed under that name: the address's last part was "1957543328". Only for a
+player's fetch or a `<track>` (`xmlhttprequest`, `media`): an image, a script or a file the user saves can carry such a
+name too, and the add-on fetches what it lists with more rights than the page has. `text/vtt`
+at such an address is left out on purpose: seek-bar thumbnails and an HLS stream's subtitle pieces come as that too.
+The list itself, before a subtitle is picked, is in the state of a React component around the `<video>` ("The subtitles
+a page's own player offers"): 36 files of an API that counts downloads (its answer: `download-quota: 200`), so not all
+of them are read.
+`StreamDetection.test.mjs`, `page-subtitles.e2e.mjs` (a page with such a list and menu).
 
 **Frames with no address of their own.** A player script often builds its frame itself: an
 `<iframe>` without `src` that it writes into (`about:blank`), or one with `srcdoc`. Firefox

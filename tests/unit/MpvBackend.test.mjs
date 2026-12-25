@@ -648,6 +648,16 @@ describe('relayQualities', () => {
     expect(MpvBackend.relayQualities([entry(720)])).toBeNull();
     expect(MpvBackend.relayQualities('not a list')).toBeNull();
   });
+
+  it('takes one the page has yet to switch to by its key', () => {
+    const picked = {url: null, label: '1080p', height: 1080, pick: 'ab12-1-2'};
+    expect(MpvBackend.relayQualities([entry(360), {...picked, control: {id: 3, index: 2}}])).toEqual([entry(360), picked]);
+    // A key only in place of a file, and only as the background writes one.
+    expect(MpvBackend.relayQualities([entry(360), {...entry(720), pick: 'ab12-1-1'}])[1]).toEqual(entry(720));
+    for (const pick of [undefined, '', 5, 'a b', 'x'.repeat(65), '"}]']) {
+      expect(MpvBackend.relayQualities([entry(360), {...picked, pick}])).toBeNull();
+    }
+  });
 });
 
 describe('streams sent at once', () => {
