@@ -19,12 +19,11 @@ import {
   readWindow,
 } from './MpvOffer.mjs';
 import {awaitMenuChoice, menuChoiceFor, onPageMenuFile, pageMenuSwitching} from './PageMenuQuality.mjs';
-import {MAX_TRACKS} from './MpvSubtitles.mjs';
 import {isMpvContentType, streamTitle} from './MpvTarget.mjs';
 import {MpvWindows} from './MpvWindows.mjs';
 import {UrlMatchList} from './UrlMatchList.mjs';
 import {youTubeVideo} from './YouTubeVideo.mjs';
-import {AutoEnableList, CaptionScrapeWaitMs, HlsQualitiesWaitMs, Lengths, Logging, Options, PageSubtitles, SourceLengthWaitMs, Tabs, VpnMirror, askFrame, closeReopenedTab, ensureOptions, hlsPackageIo, hlsQualityChoice, isSentStream, isTabOpen, newestOfLongest, notifySeriesEnd, openPlayersWithSources, pageQualityChoice, pauseTabMedia, saveOption, scrapeCaptionsTags, startPagePlayers, tabHasPlayer, tabTitle, takeScrapedCaptions, userTurnedOff} from './background.mjs';
+import {AutoEnableList, CaptionScrapeWaitMs, HlsQualitiesWaitMs, Lengths, Logging, Options, PageSubtitles, SourceLengthWaitMs, Tabs, VpnMirror, askFrame, closeReopenedTab, ensureOptions, hlsPackageIo, hlsQualityChoice, isSentStream, isTabOpen, newestOfLongest, notifySeriesEnd, openPlayersWithSources, pageQualityChoice, pauseTabMedia, saveOption, scrapeCaptionsTags, startPagePlayers, subtitlesOfVideo, tabHasPlayer, tabTitle, takeScrapedCaptions, userTurnedOff} from './background.mjs';
 
 /** @typedef {import('./TabTracker.mjs').TabHolder} TabHolder */
 /** @typedef {import('./TabTracker.mjs').FrameHolder} FrameHolder */
@@ -195,14 +194,15 @@ export function inheritMpv(openerTab, tabId) {
 
 /**
  * Read beside the hand-off's other waits; what the page added meanwhile is read when they are done. A frame
- * that does not tell its <track> elements within CaptionScrapeWaitMs keeps those it had.
+ * that does not tell its subtitles within CaptionScrapeWaitMs keeps those it had.
  * @param {TabHolder} tab
  * @return {() => Promise<Array<{label: string, srt: string}>>} The subtitles once the hand-off goes.
  */
 export function pageSubtitlesForMpv(tab) {
-  const subtitlesOf = () => [...tab.getFrames()].flatMap((frame) => frame.getSubtitles());
-  const keyOf = (/** @type {{source?: string, data?: string}} */ sub) => sub && (sub.source || sub.data);
   const silent = new Set();
+  // What toSrt made of each; at the end only of those the page still has.
+  const made = new Map();
+  const toSrt = () => PageSubtitles.toSrt([...tab.getFrames()].flatMap((frame) => subtitlesOfVideo(frame)), made);
   /**
    * @param {FrameHolder} frame
    * @param {number} waitMs
@@ -211,7 +211,7 @@ export function pageSubtitlesForMpv(tab) {
   const scrape = async (frame, waitMs) => {
     let timer;
     const subs = await Promise.race([
-      scrapeCaptionsTags(frame),
+      scrapeCaptionsTags(frame, {waitMs}),
       new Promise((resolve) => {
         timer = setTimeout(() => resolve(null), waitMs);
       }),
@@ -220,20 +220,16 @@ export function pageSubtitlesForMpv(tab) {
     if (subs === null) silent.add(frame);
     takeScrapedCaptions(frame, subs);
   };
-  const early = Promise.all([...tab.getFrames()].map((frame) => scrape(frame, CaptionScrapeWaitMs))).then(async () => {
-    const subs = subtitlesOf();
-    return {read: new Set(subs.map(keyOf)), tracks: await PageSubtitles.toSrt(subs)};
-  }).catch((e) => {
+  const early = Promise.all([...tab.getFrames()].map((frame) => scrape(frame, CaptionScrapeWaitMs))).then(toSrt).catch((e) => {
     console.error('Reading the subtitles of the page for mpv failed', e);
-    return {read: new Set(), tracks: []};
+    return [];
   });
   return async () => {
-    const {read, tracks} = await early;
+    const tracks = await early;
     try {
       await Promise.all([...tab.getFrames()].filter((frame) => !silent.has(frame))
           .map((frame) => scrape(frame, CaptionRescrapeWaitMs)));
-      const late = subtitlesOf().filter((sub) => !read.has(keyOf(sub)));
-      return [...tracks, ...(late.length > 0 ? await PageSubtitles.toSrt(late) : [])].slice(0, MAX_TRACKS);
+      return await toSrt();
     } catch (e) {
       console.error('Reading the subtitles the page added for mpv failed', e);
       return tracks;

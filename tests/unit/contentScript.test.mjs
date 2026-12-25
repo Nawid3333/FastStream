@@ -110,6 +110,164 @@ describe('SCRAPE_CAPTIONS', () => {
     expect(tracks.map((track) => track.source)).toEqual(['https://cdn.example/cc.vtt']);
   });
 
+  it('reads what the page\'s player lists too, the one it shows first, and each file once', async () => {
+    const page = loadContentScript({responses: {
+      'https://cdn.example/en.vtt': 'WEBVTT en',
+      'https://cdn.example/de.vtt': 'WEBVTT de',
+      'https://cdn.example/fr.vtt': 'WEBVTT fr',
+    }});
+    addTrack(page, 'https://cdn.example/en.vtt');
+    page.window.jwplayer = () => ({
+      getPlaylistItem: () => ({tracks: [
+        {file: 'https://cdn.example/en.vtt', label: 'English', kind: 'captions'},
+        {file: 'https://cdn.example/de.vtt', label: 'Deutsch', kind: 'captions'},
+        {file: 'https://cdn.example/fr.vtt', label: 'Français', kind: 'captions'},
+      ]}),
+      getCaptionsList: () => [{label: 'Off'}, {label: 'Français'}],
+      getCurrentCaptions: () => 1,
+    });
+    const tracks = await page.send({type: 'SCRAPE_CAPTIONS'});
+    expect(tracks.map(({label, data, chosen}) => [label, data, chosen])).toEqual([
+      ['Français', 'WEBVTT fr', true],
+      ['https://cdn.example/en.vtt', 'WEBVTT en', false],
+      ['Deutsch', 'WEBVTT de', false],
+    ]);
+  });
+
+  describe('of a page that goes on to another video in place', () => {
+    const list = (n, count) => Array.from({length: count}, (_, i) => ({label: `${n}.${i}`, url: `https://cdn.example/${n}/${i}.vtt`}));
+
+    /** A page that plays video 1, with a list of four files in its player's object. */
+    function pageOf(count = 4) {
+      const responses = Object.fromEntries([1, 2].flatMap((n) => list(n, 9).map(({url}) => [url, 'WEBVTT'])));
+      const page = loadContentScript({responses});
+      const video = page.document.createElement('video');
+      video.currentSrc = 'blob:https://site.example/1';
+      page.document.body.appendChild(video);
+      page.window.player = {config: {subtitles: list(1, count)}};
+      return {page, video};
+    }
+    const labels = (tracks) => tracks.map((track) => track.label);
+
+    it('gives a late look nothing of the next video', async () => {
+      const {page, video} = pageOf();
+      expect(await page.send({type: 'SCRAPE_CAPTIONS'})).toHaveLength(4);
+      page.window.player.config.subtitles = list(1, 5);
+      expect(labels(await page.send({type: 'SCRAPE_CAPTIONS', late: true}))).toContain('1.4');
+      video.currentSrc = 'blob:https://site.example/2';
+      page.window.player.config.subtitles = list(2, 4);
+      expect(await page.send({type: 'SCRAPE_CAPTIONS', late: true})).toEqual([]);
+      // Asked for the next video, it gives its own.
+      expect(labels(await page.send({type: 'SCRAPE_CAPTIONS'}))).toEqual(['2.0', '2.1', '2.2', '2.3']);
+    });
+
+    it('counts how long a list is by that list, not by what was read before', async () => {
+      const {page, video} = pageOf(8);
+      const known = (await page.send({type: 'SCRAPE_CAPTIONS'})).map((track) => track.source);
+      video.currentSrc = 'blob:https://site.example/2';
+      page.window.player.config.subtitles = list(2, 5);
+      const tracks = await page.send({type: 'SCRAPE_CAPTIONS', known});
+      expect(tracks.map((track) => track.data)).toEqual(Array(5).fill('WEBVTT'));
+    });
+  });
+
+  it('gives the whole list each time, without the text of a file the background has', async () => {
+    const asked = [];
+    const file = (name) => () => {
+      asked.push(name);
+      return new Response('WEBVTT', {status: 200});
+    };
+    const page = loadContentScript({responses: {'https://cdn.example/en.vtt': file('en'), 'https://cdn.example/de.vtt': file('de')}});
+    addTrack(page, 'https://cdn.example/en.vtt');
+    addTrack(page, 'https://cdn.example/de.vtt');
+    const tracks = await page.send({type: 'SCRAPE_CAPTIONS', known: ['https://cdn.example/en.vtt']});
+    expect(tracks.map((track) => [track.source, track.data])).toEqual([['https://cdn.example/en.vtt', undefined], ['https://cdn.example/de.vtt', 'WEBVTT']]);
+    expect(asked).toEqual(['de']);
+    expect(await page.send({type: 'SCRAPE_CAPTIONS', known: ['https://cdn.example/en.vtt', 'https://cdn.example/de.vtt']})).toHaveLength(2);
+    expect(asked).toEqual(['de']);
+  });
+
+  it('answers in the time it is given with what it has read by then, and names what is still on its way', async () => {
+    let come;
+    let asked = 0;
+    const page = loadContentScript({responses: {'https://cdn.example/en.vtt': 'WEBVTT', 'https://cdn.example/slow.vtt': () => {
+      asked++;
+      return new Promise((resolve) => come = resolve);
+    }}});
+    addTrack(page, 'https://cdn.example/slow.vtt');
+    addTrack(page, 'https://cdn.example/en.vtt');
+    addTrack(page, 'https://cdn.example/refused.vtt');
+    const answer = page.send({type: 'SCRAPE_CAPTIONS', withinMs: 900});
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    page.advance(900);
+    expect((await answer).map(({source, data}) => [source, data])).toEqual([
+      ['https://cdn.example/slow.vtt', undefined],
+      ['https://cdn.example/en.vtt', 'WEBVTT'],
+    ]);
+    // Read on meanwhile: the next look has it, asked for once.
+    come(new Response('WEBVTT slow', {status: 200}));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const next = await page.send({type: 'SCRAPE_CAPTIONS', known: ['https://cdn.example/en.vtt']});
+    expect(next.find((track) => track.source.includes('slow')).data).toBe('WEBVTT slow');
+    expect(asked).toBe(1);
+  });
+
+  describe('with a long list', () => {
+    const file = (i) => `https://api.example/subtitle/file/${i}`;
+    const LABELS = ['English 1', 'English 2', 'Deutsch', 'Suomi', ...Array.from({length: 32}, (_, i) => `Other ${i}`)];
+    const request = {type: 'SCRAPE_CAPTIONS', language: 'en', names: ['english']};
+    let asked;
+
+    /** A page whose player lists LABELS, the third refused. */
+    function pageWithList() {
+      asked = [];
+      const responses = Object.fromEntries(LABELS.map((label, i) => [file(i), () => {
+        asked.push(label);
+        return new Response(`WEBVTT ${label}`, {status: label === 'Deutsch' ? 403 : 200});
+      }]));
+      const page = loadContentScript({responses});
+      page.window.player = {config: {subtitles: LABELS.map((label, i) => ({label, url: file(i), default: label === 'Suomi'}))}};
+      return page;
+    }
+
+    it('reads the one the page shows and those in the user\'s language, and names the rest', async () => {
+      const tracks = await pageWithList().send(request);
+      expect(asked).toEqual(['Suomi', 'English 1', 'English 2']);
+      expect(tracks.map((track) => track.label)).toEqual(['Suomi', ...LABELS.filter((label) => label !== 'Suomi')]);
+      expect(tracks[1]).toMatchObject({label: 'English 1', data: 'WEBVTT English 1'});
+      expect(tracks[3]).toEqual({source: file(2), label: 'Deutsch', language: '', chosen: false, unread: true});
+    });
+
+    it('reads one when it is picked, and says why it could not', async () => {
+      const page = pageWithList();
+      await page.send(request);
+      asked = [];
+      expect(await page.send({type: 'READ_SUBTITLE', url: file(9)})).toEqual({data: 'WEBVTT Other 5', status: 200});
+      expect(await page.send({type: 'READ_SUBTITLE', url: file(2)})).toEqual({data: null, status: 403});
+      expect(asked).toEqual(['Other 5', 'Deutsch']);
+      // Only what the page named.
+      expect(await page.send({type: 'READ_SUBTITLE', url: 'https://router.example/'})).toBe(null);
+    });
+
+    it('reads at most eight of a language, a later look included', async () => {
+      const page = pageWithList();
+      const other = {...request, language: 'xx', names: ['other']};
+      const tracks = await page.send(other);
+      expect(asked).toHaveLength(8);
+      const known = tracks.filter((track) => track.data).map((track) => track.source);
+      await page.send({...other, known});
+      expect(asked).toHaveLength(8);
+    });
+  });
+
+  it('takes the cues of a track whose file is gone: a blob: the page revoked', async () => {
+    const page = loadContentScript();
+    const track = addTrack(page, 'blob:https://site.example/0b6f');
+    track.track = {kind: 'subtitles', mode: 'showing', cues: [{startTime: 1, endTime: 2, text: 'Hello'}]};
+    const tracks = await page.send({type: 'SCRAPE_CAPTIONS'});
+    expect(tracks).toMatchObject([{source: 'blob:https://site.example/0b6f', data: 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello\n', chosen: true}]);
+  });
+
   // A page must not send the background any number of files of any size.
   it('reads at most 64 tracks', async () => {
     const responses = {};
@@ -919,14 +1077,40 @@ describe('the soft replace turning hard', () => {
    * @return {Promise<Object>} The page's element.
    */
   async function collapseAndLinkAfter(linkAfter) {
-    const {page, wrap} = pageWithVideo();
+    const opened = pageWithVideo();
+    await collapse(opened, linkAfter);
+    return opened.wrap;
+  }
+
+  /**
+   * @param {{page: Object, wrap: Object}} opened - From pageWithVideo.
+   * @param {number} linkAfter
+   */
+  async function collapse({page, wrap}, linkAfter) {
     const {iframe} = await openPlayer(page);
     wrap.rect = {x: 0, y: 0, width: 5, height: 5};
     page.advance(linkAfter);
     await linkPlayer(page, iframe, 5);
     page.advance(3000);
-    return wrap;
   }
+
+  it.each([['player element', (wrap) => wrap], ['page around it', (wrap) => wrap.parentNode]])('still finds what the %s lists for its video, out of the page now', async (_, at) => {
+    const opened = pageWithVideo({responses: {'https://cdn.example/en.vtt': 'WEBVTT'}});
+    const {page, wrap, video} = opened;
+    video.currentSrc = 'blob:https://site.example/1';
+    // Another video of the page, larger: not the one the player took.
+    const other = page.document.createElement('video');
+    other.rect = {x: 0, y: 400, width: 1000, height: 600};
+    other.currentSrc = 'https://ads.example/ad.mp4';
+    expect(await page.send({type: 'SCRAPE_CAPTIONS'})).toEqual([]);
+    const holder = at(wrap);
+    await collapse(opened, 500);
+    expect(video.isConnected).toBe(false);
+    page.document.body.appendChild(other);
+    holder.player = {config: {subtitles: [{label: 'English', url: 'https://cdn.example/en.vtt'}]}};
+    const tracks = await page.send({type: 'SCRAPE_CAPTIONS', late: true});
+    expect(tracks.map((track) => track.label)).toEqual(['English']);
+  });
 
   it('turns hard when the player linked up within the second', async () => {
     expect((await collapseAndLinkAfter(500)).isConnected).toBe(false);

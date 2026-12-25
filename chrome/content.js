@@ -30,6 +30,7 @@
     MPV_REPORT_PLAYING: 'MPV_REPORT_PLAYING',
     LAST_PRESS: 'LAST_PRESS',
     SCRAPE_CAPTIONS: 'SCRAPE_CAPTIONS',
+    READ_SUBTITLE: 'READ_SUBTITLE',
     SHORTCUT_CANCELLED: 'SHORTCUT_CANCELLED',
     HAS_PLAYER: 'HAS_PLAYER',
     REPORT_LOADED_MEDIA: 'REPORT_LOADED_MEDIA',
@@ -212,6 +213,8 @@
       return;
     } else if (request.type === MessageTypes.SCRAPE_CAPTIONS) {
       return handleCaptionsScrape(request, sender, sendResponse);
+    } else if (request.type === MessageTypes.READ_SUBTITLE) {
+      return handleSubtitleRead(request, sendResponse);
     } else if (request.type === MessageTypes.TOGGLE_MINIPLAYER) {
       return handleMiniplayer(request, sender, sendResponse);
     } else if (request.type === MessageTypes.TOGGLE_FULLSCREEN) {
@@ -899,41 +902,155 @@
   // Bounds on one reading of the page's tracks, all of which go to the background.
   const ScrapedTracksMax = 64;
   const ScrapedBytesMax = 64 * 1024 * 1024;
+  // A longer list goes by its names (an API's, with a count of downloads): read are the one the page shows and those in
+  // the user's language, so many at most, any other once it is picked.
+  const ListReadWhole = 8;
+  /**
+   * The subtitle files this page named, by address: no other is read for a player. reading: one on its way, or read and
+   * not handed over yet; a file slower than an answer is in the next.
+   * @type {Map<string, {track?: ?TextTrack, reading?: ?Promise<{data: ?string, status?: number}>}>}
+   */
+  const offeredSubtitles = new Map();
+  /** @type {?{page: string, playing: string}} What the page had as its subtitles were asked for: a late look is for that. */
+  let subtitlesOf = null;
 
   /**
-   * @param {*} request
+   * @param {string} url - One of offeredSubtitles.
+   * @param {{left: number}} budget
+   * @return {Promise<{data: ?string, status?: number}>}
+   */
+  function readSubtitle(url, budget) {
+    const offered = /** @type {NonNullable<ReturnType<typeof offeredSubtitles.get>>} */ (offeredSubtitles.get(url));
+    offered.reading ||= new Promise((resolve) => {
+      httpRequest(url, (/** @type {*} */ err, /** @type {*} */ response, /** @type {*} */ body) => {
+        let data = body || null;
+        if (!data && offered.track) {
+          // A file gone since the page read it (a blob: it revoked): the cues it has.
+          data = PageSubtitles.textOf(offered.track);
+          if (data && (budget.left -= data.length) < 0) data = null;
+        }
+        // One that failed is asked for again.
+        if (!data) offered.reading = null;
+        resolve({data, status: response?.status});
+      }, budget);
+    });
+    return offered.reading;
+  }
+
+  /** @param {string} url - Handed over: the background or the player keeps it now. */
+  function forgetReading(url) {
+    const offered = offeredSubtitles.get(url);
+    if (offered) offered.reading = null;
+  }
+
+  /**
+   * The page's videos, the one that counts first: a player's, which it may have taken out of the page, else the largest.
+   * @return {{videos: Array<HTMLVideoElement>, tracks: Array<HTMLTrackElement>, standIn: ?Element}} standIn: the player.
+   */
+  function subtitleVideos() {
+    const linked = Array.from(iframeMap.values(), ({replacedData}) => replacedData);
+    const taken = [...replacedPlayerQueue, ...linked].flatMap((/** @type {?ReplacedPlayer} */ data) => data ? [data] : []);
+    const roots = [document.body, ...taken.map(({old}) => old).filter((old) => !old.isConnected)];
+    const all = (/** @type {string} */ query) => roots.flatMap((root) => querySelectorAllIncludingShadows(query, root));
+    const size = (/** @type {Element} */ {clientWidth = 0, clientHeight = 0}) => clientWidth * clientHeight;
+    const videos = [...taken.map(({video}) => video).filter(Boolean), ...all('video').sort((a, b) => size(b) - size(a))];
+    return {
+      videos: /** @type {Array<HTMLVideoElement>} */ ([...new Set(videos)]),
+      tracks: /** @type {Array<HTMLTrackElement>} */ (all('track')),
+      standIn: taken[0]?.iframe || null,
+    };
+  }
+
+  /**
+   * One the user picked in the player.
+   * @param {{url: string}} request
+   * @param {Function} sendResponse
+   */
+  function handleSubtitleRead(request, sendResponse) {
+    if (!offeredSubtitles.has(request.url)) {
+      sendResponse(null);
+      return;
+    }
+    readSubtitle(request.url, {left: ScrapedBytesMax}).then((read) => {
+      forgetReading(request.url);
+      return sendResponse(read);
+    }).catch(console.error);
+    return true;
+  }
+
+  /**
+   * The page's <track> elements and what its player lists (page-subtitles.js), the one it shows first. The whole list each
+   * time; without text: one the background has, one still on its way, or one of a long list (unread).
+   * @param {{known?: string[], playing?: string[], language?: string, names?: string[], withinMs?: number, late?: boolean}} request -
+   *   The files the background has, the page's streams, the user's language and its names, and when to answer with what
+   *   is read by then. late: another look for the same video, none once the page went on to the next.
    * @param {*} sender
    * @param {Function} sendResponse
    */
   function handleCaptionsScrape(request, sender, sendResponse) {
-    // All counted before any is asked for: a request can fail at once, inside the loop.
-    const trackElements = /** @type {HTMLTrackElement[]} */ (querySelectorAllIncludingShadows('track'))
-        .filter((track) => track.src && ScrapedTrackKinds.includes(track.kind))
-        .slice(0, ScrapedTracksMax);
+    const {videos, tracks, standIn} = subtitleVideos();
+    // Without a fragment, unless the site keeps its pages in it (#/episode-5).
+    const now = {page: pageAddress().replace(/#(?![/!]).*/, ''), playing: videos[0]?.currentSrc || ''};
+    if (!request.late || !subtitlesOf) {
+      subtitlesOf = now;
+    } else if (now.page !== subtitlesOf.page || (now.playing && subtitlesOf.playing && now.playing !== subtitlesOf.playing)) {
+      sendResponse([]);
+      return true;
+    }
+    subtitlesOf.playing ||= now.playing;
+
+    const trackElements = tracks.filter((track) => track.src && ScrapedTrackKinds.includes(track.kind)).slice(0, ScrapedTracksMax);
+    /** @type {{files: Array<{url: string, label: string, language: string, chosen: boolean, track?: TextTrack}>, texts: Array<*>}} */
+    let offered = {files: [], texts: []};
+    try {
+      offered = PageSubtitles.find(document, /** @type {Window & {wrappedJSObject?: *}} */ (window).wrappedJSObject || window,
+          document.baseURI || window.location.href, videos, trackElements, {playing: request.playing, standIn});
+    } catch (e) {
+      console.warn('Reading the page player\'s subtitles failed', e);
+    }
+    const seen = new Set();
+    const files = [
+      ...trackElements.map((element) => ({
+        url: element.src,
+        label: element.label,
+        language: element.srclang,
+        chosen: element.track?.mode === 'showing',
+        track: element.track,
+      })),
+      ...offered.files,
+    ].filter(({url}) => !seen.has(url) && seen.add(url))
+        .sort((a, b) => Number(b.chosen) - Number(a.chosen)).slice(0, ScrapedTracksMax);
+    files.forEach(({url, track}) => offeredSubtitles.set(url, {...offeredSubtitles.get(url), track}));
+
+    const own = (request.language || '').split('-')[0].toLowerCase();
+    const isOwn = (/** @type {{label: string, language: string}} */ {label, language}) => !!own &&
+      (language.split(/[-_]/)[0].toLowerCase() === own || (request.names || []).some((name) => label.toLowerCase().startsWith(name)));
+    const known = new Set(request.known);
+    const long = files.length > ListReadWhole;
+    const wanted = new Set((long ? files.filter((file) => file.chosen || isOwn(file)).slice(0, ListReadWhole) : files).map(({url}) => url));
+
+    /** @type {Array<?{data?: string, unread?: boolean, source: string, label: string, language: string, chosen: boolean}>} By the file's place, null for one that failed. */
+    const answers = files.map(({url, label, language, chosen}) =>
+      ({source: url, label, language, chosen, ...(wanted.has(url) || known.has(url) ? {} : {unread: true})}));
+    let answered = false;
+    const answer = () => {
+      if (answered) return;
+      answered = true;
+      answers.forEach((entry) => entry?.data && forgetReading(entry.source));
+      const texts = offered.texts.map(({id, text, label, language, chosen}) => ({data: text, source: id, label, language, chosen}));
+      sendResponse([...answers.filter(Boolean), ...texts]);
+    };
+    if (request.withinMs) setTimeout(answer, request.withinMs);
+
     // Shared by the requests, which run at once.
     const budget = {left: ScrapedBytesMax};
-    const pending = trackElements.length;
-    let done = 0;
-    /** @type {{data: string, source: string, label: string, language: string}[]} */
-    const tracks = [];
-    for (let i = 0; i < trackElements.length; i++) {
-      const track = trackElements[i];
-      const source = track.src;
-      httpRequest(source, (/** @type {*} */ err, /** @type {*} */ req, /** @type {*} */ body) => {
-        done++;
-        if (body) {
-          tracks.push({
-            data: body,
-            source: source,
-            label: track.label,
-            language: track.srclang,
-          });
-        }
-        if (done === pending) sendResponse(tracks);
-      }, budget);
-    }
-    if (pending === 0) sendResponse(tracks);
-
+    Promise.all(files.map(async ({url}, i) => {
+      if (!wanted.has(url) || known.has(url)) return;
+      const {data} = await readSubtitle(url, budget);
+      const entry = /** @type {NonNullable<typeof answers[0]>} */ (answers[i]);
+      // One that failed can still be picked from a long list: the user sees why it fails.
+      answers[i] = data ? {...entry, data} : long ? {...entry, unread: true} : null;
+    })).then(answer).catch(console.error);
     return true;
   }
 

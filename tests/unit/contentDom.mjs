@@ -8,7 +8,9 @@ import {webcrypto} from 'node:crypto';
 import pageListenersSource from '../../chrome/page-listeners.js?raw';
 import overlayGuardSource from '../../chrome/overlay-guard.js?raw';
 import episodeLinksSource from '../../chrome/episode-links.js?raw';
+import pageObjectsSource from '../../chrome/page-objects.js?raw';
 import pageQualitiesSource from '../../chrome/page-qualities.js?raw';
+import pageSubtitlesSource from '../../chrome/page-subtitles.js?raw';
 import pageQualityControlSource from '../../chrome/page-quality-control.js?raw';
 import contentSource from '../../chrome/content.js?raw';
 
@@ -115,17 +117,18 @@ for (const camel of CAMEL_PROPERTIES) {
 /**
  * Whether an element matches a selector: a tag or '*', then any number of .class and
  * [attr], [attr="value"], [attr^="value"] or [attr*="value"] (each with an optional i for
- * case), or a comma-separated list of those.
+ * case), or a comma-separated list of those; and :not([attr]) at its end.
  * @param {FakeElement} el - The element.
  * @param {string} selector - The selector.
  * @return {boolean}
  */
 function matches(el, selector) {
   return selector.split(',').some((one) => {
-    const compound = /^\s*([a-zA-Z*]+)?((?:\.[\w-]+|\[[a-z-]+(?:[\^*]?="[^"]*"(?:\s+i)?)?\])*)\s*$/.exec(one);
+    const compound = /^\s*([a-zA-Z*][\w-]*)?((?:\.[\w-]+|\[[a-z-]+(?:[\^*]?="[^"]*"(?:\s+i)?)?\])*)(?::not\(\[([a-z-]+)\]\))?\s*$/.exec(one);
     if (!compound) throw new Error('contentDom: unsupported selector ' + one);
-    const [, tag, parts] = compound;
+    const [, tag, parts, without] = compound;
     if (tag && tag !== '*' && el.tagName !== tag.toUpperCase()) return false;
+    if (without && el.getAttribute(without) !== null) return false;
     for (const [, className, attr, operator, value, caseless] of
       parts.matchAll(/\.([\w-]+)|\[([a-z-]+)(?:([\^*]?=)"([^"]*)"(\s+i)?)?\]/g)) {
       if (className) {
@@ -575,6 +578,8 @@ export function loadContentScript({
     ['chrome/overlay-guard.js', overlayGuardSource],
     ['chrome/episode-links.js', episodeLinksSource],
     ['chrome/page-qualities.js', pageQualitiesSource],
+    ['chrome/page-objects.js', pageObjectsSource],
+    ['chrome/page-subtitles.js', pageSubtitlesSource],
     ['chrome/page-quality-control.js', pageQualityControlSource],
     ['chrome/content.js', contentSource],
   ]) {

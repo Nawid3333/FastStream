@@ -6,7 +6,7 @@
 
 Sections, by area:
 
-- Player core: "Player core: what the loaders tell the libraries", "Which version of a height gets picked", "A quality lowered when the computer drops frames", "The audio output", "The qualities a page's own player offers".
+- Player core: "Player core: what the loaders tell the libraries", "Which version of a height gets picked", "A quality lowered when the computer drops frames", "The audio output", "The qualities a page's own player offers", "The subtitles a page's own player offers".
 - Player engines: "Player engines: reasons behind the code", "MP4Player and its MediaSource", "MP4 from servers that do not answer ranges", "An MP4 paused, at its end, and played again", "An MP4's audio tracks", "A file is what its bytes are, and Firefox's own player keeps the page's headers", "AAC in a channel layout of its own, on Windows".
 - Downloads and network: "Downloads between players, after seeks and errors", "Players in several tabs take turns", "Loading through the page", "Firefox VPN", "A copy-protected video stays in the page's player".
 - Background: "Background: reasons behind the code", "The background's questions to a frame have a time limit", "The background analyses and hostile subtitle files", "A page loaded again keeps FastStream's player".
@@ -558,6 +558,62 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   while waiting run only during a probe or a switch, a few seconds; a hidden list is clicked as it
   is (the second review wanted it opened first: Plyr, Video.js, DPlayer and others keep theirs hidden
   in the page, and a script's click reaches it; the library suite passes so).
+
+## The subtitles a page's own player offers
+
+Until 2026-12-25 FastStream had a page's `<track>` elements and the subtitle files seen on the network. Many players
+keep their list elsewhere and ask only for the file they show, so the menu had one language or none. The owner's
+wish: know where the players keep them, for FastStream's menu and for mpv.
+
+- **By shape, not by library** (`chrome/page-subtitles.js`, a content script before content.js): a subtitle list looks the
+  same everywhere, so one rule finds it (`Files.meet`). An entry has an address that names a subtitle file, or that is
+  spoken of as one (by the key it is under, its `kind`, the address itself), and beside it a name or a language. Bare
+  "sub" is no such word: films are "eng sub", channels have "subs". The first version had a reader for each of eight
+  libraries: the shape took the place of six, three of which keep a line to open them, and it finds a page's own
+  player too, which no reader can know.
+- **Where it looks, the nearest to the video first** (`page-objects.js`: `around`, `walk`, `look`): what hangs on the
+  `<video>` and the elements around it (Video.js, Vidstack), React's components around it with their properties and
+  hooks, the page's variables (xgplayer). The first list found ends the search. Data properties only, so no getter of
+  the page's runs on the way (of a match the name and language are read by getter too: Video.js has them so); one look
+  ends after 30 ms or 20,000 objects. On the film page above it took 3 to 10 ms and met 944 objects. React keeps a twin of every component from
+  the render before, with the film before's list: which one counts is told from the root's `current` down.
+- **Another video's list is the danger** (`Files.settle`): next episodes, the other films of a page. An entry of a list
+  (or of an object that keeps things by id) that names a video which does not play, or one of several entries with
+  subtitles of their own, does not count. What plays comes from the background (`playing`, the page's streams): the
+  `<video>` often has only a `blob:`. Unclear means none.
+- **What the shape cannot reach:** JW Player, Artplayer and OvenPlayer keep their players in a closure: their own call
+  opens it (`opened`), the shape does the rest. DPlayer is on no element: its menu's `data-subtitle`. Playerjs has one
+  string, `subtitle:"[English]url,..."`, read from the page's scripts (those up to 512 KB, 64 KB of a string, within the
+  look's 30 ms: "[x]" repeated without an address took 0.5 s). Not read: Vue's components (only React's
+  were seen on a real page), subtitles inside a stream (Shaka, hls.js, dash.js: "TTML and DFXP subtitles" below),
+  `.ass` files. Plyr, MediaElement, OpenPlayerJS and Clappr keep `<track>` elements.
+- **Long lists:** up to 8 files are read whole, as `<track>` elements always were. Of a longer list (an API's, which may
+  count downloads) only the one the page shows and those in the user's subtitle language are read, 8 at most. The menu
+  lists the others by name (`unread`), and one is read when it is first switched on, saved or resynced: by the page's
+  frame with the page's rights (`READ_SUBTITLE`), and only an address that frame named itself. mpv gets the read ones.
+- **Cues the page has read itself** (a home-made player, a `blob:`): the `<video>`'s text tracks are
+  written out as WebVTT. hls.js and dash.js put a stream's own subtitles there too, only as far as the page has
+  loaded: for a video through MSE, cues count only when they span 75% of its length, and never for a live one.
+- **Bounds:** 64 files and 64 MB as for `<track>` elements, http(s) only, asked with the page's own rights (the content
+  script's fetch), 16 tracks of cues of 2 MB. Labels are text.
+- **When:** as the page's stream is found, and only while FastStream is on (a page it was off on had
+  every `<track>` file fetched for each new stream), else at the moment it is switched on. **No opening waits for
+  them** (before, a detected stream's did, for every track, up to 12 s): a player that asks while the page's answer
+  is due gets none, then all at once and by the page's names (`LATE_SUBTITLES`). The page is asked again 3 s and 10 s
+  after the player opened, for slower files and for a page that lists its subtitles late. An answer comes after 0.9 s
+  at most (`withinMs`) with what is read by then; a slower file is read on and is in the next. mpv's hand-off waits as
+  long as it did (1 s, and 250 ms at its end).
+- **Whose they are, in a page that goes on to its next video without loading anew:** each answer is the page's whole
+  list (named only: a file the background has, `known`), and what an earlier answer had besides goes (`listedCaptions`).
+  A late look counts only while the page has the address and the video it had at the opening (`subtitlesOf`), so the
+  next video's never come into a player that still shows this one; that video is the one the player took, which may be
+  out of the page by then. A file only the network saw goes by the time of the tab's last address change
+  (`subtitlesOfVideo`).
+- **Tests:** `pageSubtitles.test.mjs` (each player's shape, other videos' lists, hostile pages), `contentScript.test.mjs`,
+  `backgroundDetection.test.mjs` ("the captions of a page"), `backgroundMpvSubtitles.test.mjs` (the play message), and
+  `player-subtitles.e2e.mjs`: the libraries' pinned releases, each set up as its docs say, a page's own player in React,
+  and a list of 40. JW Player and Playerjs have no npm release: the first by its typings only, the second by its setup
+  string.
 
 ## Player engines: reasons behind the code
 
@@ -2033,6 +2089,21 @@ hoster hides it three ways, all common among streaming hosters:
   wide PNG in 16-28 ms; the real JPEG-wrapped segment in 1.6 ms; 8 MB holding no media in 45 ms.
   `wrappedSegments.test.mjs` builds each shape (the PNGs' rows filtered with all five filters);
   `hidden-streams.e2e.mjs` plays gzip-in-pixels PNG segments in Firefox, and fails on 1.3.82.277.
+
+**A subtitle file at a download address (2026-12-25).** On a film page the owner named, the player draws its
+subtitles itself: no `<track>`, no text track on its `<video>`. Its menu is a JSON list from a subtitle
+API (40 languages), and only the one picked is asked for, from an address that names no type
+(`/download/subencoding-utf8/.../file/1957543328`), sent as `application/force-download`; only
+`Content-Disposition: attachment; filename="....srt"` says what it is. `classifyResponse` went by the address and the
+Content-Type and dropped it. Where both tell nothing it now takes the server's name for the file (`fileNameOf`,
+RFC 6266's two forms), and the track is listed under that name: the address's last part was "1957543328". Only for a
+player's fetch or a `<track>` (`xmlhttprequest`, `media`): an image, a script or a file the user saves can carry such a
+name too, and the add-on fetches what it lists with more rights than the page has. `text/vtt`
+at such an address is left out on purpose: seek-bar thumbnails and an HLS stream's subtitle pieces come as that too.
+The list itself, before a subtitle is picked, is in the state of a React component around the `<video>` ("The subtitles
+a page's own player offers"): 36 files of an API that counts downloads (its answer: `download-quota: 200`), so not all
+of them are read.
+`StreamDetection.test.mjs`, `page-subtitles.e2e.mjs` (a page with such a list and menu).
 
 **Frames with no address of their own.** A player script often builds its frame itself: an
 `<iframe>` without `src` that it writes into (`about:blank`), or one with `srcdoc`. Firefox

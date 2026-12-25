@@ -4,7 +4,10 @@ import {URLUtils} from '../player/utils/URLUtils.mjs';
 import {contentTypeOf, modeFromContentType, modeFromMediaType} from './ManifestTypes.mjs';
 
 /** @typedef {import('./MultiRegexMatcher.mjs').MultiRegexMatcher} MultiRegexMatcher */
-/** @typedef {{kind: 'ignore'}|{kind: 'subtitles'}|{kind: 'source', mode: string}} ResponseKind */
+/**
+ * A subtitle file's name only where the server gave it, not the address.
+ * @typedef {{kind: 'ignore'}|{kind: 'subtitles', name?: string}|{kind: 'source', mode: string}} ResponseKind
+ */
 
 export const SUBTITLE_EXTENSIONS = ['vtt', 'srt', 'ttml', 'dfxp'];
 const TTML_TYPES = ['application/ttml+xml', 'application/ttaf+xml'];
@@ -15,6 +18,14 @@ const TTML_TYPES = ['application/ttml+xml', 'application/ttaf+xml'];
  */
 export function isSubtitles(ext) {
   return SUBTITLE_EXTENSIONS.includes(ext);
+}
+
+/**
+ * @param {string} name - A server's.
+ * @return {string} As a menu can show it: no control or direction characters, no markup, no end of its own.
+ */
+function plainName(name) {
+  return name.replace(/[\p{Cc}\p{Cf}<>/\\]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 80);
 }
 
 /** @type {ResponseKind} */
@@ -58,6 +69,13 @@ export function classifyResponse(details, first, matcher) {
     mode = modeFromContentType(details.responseHeaders);
   }
   if (!mode) {
+    // A download address (/file/1957543328, sent as application/force-download): only the server's name for it tells.
+    // For a player's fetch or a <track> only: any other is the user's own download, or no text.
+    const [, name, nameType] = (details.type === 'xmlhttprequest' || details.type === 'media') &&
+      /^(.*)\.(\w+)$/s.exec(fileNameOf(details.responseHeaders)) || [];
+    if (nameType && isSubtitles(nameType.toLowerCase())) {
+      return {kind: 'subtitles', name: plainName(name)};
+    }
     if (details.type === 'media') {
       mode = modeFromMediaType(details.responseHeaders);
       if (!mode) {
@@ -169,6 +187,24 @@ export function isHtmlResponse(headers) {
   const contentType = headers?.find((header) => header.name.toLowerCase() === 'content-type');
   const type = contentType?.value?.split(';')[0].trim().toLowerCase();
   return type === 'text/html' || type === 'application/xhtml+xml';
+}
+/**
+ * The name the server gives the file (Content-Disposition), '' for none.
+ * @param {Array<{name: string, value?: string}>} [headers]
+ * @return {string}
+ */
+export function fileNameOf(headers) {
+  const value = headers?.find((header) => header.name.toLowerCase() === 'content-disposition')?.value || '';
+  const encoded = /;\s*filename\*\s*=\s*utf-8'[^']*'([^;\s]+)/i.exec(value);
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1]);
+    } catch (e) {
+      // Not percent-encoded: the plain name counts.
+    }
+  }
+  const plain = /;\s*filename\s*=\s*(?:"([^"]*)"|([^;"]+))/i.exec(value);
+  return (plain?.[1] ?? plain?.[2] ?? '').trim();
 }
 /**
  * Only the statuses Firefox follows, to a Location; 304 is the file itself, from the cache.
