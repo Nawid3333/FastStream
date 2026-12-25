@@ -98,6 +98,8 @@ export class DownloadManager {
     this.calmUntil = 0;
     this.lastSlowDown = 0;
     this.probing = false;
+    /** @type {?number} How many downloads this video's server takes at once, once it refused one more. */
+    this.ceiling = null;
     // Retired while delivering: out of this.downloaders, but a reset, pause or destroy still stops them.
     /** @type {Set<StandardDownloader>} */
     this.retiring = new Set();
@@ -399,8 +401,14 @@ export class DownloadManager {
     return Number.isFinite(limit) && limit >= 0 ? Math.min(Math.max(Math.floor(limit), 1), 6) : 6;
   }
 
+  /** @return {number} What the player may use by itself: the option, or fewer where the server refused more. */
+  mostDownloaders() {
+    return Math.min(this.downloaderLimit(), this.ceiling ?? Infinity);
+  }
+
   addDownloader() {
     this.testing = false;
+    this.ceiling = null;
     this.droppedDownloaders = 0;
     this.downloaders.push(new StandardDownloader(this));
     // The user's choice (the add-downloader key): all of them run, short of video too.
@@ -433,6 +441,9 @@ export class DownloadManager {
       return;
     }
     this.lastSlowDown = now;
+    // The next probe stops below what was refused. Refused at that or below it, the server counts something else.
+    const ran = this.runningCount();
+    this.ceiling = ran >= 2 && !(this.ceiling && ran <= this.ceiling) ? ran - 1 : null;
     this.throttled = true;
     this.testing = false;
     this.probing = false;
@@ -822,7 +833,7 @@ export class DownloadManager {
   giveDownloaderBack() {
     if (this.droppedDownloaders <= 0) return;
     this.droppedDownloaders--;
-    if (this.downloaders.length < this.downloaderLimit()) {
+    if (this.downloaders.length < this.mostDownloaders()) {
       this.downloaders.push(new StandardDownloader(this));
     } else {
       this.droppedDownloaders = 0;
@@ -846,7 +857,7 @@ export class DownloadManager {
     this.endProbe(false);
     this.perConnection = true;
     this.perConnectionFound = true;
-    while (!this.throttled && this.downloaders.length < this.downloaderLimit()) this.downloaders.push(new StandardDownloader(this));
+    while (!this.throttled && this.downloaders.length < this.mostDownloaders()) this.downloaders.push(new StandardDownloader(this));
   }
 
   /**
@@ -968,7 +979,7 @@ export class DownloadManager {
                   const share = speed >= this.lastSpeed * (1 + 0.5 / this.lastSpeedCount);
                   this.perConnection = this.perConnection !== false && share;
                 }
-                if (this.downloaders.length < this.downloaderLimit()) {
+                if (this.downloaders.length < this.mostDownloaders()) {
                   console.log('Adding downloader, speed: ' + speed);
                   this.lastSpeedCount = this.downloaders.length;
                   this.downloaders.push(new StandardDownloader(this));
@@ -1068,6 +1079,7 @@ export class DownloadManager {
     this.rangeOrder = new RangeOrder();
 
     this.failed = 0;
+    this.ceiling = null;
     this.holdUntil = 0;
     this.lastSlowDown = 0;
     // A failure's cooldown is the last video's.

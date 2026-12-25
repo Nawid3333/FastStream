@@ -1438,6 +1438,12 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
     not) the same; HLS and DASH the same there, and every measure the same on the 6 Mbit/s line,
     with 3 connections capped, with 20 % of answers cut, and on the 3 Mbit/s line falling to a
     quarter (preview, stalls and seeks). A first DASH +21 ms (p 0.032) did not repeat.
+- **A server that takes so many connections and no more gets that many (2026-12-25, `ceiling`).** Each 429 or 503 halves the
+  downloaders, and the probe after the calm period climbed past the same limit again. nginx answers one connection too many with
+  503 by default (`limit_conn`). The player remembers one fewer than ran at the refusal, and the next probe stops there. Refused
+  at that number or below it, it forgets it: the server counts something else (requests a minute). So do the next video and the
+  add-downloader key. Simulated, 180 s of a 4 Mbit/s video: two connections allowed at 3 Mbit/s each, 31.0 -> 6.7 s stalled and
+  146 -> 246 s of video loaded; four at 1.5 Mbit/s, 15.0 -> 6.9 s and 174 -> 229 s. Limits on requests per time: the same.
 - **A file that keeps failing costs no connection (2026-12-25).** A failed download takes a downloader away (the server may
   refuse one connection too many) and sets every failed fragment waiting again. A segment gone from the server (404) was asked
   for again by that, once for each downloader: simulated with 3 Mbit/s a connection, 6 connections went to 1 in 22 s and stayed

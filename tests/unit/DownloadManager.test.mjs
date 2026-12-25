@@ -1285,6 +1285,59 @@ describe('DownloadManager', () => {
       expect(manager.slowDowns).toBe(0);
     });
 
+    describe('how many downloads the server took (ceiling)', () => {
+      /** @param {number} running - A manager with this many downloaders, all downloading. */
+      const refusedAt = (running) => {
+        const manager = new DownloadManager(client());
+        manager.downloaders = Array.from({length: running}, () => Object.assign(finished(), {entry: {}}));
+        manager.slowDown(0);
+        return manager;
+      };
+      const probe = (manager) => {
+        vi.advanceTimersByTime(DownloadManager.MaxCalmPeriodMs);
+        manager.onDownloaderFinished(manager.downloaders[0], {status: DownloadStatus.DOWNLOAD_COMPLETE});
+        expect(manager.probing).toBe(true);
+        for (let i = 0; i < 40 && manager.testing; i++) {
+          manager.downloaders.slice().forEach((d) => {
+            d.getSpeed = () => 1e6;
+            manager.onDownloaderFinished(d, {status: DownloadStatus.DOWNLOAD_COMPLETE});
+          });
+        }
+      };
+
+      it('climbs back to it and stays, instead of asking for one too many each time', () => {
+        // A server allowing four connections (503 to a fifth): each probe went past it and halved them, down to two or one.
+        const manager = refusedAt(5);
+        expect(manager.downloaders).toHaveLength(2);
+        probe(manager);
+        expect(manager.downloaders).toHaveLength(4);
+        expect(manager.throttled).toBe(false);
+        expect(manager.limitedPerConnection()).toBe(true);
+      });
+
+      it('forgets it where the server refuses that many too: it counts something else', () => {
+        const manager = refusedAt(5);
+        manager.downloaders = Array.from({length: 4}, () => Object.assign(finished(), {entry: {}}));
+        vi.advanceTimersByTime(DownloadManager.SlowDownSettleMs);
+        manager.slowDown(0);
+        expect(manager.downloaders).toHaveLength(2);
+        expect(manager.ceiling).toBe(null);
+        probe(manager);
+        expect(manager.downloaders).toHaveLength(6);
+      });
+
+      it('takes none from a download refused alone, and forgets it with the key and the next video', async () => {
+        expect(refusedAt(1).ceiling).toBe(null);
+        const manager = refusedAt(4);
+        expect(manager.ceiling).toBe(3);
+        manager.addDownloader();
+        expect(manager.ceiling).toBe(null);
+        const next = refusedAt(4);
+        await next.reset();
+        expect(next.ceiling).toBe(null);
+      });
+    });
+
     it('doubles the calm period per slow-down in a row, up to MaxCalmPeriodMs, never below Retry-After', () => {
       const manager = new DownloadManager(client());
       const calmAfter = (retryAfter) => {
