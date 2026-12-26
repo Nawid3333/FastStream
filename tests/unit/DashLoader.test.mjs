@@ -123,6 +123,30 @@ describe('DashLoader and DashFragment, one segment through both paths', () => {
     };
   }
 
+  it('keeps no copy of a segment the store has no place for in a live stream, or in one of several periods', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const forgottenIn = async (dynamic, periods) => {
+      const getFile = vi.fn(() => ({abort() {}}));
+      const forgetCompletedFile = vi.fn();
+      const player = {
+        source: {headers: {}},
+        client: {getFragment: () => null, getFragments: () => []},
+        dash: {isDynamic: () => dynamic, getStreamController: () => ({getStreams: () => Array(periods)})},
+        getClient: () => ({downloadManager: {getFile, forgetCompletedFile}}),
+      };
+      const [request, response] = [dashRequest(SEGMENT_URL), {status: 0}];
+      dashLoaderFactory(player)().load(request, response);
+      await getFile.mock.calls[0][1].onSuccess({responseURL: SEGMENT_URL, getDataFromBlob: async () => new ArrayBuffer(1)}, null);
+      expect(heardOf(request, response)).toBe('success');
+      return forgetCompletedFile.mock.calls.map(([details]) => details.url);
+    };
+    const {url} = new DashFragment({...dashRequest(SEGMENT_URL).customData.request, level: 'video-v1', duration: 4}).getContext();
+    expect(await forgottenIn(true, 1)).toEqual([url]);
+    expect(await forgottenIn(false, 4)).toEqual([url]);
+    // The race above: its place comes with the manifest's segments, and takes this download over.
+    expect(await forgottenIn(false, 1)).toEqual([]);
+  });
+
   it('names the segment as the store does, so its bytes are not downloaded twice', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const getFile = vi.fn(() => ({abort() {}}));

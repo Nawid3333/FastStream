@@ -1,4 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {PLAYBACK_PRIORITY} from '../../chrome/player/network/StandardDownloader.mjs';
 import {HLSLoaderFactory as hlsLoaderFactory} from '../../chrome/player/players/hls/HLSLoader.mjs';
 
 // What HLSLoader tells hls.js on a failure decides what it does next: the playlist loader takes no
@@ -82,6 +83,46 @@ describe('HLSLoader, a download that failed', () => {
     const [error, errorContext] = callbacks.onError.mock.calls[0];
     expect(error).toEqual({code: 404, text: 'Not Found'});
     expect(errorContext).toBe(context);
+  });
+
+  it('asks at playback\'s priority for a playlist, a key and a segment it has no place for', () => {
+    const {player, getFile} = makePlayer();
+    const Loader = hlsLoaderFactory(player);
+    const frag = {sn: 5, trackID: 0, level: 0};
+    new Loader().load({url: 'http://127.0.0.1/a.m3u8', type: 'level', responseType: 'text'}, {}, playlistCallbacks());
+    new Loader().load({url: 'http://127.0.0.1/key', frag, keyInfo: {}, responseType: 'arraybuffer'}, {}, fragmentCallbacks());
+    new Loader().load({url: 'http://127.0.0.1/seg5.ts', frag}, {}, fragmentCallbacks());
+    expect(getFile.mock.calls.map((call) => call[2])).toEqual([PLAYBACK_PRIORITY, PLAYBACK_PRIORITY, PLAYBACK_PRIORITY]);
+  });
+
+  it('reports a playlist the player stopped as an error, but not one hls.js stopped', () => {
+    // hls.js takes no abort of a playlist: a tab put in the background stayed at "Loading".
+    const {player, getFile} = makePlayer();
+    const Loader = hlsLoaderFactory(player);
+    const [stopped, given] = [playlistCallbacks(), playlistCallbacks()];
+    new Loader().load({url: 'http://127.0.0.1/a.m3u8', type: 'manifest'}, {}, stopped);
+    getFile.mock.calls[0][1].onAbort({stats: {}});
+    const loader = new Loader();
+    loader.load({url: 'http://127.0.0.1/b.m3u8', type: 'level'}, {}, given);
+    loader.abort();
+    getFile.mock.calls[1][1].onAbort({stats: {}});
+    vi.advanceTimersByTime(1000);
+    expect(stopped.onError).toHaveBeenCalledTimes(1);
+    expect(given.onError).not.toHaveBeenCalled();
+  });
+
+  it('keeps no copy of a live playlist held back for its next part: its address is another one each time', async () => {
+    const {player, getFile} = makePlayer();
+    const forgetCompletedFile = vi.fn();
+    player.getClient = () => ({downloadManager: {getFile, getIdentifier: (details) => details.url, forgetCompletedFile}});
+    const Loader = hlsLoaderFactory(player);
+    for (const [url, deliveryDirectives] of [['http://127.0.0.1/a.m3u8', null], ['http://127.0.0.1/a.m3u8?_HLS_msn=7', {msn: 7}]]) {
+      const callbacks = playlistCallbacks();
+      new Loader().load({url, type: 'level', responseType: 'text', deliveryDirectives}, {}, callbacks);
+      await getFile.mock.lastCall[1].onSuccess({stats: {}, responseURL: url, getDataFromBlob: async () => '#EXTM3U'}, null);
+      expect(callbacks.onSuccess).toHaveBeenCalledTimes(1);
+    }
+    expect(forgetCompletedFile.mock.calls.map(([details]) => details.url)).toEqual(['http://127.0.0.1/a.m3u8?_HLS_msn=7']);
   });
 
   it('reports a failed playlist without an HTTP status as an error too', () => {
@@ -316,7 +357,7 @@ describe('HLSLoader, init segments', () => {
     expect(requestFragment).not.toHaveBeenCalled();
     expect(getFile).toHaveBeenCalledTimes(1);
     expect(getFile.mock.calls[0][0]).toMatchObject({url: other.url, headers: {...headers, Cookie: 'session=test'}});
-    expect(player.fragmentRequester.decryptionFor).toHaveBeenCalledWith(other, headers);
+    expect(player.fragmentRequester.decryptionFor).toHaveBeenCalledWith(other, headers, PLAYBACK_PRIORITY);
   });
 
   it('fails a load it could not start, rather than leaving hls.js waiting for it', () => {

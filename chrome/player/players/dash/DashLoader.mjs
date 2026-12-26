@@ -263,6 +263,10 @@ export function DASHLoaderFactory(player) {
             return;
           }
           end.success(data, /** @type {string} */ (entry.responseURL));
+          // Live, or of a later period: the store has no place for it, so nothing would ever free it.
+          if (/** @type {?string} */ (request.type) === 'MediaSegment' && (player.dash.isDynamic() || player.dash.getStreamController().getStreams().length > 1)) {
+            downloadManager.forgetCompletedFile(context);
+          }
         },
         /**
          * @param {LoadStats} stats

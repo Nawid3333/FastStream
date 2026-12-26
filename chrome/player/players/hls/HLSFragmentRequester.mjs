@@ -81,10 +81,11 @@ export class HLSFragmentRequester {
   /**
    * The postProcessor that decrypts a taken-over segment; HLSLoader's own download of one needs it too.
    * @param {HlsFragment} frag
-   * @param {Object<string, string>} [loaderHeaders] - Loader headers before adding any source headers.
+   * @param {Object<string, string>|undefined} loaderHeaders - Loader headers before adding any source headers.
+   * @param {number} priority - The segment's: with one connection a key behind it was waited for by it for good.
    * @return {?((entry: DownloadEntry, response: LoaderResponse) => Promise<LoaderResponse>)}
    */
-  decryptionFor(frag, loaderHeaders) {
+  decryptionFor(frag, loaderHeaders, priority) {
     const decryptdata = frag?.fs_oldcryptdata;
     if (!decryptdata) {
       return null;
@@ -118,7 +119,7 @@ export class HLSFragmentRequester {
           console.log('key aborted', err);
           reject(err);
         },
-      });
+      }, priority);
     });
     // Handled where it is awaited: a segment aborted or answered from the store never awaits it.
     keyPromise.catch(() => {});
@@ -161,7 +162,7 @@ export class HLSFragmentRequester {
       // Login headers only to the source's own site (VideoSource.headersFor).
       ...sourceHeadersFor(source, context.url),
     };
-    const decrypt = this.decryptionFor(frag, config.headers);
+    const decrypt = this.decryptionFor(frag, config.headers, priority);
 
     return this.player.getClient().downloadManager.getFile({
       ...context,

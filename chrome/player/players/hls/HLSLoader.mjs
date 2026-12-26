@@ -1,5 +1,6 @@
 // @ts-check
 import {STALL_TIMEOUT_MS} from '../../network/FetchLoader.mjs';
+import {PLAYBACK_PRIORITY} from '../../network/StandardDownloader.mjs';
 import {sourceHeadersFor} from '../../VideoSource.mjs';
 import {segmentProcessor} from './HLSFragmentRequester.mjs';
 import {storeIndex} from './HLSFragmentStore.mjs';
@@ -15,7 +16,7 @@ const SEGMENT_RETRIES = {maxRetry: 2, retryDelay: 1000, maxRetryDelay: 2000};
 
 /**
  * @typedef {import('../../modules/hls.mjs').LoaderContext & {frag?: HlsFragment,
- *   keyInfo?: import('../../modules/hls.mjs').KeyLoaderInfo}} HlsLoadContext
+ *   keyInfo?: import('../../modules/hls.mjs').KeyLoaderInfo, deliveryDirectives?: ?Object}} HlsLoadContext
  */
 
 /**
@@ -232,7 +233,7 @@ export function HLSLoaderFactory(player) {
             }
           },
 
-        }, this.segmentConfig(segmentKey), 1000);
+        }, this.segmentConfig(segmentKey), PLAYBACK_PRIORITY);
 
         this.loader = loader;
 
@@ -266,7 +267,7 @@ export function HLSLoaderFactory(player) {
         },
       };
       // A segment the store has no place for: decrypted here when taken over (hls.js decrypts none), and cut to its media.
-      const decrypt = isPlaylist ? null : player.fragmentRequester?.decryptionFor(/** @type {HlsFragment} */ (requestContext.frag), requestContext.headers);
+      const decrypt = isPlaylist ? null : player.fragmentRequester?.decryptionFor(/** @type {HlsFragment} */ (requestContext.frag), requestContext.headers, PLAYBACK_PRIORITY);
       if (!isPlaylist && !details.keyInfo) {
         details.postProcessor = segmentProcessor(decrypt ?? null);
       } else if (decrypt) {
@@ -278,6 +279,12 @@ export function HLSLoaderFactory(player) {
         if (player.loadedManifests.has(key)) downloadManager.forgetCompletedFile(details);
         player.loadedManifests.add(key);
       }
+      // hls.js's playlist loader passes no onAbort: a failure goes as an error, which hls.js retries.
+      const playlistFailed = () => {
+        const error = this.stats.error || {code: 0, text: 'Download failed'};
+        this.callbacks?.onError?.(error, /** @type {HlsLoadContext} */ (this.context), null, this.stats);
+      };
+      // At playback's priority: hls.js asks for each of these to play on.
       this.loader = downloadManager.getFile(details, {
         /**
          * @param {DownloadEntry} entry
@@ -313,6 +320,8 @@ export function HLSLoaderFactory(player) {
               data: data,
             }, this.stats, /** @type {HlsLoadContext} */ (this.context), null);
           }
+          // A live playlist held back for its next part has another address each time: nothing asks for this one again.
+          if (isPlaylist && requestContext.deliveryDirectives) downloadManager.forgetCompletedFile(details);
         },
         /**
          * @param {LoadStats} stats
@@ -330,9 +339,7 @@ export function HLSLoaderFactory(player) {
             this.copyStats(entry.stats);
             if (!this.callbacks) return;
             if (isPlaylist) {
-              // hls.js's playlist loader passes no onAbort: a failure goes as an error, which hls.js retries.
-              const error = this.stats.error || {code: 0, text: 'Download failed'};
-              this.callbacks.onError?.(error, /** @type {HlsLoadContext} */ (this.context), null, this.stats);
+              playlistFailed();
             } else {
               this.reportFailure(failureKey);
             }
@@ -343,8 +350,10 @@ export function HLSLoaderFactory(player) {
           this.copyStats(entry.stats);
           this.stats.aborted = true;
           if (this.callbacks?.onAbort) this.callbacks.onAbort(this.stats, /** @type {HlsLoadContext} */ (this.context), null, null);
+          // Stopped by the player (downloads paused, one connection fewer), not by hls.js, which would wait for good.
+          else if (isPlaylist && !this.abortedByHls) setTimeout(playlistFailed, 1000);
         },
-      });
+      }, PLAYBACK_PRIORITY);
     }
 
     abort() {
