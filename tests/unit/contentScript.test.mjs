@@ -164,17 +164,22 @@ describe('SCRAPE_CAPTIONS', () => {
       expect(labels(await page.send({type: 'SCRAPE_CAPTIONS'}))).toEqual(['2.0', '2.1', '2.2', '2.3']);
     });
 
-    it('lets go of the last video\'s files once the next one\'s are asked for', async () => {
+    it('lets go of the last video\'s texts once the next one\'s are asked for; a player still open can read its files', async () => {
       const {page, video} = pageOf();
-      const read = (n) => page.send({type: 'READ_SUBTITLE', url: list(n, 1)[0].url});
+      const read = (url) => page.send({type: 'READ_SUBTITLE', url});
       await page.send({type: 'SCRAPE_CAPTIONS'});
+      // Its file is gone from the server: the cues the page has are its text.
+      const gone = addTrack(page, 'https://cdn.example/gone.vtt');
+      gone.track = {cues: [{startTime: 0, endTime: 1, text: 'Hello'}]};
       await page.send({type: 'SCRAPE_CAPTIONS'});
-      expect(await read(1)).toMatchObject({data: 'WEBVTT'});
+      expect((await read('https://cdn.example/gone.vtt')).data).toContain('Hello');
       video.currentSrc = 'blob:https://site.example/2';
+      gone.remove();
       page.window.player.config.subtitles = list(2, 4);
       await page.send({type: 'SCRAPE_CAPTIONS'});
-      expect(await read(1)).toBe(null);
-      expect(await read(2)).toMatchObject({data: 'WEBVTT'});
+      expect((await read('https://cdn.example/gone.vtt')).data).toBe(null);
+      expect(await read(list(1, 1)[0].url)).toMatchObject({data: 'WEBVTT'});
+      expect(await read(list(2, 1)[0].url)).toMatchObject({data: 'WEBVTT'});
     });
 
     it('counts how long a list is by that list, not by what was read before', async () => {

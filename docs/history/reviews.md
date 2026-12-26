@@ -2349,3 +2349,9 @@ Codex on #1099 (6 findings, 2026-12-26):
 - **A page that never loads anew kept every video's subtitle files** (`offeredSubtitles`).
 - Rejected: with a window per stream, mpv's menu offers qualities nobody can answer for. Its script leaves those out while
   FastStream does not follow the window.
+
+Codex on those fixes, three taken: **the subtitle files of the video before could not be read any more by a player still open** (their
+texts go, their addresses stay), **episodes told apart by the query alone, or written as relative names, were still mixed**
+(`namesPlaying` compares addresses), **a look out of time dropped what it had found**. Left as it is: whether the user picked what the
+tab shows instead of the episode is told by whether they look at that tab (`isLookedAt`). Wrong only within the seconds an episode
+takes to load, for a site that rewrites its address while the user watches it, or a pick in a tab left at once.

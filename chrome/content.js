@@ -997,8 +997,8 @@
       sendResponse([]);
       return true;
     }
-    // A page that never loads anew would keep every video's.
-    if (next) offeredSubtitles.clear();
+    // A page that never loads anew would keep the texts of every video. A player still open may ask for a file again.
+    if (next) offeredSubtitles.forEach((offered) => Object.assign(offered, {track: null, reading: null}));
     if (!request.late || !subtitlesOf) subtitlesOf = now;
     subtitlesOf.playing ||= now.playing;
 

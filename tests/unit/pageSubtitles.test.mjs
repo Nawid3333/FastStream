@@ -1,5 +1,5 @@
 import vm from 'node:vm';
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import pageObjectsSource from '../../chrome/page-objects.js?raw';
 import pageSubtitlesSource from '../../chrome/page-subtitles.js?raw';
 
@@ -158,8 +158,25 @@ describe('PageSubtitles.find, the files a player lists', () => {
     for (const text of [script, script.replaceAll('/', '\\/')]) {
       expect(files(text, ['https://cdn.example/v/ep%202.mp4?t=9'])).toEqual(['https://cdn.example/s/2.vtt']);
     }
+    // Told apart by the query alone, and written as the page's own files.
+    const numbered = [1, 2].map((n) => `{"file":"[720p]/v/video.mp4?a=1\\u0026ep=${n}","subtitle":"/s/${n}.vtt"}`).join();
+    expect(files(numbered, ['https://site.example/v/video.mp4?a=1&ep=2'])).toEqual(['https://site.example/s/2.vtt']);
+    expect(files(`[${episode(1)},${episode(2)}]`.replaceAll('https://cdn.example/v/', ''), ['https://site.example/watch/ep%202.mp4']))
+        .toEqual(['https://cdn.example/s/2.vtt']);
     // None names what plays: as before, whatever there is.
     expect(files(script, ['blob:https://site.example/1'])).toHaveLength(3);
+  });
+
+  it('Playerjs: keeps what it found when the time is over at a later script', () => {
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const later = {get textContent() {
+      now = 1e6;
+      return 'subtitle: "/s/late.vtt"';
+    }};
+    const doc = documentOf({'script:not([src])': [{textContent: 'subtitle: "/s/first.vtt"'}, later]});
+    expect(find({doc}).files.map((file) => file.url)).toEqual(['https://site.example/s/first.vtt']);
+    clock.mockRestore();
   });
 
   it('Playerjs: ends in time on a script that never ends', () => {

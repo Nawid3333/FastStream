@@ -314,7 +314,7 @@ export function autoOpenInMpv(tab, url, headers) {
     return;
   }
   // It stays where it is there, in front or behind; what the user picked in the tab meanwhile raises it.
-  const staying = !episode || isEpisodesPage(tab) ? Promise.resolve(episode) : isLookedAt(tab).then((looked) => !looked);
+  const staying = episode && (isEpisodesPage(tab) || isLookedAt(tab).then((looked) => !looked));
   const page = tab.mpvPage;
   const wanted = handOffStillWanted(tab);
   if (Logging) console.log('[MPV] forwarding detected stream to mpv:', url);

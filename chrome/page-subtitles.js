@@ -62,15 +62,6 @@ const PageSubtitles = (() => {
     }
   }
 
-  /** @param {string} path @return {string} As a page may write it: "Film 1.mp4" for "Film%201.mp4". */
-  function decoded(path) {
-    try {
-      return decodeURI(path);
-    } catch (e) {
-      return path;
-    }
-  }
-
   /** @param {string} url @return {string} Without what a session adds to it. */
   const fileOf = (url) => url.split(/[?#]/)[0];
 
@@ -83,6 +74,8 @@ const PageSubtitles = (() => {
     constructor(base, playing) {
       this.base = base;
       this.playing = new Set(playing.map(fileOf));
+      // As asked for: a site can have one file name for all its videos.
+      this.requested = new Set(playing);
       /** @type {Map<string, SubtitleFile & {place: ?Place}>} */
       this.byUrl = new Map();
       /** @type {Map<Place, Array<string>>} The videos named in an entry of a list. */
@@ -153,15 +146,21 @@ const PageSubtitles = (() => {
     }
 
     /**
-     * @param {string} text - A script's.
-     * @return {boolean} Whether it names a file that plays.
+     * @param {string} text - Of an object in a script.
+     * @return {number} 2: it names a file that plays, 1: one but for what follows its name, 0: none.
      */
     namesPlaying(text) {
-      const plain = text.replace(/\\\//g, '/');
-      return [...this.playing].some((file) => {
-        const path = file.replace(/^[a-z]+:\/\/[^/]*/i, '');
-        return path.length > 1 && (plain.includes(path) || plain.includes(decoded(path)));
-      });
+      let named = 0;
+      for (const [, double, single] of text.matchAll(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'/g)) {
+        const value = (double ?? single).replace(/\\u([\da-f]{4})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))).replace(/\\\//g, '/');
+        // Playerjs's "[720p]url,[480p]url or url" too.
+        for (const part of value.split(/\[[^\]]{0,80}\]|,(?=\s*\[)|\s+or\s+/)) {
+          const address = addressOf(part.trim().replaceAll(' ', '%20'), this.base);
+          if (address && this.requested.has(address.href)) return 2;
+          if (address && this.playing.has(fileOf(address.href))) named = 1;
+        }
+      }
+      return named;
     }
 
     /**
@@ -230,13 +229,13 @@ const PageSubtitles = (() => {
    * @param {Look} left
    */
   function fromScripts(doc, files, left) {
-    /** @type {Array<{entries: ReturnType<typeof parsePlayerjsSubtitle>, plays: boolean}>} */
+    /** @type {Array<{entries: ReturnType<typeof parsePlayerjsSubtitle>, plays: number}>} */
     const setups = [];
     // subtitle:"..." in a script, "subtitle":"..." in JSON.
     const pattern = /\bsubtitle["']?\s{0,20}:\s{0,20}(?:"([^"\n]+)"|'([^'\n]+)')/g;
     for (const script of doc.querySelectorAll('script:not([src])')) {
       const text = script.textContent || '';
-      if (performance.now() > left.until) return;
+      if (performance.now() > left.until) break;
       if (text.length > MAX_SCRIPT || !text.includes('subtitle')) continue;
       for (const match of text.matchAll(pattern)) {
         if (performance.now() > left.until) break;
@@ -245,8 +244,8 @@ const PageSubtitles = (() => {
       }
     }
     // Of a playlist's, one for each episode, only that of the one that plays.
-    const own = setups.filter(({plays}) => plays);
-    for (const {entries} of own.length ? own : setups) entries.forEach((entry) => files.add(entry));
+    const most = Math.max(...setups.map(({plays}) => plays));
+    for (const {entries, plays} of setups) if (plays === most) entries.forEach((entry) => files.add(entry));
   }
 
   /**
