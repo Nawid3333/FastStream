@@ -258,7 +258,7 @@ describe('the background after a hand-off', () => {
     decodes(bg.ports.at(-1));
     await bg.wait(100);
     // Asked over the relay, not with a helper process a second.
-    expect(bg.native.filter((m) => m.type === 'ipc')).toEqual([]);
+    expect(bg.native.filter((m) => m.type === 'ipc' && JSON.stringify(m.commands).includes('hwdec'))).toEqual([]);
     expect(bg.titles.get(1)).toBe(HW_TITLE);
     const session = bg.session;
     bg.unload();

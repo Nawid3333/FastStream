@@ -11,8 +11,11 @@ import {cutToLength} from './MpvTarget.mjs';
 export const OfferSeconds = 15;
 // The banners' time and a little more: a click in their last moment still counts.
 export const OfferWaitMs = 17000;
-// How long the window may take to say what it does.
+// How long mpv may take to answer a question.
 export const WindowAskMs = 2000;
+// One that starts or opens its file answers late, and knows no file at first: asked on, not taken for an idle one.
+export const WindowBusyMs = 10000;
+export const WindowBusyPollMs = 250;
 // mpv-config sets it while faststream-offer.lua runs.
 export const OfferProperty = 'user-data/faststream/offer';
 // mpv-config's queue (Scripts/queue/) publishes how many wait behind what plays; absent, there is no queue.
@@ -23,7 +26,7 @@ export const MaxTitleChars = 60;
 const MaxTextChars = 2048;
 
 /** @typedef {'here'|'queue'|'window'|'none'|'closed'} OfferChoice */
-/** @typedef {{id: string, settle: (choice: OfferChoice) => void}} PendingOffer */
+/** @typedef {{id: string, settle: (choice: OfferChoice) => void, withdraw: () => void}} PendingOffer */
 /** @typedef {{offer: ?PendingOffer}} OfferHolder */
 /**
  * queueTitle and queueDetail only where the window queues: the third banner.
@@ -42,9 +45,10 @@ export const WindowQuestions = Object.freeze([
 
 /**
  * What the window's replies to WindowQuestions say; null when it did not answer (mpv always has idle-active).
- * free: nothing to lose there, idle or at its end. queued: how many wait in its queue, null without a queue.
+ * free: nothing to lose there, idle or at its end. opening: not idle, its file not known yet. queued: how many wait in
+ * its queue, null without a queue.
  * @param {Array<{error: string, data?: *}>} replies
- * @return {?{free: boolean, path: ?string, title: string, offers: boolean, queued: ?number}}
+ * @return {?{free: boolean, opening: boolean, path: ?string, title: string, offers: boolean, queued: ?number}}
  */
 export function readWindow(replies) {
   if (!Array.isArray(replies) || replies.length !== WindowQuestions.length || replies[0]?.error !== 'success') {
@@ -53,8 +57,10 @@ export function readWindow(replies) {
   /** @param {number} i */
   const value = (i) => replies[i]?.error === 'success' ? replies[i].data : undefined;
   const path = typeof value(2) === 'string' && value(2) ? value(2) : null;
+  const free = value(0) === true || value(1) === true;
   return {
-    free: value(0) === true || value(1) === true || path === null,
+    free,
+    opening: !free && path === null,
     path,
     title: typeof value(3) === 'string' ? value(3) : '',
     offers: value(4) === 1 || value(4) === true,
@@ -103,30 +109,30 @@ const Run = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toStr
 let offers = 0;
 
 /**
- * Shows the offer in the window and waits for its answer: none once the wait is over (the banners are taken down) or a
- * newer offer replaced it; closed when the window went (endOffer).
+ * Shows the offer in the window and waits for its answer: none once the wait is over or it is withdrawn (the banners are
+ * taken down); closed when the window went (endOffer).
  * @param {OfferHolder} holder - The window's state.
  * @param {{command: (command: Array<*>) => void}} watcher - The window's relay.
  * @param {OfferTexts} texts
  * @return {Promise<OfferChoice>}
  */
 export function offerStream(holder, watcher, texts) {
-  endOffer(holder, 'none');
   const id = `${Run}-${++offers}`;
   return new Promise((resolve) => {
     /** @type {PendingOffer} */
     const pending = {
       id,
+      withdraw: () => {
+        watcher.command(['script-message', 'faststream-offer-cancel', id]);
+        pending.settle('none');
+      },
       settle: (choice) => {
         clearTimeout(timer);
         if (holder.offer === pending) holder.offer = null;
         resolve(choice);
       },
     };
-    const timer = setTimeout(() => {
-      watcher.command(['script-message', 'faststream-offer-cancel', id]);
-      pending.settle('none');
-    }, OfferWaitMs);
+    const timer = setTimeout(pending.withdraw, OfferWaitMs);
     holder.offer = pending;
     watcher.command(offerCommand(id, texts));
   });

@@ -17,8 +17,8 @@ import {WebUtils} from '../utils/WebUtils.mjs';
 import {DOMElements} from './DOMElements.mjs';
 import {StatusTypes} from './StatusManager.mjs';
 
-// How long an mpv request may go unanswered before the button sends again: past the waits before it and mpv's
-// question to a window that plays (2 s to ask the window, 17 s for the answer, MpvOffer.mjs).
+// How long an mpv request may go unanswered before the button sends again: past mpv's question to a window that plays
+// (MpvOffer.mjs). A video that waits longer, for the questions before its own, is asked about once all the same.
 const MPV_ANSWER_WAIT_MS = 30000;
 
 /**
@@ -51,7 +51,10 @@ export class SaveManager {
     this.client = client;
     this.downloadURL = null;
     // One request at a time: a second click would send the stream twice.
-    this.mpvSending = false;
+    /** @type {?ReturnType<typeof setTimeout>} */
+    this.mpvSending = null;
+    // The newest request: the button's message is its own, also once the button is free again.
+    this.mpvNewest = null;
     // What Utils.downloadURL answered for the last download of downloadURL.
     this.downloadURLDownload = undefined;
     // ... and for each of its downloads: the URL goes once all of them are over.
@@ -116,11 +119,14 @@ export class SaveManager {
     });
 
     if (this.mpvSending) return;
-    this.mpvSending = true;
-    // A background that went away never answers: the button is freed after a while.
-    const sendingTimer = setTimeout(() => {
-      this.mpvSending = false;
-    }, MPV_ANSWER_WAIT_MS);
+    // A background that went away never answers: the button is freed after a while. Only this request's answer frees it
+    // earlier: one before it can be answered later than that.
+    const sending = this.mpvNewest = this.mpvSending = setTimeout(() => answered(), MPV_ANSWER_WAIT_MS);
+    const answered = () => {
+      clearTimeout(sending);
+      if (this.mpvSending === sending) this.mpvSending = null;
+      return this.mpvNewest === sending;
+    };
     this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_sending'), 'info');
 
     // mpv carries on where this player is, with the subtitles it shows (as SubRip,
@@ -131,10 +137,6 @@ export class SaveManager {
       srt: SubtitleUtils.cuesToSrt(track.cues),
     }));
 
-    const answered = () => {
-      clearTimeout(sendingTimer);
-      this.mpvSending = false;
-    };
     try {
       this.sendMpvOpen(source, headers, startTime, subtitles, answered);
     } catch (e) {
@@ -156,7 +158,7 @@ export class SaveManager {
    * @param {Array<{name: string, value: string}>} headers
    * @param {number} startTime
    * @param {Array<{label: string, srt: string}>} subtitles
-   * @param {() => void} answered - Called first when the background answers.
+   * @param {() => boolean} answered - Called first when the background answers; whether no newer request was sent.
    */
   sendMpvOpen(source, headers, startTime, subtitles, answered) {
     chrome.runtime.sendMessage({
@@ -171,9 +173,18 @@ export class SaveManager {
       startTime: startTime >= 1 ? startTime : undefined,
       subtitles: subtitles.length > 0 ? subtitles : undefined,
     }, (response) => {
-      answered();
+      const newest = answered();
+      /**
+       * Sent again meanwhile: the message is the newer request's.
+       * @param {?string} message
+       * @param {string} type
+       * @param {number} [expiry]
+       */
+      const say = (message, type, expiry) => {
+        if (newest) this.setStatusMessage(StatusTypes.MPV, message, type, expiry);
+      };
       if (chrome.runtime.lastError) {
-        this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_fail'), 'error', 3000);
+        say(Localize.getMessage('player_mpv_fail'), 'error', 3000);
         return;
       }
       // The host's own reason when it gave one ("mpv executable not found", "mpv is
@@ -181,25 +192,30 @@ export class SaveManager {
       const reason = response && !response.ok && !response.noHost && typeof response.error === 'string' ?
         response.error : '';
       if (response && response.vpn) {
-        this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_vpn'), 'warning', 12000);
+        say(Localize.getMessage('player_mpv_vpn'), 'warning', 12000);
+        return;
+      }
+      // Asked about for a newer request: this player's, or another tab's.
+      if (response && response.dropped) {
+        say(null, 'info');
         return;
       }
       // Answered no in mpv, or not at all: nothing failed.
       if (response && response.declined) {
-        this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_declined'), 'info', 3000);
+        say(Localize.getMessage('player_mpv_declined'), 'info', 3000);
         return;
       }
       if (response && response.ok) {
-        this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_sent'), 'info', 2000);
+        say(Localize.getMessage('player_mpv_sent'), 'info', 2000);
         // mpv has the stream now, so stop playing it here too: otherwise both
         // players run at once and the user has to come back just to pause.
         if (/** @type {{mpvPausePage?: boolean}} */ (this.client.options).mpvPausePage) {
           this.client.pause().catch(() => {});
         }
       } else if (reason) {
-        this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_fail_reason', [reason]), 'error', 6000);
+        say(Localize.getMessage('player_mpv_fail_reason', [reason]), 'error', 6000);
       } else {
-        this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_fail'), 'error', 3000);
+        say(Localize.getMessage('player_mpv_fail'), 'error', 3000);
       }
     });
   }

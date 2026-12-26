@@ -12,6 +12,8 @@ import {offerMenu, pickInMpv} from './MpvMenuQuality.mjs';
 import {
   MaxTitleChars,
   WindowAskMs,
+  WindowBusyMs,
+  WindowBusyPollMs,
   WindowQuestions,
   answerOffer,
   endOffer,
@@ -317,10 +319,11 @@ export function autoOpenInMpv(tab, url, headers) {
   const staying = episode && (isEpisodesPage(tab) || isLookedAt(tab).then((looked) => !looked));
   const page = tab.mpvPage;
   const wanted = handOffStillWanted(tab);
+  const mpvOn = mpvStillOn(tab);
   if (Logging) console.log('[MPV] forwarding detected stream to mpv:', url);
   Promise.all([tabTitle(tab.tabId), staying]).then(([title, stays]) =>
     openInMpv(tab.tabId, url, tab, headers, resolveMpvContentType(null, tab.url), tab.url, title,
-        {wanted, ...(episode ? {episode} : {}), ...(stays ? {raise: false} : {}), ...(window ? {window} : {})})).then((result) => {
+        {wanted, mpvOn, ...(episode ? {episode} : {}), ...(stays ? {raise: false} : {}), ...(window ? {window} : {})})).then((result) => {
     if (Logging) console.log('[MPV] forward result:', url, JSON.stringify(result));
     // Declined in mpv: the latch stays, so the page's next streams do not ask again.
     if (!isHandOffPage(tab, page) || 'dropped' in result || 'declined' in result || playHereInstead(tab, result)) {
@@ -413,19 +416,22 @@ export function tabSources(tab) {
  */
 /**
  * A stream queued in an mpv window (mpv-config's queue): followed as the window's own once mpv plays it.
- * page and links: the page it was sent from, and that page's episodes (null until read).
- * @typedef {{tabId: number, url: string, qualities: ?MpvQuality[], local: ?string, page: string,
- *   links: ?EpisodeLinksOfTab}} QueuedStream
+ * page and links: the page it was sent from, and that page's episodes (null until read). send: openStream's arguments
+ * after the address, to send it once more to a window of its own (openQueuedInWindow).
+ * path: what mpv's queue has for it, its target or its playlist file: the same video sent from two pages is two there.
+ * @typedef {{tabId: number, url: string, qualities: ?MpvQuality[], local: ?string, path: ?string, page: string,
+ *   links: ?EpisodeLinksOfTab, send: Array<*>}} QueuedStream
  */
 /**
  * One mpv window's: window is the helper's id for it ('' for the one on its own pipe); tabId is NoTab once the tab's
- * stream went to another window; usedAt when it last got a stream; offer the one up in it (MpvOffer.mjs); queued the
+ * stream went to another window; usedAt when it last got a stream; offer the one up in it (MpvOffer.mjs); placing and
+ * inLine the streams placed there one after another (placementTurn), and how many of them are not through; queued the
  * streams sent to its queue, oldest first; mpvQueued how many wait in mpv-config's queue, as mpv last said; heldEnd
  * whether the end of the window's stream was left to that queue (resumeHeldEnd); page the address of the page its
  * stream came from, and links that page's episodes: mpv's episode, whatever the tab shows since; opened the tab opened
  * for the episode after (or before) it, until its stream goes to mpv (left: the tab that stayed on another page); taken counts the streams that took the window.
  * @typedef {{window: string, tabId: number, url: string, qualities: ?MpvQuality[], local: ?string,
- *   usedAt: number, offer: ?import('./MpvOffer.mjs').PendingOffer, placing: Promise<void>, queued: Array<QueuedStream>,
+ *   usedAt: number, offer: ?import('./MpvOffer.mjs').PendingOffer, placing: Promise<void>, inLine: number, queued: Array<QueuedStream>,
  *   mpvQueued: number, heldEnd: boolean, alive: boolean, going: boolean, countdown: ?ReturnType<typeof setTimeout>, countdownAsks: number,
  *   stalled: ?ReturnType<typeof setTimeout>,
  *   links: ?EpisodeLinksOfTab, closedTab: ?{links: EpisodeLinksOfTab, windowId: number, windowClosing: boolean},
@@ -440,86 +446,190 @@ const NoTab = -1;
 export const MpvNextEpisodeWaitMs = 60000;
 
 /**
+ * What a hand-off says of itself while it waits. wanted: its page is still there and its MPV on. mpvOn: only that MPV
+ * was not turned off: a stream mpv asks about, or that waits for its question, is not lost with its page. whileAsked:
+ * runs as it begins to wait (the player's button: pausePlayerWhileAsked).
+ * @typedef {{wanted?: () => boolean, mpvOn?: () => boolean, whileAsked?: () => void}} HandOffState
+ */
+/**
+ * A stream that waits for its window or its question. page, title and visit: the page it was sent from, and the tab's
+ * count of pages then. over: the same video came again and waits in its place. offered: the window that asks about it.
+ * @typedef {{tabId: number|undefined, url: string, page: string, title: *, visit: number|undefined, over: boolean,
+ *   offered: ?MpvWatch}} WaitingStream
+ */
+/** @type {Set<WaitingStream>} */
+const waitingStreams = new Set();
+// The streams that find no window wait here, one at a time: the first starts mpv, and the next finds its window.
+const NoWindow = {placing: Promise.resolve(), inLine: 0};
+
+/**
  * Where a stream goes while FastStream follows mpv windows: to the tab's own window, else the one that got
  * the last stream. One idle or at its end takes it; one that plays asks first (MpvOffer.mjs), and the page waits paused.
- * @param {?TabHolder} tab
+ * One stream at a time, in the order they came, also while mpv starts for the first: each gets its own question.
+ * @param {number|undefined} tabId
  * @param {string} url
  * @param {Array<*>} rest - openInMpv's: the tab sent for (openStream's), headers, type, page, its title, extras.
- * @param {(() => boolean)|undefined} wanted
- * @param {(() => void)|undefined} [whileAsked] - Runs as mpv starts asking (the player's button: pausePlayerWhileAsked).
- * @return {Promise<{extras?: {window?: string, newWindow?: boolean, queue?: boolean},
+ * @param {HandOffState} state
+ * @param {{page: string, visit: number|undefined}} from - The page it was sent from.
+ * @return {Promise<{extras?: {window?: string, newWindow?: boolean, queue?: boolean}, asked?: boolean,
  *   declined?: boolean, dropped?: boolean, release?: () => void}>} release: the caller's once its stream went, or did
- *   not. queue: it goes behind what that window plays.
+ *   not. queue: it goes behind what that window plays. asked: the user said where, whatever became of the page.
  */
-export async function placeStream(tab, url, rest, wanted, whileAsked) {
+export async function placeStream(tabId, url, rest, state, from) {
   const sentFrom = rest[0];
   if (!Mpv.singleInstance || sentFrom?.mpvSentUrls?.has(url) || sentFrom?.mpvSending?.has(url)) {
     return {};
   }
-  const target = mpvWindows.targetFor(tab?.mpvWindow);
-  if (!target?.alive || !target.watcher) return {};
-  // One at a time per window: the next is asked once this one's stream went, and finds the window busy then. A
-  // question up gives way at once: the newer stream wins, the older one is declined.
-  endOffer(target, 'none');
-  const release = await placementTurn(target);
-  // The wait may have been long: the page or MPV gone meanwhile sends nothing, whatever the window.
-  if (wanted && !wanted()) {
-    release();
-    return {dropped: true};
-  }
-  if (!target.alive || !mpvWindows.has(target)) {
-    release();
-    return placeStream(tab, url, rest, wanted, whileAsked);
-  }
+  /** @type {WaitingStream} */
+  const stream = {tabId, url, ...from, title: rest[4], over: false, offered: null};
+  takePlaceOfEarlier(stream);
+  waitingStreams.add(stream);
+  let paused = false;
+  const pauseOnce = () => {
+    if (paused) return;
+    paused = true;
+    const tab = tabOf(tabId);
+    if (tab && tab.isOn && tab.isMpv && state.wanted?.() !== false) pauseTabMedia(tab.tabId);
+    state.whileAsked?.();
+  };
+  const isOver = () => stream.over || state.mpvOn?.() === false;
   try {
-    return {...await askWindow(target, tab, url, rest, wanted, whileAsked), release};
-  } catch (e) {
-    release();
-    throw e;
+    for (;;) {
+      const target = mpvWindows.targetFor(tabOf(tabId)?.mpvWindow);
+      const line = target?.alive && target.watcher ? target : NoWindow;
+      if (line.inLine > 0) pauseOnce();
+      const release = await placementTurn(line);
+      let placed = null;
+      try {
+        // The wait may have been long: MPV turned off meanwhile sends nothing, whatever the window.
+        if (isOver()) {
+          placed = {dropped: true};
+        } else if (line !== NoWindow) {
+          const window = /** @type {MpvWatch} */ (line);
+          placed = window.alive && mpvWindows.has(window) ? await askWindow(window, stream, rest, state, pauseOnce, isOver) : null;
+        } else if (!mpvWindows.targetFor(tabOf(tabId)?.mpvWindow) && !await followPlayingMpv()) {
+          // None to ask: this one starts mpv, unless its page went.
+          placed = state.wanted?.() === false || isOver() ? {dropped: true} : {};
+        }
+      } catch (e) {
+        release();
+        throw e;
+      }
+      if (placed) return {...placed, release};
+      // The window it waited for closed, or the stream before opened one: placed anew.
+      release();
+    }
+  } finally {
+    waitingStreams.delete(stream);
+  }
+}
+
+/** @param {number|undefined} tabId */
+function tabOf(tabId) {
+  return tabId !== undefined && tabId >= 0 ? Tabs.getTab(tabId) : undefined;
+}
+
+/**
+ * The same video again, from a page loaded anew or one the tab came back to: asked about once, as the newest. Its
+ * address often differs then (a token); a page that shows another title has another video, which waits like any other.
+ * @param {WaitingStream} stream
+ */
+function takePlaceOfEarlier(stream) {
+  for (const other of waitingStreams) {
+    if (other.tabId !== stream.tabId) continue;
+    const sameTitle = !other.title || !stream.title || other.title === stream.title;
+    if (other.url === stream.url ||
+      (!!other.page && other.page === stream.page && other.visit !== stream.visit && sameTitle)) {
+      other.over = true;
+      other.offered?.offer?.withdraw();
+    }
   }
 }
 
 /**
- * Waits for the window's placements before this one.
- * @param {MpvWatch} state
+ * Waits for the placements before this one.
+ * @param {{placing: Promise<void>, inLine: number}} line - A window's (MpvWatch), or NoWindow.
  * @return {Promise<() => void>} Ends this one.
  */
-function placementTurn(state) {
-  const before = state.placing;
+function placementTurn(line) {
+  const before = line.placing;
+  line.inLine++;
   /** @type {() => void} */
   let release = () => {};
   /** @type {Promise<void>} */
   const done = new Promise((resolve) => {
-    release = () => resolve();
+    release = () => {
+      line.inLine--;
+      release = () => {};
+      resolve();
+    };
   });
-  state.placing = before.then(() => done);
-  return before.then(() => release);
+  line.placing = before.then(() => done);
+  return before.then(() => () => release());
+}
+
+/**
+ * An mpv that plays on the helper's own pipe though no window is followed (Firefox or the add-on started anew, a link's
+ * stream): followed from here on, without a tab. A stream sent there would replace what it plays unasked.
+ * @return {Promise<boolean>} Whether there is one.
+ */
+async function followPlayingMpv() {
+  const answers = await Mpv.askOnce(WindowQuestions.map((command) => [...command]));
+  // One too busy to answer plays or opens something: followed too, and asked on there (readBusyWindow).
+  const playing = answers && readWindow(answers);
+  if ((answers && (!playing || playing.free)) || mpvWindows.get('')) return !!mpvWindows.get('');
+  addMpvWatch(newMpvWatch('', NoTab, playing?.path || '', null, null));
+  return true;
+}
+
+/**
+ * What a window says of itself, asked on while its mpv starts or opens a file.
+ * @param {MpvWatch} target
+ * @param {() => boolean} isOver
+ * @param {() => void} pauseOnce - The page waits from here on.
+ * @return {Promise<ReturnType<typeof readWindow>>} null when it does not answer, or does not get to a file.
+ */
+async function readBusyWindow(target, isOver, pauseOnce) {
+  const until = Date.now() + WindowBusyMs;
+  for (;;) {
+    const left = until - Date.now();
+    if (left <= 0 || !target.watcher || !target.alive || isOver()) return null;
+    const now = readWindow(await target.watcher.ask(WindowQuestions.map((command) => [...command]), left));
+    if (now && !now.opening) return now;
+    pauseOnce();
+    await new Promise((resolve) => setTimeout(resolve, WindowBusyPollMs));
+  }
 }
 
 /**
  * placeStream's question to its window.
  * @param {MpvWatch} target
- * @param {?TabHolder} tab
- * @param {string} url
+ * @param {WaitingStream} stream
  * @param {Array<*>} rest
- * @param {(() => boolean)|undefined} wanted
- * @param {(() => void)|undefined} whileAsked
- * @return {Promise<{extras?: {window?: string, newWindow?: boolean, queue?: boolean},
- *   declined?: boolean, dropped?: boolean}>}
+ * @param {HandOffState} state
+ * @param {() => void} pauseOnce
+ * @param {() => boolean} isOver
+ * @return {Promise<?{extras?: {window?: string, newWindow?: boolean, queue?: boolean}, asked?: boolean,
+ *   declined?: boolean, dropped?: boolean}>} null: the window went, the stream is placed anew.
  */
-async function askWindow(target, tab, url, rest, wanted, whileAsked) {
-  if (!target.watcher) return {};
+async function askWindow(target, stream, rest, state, pauseOnce, isOver) {
+  const {url} = stream;
   /** @type {{extras?: {window: string}}} */
   const into = target.window ? {extras: {window: target.window}} : {};
-  const now = readWindow(await target.watcher.ask(WindowQuestions.map((command) => [...command]), WindowAskMs));
-  // The page or MPV went while the window was asked: nothing goes.
-  if (wanted && !wanted()) return {dropped: true};
-  // No answer or no faststream-offer.lua (an older mpv setup): it plays there, as before.
-  if (!now || now.free || !now.offers || isSentStream(now.path, url, rest[5]?.qualities || null)) return into;
+  const now = await readBusyWindow(target, isOver, pauseOnce);
+  if (isOver()) return {dropped: true};
+  if (!target.alive) return null;
+  // Nothing to ask about: the page must still be there. Without faststream-offer.lua (an older mpv setup) too.
+  if (now && (now.free || !now.offers || isSentStream(now.path, url, rest[5]?.qualities || null))) {
+    return state.wanted?.() === false ? {dropped: true} : into;
+  }
+  // An mpv that does not say what it does cannot ask, and may play: it keeps it.
+  if (!now) return state.wanted?.() === false ? {dropped: true} : {extras: {newWindow: true}};
   const fresh = offerText(streamTitle({url, title: MpvBackend.sentTitle(rest[4])}), MaxTitleChars);
   const old = offerText(now.title || now.path, MaxTitleChars);
   const queued = now.queued;
-  const asked = offerStream(target, target.watcher, {
+  stream.offered = target;
+  const asked = offerStream(target, /** @type {import('./MpvRelayWatch.mjs').MpvWatcher} */ (target.watcher), {
     hereTitle: chrome.i18n.getMessage('mpv_offer_here_title') || 'Play here',
     hereDetail: chrome.i18n.getMessage('mpv_offer_here_detail', [fresh, old]) || `${fresh}, in place of ${old}`,
     windowTitle: chrome.i18n.getMessage('mpv_offer_window_title') || 'Play in a new window',
@@ -535,16 +645,16 @@ async function askWindow(target, tab, url, rest, wanted, whileAsked) {
   });
   Mpv.raise(target.window).catch((e) => console.warn('Raising the mpv window failed', e));
   // As after a hand-off: mpv has the user's eyes now, whatever the answer.
-  if (tab && tab.isOn && tab.isMpv) pauseTabMedia(tab.tabId);
-  whileAsked?.();
+  pauseOnce();
   const choice = await asked;
+  stream.offered = null;
   if (Logging) console.log('[MPV] mpv\'s answer to the offer:', choice, url);
-  if (wanted && !wanted()) return {dropped: true};
-  if (choice === 'here') return into;
-  if (choice === 'queue' && queued !== null) return {extras: {...into.extras, queue: true}};
+  if (isOver()) return {dropped: true};
+  if (choice === 'here') return {...into, asked: true};
+  if (choice === 'queue' && queued !== null) return {extras: {...into.extras, queue: true}, asked: true};
   // A window of its own, raised and playing as any stream sent to MPV; the one asked plays on. Never minimized: an mpv
   // window minimized from its start has no size, so its Vulkan output cannot start and mpv quits before the stream.
-  if (choice === 'window') return {extras: {newWindow: true}};
+  if (choice === 'window') return {extras: {newWindow: true}, asked: true};
   // none, its time over, or the window closed: nothing goes.
   return {declined: true};
 }
@@ -645,16 +755,30 @@ export function watchMpvFor(tab, url, qualities = null, local = null, window = '
     followPage(current, tab, from);
     return;
   }
-  /** @type {MpvWatch} */
-  const state = {
+  const state = newMpvWatch(window, tab.tabId, url, qualities, local);
+  addMpvWatch(state);
+  followPage(state, tab, from);
+}
+
+/**
+ * @param {string} window
+ * @param {number} tabId - NoTab for a window no tab's stream plays in.
+ * @param {string} url
+ * @param {?MpvQuality[]} qualities
+ * @param {?string} local
+ * @return {MpvWatch}
+ */
+function newMpvWatch(window, tabId, url, qualities, local) {
+  return {
     window,
-    tabId: tab.tabId,
+    tabId,
     url,
     qualities,
     local,
     usedAt: Date.now(),
     offer: null,
     placing: Promise.resolve(),
+    inLine: 0,
     queued: [],
     mpvQueued: 0,
     heldEnd: false,
@@ -670,9 +794,12 @@ export function watchMpvFor(tab, url, qualities = null, local = null, window = '
     page: '',
     watcher: null,
   };
+}
+
+/** @param {MpvWatch} state */
+function addMpvWatch(state) {
   mpvWindows.add(state);
-  state.watcher = Mpv.watch((event) => onMpvWatchEvent(state, event), window);
-  followPage(state, tab, from);
+  state.watcher = Mpv.watch((event) => onMpvWatchEvent(state, event), state.window);
 }
 
 /**
@@ -703,6 +830,9 @@ function tabLeftWindow(before, window) {
   closeReopenedTab(before);
 }
 
+// mpv-config puts a stream back into its queue when no answer came in 30 s; the send itself takes some of that.
+const QueuedWindowWaitMs = 20000;
+
 // More are not remembered: the oldest is followed as a stream without its tab.
 const MaxQueuedStreams = 50;
 
@@ -713,15 +843,17 @@ const MaxQueuedStreams = 50;
  * @param {string} url
  * @param {?MpvQuality[]} qualities
  * @param {?string} local
- * @param {string} [page] - The page it was sent from.
+ * @param {?string} target - The address it was sent as.
+ * @param {string} page - The page it was sent from.
+ * @param {Array<*>} send - openStream's arguments after the address.
  */
-export function noteQueued(window, tab, url, qualities, local, page = tab?.url || '') {
+export function noteQueued(window, tab, url, qualities, local, target, page, send) {
   const state = mpvWindows.get(window);
   if (!state?.alive) return;
   const tabId = tab && typeof tab.tabId === 'number' ? tab.tabId : NoTab;
   /** @type {QueuedStream} */
-  const queued = {tabId, url, qualities, local, page, links: null};
-  state.queued = [...state.queued.filter((item) => item.url !== url), queued].slice(-MaxQueuedStreams);
+  const queued = {tabId, url, qualities, local, path: local ?? target, page, links: null, send};
+  state.queued = [...state.queued.filter((item) => item.path !== queued.path), queued].slice(-MaxQueuedStreams);
   // Read now: the tab can be on another page once mpv gets to it.
   if (tab && isTabOpen(tab)) {
     const shown = tab.mpvPage;
@@ -739,8 +871,10 @@ export function noteQueued(window, tab, url, qualities, local, page = tab?.url |
  * @return {QueuedStream|undefined}
  */
 function queuedAt(state, path) {
-  return state.queued.find((item) => isSentStream(path, item.url, item.qualities) ||
-    (item.local !== null && path === item.local));
+  const exact = state.queued.find((item) => item.path !== null && path === item.path);
+  // Another address of what plays already, a quality picked in mpv: not the same video waiting from another page.
+  if (exact || isSentStream(path, state.url, state.qualities)) return exact;
+  return state.queued.find((item) => isSentStream(path, item.url, item.qualities));
 }
 
 /**
@@ -757,12 +891,68 @@ function followQueued(state, item) {
     watchMpvFor(tab, item.url, item.qualities, item.local, state.window, {page: item.page, links: item.links});
     return;
   }
+  playsWithoutTab(state.window, item);
+}
+
+/**
+ * The window plays a stream whose tab is closed: no tab's episodes, autoplay or keys are its any more. A new window is
+ * followed too: it is the one used last, which the next stream asks.
+ * @param {string} window
+ * @param {{url: string, qualities: ?MpvQuality[], local: ?string}} item
+ */
+function playsWithoutTab(window, item) {
+  const state = mpvWindows.get(window);
+  if (!state?.alive) {
+    if (Mpv.singleInstance) addMpvWatch(newMpvWatch(window, NoTab, item.url, item.qualities, item.local));
+    return;
+  }
   tabLeftWindow(Tabs.getTab(state.tabId), state.window);
   letGoOfTab(state);
+  state.usedAt = Date.now();
   state.heldEnd = false;
   state.url = item.url;
   state.qualities = item.qualities;
   state.local = item.local;
+}
+
+/**
+ * mpv-config's queue: "Play in a new window" on a waiting stream. It left the queue already, and comes back there unless
+ * the answer is ok; what the window asked plays, plays on.
+ * @param {MpvWatch} state
+ * @param {string} token - The question's.
+ * @param {string} path - The stream as mpv's queue has it.
+ * @return {Promise<void>}
+ */
+async function openQueuedInWindow(state, token, path) {
+  const until = Date.now() + QueuedWindowWaitMs;
+  // As it was sent only: the same video from another page has other headers and another title.
+  const item = state.queued.find((waiting) => waiting.path === null ? isSentStream(path, waiting.url, waiting.qualities) :
+    waiting.path === path);
+  let ok = false;
+  try {
+    if (item) {
+      const [, headers, type, pageUrl, title, extras] = item.send;
+      // Behind another send for too long: mpv has it back in its queue by then.
+      const result = await Mpv.openStream(item.url, null, headers, type, pageUrl, title, {...(extras || {}), newWindow: true},
+          () => Date.now() < until);
+      ok = result.ok;
+      if (result.ok) {
+        state.queued = state.queued.filter((other) => other !== item);
+        const tab = Tabs.getTab(item.tabId);
+        if (typeof result.window === 'string') {
+          const local = typeof result.local === 'string' ? result.local : null;
+          if (tab && isTabOpen(tab)) {
+            watchMpvFor(tab, item.url, item.qualities, local, result.window, {page: item.page, links: item.links});
+          } else {
+            playsWithoutTab(result.window, {url: item.url, qualities: item.qualities, local});
+          }
+        }
+      }
+    }
+  } catch (e) {
+    console.error('A queued stream did not get a window of its own', e);
+  }
+  state.watcher?.command(['script-message', 'faststream-queue-window-done', token, ok ? 'ok' : 'failed']);
 }
 
 /**
@@ -922,6 +1112,8 @@ export function onMpvWatchEvent(state, event) {
       } : null,
       text: (key, label) => chrome.i18n.getMessage(key, [label]) || label,
     }).catch((e) => console.error('A quality picked in mpv failed', e));
+  } else if (event.type === 'queue-window') {
+    openQueuedInWindow(state, event.token, event.path);
   } else if (event.type === 'queued') {
     const before = state.mpvQueued;
     state.mpvQueued = event.count;
@@ -1487,6 +1679,16 @@ function handOffStillWanted(tab) {
 }
 
 /**
+ * Whether MPV was not turned off since: a page the tab left, or a closed tab, turned nothing off.
+ * @param {TabHolder} tab
+ * @return {() => boolean}
+ */
+function mpvStillOn(tab) {
+  const page = tab.mpvPage;
+  return () => !!Options.mpvMode && (!isHandOffPage(tab, page) || (tab.isOn && tab.isMpv));
+}
+
+/**
  * A send refused for an outdated helper shows its own tooltip, with what to run (updateTabIcon).
  * @param {TabHolder} tab
  * @param {{ok: boolean, error?: string, noHost?: boolean, hostOutdated?: boolean}} result
@@ -1576,12 +1778,13 @@ export function sendPlayedToMpv(tab, source, video = null, pageUrl = tab.url) {
   Tabs.saveTabState(tab);
   const page = tab.mpvPage;
   const wanted = handOffStillWanted(tab);
+  const mpvOn = mpvStillOn(tab);
   // Only a video of a known length, past its first seconds.
   const time = video?.time;
   const startTime = Number.isFinite(video?.duration) && typeof time === 'number' && time > 5 ? time : undefined;
   tabTitle(tab.tabId).then((title) =>
     openInMpv(tab.tabId, source.url, null, source.headers, resolveMpvContentType(null, pageUrl), pageUrl, title,
-        {startTime, wanted, onPageSwitch: (/** @type {string} */ file) => {
+        {startTime, wanted, mpvOn, onPageSwitch: (/** @type {string} */ file) => {
           sent.also = [...(sent.also || []), file];
           if (tab.mpvLastPlaySend === sent) Tabs.saveTabState(tab);
         }})).then((result) => {
@@ -1653,6 +1856,7 @@ export async function openInMpv(tabId, url, ...rest) {
   const given = rest.slice();
   // The tab can go on to another page while mpv starts: its episodes are not this stream's.
   const sentFrom = (tabId !== undefined && Tabs.getTab(tabId)?.url) || '';
+  const visit = tabOf(tabId)?.mpvPage;
   // Qualities only the page player's menu knows: the choice made at the file's detection, else asked now, beside the
   // waits below.
   const menu = tabId !== undefined && tabId >= 0 && !(rest[5] && 'qualities' in rest[5]) ?
@@ -1774,34 +1978,37 @@ export async function openInMpv(tabId, url, ...rest) {
   }
   const wanted = rest[5]?.wanted;
   const episode = rest[5]?.episode === true;
-  const whileAsked = rest[5]?.whileAsked;
-  if (rest[5] && ('wanted' in rest[5] || 'episode' in rest[5] || 'whileAsked' in rest[5] || 'onPageSwitch' in rest[5])) {
+  /** @type {HandOffState} */
+  const state = {wanted, mpvOn: rest[5]?.mpvOn, whileAsked: rest[5]?.whileAsked};
+  if (rest[5]) {
+    // What only this hand-off reads: not part of the stream.
     rest[5] = {...rest[5]};
-    delete rest[5].wanted;
-    delete rest[5].episode;
-    delete rest[5].whileAsked;
-    delete rest[5].onPageSwitch;
+    for (const name of ['wanted', 'mpvOn', 'episode', 'whileAsked', 'onPageSwitch']) delete rest[5][name];
   }
   // The waits above take seconds on a slow CDN.
   if (wanted && !wanted()) {
     if (Logging) console.log('[MPV] not handed off, its page or MPV went meanwhile:', url);
     return {ok: false, dropped: true};
   }
-  const placed = episode ? {} : await placeStream(tabId !== undefined && tabId >= 0 ? Tabs.getTab(tabId) : null, url,
-      rest, wanted, whileAsked);
+  const placed = episode ? {} : await placeStream(tabId, url, rest, state, {page: sentFrom, visit});
   try {
     if (placed.dropped) {
-      if (Logging) console.log('[MPV] not handed off, its page or MPV went while mpv asked:', url);
+      if (Logging) console.log('[MPV] not handed off, its page or MPV went while it waited, or it came again:', url);
       return {ok: false, dropped: true};
     }
     if (placed.declined) {
       if (Logging) console.log('[MPV] not handed off, declined in mpv:', url);
       return {ok: false, declined: true};
     }
+    // The stream as it is, for a window of its own later on (openQueuedInWindow).
+    const send = Array.from({length: 6}, (_, i) => i === 0 ? null : rest[i]);
     if (placed.extras) rest[5] = {...(rest[5] || {}), ...placed.extras};
+    // The tab's list of what it sent is another page's by now.
+    if (rest[0] && !isHandOffPage(rest[0], /** @type {number} */ (visit))) rest[0] = null;
     // Its turn may come after another send: asked again then (MpvBackend.sendStream).
     const args = Array.from({length: 6}, (_, i) => rest[i]);
-    let result = await Mpv.openStream(url, ...args, wanted);
+    const stillWanted = placed.asked ? state.mpvOn : wanted;
+    let result = await Mpv.openStream(url, ...args, stillWanted);
     // Given the same stream's send, queued for the page before a navigation, and dropped as that page's: this page
     // hands it off itself, placed anew (an mpv window's state is what it is now), from the stream it detected: `url`
     // may be a quality of it by now, whose keyed package comes only from the detected one.
@@ -1812,7 +2019,7 @@ export async function openInMpv(tabId, url, ...rest) {
       delete rest[5].window;
       // Nothing plays there to queue behind: it plays.
       delete rest[5].queue;
-      result = await Mpv.openStream(url, ...Array.from({length: 6}, (_, i) => rest[i]), wanted);
+      result = await Mpv.openStream(url, ...Array.from({length: 6}, (_, i) => rest[i]), stillWanted);
     }
     // By the tab's id: the player's button and the MPV key's play pass no tab.
     if (result && result.ok && tabId !== undefined && tabId >= 0) {
@@ -1823,9 +2030,12 @@ export async function openInMpv(tabId, url, ...rest) {
       const local = typeof result.local === 'string' ? result.local : null;
       if (typeof window === 'string' && rest[5]?.queue) {
         // It waits behind what that window plays: the window follows it once mpv gets to it.
-        noteQueued(window, tab, url, rest[5]?.qualities || null, local, sentFrom);
-      } else if (typeof window === 'string') {
+        noteQueued(window, tab, url, rest[5]?.qualities || null, local, 'target' in result ? result.target ?? null : null,
+            sentFrom, send);
+      } else if (typeof window === 'string' && tab && isTabOpen(tab)) {
         watchMpvFor(tab, url, rest[5]?.qualities || null, local, window, {page: sentFrom, links: null});
+      } else if (typeof window === 'string') {
+        playsWithoutTab(window, {url, qualities: rest[5]?.qualities || null, local});
       }
     }
     return result;

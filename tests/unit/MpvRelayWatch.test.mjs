@@ -163,8 +163,20 @@ describe('the relay watch', () => {
       {type: 'mpv', command: ['observe_property', 4, 'user-data/faststream/queue/count']},
       // The mpv setup's episode buttons show while this holds.
       {type: 'mpv', command: ['set_property', 'user-data/faststream/connected', true]},
+      // And the queue's "Play in a new window" on a waiting stream.
+      {type: 'mpv', command: ['set_property', 'user-data/faststream/opens-queued', true]},
     ]);
     expect(events).toEqual([{type: 'watching'}]);
+  });
+
+  it('tells the queue\'s question for a window of its own, and no broken one', () => {
+    const {events, mpv} = relaying();
+    const says = (...args) => mpv({event: 'client-message', args});
+    says('faststream-queue-window', 'w1', 'https://cdn.test/a.m3u8#fs-id=1');
+    says('faststream-queue-window', '', 'https://cdn.test/a.m3u8');
+    says('faststream-queue-window', 'w2');
+    says('faststream-queue-window-done', 'w1', 'ok');
+    expect(events.slice(1)).toEqual([{type: 'queue-window', token: 'w1', path: 'https://cdn.test/a.m3u8#fs-id=1'}]);
   });
 
   it('observes the decoder\'s properties it is given, and tells each change once, as replies', () => {
@@ -197,7 +209,7 @@ describe('the relay watch', () => {
     watch.hide();
     expect(port.sent).toEqual([RELAY]);
     port.emit({type: 'relaying'});
-    expect(commands(port).map((m) => m.command).slice(5)).toEqual([
+    expect(commands(port).map((m) => m.command).slice(6)).toEqual([
       ['set_property', 'user-data/faststream/autoplay', true],
       ['script-message-to', 'notify', 'hide', 'faststream'],
     ]);
@@ -649,7 +661,7 @@ describe('the relay watch', () => {
     watch.state({});
     watch.state(null);
     watch.state({autoplay: true});
-    expect(commands(port).slice(5).map((m) => m.command)).toEqual([
+    expect(commands(port).slice(6).map((m) => m.command)).toEqual([
       ['set_property', 'user-data/faststream/autoplay', false],
       ['set_property', 'user-data/faststream/autoplay', true],
     ]);
@@ -660,7 +672,7 @@ describe('the relay watch', () => {
     watch.state({autoplay: true, countdown: 5});
     watch.state({autoplay: true, countdown: NaN});
     watch.state({autoplay: false, countdown: 0});
-    expect(commands(port).slice(5).map((m) => m.command)).toEqual([
+    expect(commands(port).slice(6).map((m) => m.command)).toEqual([
       ['set_property', 'user-data/faststream/autoplay', true],
       ['set_property', 'user-data/faststream/countdown', 5],
       ['set_property', 'user-data/faststream/autoplay', true],

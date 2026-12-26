@@ -371,6 +371,43 @@ describe('SaveManager.openInMpv', () => {
     expect(callbacks).toHaveLength(2);
   });
 
+  it('leaves the button to the newer press when the one before it is answered late', async () => {
+    vi.useFakeTimers();
+    try {
+      const callbacks = [];
+      const statuses = [];
+      globalThis.chrome = {runtime: {lastError: undefined, sendMessage: (message, callback) => callbacks.push(callback)}};
+      const client = {
+        ...makeClient({}),
+        source: {url: 'https://cdn.test/a.m3u8', headers: {}},
+        currentTime: 0,
+        options: {},
+        interfaceController: {setStatusMessage: (key, message) => statuses.push(message), subtitlesManager: {activeTracks: []}},
+      };
+      const manager = new SaveManager(client);
+      await manager.openInMpv();
+      vi.advanceTimersByTime(30000);
+      await manager.openInMpv();
+      expect(callbacks).toHaveLength(2);
+      // The background asks about the newer one in its place, or answers the first one only now.
+      for (const answer of [{ok: false, dropped: true}, {ok: false, declined: true}, {ok: false, error: 'busy'}, {ok: true}]) {
+        callbacks[0](answer);
+        expect(statuses.at(-1)).toBe('player_mpv_sending');
+      }
+      await manager.openInMpv();
+      expect(callbacks).toHaveLength(2);
+      callbacks[1]({ok: true});
+      expect(statuses.at(-1)).toBe('player_mpv_sent');
+      await manager.openInMpv();
+      expect(callbacks).toHaveLength(3);
+      // Another tab's player sent the same video again: this one has no newer request, and waits for nothing.
+      callbacks[2]({ok: false, dropped: true});
+      expect(statuses.at(-1)).toBe(null);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('sends again after a send that threw, or got no answer for a while', async () => {
     vi.useFakeTimers();
     try {
