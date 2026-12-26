@@ -15,6 +15,7 @@ import {SaveFragmentFetcher, savedEntry} from '../SaveFragmentFetcher.mjs';
 import {UnplayableAudioError, unplayableCodecsOfMimeType} from '../AudioCodecSupport.mjs';
 import {masterWithoutUnplayableAudio, tsAudioCodecs} from './HLSUnplayableAudio.mjs';
 import {canSaveHlsAudio, saveHlsAudio} from './HLSAudioSave.mjs';
+import {readSaveInit} from './HLSSaveInit.mjs';
 
 /** @typedef {import('./HLSFragment.mjs').HLSFragment} HLSFragment */
 
@@ -220,18 +221,10 @@ export default class HLSPlayer extends EventEmitter {
     const audioLevel = this.hls.audioTracks[this.hls.audioTrack];
 
     // Read before the fragments are pinned: a pinned fragment is unpinned only by its getEntry or the catch.
-    /** @type {Uint8Array|null} */
-    let levelInitData = null;
-    /** @type {Uint8Array|null} */
-    let audioLevelInitData = null;
-
-    if (fragments[-1]) {
-      levelInitData = await this.readInitSegment(fragments[-1]);
-    }
-
-    if (audioFragments[-1]) {
-      audioLevelInitData = await this.readInitSegment(audioFragments[-1]);
-    }
+    const savedOf = (/** @type {number} */ track) => zippedFragments.filter((data) => data.track === track)
+        .map((data) => /** @type {HLSFragment} */ (data.fragment));
+    const levelInitData = await readSaveInit(this, fragments, savedOf(0));
+    const audioLevelInitData = await readSaveInit(this, audioFragments, savedOf(1));
 
     zippedFragments.forEach((data, index) => {
       data.fragment.addReference(ReferenceTypes.SAVER);

@@ -6,6 +6,7 @@ import {SaveFragmentFetcher} from '../SaveFragmentFetcher.mjs';
 import {allDownloaded, copyAudioOfFragments, hasMedia, mediaFragments, pinForSave, unpin} from '../AudioTrackSave.mjs';
 import {storeLevel} from './HLSFragmentStore.mjs';
 import {HLSFragmentRequester} from './HLSFragmentRequester.mjs';
+import {readSaveInit} from './HLSSaveInit.mjs';
 
 /** @typedef {import('./HLSPlayer.mjs').default} HLSPlayer */
 /** @typedef {import('./HLSFragment.mjs').HLSFragment} HLSFragment */
@@ -132,8 +133,7 @@ export async function saveHlsAudio(player, levelId, options) {
   options.registerCancel(() => fetcher.cancel());
 
   // Read before the fragments are pinned: a pinned fragment is unpinned only by its getEntry or unpin().
-  const init = /** @type {HLSFragment|undefined} */ (/** @type {Object<number, *>} */ (stored)[-1]);
-  const initData = init ? await player.readInitSegment(init) : null;
+  const initData = await readSaveInit(player, /** @type {import('./HLSFragmentStore.mjs').FragmentStore} */ (stored), fragments);
 
   const entryOf = (/** @type {import('../Fragment.mjs').Fragment} */ fragment) => client.downloadManager.getEntry(fragment.getContext());
   // A rendition's fMP4 goes to the merger as the separate audio track it is (1); the rest as the level (0).
