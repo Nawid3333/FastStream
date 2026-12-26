@@ -8,7 +8,7 @@
 // - close on Escape and on a click beside the dialog, confirm on Enter, and keep the keys
 //   typed into them from the player's keybinds;
 // - refuse a URL that is none where a URL is asked for;
-// - follow the player's colour theme.
+// - are black, as the player.
 
 import {browser, expect} from '@wdio/globals';
 import fs from 'node:fs';
@@ -20,8 +20,8 @@ async function openPlayer() {
   await browser.url('/player/index.html?t=' + Date.now());
   await browser.waitUntil(async () => browser.execute(() => !!window.fastStream),
       {timeout: 15000, timeoutMsg: 'window.fastStream never appeared'});
-  // main.mjs applies stored options (the colour theme too) once the client exists; it sets
-  // optionsApplied when it has.
+  // main.mjs applies stored options once the client exists; it sets optionsApplied when
+  // it has.
   await browser.waitUntil(async () => browser.execute(() => !!window.fastStream.optionsApplied),
       {timeout: 15000, timeoutMsg: 'the player options never loaded'});
 }
@@ -251,21 +251,12 @@ describe('Dialogs', function() {
     expect(await answer()).toBe('https://example.com/a.vtt');
   });
 
-  it('follows the player\'s colour theme', async function() {
+  it('is black, as the player', async function() {
     await openPlayer();
-    const colours = [];
-    for (const theme of ['default', 'arctic']) {
-      await browser.execute((theme) => {
-        document.body.dataset.theme = theme;
-      }, theme);
-      await open('alert', theme);
-      colours.push(await browser.execute(() => getComputedStyle(document.querySelector('.fs-dialog')).backgroundColor));
-      await browser.keys(['Escape']);
-      await answer();
-    }
-    console.log('      backgrounds:', JSON.stringify(colours));
-    // Dark in the default theme, light in arctic (colors.css: --popwindow-background-color).
-    expect(colours[0]).toBe('rgba(50, 50, 50, 0.9)');
-    expect(colours[1]).toBe('rgba(255, 255, 255, 0.98)');
+    await open('alert', 'black');
+    // colors.css: --popwindow-background-color.
+    expect(await browser.execute(() => getComputedStyle(document.querySelector('.fs-dialog')).backgroundColor)).toBe('rgb(0, 0, 0)');
+    await browser.keys(['Escape']);
+    await answer();
   });
 });

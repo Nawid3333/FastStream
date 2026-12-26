@@ -47,7 +47,7 @@ export const MEASURES = {
  * @typedef {Object} BenchRun
  * @property {{A: string, B: string}} labels
  * @property {{rateMbit: number, ttfbMs: number, jitterMs?: number, jitterFactor?: number,
- *   connMbit?: number, dropPct?: number, hangPct?: number, http2?: boolean}} line
+ *   connMbit?: number, dropPct?: number, hangPct?: number, mutePct?: number, maxConn?: number, http2?: boolean}} line
  * @property {number} rounds
  * @property {number} warmup
  * @property {Object<string, {A: Object<string, number[]>, B: Object<string, number[]>}>} results
@@ -75,12 +75,14 @@ export function renderReport(run) {
       });
     }
   }
-  const {rateMbit, ttfbMs, jitterMs = 0, jitterFactor = 1, connMbit = 0, dropPct = 0, hangPct = 0, http2 = false} = run.line;
+  const {rateMbit, ttfbMs, jitterMs = 0, jitterFactor = 1, connMbit = 0, dropPct = 0, hangPct = 0, mutePct = 0, maxConn = 0, http2 = false} = run.line;
   const extras = [
     jitterMs && rateMbit ? `falling to ${jitterFactor} of its rate every other ${jitterMs} ms` : '',
     connMbit ? `at most ${connMbit} Mbit/s an answer` : '',
     dropPct ? `${dropPct} % of answers cut part-way` : '',
     hangPct ? `${hangPct} % of answers silent part-way, their connection left open` : '',
+    mutePct ? `${mutePct} % of answers never begun` : '',
+    maxConn ? `at most ${maxConn} answers at a time` : '',
   ].filter(Boolean);
   const line = (http2 ? 'HTTP/2, ' : '') + (rateMbit ? `${rateMbit} Mbit/s shared line, ${ttfbMs} ms to first byte` :
     (ttfbMs ? `no rate limit, ${ttfbMs} ms to first byte` : 'local, no limit')) +

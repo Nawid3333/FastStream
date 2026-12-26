@@ -1,5 +1,6 @@
 // @ts-check
 // The qualities a page's own player offers as separate files, for content.js.
+/* global PageObjects, PageWrittenQualities */
 // eslint-disable-next-line no-unused-vars
 const PageQualities = (() => {
   /** @typedef {{url: string, label: string, height: number}} Quality */
@@ -58,6 +59,8 @@ const PageQualities = (() => {
     if (typeof url !== 'string' || !url.trim()) return null;
     try {
       const parsed = new URL(url.trim(), base);
+      // A start time ("a.mp4#t=0.1") is no part of the file.
+      if (parsed.hash.startsWith('#t=')) parsed.hash = '';
       return /^https?:$/.test(parsed.protocol) ? parsed.href : null;
     } catch (e) {
       return null;
@@ -65,22 +68,8 @@ const PageQualities = (() => {
   }
 
   /**
-   * A label as plain text (Artplayer's are HTML). Tags go in a loop: one pass left "<scr<b>ipt>" a tag.
-   * @param {*} label
-   * @return {string}
-   */
-  function plainLabel(label) {
-    let text = String(label ?? '').slice(0, 400);
-    let previous;
-    do {
-      previous = text;
-      text = text.replace(/<[^<>]*>/g, '');
-    } while (text !== previous);
-    return text.replace(/[<>]/g, '').trim().slice(0, 40);
-  }
-
-  /**
-   * One list's entries cleaned up: absolute URLs, each once, labels as text.
+   * One list's entries cleaned up: absolute URLs, each once, labels as text. One without a label is no quality: a
+   * format of the same file.
    * @param {Array<{url: *, label: *}>} entries
    * @param {string} base
    * @return {?Array<Quality>} Null for fewer than two.
@@ -91,7 +80,11 @@ const PageQualities = (() => {
     for (const entry of entries) {
       const url = absolute(entry.url, base);
       if (!url || list.some((e) => e.url === url)) continue;
-      const label = plainLabel(entry.label);
+      // Artplayer's are HTML.
+      let label = PageObjects.plainText(entry.label, 40);
+      if (!label) continue;
+      // A height alone (Plyr's size).
+      if (/^\d{3,4}$/.test(label)) label += 'p';
       list.push({url, label, height: heightOf(label)});
       // Early: each entry is compared with all before it.
       if (list.length > MAX_ENTRIES) return null;
@@ -133,36 +126,10 @@ const PageQualities = (() => {
       for (const source of sources) {
         const attribute = LABEL_ATTRIBUTES.find((name) => source.hasAttribute(name) && /** @type {string} */ (source.getAttribute(name)).trim());
         if (!attribute) continue;
-        let label = /** @type {string} */ (source.getAttribute(attribute)).trim();
-        // Plyr's size is a bare height.
-        if (/^\d{3,4}$/.test(label)) label += 'p';
-        entries.push({url: source.getAttribute('src'), label});
+        entries.push({url: source.getAttribute('src'), label: source.getAttribute(attribute)});
       }
       const list = toList(entries, base);
       if (list) lists.push(list);
-    }
-    return lists;
-  }
-
-  /**
-   * Playerjs's file strings in the page's own scripts (`file:"[360p]...,[720p]..."`).
-   * @param {Document} doc
-   * @param {string} base
-   * @return {Array<Array<Quality>>}
-   */
-  function fromScripts(doc, base) {
-    /** @type {Array<Array<Quality>>} */
-    const lists = [];
-    // file:"..." in a script, "file":"..." in JSON.
-    const pattern = /\bfile["']?\s*:\s*(["'])(\[[^"']{0,40}\][\s\S]*?)\1/g;
-    for (const script of doc.querySelectorAll('script:not([src])')) {
-      const text = script.textContent || '';
-      if (!text.includes('[')) continue;
-      let match;
-      while ((match = pattern.exec(text))) {
-        const list = parsePlayerjsFile(match[2].replace(/\\\//g, '/'), base);
-        if (list && !lists.some((known) => sameList(known, list))) lists.push(list);
-      }
     }
     return lists;
   }
@@ -196,12 +163,13 @@ const PageQualities = (() => {
    * script's own: the page's Function.prototype.apply could not read this script's argument list.
    * @param {*} object
    * @param {string} name
+   * @param {Array<string|number>} [args]
    * @return {*}
    */
-  function call(object, name) {
+  function call(object, name, args = []) {
     try {
       const method = field(object, name);
-      return typeof method === 'function' ? Reflect.apply(method, object, []) : undefined;
+      return typeof method === 'function' ? Reflect.apply(method, object, args) : undefined;
     } catch (e) {
       return undefined;
     }
@@ -263,88 +231,44 @@ const PageQualities = (() => {
   }
 
   /**
-   * The lists the page's player objects hold. `page` is window.wrappedJSObject.
-   * @param {*} page
-   * @param {string} base
-   * @return {Array<Array<Quality>>}
+   * An entry of a player's list, by the names players use.
+   * @param {*} entry
+   * @return {{url: *, label: *}}
    */
-  function fromPlayers(page, base) {
-    /** @type {Array<Array<Quality>>} */
-    const lists = [];
-    /** @param {Array<{url: *, label: *}>} entries */
-    const add = (entries) => {
-      const list = toList(entries, base);
-      if (list && !lists.some((known) => sameList(known, list))) lists.push(list);
-    };
-    if (!page) return lists;
-    // Artplayer: every instance, its option.quality [{html, url}].
-    for (const art of items(field(field(page, 'Artplayer'), 'instances'))) {
-      add(items(field(field(art, 'option'), 'quality')).map((q) => ({url: field(q, 'url'), label: field(q, 'html')})));
-    }
-    // JW Player: the playlist item playing, its sources [{file, label}].
-    try {
-      const jwplayer = field(page, 'jwplayer');
-      if (typeof jwplayer === 'function') {
-        const player = jwplayer();
-        const item = player && typeof player.getPlaylistItem === 'function' ? player.getPlaylistItem() : null;
-        add(items(field(item, 'sources')).map((s) => ({url: field(s, 'file'), label: field(s, 'label')})));
-      }
-    } catch (e) {
-      // Not set up, or not a JW Player after all.
-    }
-    // Video.js: each player's sources [{src, label}] (@silvermine/videojs-quality-selector, the resolution
-    // switchers). Sources without a label are formats of one file, not qualities.
-    for (const player of values(call(field(page, 'videojs'), 'getPlayers'))) {
-      add(items(call(player, 'currentSources')).map((s) => ({url: field(s, 'src'), label: field(s, 'label') ?? field(s, 'res')}))
-          .filter((entry) => entry.label !== undefined && entry.label !== null && String(entry.label).trim()));
-    }
-    // OvenPlayer: every instance, its sources [{file, label}].
-    for (const player of items(call(field(page, 'OvenPlayer'), 'getPlayerList'))) {
-      add(items(call(player, 'getSources')).map((s) => ({url: field(s, 'file'), label: field(s, 'label')})));
-    }
-    // DPlayer keeps no list of its instances: whichever of the page's variables holds one ({options.video.quality,
-    // video}). A const or a module's variable is not on the window.
-    for (const value of globalObjects(page)) {
-      const quality = field(field(field(value, 'options'), 'video'), 'quality');
-      if (!(Number(field(quality, 'length')) > 0)) continue;
-      if (String(field(field(value, 'video'), 'tagName') || '').toUpperCase() !== 'VIDEO') continue;
-      add(items(quality).map((q) => ({url: field(q, 'url'), label: field(q, 'name')})));
-    }
-    return lists;
+  function entryOf(entry) {
+    const first = (/** @type {string[]} */ names) => names.map((name) => field(entry, name)).find((value) =>
+      (typeof value === 'string' && value.trim()) || (typeof value === 'number' && value > 0));
+    return {url: first(['url', 'file', 'src']), label: first(['label', 'html', 'name', 'res', 'height'])};
   }
 
   /**
-   * The lists the page's player elements hold.
+   * The lists the page's players hold now. Only for one fetched or made at run time, which no text of the page has:
+   * page-written-qualities.js reads the others, whatever the player.
    * @param {Document} doc
+   * @param {*} page - window.wrappedJSObject, or null.
    * @param {string} base
-   * @return {Array<Array<Quality>>}
+   * @return {Array<?Array<Quality>>}
    */
-  function fromPlayerElements(doc, base) {
-    /** @type {Array<Array<Quality>>} */
-    const lists = [];
-    /** @param {Array<{url: *, label: *}>} entries */
-    const add = (entries) => {
-      const list = toList(entries, base);
-      if (list && !lists.some((known) => sameList(known, list))) lists.push(list);
-    };
-    // Vidstack: a <media-player>'s qualities, from sources given with their size ({src, width, height}). An HLS or
-    // DASH rendition has no src.
-    for (const player of Array.from(doc.querySelectorAll('media-player')).slice(0, 10)) {
-      add(items(field(pageSide(player), 'qualities')).map((q) => {
-        const height = Number(field(q, 'height')) || 0;
-        return {url: field(q, 'src'), label: height ? `${height}p` : field(q, 'id')};
-      }));
+  function fromPlayers(doc, page, base) {
+    const jwPlayers = [];
+    // By number: one past the last gives an object without a player's methods.
+    for (let i = 0; i < 10; i++) {
+      const player = call(page, 'jwplayer', [i]);
+      if (typeof field(player, 'getPlaylistItem') !== 'function') break;
+      jwPlayers.push(player);
     }
-    // xgplayer's definition menu: each item carries its entry's fields as attributes (url, definition), once
-    // the video could play.
-    for (const menu of Array.from(doc.querySelectorAll('.xgplayer-definition')).slice(0, 10)) {
-      const options = Array.from(menu.querySelectorAll('li[url]')).slice(0, MAX_ENTRIES * 4);
-      add(options.map((option) => ({
-        url: option.getAttribute('url'),
-        label: (option.textContent || '').trim() || option.getAttribute('definition'),
-      })));
-    }
-    return lists;
+    // DPlayer keeps no list of its instances: whichever of the page's variables holds one.
+    const dplayers = globalObjects(page)
+        .filter((value) => String(field(field(value, 'video'), 'tagName') || '').toUpperCase() === 'VIDEO');
+    return [
+      ...items(field(field(page, 'Artplayer'), 'instances')).map((art) => field(field(art, 'option'), 'quality')),
+      ...jwPlayers.map((player) => field(call(player, 'getPlaylistItem'), 'sources')),
+      ...values(call(field(page, 'videojs'), 'getPlayers')).map((player) => call(player, 'currentSources')),
+      ...items(call(field(page, 'OvenPlayer'), 'getPlayerList')).map((player) => call(player, 'getSources')),
+      ...dplayers.map((player) => field(field(field(player, 'options'), 'video'), 'quality')),
+      // Vidstack: an HLS or DASH rendition has no src.
+      ...Array.from(doc.querySelectorAll('media-player')).slice(0, 10).map((player) => field(pageSide(player), 'qualities')),
+    ].map((list) => toList(items(list).map(entryOf), base));
   }
 
   /**
@@ -352,18 +276,28 @@ const PageQualities = (() => {
    * @param {Document} doc
    * @param {*} page - The page's own window, or null.
    * @param {string} base - The page's address, for relative URLs.
+   * @param {string[]} [played] - The files it plays, for the lists only they are found by (page-written-qualities.js).
    * @return {Array<Array<Quality>>}
    */
-  function find(doc, page, base) {
+  function find(doc, page, base, played = []) {
     /** @type {Array<Array<Quality>>} */
     const lists = [];
+    /** @type {Array<Array<{url: *, label: *}>>} */
+    let written = [];
+    const files = /** @type {string[]} */ (played.map((url) => absolute(url, base)).filter(Boolean));
+    try {
+      if (files.length) {
+        written = PageWrittenQualities.find(doc, files, (url) => absolute(url, base), (file) => parsePlayerjsFile(file, base));
+      }
+    } catch (e) {
+      console.warn('Reading the lists the page wrote out failed', e);
+    }
     for (const list of [
       ...fromSourceElements(doc, base),
-      ...fromPlayers(page, base),
-      ...fromPlayerElements(doc, base),
-      ...fromScripts(doc, base),
+      ...fromPlayers(doc, page, base),
+      ...written.map((entries) => toList(entries, base)),
     ]) {
-      if (!lists.some((known) => sameList(known, list))) lists.push(list);
+      if (list && !lists.some((known) => sameList(known, list))) lists.push(list);
     }
     return lists;
   }

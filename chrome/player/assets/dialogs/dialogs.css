@@ -1,13 +1,13 @@
 /*
  * The player's dialogs and toasts (utils/AlertPolyfill.mjs): a <dialog> opened with
  * showModal() and a popover corner, both in the top layer. In the player's colours
- * (fluidplayer/css/colors.css), so they follow its theme.
+ * (fluidplayer/css/colors.css), so they match it.
  */
 
 .fs-dialog,
 .fs-toasts {
   font-family: -apple-system, BlinkMacSystemFont, 'segoe ui', roboto, oxygen-sans, ubuntu, cantarell, 'helvetica neue', 'arial', sans-serif, 'apple color emoji', 'segoe ui emoji', 'segoe ui symbol';
-  font-size: 16px;
+  font-size: calc(16px * var(--ui-scale, 1));
   line-height: 1.4;
 }
 

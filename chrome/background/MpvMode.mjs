@@ -8,6 +8,7 @@ import {BackgroundUtils} from './BackgroundUtils.mjs';
 import {isSamePage} from './EpisodePage.mjs';
 import {MpvBackend} from './MpvBackend.mjs';
 import {hlsPackage} from './MpvHlsPackage.mjs';
+import {offerMenu, pickInMpv} from './MpvMenuQuality.mjs';
 import {
   MaxTitleChars,
   WindowAskMs,
@@ -19,14 +20,14 @@ import {
   readWindow,
 } from './MpvOffer.mjs';
 import {awaitMenuChoice, menuChoiceFor, onPageMenuFile, pageMenuSwitching} from './PageMenuQuality.mjs';
-import {MAX_TRACKS} from './MpvSubtitles.mjs';
 import {isMpvContentType, streamTitle} from './MpvTarget.mjs';
 import {MpvWindows} from './MpvWindows.mjs';
 import {UrlMatchList} from './UrlMatchList.mjs';
 import {youTubeVideo} from './YouTubeVideo.mjs';
-import {AutoEnableList, CaptionScrapeWaitMs, HlsQualitiesWaitMs, Lengths, Logging, Options, PageSubtitles, SourceLengthWaitMs, Tabs, VpnMirror, askFrame, closeReopenedTab, ensureOptions, hlsPackageIo, hlsQualityChoice, isSentStream, isTabOpen, newestOfLongest, notifySeriesEnd, openPlayersWithSources, pageQualityChoice, pauseTabMedia, saveOption, scrapeCaptionsTags, startPagePlayers, tabHasPlayer, tabTitle, takeScrapedCaptions, userTurnedOff} from './background.mjs';
+import {AutoEnableList, CaptionScrapeWaitMs, HlsQualitiesWaitMs, Lengths, Logging, Options, PageSubtitles, SourceLengthWaitMs, Tabs, VpnMirror, askFrame, closeReopenedTab, ensureOptions, hlsPackageIo, hlsQualityChoice, isSentStream, isTabOpen, newestOfLongest, notifySeriesEnd, openPlayersWithSources, pageQualityChoice, pauseTabMedia, saveOption, scrapeCaptionsTags, sendPageMediaHold, startPagePlayers, subtitlesOfVideo, tabHasPlayer, tabTitle, takeScrapedCaptions, userTurnedOff} from './background.mjs';
 
 /** @typedef {import('./TabTracker.mjs').TabHolder} TabHolder */
+/** @typedef {import('./MpvMenuQuality.mjs').MpvQuality} MpvQuality */
 /** @typedef {import('./TabTracker.mjs').FrameHolder} FrameHolder */
 /** @typedef {import('./TabTracker.mjs').TrackedSource} TrackedSource */
 /** @typedef {import('./background.mjs').TabExtras} TabExtras */
@@ -195,14 +196,15 @@ export function inheritMpv(openerTab, tabId) {
 
 /**
  * Read beside the hand-off's other waits; what the page added meanwhile is read when they are done. A frame
- * that does not tell its <track> elements within CaptionScrapeWaitMs keeps those it had.
+ * that does not tell its subtitles within CaptionScrapeWaitMs keeps those it had.
  * @param {TabHolder} tab
  * @return {() => Promise<Array<{label: string, srt: string}>>} The subtitles once the hand-off goes.
  */
 export function pageSubtitlesForMpv(tab) {
-  const subtitlesOf = () => [...tab.getFrames()].flatMap((frame) => frame.getSubtitles());
-  const keyOf = (/** @type {{source?: string, data?: string}} */ sub) => sub && (sub.source || sub.data);
   const silent = new Set();
+  // What toSrt made of each; at the end only of those the page still has.
+  const made = new Map();
+  const toSrt = () => PageSubtitles.toSrt([...tab.getFrames()].flatMap((frame) => subtitlesOfVideo(frame)), made);
   /**
    * @param {FrameHolder} frame
    * @param {number} waitMs
@@ -211,7 +213,7 @@ export function pageSubtitlesForMpv(tab) {
   const scrape = async (frame, waitMs) => {
     let timer;
     const subs = await Promise.race([
-      scrapeCaptionsTags(frame),
+      scrapeCaptionsTags(frame, {waitMs}),
       new Promise((resolve) => {
         timer = setTimeout(() => resolve(null), waitMs);
       }),
@@ -220,20 +222,16 @@ export function pageSubtitlesForMpv(tab) {
     if (subs === null) silent.add(frame);
     takeScrapedCaptions(frame, subs);
   };
-  const early = Promise.all([...tab.getFrames()].map((frame) => scrape(frame, CaptionScrapeWaitMs))).then(async () => {
-    const subs = subtitlesOf();
-    return {read: new Set(subs.map(keyOf)), tracks: await PageSubtitles.toSrt(subs)};
-  }).catch((e) => {
+  const early = Promise.all([...tab.getFrames()].map((frame) => scrape(frame, CaptionScrapeWaitMs))).then(toSrt).catch((e) => {
     console.error('Reading the subtitles of the page for mpv failed', e);
-    return {read: new Set(), tracks: []};
+    return [];
   });
   return async () => {
-    const {read, tracks} = await early;
+    const tracks = await early;
     try {
       await Promise.all([...tab.getFrames()].filter((frame) => !silent.has(frame))
           .map((frame) => scrape(frame, CaptionRescrapeWaitMs)));
-      const late = subtitlesOf().filter((sub) => !read.has(keyOf(sub)));
-      return [...tracks, ...(late.length > 0 ? await PageSubtitles.toSrt(late) : [])].slice(0, MAX_TRACKS);
+      return await toSrt();
     } catch (e) {
       console.error('Reading the subtitles the page added for mpv failed', e);
       return tracks;
@@ -315,13 +313,14 @@ export function autoOpenInMpv(tab, url, headers) {
     endEpisodeWait(tab);
     return;
   }
-  const quiet = episode && isAutoplaysPage(tab);
+  // It stays where it is there, in front or behind; what the user picked in the tab meanwhile raises it.
+  const staying = episode && (isEpisodesPage(tab) || isLookedAt(tab).then((looked) => !looked));
   const page = tab.mpvPage;
   const wanted = handOffStillWanted(tab);
   if (Logging) console.log('[MPV] forwarding detected stream to mpv:', url);
-  tabTitle(tab.tabId).then((title) =>
+  Promise.all([tabTitle(tab.tabId), staying]).then(([title, stays]) =>
     openInMpv(tab.tabId, url, tab, headers, resolveMpvContentType(null, tab.url), tab.url, title,
-        {wanted, ...(episode ? {episode} : {}), ...(quiet ? {raise: false} : {}), ...(window ? {window} : {})})).then((result) => {
+        {wanted, ...(episode ? {episode} : {}), ...(stays ? {raise: false} : {}), ...(window ? {window} : {})})).then((result) => {
     if (Logging) console.log('[MPV] forward result:', url, JSON.stringify(result));
     // Declined in mpv: the latch stays, so the page's next streams do not ask again.
     if (!isHandOffPage(tab, page) || 'dropped' in result || 'declined' in result || playHereInstead(tab, result)) {
@@ -415,7 +414,7 @@ export function tabSources(tab) {
 /**
  * A stream queued in an mpv window (mpv-config's queue): followed as the window's own once mpv plays it.
  * page and links: the page it was sent from, and that page's episodes (null until read).
- * @typedef {{tabId: number, url: string, qualities: ?Array<{url: string}>, local: ?string, page: string,
+ * @typedef {{tabId: number, url: string, qualities: ?MpvQuality[], local: ?string, page: string,
  *   links: ?EpisodeLinksOfTab}} QueuedStream
  */
 /**
@@ -425,7 +424,7 @@ export function tabSources(tab) {
  * whether the end of the window's stream was left to that queue (resumeHeldEnd); page the address of the page its
  * stream came from, and links that page's episodes: mpv's episode, whatever the tab shows since; opened the tab opened
  * for the episode after (or before) it, until its stream goes to mpv (left: the tab that stayed on another page); taken counts the streams that took the window.
- * @typedef {{window: string, tabId: number, url: string, qualities: ?Array<{url: string}>, local: ?string,
+ * @typedef {{window: string, tabId: number, url: string, qualities: ?MpvQuality[], local: ?string,
  *   usedAt: number, offer: ?import('./MpvOffer.mjs').PendingOffer, placing: Promise<void>, queued: Array<QueuedStream>,
  *   mpvQueued: number, heldEnd: boolean, alive: boolean, going: boolean, countdown: ?ReturnType<typeof setTimeout>, countdownAsks: number,
  *   stalled: ?ReturnType<typeof setTimeout>,
@@ -609,7 +608,7 @@ export function syncAllMpvAutoplay() {
  * Only mpv windows of the single-instance use: with a window per stream none is followed.
  * @param {TabHolder} tab
  * @param {string} url
- * @param {?Array<{url: string}>} [qualities]
+ * @param {?MpvQuality[]} [qualities]
  * @param {?string} [local] - The playlist file mpv plays the stream from (a stream's playlists), its path in mpv.
  * @param {string} [window] - The helper's id of the window it plays in, '' for the one on its own pipe.
  * @param {{page: string, links: ?EpisodeLinksOfTab}} [from] - The page it was sent from, and its episodes where they
@@ -712,7 +711,7 @@ const MaxQueuedStreams = 50;
  * @param {string} window
  * @param {?TabHolder} tab
  * @param {string} url
- * @param {?Array<{url: string}>} qualities
+ * @param {?MpvQuality[]} qualities
  * @param {?string} local
  * @param {string} [page] - The page it was sent from.
  */
@@ -916,6 +915,13 @@ export function onMpvWatchEvent(state, event) {
     goToEpisode(state, event.action);
   } else if (event.type === 'choice') {
     answerOffer(state, event.id, event.choice);
+  } else if (event.type === 'quality') {
+    pickInMpv(state, event.pick, {
+      release: Options.mpvPausePage ? (frame) => {
+        if (isTabOpen(frame.tab)) sendPageMediaHold(frame.tab);
+      } : null,
+      text: (key, label) => chrome.i18n.getMessage(key, [label]) || label,
+    }).catch((e) => console.error('A quality picked in mpv failed', e));
   } else if (event.type === 'queued') {
     const before = state.mpvQueued;
     state.mpvQueued = event.count;
@@ -985,7 +991,7 @@ export async function startMpvCountdown(state) {
   const seconds = autoplayCountdownSeconds();
   // A window the tab's stream left counts down to nothing: goToEpisode says so at once.
   if (seconds === 0 || state.tabId === NoTab) {
-    goToEpisode(state, 'next', true);
+    goToEpisode(state, 'next');
     return;
   }
   // A key, the switch, mpv closing or another end while the page is asked wins over this one.
@@ -1009,7 +1015,7 @@ export async function startMpvCountdown(state) {
       `next episode in ${seconds} s (n: now, Space: stop)`, seconds);
   state.countdown = setTimeout(() => {
     state.countdown = null;
-    if (state.alive && Options.mpvAutoplayNext) goToEpisode(state, 'next', true);
+    if (state.alive && Options.mpvAutoplayNext) goToEpisode(state, 'next');
   }, seconds * 1000);
 }
 
@@ -1041,26 +1047,21 @@ export let mpvAutoplayToggles = Promise.resolve();
  * The episode after (or before) mpv's, not after the one the tab may show by now.
  * @param {MpvWatch} state
  * @param {'next'|'previous'} direction
- * @param {boolean} [autoplay] - At an end by itself, not by a key or a button in mpv.
  */
-export async function goToEpisode(state, direction, autoplay = false) {
+export async function goToEpisode(state, direction) {
   const title = chrome.i18n.getMessage(direction === 'next' ? 'player_next_video_label' : 'player_previous_video_label') ||
     (direction === 'next' ? 'Next video' : 'Previous video');
   const tab = Tabs.getTab(state.tabId);
   if (!tab && state.closedTab) {
-    return goToEpisodeInNewTab(state, direction, title, autoplay);
+    return goToEpisodeInNewTab(state, direction, title);
   }
   // An end and a key at the same moment would click the page's link twice, a skipped episode.
   if (state.going) {
     return;
   }
   if (tab && isOpenedFor(state, tab, direction)) {
-    if (!(tab.mpvNextEpisodeUntil > Date.now())) return playEpisodeShown(state, tab, title, autoplay);
+    if (!(tab.mpvNextEpisodeUntil > Date.now())) return playEpisodeShown(state, tab, title);
     // On its way: the wait goes on, not anew, or a stream that came already would no longer count.
-    if (!autoplay) {
-      tab.mpvEpisodeAsked = null;
-      if (isTabOpen(tab)) Tabs.saveTabState(tab);
-    }
     notifyEpisodeLoading(state, title);
     return;
   }
@@ -1072,11 +1073,11 @@ export async function goToEpisode(state, direction, autoplay = false) {
     });
     if (state.tabId !== tab.tabId || !state.alive || state.taken !== taken) return;
     if (!isTabOpen(tab)) {
-      if (state.closedTab) return goToEpisodeInNewTab(state, direction, title, autoplay);
+      if (state.closedTab) return goToEpisodeInNewTab(state, direction, title);
       notifyEpisodeUnavailable(state, title);
       return;
     }
-    if (left) return goToEpisodeFromPageLeft(state, tab, direction, title, left.links, autoplay);
+    if (left) return goToEpisodeFromPageLeft(state, tab, direction, title, left.links);
   }
   if (!tab || !tab.isOn || !tab.isMpv) {
     notifyEpisodeUnavailable(state, title);
@@ -1125,7 +1126,7 @@ export async function goToEpisode(state, direction, autoplay = false) {
   }
   if (Logging) console.log('[MPV autoplay] went on:', direction, tab.tabId);
   // The page clicked the link it named at the hand-off; a button's address is not known.
-  awaitEpisodeStream(state, tab, title, autoplay ? {url: state.links?.[direction] || null} : null);
+  awaitEpisodeStream(state, tab, title, state.links?.[direction] || null);
 }
 
 /**
@@ -1150,11 +1151,10 @@ function notifyEpisodeLoading(state, title) {
  * @param {MpvWatch} state
  * @param {'next'|'previous'} direction
  * @param {string} title
- * @param {boolean} autoplay
  * @param {?TabHolder} [left] - The tab, still open, that shows another page than mpv's episode by now.
  * @return {Promise<void>}
  */
-export async function goToEpisodeInNewTab(state, direction, title, autoplay, left = null) {
+export async function goToEpisodeInNewTab(state, direction, title, left = null) {
   const closed = state.closedTab;
   if (!closed) return;
   const url = direction === 'next' ? closed.links.next : closed.links.previous;
@@ -1220,7 +1220,7 @@ export async function goToEpisodeInNewTab(state, direction, title, autoplay, lef
   tab.mpvReopened = true;
   BackgroundUtils.updateTabIcon(tab);
   if (Logging) console.log('[MPV autoplay] went on in a new tab:', direction, created.id, url);
-  awaitEpisodeStream(state, tab, title, autoplay ? {url} : null);
+  awaitEpisodeStream(state, tab, title, url);
   // Its frames may have come before the continuation did (FRAME_ADDED starts this too).
   startPagePlayers(tab);
 }
@@ -1326,17 +1326,16 @@ async function episodeLeft(state, tab, direction) {
  * @param {'next'|'previous'} direction
  * @param {string} title
  * @param {?EpisodeLinksOfTab} links
- * @param {boolean} autoplay
  * @return {Promise<void>}
  */
-async function goToEpisodeFromPageLeft(state, tab, direction, title, links, autoplay) {
+async function goToEpisodeFromPageLeft(state, tab, direction, title, links) {
   if (!links) {
     notifyEpisodeUnavailable(state, title);
     return;
   }
   const url = links[direction];
   if (url && isSamePage(url, tab.url) && tab.isOn && tab.isMpv) {
-    return playEpisodeShown(state, tab, title, autoplay);
+    return playEpisodeShown(state, tab, title);
   }
   if (!url && !(direction === 'next' && links.seriesEnd) && siteOf(state.page) === siteOf(tab.url)) {
     state.watcher?.notify(title, chrome.i18n.getMessage('mpv_episode_none') || 'none found on the page',
@@ -1365,7 +1364,7 @@ async function goToEpisodeFromPageLeft(state, tab, direction, title, links, auto
     return;
   }
   state.closedTab = {links, windowId, windowClosing: false};
-  await goToEpisodeInNewTab(state, direction, title, autoplay, tab);
+  await goToEpisodeInNewTab(state, direction, title, tab);
   // Not taken (no link that way, MPV off): the tab is still there, and not closed.
   if (state.closedTab?.links === links) state.closedTab = null;
 }
@@ -1376,14 +1375,13 @@ async function goToEpisodeFromPageLeft(state, tab, direction, title, links, auto
  * @param {MpvWatch} state
  * @param {TabHolder} tab
  * @param {string} title
- * @param {boolean} autoplay
  * @return {Promise<void>}
  */
-async function playEpisodeShown(state, tab, title, autoplay) {
+async function playEpisodeShown(state, tab, title) {
   // An offer of this page's stream, declined or not answered, had set it.
   tab.mpvAutoOpened = false;
   tab.mpvSentUrls.clear();
-  awaitEpisodeStream(state, tab, title, autoplay ? {url: tab.url || null} : null);
+  awaitEpisodeStream(state, tab, title, tab.url || null);
   const page = tab.mpvPage;
   const ofPage = () => tabSources(tab).filter((source) => !(source.time < tab.mpvPageAt));
   await Lengths.settle(ofPage, SourceLengthWaitMs);
@@ -1403,11 +1401,11 @@ async function playEpisodeShown(state, tab, title, autoplay) {
 }
 
 /**
- * Whether the tab shows the page autoplay asked for, not one the user went to while its stream was waited for.
+ * Whether the tab shows the page mpv's end or key asked for, not one the user went to while its stream was waited for.
  * @param {TabHolder} tab
  * @return {boolean}
  */
-function isAutoplaysPage(tab) {
+function isEpisodesPage(tab) {
   const asked = tab.mpvEpisodeAsked;
   if (!asked) return false;
   // A button's address is not known: the first page after its click is taken for the episode's.
@@ -1415,7 +1413,22 @@ function isAutoplaysPage(tab) {
 }
 
 /**
- * The site sent the page autoplay asked for, or the one in a tab opened for an episode, on to another address.
+ * Whether the user has the tab in front of them: with mpv in front, no Firefox window is focused.
+ * @param {TabHolder} tab
+ * @return {Promise<boolean>}
+ */
+async function isLookedAt(tab) {
+  try {
+    const {active, windowId} = await chrome.tabs.get(tab.tabId);
+    return active && !!(await chrome.windows.get(windowId)).focused;
+  } catch (e) {
+    // Closed meanwhile.
+    return false;
+  }
+}
+
+/**
+ * The site sent the page mpv's end or key asked for, or the one in a tab opened for an episode, on to another address.
  * @param {TabHolder} tab
  * @param {{type?: string, url: string, redirectUrl?: string}} details - webRequest.onBeforeRedirect's.
  */
@@ -1431,14 +1444,13 @@ export function noteEpisodeRedirect(tab, details) {
  * @param {MpvWatch} state
  * @param {TabHolder} tab
  * @param {string} title
- * @param {?{url: ?string}} asked - The page autoplay asked for (null url: a button's, not known); null for a key's or
- *   button's in mpv. mpv's window stays where it is for that page's stream (isAutoplaysPage).
+ * @param {?string} url - The episode's page (null: a button's, not known). mpv's window stays where it is for its stream.
  */
-export function awaitEpisodeStream(state, tab, title, asked) {
+export function awaitEpisodeStream(state, tab, title, url) {
   tab.continuationOptions = {autoPlay: true, mpvNext: true};
   tab.mpvNextEpisodeUntil = Date.now() + MpvNextEpisodeWaitMs;
   tab.mpvEpisodeWindow = state.window;
-  tab.mpvEpisodeAsked = asked ? {url: asked.url, page: tab.mpvPage} : null;
+  tab.mpvEpisodeAsked = {url, page: tab.mpvPage};
   // Not for a tab closed meanwhile: its state would go back into storage.
   if (isTabOpen(tab)) Tabs.saveTabState(tab);
   notifyEpisodeLoading(state, title);
@@ -1670,17 +1682,15 @@ export async function openInMpv(tabId, url, ...rest) {
   // The page's qualities: mpv gets the one the quality setting asks for, and the list; not for the player's button.
   if (tabId !== undefined && tabId >= 0 && !(rest[5] && 'qualities' in rest[5])) {
     const choice = await pageQualityChoice(Tabs.getTab(tabId), url);
+    const switched = !choice && menu ? await awaitMenuChoice(menu) : null;
     if (choice) {
       if (Logging && choice.url !== url) console.log('[MPV] the page\'s best quality instead:', choice.url);
       url = choice.url;
       rest[5] = {...(rest[5] || {}), qualities: choice.list};
-    } else if (menu) {
-      // No list goes to mpv: the menu's entries have no files.
-      const switched = await awaitMenuChoice(menu);
-      if (switched && switched.url !== url) {
-        if (Logging) console.log('[MPV] the page player\'s menu quality instead:', switched.url);
-        url = switched.url;
-      }
+    } else if (menu && switched) {
+      if (Logging && switched.url !== url) console.log('[MPV] the page player\'s menu quality instead:', switched.url);
+      url = switched.url;
+      rest[5] = {...(rest[5] || {}), qualities: offerMenu(menu.frame, url, switched.qualities, menu)};
     }
   }
   // An HLS stream: its master's quality for the setting, and the list; not for the player's button.

@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "影片的 $1 個片段下載失敗。點擊以重試。"
     },
+    "player_report": {
+        "message": "回報"
+    },
+    "player_report_label": {
+        "message": "回報此問題：開啟已填好的 GitHub 頁面；在您送出之前不會發布任何內容"
+    },
     "player_fragment_allbuffered": {
         "message": "已緩衝 100%"
     },
@@ -1189,48 +1195,6 @@
     },
     "options_general_minisize": {
         "message": "迷你播放器大小"
-    },
-    "options_general_color_theme": {
-        "message": "播放器配色主題"
-    },
-    "options_general_color_theme_desc": {
-        "message": "播放器控制項與選單的顏色。"
-    },
-    "options_general_color_theme_default": {
-        "message": "預設（深色）"
-    },
-    "options_general_color_theme_arctic": {
-        "message": "極地淺色"
-    },
-    "options_general_color_theme_ocean": {
-        "message": "海洋藍"
-    },
-    "options_general_color_theme_neon": {
-        "message": "霓虹夜"
-    },
-    "options_general_color_theme_contrast": {
-        "message": "高對比"
-    },
-    "options_general_color_theme_sunset": {
-        "message": "夕陽光暈"
-    },
-    "options_general_color_theme_forest": {
-        "message": "森林夜"
-    },
-    "options_general_color_theme_slate": {
-        "message": "石板單色"
-    },
-    "options_general_color_theme_amethyst": {
-        "message": "紫晶薄霧"
-    },
-    "options_general_color_theme_desert": {
-        "message": "沙漠沙色"
-    },
-    "options_general_color_theme_mint": {
-        "message": "薄荷清新"
-    },
-    "options_general_color_theme_oled": {
-        "message": "OLED 純黑"
     },
     "options_export_header": {
         "message": "匯入/匯出設定"

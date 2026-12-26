@@ -34,6 +34,49 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('the toolbar button of an off tab', () => {
+  it('is told Off once, and any other look on every page, as a new page takes it back', () => {
+    const count = () => {
+      const asked = Object.keys(calls);
+      calls = {};
+      return asked;
+    };
+    const all = ['title', 'icon', 'badge'];
+    const tab = {tabId: 7, isOn: false};
+    BackgroundUtils.updateTabIcon(tab, true);
+    expect(count()).toEqual(all);
+    BackgroundUtils.updateTabIcon(tab, true);
+    expect(count()).toEqual([]);
+    tab.isOn = true;
+    for (let page = 0; page < 2; page++) {
+      BackgroundUtils.updateTabIcon(tab, true);
+      expect(count()).toHaveLength(3);
+    }
+    tab.isOn = false;
+    BackgroundUtils.updateTabIcon(tab, true);
+    expect(count()).toEqual(all);
+  });
+
+  it('loses the "Off" badge a second later, or with the next page before that', () => {
+    vi.useFakeTimers();
+    try {
+      for (const wait of [0, 1000]) {
+        const tab = {tabId: 7, isOn: false, iconOff: true};
+        BackgroundUtils.updateTabIcon(tab);
+        expect(calls.badge.text).toBe('Off');
+        vi.advanceTimersByTime(wait);
+        BackgroundUtils.updateTabIcon(tab, true);
+        expect(calls.badge.text).toBe('');
+        calls = {};
+        BackgroundUtils.updateTabIcon(tab, true);
+        expect(calls).toEqual({});
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('the toolbar button in MPV mode', () => {
   it('shows "!" and the reason after a failed hand-off', () => {
     BackgroundUtils.updateTabIcon({tabId: 7, isOn: true, isMpv: true, mpvError: 'mpv executable not found'});

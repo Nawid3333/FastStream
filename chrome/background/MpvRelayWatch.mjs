@@ -66,6 +66,9 @@ export const EpisodeMessages = {
 const ChoiceMessage = 'faststream-choice';
 const Choices = new Set(['here', 'queue', 'window', 'none']);
 
+// mpv-config's faststream-quality.lua asks for a quality only the page's player can switch to (MpvMenuQuality.mjs).
+const QualityMessage = 'faststream-quality-pick';
+
 const PathId = 1;
 const EofId = 2;
 const PauseId = 3;
@@ -297,6 +300,8 @@ export function relayWatch(port, onEvent, {decoderProperties = [], window = ''} 
         onEvent({type: 'request', action});
       } else if (name === ChoiceMessage && typeof id === 'string' && id && Choices.has(choice)) {
         onEvent({type: 'choice', id, choice});
+      } else if (name === QualityMessage && typeof id === 'string' && id) {
+        onEvent({type: 'quality', pick: id});
       }
     } else if (event.event === 'property-change' && event.name === QueueCountProperty) {
       // No data: no queue in this mpv, or nothing published yet.

@@ -14,8 +14,6 @@
 </head>
 
 <body>
-    <script src="./preload.mjs" type="module" charset="UTF-8"></script>
-
     <div class="mainplayer fluid_video_wrapper fluid_player_layout_default controls_visible" role="application"
         tabindex="-1">
         <div class="video-container"></div>
@@ -37,6 +35,8 @@
                     <div class="status_message"></div>
                     <div class="status_message"></div>
                     <div class="reset_failed" style="display: none" role="button"></div>
+                    <div class="report_problem" style="display: none" role="button" data-i18n="player_report"
+                        data-i18n-label="player_report_label"></div>
                     <div class="buffering_spinner" style="display: none;">
                         <div class="spinner"></div>
                         <span data-i18n="player_loading"></span>

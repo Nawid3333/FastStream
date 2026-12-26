@@ -5,8 +5,9 @@
 // one picked is turned into a file; controls that leave the page when the mouse rests; a gear,
 // then a "Quality" row, then the list, each built only on its click; Escape closes nothing; a new
 // <video> for each file; and a "1080p" that is the 480p file. Here the page makes a link on the
-// click, as that one decrypts it; each entry is a button in a wrapper of its own, and a small
-// teaser video plays beside the player.
+// click, as that one decrypts it; each entry is a button in a wrapper of its own, the list slides in
+// by animation frames, closed there the menu opens there again, and a small teaser video plays beside
+// the player.
 
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -19,6 +20,7 @@ import {browser, expect} from '@wdio/globals';
 import {h264Encoder} from '../buildFixtures.mjs';
 import {inExtensionPage} from '../extension-page.mjs';
 import {byteRange, sendFile} from '../serveFile.mjs';
+import {EXTENSION_UUID} from '../wdio.extension.conf.mjs';
 
 const PORT = 41969;
 const SITE = `http://127.0.0.1:${PORT}`;
@@ -27,6 +29,8 @@ const FIXTURES = path.resolve(import.meta.dirname, '../fixtures');
 
 let server;
 let workDir;
+// The first file FastStream played.
+let first;
 const files = {};
 
 /**
@@ -76,6 +80,8 @@ function embedPage() {
     const screen = player.querySelector('.screen');
     let controls = null;
     let panel = null;
+    // The menu stands on its list, until its controls leave.
+    let onList = false;
     let idle = 0;
     function mount() {
       screen.textContent = '';
@@ -101,18 +107,32 @@ function embedPage() {
       return el;
     }
     function showList() {
+      onList = true;
       panel.textContent = '';
       QUALITIES.forEach(([label], i) => panel.appendChild(item(label, i === current, () => {
-        current = i;
+        onList = false;
         closePanel();
+        // The one in use loads nothing anew.
+        if (i === current) return;
+        current = i;
         mount();
       })));
+    }
+    // As framer-motion: its first frame sets the start, a later one ends it.
+    function slideToList() {
+      let start = 0;
+      const frame = (now) => {
+        start ||= now;
+        if (now - start < 150) requestAnimationFrame(frame);
+        else if (panel) showList();
+      };
+      requestAnimationFrame(frame);
     }
     function openPanel() {
       panel = document.createElement('div');
       panel.setAttribute('role', 'menu');
       panel.style.cssText = 'position:absolute;right:0;bottom:40px;width:200px';
-      for (const [name, value, onClick] of [['Speed', 'Normal', () => {}], ['Quality', QUALITIES[current][0], () => setTimeout(showList, 150)]]) {
+      for (const [name, value, onClick] of [['Speed', 'Normal', () => {}], ['Quality', QUALITIES[current][0], slideToList]]) {
         const row = document.createElement('div');
         row.tabIndex = 0;
         row.className = 'row';
@@ -122,6 +142,7 @@ function embedPage() {
         row.addEventListener('click', onClick);
         panel.appendChild(row);
       }
+      if (onList) showList();
       player.appendChild(panel);
     }
     function showControls() {
@@ -130,6 +151,7 @@ function embedPage() {
         if (panel) return;
         controls?.remove();
         controls = null;
+        onList = false;
       }, 2000);
       if (controls) return;
       controls = document.createElement('div');
@@ -268,6 +290,7 @@ describe('A page player that makes a file only of the quality picked in its menu
     const state = await playingHeight(480);
     console.log(`      first picture ${pictured} ms after the page was asked for, the 480p file ${Date.now() - started} ms`);
     expect(state.source).toContain('/media/480.mp4?key=');
+    first = state.source;
     expect(state.menu).toEqual(['240p', '360p', '1080p']);
     expect(state.current).toBe('page-quality:2');
     // Chosen before it started: no second start on the switched file (PageMenuQuality.mjs).
@@ -289,5 +312,50 @@ describe('A page player that makes a file only of the quality picked in its menu
       return {picked: window.picked, videos: videos.length, paused: videos.every((v) => v.paused)};
     });
     expect(page).toEqual({picked: '360p', videos: 1, paused: true});
+  });
+
+  it('switches it for a pick in mpv too, its tab hidden, and never when it plays another video than mpv', async function() {
+    await enterPlayer();
+    const {control, frameId} = await browser.execute(() => {
+      const {qualities, pageFrameId} = window.fastStream.source;
+      return {control: qualities[0].control, frameId: pageFrameId};
+    });
+    await browser.switchFrame(null);
+    const page = await browser.getWindowHandle();
+    // As the background asks for a pick in mpv (MpvMenuQuality.mjs), from a page of the add-on beside it.
+    await browser.execute((url) => void window.open(url, '_blank'), `moz-extension://${EXTENSION_UUID}/player/index.html?t=${Date.now()}`);
+    const answers = [];
+    try {
+      await browser.waitUntil(async () => {
+        await browser.switchToWindow((await browser.getWindowHandles()).at(-1));
+        return browser.execute(() => typeof chrome !== 'undefined' && !!chrome.tabs?.query && document.readyState === 'complete').catch(() => false);
+      }, {timeout: 20000, interval: 200, timeoutMsg: 'the add-on\'s page never opened'});
+      // mpv has the first file; the player went on to the 360p one above.
+      for (const playing of [[`${HOSTER}/media/999.mp4`], [first]]) {
+        answers.push(await browser.execute(async (site, frameId, message) => {
+          const tab = (await chrome.tabs.query({})).find((open) => open.url.startsWith(site));
+          return chrome.tabs.sendMessage(tab.id, message, {frameId});
+        }, SITE, frameId, {type: 'PAGE_QUALITY_SELECT', ...control, playing}));
+      }
+      // Asked for again, its tab in front: the one in use loads nothing anew.
+      const tool = await browser.getWindowHandle();
+      await browser.execute((site, frameId, message) => {
+        setTimeout(async () => {
+          const tab = (await chrome.tabs.query({})).find((open) => open.url.startsWith(site));
+          window.again = await chrome.tabs.sendMessage(tab.id, message, {frameId});
+        }, 1500);
+      }, SITE, frameId, {type: 'PAGE_QUALITY_SELECT', ...control, playing: [first]});
+      await browser.switchToWindow(page);
+      await browser.pause(10000);
+      await browser.switchToWindow(tool);
+      answers.push(await browser.execute(() => window.again));
+    } finally {
+      if (await browser.getWindowHandle() !== page) await browser.closeWindow();
+      await browser.switchToWindow(page);
+    }
+    console.log('      answers:', JSON.stringify(answers));
+    expect(answers[0]).toEqual({changed: false, error: 'another video'});
+    expect(answers[1]).toEqual({url: expect.stringContaining('/media/240.mp4?key='), width: 426, height: 240, changed: true});
+    expect(answers[2]).toEqual({...answers[1], changed: false});
   });
 });

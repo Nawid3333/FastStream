@@ -1,7 +1,6 @@
 // @ts-check
 import {AspectRatios} from './AspectRatios.mjs';
 import {ClickActions} from './ClickActions.mjs';
-import {ColorThemes} from './ColorThemes.mjs';
 import {DefaultKeybinds} from './DefaultKeybinds.mjs';
 import {DEFAULT_SEEK_STEP_SIZE, KEYBINDS_VERSION} from '../KeybindUtils.mjs';
 import {BufferKeepDefault} from '../BufferKeep.mjs';
@@ -33,7 +32,6 @@ export const DefaultOptions = {
   // Seconds before the next episode, in the player and in mpv; 0: none.
   autoplayCountdown: 5,
   defaultQuality: `Auto`,
-  colorTheme: ColorThemes.DEFAULT,
   autoEnableURLs: /** @type {string[]} */ ([]),
   customSourcePatterns: ``,
   // Action to key string; saved ones may name actions DefaultKeybinds no longer has.

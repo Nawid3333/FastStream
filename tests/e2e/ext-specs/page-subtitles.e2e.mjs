@@ -39,6 +39,16 @@ const SLOW_VTT = 'WEBVTT\n\n00:00:00.500 --> 00:00:04.000\nSlow but steady\n';
 const SLOW_PIECES = 8;
 const SLOW_PIECE_MS = 450;
 
+// A page whose player draws its subtitles itself: no <track>, a list from an API, and a file asked for once it is
+// chosen, at an address that names no type (/dl/file/7, sent as a download; only the server's name for it says .srt).
+const LISTED = [{id: 7, language: 'English'}, {id: 8, language: 'German'}];
+const DOWNLOADS = {
+  '/dl/file/7': {name: 'Some.Film.2022.1080p.srt', body: '1\r\n00:00:00,500 --> 00:00:04,000\r\nHello from a download\r\n'},
+  '/dl/file/8': {name: 'Some.Film.2022.German.srt', body: '1\r\n00:00:00,500 --> 00:00:04,000\r\nHallo\r\n'},
+  '/dl/file/9': {name: 'Some.Film.2022.nfo', body: '1\r\n00:00:00,500 --> 00:00:04,000\r\nNo subtitles\r\n'},
+};
+const downloaded = [];
+
 let siteServer;
 // Requests for the track that never answers, kept open until the server closes.
 const hanging = new Set();
@@ -74,6 +84,32 @@ describe('subtitles from the page\'s <track> elements', function() {
         res.writeHead(200, {'Content-Type': 'text/xml; charset=utf-8'});
         res.end('<?xml version="1.0"?><transcript><text start="0.5">Hello from the page</text>' +
           '<text start="4" dur="1">Next caption</text></transcript>');
+        return;
+      }
+      if (DOWNLOADS[pathname]) {
+        const {name, body} = DOWNLOADS[pathname];
+        downloaded.push(pathname);
+        res.writeHead(200, {'Content-Type': 'application/force-download', 'Content-Disposition': `attachment; filename="${name}"`});
+        res.end(body);
+        return;
+      }
+      if (pathname === '/api/list') {
+        res.writeHead(200, {'Content-Type': 'application/json'});
+        res.end(JSON.stringify(LISTED));
+        return;
+      }
+      if (pathname === '/own-menu') {
+        res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
+        res.end(`<!doctype html><title>own subtitle menu</title>
+          <video id="v" muted controls preload="auto" style="width: 640px; height: 360px"></video>
+          <script>
+            (async () => {
+              const list = await (await fetch('/api/list')).json();
+              await (await fetch('/dl/file/' + list[0].id)).text();
+              await (await fetch('/dl/file/9')).text();
+              document.getElementById('v').src = '${globalThis.__EXT_FIXTURE_MP4__}?t=${Date.now()}';
+            })();
+          </script>`);
         return;
       }
       if (VTT[pathname]) {
@@ -155,5 +191,30 @@ describe('subtitles from the page\'s <track> elements', function() {
     expect(byLabel['English page track'].times).toEqual([[0.5, 4], [4, 5]]);
     expect(byLabel['Deutsch page track'].language).toBe('de');
     expect(byLabel['Deutsch page track'].text).toEqual(['Hallo von der Seite']);
+  });
+
+  it('hands the player the subtitle file the page\'s own menu loaded, though its address names no type', async function() {
+    await browser.switchFrame(null);
+    await browser.url(`${SITE}/own-menu`);
+
+    await browser.waitUntil(async () => browser.execute(() => {
+      return Array.from(document.querySelectorAll('iframe')).some((f) => f.src.includes('player/index.html'));
+    }), {timeout: 30000, timeoutMsg: 'the in-page player never replaced the page\'s video'});
+    await browser.switchFrame(await browser.$('iframe[src*="player/index.html"]'));
+
+    let tracks = [];
+    await browser.waitUntil(async () => {
+      tracks = await browser.execute(() => {
+        return (window.fastStream?.interfaceController?.subtitlesManager?.tracks || []).map((track) => ({
+          label: track.label,
+          text: track.cues.map((cue) => cue.text),
+        }));
+      });
+      return tracks.length > 0;
+    }, {timeout: 15000, interval: 500, timeoutMsg: 'the player lists no subtitles'});
+
+    expect(tracks).toEqual([{label: 'Some.Film.2022.1080p', text: ['Hello from a download']}]);
+    // The one not chosen is never asked for.
+    expect(downloaded).not.toContain('/dl/file/8');
   });
 });

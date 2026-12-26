@@ -75,7 +75,7 @@ describe('MpvSubtitles.toSrt', () => {
   });
 
   it('reads each URL once, and sends at most what the host takes', async () => {
-    const fetch = vi.fn(async () => response(VTT));
+    const fetch = vi.fn(async (url) => response(VTT.replace('Hello', url)));
     const subs = [];
     for (let i = 0; i < 12; i++) {
       subs.push({source: `https://cdn.test/${i}.vtt`, label: String(i)});
@@ -84,6 +84,32 @@ describe('MpvSubtitles.toSrt', () => {
     const tracks = await new MpvSubtitles({fetch}).toSrt(subs);
     expect(tracks.map((t) => t.label)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7']);
     expect(tracks).toHaveLength(MAX_TRACKS);
+  });
+
+  it('takes the page\'s chosen one, then the user\'s language by tag or by name, of more than the host takes', async () => {
+    const listed = (label, language, more = {}) => ({data: VTT.replace('Hello', label), source: `https://cdn.test/${label}.vtt`, label, language, ...more});
+    const others = Array.from({length: 20}, (_, i) => listed(`Other ${i}`, 'ar'));
+    const subs = [...others, listed('Deutsch (SDH)', ''), listed('Untertitel', 'de-DE'), listed('German 2', ''), listed('Suomi', 'fi', {chosen: true})];
+    const tracks = await new MpvSubtitles({language: async () => 'de'}).toSrt(subs);
+    expect(tracks.map((t) => t.label)).toEqual(['Suomi', 'Deutsch (SDH)', 'Untertitel', 'German 2', 'Other 0', 'Other 1', 'Other 2', 'Other 3']);
+    // Settings that cannot be read, or name no language, change no order.
+    for (const language of [
+      async () => {
+        throw new Error('no storage');
+      },
+      async () => '???',
+    ]) {
+      const same = await new MpvSubtitles({language}).toSrt(subs);
+      expect(same.map((t) => t.label).slice(0, 3)).toEqual(['Suomi', 'Other 0', 'Other 1']);
+    }
+  });
+
+  it('sends the same subtitles found two ways once', async () => {
+    const tracks = await new MpvSubtitles({fetch: async () => response(VTT)}).toSrt([
+      {data: VTT, source: 'cues:0:en:English', label: 'English', language: 'en'},
+      {source: 'https://cdn.test/subs/7f3a.vtt', label: '7f3a'},
+    ]);
+    expect(tracks).toEqual([{label: 'English', srt: SRT}]);
   });
 
   it('leaves out a file larger than the host could take', async () => {

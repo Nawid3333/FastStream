@@ -80,15 +80,15 @@ function joined(...parts) {
 export class SoundConverter {
   /**
    * @param {SoundFile} file
-   * @param {number} trackId - The track's id in the file (its tkhd).
+   * @param {number} number - Which of the file's sound tracks, from 1.
    * @param {SourceBufferWrapper} wrapper - The audio SourceBuffer, made for CONVERTED_MIME.
    * @param {{playhead: () => number, ahead: () => number, ended: () => void, failed: (error: unknown) => void}} events
    *   ahead: seconds to convert past the playhead.
    * @param {() => Promise<Mediabunny>} [load] - The tests' Mediabunny.
    */
-  constructor(file, trackId, wrapper, events, load = loadDecoder) {
+  constructor(file, number, wrapper, events, load = loadDecoder) {
     this.file = file;
-    this.trackId = trackId;
+    this.number = number;
     this.wrapper = wrapper;
     this.events = events;
     this.load = load;
@@ -179,8 +179,8 @@ export class SoundConverter {
           read: (start, end) => this.read(start, end),
         }),
       });
-      const track = (await input.getAudioTracks()).find((audio) => audio.id === this.trackId);
-      if (!track) throw new Error(`The file has no audio track ${this.trackId}`);
+      const track = (await input.getAudioTracks()).find((audio) => audio.number === this.number);
+      if (!track) throw new Error(`The file has no audio track ${this.number}`);
       if (!(await track.canDecode())) throw new Error(`No decoder for ${track.codec}`);
       return {mediabunny, input, track};
     })();

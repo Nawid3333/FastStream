@@ -1,5 +1,7 @@
 // @ts-check
 
+import {PlayerModes} from '../enums/PlayerModes.mjs';
+
 // The user's quality setting picks among the files a page's own player lists (page-qualities.js);
 // the page itself plays its default, often the lowest.
 
@@ -26,18 +28,21 @@ function hostOf(url) {
 
 /**
  * The page's list holding a source's file, by its URL or its address before a redirect. Only
- * files on the matched entry's host: a page script could list any URL.
- * @param {{url: string, requestedUrl?: ?string}} source
- * @param {Array<Array<{url: string}>>} lists - What the page holds (page-qualities.js).
+ * files on the matched entry's host: a page script could list any URL. None for a manifest the page
+ * calls "Auto": it holds the qualities itself.
+ * @param {{url: string, requestedUrl?: ?string, mode?: string}} source
+ * @param {Array<Array<{url: string, label?: string}>>} lists - What the page holds (page-qualities.js).
  * @return {?Array<{url: string, label: string, height: number}>} At least two files, or null.
  */
 export function listForSource(source, lists) {
   if (!source || !Array.isArray(lists)) return null;
-  const urls = [source.url, source.requestedUrl].filter(Boolean);
+  // A start time ("#t=0.1") is no part of the file: the page's lists come without it.
+  const urls = [source.url, source.requestedUrl].filter(Boolean).map((url) => String(url).replace(/#t=.*$/, ''));
+  const manifest = source.mode === PlayerModes.ACCELERATED_HLS || source.mode === PlayerModes.ACCELERATED_DASH;
   for (const list of lists) {
     if (!Array.isArray(list)) continue;
     const played = list.find((entry) => entry && urls.includes(entry.url));
-    if (!played) continue;
+    if (!played || (manifest && /^auto\b/i.test(played.label || ''))) continue;
     const host = hostOf(played.url);
     const sameHost = list.filter((entry) => entry && hostOf(entry.url) === host);
     // A later list may hold it too (the <video>'s <source> elements come first).

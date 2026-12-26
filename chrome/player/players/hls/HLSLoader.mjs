@@ -6,6 +6,7 @@ import {storeIndex} from './HLSFragmentStore.mjs';
 
 // Failures in a row of one segment before hls.js hears an error; until then HLSLoader asks for it again itself.
 const SEGMENT_FAILURES_BEFORE_ERROR = 3;
+const SEGMENT_RETRIES = {maxRetry: 2, retryDelay: 1000, maxRetryDelay: 2000};
 
 /** @typedef {import('../../modules/hls.mjs').Fragment} HlsFragment */
 /** @typedef {import('../../modules/hls.mjs').FragmentLoaderContext} FragmentLoaderContext */
@@ -107,6 +108,15 @@ export function HLSLoaderFactory(player) {
       }
       const error = this.stats.error || {code: 0, text: 'Download failed'};
       this.callbacks.onError?.(error, /** @type {HlsLoadContext} */ (this.context), null, this.stats);
+    }
+
+    /**
+     * hls.js leaves a loader no retries (it asks again itself): a segment cut part-way was lost, and a connection with it.
+     * Only the first time: one that keeps failing goes to hls.js as soon as before.
+     * @param {string} key
+     */
+    segmentConfig(key) {
+      return this.config && !segmentFailures.has(key) ? {...this.config, ...SEGMENT_RETRIES} : this.config;
     }
 
     /** @param {LoadStats|undefined} stats - A download's; none copies nothing. */
@@ -222,7 +232,7 @@ export function HLSLoaderFactory(player) {
             }
           },
 
-        }, this.config, 1000);
+        }, this.segmentConfig(segmentKey), 1000);
 
         this.loader = loader;
 
@@ -241,13 +251,14 @@ export function HLSLoaderFactory(player) {
       const requestContext = /** @type {HlsLoadContext} */ (this.context);
       const isPlaylist = requestContext.frag === undefined;
       const downloadManager = player.getClient().downloadManager;
+      const failureKey = requestContext.url + ':' + (requestContext.rangeStart ?? '') + '-' + (requestContext.rangeEnd ?? '');
       /**
        * @type {HlsLoadContext & {config: ?import('../../modules/hls.mjs').LoaderConfiguration,
        *   headers: Object<string, string>, postProcessor?: (entry: DownloadEntry, response: import('../../network/FetchLoader.mjs').LoaderResponse) => Promise<import('../../network/FetchLoader.mjs').LoaderResponse>}}
        */
       const details = {
         ...requestContext,
-        config: this.config,
+        config: isPlaylist || requestContext.keyInfo ? this.config : this.segmentConfig(failureKey),
         headers: {
           ...requestContext.headers,
           // Login headers only to the source's own site (VideoSource.headersFor).
@@ -267,7 +278,6 @@ export function HLSLoaderFactory(player) {
         if (player.loadedManifests.has(key)) downloadManager.forgetCompletedFile(details);
         player.loadedManifests.add(key);
       }
-      const failureKey = details.url + ':' + (details.rangeStart ?? '') + '-' + (details.rangeEnd ?? '');
       this.loader = downloadManager.getFile(details, {
         /**
          * @param {DownloadEntry} entry

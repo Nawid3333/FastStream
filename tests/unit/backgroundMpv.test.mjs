@@ -2765,7 +2765,7 @@ describe('MPV autoplay: an episode\'s end, or mpv\'s key, goes on to the next on
         expect(bg.removedTabs).toEqual([1000]);
       });
 
-      it('sends a short episode whose stream came before the key was pressed again, and raises mpv for the key', async () => {
+      it('sends a short episode whose stream came before the key was pressed again', async () => {
         const port = await movedTo(SERIES_B);
         port.emit({type: 'ended', path: S1});
         await bg.wait(100);
@@ -2776,7 +2776,7 @@ describe('MPV autoplay: an episode\'s end, or mpv\'s key, goes on to the next on
         port.emit({type: 'request', action: 'next'});
         await bg.wait(50000);
         expect(bg.toMpv()).toEqual([S1, SHORT]);
-        expect(playOf(SHORT)).not.toHaveProperty('raise');
+        expect(playOf(SHORT)).toMatchObject({raise: false});
         expect(notices(port)).toEqual(['loading in mpv', 'loading in mpv']);
       });
 
@@ -2815,6 +2815,14 @@ describe('MPV autoplay: an episode\'s end, or mpv\'s key, goes on to the next on
           await bg.wait(500);
         }
 
+        /** Whether the tab is its window's shown one, and Firefox's window the one in front. */
+        function lookingAt(tabId, active = true, focused = true) {
+          const tab = bg.tabs.find((t) => t.id === tabId);
+          if (tab) tab.active = active;
+          else bg.tabs.push({id: tabId, windowId: 1, active});
+          bg.windowFocused = focused;
+        }
+
         it('stays where it is for the episode autoplay goes on to, by a link, a button or in a new tab', async () => {
           for (const links of [linksTo(EP2, EP0), {...linksTo(null), hasNext: true}]) {
             const port = await onEpisode1({}, 'clicked', undefined, {1: links});
@@ -2844,14 +2852,28 @@ describe('MPV autoplay: an episode\'s end, or mpv\'s key, goes on to the next on
           expect(playOf(S2)).toMatchObject({raise: false});
         });
 
-        it('comes to the front for mpv\'s own keys', async () => {
+        it('stays there for mpv\'s own keys', async () => {
           const port = await onEpisode1({}, 'clicked', undefined, {1: linksTo(EP2, EP0)});
           await bg.wait(100);
           port.emit({type: 'request', action: 'next'});
           await bg.wait(100);
           await loads(EP2, S2);
-          expect(playOf(S2)).toBeDefined();
-          expect(playOf(S2)).not.toHaveProperty('raise');
+          expect(playOf(S2)).toMatchObject({raise: false});
+        });
+
+        it('stays there for an episode whose address the site\'s script rewrote, unless the user looks at that tab', async () => {
+          // The tab behind another, and shown while another program is in front.
+          for (const [active, focused, stays] of [[false, true, true], [true, false, true], [true, true, false]]) {
+            const port = await onEpisode1({}, 'clicked', undefined, {1: linksTo(EP2, EP0)});
+            await bg.wait(100);
+            port.emit({type: 'ended', path: S1});
+            await bg.wait(100);
+            lookingAt(1, active, focused);
+            await loads('https://site.test/watch/rewritten', S2);
+            expect(playOf(S2)).toBeDefined();
+            expect(playOf(S2).raise, `${active} ${focused}`).toBe(stays ? false : undefined);
+            bg.unload();
+          }
         });
 
         it('comes to the front for what the user picked in that tab while the episode was waited for', async () => {
@@ -2862,6 +2884,7 @@ describe('MPV autoplay: an episode\'s end, or mpv\'s key, goes on to the next on
             port.emit({type: 'ended', path: S1});
             await bg.wait(100);
             if (!links.next) await bg.navigated(1, EP2);
+            lookingAt(1);
             await loads('https://site.test/movie/9', S3);
             expect(playOf(S3)).toBeDefined();
             expect(playOf(S3)).not.toHaveProperty('raise');

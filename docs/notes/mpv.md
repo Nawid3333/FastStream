@@ -42,15 +42,14 @@ extension changes with it, so such a push releases, Firefox updates the extensio
 the next hand-off on the owner's PC shows the "!" until `update-local.cmd` (or
 `install.ps1`) has run.
 
-**Host 35 (2026-12-24, #1076; RequiredHostVersion 35).** A `play` may carry `raise: false`, which MPV autoplay's next
-episode does: an open window takes the stream where it is, behind the browser, and the answer says `focus: 'kept'`. The
+**Host 35 (2026-12-24, #1076; RequiredHostVersion 35).** A `play` may carry `raise: false`, which the next or previous
+episode does, asked for by an end or in mpv: an open window takes the stream where it is, behind the browser, and the answer says `focus: 'kept'`. The
 helper leaves out `fullscreen` then too: the window has what the user gave it since. A new window (none was open on the
 helper's pipe) is raised and fullscreen as ever, and so is a minimized one (`window-minimized`, asked before the load), or
 one that gave no answer to that (an error is an answer: mpv has no window then):
 gpu-next can fail to start a file's video while minimized ("Could not initialize video chain", see Host 30), and mpv ends.
-Whether Windows itself brings a window to the front on `loadfile` was not measured. The extension sends it only for the page autoplay
-itself asked for ("The page the stream came from" below); a click, mpv's own next and previous keys and the queue raise as
-before.
+mpv itself takes the focus only when its window opens (`--focus-on`'s default, `open`), not for a file loaded into it. Which
+streams stay behind: "mpv's window stays where it is" below; a click in the page and the queue raise as before.
 
 **Host 34 (2026-12-12; RequiredHostVersion 34).** Two ways for something else to take mpv's place are closed:
 - **The program is chosen on the PC alone.** The options page's mpv path went out with every `play` and `ping`, and
@@ -221,8 +220,10 @@ now carries what the player knows (`MpvHlsPackage.mjs`, started by `openInMpv` b
   protection, VPN, page-only) or whose page or MPV goes meanwhile (`wanted()`, checked every 250 ms)
   stops the reading. Past either, the address goes as before. The page's subtitles are read from the
   start of `openInMpv`, beside these waits, not after them; when they are done, a subtitle file the page
-  asked for meanwhile is read too, and the frames that answered are asked again for their <track> elements
-  (at most 250 ms; a frame silent the first time is not asked again).
+  asked for meanwhile is read too, and the frames that answered are asked again for what they list
+  (at most 250 ms; a frame silent the first time is not asked again). A file slower than the first look is read on by
+  the page and is in the second; one the background could not fetch itself (it has no cookies of the page's) goes with
+  the page's text. What the page no longer lists at the end, the video before's, does not go.
 - *What:* the playlist mpv would get (the variant the quality setting picked, or the master with its
   variants and renditions; every other tag with an address left out: I-frame playlists, session keys
   and data, which the helper would refuse), every address absolute and, on the key's server only, keyed. Fetched with the page's Origin/Referer, never truncated (12 MB).
@@ -879,15 +880,56 @@ page lists no files (`pageQualityChoice` found none): the page switches to the s
 and mpv gets the file it loads then. Not for the player's mpv button (it names `qualities`: what
 the player plays stays). The caps: the menu's answer within 2 s of the hand-off's start (a page
 without a menu adds at most that to it, less what the other waits take anyway), the switch within
-4 s of that answer; past either, the page's own file goes. mpv gets no list: the menu's other
-entries have no files, so mpv's own Quality menu cannot offer them (it would need the page to
-switch, which only the page can). The page plays the switched file after its switch, and in the
+4 s of that answer; past either, the page's own file goes. mpv gets the menu's entries ("A pick in
+mpv the page has to make" below). The page plays the switched file after its switch, and in the
 shortcut's MPV that play comes within the user's press and is reported: `sendPlayedToMpv` waits
 for a switch still running in the tab (`pageMenuSwitching`), and the send's record
 (`mpvLastPlaySend.also`) knows the switched file, so it counts as the same send. The allowlist's
 MPV sends nothing twice by its latch (`mpvAutoOpened`), and the window's watch follows the URL
 sent. Tested in `backgroundPageMenuQuality.test.mjs` with the background's real listeners and a
 stand-in page (each part red without its change); not tried live.
+
+**A pick in mpv the page has to make (2026-12-25, `MpvMenuQuality.mjs`).** The entries of such a menu
+have no files until the page's player switches, so mpv had no Quality menu there at all. They go in
+`fs-quality=` too: `{label, height, pick}`, a key in place of the url, for each the page has not played
+yet. mpv-config's `faststream-quality.lua` sends the key of the one picked as `script-message
+faststream-quality-pick <key>`, which the relay passes on (`quality`); the background has the page's
+player switch (`switchPageMenu`, as before a start) and answers `faststream-quality-file <key> <url>`,
+and the script loads the file as any other of the list: from where the video is by then, with the same
+headers, tags and subtitles. mpv plays on meanwhile (a few seconds, the page's 5 s for its new file at most
+and its menus' waits). No new helper: its allowlist lets `faststream-*` script messages through, and the
+script takes only http(s), only for the entry it asked for.
+- *The rules* are the player's: the file only from the played file's origin (it gets that one's headers),
+  only while the same page is in the frame, an empty answer otherwise, with a banner in mpv's window. A url over
+  2048 characters (the helper's limit for a message) counts as none. A page switches to one at a time: a second
+  pick waits, or its file would be taken for the first one's. A player that went on to another video in the
+  same page is left alone (`playing`: files of the one mpv has; the page knows which files its player loaded for one
+  video, so a pick in FastStream's own menu in between is no other video). The new file is the stream sent
+  (`isSentStream`), so its end goes on to the next episode, and the page's play of it is no new video.
+- *Asked again* for the same entry (its address did not open: signed ones run out), the page switches again, and
+  mpv gets the new address; the earlier ones still count as the stream sent (`before`). A page that stands on that
+  quality already answers with the file it plays. One that cannot switch: an empty answer, never the old address, whose
+  failed load would end the video mpv plays.
+- *The page* stays paused meanwhile (`hold` of `PAGE_QUALITY_SELECT`, from right before the click, once the page's player is
+  known to play that video; `HOLD_PAGE_MEDIA` lets go 3 s after its switch): its player starts the new file by itself.
+  Only with "Pause the page's video".
+- *Every way to mpv:* the allowlist's, the shortcut's, autoplay's next episode, a queued stream and the
+  player's button (its source's entries, only from the page frame it sits in). Each needs the watch: with
+  a window per stream, or an mpv setup without this script, the entries with files stay, the others are left out.
+- *Not done:* having the page switch through its whole menu before the hand-off, to know every address:
+  each switch loads a file and takes seconds, and the links may be made for one use.
+- *Tests:* `backgroundMpvMenuQuality.test.mjs` (the list, the switch, the hold, foreign and missing answers, a page
+  that went, the player's button; every command against the helper's allowlist), `MpvRelayWatch.test.mjs`. The script:
+  mpv-config's tests. The two sides together were not run with a real mpv; on the real page the messages were
+  recorded with the helper cut off, and a first pick brought its file, also with the tab hidden (7 s).
+- *Known limit:* a second pick while Firefox is hidden mostly brings none (docs/notes/player.md, "In a hidden page").
+- *Known limit:* an episode that loads while Firefox is hidden goes to mpv without such a list: reading the menu takes
+  longer there than the hand-off waits (docs/notes/player.md, "In a hidden page").
+
+**Open: an advert's video before the film (seen once, 2026-12-25).** The allowlist's MPV sends the first stream a page
+detects, and that was one in an advert's frame of another site; it did not come again in two loads. Not built: such a
+video waiting a moment for one in a bigger frame. Go by the frame's size: `checkVisibility` said "not shown" for the
+film itself, under the page's advert layer.
 
 Host 14 also tells an end that mpv does not mark (his report, 2026-10-13: MPV autoplay did not
 start after skipping to the end; he had to go back and play the last seconds). A skip past
@@ -996,10 +1038,12 @@ stream was sent from (`MpvWatch.page`, taken as the hand-off starts; a queued st
   until the new one's stream went to mpv (`followPage`), and MPV switched off in the tab mpv's episode came from still ends it
   (`dropOpenedEpisode`). `MpvWatch.opened` names the tab meanwhile: the same key again waits on,
   and after the minute loads that tab again; the other key goes on from mpv's episode, and the tab it leaves is closed.
-- **Autoplay's own page** (`isAutoplaysPage`, for `raise: false`): `awaitEpisodeStream` notes the address autoplay asked for,
-  followed through the site's redirects (`noteEpisodeRedirect`). A stream from any other page the tab shows while the episode
-  is waited for is the user's pick, and raises mpv. The next page is not known where the page's own button was clicked: the
-  first page after that click counts. A site that rewrites the episode's address by script raises, as before.
+- **mpv's window stays where it is** for an episode mpv went on to (`raise: false`; the owner, 2026-12-25: autoplay has no
+  say in what is in front). Until 2026-12-26 mpv's own `n` and `N` raised it, though it is in front as they are pressed, and
+  so did an episode whose address the site's script had rewritten. `awaitEpisodeStream` notes the address asked for, followed
+  through the site's redirects (`noteEpisodeRedirect`); where the page's own button was clicked it is not known, and the
+  first page after that click counts (`isEpisodesPage`). A stream from another page the tab shows meanwhile raises mpv only
+  where the user can have picked it: the tab is the one shown, in the window in front (`isLookedAt`).
 
 **Debugging.** Add `"debug": true` to
 `%LOCALAPPDATA%\FastStreamMpvHost\config.json` (no reinstall needed, the host
@@ -1397,6 +1441,10 @@ countdown seconds), `mpvThinHost.test.mjs` (`loadInto` and `playMpv` with queue,
   track (`MaxSubtitleChars`, 1,048,576 characters): a larger one could not be sent anyway, and parsing it would
   hold up the background and every tab's detection. The parser is imported when first needed,
   because vtt.js takes its window from the global scope when it loads.
+  The helper takes 8 tracks, and a page can list 60 by the alphabet (measured, English the tenth): the one its player
+  shows goes first, then the user's subtitle language (by its tag, else by the label: "German", "Deutsch"), then the
+  page's order (2026-12-25; before, whichever eight had answered first). The same subtitles found two ways go once. Of
+  a list longer than eight only the read ones go (`player.md`, "The subtitles a page's own player offers").
 - **`MpvBackend.addSubtitles`** - A track over the helper's 1,048,576 UTF-16 units
   (`MaxSubtitleChars` there and here) is left out: the helper refuses the whole play message for
   one. A message may be 16 MB and has room for such a track, where the 1 MB of a message without

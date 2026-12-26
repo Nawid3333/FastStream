@@ -735,7 +735,11 @@ export default class HLSPlayer extends EventEmitter {
   /** @param {string|number|null} value - A getCurrentAudioLevelID string; null for none. */
   setCurrentAudioLevelID(value) {
     if (value === null) return;
-    this.hls.audioTrack = this.getIndexes(/** @type {string} */ (value)).levelID;
+    const id = this.getIndexes(/** @type {string} */ (value)).levelID;
+    // Once it plays, the last track's sound goes on until the new one's is in (nextAudioTrack): the other empties the
+    // buffer first, and the picture stands still meanwhile.
+    if (this.video.readyState > 0) this.hls.nextAudioTrack = id;
+    else this.hls.audioTrack = id;
   }
 
   /** @return {HLSFragment|null|undefined} Null without an audio store; none when it has no fragment there. */

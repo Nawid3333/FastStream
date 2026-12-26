@@ -20,6 +20,8 @@ export const MessageTypes = {
   IS_FULL: 'IS_FULL',
   RELEASE_OVERLAY_GUARD: 'RELEASE_OVERLAY_GUARD',
   SCRAPE_CAPTIONS: 'SCRAPE_CAPTIONS',
+  LATE_SUBTITLES: 'LATE_SUBTITLES',
+  READ_SUBTITLE: 'READ_SUBTITLE',
   DETECTED_SOURCE: 'DETECTED_SOURCE',
   FRAME_LINK_SENDER: 'FRAME_LINK_SENDER',
   FRAME_LINK_RECEIVER: 'FRAME_LINK_RECEIVER',
@@ -72,6 +74,8 @@ export const MessageTypes = {
   RELOAD_PAGE: 'RELOAD_PAGE',
   // A framed player has no chrome.tabs (EnvUtils.openExternalURL).
   OPEN_EXTERNAL_URL: 'OPEN_EXTERNAL_URL',
+  // The address of the page a player is in, for a problem report (ProblemReport.mjs).
+  PAGE_ADDRESS: 'PAGE_ADDRESS',
   // A framed page has no runtime.openOptionsPage either (EnvUtils.openOptionsPage).
   OPEN_OPTIONS_PAGE: 'OPEN_OPTIONS_PAGE',
   VPN_ALLOWED: 'VPN_ALLOWED',

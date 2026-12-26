@@ -83,10 +83,12 @@ describe('the background page on Firefox for Android', () => {
     await bg.tabChanged(1, {favIconUrl: 'https://site.test/favicon.ico'});
     await bg.tabChanged(1, {audible: true});
     expect([...bg.titles.keys(), ...bg.badges.keys()]).toEqual([]);
-    await bg.tabChanged(1, {status: 'loading'});
-    expect(bg.titles.has(1)).toBe(true);
     await bg.navigated(1, 'moz-extension://bg-test/player/index.html');
     expect(bg.session['tabState:1']).toMatchObject({isOn: true});
+    // On: set again on every new document.
+    bg.titles.clear();
+    await bg.tabChanged(1, {status: 'loading'});
+    expect(bg.titles.has(1)).toBe(true);
   });
 
   it('turns the player on and off with the toolbar button', async () => {

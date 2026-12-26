@@ -2325,3 +2325,74 @@ time runs into the next button at 701 to 714 px was put aside as one for videos 
 
 Found through the CI of #1086: the failed parts' button stood beside the message that the page must be loaded again for up to a
 second (`LinkRecovery.tell`, `InterfaceController.hideFailedParts`).
+
+CodeRabbit on #1100 (9 findings, 2026-12-25), all taken but the last:
+
+- **A report could hold the last video's failures** where two addresses differ in their query alone: what goes on is told by how
+  the source is set (`rebuild`, `keepChoice`, a fallback), no longer by the identifier (`FastStreamClient.setSourceInternal`).
+- **A request through the page could be given up after the short wait meant for the host's own answers**: asked after a refusal, or
+  with the host's route gone meanwhile (`FetchLoader.awaitFirstByte` goes by the attempt's own way).
+- **A late "download refused" marked the next video's save button** (`SaveManager.showSaveFailed`).
+- **A tool dragged out of "more" stayed in a bar without room for it** when the same tools were away as before
+  (`ToolManager.placeTools` after every drag).
+- **The spec of the long menus measured hidden ones**: opened, the loop menu stood 2 px over a low player's edge (`.loop_menu`).
+- Smaller: untimed ranges placed once for a pick (`DownloadScheduler.tooFar`), the bench's failures at most 100 % together, a
+  test that went by the warning in place of the case.
+- Rejected: `pnpm permissions check` may fail in CI. It passes there.
+
+Codex on #1099 (6 findings, 2026-12-26):
+
+- **A quality picked in mpv still switched the page after mpv was closed**, when it waited for the pick before it (`fileInTurn`).
+- **A late look at the subtitles of the video before replaced the next one's** (`sendLateCaptions`).
+- **A Playerjs playlist written into a script gave the subtitles of all its episodes** (`PageSubtitles`, `namesPlaying`).
+- **A list with file names the page wrote unescaped was not found** (`PageWrittenQualities`, `fileNames`).
+- **A page that never loads anew kept every video's subtitle files** (`offeredSubtitles`).
+- Rejected: with a window per stream, mpv's menu offers qualities nobody can answer for. Its script leaves those out while
+  FastStream does not follow the window.
+
+Codex on those fixes, three taken: **the subtitle files of the video before could not be read any more by a player still open** (their
+texts go, their addresses stay), **episodes told apart by the query alone, or written as relative names, were still mixed**
+(`namesPlaying` compares addresses), **a look out of time dropped what it had found**. Left as it is: whether the user picked what the
+tab shows instead of the episode is told by whether they look at that tab (`isLookedAt`). Wrong only within the seconds an episode
+takes to load, for a site that rewrites its address while the user watches it, or a pick in a tab left at once.
+
+CodeRabbit on #1099 (17 findings, 2026-12-26), 15 taken:
+
+- **A quality picked in mpv paused the page before it was known to play that video**: the pause goes with the switch now, right
+  before the click, and the video is checked again once the menu is open (`PageQualityControl.select`, its `beforePick`).
+- **Of a season, the files of the first episodes filled the list of 64** before the others' were dropped (`MAX_MET`).
+- **Episodes with one file name and another query** counted as the same one, and **the cues the page had read for other episodes**
+  stayed (`Files.settle`).
+- **With several DPlayers, Artplayers, OvenPlayers or a JW Player on a page**, another one's subtitles or choice were taken
+  (`fromMenu`, `opened`, `holds`).
+- **A state of two values was read as a `useMemo`**, its second lost; a list's getters ran (`PageObjects`).
+- **Playerjs's string with an apostrophe in a name, a file named by one or two characters, a name a script writes escaped** were
+  not found (`PageWrittenQualities`).
+- **A track listed by its name was never shown by itself** once its text came; synced or saved after a long read, it could be
+  another video's by then (`SubtitlesManager`).
+- In part: the cues a page gave its other `<video>`s stay listed, as the files of their `<track>` elements do.
+- Rejected: **captions found late are listed though another source of the page plays by then**: the page's captions stay with a
+  picked source on purpose. **A choice kept for a source that waits behind another video's** may add that one's failures to a
+  report: a few lines more in a text the user reads before sending it.
+
+`page-qualities.e2e.mjs` asked for "33%" of frames counted in whole numbers: 34 on a slow runner in one of three runs.
+
+Codex on those fixes, two taken: **the page stayed paused for good** where its option was switched off between two picks (the second
+one stopped the first one's timer), and two getters of a page's own objects ran (`Files.settle`). Rejected: a cue track that two
+episodes of a list share is the first one's.
+
+CodeRabbit on the answers: two of them were half done. **A player's subtitles were still taken where the video is in none of the page's
+players**: one with another video inside is left out now, however many there are (`PageSubtitles`, `holds`). **Playerjs's string ended at an
+escaped quote**; in JSON that is a string itself, the last quality got a wrong address besides (`FILE_STRING`).
+
+A review of the whole background and page side before the merge of #1099 (2026-12-26) found two faults of its own subtitle work:
+
+- **A page that becomes the player itself** (an embed that may not go fullscreen) **lost its subtitles** when a file was slow, and those
+  of a long list could not be read by anyone. It reads all of them first now, for 2 s at most, and hands them over with its answer
+  (`handlePlayerOpen`, `openPlayer`; `iframe-redirect.e2e.mjs`).
+- **After a reload, a subtitle file the network saw was taken for the video before's**, as the list of the page before stayed
+  (`FrameHolder.reset`).
+
+CodeRabbit's second review of #1099 (2 findings): **a player of another video was still found through a variable of the page**
+(`PageSubtitles`, `ofVideo`). Rejected: mpv closed in the second the page's menu opens for a pick still lets the page switch and
+pauses it. It is paused for mpv already, and calling a pick back would need a way of its own through the background.

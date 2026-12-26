@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "Не удалось загрузить частей видео: $1. Нажмите, чтобы повторить попытку."
     },
+    "player_report": {
+        "message": "Сообщить"
+    },
+    "player_report_label": {
+        "message": "Сообщить об этой проблеме: открывает GitHub с уже заполненной формой; ничего не публикуется, пока вы её там не отправите"
+    },
     "player_fragment_allbuffered": {
         "message": "Буферизовано 100%"
     },
@@ -1189,48 +1195,6 @@
     },
     "options_general_minisize": {
         "message": "Размер мини-плеера"
-    },
-    "options_general_color_theme": {
-        "message": "Цветовая тема плеера"
-    },
-    "options_general_color_theme_desc": {
-        "message": "Цвета элементов управления и меню плеера."
-    },
-    "options_general_color_theme_default": {
-        "message": "Темная по умолчанию"
-    },
-    "options_general_color_theme_arctic": {
-        "message": "Арктический свет"
-    },
-    "options_general_color_theme_ocean": {
-        "message": "Океанический синий"
-    },
-    "options_general_color_theme_neon": {
-        "message": "Неоновая ночь"
-    },
-    "options_general_color_theme_contrast": {
-        "message": "Высокая контрастность"
-    },
-    "options_general_color_theme_sunset": {
-        "message": "Закатное сияние"
-    },
-    "options_general_color_theme_forest": {
-        "message": "Лесная ночь"
-    },
-    "options_general_color_theme_slate": {
-        "message": "Сланцевый монохром"
-    },
-    "options_general_color_theme_amethyst": {
-        "message": "Аметистовая дымка"
-    },
-    "options_general_color_theme_desert": {
-        "message": "Пустынный песок"
-    },
-    "options_general_color_theme_mint": {
-        "message": "Свежая мята"
-    },
-    "options_general_color_theme_oled": {
-        "message": "Чёрный OLED"
     },
     "options_export_header": {
         "message": "Настройки импорта/экспорта"

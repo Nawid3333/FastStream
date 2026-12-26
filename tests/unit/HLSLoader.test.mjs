@@ -137,17 +137,40 @@ describe('HLSLoader, a download that failed', () => {
     const hlsFrag = {sn: 5, trackID: 0, level: 0, start: 50};
     const stored = makePlayer({getFrag: () => hlsFrag});
     new (hlsLoaderFactory(stored.player))().load({url: 'http://127.0.0.1/seg5.ts', frag: hlsFrag}, hlsConfig(120000), fragmentCallbacks());
-    expect(stored.requestFragment.mock.calls[0][2]).toMatchObject({timeout: 10000, maxRetry: 0});
+    expect(stored.requestFragment.mock.calls[0][2]).toMatchObject({timeout: 10000});
 
     const direct = makePlayer(null);
     new (hlsLoaderFactory(direct.player))().load({url: 'http://127.0.0.1/seg5.ts', frag: hlsFrag}, hlsConfig(120000), fragmentCallbacks());
-    expect(direct.getFile.mock.calls[0][0].config).toMatchObject({timeout: 10000, maxRetry: 0});
+    expect(direct.getFile.mock.calls[0][0].config).toMatchObject({timeout: 10000});
 
     // A playlist's 20 s too.
     const playlist = makePlayer();
     new (hlsLoaderFactory(playlist.player))().load({url: 'http://127.0.0.1/a.m3u8', type: 'manifest', responseType: 'text'},
         hlsConfig(20000), playlistCallbacks());
     expect(playlist.getFile.mock.calls[0][0].config).toMatchObject({timeout: 10000, maxRetry: 0});
+  });
+
+  it('gives a segment\'s first load two retries, which go on where it was cut, and leaves later ones to hls.js', () => {
+    // hls.js's loaders get no retries: one cut connection was a failed download, its bytes thrown away.
+    const config = {timeout: 120000, maxRetry: 0, retryDelay: 0, maxRetryDelay: 0};
+    const retries = {maxRetry: 2, retryDelay: 1000, maxRetryDelay: 2000};
+    const frag = {sn: 5, trackID: 0, level: 0, start: 50};
+    for (const inStore of [true, false]) {
+      const {player, requestFragment, getFile} = makePlayer(inStore ? {getFrag: () => frag} : null);
+      const configs = () => (inStore ? requestFragment.mock.calls.map((call) => call[2]) : getFile.mock.calls.map((call) => call[0].config));
+      new (hlsLoaderFactory(player))().load({url: 'http://127.0.0.1/seg5.ts', frag}, config, fragmentCallbacks());
+      expect(configs()[0]).toMatchObject({timeout: 10000, ...retries});
+      // It failed for good: asked for again after a second, and from then on fails at once, as hls.js expects.
+      (inStore ? requestFragment : getFile).mock.calls[0][1].onFail({stats: {error: {code: 0, text: 'NetworkError'}}});
+      vi.advanceTimersByTime(1000);
+      expect(configs()[1]).toMatchObject({timeout: 10000, maxRetry: 0});
+    }
+
+    // A key's and a playlist's are hls.js's to retry.
+    const {player, getFile} = makePlayer();
+    new (hlsLoaderFactory(player))().load({url: 'http://127.0.0.1/key', frag, keyInfo: {}, responseType: 'arraybuffer'}, config, fragmentCallbacks());
+    new (hlsLoaderFactory(player))().load({url: 'http://127.0.0.1/a.m3u8', type: 'level', responseType: 'text'}, config, playlistCallbacks());
+    expect(getFile.mock.calls.map((call) => call[0].config.maxRetry)).toEqual([0, 0]);
   });
 
   it('asks for a failing segment again itself twice, then reports an error, never an abort', () => {

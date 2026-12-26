@@ -1,19 +1,20 @@
 # Privacy Policy
 
 **FastStream Video Player (Firefox)**
-Last updated: 2026-12-12
+Last updated: 2026-12-25
 
 ## Summary
 
 This add-on collects nothing and has no server of its own. Apart from the
 sites whose videos you play, it contacts only OpenSubtitles, when you search
 for subtitles yourself or sign in to your OpenSubtitles account (see "Subtitle
-search" below), and GitHub, for updates (see "Network requests").
+search" below), and GitHub, for updates (see "Network requests") and when
+you click a report button (see "Reporting a problem or an error").
 
 Everything it stores stays in your browser profile on your own machine, unless
 you click "Export to cloud" (see below). There is no FastStream account, no
 analytics, no crash reporting, no usage counter, and nothing is sent about you
-or what you watch.
+or what you watch, unless you click a report button.
 
 The add-on's manifest declares this to Firefox as
 `data_collection_permissions: {"required": ["none"], "optional": ["authenticationInfo"]}`.
@@ -57,14 +58,6 @@ reached through Firefox's VPN, with the VPN server's name, never the videos'
 links (only a hash of each, to recognise it) nor the VPN's access token.
 Firefox holds that in memory only and clears it when it closes; a tab's entry
 goes when the tab closes.
-
-If autoplay cannot go on to the next episode on a site, the add-on notes
-that site in `browser.storage.local`, for the "Problems" list on its options
-page: the page's host and path (not its query, which often carries a
-session token), what went wrong, whether it was in the player or MPV mode,
-how often, and the first and last date. At most 50 sites are kept, and the
-list's "Clear" button empties it. It never leaves your computer by itself
-(see "Reporting a problem or an error" below).
 
 No browsing history, no page contents, no video URLs, and no personal
 information are kept beyond that or transmitted anywhere.
@@ -151,14 +144,24 @@ nothing more.
 ## Reporting a problem or an error
 
 Two buttons open a new GitHub issue for this project in a tab, filled in
-for you: "Report" beside a site on the options page's "Problems" list (the
-site's host and path, what went wrong, whether in the player or MPV mode,
-how often, the first and last date, the add-on's version and your browser's
-user-agent string), and the report button of an error
-message in the player (the add-on's version, the error message and its
-stack trace, with the add-on's per-profile address removed). Nothing is
-sent when you click: GitHub shows you the text, and only you submit it,
-after reading and editing it. GitHub issues are public.
+for you:
+
+- "Report" beside a red message about the video: the message, the host and
+  path of the page you are on, the kind of video and the host it comes from,
+  where in the video you were, which parts were buffered and how fast it
+  downloaded, a short log of what happened to it (played, paused, which
+  requests failed and how), the playback settings you changed, the add-on's version and your browser's
+  user-agent string. No other part of an address
+  is in it. The log is kept in memory only, for the video in that tab, and is
+  gone with it.
+- The report button of an error dialog in the player: the add-on's version,
+  the error message and its stack trace, with the add-on's per-profile
+  address removed.
+
+Without your click, nothing leaves the player. The click opens GitHub's form
+with the text in its address, so GitHub receives it then; it is posted only
+when you submit it there, after reading and editing it. GitHub issues are
+public.
 
 ## The mpv helper (optional)
 

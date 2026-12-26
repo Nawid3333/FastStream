@@ -55,7 +55,7 @@ function fakeMediabunny(times, {tracks} = {}) {
       }
 
       async getAudioTracks() {
-        return tracks ?? [{id: 7, codec: 'eac3', canDecode: async () => true, source: this.source}];
+        return tracks ?? [{id: 9, number: 2, codec: 'eac3', canDecode: async () => true, source: this.source}];
       }
     },
     CustomSource: class {
@@ -146,7 +146,7 @@ async function converterOf(mediabunny, wrapper, {playhead = () => 0, ahead = 100
   const {SoundConverter} = await import('../../chrome/player/players/DolbySound.mjs');
   const file = {size: 1000, read: vi.fn(read ?? (async () => new Uint8Array(0))), close: vi.fn()};
   const events = {playhead, ahead: () => ahead, ended: vi.fn(), failed: vi.fn()};
-  const converter = new SoundConverter(file, 7, wrapper, events, async () => mediabunny);
+  const converter = new SoundConverter(file, 2, wrapper, events, async () => mediabunny);
   return {converter, file, events};
 }
 
@@ -267,7 +267,7 @@ describe('the sound conversion', () => {
     const {converter, events} = await converterOf(mediabunny, fakeWrapper());
     converter.start(0);
     await vi.waitFor(() => expect(events.failed).toHaveBeenCalledOnce());
-    expect(String(events.failed.mock.calls[0][0])).toContain('no audio track 7');
+    expect(String(events.failed.mock.calls[0][0])).toContain('no audio track 2');
   });
 
   it('stops, closes the file and lets the reader go when destroyed', async () => {
@@ -317,7 +317,11 @@ async function playerOf(audioTracks, {fileLength = 5000000, isFragmented = false
   const {default: MP4Player} = await import('../../chrome/player/players/mp4/MP4Player.mjs');
   const player = Object.create(MP4Player.prototype);
   const videoTracks = [VIDEO];
-  const traks = [...videoTracks, ...audioTracks].map((track) => ({tkhd: {track_id: track.id, flags: 1}, samples: []}));
+  const traks = [...videoTracks, ...audioTracks].map((track) => ({
+    tkhd: {track_id: track.id, flags: 1},
+    mdia: {hdlr: {handler: track === VIDEO ? 'vide' : 'soun'}},
+    samples: [],
+  }));
   Object.assign(player, {
     isPreview: false,
     isAudioOnly: false,

@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "動画の部分が $1 個ダウンロードに失敗しました。クリックして再試行してください。"
     },
+    "player_report": {
+        "message": "報告"
+    },
+    "player_report_label": {
+        "message": "この問題を報告: すべて入力済みの GitHub を開きます。そこで送信するまで何も公開されません"
+    },
     "player_fragment_allbuffered": {
         "message": "100% バッファー済み"
     },
@@ -1189,48 +1195,6 @@
     },
     "options_general_minisize": {
         "message": "ミニプレーヤーのサイズ"
-    },
-    "options_general_color_theme": {
-        "message": "プレーヤーのカラーテーマ"
-    },
-    "options_general_color_theme_desc": {
-        "message": "プレーヤーの操作ボタンやメニューの色です。"
-    },
-    "options_general_color_theme_default": {
-        "message": "デフォルト ダーク"
-    },
-    "options_general_color_theme_arctic": {
-        "message": "北極ライト"
-    },
-    "options_general_color_theme_ocean": {
-        "message": "オーシャンブルー"
-    },
-    "options_general_color_theme_neon": {
-        "message": "ネオンナイト"
-    },
-    "options_general_color_theme_contrast": {
-        "message": "高コントラスト"
-    },
-    "options_general_color_theme_sunset": {
-        "message": "夕焼けの輝き"
-    },
-    "options_general_color_theme_forest": {
-        "message": "森の夜"
-    },
-    "options_general_color_theme_slate": {
-        "message": "スレート単色"
-    },
-    "options_general_color_theme_amethyst": {
-        "message": "アメジストの霞"
-    },
-    "options_general_color_theme_desert": {
-        "message": "砂漠の砂"
-    },
-    "options_general_color_theme_mint": {
-        "message": "フレッシュミント"
-    },
-    "options_general_color_theme_oled": {
-        "message": "OLEDブラック"
     },
     "options_export_header": {
         "message": "設定のインポート/エクスポート"

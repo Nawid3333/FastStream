@@ -189,10 +189,10 @@ describe('The audio output', function() {
           .some((el) => el.style.display !== 'none' && el.textContent === again.replace('$1', label));
     }, again), {timeout: 15000, interval: 250, timeoutMsg: 'the next video did not say how to get the device back'});
     expect((await outputState()).playing).toBe(null);
-    // This one, by its words.
+    // This one, by its words: whole above the bar where the bar cuts it short.
     const saying = await browser.execute((again) => again.replace('$1', window.fastStream.audioOutputDevice.choice?.label),
         again);
-    const messages = await browser.$$('.mainplayer .status_message.clickable');
+    const messages = await browser.$$('.mainplayer .status_message.clickable, .mainplayer .status_full_text.clickable');
     for (const message of messages) {
       if (await message.isDisplayed() && await message.getProperty('textContent') === saying) {
         await message.click();

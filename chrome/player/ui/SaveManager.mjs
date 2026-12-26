@@ -164,8 +164,10 @@ export class SaveManager {
       url: source.url,
       headers: headers,
       contentType: this.mpvContentType || undefined,
-      // The page's other qualities of this video, for mpv's own quality menu: those with a file.
-      qualities: source.qualities?.some((entry) => !entry.url) ? undefined : source.qualities || undefined,
+      // The page's other qualities of this video, for mpv's own quality menu; the page frame switches to one without
+      // a file (MpvMenuQuality.mjs).
+      qualities: source.qualities || undefined,
+      pageFrameId: source.pageFrameId,
       startTime: startTime >= 1 ? startTime : undefined,
       subtitles: subtitles.length > 0 ? subtitles : undefined,
     }, (response) => {
@@ -331,6 +333,7 @@ export class SaveManager {
     // save: makingDownload is set only once the save begins, which clears this.
     if (this.askingToSave) return;
     this.askingToSave = true;
+    this.showSaveFailed(false);
     try {
       await this.saveVideoAsked(e, allowPartial);
     } finally {
@@ -465,6 +468,7 @@ export class SaveManager {
           console.error(e);
           this.setStatusMessage('save-video', Localize.getMessage('player_savevideo_cancelled'), 'info', 2000);
         } else {
+          this.showSaveFailed(true);
           if (await AlertPolyfill.confirm(Localize.getMessage('player_savevideo_failed_ask_archive'), 'error',
               Localize.getMessage('player_savevideo_archive_button'))) {
             if (!name) {
@@ -513,6 +517,7 @@ export class SaveManager {
 
       this.downloadURLDownload = await Utils.downloadURL(/** @type {string} */ (url), name + '.' + saveExtension);
       this.downloadURLDownloads.push(this.downloadURLDownload);
+      this.showSaveFailed(this.downloadURLDownload === null, player);
       // null: Firefox refused the download (no room, a folder it cannot write to), and after
       // "Save complete" nothing said so. false: the user cancelled its Save As, and nothing was saved.
       if (this.downloadURLDownload === null) {
@@ -614,6 +619,7 @@ export class SaveManager {
     this.setStatusMessage('save-video', Localize.getMessage('player_savevideo_start'), 'info');
     DOMElements.saveNotifBanner.style.display = '';
     DOMElements.saveNotifBanner.style.color = '';
+    this.showSaveFailed(false);
     let result;
     try {
       this.pendingSave = player.saveAudioTrack(levelId, {
@@ -639,6 +645,7 @@ export class SaveManager {
       const cancelled = /** @type {Error} */ (e)?.message === 'Cancelled';
       this.setStatusMessage('save-video', Localize.getMessage(cancelled ? 'player_savevideo_cancelled' : 'player_saveaudio_fail'),
           cancelled ? 'info' : 'error', cancelled ? 2000 : 4000);
+      this.showSaveFailed(!cancelled);
       return;
     } finally {
       DOMElements.saveNotifBanner.style.display = 'none';
@@ -664,6 +671,7 @@ export class SaveManager {
       return;
     }
     const download = await Utils.downloadURL(url, name + '.' + result.extension);
+    this.showSaveFailed(download === null, player);
     // null: Firefox refused it; false: the user cancelled its Save As (saveVideoAsked).
     if (download === null) {
       this.setStatusMessage('save-video', Localize.getMessage('player_saveaudio_fail'), 'error', 4000);
@@ -698,10 +706,11 @@ export class SaveManager {
    * @param {string} name
    */
   async dumpBuffer(name) {
+    const {player} = this.client;
     const entries = this.client.downloadManager.getCompletedEntries();
     const filestream = /** @type {StreamSaverApi} */ (streamSaver).createWriteStream(name + '.fsa');
     try {
-      await FastStreamArchiveUtils.writeFSAToStream(filestream, this.client.player, entries, (/** @type {number} */ progress)=>{
+      await FastStreamArchiveUtils.writeFSAToStream(filestream, player, entries, (/** @type {number} */ progress)=>{
         this.setStatusMessage('save-video', Localize.getMessage('player_archiver_progress', [Math.floor(progress * 100)]), 'info');
       });
 
@@ -709,6 +718,7 @@ export class SaveManager {
     } catch (e) {
       console.error(e);
       this.setStatusMessage('save-video', Localize.getMessage('player_archiver_fail'), 'error', 2000);
+      this.showSaveFailed(true, player);
       AlertPolyfill.errorSendToDeveloper(/** @type {Error} */ (e));
     }
   }
@@ -850,7 +860,17 @@ export class SaveManager {
     }
   }
 
+  /**
+   * @param {boolean} failed - Red with a "!" on the save button until it is clicked: its message is gone after seconds.
+   * @param {Object|null} [player] - The one saved from: its late answer does not mark the next video's button.
+   */
+  showSaveFailed(failed, player = this.client.player) {
+    if (player !== this.client.player) return;
+    DOMElements.download.classList.toggle('failed', failed);
+  }
+
   reset() {
+    this.showSaveFailed(false);
     this.reuseDownloadURL = false;
     this.releaseDownloadURL();
 

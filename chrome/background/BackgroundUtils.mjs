@@ -1,6 +1,7 @@
 // @ts-check
 import {EnvUtils} from '../player/utils/EnvUtils.mjs';
 import {URLUtils} from '../player/utils/URLUtils.mjs';
+import {WebStorage} from '../player/utils/WebStorage.mjs';
 import {MpvBackend} from './MpvBackend.mjs';
 import {isSubtitles} from './StreamDetection.mjs';
 
@@ -11,6 +12,7 @@ const PlayerURL = chrome.runtime.getURL('player/index.html');
 /**
  * @typedef {Object} TabIconExtras
  * @property {ReturnType<typeof setTimeout>} [tabIconTimeout]
+ * @property {boolean} [iconOff] - The button looks as for Off, without the badge.
  */
 
 /**
@@ -70,7 +72,7 @@ export class BackgroundUtils {
 
   /**
    * What removed features kept, forgotten once on an update: the audio settings window's storage and IndexedDB
-   * files, and the options page's list of sites where autoplay got stuck.
+   * files, the options page's list of sites where autoplay got stuck, and the colour theme's copy.
    */
   static forgetRemovedSettingsOnUpdate() {
     chrome.runtime.onInstalled.addListener((details) => {
@@ -81,6 +83,7 @@ export class BackgroundUtils {
 
   /** @return {Promise<void>} */
   static forgetRemovedSettings() {
+    WebStorage.remove('local', 'faststream-color-theme');
     const profiles = Promise.resolve().then(() => chrome.storage.local.remove(['audioProfiles', 'currentAudioProfile', 'siteProblems']))
         .catch((e) => console.warn('Could not forget the removed settings', e));
     // A tab of the old version holding the database open blocks the delete until it closes.
@@ -115,6 +118,10 @@ export class BackgroundUtils {
    */
   static updateTabIcon(tab, skipNotify) {
     clearTimeout(tab.tabIconTimeout);
+    const plainOff = !tab.isOn && !!skipNotify;
+    // Firefox gives a new page's button its default, which is Off's look: Off needs no telling twice, any other look does.
+    if (plainOff && tab.iconOff) return;
+    tab.iconOff = plainOff;
     if (tab.isOn && tab.isMpv) {
       // MPV: no state badge, or say the last hand-off failed (refused for an outdated helper: what to run).
       setAction('setBadgeText', {
@@ -196,6 +203,7 @@ export class BackgroundUtils {
             text: '',
             tabId: tab.tabId,
           });
+          tab.iconOff = true;
         }, 1000);
       }
     }

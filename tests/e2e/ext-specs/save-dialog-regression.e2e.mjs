@@ -23,6 +23,8 @@ async function openEmbeddedPlayerWithMp4() {
         return !!f && f.src.startsWith('moz-extension://');
       }),
       {timeout: 15000, timeoutMsg: 'embed page never got its player iframe'});
+  // At an iframe's own 300 px the save button is in the "more" menu.
+  await browser.execute(() => document.querySelector('iframe#fs').style.cssText = 'width: 960px; height: 540px');
   await browser.switchFrame(await browser.$('iframe#fs'));
   await browser.waitUntil(
       async () => browser.execute(() => document.readyState === 'complete'),

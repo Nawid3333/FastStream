@@ -162,7 +162,12 @@ interface FSMpvOpen extends FSMessageBase {
   startTime?: number;
   /** The subtitle tracks the player shows, as SubRip text (shifts and edits included). */
   subtitles?: Array<{label: string; srt: string}>;
-  /** The qualities the page's player offers the video in (VideoSource.qualities), one of them `url`. */
-  qualities?: Array<{url: string; label: string; height: number}>;
+  /**
+   * The qualities the page's player offers the video in (VideoSource.qualities), one of them `url`; one without a url
+   * is an entry of the page's menu (control).
+   */
+  qualities?: Array<{url: string | null; label: string; height: number; control?: {id: number; index: number}}>;
+  /** The frame of the page whose menu that is. */
+  pageFrameId?: number | null;
 }
 

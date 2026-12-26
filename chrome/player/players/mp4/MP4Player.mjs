@@ -124,7 +124,8 @@ export default class MP4Player extends EventEmitter {
       if (!this.video?.seeking) this.ownSeek = null;
     });
 
-    this.mp4box = createFile(false);
+    // A phone's MP4 names the place it was filmed in `©xyz`, which mp4box takes for damage otherwise.
+    this.mp4box = createFile(false, undefined, {allowInvalidBoxTypes: true});
     this.rangeTimes = new RangeTimes();
 
     this.options = {
@@ -420,9 +421,10 @@ export default class MP4Player extends EventEmitter {
    */
   startConversion(trackId) {
     const wrapper = /** @type {SourceBufferWrapper} */ (this.audioSourceBuffer);
-    if (!this.converter || this.converter.trackId !== trackId || this.converter.wrapper !== wrapper) {
+    const number = this.soundNumber(trackId);
+    if (!this.converter || this.converter.number !== number || this.converter.wrapper !== wrapper) {
       this.converter?.destroy();
-      this.converter = new SoundConverter(this.soundFile(), trackId, wrapper, {
+      this.converter = new SoundConverter(this.soundFile(), number, wrapper, {
         playhead: () => this.video?.currentTime ?? 0,
         // As far as the picture: the element plays what both SourceBuffers hold.
         ahead: () => this.options.maxBufferLength,
@@ -431,6 +433,15 @@ export default class MP4Player extends EventEmitter {
       });
     }
     this.converter.start(this.currentTime);
+  }
+
+  /**
+   * @param {number|undefined} trackId - Its id in the file, any number.
+   * @return {number} Which of the file's sound tracks it is, from 1, as Mediabunny counts them; 0 for none.
+   */
+  soundNumber(trackId) {
+    const sounds = this.mp4box.moov.traks.filter((/** @type {TrakBox} */ trak) => trak.mdia?.hdlr?.handler === 'soun');
+    return sounds.findIndex((/** @type {TrakBox} */ trak) => trak.tkhd.track_id === trackId) + 1;
   }
 
   /**
@@ -1374,7 +1385,7 @@ export default class MP4Player extends EventEmitter {
     // Its SourceBuffer was emptied above: converted again from here. Not after a switch to another track, whose own
     // conversion startSegmentation starts.
     const converter = this.converter;
-    if (converter && converter.trackId === this.metaData.audioTracks[/** @type {number} */ (this.currentAudioTrack)]?.id) {
+    if (converter && converter.number === this.soundNumber(this.metaData.audioTracks[/** @type {number} */ (this.currentAudioTrack)]?.id)) {
       converter.start(this.currentTime);
     }
     if (!noLoad) this.runLoad();

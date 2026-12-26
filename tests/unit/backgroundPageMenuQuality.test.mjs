@@ -72,8 +72,9 @@ describe('MPV mode and qualities only the page player\'s menu knows', () => {
     expect(bg.sent('PAGE_QUALITY_PROBE')).toEqual([{tabId: 1, frameId: 0, message: {type: 'PAGE_QUALITY_PROBE', url: file('360p')}}]);
     expect(bg.sent('PAGE_QUALITY_SELECT')).toEqual([{tabId: 1, frameId: 0, message: {type: 'PAGE_QUALITY_SELECT', id: 3, index: 3}}]);
     expect(bg.toMpv()).toEqual([file('1080p')]);
-    // No list: the menu's other entries have no files.
-    expect(bg.played()[0].qualities).toBeUndefined();
+    // The page's two files and the entry it has yet to switch to (backgroundMpvMenuQuality.test.mjs).
+    expect(bg.played()[0].qualities.map((entry) => [entry.label, entry.url ?? 'pick'])).toEqual(
+        [['360p', file('360p')], ['480p', 'pick'], ['1080p', file('1080p')]]);
     expect(bg.played()[0].headers).toEqual([{name: 'Referer', value: 'https://site.test/'}]);
   });
 

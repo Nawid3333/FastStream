@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "Nieudane fragmenty wideo: $1. Kliknij, aby spróbować ponownie."
     },
+    "player_report": {
+        "message": "Zgłoś"
+    },
+    "player_report_label": {
+        "message": "Zgłoś ten problem: otwiera GitHub z wypełnionym zgłoszeniem; nic nie zostanie opublikowane, dopóki go tam nie wyślesz"
+    },
     "player_fragment_allbuffered": {
         "message": "100% zbuforowane"
     },
@@ -1189,48 +1195,6 @@
     },
     "options_general_minisize": {
         "message": "Rozmiar miniodtwarzacza"
-    },
-    "options_general_color_theme": {
-        "message": "Motyw kolorystyczny odtwarzacza"
-    },
-    "options_general_color_theme_desc": {
-        "message": "Kolory elementów sterowania i menu odtwarzacza."
-    },
-    "options_general_color_theme_default": {
-        "message": "Domyślny (ciemny)"
-    },
-    "options_general_color_theme_arctic": {
-        "message": "Arktyczny (jasny)"
-    },
-    "options_general_color_theme_ocean": {
-        "message": "Ocean (niebieski)"
-    },
-    "options_general_color_theme_neon": {
-        "message": "Neonowa noc"
-    },
-    "options_general_color_theme_contrast": {
-        "message": "Wysoki kontrast"
-    },
-    "options_general_color_theme_sunset": {
-        "message": "Zachód słońca"
-    },
-    "options_general_color_theme_forest": {
-        "message": "Leśna noc"
-    },
-    "options_general_color_theme_slate": {
-        "message": "Szary mono"
-    },
-    "options_general_color_theme_amethyst": {
-        "message": "Ametystowa mgiełka"
-    },
-    "options_general_color_theme_desert": {
-        "message": "Piasek pustyni"
-    },
-    "options_general_color_theme_mint": {
-        "message": "Miętowa świeżość"
-    },
-    "options_general_color_theme_oled": {
-        "message": "Czerń OLED"
     },
     "options_export_header": {
         "message": "Import/Eksport ustawień"

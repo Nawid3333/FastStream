@@ -318,9 +318,10 @@ describe('Firefox VPN switched under a playing video', function() {
       await seekAhead(200);
       await browser.waitUntil(async () => (await playerState()).message === 'Firefox VPN was switched: click here to reload the page.',
           {timeout: 30000, timeoutMsg: 'the player never said that the page must be loaded again'});
-      const message = await browser.$('.status_message.error.clickable');
-      // Not hidden with the control bar, which goes while a video plays.
-      expect(await browser.execute((element) => element.checkVisibility({opacityProperty: true, visibilityProperty: true}), message)).toBe(true);
+      // Not hidden with the control bar, which goes while a video plays; whole above the bar where that cuts it short.
+      const message = await browser.$(() => Array.from(document.querySelectorAll('.status_message.error.clickable, .status_full_text.error.clickable'))
+          .find((element) => element.checkVisibility({opacityProperty: true, visibilityProperty: true})));
+      expect(await message.isExisting()).toBe(true);
       const [red, green, blue] = (await browser.execute((element) => getComputedStyle(element).backgroundColor, message)).match(/\d+/g).map(Number);
       expect(red).toBeGreaterThan(2 * Math.max(green, blue));
       expect(await browser.execute(() => document.querySelector('.reset_failed').checkVisibility())).toBe(false);

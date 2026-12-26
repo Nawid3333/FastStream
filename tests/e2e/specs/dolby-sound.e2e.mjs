@@ -113,7 +113,8 @@ describe('Dolby sound, converted', function() {
   before(function() {
     // The sound of the long fixture as Dolby Digital, then as Dolby Digital Plus 5.1.
     ensureFile('ac3-only.mp4', ['-i', LONG_FIXTURE, '-map', '0:v', '-map', '0:a', '-c:v', 'copy', '-c:a', 'ac3']);
-    ensureFile('eac3-51-only.mp4', [
+    // Its tracks' ids are not 1 and 2: any number is allowed.
+    ensureFile('eac3-51-ids.mp4', [
       '-i',
       LONG_FIXTURE,
       '-map',
@@ -126,6 +127,12 @@ describe('Dolby sound, converted', function() {
       'aformat=channel_layouts=5.1',
       '-c:a',
       'eac3',
+      '-use_stream_ids_as_track_ids',
+      '1',
+      '-streamid',
+      '0:4',
+      '-streamid',
+      '1:9',
     ]);
     // Silence with a 50 ms tone at 10 s, for where the converted sound puts it.
     ensureFile('ac3-beep.mp4', [
@@ -217,7 +224,7 @@ describe('Dolby sound, converted', function() {
   });
 
   it('plays an MP4 whose only sound is E-AC-3 5.1 with its sound', async function() {
-    await browser.url(playerFor('eac3-51-only.mp4'));
+    await browser.url(playerFor('eac3-51-ids.mp4'));
     const state = await playPast(4, 'start');
     if (state.dolby) return;
     expect(state.currentTime).toBeGreaterThan(4);
@@ -297,13 +304,13 @@ describe('Dolby sound, converted', function() {
         },
       };
       const source = new mediabunny.Input({formats: mediabunny.ALL_FORMATS, source: new mediabunny.BufferSource(bytes)});
-      const trackId = (await source.getPrimaryAudioTrack()).id;
+      const number = (await source.getPrimaryAudioTrack()).number;
       const ended = Promise.withResolvers();
       const converter = new SoundConverter({
         size: bytes.byteLength,
         read: async (start, end) => bytes.slice(start, end),
         close: () => {},
-      }, trackId, wrapper, {
+      }, number, wrapper, {
         playhead: () => 9,
         ahead: () => 60,
         ended: () => ended.resolve(),

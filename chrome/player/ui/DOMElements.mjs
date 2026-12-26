@@ -69,6 +69,7 @@ export const DOMElements = {
   statusFullText: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .status_full_text')),
   statusAnnounce: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .status_announce')),
   resetFailed: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .reset_failed')),
+  reportProblem: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .report_problem')),
   bufferKept: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .buffer_kept')),
   bufferKeptText: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .buffer_kept_text')),
   bufferKeptAgain: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .buffer_kept_again')),

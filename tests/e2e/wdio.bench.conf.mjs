@@ -28,8 +28,8 @@ for (const [name, dir] of Object.entries(bench.dirs)) {
     throw new Error(`BENCH_${name}_DIR must name a web build (a built/web folder); got ${dir}. Run tools/bench-ab.mjs.`);
   }
 }
-const {rateMbit, ttfbMs, jitterMs, jitterFactor, connMbit, dropPct, hangPct, http2: overHttp2} = bench.line;
-// The longest a silent answer (BENCH_HANG_PCT) keeps its connection open, if the client does not give up first.
+const {rateMbit, ttfbMs, jitterMs, jitterFactor, connMbit, dropPct, hangPct, mutePct, maxConn, http2: overHttp2} = bench.line;
+// The longest a silent answer (BENCH_HANG_PCT, BENCH_MUTE_PCT) keeps its connection open, if the client does not give up first.
 const HANG_MS = 5 * 60 * 1000;
 // BENCH_TRACE=1: the media requests' trace (benchServer), in logs/bench.
 const traceFile = process.env.BENCH_TRACE === '1' ?
@@ -116,16 +116,16 @@ const asked = new Map();
 
 /**
  * Where an answer stops part-way: cut (BENCH_DROP_PCT), or silent with its connection left open
- * (BENCH_HANG_PCT). The same requests for both builds, first ask only, by the range's end; one draw
- * for both, so each gets its share exactly and no answer is both.
+ * (BENCH_HANG_PCT), from before its headers on (BENCH_MUTE_PCT). The same requests for both builds, first ask only,
+ * by the range's end; one draw for all, so each gets its share exactly and no answer is two of them.
  * @param {string} rel
  * @param {URLSearchParams} params
  * @param {{start: number, end: number}} range
- * @return {{at: number, hang: boolean}}
+ * @return {{at: number, hang: boolean, mute?: boolean}}
  */
 function cutAt(rel, params, range) {
   const none = {at: Infinity, hang: false};
-  if ((!dropPct && !hangPct) || /\.(m3u8|mpd)$/.test(rel)) return none;
+  if ((!dropPct && !hangPct && !mutePct) || /\.(m3u8|mpd)$/.test(rel)) return none;
   const run = params.get('run') || '';
   const rest = new URLSearchParams(params);
   rest.delete('run');
@@ -137,6 +137,7 @@ function cutAt(rel, params, range) {
   const draw = hash.readUInt16BE(0) % 1000;
   const cut = draw < dropPct * 10;
   const hang = !cut && draw < (dropPct + hangPct) * 10;
+  if (!cut && !hang && draw < (dropPct + hangPct + mutePct) * 10) return {...none, mute: true};
   if (!cut && !hang) return none;
   // Somewhere from a tenth to nine tenths in.
   return {at: range.start + Math.floor((range.end - range.start + 1) * (0.1 + (hash.readUInt16BE(2) % 800) / 1000)), hang};
@@ -204,6 +205,7 @@ function benchHandler(buildDir) {
   const line = paceLine(rateMbit, jitterMs, jitterFactor);
   /** @type {Set<string>} The runs this server has seen. */
   const runsSeen = new Set();
+  let answering = 0;
   // When the run going on started (paceLine's pattern starts with it).
   let lineSince = performance.now();
   return (req, res) => {
@@ -279,7 +281,19 @@ function benchHandler(buildDir) {
     const since = lineSince;
     const pace = fromFixtures ? (/** @type {number} */ bytes) => line(bytes, since) : () => performance.now();
     const span = range || {start: 0, end: size - 1};
+    if (fromFixtures && maxConn) {
+      if (answering >= maxConn) {
+        res.writeHead(503, {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store'});
+        return res.end();
+      }
+      answering++;
+      res.once('close', () => answering--);
+    }
     const stop = fromFixtures ? cutAt(rel, new URL(req.url, 'http://localhost').searchParams, span) : null;
+    if (stop?.mute) {
+      const ending = setTimeout(() => res.destroy(), HANG_MS);
+      return res.once('close', () => clearTimeout(ending));
+    }
     const media = stop ? {cut: stop.at, hang: stop.hang, capMbit: connMbit} : {};
     if (range) {
       res.writeHead(206, {...headers, 'Content-Range': `bytes ${range.start}-${range.end}/${size}`, 'Content-Length': range.end - range.start + 1});

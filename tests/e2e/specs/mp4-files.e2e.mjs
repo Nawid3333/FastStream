@@ -105,6 +105,32 @@ function ensureFilmLayout(name, from) {
 }
 
 /**
+ * Copies a file as a phone writes it: its moov, the last box, names the place it was filmed in `udta/©xyz`.
+ * @param {string} name - The copy, under fixtures/mp4-shapes/.
+ * @param {string} from - Its path.
+ * @return {void}
+ */
+function ensurePlace(name, from) {
+  const file = path.join(fixturesDir, 'mp4-shapes', name);
+  if (fs.existsSync(file)) return;
+  const bytes = fs.readFileSync(from);
+  const moov = bytes.lastIndexOf('moov') - 4;
+  const size = bytes.readUInt32BE(moov);
+  if (moov + size !== bytes.length) throw new Error(`the moov of ${from} is not its last box`);
+  /** @param {string} type @param {Buffer} body */
+  const box = (type, body) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(8 + body.length);
+    head.write(type, 4, 'latin1');
+    return Buffer.concat([head, body]);
+  };
+  const place = box('udta', box('\xa9xyz', Buffer.from('\x00\x12\x15\xc7+48.1000+011.5000/', 'latin1')));
+  const partial = file + '.part.mp4';
+  fs.writeFileSync(partial, Buffer.concat([bytes.subarray(0, moov), box('moov', Buffer.concat([bytes.subarray(moov + 8), place]))]));
+  fs.renameSync(partial, file);
+}
+
+/**
  * A fixture's AAC config.
  * @param {string} name - Under fixtures/mp4-shapes/.
  * @return {Uint8Array}
@@ -126,6 +152,7 @@ async function videoState() {
     if (video.paused) video.play().catch(() => {});
     const buffered = Array.from({length: video.buffered.length}, (_, i) => [video.buffered.start(i), video.buffered.end(i)]);
     return {
+      player: window.fastStream.player?.constructor.name,
       currentTime: video.currentTime,
       readyState: video.readyState,
       duration: window.fastStream.duration,
@@ -194,6 +221,7 @@ async function durationPast(time) {
 describe('MP4 files of other shapes', function() {
   before(async function() {
     ensureFile('audio-only.mp4', ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=10', '-c:a', 'aac', '-b:a', '64k']);
+    ensurePlace('phone.mp4', path.join(fixturesDir, 'mp4-shapes', 'audio-only.mp4'));
     ensureFile('fragmented.mp4', ['-i', MP4_FIXTURE, '-c', 'copy', '-movflags', 'frag_keyframe+empty_moov']);
     ensureFile('long-fragmented.mp4', ['-i', LONG_FIXTURE, '-c', 'copy', '-movflags', 'frag_keyframe+empty_moov']);
     ensureFile('longer-fragmented.mp4',
@@ -302,6 +330,14 @@ describe('MP4 files of other shapes', function() {
     const state = await playFor(`${globalThis.__E2E_FIXTURES_ORIGIN__}/fixtures/mp4-shapes/audio-only.mp4`);
     expect(state.currentTime).toBeGreaterThan(1);
     expect(state.failed).toBe(false);
+  });
+
+  it('plays an MP4 that names the place it was filmed, as phones write it', async function() {
+    const state = await playFor(`${globalThis.__E2E_FIXTURES_ORIGIN__}/fixtures/mp4-shapes/phone.mp4`);
+    expect(state.currentTime).toBeGreaterThan(1);
+    expect(state.failed).toBe(false);
+    // Not the element's own player, which FastStream falls back to.
+    expect(state.player).toBe('MP4Player');
   });
 
   // The first range reaches mp4box piece by piece (feedPiece): media then moov in a later piece
