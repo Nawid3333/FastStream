@@ -2417,6 +2417,9 @@ faults, each proven by a script before it was fixed.
 - **An HLS stream with several init segments was saved as a file that does not play on after the first change**, and reported as
   saved (`HLSSaveInit`).
 - **The updater looked for `wsl.exe` in every PowerShell module** (`Test-OnPath`; workflows.md).
+- **Firefox VPN switched twice within ten seconds, and one file came after all: the video stood still for good.** Found in a CI run
+  that failed twice (`firefox-vpn-switched.e2e.mjs`): a file since the switch counted as "the link works", though everything after it
+  was refused. A video that stands still with a refused link loads its page again (`LinkRecovery.standsStill`).
 
 Checked, nothing found: the native helper's message checks and start of mpv, `MpvRelayWatch`, what the player's interface runs all
 the time.

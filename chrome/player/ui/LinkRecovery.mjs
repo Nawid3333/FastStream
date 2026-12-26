@@ -106,11 +106,19 @@ export class LinkRecovery {
   }
 
   /**
-   * Whether the source fails for the switch: nothing came since from the host that fails.
+   * Whether the source fails for the switch: nothing came since from the host that fails, or a stray file did and the
+   * video stands still all the same.
    * @return {boolean}
    */
   failsForSwitch() {
-    return this.switchedAt > 0 && !this.client.downloadManager.failingHostWorkedSince(this.switchedAt);
+    return this.switchedAt > 0 && (!this.client.downloadManager.failingHostWorkedSince(this.switchedAt) || this.standsStill());
+  }
+
+  /** @return {boolean} The link is refused, nothing came since, and nothing is left to play. */
+  standsStill() {
+    const {client} = this;
+    return !!this.lostAt && !!this.place && !client.downloadManager.failingHostWorkedSince(this.lostAt) &&
+      (client.state.buffering || client.interfaceController.failed);
   }
 
   /**
@@ -156,9 +164,7 @@ export class LinkRecovery {
 
   /** The video played and fails now, with no switch known: said once nothing is left to play, not for one refused part. */
   tellIfDead() {
-    const {client} = this;
-    if (!this.lostAt || !this.place || client.downloadManager.failingHostWorkedSince(this.lostAt)) return;
-    if (client.state.buffering || client.interfaceController.failed) this.tell('player_error_link_refused');
+    if (this.standsStill()) this.tell('player_error_link_refused');
   }
 
   /** @param {string} key - The message: a click on it loads the page again. */

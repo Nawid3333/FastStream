@@ -26,6 +26,9 @@ const Mp4 = path.join(Fixtures, 'long-av.mp4');
 const Cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*'};
 
 let links = 0;
+/** The video host lets one file through all the same, this long after its first refusal; 0: none. */
+let strayAfterMs = 0;
+let refusedAt = 0;
 
 /**
  * The site's page. Its link to the video is in the HTML, or put together by its script; it names the address that
@@ -62,7 +65,11 @@ const server = new VpnTestServer({port: PORT, tlsPort: TLS_PORT, tlsNames: [CDN_
   }
   if (req.method === 'OPTIONS') return answer(204, Cors);
   const ip = url.searchParams.get('ip');
-  if (ip && ip !== via) return answer(403, Cors);
+  if (ip && ip !== via) {
+    refusedAt ||= Date.now();
+    if (!strayAfterMs || Date.now() - refusedAt < strayAfterMs || !url.pathname.endsWith('.ts')) return answer(403, Cors);
+    strayAfterMs = 0;
+  }
   if (url.pathname.endsWith('.m3u8')) {
     const list = loopedPlaylist(600, `https://${SEGMENT_HOST}:${TLS_PORT}/seg/`, {unique: true});
     return answer(200, {...Cors, 'Content-Type': 'application/vnd.apple.mpegurl'}, ip ? list.replace(/(\.ts\?i=\d+)/g, `$1&ip=${ip}`) : list);
@@ -271,6 +278,24 @@ describe('Firefox VPN switched under a playing video', function() {
         expect(came(server.log, to)).toBeGreaterThanOrEqual(1);
       });
     }
+
+    it('loads the page again though one file still came after the switch', async function() {
+      await fakeVpn('stop');
+      await openVideo('stray', 'script');
+      await fakeVpn('resume');
+      await seekAhead(200);
+      await playsOnPast(200, {reloaded: true});
+      await browser.execute(() => {
+        window.markedPlayer = true;
+      });
+      // It comes while the player waits: the page may not load again within ten seconds.
+      refusedAt = 0;
+      strayAfterMs = 2500;
+      await fakeVpn('stop');
+      await seekAhead(400);
+      await playsOnPast(400, {reloaded: true});
+      expect(strayAfterMs).toBe(0);
+    });
 
     it('loads the page again at the next switch too: the player gone with the last page is none in the tab', async function() {
       await fakeVpn('stop');
