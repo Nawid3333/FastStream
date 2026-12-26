@@ -287,7 +287,10 @@ describe('several mpv windows', () => {
    * @return {Object}
    */
   function helper(message) {
-    if (message.type === 'ipc' && onIpc) return {ok: true, ...Helper, replies: onIpc()};
+    if (message.type === 'ipc' && onIpc) {
+      const replies = onIpc();
+      return Array.isArray(replies) ? {ok: true, ...Helper, replies} : {...Helper, ...replies};
+    }
     if (message.type !== 'play') return {ok: true, ...Helper};
     // A test's own answer, or none.
     const answered = onPlay?.(message);
@@ -916,6 +919,14 @@ describe('several mpv windows', () => {
       await pageLoads(1, EP1, S1);
       expect(playOf(S1)).toBeDefined();
       expect(offerCommands(bg.ports[0])).toEqual([]);
+      bg.unload();
+
+      // One too busy to answer yet: asked on over its relay, and never sent to unasked.
+      await load([], true);
+      onIpc = () => ({ok: false, busy: true, error: 'mpv did not answer'});
+      await pageLoads(1, EP1, S1);
+      expect(plays()).toEqual([]);
+      expect(offerCommands(bg.ports[0])).toHaveLength(1);
     });
 
     it('asks once about a video whose page was loaded again: the newest, and the earlier one\'s banners go', async () => {
@@ -1305,6 +1316,46 @@ describe('several mpv windows', () => {
         expect(done(port)).toEqual([['w1', 'ok']]);
         expect(bg.ports).toHaveLength(2);
         expect((await tabState(1)).mpvWindow).toBe(WindowB);
+      });
+
+      it('opens the waiting stream the queue names, of two that are the same video from two pages', async () => {
+        const port = await secondStream({[QueueCount]: 0});
+        choose(port, 'queue');
+        await bg.wait(100);
+        const first = playOf(SX1);
+        await pageLoads(3, OTHER2, SX1);
+        choose(port, 'queue');
+        await bg.wait(100);
+        const second = plays().at(-1);
+        expect(second).toMatchObject({queue: true});
+        expect(second.target).not.toBe(first.target);
+        asksWindow(port, 'w1', first.target);
+        await bg.wait(500);
+        expect(plays().at(-1)).toMatchObject({target: first.target, newWindow: true});
+        expect((await tabState(2)).mpvWindow).toBe(WindowC);
+        asksWindow(port, 'w2', second.target);
+        await bg.wait(500);
+        expect(plays().at(-1)).toMatchObject({target: second.target, newWindow: true});
+        expect(done(port)).toEqual([['w1', 'ok'], ['w2', 'ok']]);
+      });
+
+      it('does not open a waiting stream any more once mpv has it back in its queue', async () => {
+        const port = await secondStream({[QueueCount]: 0});
+        choose(port, 'queue');
+        await bg.wait(100);
+        const waiting = playOf(SX1);
+        const {Mpv} = await import('../../chrome/background/MpvMode.mjs');
+        // Another send that takes long: it waits behind that.
+        let free = () => {};
+        Mpv.lastSend = new Promise((resolve) => {
+          free = () => resolve(undefined);
+        });
+        asksWindow(port, 'w1', waiting.target);
+        await bg.wait(25000);
+        free();
+        await bg.wait(100);
+        expect(plays().filter((play) => play.newWindow)).toEqual([]);
+        expect(done(port)).toEqual([['w1', 'failed']]);
       });
 
       it('says when a waiting stream got no window: it goes back to the queue, and is followed there as before', async () => {

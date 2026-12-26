@@ -130,9 +130,11 @@ function addSubtitles(message, subtitles) {
 /**
  * window: the helper's id of the mpv it played in ('' for its own pipe's; none for a stream the tab sent already);
  * closed: the window named was gone, and nothing was started. hostOutdated: the helper is older than
- * RequiredHostVersion, and no stream was sent. dropped: not sent, no longer wanted when its turn came.
+ * RequiredHostVersion, and no stream was sent. dropped: not sent, no longer wanted when its turn came. target: a queued
+ * stream's address as mpv's queue has it.
  * @typedef {{ok: boolean, error?: string, noHost?: boolean, hostOutdated?: boolean, focus?: string,
- *   foreground?: string, reused?: boolean, local?: string, window?: string, closed?: boolean, dropped?: boolean}} StreamResult
+ *   foreground?: string, reused?: boolean, local?: string, window?: string, closed?: boolean, dropped?: boolean,
+ *   target?: string}} StreamResult
  */
 
 /** @typedef {{response?: *, error?: string, noHost?: boolean}} HostAnswer */
@@ -422,7 +424,8 @@ export class MpvBackend {
     if (!play.message) {
       return {ok: false, error: play.error || TooLongError};
     }
-    return this.streamResult(await this.ask(play.message));
+    const result = this.streamResult(await this.ask(play.message));
+    return result.ok && play.message.queue ? {...result, target: play.message.target} : result;
   }
 
   /**
@@ -592,12 +595,14 @@ export class MpvBackend {
   /**
    * Asks the mpv on the helper's own pipe, whether or not it is followed.
    * @param {Array<Array<*>>} commands
-   * @return {Promise<Array<{error: string, data?: *}>>} Its replies, in order; none when no mpv answers there.
+   * @return {Promise<?Array<{error: string, data?: *}>>} Its replies, in order; none when no mpv runs there, null when
+   *   one does and did not answer in time.
    */
   async askOnce(commands) {
     if (await this.checkHost()) return [];
     const answer = await this.ask({type: 'ipc', commands});
     const response = 'response' in answer ? /** @type {*} */ (answer.response) : null;
+    if (response?.busy === true) return null;
     return response?.ok === true && Array.isArray(response.replies) ? response.replies : [];
   }
 

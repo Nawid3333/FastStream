@@ -1386,7 +1386,7 @@ A stream for a window that plays no longer replaces what it plays unasked (`plac
   `WindowBusyMs`); one that never says what it does keeps it, and the stream gets a window of its own.
 - No window followed: the first stream starts mpv, and the next ones wait for that (`NoWindow`), then are asked about
   there. An mpv that plays on the helper's own pipe though nobody follows it (Firefox or the add-on started anew) is
-  found first (`followPlayingMpv`, `MpvBackend.askOnce`) and followed without a tab.
+  found first (`followPlayingMpv`, `MpvBackend.askOnce`) and followed without a tab, also one too busy to answer.
 - Else `script-message faststream-offer <id> 15 <here title> <here detail> <window title> <window detail>` (texts one
   line, titles cut to 60), a `raise`, and the page is paused at once, as after a hand-off; FastStream's player, which
   PAUSE_MEDIA does not reach, pauses on `MPV_ASKING` when its MPV button sent the stream. Where mpv has the queue,
@@ -1442,7 +1442,9 @@ The owner's wish (2026-11-25): a stream for a window that plays can wait behind 
   broadcasts `faststream-queue-window <token> <path>`; the relay hands it on, and `openQueuedInWindow` sends the stream
   once more, to a new window, with what it was sent with (`QueuedStream.send`: headers, title, qualities, subtitles;
   the helper writes its files anew). The answer is `script-message faststream-queue-window-done <token> ok|failed`;
-  mpv-config puts the stream back on `failed` or after 30 s. The button shows only while
+  mpv-config puts the stream back on `failed` or after 30 s, so a send still behind another one after 20 s is given up
+  (`QueuedWindowWaitMs`). The stream is found by what mpv's queue has for it (`QueuedStream.path`): the same video queued
+  from two pages is two there, each with its own headers and title. The button shows only while
   `user-data/faststream/opens-queued` is true, which the relay sets once connected: an older add-on sets nothing.
 - A window without the queue (an older mpv setup): no count, no third banner, and a `queue` answer is none.
 
