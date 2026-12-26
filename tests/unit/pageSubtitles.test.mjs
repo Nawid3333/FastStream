@@ -107,6 +107,14 @@ describe('PageSubtitles.find, the files a player lists', () => {
     expect(urls({Artplayer: Object.assign(class {}, {instances: arts.slice(0, 1)}), OvenPlayer: {getPlayerList: () => ovens.slice(0, 1)}},
         {doc: documentOf({'.dplayer': [menu(1)]})})).toEqual([]);
     expect(urls({}, {doc: documentOf({'.dplayer': [menu(3)]})})).toEqual(['/dp3.vtt']);
+    // Nor by a variable of the page.
+    const variables = (n) => ({
+      art: arts[n - 1],
+      dp: {container: container(n), options: {subtitle: {url: `/dp${n}.vtt`, name: 'English'}}},
+      player: {root: container(n), config: {texttrack: [{url: `/xg${n}.vtt`, language: 'en', text: 'English'}]}},
+    });
+    expect(urls(variables(1))).toEqual([]);
+    expect(urls(variables(2)).toSorted()).toEqual(['/art2.srt', '/dp2.vtt', '/xg2.vtt']);
   });
 
   it('Video.js: its remote text tracks, and the cues of one the page filled itself', () => {

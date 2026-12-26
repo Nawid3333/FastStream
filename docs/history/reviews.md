@@ -2392,3 +2392,7 @@ A review of the whole background and page side before the merge of #1099 (2026-1
   (`handlePlayerOpen`, `openPlayer`; `iframe-redirect.e2e.mjs`).
 - **After a reload, a subtitle file the network saw was taken for the video before's**, as the list of the page before stayed
   (`FrameHolder.reset`).
+
+CodeRabbit's second review of #1099 (2 findings): **a player of another video was still found through a variable of the page**
+(`PageSubtitles`, `ofVideo`). Rejected: mpv closed in the second the page's menu opens for a pick still lets the page switch and
+pauses it. It is paused for mpv already, and calling a pick back would need a way of its own through the background.

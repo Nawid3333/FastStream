@@ -280,6 +280,17 @@ const PageSubtitles = (() => {
   }
 
   /**
+   * @param {Object<string, *>} variables - The page's.
+   * @param {Array<?Element|undefined>} elements - holds's.
+   * @return {Object<string, *>} Those that are no player of another video (Artplayer, DPlayer, xgplayer, Video.js).
+   */
+  function ofVideo(variables, elements) {
+    return Object.fromEntries(Object.entries(variables).filter(([, value]) =>
+      [data(data(value, 'template'), '$container'), ...['container', 'root', 'el_'].map((key) => data(value, key))]
+          .every((container) => holds(container, elements))));
+  }
+
+  /**
    * @param {*} page
    * @param {Array<?Element|undefined>} elements - holds's.
    * @return {Array<*>} What plays in the players that keep it in a closure, by the player's own call: not in another
@@ -373,7 +384,7 @@ const PageSubtitles = (() => {
         if (video && page) for (const roots of around(video, left, standIn)) if (!files.listed) search(roots);
       },
       () => page && search(opened(page, [video, standIn])),
-      () => page && search([globals(page)]),
+      () => page && search([ofVideo(globals(page), [video, standIn])]),
     ];
     for (const read of readers) {
       try {
