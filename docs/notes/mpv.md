@@ -1381,7 +1381,12 @@ A stream for a window that plays no longer replaces what it plays unasked (`plac
   does not let the extension read mpv's `focused`). It is asked over its relay: `idle-active`, `eof-reached`, `path`,
   `media-title`, `user-data/faststream/offer`, which faststream-offer.lua sets, and `user-data/faststream/queue/count`
   (mpv-config's queue, "The queue" below). Idle, at its end, playing this
-  stream, without the script (an older mpv setup) or with no reply within 2 s, it takes the stream at once, as before.
+  stream or without the script (an older mpv setup), it takes the stream at once, as before. An mpv still starting or
+  opening a file (no `path` yet, not idle, or no reply) is asked again for up to 10 s (`readBusyWindow`,
+  `WindowBusyMs`); one that never says what it does keeps it, and the stream gets a window of its own.
+- No window followed: the first stream starts mpv, and the next ones wait for that (`NoWindow`), then are asked about
+  there. An mpv that plays on the helper's own pipe though nobody follows it (Firefox or the add-on started anew) is
+  found first (`followPlayingMpv`, `MpvBackend.askOnce`) and followed without a tab.
 - Else `script-message faststream-offer <id> 15 <here title> <here detail> <window title> <window detail>` (texts one
   line, titles cut to 60), a `raise`, and the page is paused at once, as after a hand-off; FastStream's player, which
   PAUSE_MEDIA does not reach, pauses on `MPV_ASKING` when its MPV button sent the stream. Where mpv has the queue,
@@ -1389,28 +1394,31 @@ A stream for a window that plays no longer replaces what it plays unasked (`plac
   answer is the broadcast `faststream-choice <id> here|queue|window|none`; FastStream's own offer comes back as a client-message too,
   and is no answer. mpv-config answers by itself when its 15 s are up: `queue` while the queue banner shows (the
   owner, 2026-11-25: what comes while he watches waits in the queue, and its x there takes it out), else `none`.
-  17 s without any answer is none (`faststream-offer-cancel <id>` takes the banners down); a newer
-  stream's offer replaces the one up, whose answer is then none. mpv-config answers here by itself when what played
-  ends while the banners are up: the same path as a click.
-- A window is asked about one stream at a time (`placementTurn`, a chain on its `MpvWatch`, gone with it): the next
-  asks once the stream before went or did not, so of two at once the second finds the first playing. A question up
-  gives way to a newer stream at once. The page or MPV gone during the wait for its turn or the ask sends nothing, on
-  every path. A window that closes during the ask answers nothing; the play into it answers `closed` and the stream
-  goes to a fresh window, as a hand-off with no mpv running.
+  17 s without any answer is none (`faststream-offer-cancel <id>` takes the banners down). mpv-config answers here by
+  itself when what played ends while the banners are up, and as if left alone when its ask-where button goes off: the
+  same path as a click.
+- One stream after another (the owner, 2026-12-26: "I always get the banners"; before, a newer stream's offer took the
+  place of the one up, and that stream was lost): a window is asked about one stream at a time (`placementTurn`, a
+  chain on its `MpvWatch`, gone with it), in the order they came. The next asks once the stream before went or did
+  not, with 15 s of its own, so it names what plays then; its page pauses as it begins to wait. A window that closes
+  meanwhile: those waiting are placed anew.
+- The same video again while it waits or is asked about (its page loaded anew, the button pressed again) takes the
+  earlier one's place: asked about once (`takePlaceOfEarlier`, `withdraw`; the earlier one answers `dropped`).
+- A stream asked about, or waiting for its question, is not lost with its page: only MPV turned off drops it. One that
+  goes without a question still needs its page there.
 - here: `play` into that window; one closed meanwhile gets a fresh window, never the helper's own pipe's, where
   another window may play. window: `play` with `newWindow`, raised and fullscreen as the option asks (as any stream
   sent to MPV), which the tab follows from then on; the window before lets go of the tab. none, no answer, or the window closed while it
   asked: nothing goes, as `{ok: false, declined: true}`. The page stays paused with no error; the allowlist's
   once-per-page latch and the page player's `mpvLastPlaySend` stay, so its own repeated play does not ask again:
   that repeat guard holds while mpv asks and for `MpvPlayRepeatMs` from the answer, not from the send. The player's
-  button says so (`player_mpv_declined`) and waits 30 s for an answer (the waits before a send, 2 s to ask, 17 s).
-- Not asked: MPV autoplay's next episode (its own window), "Reuse one mpv window" off, a URL the
-  tab sent or is sending, and a window FastStream does not follow (no relay to hear the answer). The page or MPV
-  gone while it asked sends nothing.
+  button says so (`player_mpv_declined`) and waits 30 s for an answer (the 17 s of a question); a press after that is the same video again, above.
+- Not asked: MPV autoplay's next episode (its own window), "Reuse one mpv window" off, and a URL the
+  tab sent or is sending.
 
 **Tests.** `MpvOffer.test.mjs` (texts and questions against the helper's allowlist, which answer counts),
 `MpvRelayWatch.test.mjs` (ask, command, the choice event), `MpvBackend.test.mjs` (newWindow with paused, raise),
-`backgroundMpvThin.test.mjs` ("the offer"), `SaveManager.test.mjs` (declined, the 30 s wait).
+`backgroundMpvThin.test.mjs` ("the offer"), `SaveManager.test.mjs` (declined, the 30 s wait, a late answer).
 
 ### The queue
 
@@ -1430,11 +1438,18 @@ The owner's wish (2026-11-25): a stream for a window that plays can wait behind 
   (`resumeHeldEnd` asks mpv's `path` and `eof-reached` first: the queue also empties as its last stream starts).
 - The queue counts down as long as autoplay: `state()` sends `user-data/faststream/countdown` with the autoplay
   switch.
+- "Play in a new window" in the queue's list (the owner, 2026-12-26): mpv-config takes the stream out of the queue and
+  broadcasts `faststream-queue-window <token> <path>`; the relay hands it on, and `openQueuedInWindow` sends the stream
+  once more, to a new window, with what it was sent with (`QueuedStream.send`: headers, title, qualities, subtitles;
+  the helper writes its files anew). The answer is `script-message faststream-queue-window-done <token> ok|failed`;
+  mpv-config puts the stream back on `failed` or after 30 s. The button shows only while
+  `user-data/faststream/opens-queued` is true, which the relay sets once connected: an older add-on sets nothing.
 - A window without the queue (an older mpv setup): no count, no third banner, and a `queue` answer is none.
 
 **Tests.** `MpvOffer.test.mjs` (the count, the texts), `MpvRelayWatch.test.mjs` (the count event, the answer, the
 countdown seconds), `mpvThinHost.test.mjs` (`loadInto` and `playMpv` with queue, `checkPlayMessage`),
-`mpvHlsHelper.test.mjs` (queued private folders), `backgroundMpvThin.test.mjs` ('"Add to queue"').
+`mpvHlsHelper.test.mjs` (queued private folders), `backgroundMpvThin.test.mjs` ('"Add to queue"', a queued stream's
+new window).
 
 ## Background: reasons behind the code
 

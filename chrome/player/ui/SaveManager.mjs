@@ -17,8 +17,8 @@ import {WebUtils} from '../utils/WebUtils.mjs';
 import {DOMElements} from './DOMElements.mjs';
 import {StatusTypes} from './StatusManager.mjs';
 
-// How long an mpv request may go unanswered before the button sends again: past the waits before it and mpv's
-// question to a window that plays (2 s to ask the window, 17 s for the answer, MpvOffer.mjs).
+// How long an mpv request may go unanswered before the button sends again: past mpv's question to a window that plays
+// (MpvOffer.mjs). A video that waits longer, for the questions before its own, is asked about once all the same.
 const MPV_ANSWER_WAIT_MS = 30000;
 
 /**
@@ -51,7 +51,8 @@ export class SaveManager {
     this.client = client;
     this.downloadURL = null;
     // One request at a time: a second click would send the stream twice.
-    this.mpvSending = false;
+    /** @type {?ReturnType<typeof setTimeout>} */
+    this.mpvSending = null;
     // What Utils.downloadURL answered for the last download of downloadURL.
     this.downloadURLDownload = undefined;
     // ... and for each of its downloads: the URL goes once all of them are over.
@@ -116,11 +117,13 @@ export class SaveManager {
     });
 
     if (this.mpvSending) return;
-    this.mpvSending = true;
-    // A background that went away never answers: the button is freed after a while.
-    const sendingTimer = setTimeout(() => {
-      this.mpvSending = false;
-    }, MPV_ANSWER_WAIT_MS);
+    // A background that went away never answers: the button is freed after a while. Only this request's answer frees it
+    // earlier: one before it can be answered later than that.
+    const sending = this.mpvSending = setTimeout(() => answered(), MPV_ANSWER_WAIT_MS);
+    const answered = () => {
+      clearTimeout(sending);
+      if (this.mpvSending === sending) this.mpvSending = null;
+    };
     this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_sending'), 'info');
 
     // mpv carries on where this player is, with the subtitles it shows (as SubRip,
@@ -131,10 +134,6 @@ export class SaveManager {
       srt: SubtitleUtils.cuesToSrt(track.cues),
     }));
 
-    const answered = () => {
-      clearTimeout(sendingTimer);
-      this.mpvSending = false;
-    };
     try {
       this.sendMpvOpen(source, headers, startTime, subtitles, answered);
     } catch (e) {
@@ -184,6 +183,8 @@ export class SaveManager {
         this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_vpn'), 'warning', 12000);
         return;
       }
+      // Sent again meanwhile: that request has the button's message.
+      if (response && response.dropped) return;
       // Answered no in mpv, or not at all: nothing failed.
       if (response && response.declined) {
         this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_declined'), 'info', 3000);
