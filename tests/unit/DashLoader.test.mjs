@@ -29,6 +29,9 @@ function heardOf(request, response) {
   return response.status >= 200 && response.status <= 299 ? 'success' : 'error';
 }
 
+/** As much of dash.js as a segment without a place in the store is asked for with. */
+const dashOf = (dynamic, periods) => ({isDynamic: () => dynamic, getStreamController: () => ({getStreams: () => Array(periods)})});
+
 /** The priority the last loadManifest asked the download manager for. */
 let manifestPriority;
 
@@ -131,11 +134,13 @@ describe('DashLoader and DashFragment, one segment through both paths', () => {
       const player = {
         source: {headers: {}},
         client: {getFragment: () => null, getFragments: () => []},
-        dash: {isDynamic: () => dynamic, getStreamController: () => ({getStreams: () => Array(periods)})},
+        dash: dashOf(dynamic, periods),
         getClient: () => ({downloadManager: {getFile, forgetCompletedFile}}),
       };
       const [request, response] = [dashRequest(SEGMENT_URL), {status: 0}];
       dashLoaderFactory(player)().load(request, response);
+      // The player may be gone by the time it comes.
+      player.dash = null;
       await getFile.mock.calls[0][1].onSuccess({responseURL: SEGMENT_URL, getDataFromBlob: async () => new ArrayBuffer(1)}, null);
       expect(heardOf(request, response)).toBe('success');
       return forgetCompletedFile.mock.calls.map(([details]) => details.url);
@@ -154,6 +159,7 @@ describe('DashLoader and DashFragment, one segment through both paths', () => {
       source: {headers: {}},
       // The store does not have the segment yet: the race the fallback is for.
       client: {getFragment: () => null, getFragments: () => []},
+      dash: dashOf(false, 1),
       getClient: () => ({downloadManager: {getFile}}),
     };
     dashLoaderFactory(player)().load(dashRequest(SEGMENT_URL));
@@ -168,6 +174,7 @@ describe('DashLoader and DashFragment, one segment through both paths', () => {
     const player = {
       source: {headers: {}},
       client: {getFragment: () => null, getFragments: () => []},
+      dash: dashOf(false, 1),
       getClient: () => ({downloadManager: {getFile}}),
     };
     const request = dashRequest('http://127.0.0.1/v1.mp4');
@@ -195,6 +202,7 @@ describe('DashLoader, a segment that keeps failing', () => {
       emit: vi.fn(),
       client: {getFragment: () => ({request: {url: 'http://127.0.0.1/seg7.m4s'}}), getFragments: () => []},
       fragmentRequester: {requestFragment},
+      dash: dashOf(false, 1),
       getClient: () => ({downloadManager: {getFile: vi.fn(() => ({abort() {}}))}}),
     };
     return {player, requestFragment};
