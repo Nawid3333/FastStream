@@ -44,7 +44,7 @@ function page(query, via) {
 }
 
 const server = new VpnTestServer({port: PORT, tlsPort: TLS_PORT, tlsNames: [CDN_HOST, SEGMENT_HOST], serve: (req, res, {via, url}) => {
-  const entry = {via, host: url.hostname, path: url.pathname, status: 200};
+  const entry = {at: Date.now(), via, host: url.hostname, path: url.pathname, status: 200};
   server.log.push(entry);
   const answer = (status, headers = {}, body) => {
     entry.status = status;
@@ -156,6 +156,7 @@ const seekAhead = (time) => browser.execute((time) => {
  */
 async function playsOnPast(from, {reloaded}) {
   let state;
+  const began = Date.now();
   await browser.waitUntil(async () => {
     try {
       state = await playerState();
@@ -166,7 +167,11 @@ async function playsOnPast(from, {reloaded}) {
       return false;
     }
     return state.marked !== reloaded && state.time > from + 3 && state.ready >= 3 && !state.paused;
-  }, {timeout: 60000, timeoutMsg: `the video did not play on ${reloaded ? 'in the page loaded again' : 'in its player'}`});
+  }, {timeout: 60000}).catch((e) => {
+    const asked = server.log.filter((entry) => entry.at >= began).map(({at, via, path, status}) => `${((at - began) / 1000).toFixed(1)} ${via} ${path} ${status}`);
+    throw new Error(`the video did not play on ${reloaded ? 'in the page loaded again' : 'in its player'}: ${JSON.stringify(state)}; ` +
+      `${asked.length} requests (seconds, way, path, status): ${[...asked.slice(0, 12), '...', ...asked.slice(-6)].join(', ')}`, {cause: e});
+  });
   expect(state.time).toBeLessThan(from + 45);
   expect(state.message).toBe('');
   expect(state.offers).toBe(false);
