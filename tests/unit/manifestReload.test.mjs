@@ -203,6 +203,7 @@ describe('a DASH segment the fragment store does not have', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', {status: 404})));
     const player = {...makePlayer(), emit: vi.fn()};
     player.client = {getFragment: () => null, getFragments: () => []};
+    player.dash = {isDynamic: () => false, getStreamController: () => ({getStreams: () => [{}]})};
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     // One factory per player, as DashPlayer gives dash.js (dash.extend): the count is its.
     const factory = dashLoaderFactory(player);

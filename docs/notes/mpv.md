@@ -421,12 +421,13 @@ unloaded every ~33 s while no player was open. What the end then met: the player
 (`frame.pageFrame`, found when it loaded) was gone with the old background, so the end's
 request for the next episode was answered `'error'`, and the player never asked again. On
 local pages framing VOE's real last segments in a hoster frame: stuck 2 of 2 before.
-- `TabHolder.playerPageFrames` (player frame id -> page frame id) is kept in
-  `PersistedTabFields`; `restorePlayerFrame` puts a player's frame back for its own messages
-  (FastStream's player page only; a frame the page removed is dropped from the map).
-- REQUEST_PLAYLIST_NAVIGATION and REQUEST_PLAYLIST_POLL wait for `ensureOptions()`: the
-  end's request is what wakes the event page, and it came before `restoreTabStates` had read
-  storage.session (answered `'error'` within 20 ms, measured).
+- `TabHolder.playerPageFrames` (player frame id -> its page's frame id, and those of all frames above
+  the player) is kept in `PersistedTabFields`; `restorePlayerFrame` puts a player's frame back for its own
+  messages (FastStream's player page only; a frame the page removed is dropped from the map).
+- What a player asks about the page around it (`AboutPlayersPage`: the next episode, fullscreen, a quality
+  of the page's menu, mpv...) waits for `ensureOptions()`: the end's request is what wakes the event page, and
+  it came before `restoreTabStates` had read storage.session (answered `'error'` within 20 ms, measured).
+  Others do not wait: a click's reload happens at once, a leaving player's buffer is not held up.
 - The player (`FastStreamClient.nextVideo`) reads the answer: one request at a time, a
   failed or missing one (`'error'`, `'no_button'`, none in 5 s) asks again 2 s later while the
   video stays at its end, 5 tries in all; `'series_end'` stops. A poll answered `'error'` no

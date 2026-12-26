@@ -1,6 +1,6 @@
 # Dot-sourced by update-local.ps1 (and its test), and by install-node-elevated.ps1, which the
 # Node.js step starts elevated: New-PrivateDirectory, New-AdminOnlyDirectory,
-# Invoke-InPrivateDirectory, Test-ChangedSince, ConvertFrom-WslVersionText.
+# Invoke-InPrivateDirectory, Test-ChangedSince, ConvertFrom-WslVersionText, Test-OnPath.
 
 # Windows PowerShell started under PowerShell 7 - by cmd.exe or node in a PowerShell 7
 # terminal, as VS Code's is - inherits 7's module folders ahead of its own, and then fails to
@@ -90,4 +90,14 @@ function ConvertFrom-WslVersionText([string]$Text) {
         }
     }
     return $null
+}
+
+# Whether a program is there to start. Not Get-Command: when it finds none, it reads every installed module first, which
+# took 13 s on GitHub's Windows runner.
+function Test-OnPath([string]$Name) {
+    foreach ($folder in $env:PATH.Split(';')) {
+        # Not Path.Combine: it throws for an entry that is no path.
+        if ($folder -and [IO.File]::Exists($folder.Trim('"') + '\' + $Name)) { return $true }
+    }
+    return $false
 }

@@ -127,13 +127,17 @@ let LastManualMpvAnswer = null;
 // Events can come before the options are read (install, reload): on empty options MPV mode and the lists read as off.
 /** @type {?Promise<*>} */
 let OptionsLoadPromise = null;
+let TabStatesBack = false;
 export function ensureOptions() {
   if (!OptionsLoadPromise) {
     // Firefox's word for the system first: the restored toolbar states name the mpv helper's steps for it.
     OptionsLoadPromise = EnvUtils.os().then(() => Promise.all([
       loadOptions(),
       Tabs.restoreTabStates(),
-    ])).then(() => leaveMpvWhenOff()).catch((e) => {
+    ])).then(() => {
+      TabStatesBack = true;
+      return leaveMpvWhenOff();
+    }).catch((e) => {
       console.error('Loading the options failed', e);
       // The next event tries again: kept, the failure stood until the event page unloaded.
       OptionsLoadPromise = null;
@@ -743,20 +747,50 @@ export const MessageSenders = {
   [MessageTypes.EXIT_CARRIED_FULLSCREEN]: 'any',
 };
 
+// What a player asks of the page and the frames it is in. Often the first message after a long while: Firefox unloaded this
+// background meanwhile, which knows them again once the tabs' kept state is back.
+const AboutPlayersPage = new Set([
+  MessageTypes.VPN_STATUS,
+  MessageTypes.MPV_OPEN,
+  MessageTypes.PAGE_QUALITY_PROBE,
+  MessageTypes.PAGE_QUALITY_SELECT,
+  MessageTypes.REQUEST_FRESH_LINK,
+  MessageTypes.REQUEST_FULLSCREEN,
+  MessageTypes.REQUEST_WINDOWED_FULLSCREEN,
+  MessageTypes.REQUEST_MINIPLAYER,
+  MessageTypes.REQUEST_KEYBOARD,
+  MessageTypes.REQUEST_PLAYLIST_NAVIGATION,
+  MessageTypes.REQUEST_PLAYLIST_POLL,
+]);
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (MessageSenders[msg?.type] === 'own' && !fromOwnPage(sender)) {
     return;
   }
+  if (TabStatesBack || !AboutPlayersPage.has(msg.type)) {
+    return onMessage(msg, sender, sendResponse);
+  }
+  ensureOptions().then(() => {
+    if (!onMessage(msg, sender, sendResponse)) sendResponse();
+  }).catch((e) => {
+    console.error('A message failed that woke the background', msg.type, e);
+    sendResponse(null);
+  });
+  return true;
+});
+
+/**
+ * @param {*} msg
+ * @param {chrome.runtime.MessageSender} sender
+ * @param {(response?: any) => void} sendResponse
+ * @return {boolean|undefined} Whether the answer comes later.
+ */
+function onMessage(msg, sender, sendResponse) {
+  restorePlayerFrame(sender);
   if (msg.type === MessageTypes.PING) {
     sendResponse(MessageTypes.PONG);
-    // A player this background did not see load is counted here too (restorePlayerFrame), once the tab state is back.
-    const tabId = sender.tab?.id;
-    if (typeof tabId === 'number') {
-      ensureOptions().then(() => {
-        const tab = /** @type {TabHolder & TabExtras} */ (Tabs.getTabOrCreate(tabId));
-        restorePlayerFrame(tab, /** @type {FrameHolder & FrameExtras} */ (tab.getFrameOrCreate(/** @type {number} */ (sender.frameId))), sender);
-      }).catch((e) => console.error(e));
-    }
+    // A player this background did not see load is counted here too, once the tab state is back.
+    ensureOptions().then(() => restorePlayerFrame(sender)).catch((e) => console.error(e));
     return;
   } else if (msg.type === MessageTypes.VPN_STATUS) {
     // Own pages only: the answer adds the URL's host to those that follow the VPN.
@@ -932,7 +966,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   const tab = /** @type {TabHolder & TabExtras} */ (Tabs.getTabOrCreate(/** @type {number} */ (senderTab.id)));
   const frame = /** @type {FrameHolder & FrameExtras} */ (tab.getFrameOrCreate(/** @type {number} */ (sender.frameId)));
-  restorePlayerFrame(tab, frame, sender);
 
   if (msg.type === MessageTypes.PLAYER_LOADED) {
     const opener = playerOpener(msg.url || sender.url);
@@ -1059,13 +1092,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
   } else if (msg.type === MessageTypes.READ_SUBTITLE) {
     // The page that named the file reads it: with its own rights, not with FastStream's.
-    const pageTab = typeof msg.tabId === 'number' ? Tabs.getTab(msg.tabId) : tab;
-    const page = typeof msg.frameId === 'number' ? pageTab?.getFrame(msg.frameId) : null;
-    if (!page || page.isPlayer) {
+    const pageTabId = typeof msg.tabId === 'number' ? msg.tabId : tab.tabId;
+    // One this background does not know, started again since, is asked too.
+    if (typeof msg.frameId !== 'number' || Tabs.getTab(pageTabId)?.getFrame(msg.frameId)?.isPlayer) {
       sendResponse(null);
       return;
     }
-    askFrame(page.tab.tabId, {type: msg.type, url: msg.url}, {frameId: page.frameId}, 'read_subtitle', CaptionsAnswerWaitMs)
+    askFrame(pageTabId, {type: msg.type, url: msg.url}, {frameId: msg.frameId}, 'read_subtitle', CaptionsAnswerWaitMs)
         .then((answer) => sendResponse(answer ?? null)).catch(() => sendResponse(null));
     return true;
   } else if (msg.type === MessageTypes.PAGE_QUALITY_PROBE || msg.type === MessageTypes.PAGE_QUALITY_SELECT) {
@@ -1318,54 +1351,40 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   } else if (msg.type === MessageTypes.REQUEST_MINIPLAYER) {
     return handleMiniplayerRequest(frame, msg, sendResponse);
   } else if (msg.type === MessageTypes.REQUEST_PLAYLIST_NAVIGATION) {
-    // Once the tab state is back: the end's request often wakes the event page.
-    ensureOptions().then(() => {
-      restorePlayerFrame(tab, frame, sender);
-      const pageFrame = frame.pageFrame;
-      // A player in the top frame has no page around it.
-      if (!pageFrame || frame.frameId === 0) {
-        sendResponse('error');
-        return;
-      }
-
-      chrome.tabs.sendMessage(pageFrame.tab.tabId, {
-        type: MessageTypes.PLAYLIST_NAVIGATION,
-        direction: msg.direction,
-      }, {
-        frameId: pageFrame.frameId,
-      }, (response) => {
-        BackgroundUtils.checkMessageError('playlist_navigation');
-        if (response === 'clicked') {
-          expectContinuation(tab, msg.continuationOptions);
-        }
-        sendResponse(response);
-      });
-    }).catch((e) => {
-      console.error('Going on to the next episode failed', e);
+    const pageFrame = frame.pageFrame;
+    // A player in the top frame has no page around it.
+    if (!pageFrame || frame.frameId === 0) {
       sendResponse('error');
+      return;
+    }
+
+    chrome.tabs.sendMessage(pageFrame.tab.tabId, {
+      type: MessageTypes.PLAYLIST_NAVIGATION,
+      direction: msg.direction,
+    }, {
+      frameId: pageFrame.frameId,
+    }, (response) => {
+      BackgroundUtils.checkMessageError('playlist_navigation');
+      if (response === 'clicked') {
+        expectContinuation(tab, msg.continuationOptions);
+      }
+      sendResponse(response);
     });
     return true;
   } else if (msg.type === MessageTypes.REQUEST_PLAYLIST_POLL) {
-    // As the request for the next episode: once the kept tab state is back.
-    ensureOptions().then(() => {
-      restorePlayerFrame(tab, frame, sender);
-      const pageFrame = frame.pageFrame;
-      if (!pageFrame || frame.frameId === 0) {
-        sendResponse('error');
-        return;
-      }
-
-      chrome.tabs.sendMessage(pageFrame.tab.tabId, {
-        type: MessageTypes.PLAYLIST_POLL,
-      }, {
-        frameId: pageFrame.frameId,
-      }, (response) => {
-        BackgroundUtils.checkMessageError('playlist_poll');
-        sendResponse(response);
-      });
-    }).catch((e) => {
-      console.error('Asking the page for its next episode failed', e);
+    const pageFrame = frame.pageFrame;
+    if (!pageFrame || frame.frameId === 0) {
       sendResponse('error');
+      return;
+    }
+
+    chrome.tabs.sendMessage(pageFrame.tab.tabId, {
+      type: MessageTypes.PLAYLIST_POLL,
+    }, {
+      frameId: pageFrame.frameId,
+    }, (response) => {
+      BackgroundUtils.checkMessageError('playlist_poll');
+      sendResponse(response);
     });
     return true;
   } else {
@@ -1374,7 +1393,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   sendResponse('ok');
   return undefined;
-});
+}
 
 /**
  * @param {FrameHolder} playerFrame
@@ -1812,26 +1831,38 @@ function freshLinkPages(tab, frame, url) {
  */
 function keepPlayerPageFrame(tab, frame) {
   if (!frame.pageFrame) return;
-  tab.playerPageFrames = {...tab.playerPageFrames, [frame.frameId]: frame.pageFrame.frameId};
+  /** @type {number[]} */
+  const above = [];
+  for (let at = frame.parent; at; at = at.parent) above.push(at.frameId);
+  tab.playerPageFrames = {...tab.playerPageFrames, [frame.frameId]: {page: frame.pageFrame.frameId, above}};
   Tabs.saveTabState(tab);
 }
 
 /**
- * Firefox unloaded the idle event page while it played: its page frame comes from the tab's kept state.
- * @param {TabHolder} tab
- * @param {FrameHolder & FrameExtras} frame
+ * Firefox unloaded the idle event page while a player played: its page and the frames above it come from the tab's kept
+ * state.
  * @param {chrome.runtime.MessageSender} sender
  */
-function restorePlayerFrame(tab, frame, sender) {
-  if (frame.pageFrame || !BackgroundUtils.isUrlPlayerUrl(sender.url || '')) return;
-  const pageFrameId = tab.playerPageFrames[frame.frameId];
-  if (typeof pageFrameId !== 'number') return;
+function restorePlayerFrame(sender) {
+  const tab = typeof sender.tab?.id === 'number' ? Tabs.getTab(sender.tab.id) : null;
+  if (!tab || typeof sender.frameId !== 'number' || !BackgroundUtils.isUrlPlayerUrl(sender.url || '')) return;
+  const kept = tab.playerPageFrames[sender.frameId];
+  if (!kept) return;
+  const frame = /** @type {FrameHolder & FrameExtras} */ (tab.getFrameOrCreate(sender.frameId));
+  if (frame.pageFrame) return;
   // Counted as acceptPlayer counts one: uncounted, the next player in the tab played without a click too.
   if (!frame.isPlayer) {
     frame.isPlayer = true;
     tab.playerCount++;
   }
-  frame.pageFrame = tab.getFrameOrCreate(pageFrameId);
+  frame.pageFrame = tab.getFrameOrCreate(kept.page);
+  /** @type {FrameHolder} */
+  let below = frame;
+  for (const frameId of kept.above) {
+    const above = tab.getFrameOrCreate(frameId);
+    if (!below.parent) below.setParentFrame(above);
+    below = above;
+  }
 }
 
 /**

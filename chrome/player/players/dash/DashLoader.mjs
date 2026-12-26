@@ -242,6 +242,9 @@ export function DASHLoaderFactory(player) {
         if (player.loadedManifests.has(key)) downloadManager.forgetCompletedFile(context);
         player.loadedManifests.add(key);
       }
+      // Live, or of a later period: the store will have no place for it, so nothing would ever free it.
+      const isNeverStored = /** @type {?string} */ (request.type) === 'MediaSegment' &&
+        (player.dash.isDynamic() || player.dash.getStreamController().getStreams().length > 1);
       // No watcher reads its pieces: a postProcessor keeps the entry from holding a second copy.
       // At playback's priority: dash.js asks for each of these to play on.
       const loader = downloadManager.getFile({...context, postProcessor: async (entry, response) => response}, {
@@ -263,6 +266,7 @@ export function DASHLoaderFactory(player) {
             return;
           }
           end.success(data, /** @type {string} */ (entry.responseURL));
+          if (isNeverStored) downloadManager.forgetCompletedFile(context);
         },
         /**
          * @param {LoadStats} stats

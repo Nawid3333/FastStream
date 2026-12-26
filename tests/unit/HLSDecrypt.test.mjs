@@ -141,7 +141,7 @@ describe('HLSFragmentRequester, an encrypted segment', () => {
       headers: {Cookie: 'session=test', Authorization: 'Bearer test', Referer: 'https://video.source.example/'},
     };
     const requester = new HLSFragmentRequester({source, getClient: () => ({downloadManager: {getFile}})});
-    requester.decryptionFor({fs_oldcryptdata: {uri}}, {Accept: 'application/octet-stream'});
+    requester.decryptionFor({fs_oldcryptdata: {uri}}, {Accept: 'application/octet-stream'}, 500);
 
     expect(getFile).toHaveBeenCalledTimes(1);
     expect(getFile.mock.calls[0][0].url).toBe(uri);
@@ -172,6 +172,20 @@ describe('HLSFragmentRequester, an encrypted segment', () => {
     await getFile.mock.calls[0][1].onSuccess({getData: async () => key});
     return {postProcessor: getFile.mock.calls[1][0].postProcessor, player, requester};
   }
+
+  it('asks for the key at the segment\'s own priority', () => {
+    // Behind the segment with one connection, the key waited for the connection the segment kept until it had the key.
+    const getFile = vi.fn(() => ({abort() {}}));
+    const requester = new HLSFragmentRequester({emit: vi.fn(), source: {headers: {}}, getClient: () => ({downloadManager: {getFile}})});
+    const fragment = {
+      status: DownloadStatus.WAITING,
+      getFrag: () => ({fs_oldcryptdata: {uri: 'http://127.0.0.1/key', iv: new Uint8Array(16)}}),
+      getContext: () => ({url: 'http://127.0.0.1/seg0.ts', responseType: 'arraybuffer'}),
+    };
+    requester.requestFragment(fragment, {onSuccess: vi.fn(), onFail: vi.fn(), onAbort: vi.fn()}, null, 700);
+    expect(getFile.mock.calls.map(([details, , priority]) => [details.url, priority]))
+        .toEqual([['http://127.0.0.1/key', 700], ['http://127.0.0.1/seg0.ts', 700]]);
+  });
 
   it.each([
     ['key', () => requestEncrypted(null)],

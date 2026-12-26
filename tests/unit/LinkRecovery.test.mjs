@@ -274,6 +274,23 @@ describe('LinkRecovery after Firefox VPN was switched', () => {
     expect(recovery.failsForSwitch()).toBe(false);
   });
 
+  it('is the cause though a stray file came the old way after it, once the video stands still', () => {
+    const {client, recovery} = watching();
+    recovery.note(MOVED);
+    const {switchedAt} = recovery;
+    vi.advanceTimersByTime(3000);
+    client.downloadManager.failingHostWorkedSince.mockImplementation((time) => time < switchedAt + 500);
+    recovery.lost();
+    recovery.tick();
+    // There is video left to play: perhaps one refused part of many.
+    expect(recovery.failsForSwitch()).toBe(false);
+    client.state.buffering = true;
+    expect(recovery.failsForSwitch()).toBe(true);
+    // It came after the refusal: the link works.
+    client.downloadManager.failingHostWorkedSince.mockReturnValue(true);
+    expect(recovery.failsForSwitch()).toBe(false);
+  });
+
   it('is not the cause of what fails after files came for two minutes', () => {
     const {client, recovery} = watching();
     recovery.note(MOVED);

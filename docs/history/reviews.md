@@ -2396,3 +2396,35 @@ A review of the whole background and page side before the merge of #1099 (2026-1
 CodeRabbit's second review of #1099 (2 findings): **a player of another video was still found through a variable of the page**
 (`PageSubtitles`, `ofVideo`). Rejected: mpv closed in the second the page's menu opens for a pick still lets the page switch and
 pauses it. It is paused for mpv already, and calling a pick back would need a way of its own through the background.
+
+## The rest of the audit of 2026-12-26
+
+The same day the network layer, the players, the background, the page scripts, the native helper and the tests were read for
+faults, each proven by a script before it was fixed.
+
+- **A live DASH stream, and every later period of one with several, kept all it had played** until the player closed: the store has
+  no place for such a segment, and nothing else frees one (360 MB after 16 minutes of 3 Mbit/s). It goes once dash.js has it
+  (`DashLoader`). So does a live HLS playlist asked for with delivery directives, whose address is another one each time.
+- **With one connection an encrypted HLS stream could wait for good**: its key was asked for behind the segments
+  (`HLSFragmentRequester.decryptionFor`).
+- **A player put in the background while its playlist loaded stayed at "Loading"**: hls.js takes no abort of a playlist, so it gets
+  an error, and asks again (`HLSLoader`).
+- **The init segments were never in the hand-off's order**: they are kept at -1, which no loop reaches (`HandOffOrder`).
+- **After Firefox unloaded the background, a player's first message met one that did not know its frames yet**, and later ones one that
+  knew the page's only: fullscreen, "Fill the page" and the mini player of a player in an embed, a quality of the page's menu, a
+  subtitle the page reads. Such questions wait for the kept state now, which names every frame above the player (`AboutPlayersPage`,
+  `playerPageFrames`; `backgroundRestart.test.mjs`).
+- **An HLS stream with several init segments was saved as a file that does not play on after the first change**, and reported as
+  saved (`HLSSaveInit`).
+- **The updater looked for `wsl.exe` in every PowerShell module** (`Test-OnPath`; workflows.md).
+- **Firefox VPN switched twice within ten seconds, and one file came after all: the video stood still for good.** Found in a CI run
+  that failed twice (`firefox-vpn-switched.e2e.mjs`): a file since the switch counted as "the link works", though everything after it
+  was refused. A video that stands still with a refused link loads its page again (`LinkRecovery.standsStill`).
+- **CodeRabbit's review of these fixes (#1102) found six more, all real**: an encrypted stream's later init segments kept hls.js's
+  key, so such a save failed (`takeOverDecryption` took over the first alone); a later init segment that playback had loaded was
+  dropped from the store after the check, and missed in an archive saved instead; the same tracks in another order counted as
+  others; a playlist hls.js had given up in the second before its error was reported got the error all the same; `Test-OnPath`
+  stopped at a PATH entry that is no path, and its test at a temp folder with an apostrophe.
+
+Checked, nothing found: the native helper's message checks and start of mpv, `MpvRelayWatch`, what the player's interface runs all
+the time.

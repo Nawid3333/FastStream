@@ -26,8 +26,8 @@ afterEach(() => {
 /** @return {Set<string>} The types runtime.onMessage's listener answers: its branches. */
 function answeredTypes() {
   const source = fs.readFileSync(path.join(chromeDir, 'background/background.mjs'), 'utf8');
-  const start = source.indexOf('chrome.runtime.onMessage.addListener(');
-  const end = source.indexOf('\n});\n', start);
+  const start = source.indexOf('\nfunction onMessage(');
+  const end = source.indexOf('\n}\n', start);
   return new Set([...source.slice(start, end).matchAll(/msg\.type === MessageTypes\.([A-Z_]+)/g)].map((m) => m[1]));
 }
 

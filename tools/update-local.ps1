@@ -357,7 +357,7 @@ function Get-WslVersion {
 }
 
 Invoke-Step 'WSL' {
-    if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
+    if (-not (Test-OnPath 'wsl.exe')) {
         Note 'WSL: not on this PC (pnpm run verify:linux needs it; wsl --install sets it up)'
         return
     }

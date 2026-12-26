@@ -817,11 +817,11 @@ describe('restoreTabStates', () => {
     try {
       const tracker = new TabTracker();
       const restoring = tracker.restoreTabStates();
-      tracker.getTabOrCreate(7).playerPageFrames = {12: 5};
-      answer({'tabState:7': {isOn: true, playerPageFrames: {8: 3}}});
+      tracker.getTabOrCreate(7).playerPageFrames = {12: {page: 5, above: [5, 0]}};
+      answer({'tabState:7': {isOn: true, playerPageFrames: {8: {page: 3, above: [3, 0]}}}});
       await restoring;
       expect(tracker.getTab(7)?.isOn).toBe(true);
-      expect(tracker.getTab(7)?.playerPageFrames).toEqual({8: 3, 12: 5});
+      expect(tracker.getTab(7)?.playerPageFrames).toEqual({8: {page: 3, above: [3, 0]}, 12: {page: 5, above: [5, 0]}});
     } finally {
       delete globalThis.chrome.storage;
       delete globalThis.chrome.tabs;

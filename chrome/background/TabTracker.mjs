@@ -316,7 +316,7 @@ export class TabHolder {
     // A new page's frame can come back with one of their ids.
     this.playingPlayers.clear();
     // Kept with the tab's state: Firefox unloads the idle event page while an episode plays.
-    /** @type {Object<string, number>} */
+    /** @type {Object<string, {page: number, above: number[]}>} By player: its page, and the frames from its own up. */
     this.playerPageFrames = {};
     /** @type {?import('./background.mjs').Continuation} */
     this.continuationOptions = null;

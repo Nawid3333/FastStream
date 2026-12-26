@@ -11,9 +11,13 @@ describe('handOffOrder', () => {
     const store = {
       '0:0': [fragment('v0', 0, 0, 10), fragment('v1', 1, 10, 20), fragment('v2', 2, 20, 30), fragment('v3', 3, 30, 40)],
       '1:0': [fragment('a0', 0, 0, 10), fragment('a2', 2, 20, 30)],
-      '0:-1': [fragment('init', -1, 0, 0)],
+      '2:0': [],
     };
-    expect(order(store, 25, ['0:0', '1:0'])).toEqual(['init', 'v2', 'v3', 'v1', 'v0', 'a2', 'a0']);
+    // Where the client keeps them, HLS's under hls.js's own name for it; the last one is not downloaded.
+    store['0:0'][-1] = fragment('v-init', 'initSegment', 0, 0);
+    store['1:0'][-1] = fragment('a-init', -1, 0, 0);
+    store['2:0'][-1] = fragment('other-init', 'initSegment', 0, 0, DownloadStatus.WAITING);
+    expect(order(store, 25, ['0:0', '1:0'])).toEqual(['v-init', 'a-init', 'v2', 'v3', 'v1', 'v0', 'a2', 'a0']);
   });
 
   it('puts the levels playing before a level left (another quality), whatever their distance', () => {

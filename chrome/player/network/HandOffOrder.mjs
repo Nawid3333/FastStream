@@ -38,12 +38,13 @@ function nearestFirst(fragments, time, identifierOf, init) {
   const ahead = [];
   /** @type {Array<[number, string]>} */
   const behind = [];
+  // Kept at -1, which no loop over the array reaches; HLS's has the sn 'initSegment'.
+  const initSegment = /** @type {?Record<number, ?Fragment>} */ (fragments)?.[-1];
+  if (initSegment?.status === DownloadStatus.DOWNLOAD_COMPLETE) init.push(identifierOf(initSegment.getContext()));
   for (const fragment of fragments || []) {
     if (!fragment || fragment.status !== DownloadStatus.DOWNLOAD_COMPLETE) continue;
     const identifier = identifierOf(fragment.getContext());
-    if (fragment.sn < 0) {
-      init.push(identifier);
-    } else if (fragment.end > time) {
+    if (fragment.end > time) {
       ahead.push([fragment.start - time, identifier]);
     } else {
       behind.push([time - fragment.end, identifier]);
