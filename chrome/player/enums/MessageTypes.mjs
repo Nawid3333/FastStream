@@ -72,6 +72,8 @@ export const MessageTypes = {
   RELOAD_PAGE: 'RELOAD_PAGE',
   // A framed player has no chrome.tabs (EnvUtils.openExternalURL).
   OPEN_EXTERNAL_URL: 'OPEN_EXTERNAL_URL',
+  // The address of the page a player is in, for a problem report (ProblemReport.mjs).
+  PAGE_ADDRESS: 'PAGE_ADDRESS',
   // A framed page has no runtime.openOptionsPage either (EnvUtils.openOptionsPage).
   OPEN_OPTIONS_PAGE: 'OPEN_OPTIONS_PAGE',
   VPN_ALLOWED: 'VPN_ALLOWED',

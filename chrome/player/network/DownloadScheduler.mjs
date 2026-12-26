@@ -28,8 +28,12 @@ import {
 } from './PlayheadFirst.mjs';
 import {isTimed, untimedSpans} from './UntimedSpans.mjs';
 
+/** How long after a seek in an MP4 nothing is downloaded ahead unless playback has asked for its place. */
+const PLAYBACK_ASKS_MS = 50;
+
 /** @typedef {import('../players/Fragment.mjs').Fragment} Fragment */
 /** @typedef {import('./UntimedSpans.mjs').Span} Span */
+/** @typedef {Fragment & {rangeStart?: number, rangeEnd?: number}} RangeFragment - An MP4's is a range of its file. */
 
 /**
  * What the scheduler reads of the client: its tracks and their fragments, the element and its playhead, the options,
@@ -55,6 +59,9 @@ export class DownloadScheduler {
     this.concentrating = false;
     // This player's share of the RAM budget is used up: no downloads ahead start (keepWithinMemoryBudget).
     this.memoryFull = false;
+    this.seekedAt = -Infinity;
+    /** @type {ReturnType<typeof setTimeout>|undefined} */
+    this.seekTimer = undefined;
     /** @type {boolean|undefined} Whether the whole video fits; unknown until measured or reset. */
     this.hasDownloadSpace = undefined;
     /** @type {*} The video player_disk_full was said for. */
@@ -66,6 +73,8 @@ export class DownloadScheduler {
 
   /** The next video starts with RAM to spare and room for all of it, until measured. */
   reset() {
+    clearTimeout(this.seekTimer);
+    this.seekedAt = -Infinity;
     this.memoryFull = false;
     this.hasDownloadSpace = true;
   }
@@ -329,7 +338,11 @@ export class DownloadScheduler {
       }
     }
     const keep = toDisk ? KEEP_ON_DISK_WINDOW : KEEP_IN_RAM_ONLY_WINDOW;
-    for (const {fragment} of chooseToRelease(candidates, time, keep, held - leaving - share * LOW)) {
+    const chosen = chooseToRelease(candidates, time, keep, held - leaving - share * LOW);
+    // Only the next seconds are left, more than the share by themselves: nothing would end "full" any more, and what
+    // comes ahead goes to the disk.
+    if (holdDownloads && toDisk && !leaving && !chosen.length) this.memoryFull = false;
+    for (const {fragment} of chosen) {
       if (toDisk) {
         // One that cannot go to disk (the disk full) is let go of instead of staying in RAM; kept for good is kept on
         // disk, so with the disk full that goes too, or RAM stays full for the rest of the video.
@@ -439,13 +452,50 @@ export class DownloadScheduler {
    * @return {Fragment|undefined}
    */
   getNextForward(fragments, index) {
+    const apart = this.rangesApart(fragments);
+    /** @type {Fragment|undefined} */
+    let nearest;
+    // Where the last ranges on their way before the fragment end. Two run side by side at the playhead, so that the
+    // next one there is asked for before the last is in.
+    let busyEnd = -Infinity;
+    let busyEndBefore = -Infinity;
+    const near = (/** @type {RangeFragment|undefined} */ (fragments[index])?.rangeEnd ?? 0) + apart;
     for (let i = index; i < fragments.length; i++) {
-      const fragment = fragments[i];
-      if (fragment && fragment.status === DownloadStatus.WAITING) {
-        return fragment;
+      const fragment = /** @type {RangeFragment} */ (fragments[i]);
+      if (!fragment) continue;
+      if (fragment.status === DownloadStatus.WAITING) {
+        if (!apart || fragment.rangeStart === undefined) return nearest ?? fragment;
+        nearest ??= fragment;
+        if (this.tooFar(fragment)) return nearest;
+        if (fragment.rangeStart - (fragment.rangeStart < near ? busyEndBefore : busyEnd) >= apart) return fragment;
+      } else if (apart && fragment.status === DownloadStatus.DOWNLOAD_INITIATED) {
+        busyEndBefore = busyEnd;
+        busyEnd = fragment.rangeEnd ?? busyEnd;
       }
     }
-    return undefined;
+    return nearest;
+  }
+
+  /**
+   * @param {Array<Fragment>} fragments
+   * @return {number} How far apart ranges on their way at once should lie (RangeOrder), in bytes; 0: side by side.
+   */
+  rangesApart(fragments) {
+    const {downloadManager, duration} = this.client;
+    const size = /** @type {RangeFragment|undefined} */ (fragments[fragments.length - 1])?.rangeEnd;
+    return size && duration > 0 ? downloadManager.rangesApart(this.concentrating, size / duration) : 0;
+  }
+
+  /**
+   * @param {Fragment} fragment
+   * @return {boolean} Whether predownloadFragments would not download it now, for its place.
+   */
+  tooFar(fragment) {
+    const client = this.client;
+    if (this.concentrating && !client.isLive() && fragment.start > client.state.currentTime + KEEP_AHEAD_S) return true;
+    if (!fragment.canFree() || this.shouldDownloadAll()) return false;
+    const span = this.windowSpan(fragment, new Map());
+    return !!span && this.outsideWindow(span);
   }
 
   /**
@@ -492,6 +542,7 @@ export class DownloadScheduler {
 
   /** At a seek, once the player and the other players know of it. */
   afterSeek() {
+    this.seekedAt = performance.now();
     if (this.concentrating) this.cancelFarDownloads();
   }
 
@@ -507,6 +558,17 @@ export class DownloadScheduler {
       (manager.playbackAsked() || !storeHoldsPlayhead([client.fragments, client.audioFragments], client.state.currentTime));
     const seeks = videoWaits && video.seeking;
     manager.holdTest(seeks);
+    // Playback asks for an MP4's new place itself in a moment, from the keyframe on. Asked for here before it, as each
+    // download cancelled for the seek led to, the range came from its start. A segment comes whole either way.
+    const asksUntil = this.seekedAt + PLAYBACK_ASKS_MS - performance.now();
+    const isRange = /** @type {RangeFragment|null|undefined} */ (client.currentFragment)?.rangeStart !== undefined;
+    if (seeks && isRange && !manager.playbackAsked() && asksUntil > 0) {
+      clearTimeout(this.seekTimer);
+      this.seekTimer = setTimeout(() => {
+        if (!client.destroyed) this.predownloadFragments();
+      }, asksUntil);
+      return false;
+    }
 
     // Another watched player needs the network (setYield), or it is another player's turn (setWaiting).
     if (manager.yielding || manager.waiting) {

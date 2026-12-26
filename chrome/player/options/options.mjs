@@ -17,7 +17,6 @@ import {DefaultSubtitlesSettings} from './defaults/DefaultSubtitlesSettings.mjs'
 import {DefaultToolSettings} from './defaults/ToolSettings.mjs';
 import {DefaultQualities} from './defaults/DefaultQualities.mjs';
 import {AspectRatios} from './defaults/AspectRatios.mjs';
-import {ColorThemes} from './defaults/ColorThemes.mjs';
 import {MpvSuggestion} from './MpvSuggestion.mjs';
 import {holdImportedNumbers, importedForMigration, keepLocalOnly, settingsToExport} from './SettingsFile.mjs';
 import {CloudSettings} from './CloudSettings.mjs';
@@ -83,7 +82,6 @@ const previewEnabled = /** @type {HTMLInputElement} */ (document.getElementById(
 const decodingAwareQuality = /** @type {HTMLInputElement} */ (document.getElementById('decodingawarequality'));
 const lowerOnDroppedFrames = /** @type {HTMLInputElement} */ (document.getElementById('lowerondroppedframes'));
 const replaceDelay = /** @type {HTMLInputElement} */ (document.getElementById('replacedelay'));
-const colorTheme = /** @type {HTMLElement} */ (document.getElementById('colortheme'));
 const videoAspectRatio = /** @type {HTMLElement} */ (document.getElementById('videoAspectRatio'));
 const optionsSearchBar = /** @type {HTMLInputElement} */ (document.getElementById('searchbar'));
 const optionsResetButton = /** @type {HTMLElement} */ (document.getElementById('resetsearch'));
@@ -246,12 +244,9 @@ async function loadOptions(newOptions) {
   setSelectMenuValue(clickAction, Options.singleClickAction);
   setSelectMenuValue(dblclickAction, Options.doubleClickAction);
   setSelectMenuValue(visChangeAction, Options.visChangeAction);
-  setSelectMenuValue(colorTheme, Options.colorTheme);
   setSelectMenuValue(videoAspectRatio, Options.videoAspectRatio);
   setSelectMenuValue(miniPos, Options.miniPos);
   setSelectMenuValue(qualityMenu, Options.defaultQuality);
-
-  document.body.dataset.theme = Options.colorTheme;
 
   if (Options.visChangeAction === VisChangeActions.MINI_PLAYER) {
     showWhenMiniSelected.style.display = '';
@@ -350,12 +345,6 @@ createSelectMenu(visChangeAction, Object.values(VisChangeActions), Options.visCh
   } else {
     showWhenMiniSelected.style.display = 'none';
   }
-  optionChanged();
-});
-
-createSelectMenu(colorTheme, Object.values(ColorThemes), Options.colorTheme, 'options_general_color_theme', (e) => {
-  Options.colorTheme = e.target.value;
-  document.body.dataset.theme = Options.colorTheme;
   optionChanged();
 });
 
@@ -1109,7 +1098,6 @@ const MENU_CHOICES = {
   singleClickAction: ClickActions,
   doubleClickAction: ClickActions,
   visChangeAction: VisChangeActions,
-  colorTheme: ColorThemes,
   miniPos: MiniplayerPositions,
 };
 

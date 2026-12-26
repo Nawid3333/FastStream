@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "$1 parties de la vidéo n'ont pas pu être téléchargées. Cliquez pour réessayer."
     },
+    "player_report": {
+        "message": "Signaler"
+    },
+    "player_report_label": {
+        "message": "Signaler ce problème : ouvre GitHub, tout est prérempli ; rien n'est publié tant que vous ne l'envoyez pas là-bas"
+    },
     "player_fragment_allbuffered": {
         "message": "100% mis en mémoire tampon"
     },
@@ -1189,48 +1195,6 @@
     },
     "options_general_minisize": {
         "message": "Taille du mini-lecteur"
-    },
-    "options_general_color_theme": {
-        "message": "Thème de couleur du lecteur"
-    },
-    "options_general_color_theme_desc": {
-        "message": "Les couleurs des commandes et des menus du lecteur."
-    },
-    "options_general_color_theme_default": {
-        "message": "Sombre (par défaut)"
-    },
-    "options_general_color_theme_arctic": {
-        "message": "Arctique (clair)"
-    },
-    "options_general_color_theme_ocean": {
-        "message": "Océan bleu"
-    },
-    "options_general_color_theme_neon": {
-        "message": "Nuit néon"
-    },
-    "options_general_color_theme_contrast": {
-        "message": "Contraste élevé"
-    },
-    "options_general_color_theme_sunset": {
-        "message": "Lueur du crépuscule"
-    },
-    "options_general_color_theme_forest": {
-        "message": "Nuit forestière"
-    },
-    "options_general_color_theme_slate": {
-        "message": "Ardoise Mono"
-    },
-    "options_general_color_theme_amethyst": {
-        "message": "Brume améthyste"
-    },
-    "options_general_color_theme_desert": {
-        "message": "Sable du désert"
-    },
-    "options_general_color_theme_mint": {
-        "message": "Menthe fraîche"
-    },
-    "options_general_color_theme_oled": {
-        "message": "Noir OLED"
     },
     "options_export_header": {
         "message": "Importer/Exporter les paramètres"

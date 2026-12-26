@@ -73,6 +73,7 @@ const {MessageTypes} = await import('../../chrome/player/enums/MessageTypes.mjs'
 const {Fragment} = await import('../../chrome/player/players/Fragment.mjs');
 const {LevelManager} = await import('../../chrome/player/players/LevelManager.mjs');
 const {DroppedFrameWatch} = await import('../../chrome/player/players/DroppedFrameWatch.mjs');
+const {ProblemLog} = await import('../../chrome/player/utils/ProblemReport.mjs');
 const {Localize} = await import('../../chrome/player/modules/Localize.mjs');
 const {StringUtils} = await import('../../chrome/player/utils/StringUtils.mjs');
 const {URLUtils} = await import('../../chrome/player/utils/URLUtils.mjs');
@@ -223,6 +224,7 @@ function makeClient(options = {}) {
     audioContext: null,
     audioSource: null,
     progressMemory: null,
+    problemLog: new ProblemLog(),
     droppedFrameWatch: new DroppedFrameWatch(),
     droppedSampledAt: 0,
     interfaceController: {
@@ -1016,6 +1018,72 @@ function answerNavigations(...answers) {
 }
 
 describe('FastStreamClient, the page\'s own media', () => {
+  it('notes for a report what happened to the video, and nothing of the last one', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const client = makeClient();
+    const player = await setSource(client, makeSource('https://cdn.example/one.m3u8?token=secret'));
+    player.emit(DefaultPlayerEvents.PLAY);
+    player.emit(DefaultPlayerEvents.PAUSE);
+    player.emit(DefaultPlayerEvents.ERROR, 'Range 4 failed to load (HTTP 403)');
+    await settle();
+    const said = () => client.problemLog.events.map(({text}) => text);
+    expect(said()).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^video: \S+ from cdn\.example$/),
+      expect.stringMatching(/^plays at /),
+      expect.stringMatching(/^paused at /),
+      'player error: Range 4 failed to load (HTTP 403)',
+    ]));
+    expect(said().join()).not.toContain('secret');
+    await setSource(client, makeSource('https://cdn.example/two.m3u8'));
+    expect(said()).toEqual([expect.stringMatching(/^video: \S+ from cdn\.example$/)]);
+  });
+
+  it('notes two files of the same name apart, and one built again on', async () => {
+    const client = makeClient();
+    const said = () => client.problemLog.events.map(({text}) => text);
+    const file = (url) => {
+      const source = makeSource(url);
+      source.identifier = 'film.mp4';
+      return source;
+    };
+    await setSource(client, file('blob:moz-extension://faststream/1'));
+    client.problemLog.note('stalled');
+    await setSource(client, file('blob:moz-extension://faststream/1'));
+    expect(said()).toContain('stalled');
+    await setSource(client, file('blob:moz-extension://faststream/2'));
+    expect(said()).not.toContain('stalled');
+  });
+
+  it('starts a video\'s notes once the last one\'s player is gone, and goes on with them for the next stream tried', async () => {
+    const client = makeClient();
+    const said = () => client.problemLog.events.map(({text}) => text);
+    const player = await setSource(client, makeSource('https://one.example/v.m3u8'));
+    let saveEnded = () => {};
+    client.interfaceController.saveManager = {
+      makingDownload: true,
+      downloadCancel: vi.fn(),
+      pendingSave: new Promise((resolve) => {
+        saveEnded = resolve;
+      }),
+      resetMpvContentType: vi.fn(),
+    };
+    const change = setSource(client, makeSource('https://two.example/v.m3u8'));
+    // Still the last video's, while its save ends.
+    player.emit(DefaultPlayerEvents.PAUSE);
+    expect(said()).toEqual([expect.stringMatching(/^video: \S+ from one\.example$/), expect.stringMatching(/^paused at /)]);
+    client.interfaceController.saveManager.makingDownload = false;
+    saveEnded();
+    await change;
+    expect(said()).toEqual([expect.stringMatching(/^video: \S+ from two\.example$/)]);
+
+    const next = makeSource('https://three.example/v.m3u8');
+    client.problemLog.note('failed: two.example: HTTP 403');
+    client.fallbacks.next = next;
+    await setSource(client, next);
+    expect(said().map((text) => text.replace(/^video: \S+/, 'video'))).toEqual(
+        ['video from two.example', 'failed: two.example: HTTP 403', 'video from three.example']);
+  });
+
   // A stream that fails while playing lets the page's own player play again.
   it('may play again once the player has failed', () => {
     const client = makeClient();
@@ -1845,7 +1913,7 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
     expect(client.scheduler.wantsNetwork()).toBe(false);
   });
 
-  /** Whether the RAM budget counts this player full, holding this many bytes in RAM. */
+  /** Whether the RAM budget counts this player full, holding this many bytes in RAM, some on their way to the disk. */
   function ramFull(ramBudget, held, toDisk = true) {
     const client = makeClient({ramBudget, bufferToDisk: toDisk});
     client.state.playing = true;
@@ -1853,7 +1921,7 @@ describe('FastStreamClient, limits of 0 and no limit', () => {
     client.downloadManager = {
       blobStore: {},
       ramBytes: () => held,
-      spillingBytes: () => 0,
+      spillingBytes: () => toDisk ? 1 : 0,
       canSpill: () => toDisk,
       ramBytesOf: () => 0,
     };
@@ -1994,6 +2062,20 @@ describe('FastStreamClient, the RAM budget while writes to disk are slow', () =>
     expect(client.scheduler.memoryFull).toBe(true);
     finishWrites();
     await settle();
+    expect(client.scheduler.memoryFull).toBe(false);
+    expect(predownload).toHaveBeenCalled();
+  });
+
+  it('downloads ahead to the disk with a share smaller than the next seconds, which stay in RAM', async () => {
+    const {client, manager, finishWrites} = clientWithSlowDisk(5 * BYTES);
+    client.player = {};
+    const predownload = vi.spyOn(client.scheduler, 'predownloadFragments').mockReturnValue(false);
+    client.scheduler.keepWithinMemoryBudget();
+    expect(client.scheduler.memoryFull).toBe(true);
+    finishWrites();
+    await settle();
+    // Before: the first 10 s alone are over the share, so it was full for good.
+    expect(manager.ramBytes()).toBeGreaterThan(5 * BYTES);
     expect(client.scheduler.memoryFull).toBe(false);
     expect(predownload).toHaveBeenCalled();
   });

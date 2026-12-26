@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "$1 parts of the video failed to download. Click to try again."
     },
+    "player_report": {
+        "message": "Report"
+    },
+    "player_report_label": {
+        "message": "Report this problem: opens GitHub with everything filled in; nothing is posted until you submit it there"
+    },
     "player_fragment_allbuffered": {
         "message": "100% Buffered"
     },
@@ -1189,48 +1195,6 @@
     },
     "options_general_minisize": {
         "message": "Miniplayer size"
-    },
-    "options_general_color_theme": {
-        "message": "Player color theme"
-    },
-    "options_general_color_theme_desc": {
-        "message": "The colours of the player's controls and menus."
-    },
-    "options_general_color_theme_default": {
-        "message": "Default Dark"
-    },
-    "options_general_color_theme_arctic": {
-        "message": "Arctic Light"
-    },
-    "options_general_color_theme_ocean": {
-        "message": "Ocean Blue"
-    },
-    "options_general_color_theme_neon": {
-        "message": "Neon Night"
-    },
-    "options_general_color_theme_contrast": {
-        "message": "High Contrast"
-    },
-    "options_general_color_theme_sunset": {
-        "message": "Sunset Glow"
-    },
-    "options_general_color_theme_forest": {
-        "message": "Forest Night"
-    },
-    "options_general_color_theme_slate": {
-        "message": "Slate Mono"
-    },
-    "options_general_color_theme_amethyst": {
-        "message": "Amethyst Haze"
-    },
-    "options_general_color_theme_desert": {
-        "message": "Desert Sand"
-    },
-    "options_general_color_theme_mint": {
-        "message": "Mint Fresh"
-    },
-    "options_general_color_theme_oled": {
-        "message": "OLED Black"
     },
     "options_export_header": {
         "message": "Import/Export Settings"

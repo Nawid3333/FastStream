@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "$1 partes del video no se pudieron descargar. Haz clic para intentarlo de nuevo."
     },
+    "player_report": {
+        "message": "Reportar"
+    },
+    "player_report_label": {
+        "message": "Reportar este problema: abre GitHub con todo rellenado; no se publica nada hasta que lo envíes allí"
+    },
     "player_fragment_allbuffered": {
         "message": "100% en búfer"
     },
@@ -1189,48 +1195,6 @@
     },
     "options_general_minisize": {
         "message": "Tamaño del miniplayer"
-    },
-    "options_general_color_theme": {
-        "message": "Tema de color del reproductor"
-    },
-    "options_general_color_theme_desc": {
-        "message": "Los colores de los controles y los menús del reproductor."
-    },
-    "options_general_color_theme_default": {
-        "message": "Predeterminado Oscuro"
-    },
-    "options_general_color_theme_arctic": {
-        "message": "Luz Ártica"
-    },
-    "options_general_color_theme_ocean": {
-        "message": "Azul Océano"
-    },
-    "options_general_color_theme_neon": {
-        "message": "Noche Neón"
-    },
-    "options_general_color_theme_contrast": {
-        "message": "Alto Contraste"
-    },
-    "options_general_color_theme_sunset": {
-        "message": "Resplandor del Atardecer"
-    },
-    "options_general_color_theme_forest": {
-        "message": "Noche en el Bosque"
-    },
-    "options_general_color_theme_slate": {
-        "message": "Pizarra Monocromo"
-    },
-    "options_general_color_theme_amethyst": {
-        "message": "Niebla de Amatista"
-    },
-    "options_general_color_theme_desert": {
-        "message": "Arena del Desierto"
-    },
-    "options_general_color_theme_mint": {
-        "message": "Menta Fresca"
-    },
-    "options_general_color_theme_oled": {
-        "message": "Negro OLED"
     },
     "options_export_header": {
         "message": "Importar/Exportar Configuraciones"

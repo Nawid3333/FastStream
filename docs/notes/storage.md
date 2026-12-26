@@ -352,7 +352,9 @@ each): reads are not the bottleneck at one piece per 4 s of video; the writes we
   window alone is bigger than the share, all but the next 10 s may go. Fragments without times
   (a fragmented MP4's ranges before they are parsed) are placed by their distance from the
   fragment playing; init segments are never released. Until it is back at `LOW` it starts no
-  downloads ahead (`DownloadScheduler.memoryFull`); playback's own requests still go.
+  downloads ahead (`DownloadScheduler.memoryFull`); playback's own requests still go. With the disk on
+  that ends too once nothing is left to let go of (2026-12-25): a share smaller than the next 10 s stayed
+  full for good, and no download ahead started again (`ram-budget.e2e` hung on a slower start).
 - **Normal windows** write what they let go of to disk (`FSBlob.spill`) and read it from there;
   one that cannot be written (the disk full) is let go of instead.
 - **0 is straight to disk** (the owner's decision of 2026-10-09; it stopped every download
@@ -556,7 +558,7 @@ uBlock Origin): smart defaults; a dependent setting greyed with its reason, not 
 exclusive choices as radio buttons with a line each; plain units instead of raw numbers; an
 explicit "No limit" instead of 0 or an empty field; a marker on what differs from the default.
 
-- **Sections.** General became Video (with the colour theme), Playback, Download and storage,
+- **Sections.** General became Video, Playback, Download and storage,
   Subtitles, Mouse and window, and Opening videos; the seek step went to Keyboard, the takeover
   delay to Auto-enable URLs. Every row has a line saying what it does (`*_desc`). A row's
   `data-keys` names its options: a dot after the label marks one that differs from the default

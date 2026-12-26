@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "$1 bagian video gagal diunduh. Klik untuk mencoba lagi."
     },
+    "player_report": {
+        "message": "Laporkan"
+    },
+    "player_report_label": {
+        "message": "Laporkan masalah ini: membuka GitHub dengan semua sudah terisi; tidak ada yang dipublikasikan sampai Anda mengirimnya di sana"
+    },
     "player_fragment_allbuffered": {
         "message": "100% Terbuffer"
     },
@@ -1189,48 +1195,6 @@
     },
     "options_general_minisize": {
         "message": "Ukuran mini pemutar"
-    },
-    "options_general_color_theme": {
-        "message": "Tema warna pemutar"
-    },
-    "options_general_color_theme_desc": {
-        "message": "Warna kontrol dan menu pemutar."
-    },
-    "options_general_color_theme_default": {
-        "message": "Gelap Bawaan"
-    },
-    "options_general_color_theme_arctic": {
-        "message": "Arktik Terang"
-    },
-    "options_general_color_theme_ocean": {
-        "message": "Biru Laut"
-    },
-    "options_general_color_theme_neon": {
-        "message": "Malam Neon"
-    },
-    "options_general_color_theme_contrast": {
-        "message": "Kontras Tinggi"
-    },
-    "options_general_color_theme_sunset": {
-        "message": "Sinar Senja"
-    },
-    "options_general_color_theme_forest": {
-        "message": "Malam Hutan"
-    },
-    "options_general_color_theme_slate": {
-        "message": "Abu-abu Mono"
-    },
-    "options_general_color_theme_amethyst": {
-        "message": "Kabut Ametis"
-    },
-    "options_general_color_theme_desert": {
-        "message": "Pasir Gurun"
-    },
-    "options_general_color_theme_mint": {
-        "message": "Mint Segar"
-    },
-    "options_general_color_theme_oled": {
-        "message": "Hitam OLED"
     },
     "options_export_header": {
         "message": "Impor/Ekspor Pengaturan"

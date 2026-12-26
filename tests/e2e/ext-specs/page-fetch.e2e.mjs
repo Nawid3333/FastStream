@@ -55,7 +55,7 @@ const SW_PAGE = `<!doctype html><title>sw video</title>
   </script>`;
 const SW_SCRIPT = `
   const FILES = {'mp4/clip-1': '/sw/store/long-av.mp4', 'mp4/clip-2': '/sw/store/long-av.mp4',
-    'mp4/clip-3': '/sw/store/long-av.mp4', 'mp4/clip-4': '/sw/store/long-av.mp4'};
+    'mp4/clip-3': '/sw/store/long-av.mp4', 'mp4/clip-4': '/sw/store/long-av.mp4', 'mp4/clip-5': '/sw/store/long-av.mp4'};
   self.addEventListener('install', () => self.skipWaiting());
   self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
   self.addEventListener('fetch', (event) => {
@@ -88,6 +88,10 @@ const session = {loads: 0, initial: '', current: ''};
 // While set, the worker's file answers a range past its first quarter only after this many
 // milliseconds: a save then takes long enough to be cancelled half-way.
 let storeDelayMs = 0;
+// clip-5's file goes away for this many milliseconds, once, at the first of FastStream's ranges (a <video>'s have no end)
+// past its first quarter.
+let storeOutageMs = 0;
+let storeDownUntil = 0;
 
 /**
  * Notes a request and its answer's status.
@@ -385,6 +389,17 @@ describe('A video only its page can load', function() {
           return;
         }
         const start = Number(/^bytes=(\d+)-/.exec(String(req.headers.range || ''))?.[1] ?? 0);
+        const outageClip = String(url.searchParams.get('for')).endsWith('clip-5');
+        if (storeOutageMs && outageClip && /-\d+$/.test(String(req.headers.range || '')) && start > fs.statSync(FILM).size / 4) {
+          storeDownUntil = Date.now() + storeOutageMs;
+          storeOutageMs = 0;
+        }
+        if (outageClip && Date.now() < storeDownUntil) {
+          // The worker's fetch fails, and with it its answer: a network error to who asked.
+          note(req, url, 0);
+          req.socket.destroy();
+          return;
+        }
         if (storeDelayMs && start > fs.statSync(FILM).size / 4) {
           setTimeout(() => sendFilm(req, res, url), storeDelayMs);
           return;
@@ -483,6 +498,31 @@ describe('A video only its page can load', function() {
     const starts = fromWorker.map((r) => Number(/^bytes=(\d+)-/.exec(r.range)?.[1] ?? -1));
     expect(starts.some((start) => start === 0)).toBe(true);
     expect(starts.some((start) => start > size * 0.6)).toBe(true);
+  });
+
+  it('goes on with a worker\'s video after its server was away for some seconds', async function() {
+    // The page's network error, then FastStream's own request refused, as it always is: the parts failed for good.
+    seen = [];
+    playerPage = null;
+    storeOutageMs = 4000;
+    try {
+      await browser.url(`${SITE}/sw/page?clip=mp4/clip-5`);
+      await waitForPlayer((s) => s.readyState >= 2 || s.failed, 'FastStream never played the worker\'s video', 45000);
+      const parts = () => browser.execute(() => {
+        const {loaded, total, failed} = window.fastStream.interfaceController.progressBar.getFragmentCounts();
+        return {loaded, total, failed, connections: window.fastStream.downloadManager.downloaders.length, log: window.fastStream.problemLog.lines()};
+      });
+      let state = await parts();
+      await browser.waitUntil(async () => (state = await parts()).failed > 0 || (state.total > 0 && state.loaded === state.total), {timeout: 40000, interval: 250})
+          .catch(() => {});
+      console.log('      parts:', JSON.stringify(state));
+      expect(seen.some((r) => r.status === 0 && /-\d+$/.test(r.range))).toBe(true);
+      expect(state.failed).toBe(0);
+      expect(state.loaded).toBe(state.total);
+    } finally {
+      storeOutageMs = 0;
+      storeDownUntil = 0;
+    }
   });
 
   it('plays a video only the page\'s current cookie opens', async function() {

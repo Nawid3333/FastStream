@@ -1,7 +1,7 @@
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 // What removed features kept is forgotten once, on update: the audio settings window's profiles and impulse
-// responses (IndexedDB), and the options page's list of sites where autoplay got stuck.
+// responses (IndexedDB), the options page's list of sites where autoplay got stuck, and the colour theme's copy.
 
 let BackgroundUtils;
 let removed;
@@ -51,6 +51,14 @@ describe('BackgroundUtils.forgetRemovedSettingsOnUpdate', () => {
     await onInstalled({reason: 'update', previousVersion: '1.3.82.78'});
     expect(removed).toEqual(['audioProfiles', 'currentAudioProfile', 'siteProblems']);
     expect(deleted).toEqual(['faststream-impulse-responses']);
+  });
+
+  it('forgets the colour theme the player had copied to localStorage', async () => {
+    const removeItem = vi.fn();
+    vi.stubGlobal('localStorage', {removeItem});
+    await BackgroundUtils.forgetRemovedSettings();
+    expect(removeItem).toHaveBeenCalledExactlyOnceWith('faststream-color-theme');
+    vi.unstubAllGlobals();
   });
 
   it('leaves a fresh install alone (there is nothing to forget)', async () => {

@@ -1,6 +1,7 @@
 // @ts-check
 import {DownloadStatus} from '../enums/DownloadStatus.mjs';
 import {isLocalDetour} from '../utils/LocalAddress.mjs';
+import {PageFetch} from './PageFetch.mjs';
 import {SpeedTracker} from './SpeedTracker.mjs';
 import {FIRST_BYTE_TIMEOUT_MS, FetchLoader, STALL_TIMEOUT_MS} from './FetchLoader.mjs';
 
@@ -33,6 +34,10 @@ export class StandardDownloader {
     this.entry = null;
     /** @type {(LoaderStats & {lastUpdate?: number})|null} */
     this.stats = null;
+    // How many downloads its host had on their way as this one was asked for, itself included.
+    this.beside = 0;
+    // Since when its download runs (performance.now).
+    this.since = 0;
     // While entry.onSuccess is awaited a slow-down must not take this downloader away.
     this.delivering = false;
   }
@@ -47,7 +52,7 @@ export class StandardDownloader {
 
   /** @param {number|null} retryAfter */
   onSlowDown(retryAfter) {
-    this.manager.slowDown?.(retryAfter);
+    this.manager.slowDown?.(retryAfter, hostOf(this.entry?.url ?? ''));
   }
 
   /**
@@ -60,11 +65,6 @@ export class StandardDownloader {
 
   getSpeed() {
     return this.speedTracker.getSpeed();
-  }
-
-  /** Idle time reads as slow for 10 s (SpeedTracker), which the speed test would take for the line. */
-  resetSpeed() {
-    this.speedTracker = new SpeedTracker();
   }
 
   /** @param {DownloadEntry} entry */
@@ -82,6 +82,8 @@ export class StandardDownloader {
       },
     };
     this.entry = entry;
+    this.beside = this.manager?.connectionCount?.(hostOf(entry.url)) ?? 1;
+    this.since = performance.now();
     // The manager reads a 429 or 503 from the stats: the last download's are not this one's.
     this.stats = null;
 
@@ -91,7 +93,7 @@ export class StandardDownloader {
 
     const defaultConfig = {
       timeout: STALL_TIMEOUT_MS,
-      firstByteTimeout: FIRST_BYTE_TIMEOUT_MS,
+      firstByteTimeout: this.firstByteWait(entry),
       maxRetry: 6,
       retryDelay: 1000,
       maxRetryDelay: 64000,
@@ -115,9 +117,33 @@ export class StandardDownloader {
       // Aborted while its request was being made: this downloader may run the next entry now.
       if (!shouldContinue) return;
       console.error('Failed to get request for entry:', err);
-      /** @type {DownloadEntry} */ (this.entry).onFail(this.loader.stats, /** @type {DownloadEntry} */ (this.entry), null);
-      this.cleanup();
+      this.fail(this.loader.stats, {code: 0, text: String(err?.message || err)});
     });
+  }
+
+  /**
+   * The first try of a load that has others gives up sooner where the host's answers begin soon. Not through the page: its
+   * worker may load a large piece before it answers.
+   * @param {DownloadEntry} entry
+   * @return {number|((retries: number) => number)}
+   */
+  firstByteWait(entry) {
+    const wait = this.manager?.firstByteWait;
+    if (!wait || (entry.config?.maxRetry ?? Infinity) < 2) return FIRST_BYTE_TIMEOUT_MS;
+    return (retries) => (retries || PageFetch.routes(entry.url) ? FIRST_BYTE_TIMEOUT_MS : wait.of(hostOf(entry.url), FIRST_BYTE_TIMEOUT_MS));
+  }
+
+  /**
+   * @param {LoaderStats|undefined} stats
+   * @param {LoaderStats['error']} [error]
+   */
+  fail(stats, error = stats?.error) {
+    if (this.entry) {
+      // Noted first: a player that hears of it may give up, which stops this downloader as if on purpose.
+      this.manager.client?.problemLog?.failed(this.entry, error);
+      this.entry.onFail(stats, this.entry, null);
+    }
+    this.cleanup();
   }
 
   abort() {
@@ -155,9 +181,9 @@ export class StandardDownloader {
     }
   }
 
-  /** The loader it lets go of keeps what it brought in the video's downloaded amount. */
+  /** The loader it lets go of keeps what it brought, and how long it took, in the video's amounts. */
   countReceived() {
-    this.manager.countDownloaded(this.loader?.stats?.loaded || 0);
+    this.manager.countDownloaded(this.loader?.stats?.loaded || 0, performance.now() - this.since);
   }
 
   destroy() {
@@ -181,6 +207,8 @@ export class StandardDownloader {
   async onSuccess(response, stats, entry, xhr) {
     this.updateSpeed(stats);
     const current = /** @type {DownloadEntry} */ (this.entry);
+    // A playlist may come at once where its files take long to begin.
+    if (stats.loading.body && current.responseType === 'arraybuffer') this.manager.firstByteWait?.note(hostOf(current.url), stats.loading.body - stats.loading.start);
     this.delivering = true;
     try {
       await current.onSuccess(response, stats, current, xhr);
@@ -199,8 +227,7 @@ export class StandardDownloader {
    */
   onError(stats, entry, xhr) {
     this.updateSpeed(stats);
-    this.entry?.onFail(stats, this.entry, xhr);
-    this.cleanup();
+    this.fail(stats);
   }
 
   /**
@@ -230,7 +257,6 @@ export class StandardDownloader {
    */
   onTimeout(stats, entry, xhr) {
     this.updateSpeed(stats);
-    this.entry?.onFail(stats, this.entry, xhr);
-    this.cleanup();
+    this.fail(stats);
   }
 };

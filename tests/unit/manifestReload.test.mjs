@@ -229,7 +229,7 @@ describe('a DASH segment the fragment store does not have', () => {
     expect(await load()).toBe('abort');
     expect(player.emit).not.toHaveBeenCalled();
     expect(await load()).toBe('fail');
-    expect(player.emit).toHaveBeenCalledWith('error', 'Segment http://127.0.0.1/seg-5.m4s failed to load');
+    expect(player.emit).toHaveBeenCalledWith('error', 'Segment from 127.0.0.1 failed to load');
     vi.restoreAllMocks();
   });
 });

@@ -179,9 +179,14 @@ What each review and audit found, fixed and rejected is in
   loaded (`handleFragLoadAborted`): a stream whose first segment failed said "Loading..."
   with no error for good (a hoster refusing every segment with 403, measured 4 min). A failed
   download's stats say `aborted` too, so an abort by hls.js is kept apart (`abortedByHls`):
-  only then is the segment not asked for again. (`FetchLoader` itself
-  does not retry a segment hls.js asks for: hls.js's `maxRetry` for it is 0. The six retries
-  are those of a download ahead, and of DASH and MP4; corrected 2026-11-14.) From the third
+  only then is the segment not asked for again. Since 2026-12-25 `FetchLoader` retries a
+  segment's first load twice, after 1 and 2 s, and goes on at the byte it was cut
+  (`segmentConfig`); before, hls.js's `maxRetry` of 0 held for it, and one cut connection was a
+  failed download: the segment from byte 0 after 2 s and a downloader less. Simulated, a seek
+  whose segment is cut at 60 %: 10.8 -> 6.5 s (3 Mbit/s a connection), 5.4 -> 3.9 s (6 Mbit/s for
+  all). Later loads of one that failed have none, as hls.js retries it itself, so a dead server's
+  error comes 3 s later and a refused link's (4xx, never retried) when it did. A download ahead,
+  DASH and MP4 have six. From the third
   failure in a row of the same one it gets
   `onError` (`SEGMENT_FAILURES_BEFORE_ERROR`), so hls.js retries it by its own policy and
   fails the player once it gives up: measured, the error shows 43 s after a refused first
@@ -593,6 +598,15 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   the playhead (reading less ahead when the SourceBuffer was full), and the third refusal in a row
   is its error. Refusals of segments appended before the last reload, or of SourceBuffers no
   longer in use, are that reload's business.
+- **Another sound track of an HLS stream (2026-12-25).** `hls.audioTrack` empties the audio buffer first: the picture stood
+  still without sound until the new track's segment was in. Once the video plays the player sets `hls.nextAudioTrack` (hls.js
+  1.7.0), which lets the last track sound until then. Measured, every answer 800 ms late: a pause of 0.7 s, none now; the new
+  track is heard after 2.8 s instead of 1.8. A seek right after the switch takes as long as before. Sound inside the video's
+  own segments switches as before.
+- **Box types mp4box calls invalid (2026-12-25).** Outside QuickTime files it takes a type with a byte that is not
+  printable ASCII for damage and drops the whole `moov`: an MP4 from a phone, which names the place it was filmed in
+  `udta/©xyz`, went to Firefox's own player (DirectVideoPlayer), without FastStream's downloads. `allowInvalidBoxTypes`
+  (mp4box 2.5.0) reads on with a warning. `mp4-files.e2e.mjs`.
 - **`HLSDecrypter`** - `decrypter-worker.js` answers a failure (a wrong key, an IV that is not 16
   bytes, a download cut short) with 0 bytes and an error. No data is a failure, never a result:
   stored, it would be the segment, complete and empty. A worker that fails to load or throws
@@ -660,6 +674,19 @@ mouse moves work on it, also after the takeover shrank the player to 0x0.
   the wait for an answer's first body byte stays 30 s (`firstByteTimeout`; with it 11.2 s, 2
   rounds). A 6 s first byte (`--ttfb 6000`, 4 rounds, the 10 s form) timed nothing out: every row
   the same. DASH segments keep their 10 s for both (`DashLoader`, as before).
+- **A first try waits less for its first byte where the host answers soon (`FirstByteWait`, 2026-12-25).** A connection that
+  never answered cost playback the 30 s above. After three files of a host (a playlist may come at once where its files take
+  long) a load's first try gets 8 times the slowest of the last 8, 5 to 30 s, also one that went out before those answers; every
+  later try has the 30 s, so a server that turned slow still plays. Not a load without a second try, nor one through the page (its
+  worker may load a large piece before it answers). Simulated, 1 answer in 15 silent, stalled in all: 39.7 -> 2.1 s (3 Mbit/s a
+  connection), 32.0 -> 4.8 s (6 Mbit/s shared); a server with 3 s to its first byte the same.
+- **A server that gives no answer is asked again every 4 s at least (`NO_ANSWER_WAIT_MS`, 2026-12-25).** A load waits 1, 2, 4,
+  8, 16 and 32 s between its tries: a server back after 18 s was asked at 31 s. A wait of over 4 s now has tries within it. They
+  count as the one retry, so a load gives up when it did (63 s), and one with few retries is as before. Any answer (5xx, 429) has
+  its wait, and after a Retry-After every later one of that load is held whole. The same for a network error of the page's
+  (`PageFetch.proved`): the old moments are all kept, others added.
+  Simulated, 6 Mbit/s and a 5 Mbit/s video, stalled in all: away 9 s 14.6 -> 10.6 s, 18 s 30.6 -> 18.6 s, 40 s 62.7 -> 42.7 s.
+  Playback joining a download that waits sends it no sooner: tried, and it gained nothing beside this.
 - **`DashLoader`** - The loader dash.js extends has `resetInitialSettings`: HTTPLoader calls it
   when a decode error resets the MediaSource, and without it the reset threw and the stream never
   recovered. A segment it downloads itself gets the download manager's retries (dash.js retries
@@ -985,7 +1012,9 @@ Firefox 161 with ffmpeg-made streams (`tests/e2e/specs/unplayable-audio.e2e.mjs`
   the track's end (`checkEndOfStream`).
 - **Which track:** a Dolby track is a level like any other (`getAudioLevels`), named by its codec in the sound
   menu ("Dolby Digital Plus (E-AC-3)"). `firstAudioTrack` keeps the usual choice, but takes a track Firefox plays
-  itself over a converted one of the same language (an AAC beside AC-3 plays as AAC).
+  itself over a converted one of the same language (an AAC beside AC-3 plays as AAC). Mediabunny finds it by its
+  place among the file's sound tracks (`soundNumber`): its `id` is not the file's (since 1.66.0), so a file whose
+  ids are not 1, 2, 3 in order played silent, or the wrong track. `dolby-sound.e2e.mjs` has such a file.
 - **Failure:** a read of the file that fails (the network) is tried again after 2, 4 and 8 s, as the picture's
   ranges are. A run that fails otherwise, or whose reads keep failing, turns the conversion off for the page
   (`soundConversionFailed`) and emits the player's error; `takeCodecReload()` is true once, so the client builds
@@ -1336,8 +1365,8 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
   afterwards when each downloader the test added brought at least half its share of speed
   (`perConnection`, a server that limits each connection); two on a line the downloads share
   (one more added nothing or little), after a 429/503 until a probe finds more, and when the
-  test could not tell. Every step must gain: a one-off jump (other players stepping aside in the
-  middle of the test) does not count. Only a sample with exactly one downloader more than the
+  test could not tell. Every step had to gain (all together since 2026-12-25, `SpeedSteps` below): a
+  one-off jump (other players stepping aside in the middle of the test) does not count. Only a sample with exactly one downloader more than the
   last one's is judged (`lastSpeedCount`): one dropped for a failure in between made the next
   gain read as one more's share, and with a single one left that share was 0.5 / 0, so "they
   share the line" stuck for the rest of the video (glm's review, 2026-10-23; the unit test went
@@ -1411,8 +1440,8 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
     above, and the test is held meanwhile (`DownloadManager.holdTest`): idle downloaders read
     slower for 10 s (`SpeedTracker`), and a round taken then read as a line they share, which on
     a server limiting each connection would have meant two downloads for the rest of the video.
-    Nothing measured while held counts; on release the round starts again and every downloader
-    measures afresh. A/B, seek at 2 s: HLS 3140 -> 1217 ms, MP4 3556 -> 1606 ms (6 Mbit/s),
+    Nothing measured while held counts; on release the round starts again. (Since 2026-12-25 idle
+    time does not count, but one download alone has a shared line to itself: still held.) A/B, seek at 2 s: HLS 3140 -> 1217 ms, MP4 3556 -> 1606 ms (6 Mbit/s),
     3047 -> 1922 / 3512 -> 2696 ms with each connection capped at 3 Mbit/s, 2194 -> 1171 /
     2954 -> 1529 ms with 20 % of answers cut, MP4 6802 -> 3932 ms on a steady 3 Mbit/s line
     (p 0.008 / 0.029). Holding stalls too, as a first version did, gave 3 -> 5 HLS stalls on a
@@ -1433,6 +1462,40 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
     not) the same; HLS and DASH the same there, and every measure the same on the 6 Mbit/s line,
     with 3 connections capped, with 20 % of answers cut, and on the 3 Mbit/s line falling to a
     quarter (preview, stalls and seeks). A first DASH +21 ms (p 0.032) did not repeat.
+- **How the speed test tells a limit per connection (2026-12-25, `SpeedSteps`).** Until then each step from three connections to
+  six had to bring half its share, measured on finished downloads over the last 10 s. The sixth brings a fifth more at best, so a
+  step fell short by noise, and segments of over 10 s were not in the window: "a shared line" for the rest of the video, two
+  downloads while short, one while waiting. Now:
+  1. A round's speed is what arrived in it, running downloads too, per second a download ran, times the downloaders.
+  2. All steps together must bring 60 % of what the added connections would. No step counts for more than its due, so a line
+     that got three times faster during the test is still told as shared.
+  3. A round that brought nothing after others did is measured once more.
+  4. A connection more that is lost twice before its round is over ends the test (a server that answers one too many with a
+     403): it was tried again and again. Simulated, a 403 to the fifth at 1.5 Mbit/s each: 29.8 -> 6.5 s stalled.
+
+  Simulated with the real downloader classes, 180 s with a seek at 90 s, a 4 Mbit/s video, eight servers that limit each
+  connection (steady, and rates varying by 30 and 60 %), 20 runs each: 94 of 160 verdicts wrong before, 11 now. At 1.2 Mbit/s a
+  connection, steady, 43.4 -> 10.8 s stalled. Six shared lines, 20 runs each: none wrong before or after, stalls and seeks the
+  same. Not told apart: a limit per connection on a line that five of them fill. Tried and left out: a second look while short of
+  video, which put right most wrong verdicts and cost 7 s of stalls on a line that swings.
+- **A server that takes so many connections and no more gets that many (2026-12-25, `ServerLimit`).** Each 429 or 503 halves the
+  downloaders, and the probe after the calm period climbed past the same limit again. nginx answers one connection too many with
+  503 by default (`limit_conn`). The player remembers one fewer than ran at the refusal, and the next probe stops there. 30 s
+  after the refusal it tries one more: a file that comes beside as many ends the limit, and the speed test goes on from there. A
+  second refusal costs only that one, no halving and no verdict, and the next try waits twice as long, up to 120 s. No limit is
+  learned from a refusal where that many came before or at the limit or below it (it counts something else: requests a minute, or
+  it was busy for a moment), nor while downloads from other hosts run (a key server, a sound track elsewhere): the number is for
+  all downloads together. The next video and the add-downloader key forget it. Simulated, 180 s of a 4 Mbit/s video, stalled in
+  all: two connections allowed at 3 Mbit/s each 31.0 -> 6.7 s (146 -> 246 s of video loaded), four at 1.5 Mbit/s 15.0 -> 8.5 s; a
+  503 for one second at 2 Mbit/s a connection 9.0 -> 3.9 s, 286 -> 480 s loaded. Limits on requests per time: the same.
+- **A file that keeps failing costs no connection (2026-12-25).** A failed download takes a downloader away (the server may
+  refuse one connection too many) and sets every failed fragment waiting again. A segment gone from the server (404) was asked
+  for again by that, once for each downloader: simulated with 3 Mbit/s a connection, 6 connections went to 1 in 22 s and stayed
+  there for 20 s more, 68 s of video ahead became 33. Now its second failure is its own fault when another file of its host came
+  since, asked for beside as many downloads (`noteFailedFile`): nothing taken away, the first one given back, no second's hold,
+  and its fragment stays failed (the "failed to download" button names it). Playback still asks for it, in its player's own way.
+  A server that lets no more than four through answers the fifth with 403 every time, and no file asked for as the fifth comes:
+  downloaders go as before. 429 and 503 are `slowDown`'s.
 - **A seek into what it has downloaded keeps the downloads going (2026-12-04, the owner's report).**
   A click on the progress bar inside the downloaded part took the green part (the downloads
   running) away until the video played at the new place. Two causes, both general:
@@ -1681,6 +1744,30 @@ hand and is what the "no site-specific code" rule keeps out. What a measurement 
 is remembering a host's verdict for the next video from it (it is measured again for each video
 now, which costs the first seconds on three connections): a behaviour change, asked of the owner.
 
+## The report button
+
+"Report" stands beside a red message about the video (`StatusTypes.ERROR`, and the failed parts' button) and opens a new GitHub
+issue, filled in (`ProblemReport.mjs`; the owner's wish with #1098, 2026-12-25). His conditions: nothing is collected or sent by
+itself, the user decides each time, and it stays light.
+
+- **One click, then GitHub's own form**: the user reads, changes and submits it there. A token to post it from the add-on could
+  be read out of the add-on by anyone, and an address can bring no attached file, so the log is in the issue, folded in.
+- **`ProblemLog`** holds the last 80 events of the video in memory (`client.problemLog`): its source, play and pause, each failed
+  download with its reason (`describeLoadError`, the page's answer too), player errors, the red messages. The same event again
+  only counts. Another video starts it anew, once the last one's player is gone (a save can hold that up); the next stream tried
+  for the same video goes on in it. A download's failure is noted before its player hears of it (`StandardDownloader.fail`): one
+  that gives up stops every downloader, and the last reason was lost.
+- **What is known at the click** goes in (`problemReport`): another video may play by the time the background names the page.
+- **Addresses**: of the page its host and path, of everything else the host only. A query, a login or the add-on's id is cut from
+  every text (`clean`), up to the next space: brackets and quotes can be part of an address.
+- **7,500 characters at most**, as GitHub refuses an address past about 8,000: the oldest lines go first.
+- Not beside the notices of a save, a screenshot or mpv: they are gone after 2 to 6 s.
+- **Up to 1100 px it stands above the bar, at the right edge**: with every button a page can bring, the bar has no room left for
+  it and it lay on the link button (seen at 760 px). `failed-load.e2e.mjs` measures seven widths, 520 to 1920 px, with every
+  button shown.
+- The list of sites where autoplay got stuck (in the options, removed 2026-11-27) was another thing: it kept a list
+  on the disk, and nobody but the owner used it.
+
 ## Loading through the page
 
 abyss.to's player (abyssplayer.com, embedded as an iframe) played in the page and never in
@@ -1746,12 +1833,39 @@ Only where its bytes come from changes, and only after FastStream's own request 
   the link's renewal as before. With no page (a player on its own tab, the web build), nothing
   changes. Nor while Firefox VPN carries the page and the "proxy" permission is off
   (`PageFetchRelay`, "Firefox VPN" below): the page's request would go through the VPN. A server error, 429, 416 or a playlist answered as `text/html` is no refusal.
+  **Where the page has loaded a host's media, its own failure is waited out** (2026-12-25, `PageFetch.proved`): a network error, a
+  5xx or a 429 of the page's is tried again as any such answer. Before, the try after it went direct, got the refusal FastStream
+  always gets there, and took it for final. The refusal is still told at once (`tellRefused`), for the link's renewal: a link that
+  ran out can look the same, as a page sees a refusal without CORS as no answer. Measured (`page-fetch.e2e.mjs`), a worker's
+  server away for 4 s: every part on its way failed for good ("parts of the video failed to download", as in #1098) and the
+  connections went from 6 to 1, one for each failure; now none fails. abyss.to's worker holds a piece's failure against its video for 5 s (`chunk` addresses, read in its
+  code; its `r2` addresses answer 502, which was waited out before too).
   (glm's review found the route-on-playlist, the routes kept across sources, and the head
   timeout that did not tell the page to stop.) A download that fails both ways keeps both
   causes (`stats.error.page`), and a range's error names them:
   `Range 2 failed to load (HTTP 403; through the page: The page did not answer)` (#732).
 - **abyss.to's addresses** are `abysscdn.com/#mp4/r2/1/<size>/<size>/<quality>/h264?maxChunkSize=5242880`
   since about 2026-11-17. Measured then: 403 direct, 206 for each 1 MB range through the page.
+- **How fast it loads (2026-12-25).** The worker loads 5 MB pieces, each once, one after the other for one request and side by side
+  for requests of different pieces, and looks every 100 ms whether it can answer. Our 1 MB ranges side by side lie in one piece, so
+  six connections are one or two at the CDN. Its own sample: 86-100 Mbit/s that way, the whole line, all from Cloudflare's cache.
+  - Where the server limits each connection, that costs speed (simulated: such a worker, 1 MB/s a connection, 12 s): 10 MB, and
+    26-27 MB with parallel ranges kept 8 MB apart.
+  - Always keeping them apart made playback worse with a worker that passes each range on (a 26 Mbit/s film, 2 MB/s a
+    connection: 13 s of 14 played, then 5-7 s, with 50 stalls), and with any worker on one shared line. So `RangeOrder` finds out:
+    1. Neighbours asked for together that come one after the other, not at the same time: the page loads in pieces of its own.
+    2. A trial: the next four ranges 6 MB apart. Not while short of video, unless one connection brings less than the video plays.
+    3. Each about as fast as one was alone: apart for the rest of the video, on every connection, whatever the speed test found
+       (its downloads shared one connection). Slower: side by side for good.
+  - Two still run side by side at the playhead, and the gaps are filled once nothing farther is wanted
+    (`DownloadScheduler.getNextForward`). Only for what comes through the page; segments of their own keep their order.
+  - Simulated, 12 s, the 26 Mbit/s film, 16 Mbit/s a connection: 7.3 s played, 25 ranges and 94 stalls before; 8.7-9.5 s, 50 and
+    41-50 after. One line of 40 Mbit/s: no trial. A light film, 8 Mbit/s a connection: 18 MB, then 27-29. One line of 16 Mbit/s:
+    the trial says "together", as much loaded as before. A worker that passes ranges on: never tried.
+- **After a seek the new place is playback's to ask for (2026-12-25, `PLAYBACK_ASKS_MS`).** It asks for an MP4's range from the
+  keyframe on (`tailFrom`). Each download the seek cancelled started the next one ahead, which took that range from its start
+  before playback asked, where a server limits each connection. Now nothing is downloaded ahead for 50 ms unless playback has asked.
+  Not for HLS and DASH: a segment comes whole, so waiting only costs time.
 - **#732 on the reporter's page (2026-11-17, 1.3.82.198).** Its "Voir 2" is abyss:
   - It plays, every range 206 through the page, also with the reporter's options (144p, 11 s
     ahead, download-all off).
@@ -2760,18 +2874,46 @@ Tests: `backgroundReloadTakeover.test.mjs` (fourteen cases), and in Firefox
   nothing (subtitles are off until chosen, so theirs shows from 1). Quality counts the menu's groups, one for each resolution and page's
   name for it, not the versions in one;
   sound counts the tracks of the language that plays, with the added sounds Firefox can play; language counts languages.
-  The buttons are 28 px (21 up to 700 px wide; 24 and 18 before) and the numbers 12 px (10 up to 700), for reading them from a distance,
-  and the CC button is blue in the default, oled and contrast themes; the others keep the color of their palette.
   `menuButtonCount.test.mjs`.
-- **A narrow player gets smaller buttons** (`--bar-button` in `fluidplayer.css`): the bar's two groups do not shrink, and with
-  every button there the full size pushed the time of a film of over an hour into the next button, up to 750 px and below 577.
-  From 701 px on they grow from 24 to 28 px at 765, from 540 on from 18 to 21 at 588: 16 buttons, so a sixteenth of what the
-  width gains, and the time keeps its room. The open volume control is shorter there too. `control-bar-width.e2e.mjs`.
-- **The control bar grows with the player** (2026-12-25, the owner's wish; `--bar-growth` in `fluidplayer.css`): nothing up to
-  1280 px wide, then steadily to 12 px more at 1920 and no further, so a button goes from 28 to 40 px. The numbers, the time, the
-  status line, the autoplay switch and the progress bar take a share of it. Whatever stands on the bar (menus, tools, pop-ups,
-  subtitles at their default place, the fine timeline) adds it to its distance: a new one has to as well. The width alone counts,
-  as in the steps for a small player. The menus' own text keeps its size.
+- **One colour theme, black** (2026-12-25, the owner's choice; `colors.css`): the eleven others and the setting are gone, and
+  the settings page is black whatever the system prefers. A stored or imported `colorTheme` is dropped like any option the
+  defaults do not have. Its copy in localStorage goes on the update (`BackgroundUtils.forgetRemovedSettings`), and that of a
+  framed player, whose storage is the site's own, when it starts there.
+- **The buttons used most have a colour each** (2026-12-25, the owner's wish): sources yellow, sound turquoise (it was a cyan
+  too close to the subtitles' blue), subtitles blue, download green, MPV purple. The rest stays white: quality and speed show
+  what they are by their text and icon, and with all of them coloured none stands out. Red is a failure only: the download
+  button turns red with a "!" after a failed save, until it is clicked or the next video comes (`SaveManager.showSaveFailed`); the sign
+  is for those who see red and green alike. The bar is darker behind the icons (85% from 20 px on), so that each has 3:1
+  over a white picture too (`themeColors.test.mjs`).
+- **The controls follow the player's size** (2026-12-25, the owner's choice from pictures; `--player-size`, `--bar-growth` and
+  `--ui-scale` in `fluidplayer.css`): one line from small to 4K. The width counts, or what the height is the 9 of 16:9 to when
+  that is less: a flat or very wide player gets no huge bar. Full screen adds 4 px to an icon: the size alone hardly tells it
+  from a window as wide as the screen. CSS px hold Windows' scaling already. What a click on a button hits, in px
+  (`controlSize.test.mjs`, `control-bar-width.e2e.mjs`):
+
+  | Player's width | 480 | 640 | 960 | 1280 | 1920 | 2560 | 3840 | 1280 full (Full HD at 150%) | 1920 full | 2560 full |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | up to 1.3.82.289 | 22 | 25 | 32 | 32 | 44 | 44 | 44 | 32 | 44 | 44 |
+  | now | 32.6 | 34.4 | 38 | 41.6 | 48.8 | 56 | 70.4 | 46.4 | 53.6 | 60.8 |
+
+  - Others, for comparison: WCAG 2.2 asks for 24 px (2.5.8), 44 at its highest level (2.5.5). YouTube's style sheet of
+    November 2024: 36 in a small player, 48, 54 in a big one. Vidstack: 38, 42 in full screen. media-chrome: 44 at any size.
+    Plyr: 32. mpv's uosc: 32, times 1.3 in full screen. mpv's own controls grow with the window.
+  - `--bar-growth` is what an icon gains over 28 px. Whatever stands on the bar (menus, tools, pop-ups, subtitles at their
+    default place, the fine timeline) adds it to its distance: a new one has to as well.
+  - `--ui-scale` is the `zoom` of the menus, the windows (the settings with them), the messages and Report, and the dialogs'
+    font size: 1.13 at 1280 px, 1.4 in full screen at 2560. A zoomed element's own px and vh are multiplied too, so its
+    distance from the bar and its largest height are divided by it.
+  - The menus' text grows less than the buttons, for a menu has to fit: 13 px at 640, 18 at 1280, 20 at 1920, 22 in full screen
+    at 2560. One longer than the player is high scrolls.
+  - A message cut short in the bar stands whole above it for its reading time, a failed video's reason as long as it stands,
+    and its start in the bar goes meanwhile. The time is never cut by a message.
+- **What has no room in the bar goes to the "more" menu** (`ToolManager.fitBar`, `GIVES_WAY`): the buttons keep their size, and
+  those needed least leave first, the autoplay switch, the speed, the settings and so on. Some room stays for a message, whose
+  start gives way next, then the volume and the subtitles, below about 310 px. Play, the time, "more" and fullscreen always
+  stay. The saved order keeps their places. Up to 500 px three buttons were just hidden before. The open volume control takes
+  the message's room, then the time's: the time goes whole, never over the next button.
+  `control-bar-width.e2e.mjs`, `toolsGivingWay.test.mjs`.
 - **TTML and DFXP subtitles** (`utils/TtmlSubtitles.mjs`, called by `SubtitleTrack.loadText`):
   one reader for both. A document whose root is `tt` (found by content, whatever the file is
   called: any namespace or prefix, so TTML1/2, IMSC text, EBU-TT, the 2006 DFXP namespaces and
@@ -3246,6 +3388,8 @@ answer is cut or left silent, never both. `--http2` serves the media over HTTP/2
 made in memory at each start (`tests/e2e/bench/selfSignedCert.mjs`, valid two days, never
 written to disk), and the e2e Firefox takes it (`acceptInsecureCerts`). The line is shaped per
 answer as before: each stream of the one connection books the shared line as a connection did.
+`--mute M` (2026-12-25): M % of the answers never begin, chosen and kept open as `--hang`'s; `--max-conn N`: a server gives N
+media answers at a time, and one more a 503.
 Over HTTP/2 `--hang` silences one stream, not its connection: the other streams, and a retry on the
 same connection, go on. It measures a silent answer there, not a dead HTTP/2 connection.
 HTTP/3 is left out: Node (26.14) has no QUIC or HTTP/3 server (`node:quic` is not there), and

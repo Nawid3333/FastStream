@@ -218,6 +218,11 @@ describe('PageFetch (the player\'s routes)', () => {
     PageFetch.route('https://cdn.example/a.mp4');
     PageFetch.unroute('https://cdn.example/b.mp4');
     expect(PageFetch.routes('https://cdn.example/a.mp4')).toBe(false);
+    // It stays one the page is known to load, for this source.
+    expect(PageFetch.proved('https://cdn.example/c.mp4')).toBe(true);
+    expect(PageFetch.proved('https://other.example/a.mp4')).toBe(false);
+    PageFetch.configure({tabId: 1, frameId: 0}, () => fakePort());
+    expect(PageFetch.proved('https://cdn.example/c.mp4')).toBe(false);
   });
 
   it('forgets its remembered route and fails a streaming response when the relay disconnects', async () => {
@@ -232,6 +237,7 @@ describe('PageFetch (the player\'s routes)', () => {
     port.gone();
 
     expect(PageFetch.routes(url)).toBe(false);
+    expect(PageFetch.proved(url)).toBe(false);
     await expect(response.arrayBuffer()).rejects.toThrow('The page is gone');
   });
 

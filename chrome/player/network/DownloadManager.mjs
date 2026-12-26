@@ -4,7 +4,12 @@ import {FSBlob} from '../modules/FSBlob.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {BufferHandOff} from './BufferHandOff.mjs';
 import {DownloadEntry} from './DownloadEntry.mjs';
+import {FirstByteWait} from './FirstByteWait.mjs';
+import {PageFetch} from './PageFetch.mjs';
 import {URGENT_PARALLEL} from './PlayheadFirst.mjs';
+import {RangeOrder} from './RangeOrder.mjs';
+import {ServerLimit} from './ServerLimit.mjs';
+import {SpeedSteps} from './SpeedSteps.mjs';
 import {hostOf, PLAYBACK_PRIORITY, StandardDownloader} from './StandardDownloader.mjs';
 
 /** @typedef {import('./DownloadEntry.mjs').DownloadRequest} DownloadRequest */
@@ -15,8 +20,6 @@ export class DownloadManager {
 
   /** Downloaders a video starts with, the limit allowing; one after a server throttled. */
   static StartDownloaders = 3;
-  /** Speed samples averaged before the test adds a downloader. */
-  static SamplesPerStep = 1;
   static SlowDownStatuses = [429, 503];
   /** The longest a server's Retry-After holds every download back. */
   static MaxRetryAfterMs = 30000;
@@ -62,23 +65,29 @@ export class DownloadManager {
     /** @type {Map<string, number>} When the newest file that came from each host was asked for (performance.now). */
     this.filesCame = new Map();
     this.failingHost = '';
+    /** @type {Map<string, number[]>} When a file last came from each host (performance.now), by how many it had on their way as it was asked for. */
+    this.cameBeside = new Map();
+    /** @type {Map<string, {at: number, dropped: boolean}>} This video's files that failed: when last, and whether a downloader went for it. */
+    this.failedFiles = new Map();
     // This video's downloads let go of, however they ended (downloaded()).
     this.downloadedDone = 0;
+    this.firstByteWait = new FirstByteWait();
     // Players on one host share Firefox's connections to it (PlayerTurns.leavesRoom).
     this.lastHost = '';
-    /** @type {number[]} */
-    this.speedTestBuffer = [];
+    // How long downloads ran, those let go of (busyMs), and both amounts as the speed test's round began.
+    this.busyDone = 0;
+    this.round = {bytes: 0, busy: 0};
+    this.speedSteps = new SpeedSteps();
     /** @type {Set<StandardDownloader>} */
     this.speedTestSeen = new Set();
     this.testing = true;
     this.testHeld = false;
-    this.lastSpeed = 0;
-    this.lastSpeedCount = 0;
     // The speed test's verdict: true for a server limiting each connection, false for a shared line.
     /** @type {boolean|null} */
     this.perConnection = null;
     // Whether perConnection is a verdict: a test cut short leaves the guess of its last round.
     this.perConnectionFound = false;
+    this.rangeOrder = new RangeOrder();
     this.lastFailed = 0;
     this.stopping = false;
     this.droppedDownloaders = 0;
@@ -91,6 +100,7 @@ export class DownloadManager {
     this.calmUntil = 0;
     this.lastSlowDown = 0;
     this.probing = false;
+    this.serverLimit = new ServerLimit(DownloadManager.CalmPeriodMs, DownloadManager.MaxCalmPeriodMs);
     // Retired while delivering: out of this.downloaders, but a reset, pause or destroy still stops them.
     /** @type {Set<StandardDownloader>} */
     this.retiring = new Set();
@@ -392,8 +402,14 @@ export class DownloadManager {
     return Number.isFinite(limit) && limit >= 0 ? Math.min(Math.max(Math.floor(limit), 1), 6) : 6;
   }
 
+  /** @return {number} What the player may use by itself: the option, or fewer where the server refused more. */
+  mostDownloaders() {
+    return Math.min(this.downloaderLimit(), this.serverLimit.count ?? Infinity);
+  }
+
   addDownloader() {
     this.testing = false;
+    this.serverLimit.forget();
     this.droppedDownloaders = 0;
     this.downloaders.push(new StandardDownloader(this));
     // The user's choice (the add-downloader key): all of them run, short of video too.
@@ -415,8 +431,9 @@ export class DownloadManager {
    * Half the downloaders go, and every download waits for the Retry-After.
    * After a calm period, doubling with each slow-down in a row, the speed test probes again.
    * @param {number|null} [retryAfter] - In ms; null when the server named none.
+   * @param {string} [host]
    */
-  slowDown(retryAfter) {
+  slowDown(retryAfter, host = '') {
     if (!this.downloaders) return;
     const now = Date.now();
     if (/** @type {number} */ (retryAfter) > 0) {
@@ -426,6 +443,17 @@ export class DownloadManager {
       return;
     }
     this.lastSlowDown = now;
+    // Beside downloads from other hosts (a key server's, a sound track's), a refusal says nothing of how many one takes.
+    if (this.downloaders.every((downloader) => !downloader.entry || hostOf(downloader.entry.url) === host)) {
+      const ran = this.connectionCount(host);
+      const took = (this.cameBeside.get(host)?.length ?? 0) > ran;
+      if (this.serverLimit.refused(ran, took) && !this.throttled) {
+        console.log('The server still takes no more than ' + this.serverLimit.count + ' at once');
+        this.testing = false;
+        this.cutDownloaders(ran - 1);
+        return;
+      }
+    }
     this.throttled = true;
     this.testing = false;
     this.probing = false;
@@ -439,14 +467,22 @@ export class DownloadManager {
         Math.max(DownloadManager.CalmPeriodMs, retryAfter || 0) * Math.pow(2, this.slowDowns - 1),
         DownloadManager.MaxCalmPeriodMs,
     );
-    // retire() hands a download back to the queue without its watchers hearing of it.
-    const keep = Math.max(1, Math.floor(this.downloaders.length / 2));
+    this.cutDownloaders(Math.max(1, Math.floor(this.downloaders.length / 2)));
+    console.log('The server asked to slow down: ' + this.downloaders.length + ' downloader(s) now');
+  }
+
+  /**
+   * retire() hands a download back to the queue without its watchers hearing of it.
+   * @param {number} keep
+   */
+  cutDownloaders(keep) {
     for (const cut of this.downloaders.splice(keep)) {
       if (cut.delivering) this.retiring.add(cut);
       cut.retire();
     }
+    // The refused one asks again, beside those left.
+    for (const downloader of this.downloaders) downloader.beside = Math.min(downloader.beside, keep);
     this.client?.resetFailed?.();
-    console.log('The server asked to slow down: ' + this.downloaders.length + ' downloader(s) now');
   }
 
   /**
@@ -613,9 +649,37 @@ export class DownloadManager {
   /**
    * A downloader let go of its download (done, failed, stopped or handed back): what it brought stays counted.
    * @param {number} bytes
+   * @param {number} [ms] - How long it ran.
    */
-  countDownloaded(bytes) {
+  countDownloaded(bytes, ms = 0) {
     this.downloadedDone += bytes;
+    this.busyDone += ms;
+  }
+
+  /** @return {number} How long downloads ran, all downloaders' time added up, in ms. */
+  busyMs() {
+    const now = performance.now();
+    let ms = this.busyDone;
+    for (const downloader of [...(this.downloaders || []), ...this.retiring]) {
+      if (downloader.entry) ms += now - downloader.since;
+    }
+    return ms;
+  }
+
+  /** The speed test's next round: over once every downloader is heard again. */
+  startRound() {
+    this.round = {bytes: this.downloaded(), busy: this.busyMs()};
+    this.speedTestSeen = new Set();
+  }
+
+  /**
+   * What a connection brought in this round while it downloaded, times the downloaders: idle time and downloads not
+   * finished yet leave it as it is.
+   * @return {number} Bytes a second.
+   */
+  roundSpeed() {
+    const ms = this.busyMs() - this.round.busy;
+    return ms > 0 ? Math.max(0, this.downloaded() - this.round.bytes) / ms * 1000 * this.downloaders.length : 0;
   }
 
   /**
@@ -649,12 +713,20 @@ export class DownloadManager {
   }
 
   /**
+   * @param {string} host
+   * @return {number} Downloads that have a connection to it: not those handing over what came.
+   */
+  connectionCount(host) {
+    return this.downloaders?.filter(({entry, delivering}) => entry && !delivering && hostOf(entry.url) === host).length ?? 0;
+  }
+
+  /**
    * Two on a shared line; all of them while the speed test runs or for a server limiting each connection.
    * @return {number}
    */
   urgentParallel() {
     if (!this.downloaders) return URGENT_PARALLEL;
-    return this.testing || this.perConnection ? Math.max(URGENT_PARALLEL, this.downloaders.length) : URGENT_PARALLEL;
+    return this.testing || this.perConnection || this.rangeOrder.state === 'trying' ? Math.max(URGENT_PARALLEL, this.downloaders.length) : URGENT_PARALLEL;
   }
 
   /**
@@ -674,19 +746,15 @@ export class DownloadManager {
   }
 
   /**
-   * Idle downloaders read slower for 10 s, which the test would take for a shared line:
-   * nothing measured while held counts, and the speeds start afresh when it ends.
+   * One connection alone has a shared line to itself: nothing measured while held counts, and the round starts afresh
+   * when it ends.
    * @param {boolean} held
    */
   holdTest(held) {
     held = held && this.testing;
     if (held === this.testHeld) return;
     this.testHeld = held;
-    this.speedTestBuffer = [];
-    this.speedTestSeen = new Set();
-    if (!held) {
-      for (const downloader of this.downloaders || []) downloader.resetSpeed();
-    }
+    this.startRound();
   }
 
   /** @return {boolean} */
@@ -789,6 +857,89 @@ export class DownloadManager {
     // A playlist may come where its files are refused.
     if (entry.status !== DownloadStatus.DOWNLOAD_COMPLETE || entry.responseType !== 'arraybuffer') return;
     this.filesCame.set(host, Math.max(this.filesCame.get(host) ?? 0, downloader.stats?.loading.start ?? 0));
+    const came = this.cameBeside.get(host) ?? [];
+    came[downloader.beside] = performance.now();
+    this.cameBeside.set(host, came);
+  }
+
+  /**
+   * Notes a failed file, and whether it is itself at fault: it failed before, and another file of its host came since,
+   * asked for beside as many downloads. A server that refuses one connection too many lets none of those through.
+   * @param {StandardDownloader} downloader
+   * @param {DownloadEntry} entry
+   * @return {{at: number, dropped: boolean, atFault: boolean}}
+   */
+  noteFailedFile(downloader, entry) {
+    const file = this.getIdentifier(entry);
+    const before = this.failedFiles.get(file);
+    const atFault = !!before && (this.cameBeside.get(hostOf(entry.url)) ?? [])
+        .some((at, beside) => beside >= downloader.beside && at > before.at);
+    const noted = {at: performance.now(), dropped: before?.dropped ?? false, atFault};
+    this.failedFiles.set(file, noted);
+    return noted;
+  }
+
+  /** A downloader taken away comes back; the speed test may have filled the limit meanwhile, or the option lowered it. */
+  giveDownloaderBack() {
+    if (this.droppedDownloaders <= 0) return;
+    this.droppedDownloaders--;
+    if (this.downloaders.length < this.mostDownloaders()) {
+      this.downloaders.push(new StandardDownloader(this));
+    } else {
+      this.droppedDownloaders = 0;
+    }
+  }
+
+  /**
+   * Only through the page: its service worker may load in pieces of its own (RangeOrder).
+   * @param {StandardDownloader} downloader
+   * @param {DownloadEntry} entry
+   */
+  noteRange(downloader, entry) {
+    const loading = downloader.stats?.loading;
+    const {rangeStart = 0, rangeEnd} = entry;
+    if (!rangeEnd || !loading?.body || !PageFetch.routes(entry.url)) return;
+    const answer = {start: rangeStart, end: rangeEnd, asked: loading.start, first: loading.body, last: loading.end};
+    if (!this.rangeOrder.note(answer)) return;
+    console.log('The page loads this file in pieces, each on a connection of its own: ranges apart from now on');
+    // Measured on the ranges themselves; the speed test had them share one connection.
+    this.testing = false;
+    this.endProbe(false);
+    this.perConnection = true;
+    this.perConnectionFound = true;
+    this.fillDownloaders();
+  }
+
+  fillDownloaders() {
+    while (!this.throttled && this.downloaders.length < this.mostDownloaders()) this.downloaders.push(new StandardDownloader(this));
+  }
+
+  /**
+   * Tries one more than the server took, now and then. Once a file came beside as many, the speed test goes on from there.
+   * @param {StandardDownloader} downloader - Its file came.
+   */
+  tryServerLimit(downloader) {
+    const took = this.serverLimit.came(downloader.beside);
+    if (this.throttled || this.testing || this.perConnection === false || Date.now() < this.holdUntil) return;
+    if (took && this.rangeOrder.state === 'apart') {
+      this.fillDownloaders();
+    } else if (took) {
+      this.testing = true;
+      this.speedSteps = new SpeedSteps();
+      this.startRound();
+    } else if (this.downloaders.length < this.downloaderLimit() && this.serverLimit.due(this.downloaders.length)) {
+      this.downloaders.push(new StandardDownloader(this));
+    }
+  }
+
+  /**
+   * How far apart in the file ranges on their way at once should lie, in bytes; 0: side by side.
+   * @param {boolean} short - The player is short of video.
+   * @param {number} need - What the video plays, in bytes a second.
+   * @return {number}
+   */
+  rangesApart(short, need) {
+    return this.rangeOrder.distance(short, need);
   }
 
   /**
@@ -817,11 +968,23 @@ export class DownloadManager {
     if (this.paused || !this.downloaders || this.stopping) return;
 
     const failed = entry.status === DownloadStatus.DOWNLOAD_FAILED && !entry.aborted;
-    if (entry.status === DownloadStatus.DOWNLOAD_COMPLETE) this.receivedDone += downloader.stats?.loaded || 0;
+    if (entry.status === DownloadStatus.DOWNLOAD_COMPLETE) {
+      this.receivedDone += downloader.stats?.loaded || 0;
+      this.failedFiles.delete(this.getIdentifier(entry));
+      this.noteRange(downloader, entry);
+      this.tryServerLimit(downloader);
+    }
     // A 429/503 was handled by slowDown when it came: no ordinary failure.
     const slowDownStatus = failed && /** @type {(number|undefined)[]} */ (DownloadManager.SlowDownStatuses).includes(downloader.stats?.error?.code);
+    const failedFile = failed && !slowDownStatus && navigator.onLine ? this.noteFailedFile(downloader, entry) : null;
     if (slowDownStatus) {
-    } else if (navigator.onLine && failed) {
+    } else if (failedFile?.atFault) {
+      // Its fragment stays failed: asked for again, it took one downloader after the other away. Playback still asks.
+      if (failedFile.dropped) {
+        failedFile.dropped = false;
+        this.giveDownloaderBack();
+      }
+    } else if (failedFile) {
       this.lastFailed = Date.now();
 
       if (this.downloaders.length > 1) {
@@ -829,6 +992,7 @@ export class DownloadManager {
         if (ind !== -1) {
           this.downloaders.splice(ind, 1);
           this.droppedDownloaders++;
+          failedFile.dropped = true;
           this.client.resetFailed();
           console.log('Downloader failed, removing downloader and trying again');
         }
@@ -839,13 +1003,7 @@ export class DownloadManager {
     } else if (entry.status === DownloadStatus.DOWNLOAD_COMPLETE && this.droppedDownloaders > 0 &&
         Date.now() - this.lastFailed > DownloadManager.FailureRecoveryMs) {
       // Each success brings back one downloader a failure took away.
-      this.droppedDownloaders--;
-      // The speed test may have filled the limit meanwhile, or the option lowered it.
-      if (this.downloaders.length < this.downloaderLimit()) {
-        this.downloaders.push(new StandardDownloader(this));
-      } else {
-        this.droppedDownloaders = 0;
-      }
+      this.giveDownloaderBack();
     }
 
     // Past the calm period, a successful download starts the speed test again.
@@ -856,15 +1014,14 @@ export class DownloadManager {
       this.testing = true;
       this.perConnectionFound = false;
       this.failed = 0;
-      this.speedTestBuffer = [];
-      this.speedTestSeen = new Set();
-      this.lastSpeed = 0;
+      this.speedSteps = new SpeedSteps();
+      this.startRound();
+      // Heard, unless it is the only one: its round has nothing in it yet.
+      if (this.downloaders.length > 1) this.speedTestSeen.add(downloader);
       console.log('Calm period over, probing the server speed');
-    }
-
-    if (this.testing && !this.testHeld) {
+    } else if (this.testing && !this.testHeld) {
       const ind = this.downloaders.indexOf(downloader);
-      if (ind !== -1) {
+      if (ind !== -1 && !failedFile?.atFault) {
         if (entry.status === DownloadStatus.DOWNLOAD_FAILED && !entry.aborted) {
           this.failed++;
           if (this.failed >= 4) {
@@ -879,39 +1036,21 @@ export class DownloadManager {
           }
 
           if (this.downloaders.every((d) => this.speedTestSeen.has(d))) {
-            let speed = this.getSpeed();
-
-            this.speedTestBuffer.push(speed);
-            this.speedTestSeen = new Set();
-
-            if (this.speedTestBuffer.length >= DownloadManager.SamplesPerStep) {
-              speed = this.speedTestBuffer.reduce((a, b) => a + b, 0) / this.speedTestBuffer.length;
-              this.speedTestBuffer = [];
-
-              if (speed > this.lastSpeed) {
-                // Each one added brought at least half its share; only a round of exactly one more tells.
-                if (this.lastSpeed > 0 && this.downloaders.length === this.lastSpeedCount + 1) {
-                  const share = speed >= this.lastSpeed * (1 + 0.5 / this.lastSpeedCount);
-                  this.perConnection = this.perConnection !== false && share;
-                }
-                if (this.downloaders.length < this.downloaderLimit()) {
-                  console.log('Adding downloader, speed: ' + speed);
-                  this.lastSpeedCount = this.downloaders.length;
-                  this.downloaders.push(new StandardDownloader(this));
-                  this.lastSpeed = speed;
-                } else {
-                  this.testing = false;
-                  this.perConnectionFound = true;
-                  this.endProbe(true);
-                  console.log('Speed test finished (maxed out), speed: ' + this.getSpeed());
-                }
-              } else {
-                console.log('Speed test finished, speed: ' + speed);
-                this.testing = false;
-                this.perConnection = false;
-                this.perConnectionFound = true;
-                this.endProbe(true);
+            const speed = this.roundSpeed();
+            const next = this.speedSteps.round(speed, this.downloaders.length);
+            const full = this.downloaders.length >= this.mostDownloaders();
+            if (next !== 'again') this.perConnection = this.speedSteps.perConnection() ?? this.perConnection;
+            if (next === 'end' || (next === 'more' && full)) {
+              console.log('Speed test finished' + (full ? ' (maxed out)' : '') + ', speed: ' + speed);
+              this.testing = false;
+              this.perConnectionFound = true;
+              this.endProbe(true);
+            } else {
+              if (next === 'more') {
+                console.log('Adding downloader, speed: ' + speed);
+                this.downloaders.push(new StandardDownloader(this));
               }
+              this.startRound();
             }
           }
         }
@@ -980,18 +1119,20 @@ export class DownloadManager {
     const resetting = this.resetting = {};
     this.abortAll();
     this.failedOffline = false;
+    this.failedFiles.clear();
 
     this.testing = true;
     this.testHeld = false;
     this.downloaders = [];
     this.droppedDownloaders = 0;
-    this.speedTestBuffer = [];
-    this.speedTestSeen = new Set();
-    this.lastSpeed = 0;
+    this.speedSteps = new SpeedSteps();
     this.perConnection = null;
     this.perConnectionFound = false;
+    this.rangeOrder = new RangeOrder();
 
     this.failed = 0;
+    this.serverLimit.forget();
+    this.cameBeside.clear();
     this.holdUntil = 0;
     this.lastSlowDown = 0;
     // A failure's cooldown is the last video's.
@@ -1015,6 +1156,7 @@ export class DownloadManager {
     for (let i = 0; i < start; i++) {
       this.downloaders?.push(new StandardDownloader(this));
     }
+    this.startRound();
     // A player set up during the reset's await may have queued its manifest: nothing else starts it.
     if (this.downloaders) this.queueNext();
   }

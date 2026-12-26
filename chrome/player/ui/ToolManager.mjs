@@ -7,6 +7,62 @@ import {MediaKeys} from './MediaKeys.mjs';
 import {PressTracker} from './PressTracker.mjs';
 
 /** @typedef {import('../options/defaults/ToolSettings.mjs').ToolSetting} ToolSetting */
+
+/**
+ * Where the bar has no room for every tool at its size, these go to the "more" menu, the first of them first. Play, the
+ * time, "more" and fullscreen always stay.
+ */
+const GIVES_WAY = [
+  'autoplay',
+  'playrate',
+  'redownload',
+  'windowedfs',
+  'screenshot',
+  'loop',
+  'pip',
+  'backward',
+  'forward',
+  'settings',
+  'languages',
+  'audioconfig',
+  'previous',
+  'next',
+  'download',
+  'quality',
+  'mpv',
+  'sources',
+];
+
+// These only where the message beside the time has gone already.
+const GIVES_WAY_LAST = ['volume', 'subtitles'];
+
+// What "1:10:10 / 2:02:00" takes, in the time's font size.
+const TIME_WIDTH = 8;
+// Kept for a message beside the time (.status_message), in px: the start of its text, "45%".
+const MESSAGE_WIDTH = 50;
+
+/**
+ * @param {Array<{tool: string, width: number}>} shown - The tools shown in the bar, "more" with them.
+ * @param {number} room - What the bar has for them and a message, in px.
+ * @return {string[]} The tools which give way, none when all fit.
+ */
+export function toolsGivingWay(shown, room) {
+  let needed = shown.reduce((sum, {width}) => sum + width, 0);
+  /** @type {string[]} */
+  const gone = [];
+  const leave = (/** @type {string[]} */ tools, /** @type {number} */ least) => {
+    for (const tool of tools) {
+      const found = needed > least && shown.find((entry) => entry.tool === tool);
+      if (!found) continue;
+      needed -= found.width;
+      gone.push(tool);
+    }
+  };
+  leave(GIVES_WAY, room - MESSAGE_WIDTH);
+  leave(GIVES_WAY_LAST, room);
+  return gone;
+}
+
 export class ToolManager {
   /**
    * @param {import('../FastStreamClient.mjs').FastStreamClient} client
@@ -18,10 +74,20 @@ export class ToolManager {
     this.mediaKeys = new MediaKeys(client);
     this.userIsReordering = false;
     this.specialReorderModeEnabled = false;
+    /** @type {string[]} The tools in the "more" menu for want of room, by GIVES_WAY; their settings keep their place. */
+    this.gaveWay = [];
   }
 
   setupUI() {
     this.updateToolVisibility();
+    window.addEventListener('resize', () => {
+      this.fitBar();
+      // What was cut short may fit now, and the other way round.
+      this.interfaceController.statusManager.updateStatusMessage();
+    });
+    // The quality, sound and language menus show and hide their own buttons.
+    const shown = new MutationObserver(() => this.fitBar());
+    for (const tool of Object.values(this.toolElements())) shown.observe(tool, {attributeFilter: ['class']});
     // Firefox's answer for EnvUtils.isAndroid (the MPV button), over the user agent's guess.
     EnvUtils.os().then(() => this.updateToolVisibility())
         .catch((e) => console.error('Reading the platform failed', e));
@@ -165,8 +231,12 @@ export class ToolManager {
     // The audio-track list's button: only where there is a track to choose.
     DOMElements.audioTracksBtn.classList.toggle('hidden', !this.interfaceController.audioQualityChanger?.hasChoice);
 
-    const toolSettings = this.client.options.toolSettings;
-    const toolElements = /** @type {Record<string, HTMLElement>} */ (/** @type {unknown} */ ({
+    this.placeTools();
+  }
+
+  /** @return {Record<string, HTMLElement>} Each tool's element, by its name in the settings. */
+  toolElements() {
+    return /** @type {Record<string, HTMLElement>} */ (/** @type {unknown} */ ({
       playpause: DOMElements.playPauseButton,
       volume: DOMElements.volumeBlock,
       duration: DOMElements.duration,
@@ -192,33 +262,69 @@ export class ToolManager {
       forward: DOMElements.skipForwardButton,
       backward: DOMElements.skipBackwardButton,
     }));
+  }
 
+  /**
+   * @param {string} tool
+   * @return {string} 'left', 'right' or 'extra'.
+   */
+  locationOf(tool) {
+    const setting = this.client.options.toolSettings[tool];
+    // Legacy: `enabled`.
+    return ['left', 'right', 'extra'].includes(setting.location) ? setting.location : (setting.enabled ? 'right' : 'extra');
+  }
+
+  /** @return {string[]} The tools which have to give way in the bar as wide as it is now. */
+  measureGivingWay() {
+    const bar = DOMElements.rightToolsContainer.parentElement;
+    if (!bar?.clientWidth || typeof getComputedStyle !== 'function') return [];
+    // From the bar's own size, 30 px and --bar-growth: a hidden tool has none (.fluid_button, .fluid_autoplay_switch).
+    const growth = bar.clientHeight - 30;
+    const button = 32 + growth * 1.2;
+    const gap = parseFloat(getComputedStyle(DOMElements.rightToolsContainer).columnGap) || 0;
+    const time = parseFloat(getComputedStyle(DOMElements.duration).fontSize) * TIME_WIDTH;
+    const widths = /** @type {Record<string, number>} */ ({duration: time, autoplay: 44 + growth * 1.6});
+    const shown = Object.entries(this.toolElements())
+        .filter(([tool, element]) => tool === 'more' || (this.locationOf(tool) !== 'extra' && !element.classList.contains('hidden')))
+        .map(([tool]) => ({tool, width: (widths[tool] ?? button) + gap}));
+    return toolsGivingWay(shown, bar.clientWidth);
+  }
+
+  /** The bar at another width, or with other tools: those which have no room, or have some again. */
+  fitBar() {
+    if (this.specialReorderModeEnabled || this.userIsReordering) return;
+    if (this.measureGivingWay().join() !== this.gaveWay.join()) this.placeTools();
+  }
+
+  /** Puts each tool where the settings have it, or in the "more" menu where the bar has no room for it. */
+  placeTools() {
     if (this.specialReorderModeEnabled) {
       return;
     }
 
+    const toolSettings = this.client.options.toolSettings;
+    const toolElements = this.toolElements();
+    this.gaveWay = this.measureGivingWay();
     /** @type {Array<[HTMLElement, ToolSetting]>} */
     const leftToolPairs = [];
     /** @type {Array<[HTMLElement, ToolSetting]>} */
     const rightToolPairs = [];
     /** @type {Array<[HTMLElement, ToolSetting]>} */
     const extraToolPairs = [];
+    /** @type {Array<[HTMLElement, ToolSetting]>} */
+    const gaveWayPairs = [];
 
     for (const [tool, element] of Object.entries(toolElements)) {
       element.dataset.tool = tool;
-      const location = toolSettings[tool].location;
-      if (location === 'left') {
+      const location = this.locationOf(tool);
+      if (this.gaveWay.includes(tool)) {
+        gaveWayPairs.push([element, toolSettings[tool]]);
+      } else if (location === 'left') {
         leftToolPairs.push([element, toolSettings[tool]]);
       } else if (location === 'right') {
         rightToolPairs.push([element, toolSettings[tool]]);
-      } else if (location === 'extra') {
+      } else {
         extraToolPairs.push([element, toolSettings[tool]]);
-      } else { // Legacy
-        if (toolSettings[tool].enabled) {
-          rightToolPairs.push([element, toolSettings[tool]]);
-        } else {
-          extraToolPairs.push([element, toolSettings[tool]]);
-        }
       }
       element.remove();
     }
@@ -234,7 +340,9 @@ export class ToolManager {
     }
 
     extraToolPairs.sort((a, b) => a[1].priority - b[1].priority);
-    for (const [element] of extraToolPairs) {
+    gaveWayPairs.sort((a, b) => a[1].priority - b[1].priority);
+    // At the right end: their menus open to the left.
+    for (const [element] of [...extraToolPairs, ...gaveWayPairs]) {
       DOMElements.extraTools.appendChild(element);
     }
 
@@ -251,7 +359,7 @@ export class ToolManager {
       DOMElements.extraTools.classList.remove('visible');
     }
 
-    if (DOMElements.leftToolsContainer.children.length === 0 && DOMElements.rightToolsContainer.children.length === 0) {
+    if (this.gaveWay.length || (DOMElements.leftToolsContainer.children.length === 0 && DOMElements.rightToolsContainer.children.length === 0)) {
       this.moveMoreTool(DOMElements.extraTools, DOMElements.rightToolsContainer);
     } else if (DOMElements.extraTools.children.length === 0) {
       this.moveMoreTool(DOMElements.rightToolsContainer, DOMElements.extraTools);
@@ -275,25 +383,36 @@ export class ToolManager {
   checkToolsAndSave() {
     this.checkMoreTool();
 
-    Array.from(DOMElements.leftToolsContainer.children).forEach((el, i) => {
-      const tool = /** @type {string} */ (/** @type {HTMLElement} */ (el).dataset.tool);
-      this.client.options.toolSettings[tool].priority = (i + 1) * 100;
-      this.client.options.toolSettings[tool].location = 'left';
-    });
+    const toolSettings = this.client.options.toolSettings;
+    const toolsIn = (/** @type {HTMLElement} */ container) => Array.from(container.children)
+        .map((el) => /** @type {string} */ (/** @type {HTMLElement} */ (el).dataset.tool));
+    const extra = toolsIn(DOMElements.extraTools);
+    // Only there for want of room: each keeps its place in the bar, after the tool it stood behind.
+    const away = this.gaveWay.filter((tool) => extra.includes(tool))
+        .sort((a, b) => toolSettings[a].priority - toolSettings[b].priority);
+    const inBar = (/** @type {HTMLElement} */ container, /** @type {string} */ location) => {
+      const tools = toolsIn(container);
+      for (const tool of away.filter((tool) => this.locationOf(tool) === location)) {
+        const before = tools.findLastIndex((other) => this.locationOf(other) === location &&
+          toolSettings[other].priority < toolSettings[tool].priority);
+        tools.splice(before + 1, 0, tool);
+      }
+      return tools;
+    };
+    const places = {
+      left: inBar(DOMElements.leftToolsContainer, 'left'),
+      right: inBar(DOMElements.rightToolsContainer, 'right'),
+      extra: extra.filter((tool) => !away.includes(tool)),
+    };
+    for (const [location, tools] of Object.entries(places)) {
+      tools.forEach((tool, i) => {
+        toolSettings[tool].priority = (i + 1) * 100;
+        toolSettings[tool].location = location;
+      });
+    }
 
-    Array.from(DOMElements.rightToolsContainer.children).forEach((el, i) => {
-      const tool = /** @type {string} */ (/** @type {HTMLElement} */ (el).dataset.tool);
-      this.client.options.toolSettings[tool].priority = (i + 1) * 100;
-      this.client.options.toolSettings[tool].location = 'right';
-    });
-
-    Array.from(DOMElements.extraTools.children).forEach((el, i) => {
-      const tool = /** @type {string} */ (/** @type {HTMLElement} */ (el).dataset.tool);
-      this.client.options.toolSettings[tool].priority = (i + 1) * 100;
-      this.client.options.toolSettings[tool].location = 'extra';
-    });
-
-    Utils.setConfig('toolSettings', JSON.stringify(this.client.options.toolSettings));
+    Utils.setConfig('toolSettings', JSON.stringify(toolSettings));
+    this.fitBar();
   }
 
   startReorderUI() {
@@ -323,5 +442,6 @@ export class ToolManager {
       this.sortableLeft.option('disabled', true);
       this.sortableExtra.option('disabled', true);
     }
+    this.fitBar();
   }
 }

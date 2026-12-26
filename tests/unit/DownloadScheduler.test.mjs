@@ -255,6 +255,85 @@ describe('DownloadScheduler, a seek', () => {
     plenty.scheduler.afterSeek();
     expect(kept.entry.status).toBe(DownloadStatus.DOWNLOAD_INITIATED);
   });
+
+  it('leaves a new place in an MP4 to playback, which knows where in it to begin, and downloads it itself if nothing asks', () => {
+    vi.useFakeTimers();
+    try {
+      const seeking = ({ranges = true} = {}) => {
+        const player = playing({time: 0, ahead: 0});
+        if (ranges) for (const fragment of player.fragments) fragment.rangeStart = fragment.sn * 1e6;
+        player.manager.testing = false;
+        player.manager.perConnection = true;
+        player.client.currentVideo = {played: {length: 1}, seeking: true, paused: false, readyState: 1};
+        player.client.state.currentTime = 100;
+        player.scheduler.beforeSeek();
+        player.scheduler.afterSeek();
+        return player;
+      };
+      const asked = seeking();
+      expect(asked.scheduler.predownloadFragments()).toBe(false);
+      expect(asked.client.player.downloadFragment).not.toHaveBeenCalled();
+      asked.fragments[25].status = DownloadStatus.DOWNLOAD_INITIATED;
+      asked.manager.getFile(asked.fragments[25].getContext(), {onSuccess() {}, onAbort() {}}, 1000);
+      asked.scheduler.predownloadFragments();
+      expect(asked.client.player.downloadFragment.mock.calls.map(([fragment]) => fragment.sn)).toEqual([26, 27, 28, 29, 30]);
+
+      const silent = seeking();
+      silent.scheduler.predownloadFragments();
+      vi.advanceTimersByTime(60);
+      expect(silent.client.player.downloadFragment.mock.calls[0][0].sn).toBe(25);
+
+      // A segment comes whole whoever asks for it.
+      const segments = seeking({ranges: false});
+      segments.scheduler.predownloadFragments();
+      expect(segments.client.player.downloadFragment.mock.calls[0][0].sn).toBe(25);
+
+      // The next video hears nothing of it.
+      const replaced = seeking();
+      replaced.scheduler.predownloadFragments();
+      replaced.scheduler.reset();
+      vi.advanceTimersByTime(60);
+      expect(replaced.client.player.downloadFragment).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('DownloadScheduler, ranges of one file kept apart (RangeOrder)', () => {
+  /** A file of 100 ranges of 2 MB, 4 s each, that the page's worker loads in pieces. */
+  const apart = (setup) => {
+    const player = playing({downloaders: 5, ...setup});
+    for (const fragment of player.fragments) {
+      fragment.rangeStart = fragment.sn * 2e6;
+      fragment.rangeEnd = (fragment.sn + 1) * 2e6;
+    }
+    player.manager.testing = false;
+    player.manager.perConnection = true;
+    player.manager.rangeOrder.state = 'apart';
+    return player;
+  };
+  const started = ({client}) => client.player.downloadFragment.mock.calls.map(([fragment]) => fragment.sn);
+
+  it('starts two at the playhead and the others 6 MB behind one another', () => {
+    const player = apart();
+    player.scheduler.predownloadFragments();
+    expect(started(player)).toEqual([0, 1, 5, 9, 13]);
+  });
+
+  it('fills the gaps when nothing farther is wanted yet', () => {
+    // To 24 s ahead: up to the range that starts there.
+    const player = apart({options: {bufferAhead: 24}});
+    player.scheduler.predownloadFragments();
+    expect(started(player)).toEqual([0, 1, 5, 2, 3]);
+  });
+
+  it('leaves segments that are files of their own in their order', () => {
+    const player = apart();
+    for (const fragment of player.fragments) delete fragment.rangeStart;
+    player.scheduler.predownloadFragments();
+    expect(started(player)).toEqual([0, 1, 2, 3, 4]);
+  });
 });
 
 describe('DownloadScheduler, the RAM budget', () => {

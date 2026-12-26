@@ -21,8 +21,7 @@ async function openEmptyPlayer() {
       {timeout: 30000, timeoutMsg: 'the player never started'});
   // setOptions() runs after the client exists (main.mjs loads its options from
   // storage) and would clobber the overrides below when it lands; main.mjs sets
-  // optionsApplied when it has run. preload.mjs also sets a theme early, so the
-  // page's dataset is not a reliable sign here.
+  // optionsApplied when it has run.
   await browser.waitUntil(async () => browser.execute(() => !!window.fastStream?.optionsApplied),
       {timeout: 30000, timeoutMsg: 'the player options never loaded'});
   await browser.execute(() => {

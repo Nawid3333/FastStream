@@ -7,9 +7,9 @@ import {StreamQuery} from './StreamQuery.mjs';
 
 // fetch() with stall timeouts, retries and byte ranges, for everything the player loads.
 
-/** @typedef {{aborted: boolean, timedout: boolean, loaded: number, total: number, retry: number, chunkCount: number, bwEstimate: number, loading: {start: number, first: number, end: number}, parsing: {start: number, end: number}, buffering: {start: number, first: number, end: number}, error?: {code: number, text: string, retryAfter?: number, page?: string, viaPage?: boolean}}} LoaderStats */
+/** @typedef {{aborted: boolean, timedout: boolean, loaded: number, total: number, retry: number, chunkCount: number, bwEstimate: number, loading: {start: number, first: number, body?: number, end: number}, parsing: {start: number, end: number}, buffering: {start: number, first: number, end: number}, error?: {code: number, text: string, retryAfter?: number, page?: string, viaPage?: boolean}}} LoaderStats */
 /** @typedef {{url: string, method?: string, headers?: Object<string, string>, body?: *, responseType?: string, rangeStart: number, rangeEnd: number, tailFrom?: number}} LoaderRequest */
-/** @typedef {{retryDelay: number, timeout: number, firstByteTimeout?: number, maxRetry: number, maxRetryDelay: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
+/** @typedef {{retryDelay: number, timeout: number, firstByteTimeout?: number|((retries: number) => number), maxRetry: number, maxRetryDelay: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
 /** @typedef {{url: string, status: number, headers: Object<string, string>, data: string|ArrayBuffer}} LoaderResponse */
 /** @typedef {{onError: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onProgress?: (stats: LoaderStats, request: LoaderRequest, data: string|ArrayBuffer, networkDetails: null) => void, onSuccess: (response: LoaderResponse, stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onTimeout: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onSlowDown?: (retryAfter: number|null) => void, onRefused?: (status: number, url: string) => void, onChunk?: (chunk: Uint8Array, offset: number, answer: PartialAnswer) => void}} LoaderCallbacks */
 /** @typedef {{status: number, contentRange: string, headers: Object<string, string>}} PartialAnswer */
@@ -30,6 +30,9 @@ const REFUSALS = new Set([401, 403, 404, 410]);
 export const STALL_TIMEOUT_MS = 10000;
 // Until an answer's body starts: a server slow to begin (10 s and more) is no dead connection.
 export const FIRST_BYTE_TIMEOUT_MS = 30000;
+const FIRST_BYTE_LOOK_MS = 1000;
+// A server that gave no answer may be back at any moment: tried this often within a longer wait.
+const NO_ANSWER_WAIT_MS = 4000;
 
 // One answer's bytes, which sit in memory until it ends: far above any real segment or playlist.
 const MAX_MEDIA_BYTES = 1024 * 1024 * 1024;
@@ -233,6 +236,8 @@ export class FetchLoader {
     this.viaPage = false;
     // This attempt asks again with the stream address's key (StreamQuery).
     this.keyedRetry = false;
+    // The link's refusal was told once (tellRefused).
+    this.refusalTold = false;
     /** @type {any[]|null} */
     this.callbacks = [];
     /** @type {LoaderStats} */
@@ -260,6 +265,10 @@ export class FetchLoader {
       },
     };
     this.retryDelay = 0;
+    // When the wait before the next counted retry is over (performance.now).
+    this.waitEnds = 0;
+    // A server said how long to wait: every wait after that is held whole.
+    this.paced = false;
     // What the armed timeout waits, for its error.
     /** @type {number|undefined} */
     this.armedMs = undefined;
@@ -340,9 +349,25 @@ export class FetchLoader {
     );
   }
 
-  /** @return {number} How long an attempt may wait for its body's first byte. */
-  firstByteTimeout() {
-    return this.config.firstByteTimeout ?? this.config.timeout;
+  /** Arms the wait for the body's first byte. One that goes by the host's other answers is looked at again as they come. */
+  awaitFirstByte() {
+    const wait = this.config.firstByteTimeout ?? this.config.timeout;
+    if (typeof wait !== 'function') {
+      this.rearmTimeout(wait);
+      return;
+    }
+    const since = self.performance.now();
+    const look = () => {
+      this.armedMs = wait(this.stats.retry);
+      const left = Math.ceil(since + this.armedMs - self.performance.now());
+      if (left > 0) {
+        this.requestTimeout = self.setTimeout(look, Math.min(left, FIRST_BYTE_LOOK_MS));
+      } else {
+        this.loadtimeout();
+      }
+    };
+    self.clearTimeout(this.requestTimeout);
+    look();
   }
 
   async loadInternal() {
@@ -414,7 +439,7 @@ export class FetchLoader {
     // A torn-down attempt's AbortError is no failure of the load: counted, it would retry twice.
     const isStale = () => stats.aborted || controller.signal.aborted;
 
-    this.rearmTimeout(this.firstByteTimeout());
+    this.awaitFirstByte();
 
     const isArrayBuffer = request.responseType === 'arraybuffer';
     const viaPage = PageFetch.routes(request.url);
@@ -480,6 +505,8 @@ export class FetchLoader {
     // Not while Firefox VPN carries the page and FastStream may not use it (the background's relay refuses it).
     if (!viaPage && PageFetch.available() && await refuses(response, isArrayBuffer)) {
       if (isStale()) return;
+      // The page's own failure (no answer: 0, or its server's), where the page is known to get this host's media.
+      let passing = null;
       try {
         const fromPage = await PageFetch.fetch(request.url, {headers: pageHeaders, signal: controller.signal, priority: fetchPriorityOf(config)});
         if (isStale()) return;
@@ -493,18 +520,32 @@ export class FetchLoader {
         } else {
           this.pageFailure = fromPage.ok ? 'a web page' : 'HTTP ' + fromPage.status;
           fromPage.body?.cancel().catch(() => {});
+          if (fromPage.status >= 500 || fromPage.status === 429) {
+            passing = {status: fromPage.status, text: fromPage.statusText, retryAfter: retryAfterMs(fromPage.headers.get('retry-after'))};
+          }
         }
       } catch (e) {
         if (isStale()) return;
         this.pageFailure = /** @type {Error} */ (e)?.message || 'no answer';
         console.warn('The page could not load it either', this.pageFailure);
+        passing = {status: 0, text: this.pageFailure, retryAfter: null};
+      }
+      if (passing && PageFetch.proved(request.url)) {
+        // Tried again later: FastStream's own request is always refused there. A link that ran out can look the same
+        // (a page sees a refusal without CORS as no answer), so the link is asked for anew meanwhile.
+        response.body?.cancel().catch(() => {});
+        if (!this.tellRefused(response.status)) return;
+        this.pageFailure = null;
+        this.viaPage = true;
+        this.handleLoadFailure(passing.status, passing.text, passing.retryAfter);
+        return;
       }
     }
 
     if (stats.loading.first === 0) {
       stats.loading.first = Math.max(self.performance.now(), stats.loading.start);
     }
-    this.rearmTimeout(this.firstByteTimeout());
+    this.awaitFirstByte();
 
     const status = response.status;
     if (tail && !resume && (status === 416 || (status >= 200 && status < 300 && !this.takesTail(response, tail, request)))) {
@@ -714,6 +755,8 @@ export class FetchLoader {
         throw new DOMException('The attempt was torn down.', 'AbortError');
       }
 
+      // Not the head's time (first): a service worker may answer before it has any of the file.
+      if (!receivedLength) stats.loading.body = self.performance.now();
       const chunkStart = receivedLength;
       receivedLength += value.byteLength;
       if (receivedLength > from) {
@@ -772,16 +815,11 @@ export class FetchLoader {
       // onSlowDown may abort this loader synchronously (DownloadManager.slowDown).
       if (!this.callbacks) return;
     }
-    // 401, 403 and 410 refuse the link itself: the player may get it anew (FreshLink).
-    if (status === 401 || status === 403 || status === 410) {
-      this.callbacks?.forEach((callbacks) => {
-        callbacks?.onRefused?.(status, request.url);
-      });
-      if (!this.callbacks) return;
-    }
+    if (!this.tellRefused(status)) return;
     // The last try, or a 4xx other than 429, is final.
+    const noAnswer = status === 0 && !this.paced;
     if (
-      stats.retry >= config.maxRetry ||
+      (stats.retry >= config.maxRetry && !(noAnswer && this.waits())) ||
             ((status >= 400 && status < 500) && status !== 429)
     ) {
       console.error(`${status} while loading ${request.url}`);
@@ -800,32 +838,64 @@ export class FetchLoader {
     } else {
       if (retryAfter !== null) {
         this.retryDelay = Math.max(this.retryDelay, Math.min(retryAfter, config.maxRetryDelay));
+        this.paced = true;
       }
-      console.warn(
-          `${status} while loading ${request.url}, retrying in ${this.retryDelay}...`,
-      );
-      this.retry();
+      const wait = this.retry(noAnswer);
+      console.warn(`${status} while loading ${request.url}, retrying in ${wait}...`);
       // No answer at all: retryNow may send it early. A server's answer is waited out.
       this.retryOnNetwork = status === 0;
     }
   }
 
-  retry() {
+  /**
+   * 401, 403 and 410 refuse the link itself: the player may get it anew (FreshLink). Told once a load.
+   * @param {number} status
+   * @return {boolean} Whether this load goes on.
+   */
+  tellRefused(status) {
+    if (status === 401 || status === 403 || status === 410) {
+      if (!this.refusalTold) {
+        this.refusalTold = true;
+        this.callbacks?.forEach((callbacks) => {
+          callbacks?.onRefused?.(status, this.request.url);
+        });
+      }
+      if (!this.callbacks) return false;
+    }
+    return true;
+  }
+
+  /** @return {boolean} Whether the wait before the next counted retry goes on (a timer may fire a moment early). */
+  waits() {
+    return this.waitEnds - self.performance.now() > 100;
+  }
+
+  /**
+   * @param {boolean} [noAnswer] - Tried within a longer wait too (NO_ANSWER_WAIT_MS), which counts as one retry.
+   * @return {number} In how many ms it goes out.
+   */
+  retry(noAnswer = false) {
     const {stats, config} = this;
     this.retryOnNetwork = false;
     // The attempt only: stats.aborted would swallow the retried attempt's own completion.
     this.teardownAttempt();
 
+    if (!noAnswer || !this.waits()) {
+      this.waitEnds = self.performance.now() + this.retryDelay;
+      this.retryDelay = Math.min(
+          2 * this.retryDelay,
+          config.maxRetryDelay,
+      );
+      stats.retry++;
+    }
+    const left = Math.max(0, Math.round(this.waitEnds - self.performance.now()));
+    const wait = noAnswer ? Math.min(left, NO_ANSWER_WAIT_MS) : left;
     self.clearTimeout(this.retryTimeout);
     this.retryTimeout = self.setTimeout(() => {
       this.retryTimeout = undefined;
       this.loadInternal();
-    }, this.retryDelay);
-    this.retryDelay = Math.min(
-        2 * this.retryDelay,
-        config.maxRetryDelay,
-    );
-    stats.retry++;
+    }, wait);
+    return wait;
   }
 
   /**

@@ -599,6 +599,12 @@
     "player_fragment_failed_plural": {
         "message": "$1 Teile des Videos konnten nicht heruntergeladen werden. Klicke, um es erneut zu versuchen."
     },
+    "player_report": {
+        "message": "Melden"
+    },
+    "player_report_label": {
+        "message": "Dieses Problem melden: öffnet GitHub, alles schon ausgefüllt; veröffentlicht wird erst, wenn du es dort absendest"
+    },
     "player_fragment_allbuffered": {
         "message": "100% gepuffert"
     },
@@ -1189,48 +1195,6 @@
     },
     "options_general_minisize": {
         "message": "Miniplayer-Größe"
-    },
-    "options_general_color_theme": {
-        "message": "Farbthema des Players"
-    },
-    "options_general_color_theme_desc": {
-        "message": "Die Farben der Bedienelemente und Menüs des Players."
-    },
-    "options_general_color_theme_default": {
-        "message": "Standard Dunkel"
-    },
-    "options_general_color_theme_arctic": {
-        "message": "Arktisches Licht"
-    },
-    "options_general_color_theme_ocean": {
-        "message": "Ozeanblau"
-    },
-    "options_general_color_theme_neon": {
-        "message": "Neon-Nacht"
-    },
-    "options_general_color_theme_contrast": {
-        "message": "Hoher Kontrast"
-    },
-    "options_general_color_theme_sunset": {
-        "message": "Sonnenuntergangsglühen"
-    },
-    "options_general_color_theme_forest": {
-        "message": "Waldnacht"
-    },
-    "options_general_color_theme_slate": {
-        "message": "Schiefer Monochrom"
-    },
-    "options_general_color_theme_amethyst": {
-        "message": "Amethystnebel"
-    },
-    "options_general_color_theme_desert": {
-        "message": "Wüstensand"
-    },
-    "options_general_color_theme_mint": {
-        "message": "Frische Minze"
-    },
-    "options_general_color_theme_oled": {
-        "message": "OLED-Schwarz"
     },
     "options_export_header": {
         "message": "Import/Export der Einstellungen"
