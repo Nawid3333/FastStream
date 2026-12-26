@@ -257,7 +257,7 @@ const PageSubtitles = (() => {
 
   /**
    * DPlayer, held by no element: its menu's items, then the one it plays, in a <track> of kind "metadata".
-   * @param {Document|Element} player - The video's own, else the page.
+   * @param {Element} player
    * @param {Files} files
    */
   function fromMenu(player, files) {
@@ -272,28 +272,28 @@ const PageSubtitles = (() => {
   /**
    * @param {*} container - A player's element, in the page.
    * @param {Array<?Element|undefined>} elements - The video, and what took its place.
-   * @return {boolean} Whether it holds one of them; true for a player that does not tell its element.
+   * @return {boolean} Whether the player may be the video's: it holds one of them, or no other video, or does not tell.
    */
   function holds(container, elements) {
-    return !container || elements.some((element) => !!element && call(container, 'contains', [field(element, 'wrappedJSObject') || element]));
+    return !container || !elements.some(Boolean) || !call(container, 'querySelector', ['video']) ||
+      elements.some((element) => !!element && call(container, 'contains', [field(element, 'wrappedJSObject') || element]));
   }
 
   /**
    * @param {*} page
    * @param {Array<?Element|undefined>} elements - holds's.
-   * @return {Array<*>} What plays in the players that keep it in a closure, by the player's own call: of several, in the
-   *   one with the video, where one tells.
+   * @return {Array<*>} What plays in the players that keep it in a closure, by the player's own call: not in another
+   *   video's.
    */
   function opened(page, elements) {
-    const own = (/** @type {Array<*>} */ players, /** @type {(player: *) => *} */ containerOf) => {
-      const found = players.length > 1 ? players.filter((player) => holds(containerOf(player), elements)) : [];
-      return found.length ? found : players;
-    };
+    const jw = call(page, 'jwplayer');
     return [
-      call(call(page, 'jwplayer'), 'getPlaylistItem'),
-      ...own(items(field(field(page, 'Artplayer'), 'instances')), (art) => field(field(art, 'template'), '$container'))
+      ...(holds(call(jw, 'getContainer'), elements) ? [call(jw, 'getPlaylistItem')] : []),
+      ...items(field(field(page, 'Artplayer'), 'instances'))
+          .filter((art) => holds(field(field(art, 'template'), '$container'), elements))
           .map((art) => field(art, 'option')),
-      ...own(items(call(field(page, 'OvenPlayer'), 'getPlayerList')), (player) => call(player, 'getContainerElement'))
+      ...items(call(field(page, 'OvenPlayer'), 'getPlayerList'))
+          .filter((player) => holds(call(player, 'getContainerElement'), elements))
           .map((player) => items(call(player, 'getPlaylist'))[number(call(player, 'getCurrentPlaylist'))]),
     ];
   }
@@ -361,7 +361,13 @@ const PageSubtitles = (() => {
     };
     const readers = [
       // Quick, and before the walks, which may take all the time there is.
-      () => fromMenu(video?.closest?.('.dplayer') || doc, files),
+      () => {
+        // The video's own may be out of the page, FastStream in its place.
+        const own = video?.closest?.('.dplayer');
+        for (const player of own ? [own] : Array.from(doc.querySelectorAll('.dplayer')).slice(0, MAX_TEXTS)) {
+          if (holds(field(player, 'wrappedJSObject') || player, [video, standIn])) fromMenu(player, files);
+        }
+      },
       () => fromScripts(doc, files, left),
       () => {
         if (video && page) for (const roots of around(video, left, standIn)) if (!files.listed) search(roots);

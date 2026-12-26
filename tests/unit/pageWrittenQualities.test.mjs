@@ -114,6 +114,19 @@ describe('lists in the page\'s scripts', () => {
     expect(read(page([script]), 'https://h.example/it\'s%20360.mp4')).toEqual([
       ['360p=360 https://h.example/it\'s%20360.mp4', '720p=720 https://h.example/it\'s%20720.mp4'],
     ]);
+    const escaped = String.raw`var movie = '[360p]https://h.example/it\'s 360.mp4,[720p]https://h.example/it\'s 720.mp4';`;
+    expect(read(page([escaped]), 'https://h.example/it\'s%20360.mp4')).toEqual([
+      ['360p=360 https://h.example/it\'s%20360.mp4', '720p=720 https://h.example/it\'s%20720.mp4'],
+    ]);
+  });
+
+  it('reads it in JSON that is a string itself, its slashes escaped or not', () => {
+    const json = JSON.stringify({file: '[360p]https://h.example/360.mp4,[720p]https://h.example/720.mp4'});
+    for (const text of [json, json.replaceAll('/', String.raw`\/`)]) {
+      expect(read(page([`JSON.parse(${JSON.stringify(text)})`]), 'https://h.example/360.mp4')).toEqual([
+        ['360p=360 https://h.example/360.mp4', '720p=720 https://h.example/720.mp4'],
+      ]);
+    }
   });
 
   it('reads a DPlayer in a const, set up as its docs do', () => {
@@ -262,6 +275,10 @@ describe('lists in the page\'s scripts', () => {
       `a.mp4 ${`{"a":${' '.repeat(3000)}'}`.repeat(300)}`,
       `a.mp4 "[720p]${'x'.repeat(200000)}`,
       `a.mp4 ${'"[720p]'.repeat(50000)}`,
+      `a.mp4 ${'"[720p]\\'.repeat(50000)}`,
+      `a.mp4 ${'\\"[720p]abcdefgh'.repeat(30000)}`,
+      `a.mp4 "[720p]${'\\"'.repeat(100000)}`,
+      `a.mp4 ${'\\'.repeat(200000)}`,
     ];
     const start = performance.now();
     for (const script of slow) expect(read(page([script]), played)).toEqual([]);

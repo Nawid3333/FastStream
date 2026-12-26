@@ -33,8 +33,9 @@ const PageWrittenQualities = (() => {
   const OBJECT = /\{([^{}]{8,4096})\}/g;
   // One of its fields: a key, then a string or a bare value (720, true, !0).
   const FIELD = /\s*(?:"([^"\\]{1,40})"|'([^'\\]{1,40})'|([\w$-]{1,40}))\s*:\s*(?:(?:"((?:[^"\\]|\\[\s\S])*)"|'((?:[^'\\]|\\[\s\S])*)'|`([^`\\$]*)`)\s*|([^\s"'`,][^"'`,]*))(?:,|$)/y;
-  // Playerjs's string of files, "[360p]https://...,[720p]https://...", wherever it is written.
-  const FILE_STRING = /(["'`])(\[[^\]"'`]{1,40}\](?:(?!\1)[\s\S]){8,65536})\1/g;
+  // Playerjs's string of files, "[360p]https://...,[720p]https://...", wherever it is written: also in JSON that is a
+  // string itself, between \" and \".
+  const FILE_STRING = /(?<!\\)(\\?)(["'`])(\[[^\]"'`]{1,40}\](?:(?!\1\2)(?:\\[\s\S]|[^\\])){8,65536})\1\2/g;
 
   /**
    * The quality a text names when it names nothing else; null for "Episode 720".
@@ -184,7 +185,8 @@ const PageWrittenQualities = (() => {
     }
     close();
     for (const match of text.matchAll(FILE_STRING)) {
-      const entries = parseFileString(unescaped(match[2]));
+      const written = unescaped(match[3]);
+      const entries = parseFileString(match[1] ? unescaped(written) : written);
       if (entries?.some((entry) => played.includes(entry.url))) lists.push(entries);
     }
     return lists;

@@ -66,17 +66,22 @@ describe('PageSubtitles.find, the files a player lists', () => {
   it('JW Player on another video of the page does not say which of this one\'s is shown', () => {
     const own = video([], {parentNode: {player: {tracks: [{file: '/own/en.vtt', label: 'English', kind: 'captions', default: true}]}}});
     const page = (contains) => ({jwplayer: () => ({
-      getContainer: () => ({contains}),
+      getContainer: () => ({contains, querySelector: () => ({})}),
+      getPlaylistItem: () => ({tracks: [{file: '/jw.vtt', label: 'Deutsch', kind: 'captions'}]}),
       getCaptionsList: () => [{label: 'Off'}, {label: 'Deutsch'}],
       getCurrentCaptions: () => 1,
     })});
     expect(find({page: page(() => false), videos: [own]}).files.map((file) => file.chosen)).toEqual([true]);
     expect(find({page: page((element) => element === own), videos: [own]}).files.map((file) => file.chosen)).toEqual([false]);
+    // Nor its own as this one's.
+    const files = (contains) => find({page: page(contains)}).files.map((file) => file.label);
+    expect(files(() => false)).toEqual([]);
+    expect(files(() => true)).toEqual(['Deutsch']);
   });
 
-  it('of several Artplayers, OvenPlayers or DPlayers, the one with the video', () => {
+  it('Artplayer, OvenPlayer, DPlayer: only the one with the video, or without any', () => {
     const own = video();
-    const container = (n) => ({contains: (element) => n === 2 && element === own});
+    const container = (n) => ({contains: (element) => n === 2 && element === own, querySelector: () => ({})});
     const arts = [1, 2].map((n) => ({option: {subtitle: {url: `/art${n}.srt`, name: 'English'}}, template: {$container: container(n)}}));
     const ovens = [1, 2].map((n) => ({
       getContainerElement: () => container(n),
@@ -86,10 +91,22 @@ describe('PageSubtitles.find, the files a player lists', () => {
     const urls = (page, more) => find({page, videos: [own], ...more}).files.map((file) => new URL(file.url).pathname);
     expect(urls({Artplayer: Object.assign(class {}, {instances: arts})})).toEqual(['/art2.srt']);
     expect(urls({OvenPlayer: {getPlayerList: () => ovens}})).toEqual(['/oven2.vtt']);
-    const menu = (n) => documentOf({
-      '.dplayer-subtitles-item[data-subtitle]': [{textContent: 'English', getAttribute: () => `/dp${n}.vtt`}],
+    const menu = (n) => ({
+      ...documentOf({
+        '.dplayer-subtitles-item[data-subtitle]': [{textContent: 'English', getAttribute: () => `/dp${n}.vtt`}],
+        'video': n === 3 ? [] : [{}],
+      }),
+      contains: container(n).contains,
     });
-    expect(urls({}, {doc: menu(1), videos: [{...own, closest: (selector) => selector === '.dplayer' ? menu(2) : null}]})).toEqual(['/dp2.vtt']);
+    const doc = documentOf({'.dplayer': [menu(1), menu(2)]});
+    expect(urls({}, {doc})).toEqual(['/dp2.vtt']);
+    // Out of the page, FastStream in its place.
+    const taken = {...own, closest: (selector) => selector === '.dplayer' ? {...menu(2), contains: () => true} : null};
+    expect(urls({}, {doc: documentOf({'.dplayer': [menu(1)]}), videos: [taken]})).toEqual(['/dp2.vtt']);
+    // The video in none of them: theirs are other videos.
+    expect(urls({Artplayer: Object.assign(class {}, {instances: arts.slice(0, 1)}), OvenPlayer: {getPlayerList: () => ovens.slice(0, 1)}},
+        {doc: documentOf({'.dplayer': [menu(1)]})})).toEqual([]);
+    expect(urls({}, {doc: documentOf({'.dplayer': [menu(3)]})})).toEqual(['/dp3.vtt']);
   });
 
   it('Video.js: its remote text tracks, and the cues of one the page filled itself', () => {
@@ -144,7 +161,8 @@ describe('PageSubtitles.find, the files a player lists', () => {
 
   it('DPlayer: its menu\'s items, and the one it plays, in a <track> of kind "metadata"', () => {
     const item = (url, textContent) => ({textContent, getAttribute: () => url});
-    const doc = documentOf({
+    const inPlayer = (elements) => documentOf({'.dplayer': [documentOf(elements)]});
+    const doc = inPlayer({
       '.dplayer-subtitles-item[data-subtitle]': [item('/en.vtt', ' English (en) '), item('/de.vtt', 'Deutsch (de)'), item('', 'off')],
       'track.dplayer-subtrack': [{src: 'https://site.example/de.vtt'}],
     });
@@ -153,7 +171,7 @@ describe('PageSubtitles.find, the files a player lists', () => {
       ['https://site.example/de.vtt', 'Deutsch (de)', '', true],
     ]);
     // options.subtitle with one address has no menu.
-    const single = documentOf({'track.dplayer-subtrack': [{src: 'https://site.example/only.vtt'}]});
+    const single = inPlayer({'track.dplayer-subtrack': [{src: 'https://site.example/only.vtt'}]});
     expect(rows(find({doc: single}).files)).toEqual([['https://site.example/only.vtt', '', '', true]]);
   });
 

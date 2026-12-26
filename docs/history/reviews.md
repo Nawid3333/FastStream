@@ -2380,3 +2380,7 @@ CodeRabbit on #1099 (17 findings, 2026-12-26), 15 taken:
 Codex on those fixes, two taken: **the page stayed paused for good** where its option was switched off between two picks (the second
 one stopped the first one's timer), and two getters of a page's own objects ran (`Files.settle`). Rejected: a cue track that two
 episodes of a list share is the first one's.
+
+CodeRabbit on the answers: two of them were half done. **A player's subtitles were still taken where the video is in none of the page's
+players**: one with another video inside is left out now, however many there are (`PageSubtitles`, `holds`). **Playerjs's string ended at an
+escaped quote**; in JSON that is a string itself, the last quality got a wrong address besides (`FILE_STRING`).
