@@ -15,6 +15,9 @@ export const AutoplayProperty = 'user-data/faststream/autoplay';
 // The autoplay countdown's seconds: mpv-config's queue counts down as long before a queued stream.
 export const CountdownProperty = 'user-data/faststream/countdown';
 
+// This add-on opens a queued stream in a window of its own when mpv's queue asks (QueueWindowMessage): its button shows.
+export const OpensQueuedProperty = 'user-data/faststream/opens-queued';
+
 // mpv's setup hides the episode buttons once the heartbeat stood still for 90 s.
 export const HeartbeatMs = 30000;
 
@@ -68,6 +71,9 @@ const Choices = new Set(['here', 'queue', 'window', 'none']);
 
 // mpv-config's faststream-quality.lua asks for a quality only the page's player can switch to (MpvMenuQuality.mjs).
 const QualityMessage = 'faststream-quality-pick';
+
+// mpv-config's queue: "Play in a new window" on a waiting stream, faststream-queue-window <token> <path>.
+const QueueWindowMessage = 'faststream-queue-window';
 
 const PathId = 1;
 const EofId = 2;
@@ -302,6 +308,8 @@ export function relayWatch(port, onEvent, {decoderProperties = [], window = ''} 
         onEvent({type: 'choice', id, choice});
       } else if (name === QualityMessage && typeof id === 'string' && id) {
         onEvent({type: 'quality', pick: id});
+      } else if (name === QueueWindowMessage && typeof id === 'string' && id && typeof choice === 'string') {
+        onEvent({type: 'queue-window', token: id, path: choice});
       }
     } else if (event.event === 'property-change' && event.name === QueueCountProperty) {
       // No data: no queue in this mpv, or nothing published yet.
@@ -340,6 +348,7 @@ export function relayWatch(port, onEvent, {decoderProperties = [], window = ''} 
       decoderProperties.forEach((name, i) => post({type: 'mpv', command: ['observe_property', DecoderBaseId + i, name]}));
       // The helper clears it when this port closes (onStop).
       post({type: 'mpv', command: ['set_property', ConnectedProperty, true]});
+      post({type: 'mpv', command: ['set_property', OpensQueuedProperty, true]});
       for (const queued of queue.splice(0)) post(queued);
       onEvent({type: 'watching'});
     } else if (message.type === 'mpv') {

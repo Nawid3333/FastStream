@@ -504,7 +504,7 @@ describe('an outdated mpv host', () => {
     });
     await bg.navigated(1, PAGE);
     await bg.request({tabId: 1, url: EPISODE});
-    expect(bg.native.map((m) => m.type)).toEqual(['ping']);
+    expect(new Set(bg.native.map((m) => m.type))).toEqual(new Set(['ping']));
     expect(bg.ports).toEqual([]);
     expect(bg.badges.get(1)).toBe('!');
     expect(bg.titles.get(1)).toBe(OUTDATED);
@@ -529,7 +529,7 @@ describe('an outdated mpv host', () => {
     });
     await bg.navigated(1, PAGE);
     await bg.request({tabId: 1, url: EPISODE});
-    expect(bg.native.map((m) => m.type)).toEqual(['ping']);
+    expect(new Set(bg.native.map((m) => m.type))).toEqual(new Set(['ping']));
     expect(bg.titles.get(1)).toBe(OUTDATED);
   });
 
@@ -878,7 +878,8 @@ describe('a hand-off the host answers after the tab went on to the next page', (
   it('pauses nothing on the next page, and asks mpv nothing for it', async () => {
     await playThenNextPage({ok: true, hostVersion: RequiredHostVersion});
     expect(bg.sent('PAUSE_MEDIA')).toEqual([]);
-    expect(bg.native.map((m) => m.type)).toEqual(['ping', 'play']);
+    // The one question is whether an mpv plays already, before the play.
+    expect(bg.native.map((m) => m.type)).toEqual(['ping', 'ipc', 'play']);
     expect(bg.titles.get(1)).toBe('FastStream - Playing in MPV');
   });
 

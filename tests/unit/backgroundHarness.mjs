@@ -48,14 +48,17 @@ function asHelper(message, answer) {
 }
 
 /**
- * The helper and mpv behind a relay port by default: connected at once, and mpv has none of the properties it is asked,
- * so a window that plays takes a stream at once (askWindow), as one without mpv-config's faststream-offer.lua.
+ * The helper and mpv behind a relay port by default: connected at once, and mpv plays a file but has none of the other
+ * properties it is asked, so it takes a stream at once (askWindow), as one without mpv-config's faststream-offer.lua.
  * @param {Object} message - What the background posted.
+ * @param {Object} port
  * @return {Object|undefined} The answer.
  */
-export function plainMpv(message) {
+export function plainMpv(message, port) {
   if (message.type === 'relay') return {type: 'relaying'};
   if (message.type === 'mpv' && message.id !== undefined && message.command?.[0] === 'get_property') {
+    const data = {'idle-active': false, 'path': port?.mpvPath ?? 'https://cdn.test/playing.m3u8'}[message.command[1]];
+    if (data !== undefined) return {type: 'mpv-reply', id: message.id, error: 'success', data};
     return {type: 'mpv-reply', id: message.id, error: 'property unavailable'};
   }
   return undefined;

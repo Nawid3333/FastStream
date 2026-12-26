@@ -89,7 +89,7 @@ describe('the offer', () => {
     const replies = (idle, eof, path, title, offer, queued) => [idle, eof, path, title, offer, queued].map((data) =>
       data === undefined ? {error: 'property unavailable'} : {error: 'success', data});
     expect(readWindow(replies(false, false, 'https://cdn.test/a.m3u8', 'A', 1)))
-        .toEqual({free: false, path: 'https://cdn.test/a.m3u8', title: 'A', offers: true, queued: null});
+        .toEqual({free: false, opening: false, path: 'https://cdn.test/a.m3u8', title: 'A', offers: true, queued: null});
     // mpv-config's queue: how many wait; none published, no queue.
     expect(readWindow(replies(false, false, 'https://cdn.test/a.m3u8', 'A', 1, 0)).queued).toBe(0);
     expect(readWindow(replies(false, false, 'https://cdn.test/a.m3u8', 'A', 1, 3)).queued).toBe(3);
@@ -97,7 +97,8 @@ describe('the offer', () => {
     expect(readWindow(replies(false, false, 'https://cdn.test/a.m3u8', 'A', 1, '2')).queued).toBeNull();
     expect(readWindow(replies(true, undefined, undefined, undefined, 1)).free).toBe(true);
     expect(readWindow(replies(false, true, 'https://cdn.test/a.m3u8', 'A', 1)).free).toBe(true);
-    expect(readWindow(replies(false, false, undefined, undefined, 1)).free).toBe(true);
+    // It opens its file: no question yet, and nothing to replace unasked.
+    expect(readWindow(replies(false, false, undefined, undefined, 1))).toMatchObject({free: false, opening: true});
     expect(readWindow(replies(false, false, 'https://cdn.test/a.m3u8', 'A', undefined)).offers).toBe(false);
     // No answer: the relay's own errors.
     expect(readWindow(WindowQuestions.map(() => ({error: 'no reply in time'})))).toBeNull();
@@ -128,18 +129,20 @@ describe('the offer', () => {
     expect(window.offer).toBeNull();
   });
 
-  it('answers none for an offer a newer one replaced, and closed for one whose window went', async () => {
+  it('takes the banners of a withdrawn offer down and answers none, and closed for one whose window went', async () => {
     vi.useFakeTimers();
     const window = {offer: null};
     const port = relay();
     const first = offerStream(window, port, Texts);
-    const second = offerStream(window, port, Texts);
+    window.offer.withdraw();
     expect(await first).toBe('none');
-    // mpv-config's own none for the one it replaced counts no more.
+    const cancel = ['script-message', 'faststream-offer-cancel', port.sent[0][2]];
+    expect(port.sent.at(-1)).toEqual(cancel);
+    const second = offerStream(window, port, Texts);
     answerOffer(window, port.sent[0][2], 'here');
     endOffer(window, 'closed');
     expect(await second).toBe('closed');
     await vi.advanceTimersByTimeAsync(OfferWaitMs);
-    expect(port.sent.filter((c) => c[1] === 'faststream-offer-cancel')).toEqual([]);
+    expect(port.sent.filter((c) => c[1] === 'faststream-offer-cancel')).toEqual([cancel]);
   });
 });

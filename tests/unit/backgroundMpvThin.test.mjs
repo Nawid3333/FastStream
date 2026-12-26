@@ -168,7 +168,8 @@ describe('MPV mode with the helper', () => {
     decoder(13, 'width', 1920);
     decoder(14, 'height', 1080);
     await bg.wait(25000);
-    expect(bg.native.filter((m) => m.type === 'ipc')).toEqual([]);
+    // The one before the play: whether an mpv plays already.
+    expect(bg.native.filter((m) => m.type === 'ipc').map((m) => m.commands[0])).toEqual([['get_property', 'idle-active']]);
     expect(bg.badges.get(1)).toBe('');
     expect(bg.titles.get(1)).toBe('FastStream - Playing in MPV - decoded by the graphics card: d3d11va, AV1 1920x1080');
   });
@@ -271,6 +272,8 @@ describe('several mpv windows', () => {
   let offers;
   // What a play does to the stand-in mpv windows.
   let onPlay;
+  // What the mpv on the helper's own pipe answers though no window is followed.
+  let onIpc;
   // What each tab's page says its next and previous episodes are.
   let episodeLinks;
   beforeEach(() => {
@@ -284,6 +287,7 @@ describe('several mpv windows', () => {
    * @return {Object}
    */
   function helper(message) {
+    if (message.type === 'ipc' && onIpc) return {ok: true, ...Helper, replies: onIpc()};
     if (message.type !== 'play') return {ok: true, ...Helper};
     // A test's own answer, or none.
     const answered = onPlay?.(message);
@@ -345,6 +349,7 @@ describe('several mpv windows', () => {
     gone = new Set();
     offers = withOffer;
     onPlay = undefined;
+    onIpc = undefined;
     bg = await loadBackground({
       options: {
         mpvMode: true,
@@ -766,7 +771,6 @@ describe('several mpv windows', () => {
       for (const mpv of [
         {'idle-active': true},
         {'eof-reached': true},
-        {'path': undefined},
         {'path': `${SX1}#fs-content=movie`},
         {'user-data/faststream/offer': undefined},
       ]) {
@@ -807,36 +811,145 @@ describe('several mpv windows', () => {
       expect(bg.reloaded).toEqual([]);
     });
 
-    it('answers an offer a newer stream replaced with none, and ignores a choice for it', async () => {
+    it('asks about each stream in turn: one that comes while mpv asks waits, paused, and has its own 15 s', async () => {
       const port = await secondStream();
-      const first = offerCommands(port)[0][2];
       await pageLoads(3, THIRD, ST1);
+      await bg.wait(10000);
+      expect(offerCommands(port)).toHaveLength(1);
+      expect(paused(3)).toBe(1);
+      choose(port, 'window');
+      await bg.wait(500);
+      expect(playOf(SX1)).toMatchObject({newWindow: true});
       expect(offerCommands(port)).toHaveLength(2);
-      const second = offerCommands(port)[1][2];
-      expect(second).not.toBe(first);
-      choose(port, 'here', first);
-      await bg.wait(100);
-      expect(plays()).toHaveLength(1);
-      choose(port, 'here', second);
+      expect(offerCommands(port)[1][5]).toBe('Third - Episode 1, in place of Show - Episode 1');
+      expect(paused(3)).toBe(1);
+      await bg.wait(14000);
+      expect(playOf(ST1)).toBeUndefined();
+      choose(port, 'here');
       await bg.wait(100);
       expect(playOf(ST1)).toMatchObject({window: WindowB});
-      expect(playOf(SX1)).toBeUndefined();
+      expect(commands(port).filter((c) => c[1] === 'faststream-offer-cancel')).toEqual([]);
+    });
+
+    it('asks too when the second stream comes while mpv still starts for the first', async () => {
+      await load([S1], true);
+      onPlay = (message) => message.target.startsWith(S1) ? new Promise((resolve) => setTimeout(() =>
+        resolve({ok: true, ...Helper, window: WindowB}), 3000)) : undefined;
+      const first = pageLoads(1, EP1, S1);
+      await bg.wait(1000);
+      await pageLoads(2, OTHER1, SX1);
+      await pageLoads(3, THIRD, ST1);
+      await first;
+      expect(plays()).toHaveLength(1);
+      expect([paused(2), paused(3)]).toEqual([1, 1]);
+      await bg.wait(3000);
+      const port = bg.ports[0];
+      expect(offerCommands(port).map((c) => c[5])).toEqual(['Other - Episode 1, in place of Show - Episode 1']);
+      expect(plays()).toHaveLength(1);
+      choose(port, 'here');
+      await bg.wait(500);
+      expect(playOf(SX1)).toMatchObject({window: WindowB});
+      expect(offerCommands(port)).toHaveLength(2);
+      choose(port, 'window');
+      await bg.wait(100);
+      expect(playOf(ST1)).toMatchObject({newWindow: true});
+    });
+
+    it('starts mpv for the next stream when it did not start for the first', async () => {
+      await load([], true);
+      onPlay = (message) => message.target.startsWith(S1) ? new Promise((resolve) => setTimeout(() =>
+        resolve({ok: false, error: 'mpv quit', ...Helper}), 2000)) : undefined;
+      const first = pageLoads(1, EP1, S1);
+      await bg.wait(1000);
+      await pageLoads(2, OTHER1, SX1);
+      await first;
+      await bg.wait(2000);
+      expect(playOf(SX1)).toBeDefined();
+      expect(bg.ports).toHaveLength(1);
+      expect(offerCommands(bg.ports[0])).toEqual([]);
+    });
+
+    it('asks an mpv that opens its file once it knows it, and leaves one that never answers what it plays', async () => {
+      await load([S1], true);
+      await pageLoads(1, EP1, S1);
+      let port = bg.ports[0];
+      port.mpv = {path: undefined};
+      await pageLoads(2, OTHER1, SX1);
+      await bg.wait(4000);
+      expect(offerCommands(port)).toEqual([]);
+      expect(plays()).toHaveLength(1);
+      port.mpv = {};
+      await bg.wait(500);
+      expect(offerCommands(port)).toHaveLength(1);
+      bg.unload();
+
+      await load([S1], true);
+      await pageLoads(1, EP1, S1);
+      port = bg.ports[0];
+      port.slowMs = 60000;
+      await pageLoads(2, OTHER1, SX1);
+      await bg.wait(9000);
+      expect(plays()).toHaveLength(1);
+      await bg.wait(1500);
+      expect(playOf(SX1)).toMatchObject({newWindow: true});
+    });
+
+    it('asks an mpv that plays though no window is followed: Firefox started anew, or a link\'s stream', async () => {
+      await load([], true);
+      onIpc = () => [false, false, 'https://cdn.test/before.m3u8', 'Before', 1].map((data) => ({error: 'success', data}))
+          .concat({error: 'property unavailable'});
+      await pageLoads(1, EP1, S1);
+      expect(plays()).toEqual([]);
+      const port = bg.ports[0];
+      expect(offerCommands(port)).toHaveLength(1);
+      choose(port, 'here');
+      await bg.wait(100);
+      expect(playOf(S1)).toBeDefined();
+      expect((await tabState(1)).mpvWindow).toBe('');
+      expect(bg.ports).toHaveLength(1);
+      bg.unload();
+
+      // One at its end has nothing to lose.
+      await load([], true);
+      onIpc = () => [false, true, 'https://cdn.test/before.m3u8', 'Before', 1].map((data) => ({error: 'success', data}))
+          .concat({error: 'property unavailable'});
+      await pageLoads(1, EP1, S1);
+      expect(playOf(S1)).toBeDefined();
+      expect(offerCommands(bg.ports[0])).toEqual([]);
+    });
+
+    it('asks once about a video whose page was loaded again: the newest, and the earlier one\'s banners go', async () => {
+      const port = await secondStream();
+      const first = offerCommands(port)[0][2];
+      await bg.navigated(2, OTHER1);
+      await bg.frameAdded(2, 0, OTHER1, 'again');
+      await bg.request({tabId: 2, url: SX1 + '?token=2'});
+      await bg.wait(500);
+      expect(commands(port).filter((c) => c[1] === 'faststream-offer-cancel').map((c) => c[2])).toEqual([first]);
+      expect(offerCommands(port)).toHaveLength(2);
+      choose(port, 'here');
+      await bg.wait(500);
+      expect(plays()).toHaveLength(2);
+      expect(plays()[1].target).toContain('token=2');
+      expect(offerCommands(port)).toHaveLength(2);
     });
 
     it('sends nothing when the window closes while it asks, and a fresh window when it went after "here"', async () => {
       let port = await secondStream();
-      // The player's button in tab 3: its offer replaces tab 2's.
+      // The player's button in tab 3 waits behind tab 2's stream.
       let answer;
       bg.message({type: 'MPV_OPEN', url: ST1, headers: []}, {tabId: 3, onAnswer: (value) => {
         answer = value;
       }});
       await bg.wait(500);
-      expect(offerCommands(port)).toHaveLength(2);
+      expect(offerCommands(port)).toHaveLength(1);
       port.emit({type: 'closed', reason: 'mpv closed'});
       await bg.wait(100);
-      expect(answer).toEqual({ok: false, declined: true});
-      expect(plays()).toHaveLength(1);
+      expect(playOf(SX1)).toBeUndefined();
       expect(bg.badges.get(2)).not.toBe('!');
+      // Nothing plays any more that it could ask about.
+      expect(answer).toMatchObject({ok: true});
+      expect(playOf(ST1)).toBeDefined();
       bg.unload();
 
       port = await secondStream();
@@ -851,7 +964,7 @@ describe('several mpv windows', () => {
       expect(bg.badges.get(2)).not.toBe('!');
     });
 
-    it('shows no offer for a page gone while the window was asked what it plays', async () => {
+    it('asks all the same about a stream whose page went while the window was asked what it plays', async () => {
       await load([S1], true);
       await pageLoads(1, EP1, S1);
       const port = bg.ports[0];
@@ -859,14 +972,13 @@ describe('several mpv windows', () => {
       await pageLoads(2, OTHER1, SX1);
       await bg.navigated(2, 'https://elsewhere.test/');
       await bg.wait(2000);
-      expect(offerCommands(port)).toEqual([]);
-      expect(bg.native.filter((m) => m.type === 'raise')).toEqual([]);
+      expect(offerCommands(port)).toHaveLength(1);
       expect(playOf(SX1)).toBeUndefined();
     });
 
     it('sends nothing for a page gone while an idle or silent window was asked', async () => {
-      // Idle: the answer in 1.5 s; silent: none within the 2 s.
-      for (const [mpv, slowMs] of [[{'idle-active': true}, 1500], [{}, 3000]]) {
+      // Idle: the answer in 1.5 s; silent: none within the 10 s.
+      for (const [mpv, slowMs] of [[{'idle-active': true}, 1500], [{}, 30000]]) {
         await load([S1], true);
         await pageLoads(1, EP1, S1);
         const port = bg.ports[0];
@@ -874,7 +986,7 @@ describe('several mpv windows', () => {
         port.slowMs = slowMs;
         await pageLoads(2, OTHER1, SX1);
         await bg.navigated(2, 'https://elsewhere.test/');
-        await bg.wait(3500);
+        await bg.wait(11000);
         expect(offerCommands(port)).toEqual([]);
         expect(playOf(SX1)).toBeUndefined();
         bg.unload();
@@ -969,11 +1081,43 @@ describe('several mpv windows', () => {
       expect(playOf(S2)).toMatchObject({window: WindowB});
     });
 
-    it('sends nothing once the page went while mpv asked', async () => {
+    it.each([['went on to another page', false], ['was closed', true]])('plays what the user chose though its tab %s while mpv asked', async (_, closed) => {
       const port = await secondStream();
-      await bg.navigated(2, 'https://elsewhere.test/');
+      // A third stream of the same tab: it waits, and asks though its page is gone by then.
+      if (!closed) await pageLoads(2, OTHER2, SX2);
+      await (closed ? bg.closed(2) : bg.navigated(2, 'https://elsewhere.test/'));
+      expect(offerCommands(port)).toHaveLength(1);
       choose(port, 'here');
-      await bg.wait(100);
+      await bg.wait(500);
+      expect(playOf(SX1)).toMatchObject({window: WindowB});
+      if (closed) {
+        // No tab's any more: tab 1's episodes are not this video's.
+        expect((await tabState(1)).mpvWindow).toBe(null);
+        key(port, 'next');
+        await bg.wait(100);
+        expect(navigations).toEqual([]);
+        return;
+      }
+      expect(offerCommands(port)).toHaveLength(2);
+      choose(port, 'here');
+      await bg.wait(500);
+      expect(playOf(SX2)).toMatchObject({window: WindowB});
+    });
+
+    it('sends nothing once MPV was turned off while mpv asked, in its tab or in the options', async () => {
+      let port = await secondStream();
+      const {stopMpv} = await import('../../chrome/background/MpvMode.mjs');
+      await stopMpv(await tabState(2));
+      choose(port, 'here');
+      await bg.wait(500);
+      expect(playOf(SX1)).toBeUndefined();
+      bg.unload();
+
+      port = await secondStream();
+      bg.options = {...bg.options, mpvMode: false};
+      await bg.message({type: 'LOAD_OPTIONS'});
+      choose(port, 'here');
+      await bg.wait(500);
       expect(playOf(SX1)).toBeUndefined();
     });
 
@@ -1108,6 +1252,48 @@ describe('several mpv windows', () => {
             await bg.wait(5000);
             expect(navigations).toEqual([{tabId: 2, direction: 'next'}]);
           });
+
+      const done = (port) => commands(port).filter((c) => c[1] === 'faststream-queue-window-done').map((c) => c.slice(2));
+      const asksWindow = (port, token, path) =>
+        port.emit({type: 'mpv', data: {event: 'client-message', args: ['faststream-queue-window', token, path]}});
+
+      it('opens a waiting stream in a window of its own when the queue asks, with all it was sent with', async () => {
+        const port = await secondStream({[QueueCount]: 0});
+        choose(port, 'queue');
+        await bg.wait(100);
+        const waiting = playOf(SX1);
+        queued(port, 1);
+        asksWindow(port, 'w1', waiting.target);
+        queued(port, 0);
+        await bg.wait(500);
+        const {window, queue, ...stream} = waiting;
+        expect({window, queue}).toEqual({window: WindowB, queue: true});
+        expect(plays().at(-1)).toEqual({...stream, newWindow: true});
+        expect(done(port)).toEqual([['w1', 'ok']]);
+        // Its tab follows the new window; what plays in the one asked stays tab 1's.
+        expect((await tabState(2)).mpvWindow).toBe(WindowC);
+        expect((await tabState(1)).mpvWindow).toBe(WindowB);
+        expect(offerCommands(port)).toHaveLength(1);
+        // It left the queue: asked again, there is none.
+        asksWindow(port, 'w2', waiting.target);
+        await bg.wait(100);
+        expect(done(port)).toEqual([['w1', 'ok'], ['w2', 'failed']]);
+        expect(plays()).toHaveLength(3);
+      });
+
+      it('says when a waiting stream got no window: it goes back to the queue, and is followed there as before', async () => {
+        const port = await secondStream({[QueueCount]: 0});
+        choose(port, 'queue');
+        await bg.wait(100);
+        const waiting = playOf(SX1);
+        onPlay = (message) => message.newWindow ? {ok: false, error: 'Could not start mpv', ...Helper} : undefined;
+        asksWindow(port, 'w1', waiting.target);
+        await bg.wait(500);
+        expect(done(port)).toEqual([['w1', 'failed']]);
+        playing(port, waiting.target);
+        await bg.wait(100);
+        expect((await tabState(2)).mpvWindow).toBe(WindowB);
+      });
 
       it('goes on after the page a stream was sent from, though the tab left it while mpv was starting', async () => {
         // mpv takes seconds to start: the tab is on another series by the time the helper answers.

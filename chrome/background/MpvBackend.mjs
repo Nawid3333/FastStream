@@ -50,14 +50,15 @@ const OutdatedUnixError = 'The mpv helper on this computer is out of date: updat
  * choice: mpv-config's answer to an offer (MpvOffer.mjs); queued: how many wait in mpv-config's queue.
  * @typedef {{type: 'watching'}|{type: 'path'|'ended', path: *}|{type: 'request', action: *}|
  *   {type: 'closed', reason: *}|{type: 'decoder', decoder: ?MpvDecoder}|{type: 'choice', id: string, choice: string}|
- *   {type: 'queued', count: number}|{type: 'quality', pick: string}} MpvWatchEvent
+ *   {type: 'queued', count: number}|{type: 'quality', pick: string}|
+ *   {type: 'queue-window', token: string, path: string}} MpvWatchEvent
  */
 
 /**
  * @typedef {{type: 'watching'}|{type: 'path'|'ended', path: string}|{type: 'request', action: string}|
  *   {type: 'closed', reason: string}|{type: 'decoder-replies', replies: Array<{error: string, data?: *}>}|
  *   {type: 'choice', id: string, choice: string}|{type: 'queued', count: number}|
- *   {type: 'quality', pick: string}} RelayEvent
+ *   {type: 'quality', pick: string}|{type: 'queue-window', token: string, path: string}} RelayEvent
  */
 
 const FormatNames = new Map([
@@ -586,6 +587,18 @@ export class MpvBackend {
       }
     }, {decoderProperties: DecoderProperties, window});
     return handle;
+  }
+
+  /**
+   * Asks the mpv on the helper's own pipe, whether or not it is followed.
+   * @param {Array<Array<*>>} commands
+   * @return {Promise<Array<{error: string, data?: *}>>} Its replies, in order; none when no mpv answers there.
+   */
+  async askOnce(commands) {
+    if (await this.checkHost()) return [];
+    const answer = await this.ask({type: 'ipc', commands});
+    const response = 'response' in answer ? /** @type {*} */ (answer.response) : null;
+    return response?.ok === true && Array.isArray(response.replies) ? response.replies : [];
   }
 
   /**
