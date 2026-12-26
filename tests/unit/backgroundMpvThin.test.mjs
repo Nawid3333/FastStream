@@ -945,6 +945,26 @@ describe('several mpv windows', () => {
       expect(offerCommands(port)).toHaveLength(2);
     });
 
+    it('asks about both when the page loaded again shows another video', async () => {
+      const port = await secondStream();
+      const tab = bg.tabs.find((t) => t.id === 2);
+      tab.title = 'Other show - episode 1';
+      await pageLoads(2, OTHER2, SX2);
+      // The page at that address is another video's by now; the one before still waits for its question.
+      await bg.navigated(2, OTHER2);
+      tab.title = 'Something else';
+      await bg.frameAdded(2, 0, OTHER2, 'again');
+      await bg.request({tabId: 2, url: ST1});
+      await bg.wait(500);
+      for (const count of [1, 2, 3]) {
+        expect(offerCommands(port)).toHaveLength(count);
+        choose(port, 'window');
+        await bg.wait(500);
+      }
+      expect(playOf(SX2)).toMatchObject({newWindow: true});
+      expect(playOf(ST1)).toMatchObject({newWindow: true});
+    });
+
     it('sends nothing when the window closes while it asks, and a fresh window when it went after "here"', async () => {
       let port = await secondStream();
       // The player's button in tab 3 waits behind tab 2's stream.
@@ -1337,6 +1357,30 @@ describe('several mpv windows', () => {
         await bg.wait(500);
         expect(plays().at(-1)).toMatchObject({target: second.target, newWindow: true});
         expect(done(port)).toEqual([['w1', 'ok'], ['w2', 'ok']]);
+        // Neither waits any more, so neither stands in for the other.
+        asksWindow(port, 'w3', first.target);
+        await bg.wait(100);
+        expect(done(port).at(-1)).toEqual(['w3', 'failed']);
+      });
+
+      it('leaves the same video of another page in the queue when the one that plays changes its quality', async () => {
+        const port = await secondStream({[QueueCount]: 0});
+        choose(port, 'queue');
+        await bg.wait(100);
+        const first = playOf(SX1);
+        await pageLoads(3, OTHER2, SX1);
+        choose(port, 'queue');
+        await bg.wait(100);
+        const second = plays().at(-1);
+        playing(port, first.target);
+        await bg.wait(100);
+        expect((await tabState(2)).mpvWindow).toBe(WindowB);
+        playing(port, `${SX1}#fs-quality=720`);
+        await bg.wait(100);
+        expect((await tabState(2)).mpvWindow).toBe(WindowB);
+        asksWindow(port, 'w1', second.target);
+        await bg.wait(500);
+        expect(done(port)).toEqual([['w1', 'ok']]);
       });
 
       it('does not open a waiting stream any more once mpv has it back in its queue', async () => {

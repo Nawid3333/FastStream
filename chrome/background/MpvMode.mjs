@@ -452,9 +452,9 @@ export const MpvNextEpisodeWaitMs = 60000;
  * @typedef {{wanted?: () => boolean, mpvOn?: () => boolean, whileAsked?: () => void}} HandOffState
  */
 /**
- * A stream that waits for its window or its question. page and visit: the page it was sent from, and the tab's count of
- * pages then. over: the same video came again and waits in its place. offered: the window that asks about it.
- * @typedef {{tabId: number|undefined, url: string, page: string, visit: number|undefined, over: boolean,
+ * A stream that waits for its window or its question. page, title and visit: the page it was sent from, and the tab's
+ * count of pages then. over: the same video came again and waits in its place. offered: the window that asks about it.
+ * @typedef {{tabId: number|undefined, url: string, page: string, title: *, visit: number|undefined, over: boolean,
  *   offered: ?MpvWatch}} WaitingStream
  */
 /** @type {Set<WaitingStream>} */
@@ -481,7 +481,7 @@ export async function placeStream(tabId, url, rest, state, from) {
     return {};
   }
   /** @type {WaitingStream} */
-  const stream = {tabId, url, ...from, over: false, offered: null};
+  const stream = {tabId, url, ...from, title: rest[4], over: false, offered: null};
   takePlaceOfEarlier(stream);
   waitingStreams.add(stream);
   let paused = false;
@@ -530,13 +530,16 @@ function tabOf(tabId) {
 }
 
 /**
- * The same video again, from a page loaded anew or one the tab came back to: asked about once, as the newest.
+ * The same video again, from a page loaded anew or one the tab came back to: asked about once, as the newest. Its
+ * address often differs then (a token); a page that shows another title has another video, which waits like any other.
  * @param {WaitingStream} stream
  */
 function takePlaceOfEarlier(stream) {
   for (const other of waitingStreams) {
     if (other.tabId !== stream.tabId) continue;
-    if (other.url === stream.url || (!!other.page && other.page === stream.page && other.visit !== stream.visit)) {
+    const sameTitle = !other.title || !stream.title || other.title === stream.title;
+    if (other.url === stream.url ||
+      (!!other.page && other.page === stream.page && other.visit !== stream.visit && sameTitle)) {
       other.over = true;
       other.offered?.offer?.withdraw();
     }
@@ -583,15 +586,17 @@ async function followPlayingMpv() {
  * What a window says of itself, asked on while its mpv starts or opens a file.
  * @param {MpvWatch} target
  * @param {() => boolean} isOver
+ * @param {() => void} pauseOnce - The page waits from here on.
  * @return {Promise<ReturnType<typeof readWindow>>} null when it does not answer, or does not get to a file.
  */
-async function readBusyWindow(target, isOver) {
+async function readBusyWindow(target, isOver, pauseOnce) {
   const until = Date.now() + WindowBusyMs;
   for (;;) {
     const left = until - Date.now();
     if (left <= 0 || !target.watcher || !target.alive || isOver()) return null;
     const now = readWindow(await target.watcher.ask(WindowQuestions.map((command) => [...command]), left));
     if (now && !now.opening) return now;
+    pauseOnce();
     await new Promise((resolve) => setTimeout(resolve, WindowBusyPollMs));
   }
 }
@@ -611,7 +616,7 @@ async function askWindow(target, stream, rest, state, pauseOnce, isOver) {
   const {url} = stream;
   /** @type {{extras?: {window: string}}} */
   const into = target.window ? {extras: {window: target.window}} : {};
-  const now = await readBusyWindow(target, isOver);
+  const now = await readBusyWindow(target, isOver, pauseOnce);
   if (isOver()) return {dropped: true};
   if (!target.alive) return null;
   // Nothing to ask about: the page must still be there. Without faststream-offer.lua (an older mpv setup) too.
@@ -866,8 +871,10 @@ export function noteQueued(window, tab, url, qualities, local, target, page, sen
  * @return {QueuedStream|undefined}
  */
 function queuedAt(state, path) {
-  return state.queued.find((item) => item.path !== null && path === item.path) ||
-    state.queued.find((item) => isSentStream(path, item.url, item.qualities));
+  const exact = state.queued.find((item) => item.path !== null && path === item.path);
+  // Another address of what plays already, a quality picked in mpv: not the same video waiting from another page.
+  if (exact || isSentStream(path, state.url, state.qualities)) return exact;
+  return state.queued.find((item) => isSentStream(path, item.url, item.qualities));
 }
 
 /**
@@ -918,7 +925,9 @@ function playsWithoutTab(window, item) {
  */
 async function openQueuedInWindow(state, token, path) {
   const until = Date.now() + QueuedWindowWaitMs;
-  const item = queuedAt(state, path);
+  // As it was sent only: the same video from another page has other headers and another title.
+  const item = state.queued.find((waiting) => waiting.path === null ? isSentStream(path, waiting.url, waiting.qualities) :
+    waiting.path === path);
   let ok = false;
   try {
     if (item) {

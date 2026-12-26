@@ -389,9 +389,11 @@ describe('SaveManager.openInMpv', () => {
       vi.advanceTimersByTime(30000);
       await manager.openInMpv();
       expect(callbacks).toHaveLength(2);
-      // The background asks about the newer one in its place.
-      callbacks[0]({ok: false, dropped: true});
-      expect(statuses.at(-1)).toBe('player_mpv_sending');
+      // The background asks about the newer one in its place, or answers the first one only now.
+      for (const answer of [{ok: false, dropped: true}, {ok: false, declined: true}, {ok: false, error: 'busy'}, {ok: true}]) {
+        callbacks[0](answer);
+        expect(statuses.at(-1)).toBe('player_mpv_sending');
+      }
       await manager.openInMpv();
       expect(callbacks).toHaveLength(2);
       callbacks[1]({ok: true});

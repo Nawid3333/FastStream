@@ -1402,8 +1402,8 @@ A stream for a window that plays no longer replaces what it plays unasked (`plac
   chain on its `MpvWatch`, gone with it), in the order they came. The next asks once the stream before went or did
   not, with 15 s of its own, so it names what plays then; its page pauses as it begins to wait. A window that closes
   meanwhile: those waiting are placed anew.
-- The same video again while it waits or is asked about (its page loaded anew, the button pressed again) takes the
-  earlier one's place: asked about once (`takePlaceOfEarlier`, `withdraw`; the earlier one answers `dropped`).
+- The same video again while it waits or is asked about (its page loaded anew with the same title, the button pressed
+  again) takes the earlier one's place: asked about once (`takePlaceOfEarlier`, `withdraw`; the earlier one answers `dropped`).
 - A stream asked about, or waiting for its question, is not lost with its page: only MPV turned off drops it. One that
   goes without a question still needs its page there.
 - here: `play` into that window; one closed meanwhile gets a fresh window, never the helper's own pipe's, where

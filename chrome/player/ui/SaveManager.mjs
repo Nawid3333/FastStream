@@ -174,8 +174,17 @@ export class SaveManager {
       subtitles: subtitles.length > 0 ? subtitles : undefined,
     }, (response) => {
       const newest = answered();
+      /**
+       * Sent again meanwhile: the message is the newer request's.
+       * @param {?string} message
+       * @param {string} type
+       * @param {number} [expiry]
+       */
+      const say = (message, type, expiry) => {
+        if (newest) this.setStatusMessage(StatusTypes.MPV, message, type, expiry);
+      };
       if (chrome.runtime.lastError) {
-        this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_fail'), 'error', 3000);
+        say(Localize.getMessage('player_mpv_fail'), 'error', 3000);
         return;
       }
       // The host's own reason when it gave one ("mpv executable not found", "mpv is
@@ -183,30 +192,30 @@ export class SaveManager {
       const reason = response && !response.ok && !response.noHost && typeof response.error === 'string' ?
         response.error : '';
       if (response && response.vpn) {
-        this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_vpn'), 'warning', 12000);
+        say(Localize.getMessage('player_mpv_vpn'), 'warning', 12000);
         return;
       }
-      // Sent again meanwhile: by this player, whose newer request has the message, or by another tab's.
+      // Asked about for a newer request: this player's, or another tab's.
       if (response && response.dropped) {
-        if (newest) this.setStatusMessage(StatusTypes.MPV, null, 'info');
+        say(null, 'info');
         return;
       }
       // Answered no in mpv, or not at all: nothing failed.
       if (response && response.declined) {
-        this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_declined'), 'info', 3000);
+        say(Localize.getMessage('player_mpv_declined'), 'info', 3000);
         return;
       }
       if (response && response.ok) {
-        this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_sent'), 'info', 2000);
+        say(Localize.getMessage('player_mpv_sent'), 'info', 2000);
         // mpv has the stream now, so stop playing it here too: otherwise both
         // players run at once and the user has to come back just to pause.
         if (/** @type {{mpvPausePage?: boolean}} */ (this.client.options).mpvPausePage) {
           this.client.pause().catch(() => {});
         }
       } else if (reason) {
-        this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_fail_reason', [reason]), 'error', 6000);
+        say(Localize.getMessage('player_mpv_fail_reason', [reason]), 'error', 6000);
       } else {
-        this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_fail'), 'error', 3000);
+        say(Localize.getMessage('player_mpv_fail'), 'error', 3000);
       }
     });
   }
