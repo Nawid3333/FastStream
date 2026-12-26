@@ -1104,6 +1104,20 @@ describe('several mpv windows', () => {
       expect(playOf(SX2)).toMatchObject({window: WindowB});
     });
 
+    it('follows a new window whose tab was closed while mpv asked: it was used last, and the next stream asks it', async () => {
+      const port = await secondStream();
+      await bg.closed(2);
+      choose(port, 'window');
+      await bg.wait(500);
+      expect(playOf(SX1)).toMatchObject({newWindow: true});
+      expect(bg.ports).toHaveLength(2);
+      const windowC = bg.ports[1];
+      windowC.mpv = {'path': playOf(SX1).target, 'eof-reached': false};
+      await pageLoads(3, OTHER2, SX2);
+      expect(offerCommands(windowC)).toHaveLength(1);
+      expect(offerCommands(port)).toHaveLength(1);
+    });
+
     it('sends nothing once MPV was turned off while mpv asked, in its tab or in the options', async () => {
       let port = await secondStream();
       const {stopMpv} = await import('../../chrome/background/MpvMode.mjs');
@@ -1279,6 +1293,18 @@ describe('several mpv windows', () => {
         await bg.wait(100);
         expect(done(port)).toEqual([['w1', 'ok'], ['w2', 'failed']]);
         expect(plays()).toHaveLength(3);
+      });
+
+      it('follows the waiting stream\'s new window though its tab was closed meanwhile', async () => {
+        const port = await secondStream({[QueueCount]: 0});
+        choose(port, 'queue');
+        await bg.wait(100);
+        await bg.closed(2);
+        asksWindow(port, 'w1', playOf(SX1).target);
+        await bg.wait(500);
+        expect(done(port)).toEqual([['w1', 'ok']]);
+        expect(bg.ports).toHaveLength(2);
+        expect((await tabState(1)).mpvWindow).toBe(WindowB);
       });
 
       it('says when a waiting stream got no window: it goes back to the queue, and is followed there as before', async () => {

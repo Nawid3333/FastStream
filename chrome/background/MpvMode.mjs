@@ -877,17 +877,24 @@ function followQueued(state, item) {
     watchMpvFor(tab, item.url, item.qualities, item.local, state.window, {page: item.page, links: item.links});
     return;
   }
-  playsWithoutTab(state, item);
+  playsWithoutTab(state.window, item);
 }
 
 /**
- * The window plays a stream whose tab is closed: no tab's episodes, autoplay or keys are its any more.
- * @param {MpvWatch} state
+ * The window plays a stream whose tab is closed: no tab's episodes, autoplay or keys are its any more. A new window is
+ * followed too: it is the one used last, which the next stream asks.
+ * @param {string} window
  * @param {{url: string, qualities: ?MpvQuality[], local: ?string}} item
  */
-function playsWithoutTab(state, item) {
+function playsWithoutTab(window, item) {
+  const state = mpvWindows.get(window);
+  if (!state?.alive) {
+    if (Mpv.singleInstance) addMpvWatch(newMpvWatch(window, NoTab, item.url, item.qualities, item.local));
+    return;
+  }
   tabLeftWindow(Tabs.getTab(state.tabId), state.window);
   letGoOfTab(state);
+  state.usedAt = Date.now();
   state.heldEnd = false;
   state.url = item.url;
   state.qualities = item.qualities;
@@ -914,9 +921,13 @@ async function openQueuedInWindow(state, token, path) {
       if (result.ok) {
         state.queued = state.queued.filter((other) => other !== item);
         const tab = Tabs.getTab(item.tabId);
-        if (tab && isTabOpen(tab) && typeof result.window === 'string') {
+        if (typeof result.window === 'string') {
           const local = typeof result.local === 'string' ? result.local : null;
-          watchMpvFor(tab, item.url, item.qualities, local, result.window, {page: item.page, links: item.links});
+          if (tab && isTabOpen(tab)) {
+            watchMpvFor(tab, item.url, item.qualities, local, result.window, {page: item.page, links: item.links});
+          } else {
+            playsWithoutTab(result.window, {url: item.url, qualities: item.qualities, local});
+          }
         }
       }
     }
@@ -2004,8 +2015,8 @@ export async function openInMpv(tabId, url, ...rest) {
         noteQueued(window, tab, url, rest[5]?.qualities || null, local, sentFrom, send);
       } else if (typeof window === 'string' && tab && isTabOpen(tab)) {
         watchMpvFor(tab, url, rest[5]?.qualities || null, local, window, {page: sentFrom, links: null});
-      } else if (typeof window === 'string' && mpvWindows.get(window)?.alive) {
-        playsWithoutTab(/** @type {MpvWatch} */ (mpvWindows.get(window)), {url, qualities: rest[5]?.qualities || null, local});
+      } else if (typeof window === 'string') {
+        playsWithoutTab(window, {url, qualities: rest[5]?.qualities || null, local});
       }
     }
     return result;

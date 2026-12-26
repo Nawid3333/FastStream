@@ -398,6 +398,9 @@ describe('SaveManager.openInMpv', () => {
       expect(statuses.at(-1)).toBe('player_mpv_sent');
       await manager.openInMpv();
       expect(callbacks).toHaveLength(3);
+      // Another tab's player sent the same video again: this one has no newer request, and waits for nothing.
+      callbacks[2]({ok: false, dropped: true});
+      expect(statuses.at(-1)).toBe(null);
     } finally {
       vi.useRealTimers();
     }

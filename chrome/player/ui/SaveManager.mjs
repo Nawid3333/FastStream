@@ -53,6 +53,8 @@ export class SaveManager {
     // One request at a time: a second click would send the stream twice.
     /** @type {?ReturnType<typeof setTimeout>} */
     this.mpvSending = null;
+    // The newest request: the button's message is its own, also once the button is free again.
+    this.mpvNewest = null;
     // What Utils.downloadURL answered for the last download of downloadURL.
     this.downloadURLDownload = undefined;
     // ... and for each of its downloads: the URL goes once all of them are over.
@@ -119,10 +121,11 @@ export class SaveManager {
     if (this.mpvSending) return;
     // A background that went away never answers: the button is freed after a while. Only this request's answer frees it
     // earlier: one before it can be answered later than that.
-    const sending = this.mpvSending = setTimeout(() => answered(), MPV_ANSWER_WAIT_MS);
+    const sending = this.mpvNewest = this.mpvSending = setTimeout(() => answered(), MPV_ANSWER_WAIT_MS);
     const answered = () => {
       clearTimeout(sending);
       if (this.mpvSending === sending) this.mpvSending = null;
+      return this.mpvNewest === sending;
     };
     this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_sending'), 'info');
 
@@ -155,7 +158,7 @@ export class SaveManager {
    * @param {Array<{name: string, value: string}>} headers
    * @param {number} startTime
    * @param {Array<{label: string, srt: string}>} subtitles
-   * @param {() => void} answered - Called first when the background answers.
+   * @param {() => boolean} answered - Called first when the background answers; whether no newer request was sent.
    */
   sendMpvOpen(source, headers, startTime, subtitles, answered) {
     chrome.runtime.sendMessage({
@@ -170,7 +173,7 @@ export class SaveManager {
       startTime: startTime >= 1 ? startTime : undefined,
       subtitles: subtitles.length > 0 ? subtitles : undefined,
     }, (response) => {
-      answered();
+      const newest = answered();
       if (chrome.runtime.lastError) {
         this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_fail'), 'error', 3000);
         return;
@@ -183,8 +186,11 @@ export class SaveManager {
         this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_vpn'), 'warning', 12000);
         return;
       }
-      // Sent again meanwhile: that request has the button's message.
-      if (response && response.dropped) return;
+      // Sent again meanwhile: by this player, whose newer request has the message, or by another tab's.
+      if (response && response.dropped) {
+        if (newest) this.setStatusMessage(StatusTypes.MPV, null, 'info');
+        return;
+      }
       // Answered no in mpv, or not at all: nothing failed.
       if (response && response.declined) {
         this.setStatusMessage(StatusTypes.MPV, Localize.getMessage('player_mpv_declined'), 'info', 3000);
