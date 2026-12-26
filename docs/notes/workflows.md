@@ -467,10 +467,9 @@
   run, Android, CodeQL, and the Beta run's ten on a pull request that touched the wdio configs,
   which is why those no longer start it). So more groups mostly queue; fewer make every run
   longer. Not done: e2e after `verify` (1.6 more minutes on every green run), Windows playback
-  off pull requests (the system users run). `Unit tests (Windows)` takes 231 s, 199 of them
-  `updateLocal.test.mjs`'s seven runs of the check script (about 19 s each there, 1.3 s on a
-  desktop); not on the critical path (it ends at about 5 minutes), cause not found yet: an
-  analysis cache path tried for it was not written by Windows PowerShell 5.1.
+  off pull requests (the system users run). `Unit tests (Windows)` took 231 s, 199 of them
+  `updateLocal.test.mjs`'s runs of the check script (14 to 19 s each there, 1.3 s on a desktop):
+  its `Get-Command wsl.exe` found none and read every installed module (2026-12-26; `Test-OnPath`).
   `fail-fast: false`, so one failing group does not cancel the others and their lists of
   retried specs. Per-job artifacts: `e2e-retried-<os>-<suite>-<group>`,
   `e2e-logs-<os>-<suite>-<group>`; `e2e-moz-logs-windows-<suite>-<group>` only from the Windows

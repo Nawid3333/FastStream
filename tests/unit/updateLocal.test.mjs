@@ -251,6 +251,25 @@ describe('update-local.ps1', () => {
     expect(JSON.parse(r.stdout)).toEqual(['2.6.1.0', '2.5.9.0', '2.4.13.0', '2.6.1.0', '', '']);
   }, 30000);
 
+  it.runIf(process.platform === 'win32')('Test-OnPath finds a program in a folder of PATH, one written in quotes too', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-on-path-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'there.exe'), '');
+      const r = spawnSync('powershell.exe', [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        `$ErrorActionPreference = 'Stop'; . '${helper}'; $env:PATH += ';;"${dir}"'; ` +
+        `(Test-OnPath 'there.exe'), (Test-OnPath 'missing.exe') -join ' '`,
+      ],
+      {encoding: 'utf8', windowsHide: true});
+      expect(r.stderr).toBe('');
+      expect(r.stdout.trim()).toBe('True False');
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  }, 30000);
+
   // The double-click: a check, then "Update these now?" only when the check exits with 2, and
   // -Apply only on Y. A stand-in update-local.ps1 logs each call; choice reads stdin.
   it.runIf(process.platform === 'win32').each([
