@@ -260,7 +260,7 @@ export class TabHolder {
     this.mpvNextPickTimer = undefined;
     // The mpv window MPV autoplay went on from, which gets that next episode (the helper's id, '' for its own pipe's).
     this.mpvEpisodeWindow = '';
-    // The page MPV autoplay asked for by itself (awaitEpisodeStream), and the tab's page then; null for a key's.
+    // The page mpv's end or key asked for last (awaitEpisodeStream), and the tab's page then.
     /** @type {?{url: ?string, page: number}} */
     this.mpvEpisodeAsked = null;
     // The mpv window the tab's last stream went to, while FastStream follows it. Not persisted: neither are the

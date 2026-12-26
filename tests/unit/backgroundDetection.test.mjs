@@ -527,6 +527,33 @@ describe('the captions of a page', () => {
     expect(bg.sent('LATE_SUBTITLES').map(({message}) => labels(message))).toEqual([['seen-2', 'Deutsch']]);
   });
 
+  it('are the next video\'s when a late look for the video before is answered after them', async () => {
+    let answer = (resolve) => resolve([EN]);
+    bg = await loadBackground({
+      tabs: [{id: 1, url: PAGE}],
+      options: {autoEnableURLs: ['https://site.test/'], replaceDelay: 3000},
+      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ? new Promise((resolve) => answer(resolve)) : undefined,
+    });
+    await bg.navigated(1, PAGE);
+    await bg.frameAdded(1, 0, PAGE, 'page-1');
+    await bg.request({tabId: 1, url: STREAM}, MP4);
+    await sourcesForPlayer();
+    answer = (resolve) => setTimeout(() => resolve([EN]), 2000);
+    await bg.wait(7500);
+    expect(bg.sent('SCRAPE_CAPTIONS').at(-1).message.late).toBe(true);
+    // The next video in place, its list there at once.
+    answer = (resolve) => resolve([DE]);
+    await bg.navigated(1, 'https://site.test/watch/another');
+    await bg.message({type: 'FRAME_REMOVED'}, {tabId: 1, frameId: 5});
+    await bg.request({tabId: 1, url: 'https://cdn.test/v/another.m3u8'}, {responseHeaders: [{name: 'Content-Type', value: 'application/vnd.apple.mpegurl'}]});
+    await bg.wait(200);
+    const {Tabs} = await import('../../chrome/background/background.mjs');
+    const kept = () => Tabs.getTab(1).getFrame(0).getSubtitles().map((sub) => sub.label);
+    expect(kept()).toEqual(['Deutsch']);
+    await bg.wait(2500);
+    expect(kept()).toEqual(['Deutsch']);
+  });
+
   it('name a file the network saw, while the page is still reading it, and no address only the page names', async () => {
     await offPage();
     await bg.request({tabId: 1, url: 'https://cdn.test/s/slow.vtt'}, {responseHeaders: [{name: 'Content-Type', value: 'text/vtt'}]});

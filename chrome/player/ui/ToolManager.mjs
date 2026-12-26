@@ -412,7 +412,8 @@ export class ToolManager {
     }
 
     Utils.setConfig('toolSettings', JSON.stringify(toolSettings));
-    this.fitBar();
+    // A tool dragged out of "more" may still have no room.
+    this.placeTools();
   }
 
   startReorderUI() {
@@ -442,6 +443,6 @@ export class ToolManager {
       this.sortableLeft.option('disabled', true);
       this.sortableExtra.option('disabled', true);
     }
-    this.fitBar();
+    this.placeTools();
   }
 }

@@ -125,10 +125,11 @@ async function fileOf({frame, document, files, choice, from}, index, hold) {
  * @param {Offer} offer
  * @param {number} index
  * @param {(frame: FrameHolder, hold: boolean) => void} hold
+ * @param {() => boolean} wanted - Asked as its turn comes.
  * @return {Promise<?string>} fileOf's, once the page is done with the one before.
  */
-function fileInTurn(offer, index, hold) {
-  const file = (Switching.get(offer.frame) ?? Promise.resolve()).then(() => fileOf(offer, index, hold)).catch((e) => {
+function fileInTurn(offer, index, hold, wanted) {
+  const file = (Switching.get(offer.frame) ?? Promise.resolve()).then(() => wanted() ? fileOf(offer, index, hold) : null).catch((e) => {
     console.warn('The page\'s player did not switch for mpv', e);
     return null;
   });
@@ -155,8 +156,10 @@ export async function pickInMpv(state, pick, {hold, text}) {
     return;
   }
   state.watcher?.notify(entry.label, text('player_page_quality_switching', entry.label));
-  const url = await fileInTurn(found.offer, found.index, hold);
-  if (!state.alive || !state.qualities?.includes(entry)) return;
+  // mpv closed, or plays another stream by now.
+  const wanted = () => state.alive && !!state.qualities?.includes(entry);
+  const url = await fileInTurn(found.offer, found.index, hold, wanted);
+  if (!wanted()) return;
   const taken = url && url.length <= MaxUrlChars ? url : '';
   if (taken) {
     // Before mpv plays it: its path is the stream sent (isSentStream), and the one it still plays stays one.

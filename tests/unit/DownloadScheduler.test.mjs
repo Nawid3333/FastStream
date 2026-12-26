@@ -334,6 +334,16 @@ describe('DownloadScheduler, ranges of one file kept apart (RangeOrder)', () => 
     player.scheduler.predownloadFragments();
     expect(started(player)).toEqual([0, 1, 2, 3, 4]);
   });
+
+  it('places the ranges without times once for a pick, not for each it passes over', () => {
+    const player = apart();
+    const {fragments, scheduler, client} = player;
+    for (const fragment of fragments.slice(2)) fragment.start = fragment.end = -1;
+    fragments[0].status = fragments[1].status = DownloadStatus.DOWNLOAD_INITIATED;
+    const listed = vi.spyOn(client, 'getFragments');
+    expect(scheduler.getNextForward(fragments, 0).sn).toBe(5);
+    expect(listed).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('DownloadScheduler, the RAM budget', () => {

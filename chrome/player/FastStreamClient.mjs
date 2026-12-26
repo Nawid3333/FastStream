@@ -985,11 +985,9 @@ export class FastStreamClient extends EventEmitter {
     /** @type {*} */
     let built = null;
     try {
-      // The same video, or the next stream tried for it: what failed before belongs to its report.
-      // Files go by their name there: another one can have the same.
-      const same = source.identifier === this.source?.identifier &&
-        (source.url === this.source.url || source.url.startsWith('http'));
-      const goesOn = same || source === this.fallbacks.next;
+      // The same video, or the next stream tried for it: what failed before belongs to its report. Not told by the
+      // identifier: two videos can differ in their query alone, two files have one name.
+      const goesOn = !!start.rebuild || !!start.keepChoice || source === this.fallbacks.next || source.url === this.source?.url;
       source = source.copy();
 
       /** @type {string|number|null} */

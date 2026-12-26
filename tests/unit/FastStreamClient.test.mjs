@@ -1054,6 +1054,17 @@ describe('FastStreamClient, the page\'s own media', () => {
     expect(said()).not.toContain('stalled');
   });
 
+  it('notes two videos whose addresses differ in the query alone apart, and one under a renewed link on', async () => {
+    const client = makeClient();
+    const said = () => client.problemLog.events.map(({text}) => text);
+    await setSource(client, makeSource('https://cdn.example/video.mp4?id=1'));
+    client.problemLog.note('stalled');
+    await client.setSource(makeSource('https://cdn.example/video.mp4?id=1&token=new'), [], {rebuild: true});
+    expect(said()).toContain('stalled');
+    await setSource(client, makeSource('https://cdn.example/video.mp4?id=2'));
+    expect(said()).not.toContain('stalled');
+  });
+
   it('starts a video\'s notes once the last one\'s player is gone, and goes on with them for the next stream tried', async () => {
     const client = makeClient();
     const said = () => client.problemLog.events.map(({text}) => text);

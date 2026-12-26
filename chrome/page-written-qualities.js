@@ -228,16 +228,20 @@ const PageWrittenQualities = (() => {
   }
 
   /**
-   * The last part of a file's address, as a page writes it whatever comes before.
+   * The last part of a file's address, as a page writes it whatever comes before: also with its spaces and letters
+   * unescaped, which the browser asks for escaped.
    * @param {string} url
-   * @return {string} Empty for none.
+   * @return {string[]}
    */
-  function fileName(url) {
+  function fileNames(url) {
+    const names = [];
     try {
-      return new URL(url).pathname.split('/').filter(Boolean).pop() || '';
+      names.push(new URL(url).pathname.split('/').filter(Boolean).pop() || '');
+      names.push(decodeURIComponent(names[0]));
     } catch (e) {
-      return '';
+      // No address, or a "%" of the name's own.
     }
+    return names;
   }
 
   /**
@@ -264,7 +268,7 @@ const PageWrittenQualities = (() => {
    * @return {Entry[][]}
    */
   function find(doc, played, resolve, parseFileString) {
-    const names = [...new Set(played.map(fileName))].filter((name) => name.length > 2);
+    const names = [...new Set(played.flatMap(fileNames))].filter((name) => name.length > 2);
     /** @type {Entry[][]} */
     const lists = [];
     const texts = [];

@@ -164,6 +164,19 @@ describe('SCRAPE_CAPTIONS', () => {
       expect(labels(await page.send({type: 'SCRAPE_CAPTIONS'}))).toEqual(['2.0', '2.1', '2.2', '2.3']);
     });
 
+    it('lets go of the last video\'s files once the next one\'s are asked for', async () => {
+      const {page, video} = pageOf();
+      const read = (n) => page.send({type: 'READ_SUBTITLE', url: list(n, 1)[0].url});
+      await page.send({type: 'SCRAPE_CAPTIONS'});
+      await page.send({type: 'SCRAPE_CAPTIONS'});
+      expect(await read(1)).toMatchObject({data: 'WEBVTT'});
+      video.currentSrc = 'blob:https://site.example/2';
+      page.window.player.config.subtitles = list(2, 4);
+      await page.send({type: 'SCRAPE_CAPTIONS'});
+      expect(await read(1)).toBe(null);
+      expect(await read(2)).toMatchObject({data: 'WEBVTT'});
+    });
+
     it('counts how long a list is by that list, not by what was read before', async () => {
       const {page, video} = pageOf(8);
       const known = (await page.send({type: 'SCRAPE_CAPTIONS'})).map((track) => track.source);

@@ -50,12 +50,15 @@ describe('the tools in a bar too narrow for them all', () => {
     const save = vi.spyOn(Utils, 'setConfig').mockImplementation(() => {});
     const manager = new ToolManager({options: {toolSettings}}, {});
     manager.gaveWay = ['playrate'];
-    manager.fitBar = () => {};
+    manager.measureGivingWay = () => ['playrate'];
+    manager.placeTools = vi.fn();
     manager.checkToolsAndSave();
     const order = (location) => Object.entries(toolSettings).filter(([, s]) => s.location === location)
         .sort((a, b) => a[1].priority - b[1].priority).map(([tool]) => tool);
     expect(order('right')).toEqual(['settings', 'sources', 'quality', 'playrate']);
     expect(order('extra')).toEqual(['pip']);
     expect(save).toHaveBeenCalledOnce();
+    // Also with the same tools away as before: one of them may have been dragged into the bar.
+    expect(manager.placeTools).toHaveBeenCalledOnce();
   });
 });

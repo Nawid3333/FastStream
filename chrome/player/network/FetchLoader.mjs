@@ -9,7 +9,7 @@ import {StreamQuery} from './StreamQuery.mjs';
 
 /** @typedef {{aborted: boolean, timedout: boolean, loaded: number, total: number, retry: number, chunkCount: number, bwEstimate: number, loading: {start: number, first: number, body?: number, end: number}, parsing: {start: number, end: number}, buffering: {start: number, first: number, end: number}, error?: {code: number, text: string, retryAfter?: number, page?: string, viaPage?: boolean}}} LoaderStats */
 /** @typedef {{url: string, method?: string, headers?: Object<string, string>, body?: *, responseType?: string, rangeStart: number, rangeEnd: number, tailFrom?: number}} LoaderRequest */
-/** @typedef {{retryDelay: number, timeout: number, firstByteTimeout?: number|((retries: number) => number), maxRetry: number, maxRetryDelay: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
+/** @typedef {{retryDelay: number, timeout: number, firstByteTimeout?: number|((retries: number, viaPage: boolean) => number), maxRetry: number, maxRetryDelay: number, fetchPriority?: 'high'|'low'|'auto'|(() => 'high'|'low'|'auto')}} LoaderConfig */
 /** @typedef {{url: string, status: number, headers: Object<string, string>, data: string|ArrayBuffer}} LoaderResponse */
 /** @typedef {{onError: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onProgress?: (stats: LoaderStats, request: LoaderRequest, data: string|ArrayBuffer, networkDetails: null) => void, onSuccess: (response: LoaderResponse, stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onTimeout: (stats: LoaderStats, request: LoaderRequest, networkDetails: null) => void, onSlowDown?: (retryAfter: number|null) => void, onRefused?: (status: number, url: string) => void, onChunk?: (chunk: Uint8Array, offset: number, answer: PartialAnswer) => void}} LoaderCallbacks */
 /** @typedef {{status: number, contentRange: string, headers: Object<string, string>}} PartialAnswer */
@@ -358,7 +358,7 @@ export class FetchLoader {
     }
     const since = self.performance.now();
     const look = () => {
-      this.armedMs = wait(this.stats.retry);
+      this.armedMs = wait(this.stats.retry, this.viaPage);
       const left = Math.ceil(since + this.armedMs - self.performance.now());
       if (left > 0) {
         this.requestTimeout = self.setTimeout(look, Math.min(left, FIRST_BYTE_LOOK_MS));
@@ -439,11 +439,10 @@ export class FetchLoader {
     // A torn-down attempt's AbortError is no failure of the load: counted, it would retry twice.
     const isStale = () => stats.aborted || controller.signal.aborted;
 
-    this.awaitFirstByte();
-
     const isArrayBuffer = request.responseType === 'arraybuffer';
     const viaPage = PageFetch.routes(request.url);
     this.viaPage = viaPage;
+    this.awaitFirstByte();
     /** @type {Object<string, string>} */
     const pageHeaders = fetchHeaders['Range'] ? {Range: fetchHeaders['Range']} : {};
     let response;
@@ -507,6 +506,8 @@ export class FetchLoader {
       if (isStale()) return;
       // The page's own failure (no answer: 0, or its server's), where the page is known to get this host's media.
       let passing = null;
+      const refused = response;
+      this.viaPage = true;
       try {
         const fromPage = await PageFetch.fetch(request.url, {headers: pageHeaders, signal: controller.signal, priority: fetchPriorityOf(config)});
         if (isStale()) return;
@@ -530,6 +531,7 @@ export class FetchLoader {
         console.warn('The page could not load it either', this.pageFailure);
         passing = {status: 0, text: this.pageFailure, retryAfter: null};
       }
+      if (response === refused) this.viaPage = false;
       if (passing && PageFetch.proved(request.url)) {
         // Tried again later: FastStream's own request is always refused there. A link that ran out can look the same
         // (a page sees a refusal without CORS as no answer), so the link is asked for anew meanwhile.

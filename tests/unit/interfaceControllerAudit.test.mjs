@@ -151,9 +151,11 @@ describe('InterfaceController, the report button', () => {
 
   it('opens GitHub\'s form filled in with the message, and with the page\'s address where it is known', async () => {
     const open = vi.spyOn(EnvUtils, 'openExternalURL').mockImplementation(() => {});
-    for (const answer of [async () => 'https://site.example/watch/5?session=secret#x', async () => {
-      throw new Error('no background');
-    }]) {
+    const answers = [
+      [async () => 'https://site.example/watch/5?session=secret#x', true],
+      [() => Promise.reject(new Error('no background')), false],
+    ];
+    for (const [answer, known] of answers) {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       vi.stubGlobal('chrome', {runtime: {sendMessage: vi.fn(answer)}});
       const self = controller();
@@ -164,7 +166,9 @@ describe('InterfaceController, the report button', () => {
       expect(address).toMatch(/^https:\/\/github\.com\/Nawid3333\/FastStream\/issues\/new\?title=/);
       const body = new URL(address).searchParams.get('body');
       expect(body).toContain('**Message:** It broke');
-      expect(body.includes('**Page:** site.example/watch/5\n')).toBe(warn.mock.calls.length === 0);
+      expect(body.includes('**Page:** site.example/watch/5\n')).toBe(known);
+      expect(body.includes('**Page:**')).toBe(known);
+      expect(warn).toHaveBeenCalledTimes(known ? 0 : 1);
       expect(body).not.toContain('secret');
       open.mockClear();
       warn.mockRestore();

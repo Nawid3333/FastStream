@@ -151,6 +151,17 @@ describe('PageSubtitles.find, the files a player lists', () => {
     }
   });
 
+  it('Playerjs: of a playlist in a script, the episode that plays alone', () => {
+    const episode = (n, name = `ep ${n}`) => `{title:"${n}", file:"https://cdn.example/v/${name}.mp4?t=${n}", subtitle:"[English]https://cdn.example/s/${n}.vtt"}`;
+    const files = (script, playing) => find({doc: documentOf(scripts(script)), playing}).files.map((file) => file.url);
+    const script = `new Playerjs({id:"player", file:[${episode(1)},${episode(2)},${episode(3)}]});`;
+    for (const text of [script, script.replaceAll('/', '\\/')]) {
+      expect(files(text, ['https://cdn.example/v/ep%202.mp4?t=9'])).toEqual(['https://cdn.example/s/2.vtt']);
+    }
+    // None names what plays: as before, whatever there is.
+    expect(files(script, ['blob:https://site.example/1'])).toHaveLength(3);
+  });
+
   it('Playerjs: ends in time on a script that never ends', () => {
     for (const text of [`subtitle:"${'[x]'.repeat(3e6)}"`, `subtitle:"${'[x]y,'.repeat(1e6)}"`, 'subtitle:"[x]y,",'.repeat(5e5), `subtitle:${' '.repeat(5e6)}`]) {
       const start = performance.now();

@@ -91,6 +91,13 @@ describe('lists in the page\'s scripts', () => {
     expect(shown(lists)).toEqual([[`360p=360 ${HOSTER_FILES[0]}`, `720p=720 ${HOSTER_FILES[1]}`, `1080p=1080 ${HOSTER_FILES[2]}`]]);
   });
 
+  it('finds a file by its name as the page wrote it, spaces and letters unescaped', () => {
+    const script = `new Playerjs({file:"[360p]https://cdn.example/Der Käfer low.mp4,[720p]https://cdn.example/Der Käfer high.mp4"});`;
+    expect(read(page([script]), 'https://cdn.example/Der%20K%C3%A4fer%20low.mp4')).toEqual([
+      ['360p=360 https://cdn.example/Der%20K%C3%A4fer%20low.mp4', '720p=720 https://cdn.example/Der%20K%C3%A4fer%20high.mp4'],
+    ]);
+  });
+
   it('reads a DPlayer in a const, set up as its docs do', () => {
     const script = `
       const dp = new DPlayer({

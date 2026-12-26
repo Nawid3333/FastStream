@@ -62,6 +62,15 @@ const PageSubtitles = (() => {
     }
   }
 
+  /** @param {string} path @return {string} As a page may write it: "Film 1.mp4" for "Film%201.mp4". */
+  function decoded(path) {
+    try {
+      return decodeURI(path);
+    } catch (e) {
+      return path;
+    }
+  }
+
   /** @param {string} url @return {string} Without what a session adds to it. */
   const fileOf = (url) => url.split(/[?#]/)[0];
 
@@ -144,6 +153,18 @@ const PageSubtitles = (() => {
     }
 
     /**
+     * @param {string} text - A script's.
+     * @return {boolean} Whether it names a file that plays.
+     */
+    namesPlaying(text) {
+      const plain = text.replace(/\\\//g, '/');
+      return [...this.playing].some((file) => {
+        const path = file.replace(/^[a-z]+:\/\/[^/]*/i, '');
+        return path.length > 1 && (plain.includes(path) || plain.includes(decoded(path)));
+      });
+    }
+
+    /**
      * Drops what belongs to another video, the next episodes or the other films of a page: an entry of a list that
      * names a video that does not play, or one of several with subtitles of their own.
      */
@@ -190,12 +211,27 @@ const PageSubtitles = (() => {
   }
 
   /**
+   * @param {string} text - A script's.
+   * @param {number} at - Where one of an object's fields begins.
+   * @param {number} length - The field's.
+   * @return {string} The object's text around it, up to the next brace each way.
+   */
+  function objectAround(text, at, length) {
+    const before = text.slice(Math.max(0, at - MAX_SETUP), at);
+    const after = text.slice(at + length, at + length + MAX_SETUP);
+    const end = after.search(/[{}]/);
+    return `${before.slice(Math.max(before.lastIndexOf('{'), before.lastIndexOf('}')) + 1)} ${end === -1 ? after : after.slice(0, end)}`;
+  }
+
+  /**
    * Playerjs: its setup string, in a script; it is a string to its player too.
    * @param {Document} doc
    * @param {Files} files
    * @param {Look} left
    */
   function fromScripts(doc, files, left) {
+    /** @type {Array<{entries: ReturnType<typeof parsePlayerjsSubtitle>, plays: boolean}>} */
+    const setups = [];
     // subtitle:"..." in a script, "subtitle":"..." in JSON.
     const pattern = /\bsubtitle["']?\s{0,20}:\s{0,20}(?:"([^"\n]+)"|'([^'\n]+)')/g;
     for (const script of doc.querySelectorAll('script:not([src])')) {
@@ -203,10 +239,14 @@ const PageSubtitles = (() => {
       if (performance.now() > left.until) return;
       if (text.length > MAX_SCRIPT || !text.includes('subtitle')) continue;
       for (const match of text.matchAll(pattern)) {
-        if (performance.now() > left.until) return;
-        parsePlayerjsSubtitle((match[1] || match[2]).slice(0, MAX_SETUP).replace(/\\\//g, '/')).forEach((entry) => files.add(entry));
+        if (performance.now() > left.until) break;
+        const entries = parsePlayerjsSubtitle((match[1] || match[2]).slice(0, MAX_SETUP).replace(/\\\//g, '/'));
+        if (entries.length) setups.push({entries, plays: files.namesPlaying(objectAround(text, match.index, match[0].length))});
       }
     }
+    // Of a playlist's, one for each episode, only that of the one that plays.
+    const own = setups.filter(({plays}) => plays);
+    for (const {entries} of own.length ? own : setups) entries.forEach((entry) => files.add(entry));
   }
 
   /**

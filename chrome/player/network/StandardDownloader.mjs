@@ -1,7 +1,6 @@
 // @ts-check
 import {DownloadStatus} from '../enums/DownloadStatus.mjs';
 import {isLocalDetour} from '../utils/LocalAddress.mjs';
-import {PageFetch} from './PageFetch.mjs';
 import {SpeedTracker} from './SpeedTracker.mjs';
 import {FIRST_BYTE_TIMEOUT_MS, FetchLoader, STALL_TIMEOUT_MS} from './FetchLoader.mjs';
 
@@ -125,12 +124,12 @@ export class StandardDownloader {
    * The first try of a load that has others gives up sooner where the host's answers begin soon. Not through the page: its
    * worker may load a large piece before it answers.
    * @param {DownloadEntry} entry
-   * @return {number|((retries: number) => number)}
+   * @return {number|((retries: number, viaPage: boolean) => number)}
    */
   firstByteWait(entry) {
     const wait = this.manager?.firstByteWait;
     if (!wait || (entry.config?.maxRetry ?? Infinity) < 2) return FIRST_BYTE_TIMEOUT_MS;
-    return (retries) => (retries || PageFetch.routes(entry.url) ? FIRST_BYTE_TIMEOUT_MS : wait.of(hostOf(entry.url), FIRST_BYTE_TIMEOUT_MS));
+    return (retries, viaPage) => (retries || viaPage ? FIRST_BYTE_TIMEOUT_MS : wait.of(hostOf(entry.url), FIRST_BYTE_TIMEOUT_MS));
   }
 
   /**

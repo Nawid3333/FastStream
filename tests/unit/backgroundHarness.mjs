@@ -262,6 +262,8 @@ export async function loadBackground({
     optionsPagesOpened: 0,
     // The browser window (windows.get/update; one window, id 1): its state, and each update.
     windowState: 'maximized',
+    // False: another program is in front (mpv).
+    windowFocused: false,
     windowUpdates: [],
     // storage.local beside the options.
     local: {},
@@ -415,7 +417,7 @@ export async function loadBackground({
       onShown: event(),
     },
     windows: {
-      get: async (windowId) => ({id: windowId, state: bg.windowState}),
+      get: async (windowId) => ({id: windowId, state: bg.windowState, focused: bg.windowFocused}),
       update: async (windowId, info) => {
         bg.windowUpdates.push({windowId, ...info});
         if (info.state) bg.windowState = info.state;

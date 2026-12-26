@@ -1520,7 +1520,7 @@ describe('FetchLoader through the page', () => {
    * A page that answers every request with these (each: [status, headers, body bytes]), in turn.
    * @param {Array<[number, Object<string, string>, number[]]>} answers
    */
-  function pageAnswering(answers) {
+  function pageAnswering(answers, afterMs = 0) {
     const seen = [];
     const connect = vi.fn(() => {
       const listeners = [];
@@ -1529,7 +1529,8 @@ describe('FetchLoader through the page', () => {
           if (typeof msg.id !== 'number') return;
           seen.push(msg);
           const [status, headers, body] = answers[Math.min(seen.length - 1, answers.length - 1)];
-          Promise.resolve().then(() => {
+          const answered = afterMs ? new Promise((resolve) => setTimeout(resolve, afterMs)) : Promise.resolve();
+          answered.then(() => {
             // ['error', message]: the page's fetch failed (a network error).
             if (status === 'error') {
               listeners.forEach((fn) => fn({id: msg.id, error: headers}));
@@ -1696,6 +1697,24 @@ describe('FetchLoader through the page', () => {
     expect(failed.calls.map((c) => c.type)).toEqual(['onError']);
     expect(failed.calls[0].args[0].error).toEqual({code: 0, text: 'NetworkError when attempting to fetch resource.', viaPage: true});
     expect(page.seen).toHaveLength(4);
+  });
+
+  it('gives the page its own time to answer: also when asked after a refusal, and when its route goes meanwhile', async () => {
+    const firstByteTimeout = (retries, viaPage) => (viaPage ? 30000 : 5000);
+    const page = pageAnswering([[206, {'content-range': 'bytes 0-0/9'}, [1]]], 8000);
+    PageFetch.configure({tabId: 1, frameId: 0}, page.connect);
+    const direct = vi.fn(async () => new Response('Forbidden', {status: 403}));
+    vi.stubGlobal('fetch', direct);
+    const config = makeConfig({maxRetry: 6, firstByteTimeout});
+    const refused = await load(makeRequest(), config);
+    expect(refused.calls.map((c) => c.type)).toEqual(['onProgress', 'onSuccess']);
+    expect([direct.mock.calls.length, page.seen.length]).toEqual([1, 1]);
+
+    // Another download's failure takes the host's route away while this one waits.
+    setTimeout(() => PageFetch.unroute('https://example.com/fragment.ts'), 1000);
+    const routed = await load(makeRequest(), config);
+    expect(routed.calls.map((c) => c.type)).toEqual(['onProgress', 'onSuccess']);
+    expect([direct.mock.calls.length, page.seen.length]).toEqual([1, 2]);
   });
 
   it('names no page in an error that never went through one', async () => {

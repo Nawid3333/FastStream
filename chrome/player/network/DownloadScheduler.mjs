@@ -460,13 +460,14 @@ export class DownloadScheduler {
     let busyEnd = -Infinity;
     let busyEndBefore = -Infinity;
     const near = (/** @type {RangeFragment|undefined} */ (fragments[index])?.rangeEnd ?? 0) + apart;
+    const placed = new Map();
     for (let i = index; i < fragments.length; i++) {
       const fragment = /** @type {RangeFragment} */ (fragments[i]);
       if (!fragment) continue;
       if (fragment.status === DownloadStatus.WAITING) {
         if (!apart || fragment.rangeStart === undefined) return nearest ?? fragment;
         nearest ??= fragment;
-        if (this.tooFar(fragment)) return nearest;
+        if (this.tooFar(fragment, placed)) return nearest;
         if (fragment.rangeStart - (fragment.rangeStart < near ? busyEndBefore : busyEnd) >= apart) return fragment;
       } else if (apart && fragment.status === DownloadStatus.DOWNLOAD_INITIATED) {
         busyEndBefore = busyEnd;
@@ -488,13 +489,14 @@ export class DownloadScheduler {
 
   /**
    * @param {Fragment} fragment
+   * @param {Map<string|number, Map<number, Span>>} placed - windowSpan's, for this pass.
    * @return {boolean} Whether predownloadFragments would not download it now, for its place.
    */
-  tooFar(fragment) {
+  tooFar(fragment, placed) {
     const client = this.client;
     if (this.concentrating && !client.isLive() && fragment.start > client.state.currentTime + KEEP_AHEAD_S) return true;
     if (!fragment.canFree() || this.shouldDownloadAll()) return false;
-    const span = this.windowSpan(fragment, new Map());
+    const span = this.windowSpan(fragment, placed);
     return !!span && this.outsideWindow(span);
   }
 

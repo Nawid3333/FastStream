@@ -2532,6 +2532,8 @@ div:not(.reordering)>.volume_block:focus .tooltip .tooltiptext {
 .loop_menu {
     width: 250px;
     padding: 5px 0px;
+    /* The padding counts in the menus' max-height. */
+    box-sizing: border-box;
     font-size: var(--font-size-small);
 }
 

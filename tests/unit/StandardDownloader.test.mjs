@@ -1,6 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
 import {FirstByteWait} from '../../chrome/player/network/FirstByteWait.mjs';
-import {PageFetch} from '../../chrome/player/network/PageFetch.mjs';
 import {StandardDownloader} from '../../chrome/player/network/StandardDownloader.mjs';
 
 // A downloader is free for the next download once cleanup() has run. On a successful
@@ -72,13 +71,13 @@ describe('StandardDownloader', () => {
     const manager = {onDownloaderFinished: vi.fn(), countDownloaded: vi.fn(), firstByteWait};
     const url = 'https://cdn.example/a.ts';
     /** @return {Promise<*>} How long a first try and a second may wait. */
-    const waits = async (config = {}) => {
+    const waits = async (config = {}, viaPage = false) => {
       const downloader = new StandardDownloader(manager);
       downloader.run({url, priority: 0, config, onAbort: vi.fn(), getRequest: async () => ({url, responseType: 'arraybuffer', headers: {}})});
       await vi.waitFor(() => expect(downloader.loader?.config).toBeTruthy());
       const wait = downloader.loader.config.firstByteTimeout;
       downloader.abort();
-      return typeof wait === 'function' ? [wait(0), wait(1)] : wait;
+      return typeof wait === 'function' ? [wait(0, viaPage), wait(1, viaPage)] : wait;
     };
     try {
       expect(await waits()).toEqual([30000, 30000]);
@@ -95,9 +94,7 @@ describe('StandardDownloader', () => {
       expect(await waits({maxRetry: 2})).toEqual([5000, 30000]);
       expect(await waits({maxRetry: 0})).toBe(30000);
       expect(await waits({firstByteTimeout: 10000})).toBe(10000);
-      const routes = vi.spyOn(PageFetch, 'routes').mockReturnValue(true);
-      expect(await waits()).toEqual([30000, 30000]);
-      routes.mockRestore();
+      expect(await waits({}, true)).toEqual([30000, 30000]);
     } finally {
       vi.unstubAllGlobals();
     }

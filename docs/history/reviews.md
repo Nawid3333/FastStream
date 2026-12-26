@@ -2325,3 +2325,27 @@ time runs into the next button at 701 to 714 px was put aside as one for videos 
 
 Found through the CI of #1086: the failed parts' button stood beside the message that the page must be loaded again for up to a
 second (`LinkRecovery.tell`, `InterfaceController.hideFailedParts`).
+
+CodeRabbit on #1100 (9 findings, 2026-12-25), all taken but the last:
+
+- **A report could hold the last video's failures** where two addresses differ in their query alone: what goes on is told by how
+  the source is set (`rebuild`, `keepChoice`, a fallback), no longer by the identifier (`FastStreamClient.setSourceInternal`).
+- **A request through the page could be given up after the short wait meant for the host's own answers**: asked after a refusal, or
+  with the host's route gone meanwhile (`FetchLoader.awaitFirstByte` goes by the attempt's own way).
+- **A late "download refused" marked the next video's save button** (`SaveManager.showSaveFailed`).
+- **A tool dragged out of "more" stayed in a bar without room for it** when the same tools were away as before
+  (`ToolManager.placeTools` after every drag).
+- **The spec of the long menus measured hidden ones**: opened, the loop menu stood 2 px over a low player's edge (`.loop_menu`).
+- Smaller: untimed ranges placed once for a pick (`DownloadScheduler.tooFar`), the bench's failures at most 100 % together, a
+  test that went by the warning in place of the case.
+- Rejected: `pnpm permissions check` may fail in CI. It passes there.
+
+Codex on #1099 (6 findings, 2026-12-26):
+
+- **A quality picked in mpv still switched the page after mpv was closed**, when it waited for the pick before it (`fileInTurn`).
+- **A late look at the subtitles of the video before replaced the next one's** (`sendLateCaptions`).
+- **A Playerjs playlist written into a script gave the subtitles of all its episodes** (`PageSubtitles`, `namesPlaying`).
+- **A list with file names the page wrote unescaped was not found** (`PageWrittenQualities`, `fileNames`).
+- **A page that never loads anew kept every video's subtitle files** (`offeredSubtitles`).
+- Rejected: with a window per stream, mpv's menu offers qualities nobody can answer for. Its script leaves those out while
+  FastStream does not follow the window.

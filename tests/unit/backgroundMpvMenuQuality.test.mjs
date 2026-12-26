@@ -147,6 +147,19 @@ describe('a page menu\'s qualities in mpv\'s quality menu', () => {
     expect(bg.sent('HOLD_PAGE_MEDIA').map((m) => m.message.hold)).toEqual([true, true, false]);
   });
 
+  it('leaves the page alone for a pick still waiting when mpv closed', async () => {
+    const {port, list} = await inMpv({
+      menu: {...MENU, choices: [...MENU.choices, {label: '720p', height: 720, auto: false, selected: false}]},
+      select: (index) => index === 2 ? FILES[2] : new Promise((resolve) => setTimeout(() => resolve(FILES[index]), 300)),
+    });
+    picks(port, pickOf(list, '480p'));
+    picks(port, pickOf(list, '720p'));
+    await bg.wait(100);
+    port.emit({type: 'closed', reason: 'mpv closed'});
+    await bg.wait(1000);
+    expect(bg.sent('PAGE_QUALITY_SELECT').map((m) => m.message.index)).toEqual([1]);
+  });
+
   it('the file switched to is the stream sent: its end goes on to the next episode', async () => {
     const {port, list} = await inMpv({}, {mpvAutoplayNext: true, autoplayCountdown: 0});
     picks(port, pickOf(list, '480p'));

@@ -138,21 +138,28 @@ describe('the control bar at the size of the player', () => {
             });
             list.prepend(...added);
             button.classList.remove('hidden');
+            // A button in "more" shows its menu only with that open.
+            const more = button.closest('.fluid_controls_extra_tools');
+            more?.classList.add('visible');
             menu.style.display = 'block';
             menu.scrollTop = 0;
             const box = menu.getBoundingClientRect();
             const first = added[0].getBoundingClientRect();
             menu.scrollTop = menu.scrollHeight;
-            const last = menu.lastElementChild.getBoundingClientRect();
+            list.scrollTop = list.scrollHeight;
+            // The list's last one shown: another can stand below those added.
+            const last = [...list.children].map((row) => row.getBoundingClientRect()).findLast((row) => row.height > 0) ?? {};
             rows.push({
               menu: menu.className,
               at: `${window.innerWidth} x ${window.innerHeight}`,
               top: Math.round(box.top),
+              seen: box.height > 0 && first.height > 0,
               firstIn: first.top >= box.top - 1 && first.top >= 0,
-              lastIn: last.bottom <= box.bottom + 1,
+              lastIn: last.top >= box.top - 1 && last.bottom <= box.bottom + 1,
               overBar: box.bottom <= document.querySelector('.fluid_controls_bottom_container').getBoundingClientRect().top + 1,
             });
             menu.style.display = 'none';
+            more?.classList.remove('visible');
             added.forEach((row) => row.remove());
           }
           return rows;
@@ -163,6 +170,6 @@ describe('the control bar at the size of the player', () => {
     }
     console.log(measured.map((m) => JSON.stringify(m)).join('\n'));
     expect(measured.length).toBeGreaterThanOrEqual(12);
-    expect(measured.filter((m) => m.top < 0 || !m.firstIn || !m.lastIn || !m.overBar)).toEqual([]);
+    expect(measured.filter((m) => !m.seen || m.top < 0 || !m.firstIn || !m.lastIn || !m.overBar)).toEqual([]);
   });
 });

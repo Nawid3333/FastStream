@@ -42,15 +42,14 @@ extension changes with it, so such a push releases, Firefox updates the extensio
 the next hand-off on the owner's PC shows the "!" until `update-local.cmd` (or
 `install.ps1`) has run.
 
-**Host 35 (2026-12-24, #1076; RequiredHostVersion 35).** A `play` may carry `raise: false`, which MPV autoplay's next
-episode does: an open window takes the stream where it is, behind the browser, and the answer says `focus: 'kept'`. The
+**Host 35 (2026-12-24, #1076; RequiredHostVersion 35).** A `play` may carry `raise: false`, which the next or previous
+episode does, asked for by an end or in mpv: an open window takes the stream where it is, behind the browser, and the answer says `focus: 'kept'`. The
 helper leaves out `fullscreen` then too: the window has what the user gave it since. A new window (none was open on the
 helper's pipe) is raised and fullscreen as ever, and so is a minimized one (`window-minimized`, asked before the load), or
 one that gave no answer to that (an error is an answer: mpv has no window then):
 gpu-next can fail to start a file's video while minimized ("Could not initialize video chain", see Host 30), and mpv ends.
-Whether Windows itself brings a window to the front on `loadfile` was not measured. The extension sends it only for the page autoplay
-itself asked for ("The page the stream came from" below); a click, mpv's own next and previous keys and the queue raise as
-before.
+mpv itself takes the focus only when its window opens (`--focus-on`'s default, `open`), not for a file loaded into it. Which
+streams stay behind: "mpv's window stays where it is" below; a click in the page and the queue raise as before.
 
 **Host 34 (2026-12-12; RequiredHostVersion 34).** Two ways for something else to take mpv's place are closed:
 - **The program is chosen on the PC alone.** The options page's mpv path went out with every `play` and `ping`, and
@@ -921,7 +920,8 @@ script takes only http(s), only for the entry it asked for.
 - *Tests:* `backgroundMpvMenuQuality.test.mjs` (the list, the switch, the hold, foreign and missing answers, a page
   that went, the player's button; every command against the helper's allowlist), `MpvRelayWatch.test.mjs`. The script:
   mpv-config's tests. The two sides together were not run with a real mpv; on the real page the messages were
-  recorded with the helper cut off, and a pick brought its file, also with the tab hidden (7 s).
+  recorded with the helper cut off, and a first pick brought its file, also with the tab hidden (7 s).
+- *Known limit:* a second pick while Firefox is hidden mostly brings none (docs/notes/player.md, "In a hidden page").
 - *Known limit:* an episode that loads while Firefox is hidden goes to mpv without such a list: reading the menu takes
   longer there than the hand-off waits (docs/notes/player.md, "In a hidden page").
 
@@ -1037,10 +1037,12 @@ stream was sent from (`MpvWatch.page`, taken as the hand-off starts; a queued st
   until the new one's stream went to mpv (`followPage`), and MPV switched off in the tab mpv's episode came from still ends it
   (`dropOpenedEpisode`). `MpvWatch.opened` names the tab meanwhile: the same key again waits on,
   and after the minute loads that tab again; the other key goes on from mpv's episode, and the tab it leaves is closed.
-- **Autoplay's own page** (`isAutoplaysPage`, for `raise: false`): `awaitEpisodeStream` notes the address autoplay asked for,
-  followed through the site's redirects (`noteEpisodeRedirect`). A stream from any other page the tab shows while the episode
-  is waited for is the user's pick, and raises mpv. The next page is not known where the page's own button was clicked: the
-  first page after that click counts. A site that rewrites the episode's address by script raises, as before.
+- **mpv's window stays where it is** for an episode mpv went on to (`raise: false`; the owner, 2026-12-25: autoplay has no
+  say in what is in front). Until 2026-12-26 mpv's own `n` and `N` raised it, though it is in front as they are pressed, and
+  so did an episode whose address the site's script had rewritten. `awaitEpisodeStream` notes the address asked for, followed
+  through the site's redirects (`noteEpisodeRedirect`); where the page's own button was clicked it is not known, and the
+  first page after that click counts (`isEpisodesPage`). A stream from another page the tab shows meanwhile raises mpv only
+  where the user can have picked it: the tab is the one shown, in the window in front (`isLookedAt`).
 
 **Debugging.** Add `"debug": true` to
 `%LOCALAPPDATA%\FastStreamMpvHost\config.json` (no reinstall needed, the host

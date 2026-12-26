@@ -2594,7 +2594,11 @@ function sendLateCaptions(player, page, handed) {
     setTimeout(async () => {
       if (!open()) return;
       const sources = /** @type {*} */ (page.handedTo(player.frameId)?.sources);
-      takeScrapedCaptions(page, await scrapeCaptionsTags(page, {known: handed, sources, late: true}));
+      const listed = page.listedCaptions;
+      const subs = await scrapeCaptionsTags(page, {known: handed, sources, late: true});
+      // A later answer is there, the page's next video's.
+      if (!open() || page.listedCaptions !== listed) return;
+      takeScrapedCaptions(page, subs);
       send();
     }, ms);
   }

@@ -66,3 +66,8 @@ export const bench = {
   stallMs: boundedNumber('BENCH_STALL_MS', 60000, 3600000),
   out: path.resolve(import.meta.dirname, '../../../logs/bench'),
 };
+
+const {dropPct, hangPct, mutePct} = bench.line;
+if (dropPct + hangPct + mutePct > 100) {
+  throw new Error(`BENCH_DROP_PCT, BENCH_HANG_PCT and BENCH_MUTE_PCT are ${dropPct + hangPct + mutePct} % together: at most 100`);
+}

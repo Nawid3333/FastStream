@@ -443,6 +443,23 @@ describe('SaveManager.saveVideo: the answer to its download', () => {
     expect(await saveAnswered(7)).toEqual(['save-video', 'player_savevideo_complete', 'info', 2000]);
     expect(DOMElements.download.classList.toggle).toHaveBeenLastCalledWith('failed', false);
   });
+
+  it('leaves the next video\'s button alone when Firefox\'s refusal comes after it', async () => {
+    const {DOMElements} = await import('../../chrome/player/ui/DOMElements.mjs');
+    const {Utils} = await import('../../chrome/player/utils/Utils.mjs');
+    const client = makeClient({
+      canSave: () => ({canSave: true, isComplete: true, canStream: false}),
+      saveVideo: async () => ({blob: new Blob(['video'])}),
+    });
+    const manager = new SaveManager(client);
+    Utils.downloadURL.mockImplementationOnce(async () => {
+      client.player = {};
+      manager.reset();
+      return null;
+    });
+    await manager.saveVideo({});
+    expect(DOMElements.download.classList.toggle).toHaveBeenLastCalledWith('failed', false);
+  });
 });
 
 describe('SaveManager.saveScreenshot', () => {

@@ -991,12 +991,15 @@
     const {videos, tracks, standIn} = subtitleVideos();
     // Without a fragment, unless the site keeps its pages in it (#/episode-5).
     const now = {page: pageAddress().replace(/#(?![/!]).*/, ''), playing: videos[0]?.currentSrc || ''};
-    if (!request.late || !subtitlesOf) {
-      subtitlesOf = now;
-    } else if (now.page !== subtitlesOf.page || (now.playing && subtitlesOf.playing && now.playing !== subtitlesOf.playing)) {
+    const next = !!subtitlesOf && (now.page !== subtitlesOf.page ||
+      (!!now.playing && !!subtitlesOf.playing && now.playing !== subtitlesOf.playing));
+    if (next && request.late) {
       sendResponse([]);
       return true;
     }
+    // A page that never loads anew would keep every video's.
+    if (next) offeredSubtitles.clear();
+    if (!request.late || !subtitlesOf) subtitlesOf = now;
     subtitlesOf.playing ||= now.playing;
 
     const trackElements = tracks.filter((track) => track.src && ScrapedTrackKinds.includes(track.kind)).slice(0, ScrapedTracksMax);
