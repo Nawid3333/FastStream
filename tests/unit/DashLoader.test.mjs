@@ -503,6 +503,7 @@ describe('DashLoader, a manifest of several periods', () => {
       loadedManifests: new Set(),
       emit: vi.fn(),
       client: {getFragment, getFragments: () => []},
+      dash: dashOf(false, 2),
       fragmentRequester: {requestFragment},
       getClient: () => ({downloadManager: {getFile}}),
     };
