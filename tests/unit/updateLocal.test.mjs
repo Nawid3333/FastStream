@@ -251,18 +251,18 @@ describe('update-local.ps1', () => {
     expect(JSON.parse(r.stdout)).toEqual(['2.6.1.0', '2.5.9.0', '2.4.13.0', '2.6.1.0', '', '']);
   }, 30000);
 
-  it.runIf(process.platform === 'win32')('Test-OnPath finds a program in a folder of PATH, one written in quotes too', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-on-path-'));
+  it.runIf(process.platform === 'win32')('Test-OnPath finds a program in a folder of PATH, in quotes or behind one that is no path', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-on-path-it\'s-'));
     try {
       fs.writeFileSync(path.join(dir, 'there.exe'), '');
       const r = spawnSync('powershell.exe', [
         '-NoProfile',
         '-NonInteractive',
         '-Command',
-        `$ErrorActionPreference = 'Stop'; . '${helper}'; $env:PATH += ';;"${dir}"'; ` +
+        `$ErrorActionPreference = 'Stop'; . '${helper}'; $env:PATH += ';;C:\\no|path;"' + $env:FS_TEST_DIR + '"'; ` +
         `(Test-OnPath 'there.exe'), (Test-OnPath 'missing.exe') -join ' '`,
       ],
-      {encoding: 'utf8', windowsHide: true});
+      {encoding: 'utf8', windowsHide: true, env: {...process.env, FS_TEST_DIR: dir}});
       expect(r.stderr).toBe('');
       expect(r.stdout.trim()).toBe('True False');
     } finally {

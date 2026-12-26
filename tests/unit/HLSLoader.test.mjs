@@ -111,6 +111,20 @@ describe('HLSLoader, a download that failed', () => {
     expect(given.onError).not.toHaveBeenCalled();
   });
 
+  it.each(['onAbort', 'onFail'])('says nothing of a playlist hls.js stops in the second before %s is reported', (ended) => {
+    const {player, getFile} = makePlayer();
+    const Loader = hlsLoaderFactory(player);
+    const callbacks = playlistCallbacks();
+    const loader = new Loader();
+    loader.load({url: 'http://127.0.0.1/a.m3u8', type: 'level'}, {}, callbacks);
+    getFile.mock.calls[0][1][ended]({stats: {}});
+    vi.advanceTimersByTime(500);
+    // hls.js asks for the level anew: it stops the last loader, and does not destroy it.
+    loader.abort();
+    vi.advanceTimersByTime(500);
+    expect(callbacks.onError).not.toHaveBeenCalled();
+  });
+
   it('keeps no copy of a live playlist held back for its next part: its address is another one each time', async () => {
     const {player, getFile} = makePlayer();
     const forgetCompletedFile = vi.fn();

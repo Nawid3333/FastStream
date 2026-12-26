@@ -48,7 +48,7 @@ export class HLSFragmentRequester {
   }
 
   /**
-   * Takes over decrypting a playlist's segments, and the first's init segment (EXT-X-KEY before EXT-X-MAP).
+   * Takes over decrypting a playlist's segments and their init segments (EXT-X-KEY before EXT-X-MAP).
    * @param {HlsFragment[]} fragments
    * @return {boolean} False when some are encrypted in a way this cannot decrypt.
    */
@@ -69,8 +69,10 @@ export class HLSFragmentRequester {
       /** @type {{levelkeys?: HlsFragment['levelkeys']|null}} */ (frag).levelkeys = null;
       /** @type {any} */ (frag)._decryptdata = null;
     };
-    takeOver(fragments[0]?.initSegment);
-    fragments.forEach(takeOver);
+    for (const frag of fragments) {
+      takeOver(frag?.initSegment);
+      takeOver(frag);
+    }
     return decryptable;
   }
 

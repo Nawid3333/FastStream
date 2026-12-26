@@ -10,6 +10,7 @@
 // expects one.
 
 import {spawnSync} from 'node:child_process';
+import {createCipheriv} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -273,6 +274,32 @@ function ensureFixture(name, indexFile, inputArgs, outputArgs) {
 }
 
 /**
+ * The muxed stream encrypted with AES-128, its second segment behind an init segment of its own: another address and
+ * another creation time, the same tracks. As a stream goes on after an advertisement.
+ * @return {void}
+ */
+function ensureEncryptedFixture() {
+  const from = path.join(fixturesDir, 'hls-fmp4-muxed');
+  const dir = path.join(fixturesDir, 'hls-fmp4-encrypted');
+  fs.mkdirSync(dir, {recursive: true});
+  const [key, iv] = [Buffer.alloc(16, 7), Buffer.alloc(16, 9)];
+  const write = (name, bytes) => {
+    const cipher = createCipheriv('aes-128-cbc', key, iv);
+    fs.writeFileSync(path.join(dir, name), Buffer.concat([cipher.update(bytes), cipher.final()]));
+  };
+  const init = fs.readFileSync(path.join(from, 'init.mp4'));
+  write('init.mp4', init);
+  init[init.indexOf('mvhd') + 11] ^= 1;
+  write('second.mp4', init);
+  for (const name of ['seg0.m4s', 'seg1.m4s']) write(name, fs.readFileSync(path.join(from, name)));
+  fs.writeFileSync(path.join(dir, 'key.bin'), key);
+  const text = fs.readFileSync(path.join(from, 'index.m3u8'), 'utf8')
+      .replace('#EXT-X-MAP', `#EXT-X-KEY:METHOD=AES-128,URI="key.bin",IV=0x${iv.toString('hex')}\n#EXT-X-MAP`)
+      .replace(/(seg0\.m4s\r?\n)/, '$1#EXT-X-DISCONTINUITY\n#EXT-X-MAP:URI="second.mp4"\n');
+  fs.writeFileSync(path.join(dir, 'index.m3u8'), text);
+}
+
+/**
  * Opens the web player at a given source, same seam as save-video.e2e.mjs.
  * @param {string} source - Media URL to load, passed via the page's hash.
  * @return {Promise<void>}
@@ -436,6 +463,7 @@ describe('Save video (locally generated fMP4)', function() {
     ensureFixture('hls-fmp4-video', 'index.m3u8', ['-i', MP4_FIXTURE, '-c', 'copy'], HLS_OUTPUT);
     // Muxed: the same video plus a generated tone, both in every fragment.
     ensureFixture('hls-fmp4-muxed', 'index.m3u8', TONE_INPUT, HLS_OUTPUT);
+    ensureEncryptedFixture();
     // The same content as two separately delivered tracks.
     ensureFixture('dash-separate', 'manifest.mpd', TONE_INPUT, DASH_OUTPUT);
     // Video-only, cut after 298 of its 300 frames in decode order. The cut depends on no
@@ -546,6 +574,25 @@ describe('Save video (locally generated fMP4)', function() {
     expect(decoded.audio.duration).toBeGreaterThan(9.5);
     expect(decoded.audio.duration).toBeLessThan(10.6);
     expect(decoded.audioToneShare).toBeGreaterThan(0.8);
+  });
+
+  it('plays and saves an encrypted level that names another init segment on its way', async function() {
+    await openPlayer(globalThis.__E2E_FIXTURES_ORIGIN__ + '/fixtures/hls-fmp4-encrypted/index.m3u8');
+    const result = await saveAndInspect();
+    const decoded = result.base64 ? decodeWithFfmpeg(result.base64) : null;
+    delete result.base64;
+
+    console.log('      result:', JSON.stringify(result), 'ffmpeg:', JSON.stringify(decoded));
+    expect(result.saveError).toBe(null);
+    expect(decoded.decodeErrors).toBe('');
+    expect(decoded.video.frames).toBe(sourceFrameCount());
+    expect(decoded.audioToneShare).toBeGreaterThan(0.8);
+    // The part behind the second one plays too.
+    await browser.execute(() => {
+      document.querySelector('video').currentTime = 9;
+    });
+    await browser.waitUntil(async () => browser.execute(() => document.querySelector('video').currentTime > 9.3),
+        {timeout: 15000, timeoutMsg: 'the part behind the second init segment does not play'});
   });
 
   it('saves a DASH stream with separate audio and video tracks, decoding both', async function() {

@@ -16,6 +16,7 @@ import {HLSFragment} from './HLSFragment.mjs';
  */
 export async function readSaveInit(player, stored, fragments) {
   const keyOf = (/** @type {HLSFragment} */ init) => Object.values(init.getContext()).join(' ');
+  const {downloadManager} = player.client;
   const kept = stored[-1];
   /** @type {Map<string, HLSFragment>} */
   const inits = new Map();
@@ -30,8 +31,10 @@ export async function readSaveInit(player, stored, fragments) {
   let first = null;
   for (const [key, init] of inits) {
     const isKept = !!kept && keyOf(kept) === key;
+    // One that playback or an archive brought stays: an archive saved instead needs it.
+    const isLoaded = isKept || !!downloadManager.getEntry(init.getContext());
     const data = await player.readInitSegment(isKept ? kept : init);
-    if (!isKept) player.client.downloadManager.removeFile(init.getContext());
+    if (!isLoaded) downloadManager.removeFile(init.getContext());
     if (first && !await describesSameTracks(first, data)) {
       throw new Error('The stream changes its init segment on the way: one file cannot hold both parts');
     }
@@ -57,7 +60,7 @@ async function describesSameTracks(one, other) {
     return (file.moov?.traks || []).map(({tkhd, mdia}) => {
       const {start = 0, size} = mdia.minf.stbl.stsd;
       return [tkhd.track_id, mdia.mdhd.timescale, data.subarray(start, start + size)].join();
-    });
+    }).sort().join('|');
   });
-  return tracks.join('|') === otherTracks.join('|');
+  return tracks === otherTracks;
 }

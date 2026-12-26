@@ -55,13 +55,14 @@ export function videoTrack({timescale, id = 1}) {
 }
 
 /**
- * The init segment for a track: ftyp, then a moov whose mvex makes it fragmented.
- * @param {Object} track from videoTrack()
+ * The init segment for tracks: ftyp, then a moov whose mvex makes it fragmented.
+ * @param {...Object} tracks from videoTrack()
  * @return {ArrayBuffer}
  */
-export function initSegment(track) {
+export function initSegment(...tracks) {
   ready();
-  const moov = MP4.box(MP4.types.moov, MP4.mvhd(track.timescale, 0), MP4.trak({...track, codecBuffer: HlsMP4.avc1(track)}), HlsMP4.mvex([track]));
+  const traks = tracks.map((track) => MP4.trak({...track, codecBuffer: HlsMP4.avc1(track)}));
+  const moov = MP4.box(MP4.types.moov, MP4.mvhd(tracks[0].timescale, 0), ...traks, HlsMP4.mvex(tracks));
   return concat([MP4.FTYP, moov]).buffer;
 }
 

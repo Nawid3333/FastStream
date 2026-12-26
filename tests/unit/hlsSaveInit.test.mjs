@@ -30,7 +30,7 @@ function level(secondMap, files) {
     makeFragment: (id, sn, fragment) => {
       (store[id] ??= [])[sn] = fragment;
     },
-    downloadManager: {removeFile: vi.fn()},
+    downloadManager: {removeFile: vi.fn(), getEntry: vi.fn()},
   };
   const lines = [
     '#EXTM3U',
@@ -74,6 +74,22 @@ describe('readSaveInit', () => {
     expect(player.client.downloadManager.removeFile.mock.calls.map(([{url}]) => url)).toEqual(['https://cdn.test/v/second.mp4']);
   });
 
+  it.each([['fits', MAIN], ['does not fit', OTHER_SIZE]])('keeps one that playback or an archive brought: an archive saved needs it (it %s)', async (_, second) => {
+    const {stored, player} = level('second.mp4', {'main.mp4': MAIN, 'second.mp4': second});
+    player.client.downloadManager.getEntry.mockImplementation(({url}) => (url.endsWith('/second.mp4') ? {} : undefined));
+    await readSaveInit(player, stored, [...stored]).catch(() => {});
+    expect(player.client.downloadManager.removeFile).not.toHaveBeenCalled();
+  });
+
+  it('takes one that lists the same tracks in another order, but not one whose tracks changed places', async () => {
+    const [one, two] = [videoTrack({timescale: 1000}), {...videoTrack({timescale: 90000, id: 2}), width: 128}];
+    const first = new Uint8Array(initSegment(one, two));
+    const turned = level('second.mp4', {'main.mp4': first, 'second.mp4': new Uint8Array(initSegment(two, one))});
+    expect(await readSaveInit(turned.player, turned.stored, [...turned.stored])).toBe(first);
+    const swapped = level('second.mp4', {'main.mp4': first, 'second.mp4': new Uint8Array(initSegment({...one, id: 2}, {...two, id: 1}))});
+    await expect(readSaveInit(swapped.player, swapped.stored, [...swapped.stored])).rejects.toThrow(/init segment/);
+  });
+
   it.each([['clock', OTHER_CLOCK], ['picture size', OTHER_SIZE]])('fails the save when another one has another %s', async (_, second) => {
     const {stored, player} = level('second.mp4', {'main.mp4': MAIN, 'second.mp4': second});
     await expect(readSaveInit(player, stored, [...stored])).rejects.toThrow(/init segment/);
@@ -87,21 +103,22 @@ describe('readSaveInit', () => {
 
   it('ends HLSPlayer\'s save before it reads a segment', async () => {
     const {stored, player} = level('second.mp4', {'main.mp4': MAIN, 'second.mp4': OTHER_SIZE});
-    const getEntry = vi.fn(async () => {
+    const requestFragment = vi.fn(async () => {
       throw new Error('a segment was read');
     });
-    Object.assign(player.client.downloadManager, {downloaderLimit: () => 3, getEntry});
+    const {getEntry} = Object.assign(player.client.downloadManager, {downloaderLimit: () => 3});
     const saving = HLSPlayer.prototype.saveVideo.call({
       ...player,
       client: {...player.client, getFragments: (id) => (id ? stored : undefined)},
-      fragmentRequester: {requestFragment: getEntry},
+      fragmentRequester: {requestFragment},
       getCurrentVideoLevelID: () => 'v',
       getCurrentAudioLevelID: () => null,
       getIndexes: () => ({trackID: 0, levelID: 0}),
       hls: {levels: [{details: {totalduration: 8}}], audioTracks: [], audioTrack: -1},
     }, {partialSave: false, registerCancel: () => {}, onProgress: () => {}});
     await expect(saving).rejects.toThrow(/init segment/);
-    expect(getEntry).not.toHaveBeenCalled();
+    expect(requestFragment).not.toHaveBeenCalled();
+    expect(getEntry.mock.calls.map(([{url}]) => url).filter((url) => url.endsWith('.m4s'))).toEqual([]);
   });
 
   it('is null for a transport stream', async () => {

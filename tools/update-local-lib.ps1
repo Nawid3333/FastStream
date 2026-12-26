@@ -96,7 +96,8 @@ function ConvertFrom-WslVersionText([string]$Text) {
 # took 13 s on GitHub's Windows runner.
 function Test-OnPath([string]$Name) {
     foreach ($folder in $env:PATH.Split(';')) {
-        if ($folder -and [IO.File]::Exists([IO.Path]::Combine($folder.Trim('"'), $Name))) { return $true }
+        # Not Path.Combine: it throws for an entry that is no path.
+        if ($folder -and [IO.File]::Exists($folder.Trim('"') + '\' + $Name)) { return $true }
     }
     return $false
 }

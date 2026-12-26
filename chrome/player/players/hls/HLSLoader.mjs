@@ -281,6 +281,8 @@ export function HLSLoaderFactory(player) {
       }
       // hls.js's playlist loader passes no onAbort: a failure goes as an error, which hls.js retries.
       const playlistFailed = () => {
+        // Said a second late: hls.js can have asked for the playlist anew meanwhile, and stopped this loader.
+        if (this.abortedByHls) return;
         const error = this.stats.error || {code: 0, text: 'Download failed'};
         this.callbacks?.onError?.(error, /** @type {HlsLoadContext} */ (this.context), null, this.stats);
       };
@@ -351,7 +353,7 @@ export function HLSLoaderFactory(player) {
           this.stats.aborted = true;
           if (this.callbacks?.onAbort) this.callbacks.onAbort(this.stats, /** @type {HlsLoadContext} */ (this.context), null, null);
           // Stopped by the player (downloads paused, one connection fewer), not by hls.js, which would wait for good.
-          else if (isPlaylist && !this.abortedByHls) setTimeout(playlistFailed, 1000);
+          else if (isPlaylist) setTimeout(playlistFailed, 1000);
         },
       }, PLAYBACK_PRIORITY);
     }

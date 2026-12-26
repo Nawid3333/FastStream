@@ -54,9 +54,10 @@ const IV_HEX = '000102030405060708090a0b0c0d0e0f';
 /**
  * A media playlist with one key for all of it, put before its EXT-X-MAP.
  * @param {string} key - The EXT-X-KEY attributes.
+ * @param {string[]} [more] - Lines after the first two segments.
  * @return {Object[]} The hls.js fragments of the playlist.
  */
-function parse(key) {
+function parse(key, more = []) {
   const text = [
     '#EXTM3U',
     '#EXT-X-VERSION:7',
@@ -68,6 +69,7 @@ function parse(key) {
     'seg0.m4s',
     '#EXTINF:4,',
     'seg1.m4s',
+    ...more,
     '#EXT-X-ENDLIST',
     '',
   ].join('\n');
@@ -97,6 +99,16 @@ describe('HLSFragmentRequester.takeOverDecryption', () => {
     expect(init.fs_oldcryptdata.method).toBe('AES-128');
     expect(init.fs_oldcryptdata.uri).toBe('http://127.0.0.1/stream/key.bin');
     expect(Buffer.from(init.fs_oldcryptdata.iv).toString('hex')).toBe(IV_HEX);
+  });
+
+  it('takes a later init segment over too: a playlist can change its EXT-X-MAP', () => {
+    const fragments = parse(AES_128, ['#EXT-X-DISCONTINUITY', '#EXT-X-MAP:URI="second.mp4"', '#EXTINF:4,', 'seg2.m4s']);
+    const init = fragments[2].initSegment;
+    expect(init.url).toBe('http://127.0.0.1/stream/second.mp4');
+    expect(init.encrypted).toBe(true);
+    expect(HLSFragmentRequester.takeOverDecryption(fragments)).toBe(true);
+    expect(init.decryptdata).toBe(null);
+    expect(init.fs_oldcryptdata.uri).toBe('http://127.0.0.1/stream/key.bin');
   });
 
   it('takes the segments over as before', () => {

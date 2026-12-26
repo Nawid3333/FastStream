@@ -2420,6 +2420,11 @@ faults, each proven by a script before it was fixed.
 - **Firefox VPN switched twice within ten seconds, and one file came after all: the video stood still for good.** Found in a CI run
   that failed twice (`firefox-vpn-switched.e2e.mjs`): a file since the switch counted as "the link works", though everything after it
   was refused. A video that stands still with a refused link loads its page again (`LinkRecovery.standsStill`).
+- **CodeRabbit's review of these fixes (#1102) found six more, all real**: an encrypted stream's later init segments kept hls.js's
+  key, so such a save failed (`takeOverDecryption` took over the first alone); a later init segment that playback had loaded was
+  dropped from the store after the check, and missed in an archive saved instead; the same tracks in another order counted as
+  others; a playlist hls.js had given up in the second before its error was reported got the error all the same; `Test-OnPath`
+  stopped at a PATH entry that is no path, and its test at a temp folder with an apostrophe.
 
 Checked, nothing found: the native helper's message checks and start of mpv, `MpvRelayWatch`, what the player's interface runs all
 the time.
