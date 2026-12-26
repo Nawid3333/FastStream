@@ -166,15 +166,17 @@ export function isPageMenuFile(frame, url) {
  * @param {string[]} own - The addresses of the file it plays.
  * @param {?MenuChoice} choice - The file the page loads is noted as its.
  * @param {string[]} [playing] - The video's files: the page's player on another one is left alone.
+ * @param {boolean} [hold] - Keeps the frame's media paused from the switch on, until HOLD_PAGE_MEDIA lets go.
  * @return {Promise<?{url: string, width: number, height: number}>} Null when it loads no other file.
  */
-export function switchPageMenu(frame, control, own, choice, playing) {
+export function switchPageMenu(frame, control, own, choice, playing, hold = false) {
   const tab = frame.tab;
   const select = askPage(tab.tabId, {
     type: MessageTypes.PAGE_QUALITY_SELECT,
     id: control.id,
     index: control.index,
     ...(playing && {playing}),
+    ...(hold && {hold}),
   }, frame.frameId).then((switched) => {
     const next = typeof switched?.url === 'string' && /^https?:/.test(switched.url) && !own.includes(switched.url) ?
       switched.url : null;

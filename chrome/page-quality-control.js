@@ -852,16 +852,20 @@ const PageQualityControl = (() => {
    * @param {number} index - In its choices.
    * @param {string[]} [playing] - Files of the video meant: none is switched when the player went on to another. The
    *   quality in use already is answered with its file.
+   * @param {() => void} [beforePick] - Called once the entry of that video is found, right before its click.
    * @return {Promise<{url?: string, width?: number, height?: number, changed: boolean, error?: string}>}
    */
-  function select(id, index, playing) {
+  function select(id, index, playing, beforePick) {
     return serial(async () => {
       const known = found.get(id);
       const label = known?.labels[index];
       if (!known || !label) return {changed: false, error: 'unknown'};
-      // A file this script did not switch to: the player went on to another video.
-      if (!known.files.has(fileOf(known.video))) known.files = new Set([fileOf(known.video)]);
-      if (Array.isArray(playing) && !playing.some((url) => known.files.has(url))) return {changed: false, error: 'another video'};
+      const another = () => {
+        // A file this script did not switch to: the player went on to another video.
+        if (!known.files.has(fileOf(known.video))) known.files = new Set([fileOf(known.video)]);
+        return Array.isArray(playing) && !playing.some((url) => known.files.has(url));
+      };
+      if (another()) return {changed: false, error: 'another video'};
       const root = playerRoot(known.video);
       const opener = () => known.path.length ? findStep(root, known.path[0]) : null;
       /** @type {Item[]|string} */
@@ -878,6 +882,12 @@ const PageQualityControl = (() => {
         await closeMenus(opener(), isOpen(known));
         return {changed: false, error: 'menu: ' + (typeof items === 'string' ? items : 'item')};
       }
+      // Opening the menu may have taken long.
+      if (another()) {
+        await closeMenus(opener(), isOpen(known));
+        return {changed: false, error: 'another video'};
+      }
+      beforePick?.();
       const inUse = known.selected[index];
       const before = new Map(pageVideos().map((video) => [video, video.currentSrc]));
       /** @type {?Event} */

@@ -917,9 +917,9 @@ export function onMpvWatchEvent(state, event) {
     answerOffer(state, event.id, event.choice);
   } else if (event.type === 'quality') {
     pickInMpv(state, event.pick, {
-      hold: (frame, held) => {
-        if ((Options.mpvPausePage || !held) && isTabOpen(frame.tab)) sendPageMediaHold(frame.tab, held);
-      },
+      release: Options.mpvPausePage ? (frame) => {
+        if (isTabOpen(frame.tab)) sendPageMediaHold(frame.tab);
+      } : null,
       text: (key, label) => chrome.i18n.getMessage(key, [label]) || label,
     }).catch((e) => console.error('A quality picked in mpv failed', e));
   } else if (event.type === 'queued') {

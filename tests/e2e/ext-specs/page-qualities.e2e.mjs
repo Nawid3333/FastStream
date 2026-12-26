@@ -264,8 +264,9 @@ describe('A page that offers its video in several qualities', function() {
       const started = new WeakMap();
       HTMLVideoElement.prototype.getVideoPlaybackQuality = function() {
         if (!started.has(this)) started.set(this, performance.now());
-        const total = Math.floor((performance.now() - started.get(this)) * 30 / 1000);
-        return {totalVideoFrames: total, droppedVideoFrames: Math.floor(total / 3), corruptedVideoFrames: 0, creationTime: performance.now()};
+        // By threes: exactly a third of any stretch, however late a slow machine counts.
+        const thirds = Math.floor((performance.now() - started.get(this)) * 10 / 1000);
+        return {totalVideoFrames: thirds * 3, droppedVideoFrames: thirds, corruptedVideoFrames: 0, creationTime: performance.now()};
       };
       Object.assign(window.fastStream.droppedFrameWatch, {windowMs: 3000, warmupMs: 1000});
     });
@@ -274,9 +275,14 @@ describe('A page that offers its video in several qualities', function() {
     await browser.waitUntil(() => browser.execute(() => window.fastStream.getMenuVideoLevelID() === 'page-quality:0'),
         {timeout: 30000, interval: 250, timeoutMsg: 'the player never lowered the quality'});
     const said = en.player_quality_lowered.message.replace('$1', '360p').replace('$2', '33').replaceAll('$3', '720p');
-    await browser.waitUntil(() => browser.execute((said) => Array.from(document.querySelectorAll('.mainplayer .status_message'))
-        .some((el) => el.style.display !== 'none' && el.textContent === said), said),
-    {timeout: 5000, timeoutMsg: `the player did not say "${said}"`});
+    let shown = [];
+    await browser.waitUntil(async () => {
+      shown = await browser.execute(() => Array.from(document.querySelectorAll('.mainplayer .status_message'))
+          .filter((el) => el.style.display !== 'none').map((el) => el.textContent));
+      return shown.includes(said);
+    }, {timeout: 5000}).catch(() => {
+      throw new Error(`the player did not say "${said}" but ${JSON.stringify(shown)}`);
+    });
 
     // The user picks 720p again in the quality menu: it stays, whatever it drops.
     await browser.waitUntil(async () => (await playerState()).width === 640,

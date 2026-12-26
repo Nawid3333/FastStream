@@ -7,11 +7,13 @@ const PageSubtitles = (() => {
    * @typedef {{url: string, label: string, language: string, chosen: boolean}} SubtitleFile
    * @typedef {{id: string, text: string, label: string, language: string, chosen: boolean}} SubtitleText
    */
-  const {field, call, number, items, globals, plainText, look, walk, around} = PageObjects;
+  const {field, call, data, number, items, globals, plainText, look, walk, around} = PageObjects;
   /** @typedef {ReturnType<typeof look>} Look */
   /** @typedef {{object: *, key: string, up: ?Place, entry: boolean, depth: number}} Place */
 
   const MAX_FILES = 64;
+  // Met before those of other videos go (settle): a season's.
+  const MAX_MET = 2048;
   const MAX_TEXTS = 16;
   const MAX_CUES = 20000;
   // Characters of one track's text.
@@ -64,6 +66,8 @@ const PageSubtitles = (() => {
 
   /** @param {string} url @return {string} Without what a session adds to it. */
   const fileOf = (url) => url.split(/[?#]/)[0];
+  /** @param {string} url @return {string} As it is asked for. */
+  const bare = (url) => url.split('#')[0];
 
   /** The files found, each address once. */
   class Files {
@@ -75,12 +79,12 @@ const PageSubtitles = (() => {
       this.base = base;
       this.playing = new Set(playing.map(fileOf));
       // As asked for: a site can have one file name for all its videos.
-      this.requested = new Set(playing);
+      this.requested = new Set(playing.map(bare));
       /** @type {Map<string, SubtitleFile & {place: ?Place}>} */
       this.byUrl = new Map();
       /** @type {Map<Place, Array<string>>} The videos named in an entry of a list. */
       this.videos = new Map();
-      /** @type {Array<*>} Tracks that hold cues and name no file. */
+      /** @type {Array<Place>} Tracks that hold cues and name no file. */
       this.tracks = [];
       // Whether a list was found: a file on its own may be the one shown, of a list further out.
       this.listed = false;
@@ -96,7 +100,7 @@ const PageSubtitles = (() => {
       const known = this.byUrl.get(address.href);
       if (known) {
         known.chosen ||= !!chosen;
-      } else if (this.byUrl.size < MAX_FILES) {
+      } else if (this.byUrl.size < MAX_MET) {
         this.byUrl.set(address.href, {url: address.href, label: plainText(label, 80), language: languageOf(language), chosen: !!chosen, place});
       }
     }
@@ -120,12 +124,12 @@ const PageSubtitles = (() => {
     meet(place, own) {
       const addresses = Array.from(own, ([key, value]) => ({key, address: addressOf(value, this.base)}))
           .flatMap(({key, address}) => address ? [{key, address}] : []);
-      const videos = addresses.filter(({address}) => VIDEO_NAME.test(address.pathname)).map(({address}) => fileOf(address.href));
+      const videos = addresses.filter(({address}) => VIDEO_NAME.test(address.pathname)).map(({address}) => bare(address.href));
       if (videos.length) {
         for (let at = /** @type {?Place} */ (place); at; at = at.up) if (at.entry) this.videos.set(at, [...this.videos.get(at) || [], ...videos]);
         return;
       }
-      if (own.has('cues_') || own.has('cues')) this.tracks.push(place.object);
+      if (own.has('cues_') || own.has('cues')) this.tracks.push(place);
 
       const under = [place.key, place.up?.key, place.up?.up?.key].join(' ');
       const spoken = SUBTITLE_WORD.test(under) || KINDS.includes(own.get('kind'));
@@ -156,7 +160,7 @@ const PageSubtitles = (() => {
         // Playerjs's "[720p]url,[480p]url or url" too.
         for (const part of value.split(/\[[^\]]{0,80}\]|,(?=\s*\[)|\s+or\s+/)) {
           const address = addressOf(part.trim().replaceAll(' ', '%20'), this.base);
-          if (address && this.requested.has(address.href)) return 2;
+          if (address && this.requested.has(bare(address.href))) return 2;
           if (address && this.playing.has(fileOf(address.href))) named = 1;
         }
       }
@@ -171,7 +175,7 @@ const PageSubtitles = (() => {
       /** @param {?Place} place @return {Array<Place>} The entries it is in; a React child without a key is none. */
       const within = (place) => {
         const out = [];
-        for (let at = place?.up; at; at = at.up) if (at.entry && !(field(at.object, '$$typeof') && !field(at.object, 'key'))) out.push(at);
+        for (let at = place?.up; at; at = at.up) if (at.entry && !(data(at.object, '$$typeof') && !data(at.object, 'key'))) out.push(at);
         return out;
       };
       /** @type {Map<*, Set<Place>>} The entries with subtitles, by their list. */
@@ -179,13 +183,16 @@ const PageSubtitles = (() => {
       for (const {place} of this.byUrl.values()) {
         for (const at of within(place)) having.set(at.up?.object, (having.get(at.up?.object) || new Set()).add(at));
       }
-      for (const [url, {place}] of this.byUrl) {
-        const another = within(place).some((at) => {
-          const videos = this.videos.get(at) || [];
-          return !videos.some((video) => this.playing.has(video)) && (videos.length > 0 || Number(having.get(at.up?.object)?.size) > 1);
-        });
-        if (another) this.byUrl.delete(url);
-      }
+      // The lists that name what plays to the letter: there an entry with the same file but another query is another video.
+      const exact = new Set();
+      for (const [at, videos] of this.videos) if (videos.some((video) => this.requested.has(video))) exact.add(at.up?.object);
+      const ofAnother = (/** @type {?Place} */ place) => within(place).some((at) => {
+        const videos = this.videos.get(at) || [];
+        const plays = videos.some((video) => exact.has(at.up?.object) ? this.requested.has(video) : this.playing.has(fileOf(video)));
+        return !plays && (videos.length > 0 || Number(having.get(at.up?.object)?.size) > 1);
+      });
+      for (const [url, {place}] of this.byUrl) if (ofAnother(place)) this.byUrl.delete(url);
+      this.tracks = this.tracks.filter((place) => !ofAnother(place));
       this.listed &&= this.byUrl.size > 0;
     }
   }
@@ -250,12 +257,12 @@ const PageSubtitles = (() => {
 
   /**
    * DPlayer, held by no element: its menu's items, then the one it plays, in a <track> of kind "metadata".
-   * @param {Document} doc
+   * @param {Document|Element} player - The video's own, else the page.
    * @param {Files} files
    */
-  function fromMenu(doc, files) {
-    const playing = field(doc.querySelector('track.dplayer-subtrack'), 'src');
-    for (const item of Array.from(doc.querySelectorAll('.dplayer-subtitles-item[data-subtitle]')).slice(0, MAX_FILES)) {
+  function fromMenu(player, files) {
+    const playing = field(player.querySelector('track.dplayer-subtrack'), 'src');
+    for (const item of Array.from(player.querySelectorAll('.dplayer-subtitles-item[data-subtitle]')).slice(0, MAX_FILES)) {
       const url = item.getAttribute('data-subtitle');
       files.add({url, label: item.textContent, chosen: !!url && addressOf(url, files.base)?.href === playing});
     }
@@ -263,14 +270,30 @@ const PageSubtitles = (() => {
   }
 
   /**
-   * @param {*} page
-   * @return {Array<*>} What plays in the players that keep it in a closure, by the player's own call.
+   * @param {*} container - A player's element, in the page.
+   * @param {Array<?Element|undefined>} elements - The video, and what took its place.
+   * @return {boolean} Whether it holds one of them; true for a player that does not tell its element.
    */
-  function opened(page) {
+  function holds(container, elements) {
+    return !container || elements.some((element) => !!element && call(container, 'contains', [field(element, 'wrappedJSObject') || element]));
+  }
+
+  /**
+   * @param {*} page
+   * @param {Array<?Element|undefined>} elements - holds's.
+   * @return {Array<*>} What plays in the players that keep it in a closure, by the player's own call: of several, in the
+   *   one with the video, where one tells.
+   */
+  function opened(page, elements) {
+    const own = (/** @type {Array<*>} */ players, /** @type {(player: *) => *} */ containerOf) => {
+      const found = players.length > 1 ? players.filter((player) => holds(containerOf(player), elements)) : [];
+      return found.length ? found : players;
+    };
     return [
       call(call(page, 'jwplayer'), 'getPlaylistItem'),
-      ...items(field(field(page, 'Artplayer'), 'instances')).map((art) => field(art, 'option')),
-      ...items(call(field(page, 'OvenPlayer'), 'getPlayerList'))
+      ...own(items(field(field(page, 'Artplayer'), 'instances')), (art) => field(field(art, 'template'), '$container'))
+          .map((art) => field(art, 'option')),
+      ...own(items(call(field(page, 'OvenPlayer'), 'getPlayerList')), (player) => call(player, 'getContainerElement'))
           .map((player) => items(call(player, 'getPlaylist'))[number(call(player, 'getCurrentPlaylist'))]),
     ];
   }
@@ -338,12 +361,12 @@ const PageSubtitles = (() => {
     };
     const readers = [
       // Quick, and before the walks, which may take all the time there is.
-      () => fromMenu(doc, files),
+      () => fromMenu(video?.closest?.('.dplayer') || doc, files),
       () => fromScripts(doc, files, left),
       () => {
         if (video && page) for (const roots of around(video, left, standIn)) if (!files.listed) search(roots);
       },
-      () => page && search(opened(page)),
+      () => page && search(opened(page, [video, standIn])),
       () => page && search([globals(page)]),
     ];
     for (const read of readers) {
@@ -354,13 +377,13 @@ const PageSubtitles = (() => {
         console.warn('Reading a page player\'s subtitles failed', e);
       }
     }
-    const found = [...files.byUrl.values()].map(({place, ...file}) => file);
+    const found = [...files.byUrl.values()].slice(0, MAX_FILES).map(({place, ...file}) => file);
     // JW Player tells the one it shows by its label.
     const jw = page && call(page, 'jwplayer');
     const captions = items(call(jw, 'getCaptionsList'));
     const shown = field(captions[number(call(jw, 'getCurrentCaptions'))], 'label');
-    if (captions.length) found.forEach((file) => file.chosen = !!file.label && file.label === shown);
-    return {files: found, texts: textsOf(files.tracks, videos, trackElements)};
+    if (captions.length && holds(call(jw, 'getContainer'), [video, standIn])) found.forEach((file) => file.chosen = !!file.label && file.label === shown);
+    return {files: found, texts: textsOf(files.tracks.map(({object}) => object), videos, trackElements)};
   }
 
   /**

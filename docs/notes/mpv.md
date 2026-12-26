@@ -910,8 +910,9 @@ script takes only http(s), only for the entry it asked for.
   mpv gets the new address; the earlier ones still count as the stream sent (`before`). A page that stands on that
   quality already answers with the file it plays. One that cannot switch: an empty answer, never the old address, whose
   failed load would end the video mpv plays.
-- *The page* stays paused meanwhile (`HOLD_PAGE_MEDIA`, let go 3 s after its switch): its player starts the
-  new file by itself. Only with "Pause the page's video".
+- *The page* stays paused meanwhile (`hold` of `PAGE_QUALITY_SELECT`, from right before the click, once the page's player is
+  known to play that video; `HOLD_PAGE_MEDIA` lets go 3 s after its switch): its player starts the new file by itself.
+  Only with "Pause the page's video".
 - *Every way to mpv:* the allowlist's, the shortcut's, autoplay's next episode, a queued stream and the
   player's button (its source's entries, only from the page frame it sits in). Each needs the watch: with
   a window per stream, or an mpv setup without this script, the entries with files stay, the others are left out.

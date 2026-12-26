@@ -2355,3 +2355,28 @@ texts go, their addresses stay), **episodes told apart by the query alone, or wr
 (`namesPlaying` compares addresses), **a look out of time dropped what it had found**. Left as it is: whether the user picked what the
 tab shows instead of the episode is told by whether they look at that tab (`isLookedAt`). Wrong only within the seconds an episode
 takes to load, for a site that rewrites its address while the user watches it, or a pick in a tab left at once.
+
+CodeRabbit on #1099 (17 findings, 2026-12-26), 15 taken:
+
+- **A quality picked in mpv paused the page before it was known to play that video**: the pause goes with the switch now, right
+  before the click, and the video is checked again once the menu is open (`PageQualityControl.select`, its `beforePick`).
+- **Of a season, the files of the first episodes filled the list of 64** before the others' were dropped (`MAX_MET`).
+- **Episodes with one file name and another query** counted as the same one, and **the cues the page had read for other episodes**
+  stayed (`Files.settle`).
+- **With several DPlayers, Artplayers, OvenPlayers or a JW Player on a page**, another one's subtitles or choice were taken
+  (`fromMenu`, `opened`, `holds`).
+- **A state of two values was read as a `useMemo`**, its second lost; a list's getters ran (`PageObjects`).
+- **Playerjs's string with an apostrophe in a name, a file named by one or two characters, a name a script writes escaped** were
+  not found (`PageWrittenQualities`).
+- **A track listed by its name was never shown by itself** once its text came; synced or saved after a long read, it could be
+  another video's by then (`SubtitlesManager`).
+- In part: the cues a page gave its other `<video>`s stay listed, as the files of their `<track>` elements do.
+- Rejected: **captions found late are listed though another source of the page plays by then**: the page's captions stay with a
+  picked source on purpose. **A choice kept for a source that waits behind another video's** may add that one's failures to a
+  report: a few lines more in a text the user reads before sending it.
+
+`page-qualities.e2e.mjs` asked for "33%" of frames counted in whole numbers: 34 on a slow runner in one of three runs.
+
+Codex on those fixes, two taken: **the page stayed paused for good** where its option was switched off between two picks (the second
+one stopped the first one's timer), and two getters of a page's own objects ran (`Files.settle`). Rejected: a cue track that two
+episodes of a list share is the first one's.

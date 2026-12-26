@@ -102,34 +102,33 @@ function offerOf(pick) {
  * for an address it does not have any more, or that did not open (signed ones run out).
  * @param {Offer} offer
  * @param {number} index
- * @param {(frame: FrameHolder, hold: boolean) => void} hold - Keeps the page's media paused meanwhile.
+ * @param {?((frame: FrameHolder) => void)} release - Lets go of the page's media, kept paused meanwhile; null: not kept.
  * @return {Promise<?string>}
  */
-async function fileOf({frame, document, files, choice, from}, index, hold) {
+async function fileOf({frame, document, files, choice, from}, index, release) {
   const control = from[index].control;
   if (!control || !frame.isTracked() || (frame.documentKey ?? null) !== document) return null;
-  clearTimeout(Releases.get(frame));
-  hold(frame, true);
+  if (release) clearTimeout(Releases.get(frame));
   try {
     const playing = [...files, ...from.flatMap((entry) => entry.url || [])].map((url) => url.replace(/#.*$/, ''));
-    const switched = await switchPageMenu(frame, control, [], choice, playing);
+    const switched = await switchPageMenu(frame, control, [], choice, playing, !!release);
     if (!switched) return null;
     files.push(switched.url);
     return playableSwitch(switched.url, files[0]) ? switched.url.replace(/#.*$/, '') : null;
   } finally {
-    Releases.set(frame, setTimeout(() => hold(frame, false), PageHoldMs));
+    if (release) Releases.set(frame, setTimeout(() => release(frame), PageHoldMs));
   }
 }
 
 /**
  * @param {Offer} offer
  * @param {number} index
- * @param {(frame: FrameHolder, hold: boolean) => void} hold
+ * @param {?((frame: FrameHolder) => void)} release
  * @param {() => boolean} wanted - Asked as its turn comes.
  * @return {Promise<?string>} fileOf's, once the page is done with the one before.
  */
-function fileInTurn(offer, index, hold, wanted) {
-  const file = (Switching.get(offer.frame) ?? Promise.resolve()).then(() => wanted() ? fileOf(offer, index, hold) : null).catch((e) => {
+function fileInTurn(offer, index, release, wanted) {
+  const file = (Switching.get(offer.frame) ?? Promise.resolve()).then(() => wanted() ? fileOf(offer, index, release) : null).catch((e) => {
     console.warn('The page\'s player did not switch for mpv', e);
     return null;
   });
@@ -143,11 +142,11 @@ function fileInTurn(offer, index, hold, wanted) {
  *   window's: qualities are those of the stream it plays.
  * @param {string} pick
  * @param {Object} io
- * @param {(frame: FrameHolder, hold: boolean) => void} io.hold
+ * @param {?((frame: FrameHolder) => void)} io.release - fileOf's.
  * @param {(key: string, label: string) => string} io.text - A message's.
  * @return {Promise<void>}
  */
-export async function pickInMpv(state, pick, {hold, text}) {
+export async function pickInMpv(state, pick, {release, text}) {
   const found = offerOf(pick);
   const entry = found?.offer.list[found.index];
   if (!found || !entry || !state.qualities?.includes(entry)) {
@@ -158,7 +157,7 @@ export async function pickInMpv(state, pick, {hold, text}) {
   state.watcher?.notify(entry.label, text('player_page_quality_switching', entry.label));
   // mpv closed, or plays another stream by now.
   const wanted = () => state.alive && !!state.qualities?.includes(entry);
-  const url = await fileInTurn(found.offer, found.index, hold, wanted);
+  const url = await fileInTurn(found.offer, found.index, release, wanted);
   if (!wanted()) return;
   const taken = url && url.length <= MaxUrlChars ? url : '';
   if (taken) {

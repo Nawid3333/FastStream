@@ -86,6 +86,7 @@ describe('a page menu\'s qualities in mpv\'s quality menu', () => {
       index: 1,
       // The files of this video: a player that went on to another is not switched.
       playing: expect.arrayContaining([file('360p'), file('1080p')]),
+      hold: true,
     }}]);
     expect(answers(port)).toEqual([[pickOf(list, '480p'), file('480p')]]);
     expect(notices(port).at(-1)[0]).toBe('480p');
@@ -101,10 +102,34 @@ describe('a page menu\'s qualities in mpv\'s quality menu', () => {
     picks(port, pickOf(list, '480p'));
     await bg.wait(100);
     const holds = () => bg.sentToTabs.filter((m) => ['HOLD_PAGE_MEDIA', 'PAGE_QUALITY_SELECT'].includes(m.message.type))
-        .map((m) => m.message.hold ?? 'switch');
-    expect(holds()).toEqual([true, 'switch']);
+        .map(({message}) => [message.type, message.hold]);
+    // The page pauses it itself, once it is on the video meant.
+    expect(holds()).toEqual([['PAGE_QUALITY_SELECT', true]]);
     await bg.wait(PageHoldMs);
-    expect(holds()).toEqual([true, 'switch', false]);
+    expect(holds()).toEqual([['PAGE_QUALITY_SELECT', true], ['HOLD_PAGE_MEDIA', false]]);
+  });
+
+  it('leaves it playing where the user has the page play on', async () => {
+    const {PageHoldMs} = await import('../../chrome/background/MpvMenuQuality.mjs');
+    const {port, list} = await inMpv({}, {mpvPausePage: false});
+    picks(port, pickOf(list, '480p'));
+    await bg.wait(PageHoldMs + 100);
+    expect(bg.sent('PAGE_QUALITY_SELECT').map((m) => m.message.hold)).toEqual([undefined]);
+    expect(bg.sent('HOLD_PAGE_MEDIA')).toEqual([]);
+  });
+
+  it('lets go of it after the option was switched off and another picked meanwhile', async () => {
+    const {PageHoldMs} = await import('../../chrome/background/MpvMenuQuality.mjs');
+    const {port, list} = await inMpv();
+    picks(port, pickOf(list, '480p'));
+    await bg.wait(100);
+    bg.options.mpvPausePage = false;
+    await bg.message({type: 'LOAD_OPTIONS', time: 7}, {tabId: 1, url: 'moz-extension://bg-test/player/index.html'});
+    await bg.wait(100);
+    picks(port, pickOf(list, '480p'));
+    await bg.wait(PageHoldMs + 100);
+    expect(bg.sent('PAGE_QUALITY_SELECT').map((m) => m.message.hold)).toEqual([true, undefined]);
+    expect(bg.sent('HOLD_PAGE_MEDIA').map((m) => m.message.hold)).toEqual([false]);
   });
 
   it('asks the page anew for one that did not open: a new address, and the old one stays the stream sent', async () => {
@@ -144,7 +169,7 @@ describe('a page menu\'s qualities in mpv\'s quality menu', () => {
     expect(answers(port)).toEqual([[pickOf(list, '480p'), file('480p')], [pickOf(list, '720p'), file('720p')]]);
     // Paused until the second is done too.
     await bg.wait(PageHoldMs);
-    expect(bg.sent('HOLD_PAGE_MEDIA').map((m) => m.message.hold)).toEqual([true, true, false]);
+    expect(bg.sent('HOLD_PAGE_MEDIA').map((m) => m.message.hold)).toEqual([false]);
   });
 
   it('leaves the page alone for a pick still waiting when mpv closed', async () => {

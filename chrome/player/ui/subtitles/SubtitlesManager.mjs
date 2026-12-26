@@ -58,10 +58,14 @@ export class SubtitlesManager extends EventEmitter {
    * @return {SubtitleTrack} The track listed: the same one listed before, or this one.
    */
   loadTrackAndActivateBest(subtitleTrack, autoset = false) {
+    const listed = this.tracks.find((track) => track.equals(subtitleTrack));
+    // Listed by its name alone before: it may be shown now that its text is there.
+    const filled = !!listed?.readText && !subtitleTrack.readText;
     const returnedTrack = this.addTrack(subtitleTrack);
-    if (returnedTrack !== subtitleTrack) {
+    if (returnedTrack !== subtitleTrack && !filled) {
       return returnedTrack;
     }
+    subtitleTrack = returnedTrack;
 
     const defLang = this.settingsManager.getSettings().defaultLanguage;
     if (autoset && this.activeTracks.length <= 1 && this.client.options.autoEnableBestSubtitles) {
@@ -487,7 +491,7 @@ export class SubtitlesManager extends EventEmitter {
     resyncTool.addEventListener('click', async (e) => {
       e.stopPropagation();
       const track = this.tracks[i];
-      if (!track.readText || await this.readTrack(track)) this.subtitleSyncer.toggleTrack(track);
+      if (await this.readTrack(track) && this.tracks.includes(track)) this.subtitleSyncer.toggleTrack(track);
     }, true);
 
     const downloadTrack = document.createElement('div');
@@ -505,13 +509,13 @@ export class SubtitlesManager extends EventEmitter {
       // Taken now: the prompt below waits, and tracks that changed meanwhile (a new video)
       // had another track saved under this one's name, or an emptied list threw.
       const track = this.tracks[i];
-      if (!track || !await this.readTrack(track)) {
-        return;
-      }
       // The track's name, as its tooltip has it: the row shows it cut to 30 characters and,
       // with more than one track on, after its place ("1: "). Suggested and typed alike as a
       // file name (SubtitleUtils.downloadName).
       const suggestedName = SubtitleUtils.downloadName((trackName.title || trackElement.textContent).replaceAll(' ', '_'));
+      if (!track || !await this.readTrack(track)) {
+        return;
+      }
       // Asked in a private window too: a Firefox save lands straight in the download
       // directory under whatever name is passed, as SaveManager says.
       const typed = await AlertPolyfill.prompt(Localize.getMessage('player_filename_prompt'), suggestedName);

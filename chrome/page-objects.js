@@ -94,7 +94,8 @@ const PageObjects = (() => {
    */
   function keysOf(object, max = MAX_KEYS) {
     try {
-      return Array.isArray(object) ? items(object).map((_, i) => String(i)) : Reflect.ownKeys(object).slice(0, max);
+      return Array.isArray(object) ? Array.from({length: Math.min(number(data(object, 'length')), MAX_ITEMS)}, (_, i) => String(i)) :
+        Reflect.ownKeys(object).slice(0, max);
     } catch (e) {
       return [];
     }
@@ -179,8 +180,8 @@ const PageObjects = (() => {
         // A hook, or a class's state.
         const hook = data(state, 'baseQueue') !== undefined;
         const value = hook ? data(state, 'memoizedState') : state;
-        // useMemo keeps [value, what it came from]: no list.
-        const [first, from, ...more] = Array.isArray(value) ? items(value) : [];
+        // useMemo, which has no queue of updates, keeps [value, what it came from]: no list.
+        const [first, from, ...more] = Array.isArray(value) && !data(state, 'queue') ? items(value) : [];
         held.push(!more.length && (from === null || Array.isArray(from)) ? first : value);
         state = hook ? data(state, 'next') : null;
       }
@@ -226,5 +227,5 @@ const PageObjects = (() => {
     return text.replace(/\s+/g, ' ').replace(/[<>\p{Cc}\p{Cf}]/gu, '').trim().slice(0, max);
   }
 
-  return {field, call, number, items, globals, plainText, look, walk, around};
+  return {field, call, data, number, items, globals, plainText, look, walk, around};
 })();

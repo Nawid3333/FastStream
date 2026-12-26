@@ -101,6 +101,31 @@ describe('the number on the subtitles button', () => {
       expect(one.readText).toBe(null);
       expect(shown()).toBe('1');
     });
+
+    it('may be shown by itself once its text came that way', () => {
+      const one = Object.assign(unread(async () => ''), {language: 'en'});
+      manager.addTrack(one);
+      expect(manager.loadTrackAndActivateBest(Object.assign(track('English', 'Hello'), {source: one.source}), true)).toBe(one);
+      expect(manager.activeTracks).toEqual([one]);
+    });
+
+    it('is saved under its own name, and not synced, when the list changed while it was read', async () => {
+      vi.spyOn(AlertPolyfill, 'toast').mockResolvedValue({});
+      const asked = vi.spyOn(AlertPolyfill, 'prompt').mockResolvedValue(null);
+      const synced = vi.spyOn(manager.subtitleSyncer, 'toggleTrack');
+      let answer;
+      const one = unread(() => new Promise((resolve) => answer = resolve));
+      one.loadText = () => one.cues.push({startTime: 0, endTime: 1, text: 'Hei'});
+      manager.addTrack(one);
+      const row = dom.subtitlesList.children[0];
+      for (const tool of ['.subtitle-download-tool', '.subtitle-resync-tool']) row.querySelector(tool)?.click();
+      manager.tracks = [track('English', 'Hello')];
+      manager.updateTrackList();
+      answer('text');
+      await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+      expect(asked.mock.calls[0][1]).toContain('Suomi');
+      expect(synced).not.toHaveBeenCalled();
+    });
   });
 
   it('counts the page\'s tracks and the user\'s own alike, on or off, and the same one once', () => {

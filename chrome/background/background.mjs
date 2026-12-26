@@ -3546,9 +3546,8 @@ function showsNoVideo(source, frame) {
 /**
  * Opening a player pauses only what is inside its box: a site's player outside it played on.
  * @param {TabHolder} tab
- * @param {boolean} [also] - Held whatever plays (a page's player switching its quality for mpv).
  */
-export function sendPageMediaHold(tab, also = false) {
+export function sendPageMediaHold(tab) {
   for (const frameId of tab.playingPlayers) {
     if (!tab.getFrame(frameId)) {
       tab.playingPlayers.delete(frameId);
@@ -3556,7 +3555,7 @@ export function sendPageMediaHold(tab, also = false) {
   }
   chrome.tabs.sendMessage(tab.tabId, {
     type: MessageTypes.HOLD_PAGE_MEDIA,
-    hold: also || tab.playingPlayers.size > 0,
+    hold: tab.playingPlayers.size > 0,
   }, () => {
     // A frame without a content script is normal here.
     BackgroundUtils.checkMessageError('hold_page_media', true);

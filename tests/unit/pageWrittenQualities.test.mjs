@@ -98,6 +98,24 @@ describe('lists in the page\'s scripts', () => {
     ]);
   });
 
+  it('finds a file by its name as a script escapes it, and by its path when the name is short', () => {
+    const escaped = String.raw`new Playerjs({file:"[360p]https://cdn.example/K\u00e4fer 1.mp4,[720p]https://cdn.example/K\u00e4fer 2.mp4"});`;
+    expect(read(page([escaped]), 'https://cdn.example/K%C3%A4fer%201.mp4')).toEqual([
+      ['360p=360 https://cdn.example/K%C3%A4fer%201.mp4', '720p=720 https://cdn.example/K%C3%A4fer%202.mp4'],
+    ]);
+    const short = '[360p]https://cdn.example/v/1,[720p]https://cdn.example/v/2';
+    const list = [['360p=360 https://cdn.example/v/1', '720p=720 https://cdn.example/v/2']];
+    expect(read(page([`new Playerjs({file:"${short}"});`]), 'https://cdn.example/v/1')).toEqual(list);
+    expect(read(page([JSON.stringify({file: short}).replaceAll('/', String.raw`\/`)]), 'https://cdn.example/v/1')).toEqual(list);
+  });
+
+  it('reads a string of files with the other quotes in it', () => {
+    const script = `var movie = "[360p]https://h.example/it's 360.mp4,[720p]https://h.example/it's 720.mp4";`;
+    expect(read(page([script]), 'https://h.example/it\'s%20360.mp4')).toEqual([
+      ['360p=360 https://h.example/it\'s%20360.mp4', '720p=720 https://h.example/it\'s%20720.mp4'],
+    ]);
+  });
+
   it('reads a DPlayer in a const, set up as its docs do', () => {
     const script = `
       const dp = new DPlayer({

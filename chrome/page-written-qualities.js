@@ -34,7 +34,7 @@ const PageWrittenQualities = (() => {
   // One of its fields: a key, then a string or a bare value (720, true, !0).
   const FIELD = /\s*(?:"([^"\\]{1,40})"|'([^'\\]{1,40})'|([\w$-]{1,40}))\s*:\s*(?:(?:"((?:[^"\\]|\\[\s\S])*)"|'((?:[^'\\]|\\[\s\S])*)'|`([^`\\$]*)`)\s*|([^\s"'`,][^"'`,]*))(?:,|$)/y;
   // Playerjs's string of files, "[360p]https://...,[720p]https://...", wherever it is written.
-  const FILE_STRING = /(["'`])(\[[^\]"'`]{1,40}\][^"'`]{8,65536})\1/g;
+  const FILE_STRING = /(["'`])(\[[^\]"'`]{1,40}\](?:(?!\1)[\s\S]){8,65536})\1/g;
 
   /**
    * The quality a text names when it names nothing else; null for "Episode 720".
@@ -229,14 +229,16 @@ const PageWrittenQualities = (() => {
 
   /**
    * The last part of a file's address, as a page writes it whatever comes before: also with its spaces and letters
-   * unescaped, which the browser asks for escaped.
+   * unescaped, which the browser asks for escaped. One too short to look for ("/v/1") goes with its path.
    * @param {string} url
    * @return {string[]}
    */
   function fileNames(url) {
     const names = [];
     try {
-      names.push(new URL(url).pathname.split('/').filter(Boolean).pop() || '');
+      const {pathname} = new URL(url);
+      const last = pathname.split('/').filter(Boolean).pop() || '';
+      names.push(last.length > 2 ? last : pathname);
       names.push(decodeURIComponent(names[0]));
     } catch (e) {
       // No address, or a "%" of the name's own.
@@ -283,9 +285,13 @@ const PageWrittenQualities = (() => {
         }
       }
     }
+    // A script may write a slash or a letter of these escaped.
+    const odd = names.some((name) => /[^\w.~%-]/.test(name));
     for (const script of doc.querySelectorAll('script:not([src])')) {
       const text = script.textContent || '';
-      if (names.some((name) => text.includes(name))) texts.push(text);
+      if (text.length > MAX_TEXT) continue;
+      const plain = odd && text.includes('\\') ? unescaped(text) : text;
+      if (names.some((name) => plain.includes(name))) texts.push(text);
     }
     for (const text of texts) {
       if (text.length <= MAX_TEXT) lists.push(...inText(text, played, resolve, parseFileString));

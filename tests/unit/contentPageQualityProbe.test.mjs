@@ -27,6 +27,28 @@ function page(menu) {
   return p;
 }
 
+describe('the page player, switched for mpv', () => {
+  it('is paused from the pick on, not before: it may play another video by then, and is left alone', async () => {
+    const p = page(MENU);
+    const video = p.document.querySelector('video');
+    let paused = 0;
+    video.pause = () => paused++;
+    const control = vm.runInContext('PageQualityControl', p.window);
+    control.select = async () => ({changed: false, error: 'another video'});
+    const message = {type: 'PAGE_QUALITY_SELECT', id: 1, index: 1, playing: ['https://hoster.example/v/1_360p.mp4']};
+    expect(await p.send({...message, hold: true})).toEqual({changed: false, error: 'another video'});
+    expect(paused).toBe(0);
+    control.select = async (id, index, playing, beforePick) => {
+      beforePick?.();
+      return {changed: true};
+    };
+    await p.send(message);
+    expect(paused).toBe(0);
+    await p.send({...message, hold: true});
+    expect(paused).toBe(1);
+  });
+});
+
 describe('the page player\'s menu, asked for', () => {
   it('comes with the size the page\'s video plays', async () => {
     const p = page(MENU);
