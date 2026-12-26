@@ -449,6 +449,40 @@ describe('the captions of a page', () => {
     expect(bg.sent('SOURCES')[0].message.subtitles.map((sub) => sub.label)).toEqual(['English']);
   });
 
+  it('come along when the page itself becomes the player, without those only named: nobody can read them', async () => {
+    const NAMED = {source: 'https://site.test/fi.vtt', label: 'Suomi', language: 'fi', unread: true};
+    bg = await loadBackground({
+      options: {autoEnableURLs: ['https://site.test/'], replaceDelay: 0},
+      tabs: [{id: 1, url: PAGE}],
+      onTabMessage: ({message, frameId}) => frameId !== 5 ? undefined : message.type === 'SCRAPE_CAPTIONS' ? [NAMED] :
+        message.type === 'OPEN_PLAYER' ? new Promise((resolve) => setTimeout(() => resolve({opened: 'redirect', subtitles: [EN, NAMED]}), 500)) : undefined,
+    });
+    await bg.navigated(1, PAGE);
+    await bg.frameAdded(1, 0, PAGE, 'page-1');
+    await bg.frameAdded(1, 5, 'https://site.test/embed', 'embed-1');
+    await bg.request({tabId: 1, frameId: 5, parentFrameId: 0, url: STREAM}, MP4);
+    await bg.wait(1000);
+    expect(bg.sent('OPEN_PLAYER')).toHaveLength(1);
+    await sourcesForPlayer();
+    expect(bg.sent('SOURCES')[0].message.subtitles).toMatchObject([EN]);
+  });
+
+  it('are the network\'s too after the page was loaded again, though the page listed that file before', async () => {
+    await offPage();
+    await bg.click(1);
+    await bg.wait(200);
+    listed = [];
+    await bg.navigated(1, PAGE);
+    await bg.frameAdded(1, 0, PAGE, 'page-2');
+    await bg.request({tabId: 1, url: EN.source}, {responseHeaders: [{name: 'Content-Type', value: 'text/vtt'}]});
+    await bg.request({tabId: 1, url: STREAM}, MP4);
+    await bg.wait(200);
+    await bg.message({type: 'PLAYER_LOADED', url: PLAYER + '?opener=page-2', parentFrameId: 0}, {tabId: 1, frameId: 6});
+    await bg.message({type: 'REQUEST_SOURCES'}, {tabId: 1, frameId: 6});
+    await bg.wait(100);
+    expect(bg.sent('SOURCES').at(-1).message.subtitles.map(({source}) => source)).toEqual([EN.source]);
+  });
+
   it('go by the page\'s names, also a file the network saw that the page is still reading as the player opens', async () => {
     const sent = [];
     bg = await loadBackground({

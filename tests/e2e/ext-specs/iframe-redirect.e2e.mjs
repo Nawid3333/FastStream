@@ -24,6 +24,9 @@ const SITE = `http://127.0.0.1:${SITE_PORT}`;
 // Another origin for the frame, as a video host's embed is.
 const EMBED = `http://localhost:${SITE_PORT}`;
 
+// More than the page reads at once (content.js ListReadWhole); the first one is slow.
+const SUBTITLES = Array.from({length: 10}, (_, i) => `Subtitle ${i}`);
+
 let siteServer;
 
 /**
@@ -71,18 +74,25 @@ async function frameState(frame, href) {
 describe('A video that fills an iframe without allowfullscreen', function() {
   before(async function() {
     siteServer = http.createServer((req, res) => {
+      const subtitle = /^\/(\d+)\.vtt$/.exec(req.url);
+      if (subtitle) {
+        res.writeHead(200, {'Content-Type': 'text/vtt'});
+        setTimeout(() => res.end(`WEBVTT\n\n00:00.500 --> 00:04.000\n${SUBTITLES[subtitle[1]]}\n`), subtitle[1] === '0' ? 1300 : 0);
+        return;
+      }
       res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
       if (req.url.startsWith('/embed')) {
         res.end(`<!doctype html><title>embed</title>
           <body style="margin: 0">
             <video muted preload="auto" style="display: block; width: 100vw; height: 100vh"
-                   src="${globalThis.__EXT_FIXTURE_MP4__}?t=${Date.now()}"></video>
+                   src="${globalThis.__EXT_FIXTURE_MP4__}?t=${Date.now()}">${req.url !== '/embed/subtitles' ? '' :
+                     SUBTITLES.map((label, i) => `<track kind="subtitles" srclang="x${i}" label="${label}" src="/${i}.vtt">`).join('')}</video>
           </body>`);
         return;
       }
       res.end(`<!doctype html><title>article</title>
         <h1>An article with a video</h1>
-        <iframe ${req.url === '/sandboxed' ? 'sandbox="allow-scripts"' : ''} src="${EMBED}/embed" style="width: 800px; height: 450px; border: 0"></iframe>`);
+        <iframe ${req.url === '/sandboxed' ? 'sandbox="allow-scripts"' : ''} src="${EMBED}/embed${req.url === '/subtitled' ? '/subtitles' : ''}" style="width: 800px; height: 450px; border: 0"></iframe>`);
     });
     await new Promise((resolve, reject) => {
       siteServer.on('error', reject);
@@ -147,6 +157,22 @@ describe('A video that fills an iframe without allowfullscreen', function() {
       console.log('      player:', JSON.stringify(state));
     }
     expect(state.source.startsWith(globalThis.__EXT_FIXTURE_MP4__)).toBe(true);
+  });
+
+  it('brings all the subtitles of the page it replaces, a long list and a slow file too', async function() {
+    await browser.url(`${SITE}/subtitled`);
+    const frame = await browser.$('iframe');
+    let tracks;
+    await browser.waitUntil(async () => {
+      await browser.switchFrame(null);
+      await browser.switchFrame(frame);
+      tracks = await browser.execute(() => (window.fastStream?.interfaceController.subtitlesManager.tracks || [])
+          .map((track) => ({label: track.label, text: track.cues[0]?.text || null, unread: !!track.readText})));
+      return tracks.length >= SUBTITLES.length;
+    }, {timeout: 30000, interval: 250}).catch(() => {});
+    await browser.switchFrame(null);
+    console.log('      subtitles:', JSON.stringify(tracks));
+    expect([...tracks].sort((a, b) => a.label.localeCompare(b.label))).toEqual(SUBTITLES.map((label) => ({label, text: label, unread: false})));
   });
 
   it('leaves a sandboxed frame its own video: the player would be empty there', async function() {

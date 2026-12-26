@@ -77,6 +77,8 @@ export class FrameHolder {
     this.isPlayer = false;
     this.trackedSubtitles = [];
     this.trackedSources = [];
+    /** @type {Set<string>|undefined} The addresses in the page's last answer (takeScrapedCaptions). */
+    this.listedCaptions = undefined;
     /** @type {string} */
     this.url = '';
     /** @type {?string} */

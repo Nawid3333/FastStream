@@ -2384,3 +2384,11 @@ episodes of a list share is the first one's.
 CodeRabbit on the answers: two of them were half done. **A player's subtitles were still taken where the video is in none of the page's
 players**: one with another video inside is left out now, however many there are (`PageSubtitles`, `holds`). **Playerjs's string ended at an
 escaped quote**; in JSON that is a string itself, the last quality got a wrong address besides (`FILE_STRING`).
+
+A review of the whole background and page side before the merge of #1099 (2026-12-26) found two faults of its own subtitle work:
+
+- **A page that becomes the player itself** (an embed that may not go fullscreen) **lost its subtitles** when a file was slow, and those
+  of a long list could not be read by anyone. It reads all of them first now, for 2 s at most, and hands them over with its answer
+  (`handlePlayerOpen`, `openPlayer`; `iframe-redirect.e2e.mjs`).
+- **After a reload, a subtitle file the network saw was taken for the video before's**, as the list of the page before stayed
+  (`FrameHolder.reset`).

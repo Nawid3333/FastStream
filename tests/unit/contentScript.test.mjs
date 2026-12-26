@@ -635,6 +635,40 @@ describe('the redirect to the player', () => {
     })).toBe('replaceall');
   });
 
+  it('hands over the page\'s subtitles first, a long list whole: nobody is left there to read one later', async () => {
+    let come;
+    const files = Array.from({length: 12}, (_, i) => `https://cdn.example/${i}.vtt`);
+    const page = loadContentScript({responses: {
+      ...Object.fromEntries(files.map((file) => [file, 'WEBVTT'])),
+      [files[0]]: () => new Promise((resolve) => come = () => resolve(new Response('WEBVTT slow', {status: 200}))),
+    }});
+    page.document.fullscreenEnabled = false;
+    files.forEach((file) => addTrack(page, file));
+    const open = {type: 'OPEN_PLAYER', url: PLAYER_URL, frameId: 3, parentFrameId: 0, attempt: 1, force: true};
+    // As the player opens: the first look still reads, and only names what is not wanted yet.
+    const first = page.send({type: 'SCRAPE_CAPTIONS', known: [], language: 'en', names: ['english'], withinMs: 900});
+    const answer = page.send(open);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(page.window.location.href).not.toContain(PLAYER_URL);
+    come();
+    const {opened, subtitles} = await answer;
+    expect(opened).toBe('redirect');
+    expect(subtitles.map(({source, data}) => [source, data])).toEqual(files.map((file, i) => [file, i ? 'WEBVTT' : 'WEBVTT slow']));
+    expect(String(page.window.location)).toContain(PLAYER_URL);
+    await first;
+  });
+
+  it('leaves after 2 s, with what is read by then', async () => {
+    const page = loadContentScript({responses: {'https://cdn.example/en.vtt': 'WEBVTT', 'https://cdn.example/never.vtt': () => new Promise(() => {})}});
+    page.document.fullscreenEnabled = false;
+    ['https://cdn.example/en.vtt', 'https://cdn.example/never.vtt'].forEach((file) => addTrack(page, file));
+    page.send({type: 'SCRAPE_CAPTIONS'});
+    const answer = page.send({type: 'OPEN_PLAYER', url: PLAYER_URL, frameId: 3, parentFrameId: 0, attempt: 1, force: true});
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    page.advance(2000);
+    expect(read((await answer).subtitles).map(({source}) => source)).toEqual(['https://cdn.example/en.vtt']);
+  });
+
   it('reports the page\'s next leave once it stayed after all', async () => {
     const page = loadContentScript();
     page.document.fullscreenEnabled = false;

@@ -612,9 +612,18 @@
           if (request.parentFrameId > -1) {
             newURL.searchParams.set('parent_frame_id', request.parentFrameId);
           }
-          RedirectingToPlayer = 'sent';
-          window.location = /** @type {string & Location} */ (newURL.href);
-          sendResponse('redirect');
+          const leave = (/** @type {Array<Object>|undefined} */ subtitles) => {
+            if (epoch !== PlayersEpoch) {
+              sendResponse('error');
+              return;
+            }
+            RedirectingToPlayer = 'sent';
+            window.location = /** @type {string & Location} */ (newURL.href);
+            sendResponse(subtitles ? {opened: 'redirect', subtitles} : 'redirect');
+          };
+          // Its subtitles first: nobody is left here to read one later.
+          if (captionsAsked) handleCaptionsScrape({...captionsAsked, late: false, whole: true, withinMs: LeavingReadMs}, null, leave);
+          else leave(undefined);
         } else {
           const iframe = document.createElement('iframe');
           newURL.searchParams.set('parent_frame_id', request.frameId);
@@ -906,6 +915,8 @@
   // A longer list goes by its names (an API's, with a count of downloads): read are the one the page shows and those in
   // the user's language, so many at most, any other once it is picked.
   const ListReadWhole = 8;
+  // How long a page that becomes the player reads its subtitles.
+  const LeavingReadMs = 2000;
   /**
    * The subtitle files this page named, by address: no other is read for a player. reading: one on its way, or read and
    * not handed over yet; a file slower than an answer is in the next.
@@ -914,6 +925,8 @@
   const offeredSubtitles = new Map();
   /** @type {?{page: string, playing: string}} What the page had as its subtitles were asked for: a late look is for that. */
   let subtitlesOf = null;
+  /** @type {?Parameters<typeof handleCaptionsScrape>[0]} */
+  let captionsAsked = null;
 
   /**
    * @param {string} url - One of offeredSubtitles.
@@ -982,13 +995,14 @@
   /**
    * The page's <track> elements and what its player lists (page-subtitles.js), the one it shows first. The whole list each
    * time; without text: one the background has, one still on its way or refused, or one of a long list (unread).
-   * @param {{known?: string[], playing?: string[], language?: string, names?: string[], withinMs?: number, late?: boolean}} request -
+   * @param {{known?: string[], playing?: string[], language?: string, names?: string[], withinMs?: number, late?: boolean, whole?: boolean}} request -
    *   The files the background has, the page's streams, the user's language and its names, and when to answer with what
-   *   is read by then. late: another look for the same video, none once the page went on to the next.
+   *   is read by then. late: another look for the same video, none once the page went on to the next. whole: a long list too.
    * @param {*} sender
    * @param {Function} sendResponse
    */
   function handleCaptionsScrape(request, sender, sendResponse) {
+    captionsAsked = request;
     const {videos, tracks, standIn} = subtitleVideos();
     // Without a fragment, unless the site keeps its pages in it (#/episode-5).
     const now = {page: pageAddress().replace(/#(?![/!]).*/, ''), playing: videos[0]?.currentSrc || ''};
@@ -1030,7 +1044,7 @@
     const isOwn = (/** @type {{label: string, language: string}} */ {label, language}) => !!own &&
       (language.split(/[-_]/)[0].toLowerCase() === own || (request.names || []).some((name) => label.toLowerCase().startsWith(name)));
     const known = new Set(request.known);
-    const long = files.length > ListReadWhole;
+    const long = files.length > ListReadWhole && !request.whole;
     const wanted = new Set((long ? files.filter((file) => file.chosen || isOwn(file)).slice(0, ListReadWhole) : files).map(({url}) => url));
 
     /** @type {Array<{data?: string, unread?: boolean, source: string, label: string, language: string, chosen: boolean}>} */

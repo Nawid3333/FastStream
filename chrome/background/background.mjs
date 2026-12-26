@@ -2208,7 +2208,6 @@ async function attachPageQualities(tab, sources) {
  * @property {Promise<void>} [linkPromise]
  * @property {ReturnType<typeof setTimeout>} [openTimeout]
  * @property {{document: ?string, taken: Promise<void>, pending: boolean}} [captionsScrape]
- * @property {Set<string>} [listedCaptions] - The addresses in the page's last answer.
  */
 
 /**
@@ -2408,6 +2407,8 @@ function collectSources(frame, remove = false) {
     // The page's answer is still due: they come after it, by its names and without the video before's (sendLateCaptions).
     const due = remove && currentFrame === frame.parent && currentFrame.captionsScrape?.pending;
     for (const sub of due ? [] : subtitlesOfVideo(currentFrame)) {
+      // Only named, by the page this player took the place of: nobody can read it (READ_SUBTITLE).
+      if ('unread' in sub && sub.unread && currentFrame.isPlayer) continue;
       subtitles.push({
         ...sub,
         depth,
@@ -2895,6 +2896,7 @@ async function openPlayer(frame) {
   noteProtectedVideo(frame.tab, false);
 
   if (Logging) console.log('Opening player', frame);
+  const {documentKey} = frame;
 
   return new Promise((resolve, reject) => {
     chrome.tabs.sendMessage(frame.tab.tabId, {
@@ -2906,8 +2908,11 @@ async function openPlayer(frame) {
       attempt: frame.playerOpeningAttempt,
     }, {
       frameId: frame.frameId,
-    }, (response) => {
+    }, (answer) => {
       BackgroundUtils.checkMessageError('player');
+      // The page that becomes the player hands over its subtitles.
+      const response = answer?.opened ?? answer;
+      if (answer?.subtitles && frame.documentKey === documentKey) takeScrapedCaptions(frame, answer.subtitles);
       if (Logging) console.log('Player opening answered', response, frame.frameId);
 
       if (!BackgroundUtils.isPlayerOpeningResponse(response)) {
