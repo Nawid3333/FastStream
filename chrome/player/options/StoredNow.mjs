@@ -6,6 +6,8 @@ import {CHANNEL, PEER_TIMEOUT_MS, VERSION} from '../network/PlayerPeers.mjs';
 // the open players announce to each other (PlayerPeers), which is what the RAM budget counts.
 
 export const StoredNowEveryMs = 5000;
+/** Once the line is seen, the open players have announced themselves by then: once a second, hidden ones later. */
+export const PlayersHeardMs = 1500;
 
 /**
  * @param {FileSystemDirectoryHandle} root - The origin's OPFS root.
@@ -38,7 +40,10 @@ export async function diskBytes(root) {
   return bytes;
 }
 
-/** The open players' RAM, as they announce it. */
+/**
+ * The open players' RAM, as they announce it. Listens only while the line is seen: every player has this page in it,
+ * and a message to a channel open there takes the video's page out of Firefox's back-forward cache.
+ */
 export class PlayersRam {
   /**
    * @param {Object} [options]
@@ -46,13 +51,18 @@ export class PlayersRam {
    * @param {() => number} [options.now]
    */
   constructor({channel, now} = {}) {
+    this.makeChannel = channel || ((name) => new BroadcastChannel(name));
     this.now = now || (() => Date.now());
     /** @type {Map<string, {ramBytes: number, at: number}>} */
     this.players = new Map();
     /** @type {?BroadcastChannel} */
     this.channel = null;
+  }
+
+  listen() {
+    if (this.channel) return;
     try {
-      this.channel = (channel || ((name) => new BroadcastChannel(name)))(CHANNEL);
+      this.channel = this.makeChannel(CHANNEL);
       this.channel.onmessage = (event) => this.receive(event.data);
     } catch (e) {
       this.channel = null;
@@ -87,6 +97,7 @@ export class PlayersRam {
   close() {
     this.channel?.close();
     this.channel = null;
+    this.players.clear();
   }
 }
 
@@ -106,6 +117,8 @@ export class StoredNow {
     this.ram = ram || new PlayersRam();
     /** @type {any} */
     this.timer = null;
+    /** @type {any} */
+    this.heardTimer = null;
     this.reading = false;
   }
 
@@ -131,11 +144,18 @@ export class StoredNow {
   /** @param {boolean} seen - Whether the page is seen now. */
   setSeen(seen) {
     clearInterval(this.timer);
+    clearTimeout(this.heardTimer);
     this.timer = null;
-    if (!seen) return;
-    this.refresh().catch((e) => console.error('Reading the stored video failed', e));
-    this.timer = setInterval(() => {
+    if (!seen) {
+      this.ram.close();
+      return;
+    }
+    this.ram.listen();
+    const refresh = () => {
       this.refresh().catch((e) => console.error('Reading the stored video failed', e));
-    }, StoredNowEveryMs);
+    };
+    refresh();
+    this.heardTimer = setTimeout(refresh, PlayersHeardMs);
+    this.timer = setInterval(refresh, StoredNowEveryMs);
   }
 }

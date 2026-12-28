@@ -1216,6 +1216,8 @@ if (EnvUtils.isExtension()) {
   });
   o.observe(document.body);
   document.addEventListener('visibilitychange', seenNow);
+  window.addEventListener('pagehide', () => storedNow?.setSeen(false));
+  window.addEventListener('pageshow', seenNow);
 
   // SPLICER:NO_UPDATE_CHECKER:REMOVE_START
   const updatebox = /** @type {HTMLElement} */ (document.getElementById('updatebox'));
