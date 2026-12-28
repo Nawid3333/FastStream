@@ -533,6 +533,29 @@ describe('the disk of kept buffers (KeptBufferDisk)', () => {
     expect(fsblob.items.has(name)).toBe(false);
   });
 
+  it('one whose time ran out a moment ago stays: it may have been taken, or lent, just before', async () => {
+    const now = Date.now();
+    const {name, session, fsblob} = keptForMinutes(now);
+    vi.setSystemTime(now + HOUR + 10);
+    await pruneSessions(fsblob);
+    expect(fsblob.items.has(name)).toBe(true);
+    // Lent as its time ran out, and the taker's word came last thing.
+    vi.setSystemTime(now + HOUR + LendMs);
+    await pruneSessions(fsblob);
+    await keptBufferDisk().removeRecord(name);
+    await pruneSessions(fsblob);
+    expect([...session.items.keys()]).toEqual(['_meta.json', 'f0']);
+    expect(fsblob.items.has(name)).toBe(true);
+  });
+
+  it('one nobody let go of goes a while after its time', async () => {
+    const now = Date.now();
+    const {name, fsblob} = keptForMinutes(now);
+    vi.setSystemTime(now + HOUR + 3 * STALE_MS);
+    await pruneSessions(fsblob);
+    expect(fsblob.items.has(name)).toBe(false);
+  });
+
   it('removes a record that is gone already without an error', async () => {
     const writable = {write: async () => {}, close: async () => {}};
     const dir = {

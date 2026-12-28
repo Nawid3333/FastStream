@@ -7,6 +7,9 @@ import {BufferKeepMaxMs, KeptRecordFile} from '../options/BufferKeep.mjs';
 // A page in the back-forward cache, or a computer asleep, writes no heartbeat for a while.
 export const STALE_MS = 60000;
 export const META_FILE = '_meta.json';
+// How long past its time a kept session is left alone, for one taken or lent (BufferStash.LendMs) at the last moment:
+// its new heartbeat comes within that, unless the computer sleeps in between.
+const KEPT_GRACE_MS = 2 * STALE_MS;
 
 /**
  * @param {FileSystemDirectoryHandle} root - `fsblob`.
@@ -73,7 +76,7 @@ export async function keptUntil(root, name) {
 
 /**
  * Deletes sessions whose heartbeat is stale or missing; one younger than STALE_MS has none yet, and one the
- * background keeps stays until its time is up.
+ * background keeps stays until its time is up and a while longer (the background itself deletes it at its time).
  * @param {FileSystemDirectoryHandle} root - `fsblob`.
  * @param {?string} [ownName] - The caller's own session.
  * @return {Promise<void>}
@@ -86,7 +89,7 @@ export async function pruneSessions(root, ownName = null) {
     if (created !== null && Date.now() - created <= STALE_MS) continue;
     // Its heartbeat once more after its record: a kept session taken in between got a new one before the record went
     // (KeptBufferDisk.removeRecord).
-    if (await stopped(root, name) && await keptUntil(root, name) <= Date.now() && await stopped(root, name)) {
+    if (await stopped(root, name) && await keptUntil(root, name) + KEPT_GRACE_MS <= Date.now() && await stopped(root, name)) {
       stale.push(name);
     }
   }

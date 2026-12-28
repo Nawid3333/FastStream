@@ -51,6 +51,23 @@ describe('BufferStash', () => {
     expect(dropSession).toHaveBeenCalledExactlyOnceWith('fsblob-9-9');
   });
 
+  // A computer asleep: the timer is late, and a player's prune may be deleting the files.
+  describe('one whose time is up, its timer late', () => {
+    const near = nearKey({topUrl: 'https://site.test/watch/1', incognito: false});
+    it.each([
+      ['take', (stash) => stash.take('a')],
+      ['lendNear', (stash) => stash.lendNear(near, 'https://other.test/v/master.m3u8', 'me')],
+    ])('is not handed over by %s, and its files go', async (_, ask) => {
+      const dropSession = vi.fn();
+      const stash = new BufferStash({dropSession});
+      stash.put('a', handOff('fsblob-8-8'), BufferKeepMs, {near});
+      vi.setSystemTime(Date.now() + BufferKeepMs);
+      expect(await ask(stash)).toBeNull();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(dropSession).toHaveBeenCalledExactlyOnceWith('fsblob-8-8');
+    });
+  });
+
   it('flushes an older hand-off of the same video and page when a newer comes', async () => {
     const dropSession = vi.fn();
     const stash = new BufferStash({dropSession});

@@ -370,6 +370,8 @@ export class BufferHandOff {
     item.moved ??= (async () => {
       // Its downloads went meanwhile (a new source): the old session's files go with it (dropSession).
       if (this.storageGeneration !== item.generation) return false;
+      // Let go of meanwhile: its file would stay with nothing to read or delete it.
+      if (!this.#held(item.entry)) return false;
       const store = this.host.store();
       let moved = false;
       try {
@@ -377,9 +379,7 @@ export class BufferHandOff {
       } catch (e) {
         moved = false;
       }
-      // Let go of meanwhile: its file would stay with nothing to read or delete it.
-      const kept = !item.entry.aborted && item.entry.status === DownloadStatus.DOWNLOAD_COMPLETE;
-      if (moved && kept && this.host.store() === store && this.storageGeneration === item.generation) {
+      if (moved && this.#held(item.entry) && this.host.store() === store && this.storageGeneration === item.generation) {
         return true;
       }
       // The same part downloaded again meanwhile is saved under the same key, and keeps it under a new link
@@ -393,6 +393,16 @@ export class BufferHandOff {
       return false;
     })();
     return item.moved;
+  }
+
+  /**
+   * @param {DownloadEntry} entry
+   * @return {boolean} Whether it is a download here still, under whatever address.
+   */
+  #held(entry) {
+    const downloads = this.host.downloads();
+    if (!downloads) return false;
+    return downloads.get(/** @type {string} */ (entry.blobId)) === entry || [...downloads.values()].includes(entry);
   }
 
   /**

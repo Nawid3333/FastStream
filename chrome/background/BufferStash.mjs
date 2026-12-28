@@ -207,6 +207,8 @@ export class BufferStash {
    */
   async take(key) {
     await this.ready;
+    // One whose timer is late (a computer asleep) may be a player's prune's by now.
+    this.expire();
     const kept = this.kept.get(key);
     if (!kept) return null;
     clearTimeout(kept.timer);
@@ -245,6 +247,7 @@ export class BufferStash {
    */
   async lendNear(near, url, to, own = '') {
     await this.ready;
+    this.expire();
     const shape = linkShape(url);
     const page = pageOf(own);
     /** @type {(entry: [string, Kept]) => number} */
@@ -326,7 +329,7 @@ export class BufferStash {
     return timer;
   }
 
-  /** Lets go of every buffer whose time is up, at the alarm of an event page loaded again. */
+  /** Lets go of every buffer whose time is up: at the alarm of an event page loaded again, and before one is taken. */
   expire() {
     const now = Date.now();
     for (const [key, kept] of [...this.kept]) {

@@ -530,6 +530,24 @@ describe('BufferHandOff.adopt', () => {
       }
     });
 
+    it('a part the check could not read is let go of, and its file not moved here later', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.useFakeTimers();
+      try {
+        const manager = new DownloadManager(null);
+        manager.downloaders = [];
+        manager.blobStore.opfsManager.readSessionFile.mockRejectedValue(new DOMException('busy', 'NoModificationAllowedError'));
+        const {onDisk} = manager.bufferHandOff.adopt(handOff, NEW);
+        await download(manager, seg(3, NEW_SIG), `from ${handOff.session}/f7`);
+        await vi.advanceTimersByTimeAsync(BufferHandOff.MoveAnywayMs + 100);
+        expect(await onDisk).toBe(0);
+        expect(manager.blobStore.adoptStoredFile).not.toHaveBeenCalled();
+        expect(manager.blobStore.dropSession).toHaveBeenCalledWith(handOff.session);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('a lent buffer\'s disk files are not moved by time, only on the stash\'s word', async () => {
       vi.useFakeTimers();
       try {

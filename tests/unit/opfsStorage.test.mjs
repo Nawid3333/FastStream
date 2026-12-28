@@ -346,7 +346,7 @@ describe('opfs-worker: cleaning up other tabs\' sessions', () => {
 });
 
 describe('opfs-worker: a session the background keeps for the next player (BufferStash)', () => {
-  it('stays until the time its record names, never past an hour from now', async () => {
+  it('stays until the time its record names and two minutes more, never past an hour from now', async () => {
     const now = Date.now();
     const root = new FakeDir();
     const fsblob = await root.getDirectoryHandle('fsblob', {create: true});
@@ -358,8 +358,9 @@ describe('opfs-worker: a session the background keeps for the next player (Buffe
       fsblob.children.set(name, dir);
     };
     kept(`fsblob-${now - 180000}-1`, now + 10 * 60000);
-    // Its time is up.
-    kept(`fsblob-${now - 180000}-2`, now - 1000);
+    // Its time was up three minutes ago; and a moment ago, when it may just have been taken.
+    kept(`fsblob-${now - 180000}-2`, now - 3 * 60000);
+    kept(`fsblob-${now - 180000}-6`, now - 1000);
     // Past the longest keep: a broken record.
     kept(`fsblob-${now - 180000}-3`, now + 2 * 3600 * 1000);
     kept(`fsblob-${now - 180000}-4`, '{"unt');
@@ -367,7 +368,8 @@ describe('opfs-worker: a session the background keeps for the next player (Buffe
 
     const manager = await startManager(root);
     try {
-      expect([...fsblob.children.keys()].sort()).toEqual([`fsblob-${now - 180000}-1`, manager.sessionName].sort());
+      expect([...fsblob.children.keys()].sort()).toEqual(
+          [`fsblob-${now - 180000}-1`, `fsblob-${now - 180000}-6`, manager.sessionName].sort());
     } finally {
       await manager.close();
     }
