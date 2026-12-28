@@ -469,6 +469,51 @@ describe('BufferHandOff.adopt', () => {
       expect(manager.blobStore.dropSession).toHaveBeenCalledWith(handOff.session);
     });
 
+    it('the disk files wait for the check only so long: then they are moved, and it goes on with them here', async () => {
+      vi.useFakeTimers();
+      try {
+        const manager = new DownloadManager(null);
+        manager.downloaders = [];
+        const {checked, onDisk} = manager.bufferHandOff.adopt(handOff, NEW);
+        await vi.advanceTimersByTimeAsync(2900);
+        expect(manager.blobStore.adoptStoredFile).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(200);
+        expect(manager.blobStore.adoptStoredFile).toHaveBeenCalledWith(expect.any(String), handOff.session, 'f7');
+        expect(manager.blobStore.dropSession).toHaveBeenCalledWith(handOff.session);
+        expect(await onDisk).toBe(1);
+        // Not used unchecked all the same, and read from here: its old session is gone.
+        manager.blobStore.opfsManager.readSessionFile.mockRejectedValue(new DOMException('gone', 'NotFoundError'));
+        await download(manager, seg(3, NEW_SIG), `from ${handOff.session}/f7`);
+        expect(await checked).toBe(true);
+        expect(ask(manager, seg(2, NEW_SIG)).stored).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('an old session whose disk files need no check goes without waiting for the others\' check', async () => {
+      const manager = new DownloadManager(null);
+      manager.downloaders = [];
+      const entries = handOff.entries.map((entry) => entry.file ? {...entry, url: entry.url.split('?')[0]} : entry);
+      const {onDisk} = manager.bufferHandOff.adopt({...handOff, entries}, NEW);
+      expect(await onDisk).toBe(1);
+      expect(manager.blobStore.dropSession).toHaveBeenCalledWith(handOff.session);
+    });
+
+    it('a lent buffer\'s disk files are not moved by time, only on the stash\'s word', async () => {
+      vi.useFakeTimers();
+      try {
+        const manager = new DownloadManager(null);
+        manager.downloaders = [];
+        manager.bufferHandOff.adopt(handOff, NEW, {lent: true});
+        await vi.advanceTimersByTimeAsync(10000);
+        expect(manager.blobStore.adoptStoredFile).not.toHaveBeenCalled();
+        expect(manager.blobStore.dropSession).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('the disk files are moved after the check, another video\'s deleted with their session', async () => {
       vi.spyOn(console, 'warn').mockImplementation(() => {});
       for (const [text, same] of [['one', true], ['uno', false]]) {
