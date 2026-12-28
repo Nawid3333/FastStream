@@ -849,7 +849,8 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
     verdict 3 s at most (`MoveAnywayMs`; CodeRabbit on #1109): nothing beats in the old session any
     more, and another player's prune took a buffer whose check waited over 60 s. A buffer kept for
     minutes has its last beat from its hand-off: `KeptBufferDisk.removeRecord` writes a new one before
-    the record goes, so no prune takes it while its taker moves the files.
+    the record goes, and the prune looks at the heartbeat again once it finds no record: so none takes
+    it while its taker moves the files, not even one already under way.
   - After: path token 67/67 taken back, 5 parts downloaded again (those asked for before the
     check); another host 97/97, 1 again; the frame's new address 84/84, 0 again. Another video on
     the same page under a new link (each segment one TS null packet longer): not used, all of it

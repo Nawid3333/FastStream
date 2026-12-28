@@ -448,7 +448,12 @@ describe('the disk of kept buffers (KeptBufferDisk)', () => {
     expect(writable.close).toHaveBeenCalled();
   });
 
-  it('a session kept for minutes and taken now is no prune\'s for another minute: its taker still moves its files', async () => {
+  /**
+   * A session kept for minutes, its last heartbeat from its hand-off, in a stand-in OPFS.
+   * @param {number} now
+   * @return {{name: string, session: *, fsblob: *}}
+   */
+  function keptForMinutes(now) {
     const notFound = () => new DOMException('Gone', 'NotFoundError');
     const file = (text) => {
       const handle = {kind: 'file', text, getFile: async () => ({text: async () => handle.text}), createWritable: async () => ({
@@ -479,7 +484,6 @@ describe('the disk of kept buffers (KeptBufferDisk)', () => {
         yield* [...this.items.keys()];
       },
     });
-    const now = Date.now();
     const name = `fsblob-${now - 600000}-1`;
     const session = directory({
       '_meta.json': file(JSON.stringify({updated_time: now - 300000})),
@@ -488,6 +492,29 @@ describe('the disk of kept buffers (KeptBufferDisk)', () => {
     });
     const fsblob = directory({[name]: session});
     vi.stubGlobal('navigator', {storage: {getDirectory: async () => directory({fsblob})}});
+    return {name, session, fsblob};
+  }
+
+  it('taken in the middle of a prune, between its look at the heartbeat and at the record: stays all the same', async () => {
+    const {name, session, fsblob} = keptForMinutes(Date.now());
+    const getFileHandle = session.getFileHandle.bind(session);
+    let taken = false;
+    session.getFileHandle = async (entry, options) => {
+      if (entry === '_kept.json' && !taken) {
+        taken = true;
+        await keptBufferDisk().removeRecord(name);
+      }
+      return getFileHandle(entry, options);
+    };
+    await pruneSessions(fsblob);
+    expect(taken).toBe(true);
+    expect([...session.items.keys()]).toEqual(['_meta.json', 'f0']);
+    expect(fsblob.items.has(name)).toBe(true);
+  });
+
+  it('a session kept for minutes and taken now is no prune\'s for another minute: its taker still moves its files', async () => {
+    const now = Date.now();
+    const {name, session, fsblob} = keptForMinutes(now);
     // Another player starts at every step.
     const removeEntry = session.removeEntry.bind(session);
     session.removeEntry = async (entry) => {

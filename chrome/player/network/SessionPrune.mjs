@@ -36,6 +36,16 @@ async function readHeartbeat(root, name) {
 }
 
 /**
+ * @param {FileSystemDirectoryHandle} root - `fsblob`.
+ * @param {string} name
+ * @return {Promise<boolean>} Whether its heartbeat is stale or missing.
+ */
+async function stopped(root, name) {
+  const {time, unreadable} = await readHeartbeat(root, name);
+  return !unreadable && (!time || Date.now() - time > STALE_MS);
+}
+
+/**
  * @param {string} name
  * @return {?number}
  */
@@ -74,9 +84,9 @@ export async function pruneSessions(root, ownName = null) {
     if (name === ownName) continue;
     const created = sessionCreatedTime(name);
     if (created !== null && Date.now() - created <= STALE_MS) continue;
-    const heartbeat = await readHeartbeat(root, name);
-    if (heartbeat.unreadable) continue;
-    if ((!heartbeat.time || Date.now() - heartbeat.time > STALE_MS) && await keptUntil(root, name) <= Date.now()) {
+    // Its heartbeat once more after its record: a kept session taken in between got a new one before the record went
+    // (KeptBufferDisk.removeRecord).
+    if (await stopped(root, name) && await keptUntil(root, name) <= Date.now() && await stopped(root, name)) {
       stale.push(name);
     }
   }
