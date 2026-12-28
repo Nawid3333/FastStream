@@ -449,6 +449,43 @@ describe('BufferHandOff.adopt', () => {
       expect(ask(manager, 'https://node7.cdn.test/hls/x/seg-1.ts').stored).toBe(true);
     });
 
+    it('a part on the disk is compared where it is: a store still starting up holds nothing up', async () => {
+      const manager = new DownloadManager(null);
+      manager.downloaders = [];
+      /** @type {() => void} */
+      let start = () => {};
+      const started = new Promise((resolve) => {
+        start = () => resolve(true);
+      });
+      const adoptStoredFile = manager.blobStore.adoptStoredFile;
+      manager.blobStore.adoptStoredFile = vi.fn((...args) => started.then(() => adoptStoredFile(...args)));
+      const {checked, onDisk} = manager.bufferHandOff.adopt(handOff, NEW);
+      await download(manager, seg(3, NEW_SIG), `from ${handOff.session}/f7`);
+      expect(await Promise.race([checked, new Promise((resolve) => setTimeout(resolve, 500, 'still waits'))])).toBe(true);
+      expect(ask(manager, seg(2, NEW_SIG)).stored).toBe(true);
+      expect(manager.blobStore.dropSession).not.toHaveBeenCalled();
+      start();
+      await onDisk;
+      expect(manager.blobStore.dropSession).toHaveBeenCalledWith(handOff.session);
+    });
+
+    it('the disk files are moved after the check, another video\'s deleted with their session', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      for (const [text, same] of [['one', true], ['uno', false]]) {
+        const manager = new DownloadManager(null);
+        manager.downloaders = [];
+        const {checked, onDisk} = manager.bufferHandOff.adopt(handOff, NEW);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(manager.blobStore.adoptStoredFile).not.toHaveBeenCalled();
+        await download(manager, seg(1, NEW_SIG), String(text));
+        expect(await checked).toBe(same);
+        expect(await onDisk).toBe(same ? 1 : 0);
+        expect(manager.blobStore.adoptStoredFile).toHaveBeenCalledTimes(same ? 1 : 0);
+        expect(manager.blobStore.dropSession).toHaveBeenCalledWith(handOff.session);
+        expect(ask(manager, seg(3, NEW_SIG)).stored).toBe(same);
+      }
+    });
+
     it('other bytes: another video\'s, all of it let go of, none used', async () => {
       vi.spyOn(console, 'warn').mockImplementation(() => {});
       const manager = new DownloadManager(null);

@@ -841,6 +841,11 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
     nothing of it goes on in this player's own hand-off. A check ended before its word (a new
     source, a new link) leaves none of it behind. The notice of a buffer taken back waits for that
     (`checked`).
+  - The disk files stay in the old session until the verdict, and the check reads its part there
+    (2026-12-28). Moved at once, that part's move waited for the new player's OPFS worker to start and
+    prune (72 to 430 ms for the first part), and every part asked for meanwhile was downloaded anew:
+    11 to 31 parts in four rounds of reload and Back, 1 to 9 since. `keep-buffer-ways-back` failed on
+    it 3 to 4 times a week. Parts that need no check are moved at once, as before.
   - After: path token 67/67 taken back, 5 parts downloaded again (those asked for before the
     check); another host 97/97, 1 again; the frame's new address 84/84, 0 again. Another video on
     the same page under a new link (each segment one TS null packet longer): not used, all of it
