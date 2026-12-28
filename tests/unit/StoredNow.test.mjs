@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {PEER_TIMEOUT_MS, VERSION} from '../../chrome/player/network/PlayerPeers.mjs';
-import {diskBytes, PlayersRam, StoredNow, StoredNowEveryMs} from '../../chrome/player/options/StoredNow.mjs';
+import {diskBytes, PlayersHeardMs, PlayersRam, StoredNow, StoredNowEveryMs} from '../../chrome/player/options/StoredNow.mjs';
 
 /**
  * An OPFS directory: each entry a file size, a directory (an object), or 'gone' for a file deleted meanwhile.
@@ -60,6 +60,7 @@ describe('the RAM the players announce', () => {
     /** @type {*} */
     const channel = {close: vi.fn()};
     const ram = new PlayersRam({channel: () => channel, now: () => clock.now});
+    ram.listen();
     return {ram, send: (message) => channel.onmessage({data: message}), clock};
   }
 
@@ -97,7 +98,7 @@ describe('the "Stored now" line', () => {
     vi.useRealTimers();
   });
 
-  const ramOf = (bytes, players) => /** @type {*} */ ({total: () => ({bytes, players})});
+  const ramOf = (bytes, players) => /** @type {*} */ ({total: () => ({bytes, players}), listen() {}, close() {}});
 
   it('shows the disk and the RAM, and is hidden until then', async () => {
     const box = {hidden: true};
@@ -132,9 +133,33 @@ describe('the "Stored now" line', () => {
     const line = new StoredNow({box: /** @type {*} */ ({hidden: true}), show, root: async () => dir({}), ram: ramOf(0, 0)});
     line.setSeen(true);
     await vi.advanceTimersByTimeAsync(StoredNowEveryMs * 2);
-    expect(show).toHaveBeenCalledTimes(3);
+    expect(show).toHaveBeenCalledTimes(4);
     line.setSeen(false);
     await vi.advanceTimersByTimeAsync(StoredNowEveryMs * 3);
-    expect(show).toHaveBeenCalledTimes(3);
+    expect(show).toHaveBeenCalledTimes(4);
+  });
+
+  it('has the players\' channel open only while the page is seen, and shows them once they announced themselves', async () => {
+    vi.useFakeTimers();
+    /** @type {Array<*>} */
+    const open = [];
+    const ram = new PlayersRam({channel: () => {
+      const channel = /** @type {*} */ ({close: () => open.splice(open.indexOf(channel), 1)});
+      open.push(channel);
+      return channel;
+    }});
+    const show = vi.fn();
+    const line = new StoredNow({box: /** @type {*} */ ({hidden: true}), show, root: async () => dir({}), ram});
+    expect(open).toHaveLength(0);
+    line.setSeen(true);
+    line.setSeen(true);
+    expect(open).toHaveLength(1);
+    open[0].onmessage({data: announce('a', 100)});
+    await vi.advanceTimersByTimeAsync(PlayersHeardMs);
+    expect(show).toHaveBeenLastCalledWith(0, 100, 1);
+    line.setSeen(false);
+    expect(open).toHaveLength(0);
+    // What it heard is old by the next time.
+    expect(ram.total()).toEqual({bytes: 0, players: 0});
   });
 });

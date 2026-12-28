@@ -1399,6 +1399,11 @@ side by side with the two after it (MP4: a 3 s stall right after the seek).
   channel to give messages to): a message already queued then can still take the page out. A
   few milliseconds against the whole time in the cache; Firefox offers a page no way to leave
   sooner.
+  The settings page in every player listens to the same channel for its "Stored now" line. It had it
+  open for as long as the player lived (from 2026-11-27 to #1107): another player's announcement, or
+  the goodbye of its own, took the page out. Now it listens only while the line is seen.
+  `player-peers-bfcache` had not shown it, because the settings page loads after the first picture
+  and that player has none; it loads the settings page itself now.
 - **The seek preview loads what the pointer is on (2026-10-09).** Pointing at the timeline
   downloads the segment there into the store the player plays from, so a click there plays at
   once: 0.56 s instead of 3.45 s on a 12 Mbit/s line (one segment per place pointed at; moving

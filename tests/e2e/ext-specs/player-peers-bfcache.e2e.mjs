@@ -3,7 +3,8 @@
 // Players tell each other how they are doing over a BroadcastChannel, every second
 // (PlayerPeers), and the OPFS worker of each player's storage runs for the page's lifetime.
 // A worker's Web Lock or a message to an open BroadcastChannel keeps a page out of the bfcache:
-// PlayerPeers leaves its channel on pagehide.
+// PlayerPeers leaves its channel on pagehide, and the settings page in the player has one open only
+// while it is seen (StoredNow).
 //
 // Both players in one tab: a tab WebDriver opens meanwhile drops the first tab's cached page by
 // itself.
@@ -44,9 +45,21 @@ async function openEmbed(query) {
   await browser.switchFrame(null);
 }
 
+/** Loads the player's settings page, as it does by itself after its first picture, and waits until it is there. */
+async function loadSettings() {
+  await browser.switchFrame(await browser.$('iframe#fs'));
+  await browser.execute(() => window.fastStream.interfaceController.optionsWindow.loadFrame());
+  await browser.waitUntil(async () => browser.execute(() => {
+    const page = document.querySelector('.options_frame').contentDocument;
+    return page?.readyState === 'complete' && !!page.getElementById('version')?.textContent;
+  }), {timeout: 15000, timeoutMsg: 'the player\'s settings page never loaded'});
+  await browser.switchFrame(null);
+}
+
 describe('A page with a player in the back-forward cache', function() {
   it('stays there while the next page\'s player announces itself', async function() {
     await openEmbed('first=' + Date.now());
+    await loadSettings();
     await browser.execute(() => {
       window.__kept = true;
       // Whether Firefox took the page into the cache (pagehide's persisted), kept where the

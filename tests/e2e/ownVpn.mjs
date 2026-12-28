@@ -66,8 +66,10 @@ export class VpnTestServer {
     }
     if (Number(port) === this.tlsPort) {
       const upstream = net.connect(this.tlsPort, '127.0.0.1', () => {
-        this.tunnels.add(upstream.localPort);
-        upstream.on('close', () => this.tunnels.delete(upstream.localPort));
+        // Kept: a closed socket has no port, and a direct connection may get this one next.
+        const {localPort} = upstream;
+        this.tunnels.add(localPort);
+        upstream.on('close', () => this.tunnels.delete(localPort));
         socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
         if (head?.length) upstream.write(head);
         socket.pipe(upstream).pipe(socket);
