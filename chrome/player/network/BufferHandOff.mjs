@@ -307,7 +307,16 @@ export class BufferHandOff {
         const waits = !!check && named.has(record);
         entry.data = async () => {
           try {
-            if (waits && !item.moved && check.state !== 'same') return await this.host.store()?.opfsManager?.readSessionFile(item.session, item.file);
+            if (waits && !item.moved && check.state !== 'same') {
+              try {
+                const file = await this.host.store()?.opfsManager?.readSessionFile(item.session, item.file);
+                // Read here: moved before its reader has the bytes, the File is gone.
+                return file && new Blob([await file.arrayBuffer()]);
+              } catch (e) {
+                // Moved meanwhile: read again where it went. Else it is lost.
+                if (!item.moved) return undefined;
+              }
+            }
             return await this.#adoptOne(item) ? await this.host.store().getBlob(identifier) : undefined;
           } catch (e) {
             return undefined;

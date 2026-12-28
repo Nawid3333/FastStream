@@ -500,6 +500,36 @@ describe('BufferHandOff.adopt', () => {
       expect(manager.blobStore.dropSession).toHaveBeenCalledWith(handOff.session);
     });
 
+    it('a part whose file is moved while the check reads it is read again where it went', async () => {
+      const gone = () => new DOMException('gone', 'NotFoundError');
+      // Its lookup in the old session, and the read of a file found there.
+      for (const slow of ['lookup', 'read']) {
+        vi.useFakeTimers();
+        try {
+          const manager = new DownloadManager(null);
+          manager.downloaders = [];
+          /** @type {() => void} */
+          let fail = () => {};
+          const late = new Promise((_, reject) => {
+            fail = () => reject(gone());
+          });
+          late.catch(() => {});
+          const file = Object.assign(new Blob(['x']), {arrayBuffer: () => late});
+          manager.blobStore.opfsManager.readSessionFile.mockImplementation(async () => slow === 'lookup' ? late : file);
+          const {checked, onDisk} = manager.bufferHandOff.adopt(handOff, NEW);
+          await download(manager, seg(3, NEW_SIG), `from ${handOff.session}/f7`);
+          await vi.advanceTimersByTimeAsync(BufferHandOff.MoveAnywayMs + 100);
+          expect(await onDisk).toBe(1);
+          fail();
+          vi.useRealTimers();
+          expect(await Promise.race([checked, new Promise((resolve) => setTimeout(resolve, 300, `still waits (${slow})`))])).toBe(true);
+          expect(ask(manager, seg(2, NEW_SIG)).stored).toBe(true);
+        } finally {
+          vi.useRealTimers();
+        }
+      }
+    });
+
     it('a lent buffer\'s disk files are not moved by time, only on the stash\'s word', async () => {
       vi.useFakeTimers();
       try {
