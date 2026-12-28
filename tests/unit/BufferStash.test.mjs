@@ -51,6 +51,19 @@ describe('BufferStash', () => {
     expect(dropSession).toHaveBeenCalledExactlyOnceWith('fsblob-9-9');
   });
 
+  it('hands over none whose time is up, its timer late as after a sleep: a player\'s prune may be deleting it', async () => {
+    const dropSession = vi.fn();
+    const stash = new BufferStash({dropSession});
+    const near = nearKey({topUrl: 'https://site.test/watch/1', incognito: false});
+    stash.put('a', handOff('fsblob-8-8'), BufferKeepMs, {near});
+    stash.put('b', handOff('fsblob-9-9'), BufferKeepMs, {near});
+    vi.setSystemTime(Date.now() + BufferKeepMs);
+    expect(await stash.take('a')).toBeNull();
+    expect(await stash.lendNear(near, 'https://other.test/v/master.m3u8', 'me')).toBeNull();
+    await vi.advanceTimersByTimeAsync(BufferKeepMs);
+    expect(dropSession.mock.calls.flat().sort()).toEqual(['fsblob-8-8', 'fsblob-9-9']);
+  });
+
   it('flushes an older hand-off of the same video and page when a newer comes', async () => {
     const dropSession = vi.fn();
     const stash = new BufferStash({dropSession});

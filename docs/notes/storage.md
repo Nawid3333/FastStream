@@ -850,7 +850,15 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
     more, and another player's prune took a buffer whose check waited over 60 s. A buffer kept for
     minutes has its last beat from its hand-off: `KeptBufferDisk.removeRecord` writes a new one before
     the record goes, and the prune looks at the heartbeat again once it finds no record: so none takes
-    it while its taker moves the files, not even one already under way.
+    it while its taker moves the files, not even one already under way. Only when that beat cannot be
+    written (a full disk) can a player starting in these seconds prune it: the parts not moved yet are
+    downloaded again. The record goes all the same: left, a later event page would hand the buffer over
+    twice.
+  - A kept buffer whose time is up is handed to nobody, its timer late or not (a computer asleep), and
+    the prune leaves it alone two minutes longer: one taken or lent (`LendMs`) at the last moment has its
+    new heartbeat by then (2026-12-28, CodeRabbit on #1110).
+  - A part the check could not read is let go of, and its file is not moved here later: it stayed on the
+    disk with nothing to read or delete it.
   - After: path token 67/67 taken back, 5 parts downloaded again (those asked for before the
     check); another host 97/97, 1 again; the frame's new address 84/84, 0 again. Another video on
     the same page under a new link (each segment one TS null packet longer): not used, all of it
