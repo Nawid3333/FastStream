@@ -384,7 +384,9 @@ describe('Every way back to a video', function() {
       expect(other.checked).toBe(false);
       expect(own.checked).toBe(true);
       expect(own.taken).toBeGreaterThan(0);
-      expect(again).toBeLessThanOrEqual(8);
+      // As in the cases above: the parts asked for before the check's word, never all. The check and the stash's
+      // answer take 40 to 70 ms; a CI machine that stalls for a moment gets more parts from this fast server (11 of 45).
+      expect(again).toBeLessThan(first.downloaded.size / 2);
       expect(state.failed).toBe(false);
     });
   }
