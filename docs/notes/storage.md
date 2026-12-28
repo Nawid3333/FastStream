@@ -857,8 +857,10 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
     downloaded again. The record goes all the same: left, a later event page would hand the buffer over
     twice.
   - A kept buffer whose time is up is handed to nobody, its timer late or not (a computer asleep), and
-    the prune leaves it alone two minutes longer: one taken or lent (`LendMs`) at the last moment has its
-    new heartbeat by then (2026-12-28, CodeRabbit on #1110).
+    the prune leaves it alone two minutes longer, for one taken or lent (`LendMs`) at the last moment: a
+    hand-over in good time has its new heartbeat by then (2026-12-28, CodeRabbit on #1110). One held up
+    longer has not (a lend gets its heartbeat only with the taker's word, and the computer can sleep
+    before it): pruned then, its parts are downloaded again.
   - A part the check could not read is let go of, and its file is not moved here later: it stayed on the
     disk with nothing to read or delete it.
   - After: path token 67/67 taken back, 5 parts downloaded again (those asked for before the
