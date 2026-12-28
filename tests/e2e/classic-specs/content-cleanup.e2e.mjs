@@ -358,10 +358,22 @@ async function tabMode() {
   }), tabId);
 }
 
-/** FastStream off for the site tab, as each case starts. With a player still up, Off reloads the page. */
+/**
+ * FastStream off for the site tab, as each case starts. With a player still up, Off reloads the page: a page opened
+ * into that reload gets its video's request too, and Firefox keeps no page with a request open for Back.
+ */
 async function turnOff() {
   if (siteHandle && (await siteTabId()) !== null && (await tabMode()) === 'on') {
+    const reloads = await hasPlayer();
+    await inPage(() => {
+      window.__beforeOff = true;
+    });
     await clickToolbar();
+    if (!reloads) return;
+    await browser.waitUntil(async () => inPage(() => {
+      const video = document.querySelector('video');
+      return !window.__beforeOff && document.readyState === 'complete' && (!video || video.readyState >= 2);
+    }).catch(() => false), {timeout: 10000, timeoutMsg: 'Off never loaded the page again'});
   }
 }
 

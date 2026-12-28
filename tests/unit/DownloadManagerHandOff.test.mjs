@@ -449,6 +449,118 @@ describe('BufferHandOff.adopt', () => {
       expect(ask(manager, 'https://node7.cdn.test/hls/x/seg-1.ts').stored).toBe(true);
     });
 
+    it('a part on the disk is compared where it is: a store still starting up holds nothing up', async () => {
+      const manager = new DownloadManager(null);
+      manager.downloaders = [];
+      /** @type {() => void} */
+      let start = () => {};
+      const started = new Promise((resolve) => {
+        start = () => resolve(true);
+      });
+      const adoptStoredFile = manager.blobStore.adoptStoredFile;
+      manager.blobStore.adoptStoredFile = vi.fn((...args) => started.then(() => adoptStoredFile(...args)));
+      const {checked, onDisk} = manager.bufferHandOff.adopt(handOff, NEW);
+      await download(manager, seg(3, NEW_SIG), `from ${handOff.session}/f7`);
+      expect(await Promise.race([checked, new Promise((resolve) => setTimeout(resolve, 500, 'still waits'))])).toBe(true);
+      expect(ask(manager, seg(2, NEW_SIG)).stored).toBe(true);
+      expect(manager.blobStore.dropSession).not.toHaveBeenCalled();
+      start();
+      await onDisk;
+      expect(manager.blobStore.dropSession).toHaveBeenCalledWith(handOff.session);
+    });
+
+    it('the disk files wait for the check only so long: then they are moved, and it goes on with them here', async () => {
+      vi.useFakeTimers();
+      try {
+        const manager = new DownloadManager(null);
+        manager.downloaders = [];
+        const {checked, onDisk} = manager.bufferHandOff.adopt(handOff, NEW);
+        await vi.advanceTimersByTimeAsync(2900);
+        expect(manager.blobStore.adoptStoredFile).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(200);
+        expect(manager.blobStore.adoptStoredFile).toHaveBeenCalledWith(expect.any(String), handOff.session, 'f7');
+        expect(manager.blobStore.dropSession).toHaveBeenCalledWith(handOff.session);
+        expect(await onDisk).toBe(1);
+        // Not used unchecked all the same, and read from here: its old session is gone.
+        manager.blobStore.opfsManager.readSessionFile.mockRejectedValue(new DOMException('gone', 'NotFoundError'));
+        await download(manager, seg(3, NEW_SIG), `from ${handOff.session}/f7`);
+        expect(await checked).toBe(true);
+        expect(ask(manager, seg(2, NEW_SIG)).stored).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('an old session whose disk files need no check goes without waiting for the others\' check', async () => {
+      const manager = new DownloadManager(null);
+      manager.downloaders = [];
+      const entries = handOff.entries.map((entry) => entry.file ? {...entry, url: entry.url.split('?')[0]} : entry);
+      const {onDisk} = manager.bufferHandOff.adopt({...handOff, entries}, NEW);
+      expect(await onDisk).toBe(1);
+      expect(manager.blobStore.dropSession).toHaveBeenCalledWith(handOff.session);
+    });
+
+    it('a part whose file is moved while the check reads it is read again where it went', async () => {
+      const gone = () => new DOMException('gone', 'NotFoundError');
+      // Its lookup in the old session, and the read of a file found there.
+      for (const slow of ['lookup', 'read']) {
+        vi.useFakeTimers();
+        try {
+          const manager = new DownloadManager(null);
+          manager.downloaders = [];
+          /** @type {() => void} */
+          let fail = () => {};
+          const late = new Promise((_, reject) => {
+            fail = () => reject(gone());
+          });
+          late.catch(() => {});
+          const file = Object.assign(new Blob(['x']), {arrayBuffer: () => late});
+          manager.blobStore.opfsManager.readSessionFile.mockImplementation(async () => slow === 'lookup' ? late : file);
+          const {checked, onDisk} = manager.bufferHandOff.adopt(handOff, NEW);
+          await download(manager, seg(3, NEW_SIG), `from ${handOff.session}/f7`);
+          await vi.advanceTimersByTimeAsync(BufferHandOff.MoveAnywayMs + 100);
+          expect(await onDisk).toBe(1);
+          fail();
+          vi.useRealTimers();
+          expect(await Promise.race([checked, new Promise((resolve) => setTimeout(resolve, 300, `still waits (${slow})`))])).toBe(true);
+          expect(ask(manager, seg(2, NEW_SIG)).stored).toBe(true);
+        } finally {
+          vi.useRealTimers();
+        }
+      }
+    });
+
+    it('a lent buffer\'s disk files are not moved by time, only on the stash\'s word', async () => {
+      vi.useFakeTimers();
+      try {
+        const manager = new DownloadManager(null);
+        manager.downloaders = [];
+        manager.bufferHandOff.adopt(handOff, NEW, {lent: true});
+        await vi.advanceTimersByTimeAsync(10000);
+        expect(manager.blobStore.adoptStoredFile).not.toHaveBeenCalled();
+        expect(manager.blobStore.dropSession).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('the disk files are moved after the check, another video\'s deleted with their session', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      for (const [text, same] of [['one', true], ['uno', false]]) {
+        const manager = new DownloadManager(null);
+        manager.downloaders = [];
+        const {checked, onDisk} = manager.bufferHandOff.adopt(handOff, NEW);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(manager.blobStore.adoptStoredFile).not.toHaveBeenCalled();
+        await download(manager, seg(1, NEW_SIG), String(text));
+        expect(await checked).toBe(same);
+        expect(await onDisk).toBe(same ? 1 : 0);
+        expect(manager.blobStore.adoptStoredFile).toHaveBeenCalledTimes(same ? 1 : 0);
+        expect(manager.blobStore.dropSession).toHaveBeenCalledWith(handOff.session);
+        expect(ask(manager, seg(3, NEW_SIG)).stored).toBe(same);
+      }
+    });
+
     it('other bytes: another video\'s, all of it let go of, none used', async () => {
       vi.spyOn(console, 'warn').mockImplementation(() => {});
       const manager = new DownloadManager(null);

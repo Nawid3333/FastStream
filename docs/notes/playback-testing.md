@@ -160,7 +160,8 @@ Real sites serving DASH: Bilibili (has a dedicated content script at
   back-forward cache while any request in its load group is open, even one of a load of the same
   address it replaced a few ms before. So the Back cases wait for the whole clip to be buffered and
   repeat a round (at most three, logged to `logs/retried.jsonl`) until Back gave the page from the
-  cache.
+  cache. `turnOff` waits for the reload it causes for the same reason (2026-12-28): a case that opened
+  its page 12 ms into that reload had the reload's `clip.mp4` request in its load group.
 - **mpv-shortcut.e2e.mjs** (`pressShortcut`) - `browser.keys()` synthesizes keys inside the
   page's content process, where Firefox's window-level shortcuts never see them; a
   TextInputProcessor on the browser window feeds them in at the widget, as a keyboard does. The

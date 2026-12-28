@@ -24,7 +24,7 @@ const AdoptAtOnce = 8;
 
 /**
  * @typedef {{entry: DownloadEntry, identifier: string, session: string, file: string, generation: number,
- *   moved: ?Promise<boolean>, lent: boolean}} AdoptedFile - lent: still the stash's, read where it is.
+ *   moved: ?Promise<boolean>}} AdoptedFile
  */
 
 /**
@@ -61,6 +61,11 @@ function sameBytes(a, b) {
 export class BufferHandOff {
   /** A part smaller than this proves nothing: two videos of one encoder can have the same init segment. */
   static ProofBytes = 8192;
+  /**
+   * Disk files wait for the check this long where they are, then they are moved all the same: their old session has no
+   * heartbeat, so another player's prune would take it after 60 s. The store has started by then.
+   */
+  static MoveAnywayMs = 3000;
   /** A lent buffer's check gives up after this: before the stash has it back (BufferStash's LendMs, 60 s). */
   static LentCheckMs = 50000;
   /** The most of its RAM a going player hands over (handOff): what is in RAM beyond it is downloaded again. */
@@ -239,6 +244,7 @@ export class BufferHandOff {
     const confirmed = lent ? new Promise((resolve) => {
       confirm = resolve;
     }) : Promise.resolve(true);
+    /** @type {?AdoptCheck} */
     const check = this.adoptCheck = verify ?
       {state: 'pending', candidates: new Map(), plain: [], settle, lent, confirm, session: handOff.session} : null;
     if (check && lent) {
@@ -254,6 +260,8 @@ export class BufferHandOff {
     let bytes = 0;
     /** @type {AdoptedFile[]} */
     const disk = [];
+    /** @type {AdoptedFile[]} Moved only after the check, which reads one where it is: a move waits for the store to start. */
+    const unproven = [];
     /** @type {Set<string>} */
     const seen = new Set();
     /** @type {string[]} */
@@ -295,29 +303,38 @@ export class BufferHandOff {
           file: record.file,
           generation: this.storageGeneration,
           moved: null,
-          lent,
         };
+        const waits = !!check && named.has(record);
         entry.data = async () => {
           try {
-            if (item.lent) return await this.host.store()?.opfsManager?.readSessionFile(item.session, item.file);
+            if (waits && !item.moved && check.state !== 'same') {
+              try {
+                const file = await this.host.store()?.opfsManager?.readSessionFile(item.session, item.file);
+                // Read here: moved before its reader has the bytes, the File is gone.
+                return file && new Blob([await file.arrayBuffer()]);
+              } catch (e) {
+                // Moved meanwhile: read again where it went. Else it is lost.
+                if (!item.moved) return undefined;
+              }
+            }
             return await this.#adoptOne(item) ? await this.host.store().getBlob(identifier) : undefined;
           } catch (e) {
             return undefined;
           }
         };
         this.#keepAdopted(entry);
-        disk.push(item);
+        (waits ? unproven : disk).push(item);
         bytes += entry.dataSize;
       }
     }
     const session = handOff.session;
-    const onDisk = !lent ? this.#adoptDiskFiles(disk, session) : confirmed.then((taken) => {
-      if (!taken) return 0;
-      disk.forEach((item) => {
-        item.lent = false;
-      });
-      return this.#adoptDiskFiles(disk, session);
-    });
+    const verdict = Promise.all([checked, confirmed]).then(([same, kept]) => ({move: same && kept, ours: !lent || kept}));
+    // Nothing of a lent one is moved by time: it is the stash's until its word.
+    const wait = lent ? verdict : Promise.race([
+      verdict,
+      new Promise((resolve) => setTimeout(resolve, unproven.length ? BufferHandOff.MoveAnywayMs : 0, {move: true, ours: true})),
+    ]);
+    const onDisk = this.#adoptDiskFiles(disk, unproven, session, wait);
     this.#ownAdopted(plainInRam)
         .then(() => Promise.all([checked, confirmed]))
         .then(([used, kept]) => used && kept && this.#ownAdopted(inRam))
@@ -530,20 +547,35 @@ export class BufferHandOff {
   }
 
   /**
-   * A few at a time while the player starts: each takes a few ms, and a long video has thousands.
+   * Moves the handed-over files here, then deletes what is left of their session.
    * @param {AdoptedFile[]} disk
+   * @param {AdoptedFile[]} unproven - Moved after the verdict, unless they are another video's.
    * @param {?string} session
+   * @param {Promise<{move: boolean, ours: boolean}>} verdict - ours: not the stash's any more.
    * @return {Promise<number>}
    */
-  async #adoptDiskFiles(disk, session) {
+  async #adoptDiskFiles(disk, unproven, session, verdict) {
+    if (!session) return 0;
     const store = this.host.store();
-    let taken = 0;
-    for (let i = 0; i < disk.length && session; i += AdoptAtOnce) {
-      const moved = await Promise.all(disk.slice(i, i + AdoptAtOnce).map((item) => this.#adoptOne(item)));
-      taken += moved.filter(Boolean).length;
-    }
-    if (session && this.host.store() === store) {
+    let taken = await this.#adoptFiles(disk);
+    const {move, ours} = await verdict;
+    if (move) taken += await this.#adoptFiles(unproven);
+    if (ours && this.host.store() === store) {
       store.dropSession(session);
+    }
+    return taken;
+  }
+
+  /**
+   * A few at a time while the player starts: each takes a few ms, and a long video has thousands.
+   * @param {AdoptedFile[]} files
+   * @return {Promise<number>}
+   */
+  async #adoptFiles(files) {
+    let taken = 0;
+    for (let i = 0; i < files.length; i += AdoptAtOnce) {
+      const moved = await Promise.all(files.slice(i, i + AdoptAtOnce).map((item) => this.#adoptOne(item)));
+      taken += moved.filter(Boolean).length;
     }
     return taken;
   }
