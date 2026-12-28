@@ -847,7 +847,9 @@ go of 20 s later, in RAM and on the disk alike. `ext-specs/reload-keeps-buffer.e
     11 to 31 parts in four rounds of reload and Back, 1 to 9 since. `keep-buffer-ways-back` failed on
     it 3 to 4 times a week. Parts that need no check are moved at once, as before. The rest wait for the
     verdict 3 s at most (`MoveAnywayMs`; CodeRabbit on #1109): nothing beats in the old session any
-    more, and another player's prune took a buffer whose check waited over 60 s.
+    more, and another player's prune took a buffer whose check waited over 60 s. A buffer kept for
+    minutes has its last beat from its hand-off: `KeptBufferDisk.removeRecord` writes a new one before
+    the record goes, so no prune takes it while its taker moves the files.
   - After: path token 67/67 taken back, 5 parts downloaded again (those asked for before the
     check); another host 97/97, 1 again; the frame's new address 84/84, 0 again. Another video on
     the same page under a new link (each segment one TS null packet longer): not used, all of it

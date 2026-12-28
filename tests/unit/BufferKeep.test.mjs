@@ -2,6 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {BufferStash, LendMs} from '../../chrome/background/BufferStash.mjs';
 import {keptBufferDisk} from '../../chrome/background/KeptBufferDisk.mjs';
+import {pruneSessions, STALE_MS} from '../../chrome/player/network/SessionPrune.mjs';
 import {BufferKeepChoices, bufferKeepLabel, bufferKeepMs, bufferKeepSeconds} from '../../chrome/player/options/BufferKeep.mjs';
 
 // A reload or a closed tab keeps the buffer for a time the user picks (fixed steps up to an hour), gone when Firefox
@@ -447,10 +448,73 @@ describe('the disk of kept buffers (KeptBufferDisk)', () => {
     expect(writable.close).toHaveBeenCalled();
   });
 
+  it('a session kept for minutes and taken now is no prune\'s for another minute: its taker still moves its files', async () => {
+    const notFound = () => new DOMException('Gone', 'NotFoundError');
+    const file = (text) => {
+      const handle = {kind: 'file', text, getFile: async () => ({text: async () => handle.text}), createWritable: async () => ({
+        write: async (data) => {
+          handle.text = data;
+        },
+        close: async () => {},
+        abort: async () => {},
+      })};
+      return handle;
+    };
+    const directory = (items) => ({
+      kind: 'directory',
+      items: new Map(Object.entries(items)),
+      async getDirectoryHandle(name) {
+        if (!this.items.has(name)) throw notFound();
+        return this.items.get(name);
+      },
+      async getFileHandle(name, {create = false} = {}) {
+        if (!this.items.has(name) && create) this.items.set(name, file(''));
+        if (!this.items.has(name)) throw notFound();
+        return this.items.get(name);
+      },
+      async removeEntry(name) {
+        if (!this.items.delete(name)) throw notFound();
+      },
+      async* keys() {
+        yield* [...this.items.keys()];
+      },
+    });
+    const now = Date.now();
+    const name = `fsblob-${now - 600000}-1`;
+    const session = directory({
+      '_meta.json': file(JSON.stringify({updated_time: now - 300000})),
+      '_kept.json': file(JSON.stringify({until: now + HOUR})),
+      'f0': file('video'),
+    });
+    const fsblob = directory({[name]: session});
+    vi.stubGlobal('navigator', {storage: {getDirectory: async () => directory({fsblob})}});
+    // Another player starts at every step.
+    const removeEntry = session.removeEntry.bind(session);
+    session.removeEntry = async (entry) => {
+      await pruneSessions(fsblob);
+      await removeEntry(entry);
+      await pruneSessions(fsblob);
+    };
+    await keptBufferDisk().removeRecord(name);
+    expect([...session.items.keys()]).toEqual(['_meta.json', 'f0']);
+    vi.setSystemTime(now + 5000);
+    await pruneSessions(fsblob);
+    expect(fsblob.items.has(name)).toBe(true);
+    // A taker that went without deleting it.
+    vi.setSystemTime(now + STALE_MS + 1000);
+    await pruneSessions(fsblob);
+    expect(fsblob.items.has(name)).toBe(false);
+  });
+
   it('removes a record that is gone already without an error', async () => {
-    const dir = {getDirectoryHandle: vi.fn(async () => dir), removeEntry: vi.fn(async () => {
-      throw new DOMException('Gone', 'NotFoundError');
-    })};
+    const writable = {write: async () => {}, close: async () => {}};
+    const dir = {
+      getDirectoryHandle: vi.fn(async () => dir),
+      getFileHandle: async () => ({createWritable: async () => writable}),
+      removeEntry: vi.fn(async () => {
+        throw new DOMException('Gone', 'NotFoundError');
+      }),
+    };
     vi.stubGlobal('navigator', {storage: {getDirectory: async () => dir}});
     await expect(keptBufferDisk().removeRecord('fsblob-1-1')).resolves.toBeUndefined();
     expect(dir.removeEntry).toHaveBeenCalledWith('_kept.json');

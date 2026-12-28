@@ -4,6 +4,7 @@
  * `fsblob`, with a record next to their files, which a player's prune leaves alone until its time is up.
  */
 
+import {META_FILE} from '../player/network/SessionPrune.mjs';
 import {KeptRecordFile} from '../player/options/BufferKeep.mjs';
 
 export {KeptRecordFile};
@@ -89,7 +90,12 @@ export function keptBufferDisk() {
 
     async removeRecord(session) {
       try {
-        await (await (await fsblobRoot()).getDirectoryHandle(session)).removeEntry(KeptRecordFile);
+        const dir = await (await fsblobRoot()).getDirectoryHandle(session);
+        // Its last beat is as old as the hand-off: without the record, a player starting now would prune it before its
+        // taker has moved the files.
+        await writeWhole(dir, META_FILE, JSON.stringify({updated_time: Date.now()}))
+            .catch((e) => console.warn('Could not keep a taken buffer from the prune', e));
+        await dir.removeEntry(KeptRecordFile);
       } catch (e) {
         // Gone with its directory already.
         if (/** @type {DOMException} */ (e)?.name !== 'NotFoundError') throw e;
