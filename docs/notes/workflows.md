@@ -297,7 +297,8 @@
   reaches the report).
 - **No release wait** (the owner's call of 2026-11-09: "I decide when to merge them, so there's
   no reason to have an artificial holdback"). A release comes as a PR as soon as its source's
-  daily look sees it: no Dependabot `cooldown` (zizmor's `dependabot-cooldown` audit off),
+  daily look sees it, Dependabot's 3 days later: its default since 2026-12, kept by the owner on
+  2026-12-30 (no `cooldown` of our own, zizmor's `dependabot-cooldown` audit off),
   `MIN_AGE_DAYS = 0` in `tools/check-toolchain.mjs` (and so `tools/newest-release.mjs` and
   update-local.cmd), `minimumReleaseAge: 0` in `pnpm-workspace.yaml` (pnpm 12's own default
   is a day), and update-prs.yml looks at no lockfile. Dependabot and the toolchain look daily
@@ -755,7 +756,9 @@
   Since 2026-10-24 it tries the fix itself where an override floor makes it, as #564 did by
   hand (`tools/security-overrides.mjs`, its plan replayed on the state before #564 writes the
   same four floors, and its lockfile came out the same, the order of two keys in its overrides
-  copy aside). Three jobs: `check` plans the floors (`plan`: a floor per package and major the
+  copy aside). The rolling PR itself is `tools/rolling-pr.sh`, shared with
+  `indirect-updates.yml` since 2026-12-30: the monthly run uses it, so that a fault in it shows
+  before an alert needs it. Three jobs: `check` plans the floors (`plan`: a floor per package and major the
   lockfile holds vulnerable, `^` the newest first patched version; declined, with the reason in
   the issue, when there is no patched version, the fix is a new major, the package is pnpm-
   patched, a parent-scoped or unreadable override governs it,
@@ -785,6 +788,19 @@
   reaching one major (`minimatch@10` and `@11`, both `^11.0.8`) declined the alert: the route had
   opened no PR by then. The fsaunpack lockfile stays on the issue route.
   `update-prs.yml` reports on the PR as the kind `security`.
+- **`indirect-updates.yml`** (2026-12-30) moves the packages only other packages ask for, once a
+  month. Dependabot's `dependency-type: indirect` does not exist for npm, and pnpm keeps a locked
+  version while it fits, so they moved only with their parents or an alert (117 of 634 were behind).
+  - `tools/refresh-indirect.mjs` runs `pnpm update --depth Infinity` with a `!name` for each
+    package of `package.json` (Dependabot's) and each one with a pnpm patch (a patch nothing uses
+    stops pnpm: `ERR_PNPM_UNUSED_PATCH`, css-select 5.1.0 -> 5.2.2).
+  - `minimumReleaseAge` of 3 days, as Dependabot waits. It also puts back a younger release that is
+    in the lockfile already (minimatch 11.0.31, a security fix a day old, to 11.0.28), so the tool runs again
+    with such a one exempt, and refuses a result in which anything went back or a direct package moved.
+    `minimumReleaseAgeStrict` is off: strict and `--no-save` exclude each other.
+  - A range without an upper end lets a new major in (sax 1.6.1 -> 2.0.1 for xml2js's `>=0.6.0`): a
+    fresh install would take it too, and the PR marks it.
+  - pnpm runs in a job without a write token; `publish` pushes through the API.
 - **The Security tab's count also holds CodeQL code scanning** (2026-10-03). GitHub's
   default setup runs it on every push to `main` (Actions shows it as "CodeQL",
   `dynamic/github-code-scanning/codeql`; there is no workflow file), JavaScript and

@@ -1446,6 +1446,49 @@ security_behind_starts_review() {
   check 'and the dependency review' has_call 'workflow run dependency-review.yml --ref security/overrides'
 }
 
+indirect_setup() { # indirect-updates.yml's pull request, CI green on it
+  export BRANCH='toolchain/indirect-packages'
+  pr app/github-actions
+  prview "$1" "[$(commit 'github-actions[bot]' 'build(deps): 111 indirect packages')]"
+}
+
+indirect_ready() {
+  setup
+  indirect_setup '["pnpm-lock.yaml"]'
+  run_step
+  check 'exit 0' test "$rc" -eq 0
+  check 'ready to merge' ready
+  check 'asks for the dependency review on this commit' has_call "api repos/me/fs/commits/$sha/check-runs?check_name=Review%20dependency%20changes"
+  check 'build compared' has_call 'release download'
+  check 'its hint' grep -qF 'Closing this pull request skips this month' <(last_comment)
+}
+
+indirect_review_missing_waits() {
+  setup
+  indirect_setup '["pnpm-lock.yaml"]'
+  echo '{"check_runs":[]}' > "$STATE/checkruns.json"
+  run_step
+  check 'not called ready' not_ready
+  check 'names the review' grep -qF 'its dependency review ("Review dependency changes", started on this branch) is missing' <(last_comment)
+}
+
+indirect_other_file_waits() {
+  setup
+  indirect_setup '["pnpm-lock.yaml","pnpm-workspace.yaml"]'
+  run_step
+  check 'not called ready' not_ready
+  check 'names the file' grep -qF 'it changes pnpm-workspace.yaml, not only pnpm-lock.yaml' <(last_comment)
+}
+
+indirect_behind_starts_review() {
+  setup
+  indirect_setup '["pnpm-lock.yaml"]'
+  echo 2 > "$STATE/behind"
+  run_step
+  check 'starts CI' has_call 'workflow run ci.yml --ref toolchain/indirect-packages'
+  check 'and the dependency review' has_call 'workflow run dependency-review.yml --ref toolchain/indirect-packages'
+}
+
 image_ready() {
   # An image's FROM line, CI green and the build unchanged: ready to merge (no Dependabot review).
   setup
@@ -2078,6 +2121,17 @@ migration_toolchain_players() {
   check 'closing skips the set' grep -qF 'closing #42 skips this set of versions' <(issue_of 700 body)
 }
 
+migration_indirect() {
+  setup
+  export CONCLUSION=failure RUN_ATTEMPT=2 BRANCH='toolchain/indirect-packages'
+  pr app/github-actions
+  pr_title 'Indirect packages'
+  run_step
+  check 'from its title' test "$(issue_of 700 title)" = 'Migration: Indirect packages'
+  check 'rebuilt, not replaced' grep -qF 'indirect-updates.yml rebuilds #42 on it' <(issue_of 700 body)
+  check 'closing skips the month' grep -qF 'closing #42 skips this month' <(issue_of 700 body)
+}
+
 migration_toolchain_ublock() {
   setup
   export CONCLUSION=failure RUN_ATTEMPT=2 BRANCH='toolchain/ublock-origin-1.76.0'
@@ -2293,6 +2347,10 @@ security_ready
 security_review_missing_waits
 security_other_file_waits
 security_behind_starts_review
+indirect_ready
+indirect_review_missing_waits
+indirect_other_file_waits
+indirect_behind_starts_review
 players_ready
 players_no_live_run_starts_one
 players_live_start_refused
@@ -2361,6 +2419,7 @@ migration_toolchain_pnpm
 migration_toolchain_node
 migration_toolchain_ublock
 migration_toolchain_players
+migration_indirect
 migration_patched
 migration_already_held
 migration_takes_over_open_issue_by_title

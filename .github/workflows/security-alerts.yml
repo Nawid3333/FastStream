@@ -515,6 +515,10 @@ jobs:
       BRANCH: security/overrides
       ALERTS_URL: https://github.com/${{ github.repository }}/security/dependabot
     steps:
+      # For tools/rolling-pr.sh, and before the artifacts: checkout empties the workspace.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         # Exists on every non-push run: even the empty-plan close path reads plan.json,
         # routing.json and old-pr.json from it.
@@ -562,60 +566,6 @@ jobs:
           set -euo pipefail
           T=$RUNNER_TEMP
 
-          # Refuse when main moved while this run planned: the lockfile was resolved against
-          # exactly that commit, and pushing it onto a newer main would silently drop whoever
-          # merged in the meantime. The next daily run replans on the new main; nothing is
-          # lost by stepping aside, and a red run is the honest signal if this happens often.
-          main_sha=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
-          base_sha=$(jq -r .base_sha result/plan.json)
-          if [ "$main_sha" != "$base_sha" ]; then
-            # Not a failure: the next run plans on the new main. (Its alerts got no issue today.)
-            echo "::warning::main moved while this run ran ($base_sha -> $main_sha); leaving the floors to the next run."
-            printf 'main moved while this run planned (%s -> %s): the floors for alerts %s wait for the next run.\n' \
-              "${base_sha:0:8}" "${main_sha:0:8}" "$(jq -r '.handled | map(tostring) | join(" ")' result/plan.json)" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          base_tree=$(gh api "repos/$GH_REPO/commits/$base_sha" --jq .commit.tree.sha)
-
-          # The commit is built through the API: no git credential is ever materialized in
-          # this job, and the lockfile (+ the edited workspace when the plan wrote one) are
-          # the only entries that may change.
-          lock_blob=$(jq -cn --rawfile c result/pnpm-lock.yaml '{content: $c, encoding: "utf-8"}' \
-            | gh api "repos/$GH_REPO/git/blobs" --input - --jq .sha)
-          entries=$(jq -cn --arg sha "$lock_blob" \
-            '[{path: "pnpm-lock.yaml", mode: "100644", type: "blob", sha: $sha}]')
-          if [ -f result/pnpm-workspace.yaml ]; then
-            ws_blob=$(jq -cn --rawfile c result/pnpm-workspace.yaml '{content: $c, encoding: "utf-8"}' \
-              | gh api "repos/$GH_REPO/git/blobs" --input - --jq .sha)
-            entries=$(jq -cn --argjson e "$entries" --arg sha "$ws_blob" \
-              '$e + [{path: "pnpm-workspace.yaml", mode: "100644", type: "blob", sha: $sha}]')
-          fi
-          tree=$(jq -cn --argjson entries "$entries" --arg base "$base_tree" '{tree: $entries, base_tree: $base}' \
-            | gh api "repos/$GH_REPO/git/trees" --input - --jq .sha)
-
-          old_head=$(gh api "repos/$GH_REPO/git/ref/heads/$BRANCH" --jq .object.sha 2>/dev/null) || old_head=''
-
-          branch_tree=''
-          if [ -n "$old_head" ]; then branch_tree=$(gh api "repos/$GH_REPO/git/commits/$old_head" --jq .tree.sha); fi
-          if [ -n "$old_head" ] && [ "$branch_tree" = "$tree" ]; then
-            # The tree does not change and the branch already carries the floors (a new alert
-            # joined an existing floor): no commit, no push, no new CI run. The pull request
-            # body below still moves with the claims.
-            pushed=no
-            head_sha=$old_head
-          else
-            message=$(jq -r '"Security floors: " + ([.floors[].name] | unique | join(", "))' result/plan.json)
-            head_sha=$(jq -cn --arg tree "$tree" --arg parent "$base_sha" --arg m "$message" \
-              '{tree: $tree, parents: [$parent], message: $m}' \
-              | gh api "repos/$GH_REPO/git/commits" --input - --jq .sha)
-            if [ -n "$old_head" ]; then
-              gh api -X PATCH "repos/$GH_REPO/git/refs/heads/$BRANCH" -f sha="$head_sha" -F force=true --jq .object.sha > /dev/null
-            else
-              gh api "repos/$GH_REPO/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$head_sha" --jq .ref > /dev/null
-            fi
-            pushed=yes
-          fi
-
           # The claims table and the floors, in the issue table's shape. A summary is another
           # project's text: | and < are escaped, so a forged "<!-- alerts: ... -->" there
           # cannot shadow the real marker this body ends with.
@@ -653,46 +603,10 @@ jobs:
             printf '<!-- alerts: %s -->\n' "$marker"
           } > "$T/pr-body.md"
 
-          pr_number=$(jq -r '.number // 0' plan/old-pr.json)
-          if [ "$pr_number" != 0 ]; then
-            if ! lstate=$(gh pr view "$pr_number" --json state --jq .state); then lstate=GONE; fi
-          else
-            lstate=NONE
-          fi
-          if [ "$pr_number" != 0 ] && [ "$lstate" = OPEN ]; then
-            # Re-assert the fixed title: it is this route's marker, and it must never start
-            # with "Security alert: " - that is the issue ledger's namespace.
-            gh pr edit "$pr_number" --title 'Security fixes: override floors' --body-file "$T/pr-body.md" > /dev/null
-            echo "Updated PR #$pr_number (push $pushed, head ${head_sha:0:8})."
-          else
-            url=$(gh pr create --head "$BRANCH" --title 'Security fixes: override floors' --body-file "$T/pr-body.md")
-            echo "Opened $url"
-          fi
-
-          # Start CI when no run of ci.yml exists for exactly this head: a GITHUB_TOKEN push
-          # starts nothing, so the dispatch is the only CI path here - and a dispatch that
-          # failed last run (after the push) must be retried even though the head has not
-          # moved since.
-          # A pull_request run of a pull request this token opened waits for an approval and never
-          # runs (action_required): it covers nothing.
-          # dependency-review.yml (what the lockfile brings in) the same way. Each by its own runs: one
-          # that could not be started neither keeps the other from starting nor counts as started.
-          failed=
-          for workflow in ci.yml dependency-review.yml; do
-            runs=$(HEAD_SHA="$head_sha" gh run list --workflow "$workflow" --branch "$BRANCH" --limit 20 --json headSha,conclusion \
-                     --jq '[.[] | select(.headSha == env.HEAD_SHA and .conclusion != "action_required" and .conclusion != "skipped")] | length') || runs=0
-            if [ "$runs" -ne 0 ]; then
-              echo "$workflow covers head ${head_sha:0:8} already; not dispatching."
-            elif gh workflow run "$workflow" --ref "$BRANCH"; then
-              echo "Dispatched $workflow on $BRANCH (head ${head_sha:0:8})."
-            else
-              failed="$failed $workflow"
-            fi
-          done
-          if [ -n "$failed" ]; then
-            echo "::error::Could not start on $BRANCH:$failed. The next run tries again."
-            exit 1
-          fi
+          # The fixed title is this route's marker: never "Security alert: ", the issues' namespace.
+          bash tools/rolling-pr.sh "$BRANCH" 'Security fixes: override floors' \
+            "$(jq -r '"Security floors: " + ([.floors[].name] | unique | join(", "))' result/plan.json)" "$T/pr-body.md" \
+            "$(jq -r .base_sha result/plan.json)" pnpm-lock.yaml=result/pnpm-lock.yaml pnpm-workspace.yaml=result/pnpm-workspace.yaml
       - name: Demote the alerts pnpm refused
         if: steps.decide.outputs.mode == 'demote'
         env:

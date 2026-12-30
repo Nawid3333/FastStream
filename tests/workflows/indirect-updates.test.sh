@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# indirect-updates.yml's publish step: the pull request's text, and closing one with nothing left to update. gh and
+# tools/rolling-pr.sh (rolling-pr.test.sh) are stubbed.
+source "$(dirname "$0")/lib.sh"
+
+here=$(mktemp -d)
+trap 'rm -rf "$here"' EXIT
+step_script indirect-updates.yml 'Open, rebuild or close it' > "$here/step.sh" || exit 1
+mkdir -p "$here/bin" "$here/tools" "$here/result"
+# shellcheck disable=SC2016 # the stubs' own variables
+printf '#!/usr/bin/env bash\necho "gh $*" >> "$LOG"\n' > "$here/bin/gh"
+# shellcheck disable=SC2016
+printf 'printf "%%s|" "$@" >> "$LOG"\n' > "$here/tools/rolling-pr.sh"
+chmod +x "$here/bin/gh"
+
+scenario() { # <name> <moved.json> [<open pull request>]
+  echo "$1"
+  : > "$here/log"
+  rm -f "$here/body.md"
+  printf '%s\n' "$2" > "$here/result/moved.json"
+  (
+    export LOG="$here/log" NUMBER="${3:-}" BRANCH=toolchain/indirect-packages GITHUB_SHA=abc RUN_URL=https://example.invalid/run PATH="$here/bin:$PATH"
+    cd "$here" && run_step "$here/step.sh"
+  ) > "$here/out" 2>&1
+  status=$?
+}
+
+scenario 'n1 packages moved' '[{"name": "a", "from": ["1.0.0", "2.0.0"], "to": ["2.0.1"]}, {"name": "sax", "from": ["1.6.1"], "to": ["2.0.1"]},
+  {"name": "@s/new", "from": [], "to": ["1.0.0"]}, {"name": "old", "from": ["1.0.0"], "to": []}]'
+check 'succeeds' test "$status" -eq 0
+check 'hands over the lockfile, on this commit' test "$(cat "$here/log")" = 'toolchain/indirect-packages|Indirect packages|build(deps): 4 indirect packages|body.md|abc|pnpm-lock.yaml=result/pnpm-lock.yaml|'
+# shellcheck disable=SC2016 # backticks are Markdown
+{
+  check 'a package' contains "$here/body.md" '| `a` | 1.0.0, 2.0.0 | 2.0.1 |'
+  check 'a new major' contains "$here/body.md" '| `sax` | 1.6.1 | 2.0.1 (new major) |'
+  check 'one that is new' contains "$here/body.md" '| `@s/new` | (new) | 1.0.0 |'
+  check 'one that is gone' contains "$here/body.md" '| `old` | 1.0.0 | (gone) |'
+}
+
+scenario 'n2 nothing newer, none open' '[]'
+check 'does nothing' test "$status:$(cat "$here/log")" = 0:
+
+scenario 'n3 nothing newer, one open' '[]' 9
+check 'closes it' contains "$here/log" 'gh pr close 9 --comment'
+
+finish

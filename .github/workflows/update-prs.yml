@@ -2,9 +2,10 @@ name: Update PRs
 
 # Reports on an update pull request once CI has run on it, and never merges it. The update
 # pull requests come from Dependabot (dependabot/*), toolchain-updates.yml (toolchain/*),
-# patched-libraries.yml (patched/*) and security-alerts.yml (security/overrides: override
+# patched-libraries.yml (patched/*), indirect-updates.yml (toolchain/indirect-packages: only
+# pnpm-lock.yaml may change) and security-alerts.yml (security/overrides: override
 # floors for alerts Dependabot cannot fix; only pnpm-workspace.yaml and pnpm-lock.yaml may
-# change, its dependency review must pass). (Upstream sync pull requests ended on 2026-10-09:
+# change); the dependency review of the last three must pass. (Upstream sync pull requests ended on 2026-10-09:
 # the fork no longer merges upstream; upstream-watch.yml reports its commits.) Before this,
 # each sat until the owner looked; a red one told nobody, since GitHub emails a failed run
 # only to whoever started it, and that was a bot.
@@ -241,6 +242,7 @@ jobs:
             toolchain/node-*) kind=node ;;
             toolchain/ublock-origin-*) kind=ublock ;;
             toolchain/player-libraries) kind=players ;;
+            toolchain/indirect-packages) kind=indirect ;;
             security/overrides) kind=security ;;
             patched/*) kind=patched ;;
             *) kind=other ;;
@@ -267,6 +269,7 @@ jobs:
               actions) printf 'Dependabot moves the pinned commit and its version comment together; the release notes are linked above.\n' ;;
               pnpm|node|ublock|image) printf 'Closing this pull request skips this version for good; toolchain-updates.yml raises the next one.\n' ;;
               players) printf 'toolchain-updates.yml rebuilds this pull request in place when a newer release comes. Closing it skips this set of versions; the next set comes as a pull request of its own.\n' ;;
+              indirect) printf 'Closing this pull request skips this month. To hold one package back, give it an exact version in the `overrides` of `pnpm-workspace.yaml` on main and start indirect-updates.yml again: it rebuilds this one.\n' ;;
               security) printf 'security-alerts.yml rebuilds this pull request in place every day from the open alerts. Closing it without merging hands its alerts back to you as "Security alert" issues.\n' ;;
               patched) printf 'How to take it by hand: `docs/updating-patched-libraries.md`. Closing this pull request skips this version for good.\n' ;;
               *) ;;
@@ -420,7 +423,7 @@ jobs:
             migrate() {
               local what slug updates count group list park take rerun found
               case $kind in
-                pnpm|node|ublock|image|players|security|patched)
+                pnpm|node|ublock|image|players|indirect|security|patched)
                   # The title less its prefix: "pnpm 12.15.0", "Node.js 26", "hls.js 1.7.4".
                   what=$(jq -r '.title | sub("^(Toolchain update|Patched library update): "; "")' <<< "$pr")
                   slug=$what
@@ -432,6 +435,10 @@ jobs:
                   if [ "$kind" = players ]; then
                     park="closing #$number skips this set of versions; the next set comes as a pull request of its own"
                     take="toolchain-updates.yml rebuilds #$number on it at its next run"
+                  fi
+                  if [ "$kind" = indirect ]; then
+                    park="closing #$number skips this month"
+                    take="indirect-updates.yml rebuilds #$number on it"
                   fi
                   if [ "$kind" = security ]; then
                     park="closing #$number without merging hands its alerts back to you as issues"
@@ -577,7 +584,7 @@ jobs:
           fi
           case $kind in
             dependabot|actions) bot='dependabot[bot]' ;;
-            pnpm|node|ublock|image|players|security|patched) bot='github-actions[bot]' ;;
+            pnpm|node|ublock|image|players|indirect|security|patched) bot='github-actions[bot]' ;;
             *) reasons+=("branch $BRANCH is not one this workflow checks") ;;
           esac
           if [ "$kind" = actions ] && [ -z "${MERGE_TOKEN:-}" ]; then
@@ -620,11 +627,11 @@ jobs:
               reasons+=("main has $library $current already")
             fi
           fi
-          # A patched-library or override pull request changes the lockfile, and its own
+          # A patched-library, indirect or override pull request changes the lockfile, and its own
           # pull_request runs wait for an approval, so patched-libraries.yml and
-          # security-alerts.yml start the dependency review on the branch, next to CI. A review
+          # tools/rolling-pr.sh start the dependency review on the branch, next to CI. A review
           # that did not pass is named.
-          if [ "$kind" = patched ] || [ "$kind" = security ]; then
+          if [ "$kind" = patched ] || [ "$kind" = indirect ] || [ "$kind" = security ]; then
             review=$(review_of "$SHA")
             if [ "$review" != success ]; then reasons+=("its dependency review (\"Review dependency changes\", started on this branch) is $review"); fi
           fi
@@ -674,6 +681,9 @@ jobs:
               players)
                 files=$(jq -r '.files[].path | select(. != "tests/e2e/live-specs/player-libraries.json")' "$RUNNER_TEMP/pr.json")
                 only='tests/e2e/live-specs/player-libraries.json' ;;
+              indirect)
+                files=$(jq -r '.files[].path | select(. != "pnpm-lock.yaml")' "$RUNNER_TEMP/pr.json")
+                only='pnpm-lock.yaml' ;;
               security)
                 files=$(jq -r '.files[].path | select(. != "pnpm-workspace.yaml" and . != "pnpm-lock.yaml")' "$RUNNER_TEMP/pr.json")
                 only='pnpm-workspace.yaml and pnpm-lock.yaml' ;;
@@ -836,8 +846,8 @@ jobs:
                 if [ "$update_token" = "$GH_TOKEN" ]; then gh workflow run ci.yml --ref "$BRANCH"; fi
                 # Nothing starts the live suite on a push: it is started here whoever pushed.
                 if [ "$kind" = players ]; then gh workflow run live-streams.yml --ref "$BRANCH"; fi
-                # Nor the dependency review that decides an override pull request.
-                if [ "$kind" = security ]; then gh workflow run dependency-review.yml --ref "$BRANCH"; fi
+                # Nor the dependency review that decides an indirect or override pull request.
+                if [ "$kind" = indirect ] || [ "$kind" = security ]; then gh workflow run dependency-review.yml --ref "$BRANCH"; fi
                 exit 0
               fi
             fi

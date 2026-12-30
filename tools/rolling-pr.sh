@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# A workflow's rolling pull request: files of its run as one commit on main, on a branch rebuilt in place, with CI and
+# the dependency review started on it. All through the API, so that the job holds no git credential. For
+# security-alerts.yml and indirect-updates.yml.
+#
+#   tools/rolling-pr.sh <branch> <title> <commit message> <body file> <base sha> <path>=<file>...
+#
+# <base sha>: the main the files were made on. GH_TOKEN writes contents, pull requests and actions; GH_REPO is set.
+set -euo pipefail
+branch=$1
+title=$2
+message=$3
+body=$4
+base=$5
+shift 5
+
+# On a newer main the files would undo what was merged since.
+main=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+if [ "$main" != "$base" ]; then
+  echo "::warning::main moved while this run ran ($base -> $main): nothing is pushed for $branch, the next run plans on the new main."
+  exit 0
+fi
+
+number=$(gh pr list --state open --head "$branch" --json number,author,isCrossRepository \
+  --jq '[.[] | select(.author.login == "app/github-actions" and (.isCrossRepository | not))][0].number // empty')
+if [ -n "$number" ]; then
+  # What a person pushed there is not overwritten. A merge of main is only that.
+  others=$(gh pr view "$number" --json commits \
+    --jq '[.commits[] | select(([.authors[].login] | all(. == "github-actions[bot]") | not) and (.messageHeadline | startswith("Merge branch '"'main'"' into ") | not))] | length')
+  if [ "$others" != 0 ]; then
+    echo "::warning::#$number holds commits of someone else: it is left to them."
+    exit 0
+  fi
+fi
+
+entries='[]'
+for pair in "$@"; do
+  blob=$(jq -cn --rawfile c "${pair#*=}" '{content: $c, encoding: "utf-8"}' | gh api "repos/$GH_REPO/git/blobs" --input - --jq .sha)
+  entries=$(jq -c --arg path "${pair%%=*}" --arg sha "$blob" '. + [{path: $path, mode: "100644", type: "blob", sha: $sha}]' <<< "$entries")
+done
+base_tree=$(gh api "repos/$GH_REPO/git/commits/$base" --jq .tree.sha)
+tree=$(jq -cn --argjson entries "$entries" --arg base "$base_tree" '{tree: $entries, base_tree: $base}' |
+  gh api "repos/$GH_REPO/git/trees" --input - --jq .sha)
+
+head=$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq .object.sha 2> /dev/null) || head=''
+if [ -n "$head" ] && [ "$(gh api "repos/$GH_REPO/git/commits/$head" --jq .tree.sha)" = "$tree" ]; then
+  echo "$branch has these files already."
+else
+  commit=$(jq -cn --arg tree "$tree" --arg parent "$base" --arg m "$message" '{tree: $tree, parents: [$parent], message: $m}' |
+    gh api "repos/$GH_REPO/git/commits" --input - --jq .sha)
+  if [ -n "$head" ]; then
+    gh api -X PATCH "repos/$GH_REPO/git/refs/heads/$branch" -f sha="$commit" -F force=true --jq .object.sha > /dev/null
+  else
+    gh api "repos/$GH_REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$commit" --jq .ref > /dev/null
+  fi
+  head=$commit
+fi
+
+if [ -n "$number" ]; then
+  gh pr edit "$number" --title "$title" --body-file "$body" > /dev/null
+  echo "Updated #$number (head ${head:0:8})."
+else
+  gh pr create --base main --head "$branch" --title "$title" --body-file "$body"
+fi
+
+# A push with the workflow's own token starts nothing, and the pull_request runs of a pull request it opened wait for
+# an approval. Each workflow by its own runs: one that could not be started does not keep the other from starting.
+failed=
+for workflow in ci.yml dependency-review.yml; do
+  runs=$(HEAD_SHA="$head" gh run list --workflow "$workflow" --branch "$branch" --limit 20 --json headSha,conclusion \
+    --jq '[.[] | select(.headSha == env.HEAD_SHA and .conclusion != "action_required" and .conclusion != "skipped")] | length') || runs=0
+  if [ "$runs" -ne 0 ]; then
+    echo "$workflow ran on ${head:0:8} already."
+  elif gh workflow run "$workflow" --ref "$branch"; then
+    echo "Started $workflow on $branch (head ${head:0:8})."
+  else
+    failed="$failed $workflow"
+  fi
+done
+if [ -n "$failed" ]; then
+  echo "::error::Could not start on $branch:$failed. The next run tries again."
+  exit 1
+fi

@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# tools/rolling-pr.sh, the rolling pull request of security-alerts.yml and indirect-updates.yml: what it pushes and
+# opens, when it keeps its hands off, and that CI and the dependency review each start when no run of their own
+# covers the head. gh is stubbed; it logs what would change something.
+source "$(dirname "$0")/lib.sh"
+
+here=$(mktemp -d)
+trap 'rm -rf "$here"' EXIT
+script=$(cd "$(dirname "$0")/../.." && pwd)/tools/rolling-pr.sh
+
+mkdir -p "$here/bin"
+cat > "$here/bin/gh" <<'EOS'
+#!/usr/bin/env bash
+set -euo pipefail
+args=("$@")
+jqf=. workflow=
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[i]}" in --workflow) workflow=${args[i + 1]} ;; --jq) jqf=${args[i + 1]} ;; esac
+done
+answer() { jq -r "$jqf" <<< "$1"; }
+case "$*" in
+  "api repos/$GH_REPO/commits/main "*) answer "{\"sha\": \"$FX_MAIN\"}" ;;
+  'pr list '*) answer "$FX_PRS" ;;
+  'pr view 9 --json commits '*) answer "$FX_COMMITS" ;;
+  "api repos/$GH_REPO/git/blobs "*) jq -r '"BLOB " + .content' >> "$LOG"; answer '{"sha": "blob"}' ;;
+  "api repos/$GH_REPO/git/trees "*) jq -c '["TREE", .base_tree, [.tree[].path]]' >> "$LOG"; answer '{"sha": "tree-new"}' ;;
+  "api repos/$GH_REPO/git/ref/heads/$BRANCH "*)
+    if [ -z "$FX_HEAD" ]; then echo '{"message": "Not Found"}'; exit 1; fi
+    answer "{\"object\": {\"sha\": \"$FX_HEAD\"}}" ;;
+  "api repos/$GH_REPO/git/commits --input"*) jq -c '["COMMIT", .tree, .parents, .message]' >> "$LOG"; answer '{"sha": "commit-new"}' ;;
+  "api repos/$GH_REPO/git/commits/base "*) answer '{"tree": {"sha": "tree-base"}}' ;;
+  "api repos/$GH_REPO/git/commits/$FX_HEAD "*) answer "{\"tree\": {\"sha\": \"$FX_HEAD_TREE\"}}" ;;
+  "api -X PATCH repos/$GH_REPO/git/refs/heads/$BRANCH "*|"api repos/$GH_REPO/git/refs -f "*) echo "REF $*" >> "$LOG" ;;
+  'pr edit '*|'pr create '*) echo "PR $*" >> "$LOG" ;;
+  'run list '*) name=FX_RUNS_${workflow%.yml}; name=${name//-/_}; answer "${!name:-[]}" ;;
+  'workflow run '*)
+    if [ "$3" = "${FX_REFUSED:-}" ]; then echo 'HTTP 500' >&2; exit 1; fi
+    echo "START $3" >> "$LOG" ;;
+  *) echo "stub gh: unexpected call: $*" >&2; exit 2 ;;
+esac
+EOS
+chmod +x "$here/bin/gh"
+printf 'the lockfile' > "$here/lock"
+printf 'the workspace' > "$here/ws"
+
+scenario() { # <name> [NAME=value]...
+  echo "$1"
+  shift
+  : > "$here/log"
+  (
+    export LOG="$here/log" GH_REPO=me/fs BRANCH=toolchain/x PATH="$here/bin:$PATH"
+    export FX_MAIN=base FX_PRS='[]' FX_COMMITS='{"commits": []}' FX_HEAD='' FX_HEAD_TREE=tree-old
+    for pair in "$@"; do export "${pair?}"; done
+    bash "$script" "$BRANCH" 'The title' 'the message' body.md base "pnpm-lock.yaml=$here/lock" "pnpm-workspace.yaml=$here/ws"
+  ) > "$here/out" 2>&1
+  status=$?
+  started=$(sed -n 's/^START //p' "$here/log" | sort | tr '\n' ' ')
+}
+has() { contains "$here/log" "$1"; }
+mine='[{"number": 9, "author": {"login": "app/github-actions"}, "isCrossRepository": false}]'
+commits() { jq -cn --arg who "$1" --arg what "$2" '{commits: [{authors: [{login: "github-actions[bot]"}], messageHeadline: "m"}, {authors: [{login: $who}], messageHeadline: $what}]}'; }
+covers() { printf '[{"headSha": "%s", "conclusion": "%s"}]' "$1" "$2"; }
+
+scenario 'r1 no branch yet'
+check 'succeeds' test "$status" -eq 0
+check 'both files' has 'BLOB the lockfile'
+check 'on the tree of main' has '["TREE","tree-base",["pnpm-lock.yaml","pnpm-workspace.yaml"]]'
+check 'one commit on main' has '["COMMIT","tree-new",["base"],"the message"]'
+check 'a new branch' has 'REF api repos/me/fs/git/refs -f ref=refs/heads/toolchain/x -f sha=commit-new'
+check 'a new pull request' has 'PR pr create --base main --head toolchain/x --title The title --body-file body.md'
+check 'both workflows start' [ "$started" = 'ci.yml dependency-review.yml ' ]
+
+scenario 'r2 an open one with other files' "FX_PRS=$mine" FX_HEAD=head-old
+check 'succeeds' test "$status" -eq 0
+check 'the branch is moved' has 'REF api -X PATCH repos/me/fs/git/refs/heads/toolchain/x -f sha=commit-new -F force=true'
+check 'its text is new' has 'PR pr edit 9 --title The title --body-file body.md'
+check 'no second one' lacks "$here/log" 'pr create'
+
+scenario 'r3 an open one with these files, tested' "FX_PRS=$mine" FX_HEAD=head-old FX_HEAD_TREE=tree-new \
+  "FX_RUNS_ci=$(covers head-old success)" "FX_RUNS_dependency_review=$(covers head-old success)"
+check 'no commit' lacks "$here/log" COMMIT
+check 'its text is new' has 'PR pr edit 9'
+check 'nothing starts' [ "$status:$started" = 0: ]
+
+scenario 'r4 main moved' FX_MAIN=newer
+check 'nothing happens' test "$status:$(cat "$here/log")" = 0:
+check 'it says so' contains "$here/out" 'main moved while this run ran (base -> newer)'
+
+scenario 'r5 someone pushed to it' "FX_PRS=$mine" FX_HEAD=head-old "FX_COMMITS=$(commits someone 'a fix')"
+check 'nothing happens' test "$status:$(cat "$here/log")" = 0:
+check 'it says so' contains "$here/out" '#9 holds commits of someone else'
+
+scenario 'r6 the owner only merged main into it' "FX_PRS=$mine" FX_HEAD=head-old "FX_COMMITS=$(commits someone "Merge branch 'main' into toolchain/x")"
+check 'the branch is moved' has 'REF api -X PATCH'
+
+scenario "r7 someone else's pull request on that branch" "FX_PRS=${mine/app\/github-actions/someone}"
+check 'one of its own' has 'PR pr create'
+
+scenario 'r8 the dependency review cannot be started' FX_REFUSED=dependency-review.yml
+check 'CI starts, and the run fails' [ "$status:$started" = '1:ci.yml ' ]
+check 'it names the one that did not' contains "$here/out" 'Could not start on toolchain/x: dependency-review.yml'
+
+scenario 'r9 the next run after that' "FX_PRS=$mine" FX_HEAD=head-old FX_HEAD_TREE=tree-new "FX_RUNS_ci=$(covers head-old success)"
+check 'only the dependency review starts' [ "$status:$started" = '0:dependency-review.yml ' ]
+
+scenario 'r10 runs that wait for an approval, and one of another head' "FX_RUNS_ci=$(covers commit-new action_required)" "FX_RUNS_dependency_review=$(covers older success)"
+check 'both start' [ "$status:$started" = '0:ci.yml dependency-review.yml ' ]
+
+finish
