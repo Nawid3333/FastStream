@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 
 import {PIECE_LENGTH, STILLS_LENGTH, StreamLength, UNKNOWN_LENGTH_S} from '../../chrome/player/utils/StreamLength.mjs';
+import {quickly} from './helpers/quickly.mjs';
 
 // MP4 boxes: a 32-bit size, a four-character type, the payload.
 function box(type, ...payloads) {
@@ -461,38 +462,32 @@ describe('a manifest made to hold the background', () => {
   const MB = 1024 * 1024;
   const repeat = (text) => text.repeat(Math.ceil(MB / text.length));
   // A read through the text takes milliseconds; those patterns took seconds and more.
-  const quickly = (read) => {
-    const start = performance.now();
-    const result = read();
-    expect(performance.now() - start).toBeLessThan(250);
-    return result;
-  };
 
   it('reads adaptation sets never closed, or never ended, at once', () => {
-    expect(quickly(() => StreamLength.dashProtected('<MPD><Period>' + repeat('<AdaptationSet>')))).toBe(false);
-    expect(quickly(() => StreamLength.dashProtected(repeat('<AdaptationSet ')))).toBe(false);
+    expect(quickly(250, () => StreamLength.dashProtected('<MPD><Period>' + repeat('<AdaptationSet>')))).toBe(false);
+    expect(quickly(250, () => StreamLength.dashProtected(repeat('<AdaptationSet ')))).toBe(false);
     // A set closed before them still counts.
-    expect(quickly(() => StreamLength.dashProtected('<MPD><Period><AdaptationSet contentType="video">' +
+    expect(quickly(250, () => StreamLength.dashProtected('<MPD><Period><AdaptationSet contentType="video">' +
       '<ContentProtection schemeIdUri="urn:mpeg:dash:mp4protection:2011"/></AdaptationSet>' + repeat('<AdaptationSet>')))).toBe(true);
   });
 
   it('reads MPD and Period tags never ended at once', () => {
-    expect(quickly(() => StreamLength.fromDash(repeat('<MPD ')))).toBeNull();
-    expect(quickly(() => StreamLength.fromDash('<MPD>' + repeat('<Period ')))).toBeNull();
+    expect(quickly(250, () => StreamLength.fromDash(repeat('<MPD ')))).toBeNull();
+    expect(quickly(250, () => StreamLength.fromDash('<MPD>' + repeat('<Period ')))).toBeNull();
     // The periods ended before them still count.
-    expect(quickly(() => StreamLength.fromDash('<MPD><Period duration="PT1M">' + repeat('<Period ')))).toBe(60);
+    expect(quickly(250, () => StreamLength.fromDash('<MPD><Period duration="PT1M">' + repeat('<Period ')))).toBe(60);
   });
 
   it('reads a tag of a megabyte of name characters at once', () => {
-    expect(quickly(() => StreamLength.fromDash('<MPD ' + 'a'.repeat(MB) + ' mediaPresentationDuration="PT2S">'))).toBe(2);
-    expect(quickly(() => StreamLength.fromDash('<MPD ' + 'a'.repeat(MB / 2) + '="' + 'b'.repeat(MB / 2) + '>'))).toBeNull();
-    expect(quickly(() => StreamLength.hlsProtected('#EXTM3U\n#EXT-X-KEY:' + 'A'.repeat(MB) + '\nseg0.ts\n'))).toBe(false);
-    expect(quickly(() => StreamLength.hlsAttributes('A'.repeat(MB) + ',METHOD=AES-128'))).toEqual({METHOD: 'AES-128'});
+    expect(quickly(250, () => StreamLength.fromDash('<MPD ' + 'a'.repeat(MB) + ' mediaPresentationDuration="PT2S">'))).toBe(2);
+    expect(quickly(250, () => StreamLength.fromDash('<MPD ' + 'a'.repeat(MB / 2) + '="' + 'b'.repeat(MB / 2) + '>'))).toBeNull();
+    expect(quickly(250, () => StreamLength.hlsProtected('#EXTM3U\n#EXT-X-KEY:' + 'A'.repeat(MB) + '\nseg0.ts\n'))).toBe(false);
+    expect(quickly(250, () => StreamLength.hlsAttributes('A'.repeat(MB) + ',METHOD=AES-128'))).toEqual({METHOD: 'AES-128'});
   });
 
   it('reads consecutive variant tags in one pass and gives each URI to one declaration', () => {
     const tags = repeat('#EXT-X-STREAM-INF:BANDWIDTH=1\n');
-    const master = quickly(() => StreamLength.hlsVariants('#EXTM3U\n' + tags + 'v.m3u8\n'));
+    const master = quickly(250, () => StreamLength.hlsVariants('#EXTM3U\n' + tags + 'v.m3u8\n'));
     expect(master.variants).toEqual([{uri: 'v.m3u8', bandwidth: 1, height: 0}]);
     expect(StreamLength.hlsVariants('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2\n#EXT-X-STREAM-INF:BANDWIDTH=1\n\nv.m3u8\n' +
       '#EXT-X-STREAM-INF:BANDWIDTH=3\nw.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=4\n').variants).toEqual([

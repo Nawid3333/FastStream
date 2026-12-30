@@ -112,7 +112,7 @@ function defaultDistros({latest, newest}) {
     `the newest image, which ubuntu-latest moves to next (it gives ${latest} until then: CI runs that on every push; --distro Ubuntu-${latest} runs it here)`}];
 }
 
-export {defaultDistros, ubuntuReleases};
+export {defaultDistros, ubuntuReleases, wslDistros};
 
 // Run as a command; imported (tests/unit/verifyLinux.test.mjs), it only exports the above.
 if (process.argv[1] && path.resolve(process.argv[1]) === url.fileURLToPath(import.meta.url)) {

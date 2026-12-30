@@ -1,0 +1,184 @@
+name: Indirect updates
+
+# The packages pnpm-lock.yaml holds only because another package asks for them. Dependabot updates those of
+# package.json alone (it has no indirect updates for npm), and pnpm keeps a version it has locked. So once a month
+# tools/refresh-indirect.mjs moves them to their newest releases within the ranges asked for, in ONE rolling pull
+# request on toolchain/indirect-packages. update-prs.yml says there whether it is ready to merge; nothing merges itself.
+# Closing it skips the month. When a push changes main's lockfile, an open one is rebuilt on it.
+
+on:
+  schedule:
+    - cron: '20 7 2 * *'
+  push:
+    branches: [main]
+    paths:
+      - pnpm-lock.yaml
+  workflow_dispatch:
+    inputs:
+      had_pr:
+        description: Its pull request when the run that starts this one began (leave it empty)
+        type: string
+        default: ''
+
+permissions: {}  # each job asks for what it needs
+
+# Two groups: a waiting run is dropped for a newer one of its group, and a push's run does nothing without an open pull request.
+concurrency:
+  group: indirect-updates-${{ github.event_name == 'push' && 'push' || 'full' }}
+  cancel-in-progress: false
+
+env:
+  BRANCH: toolchain/indirect-packages
+
+jobs:
+  look:
+    name: Look for the open pull request
+    permissions:
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      number: ${{ steps.open.outputs.number }}
+      had: ${{ steps.open.outputs.number || inputs.had_pr }}
+    steps:
+      - name: Find it
+        id: open
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          number=$(gh pr list --state open --head "$BRANCH" --json number,author,isCrossRepository \
+            --jq '[.[] | select(.author.login == "app/github-actions" and (.isCrossRepository | not))][0].number // empty')
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "Open: ${number:-none}"
+
+  # pnpm and the registry's answers meet no write token here.
+  refresh:
+    name: Refresh the lockfile
+    needs: look
+    if: github.event_name != 'push' || needs.look.outputs.number != ''
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+      - name: Move the packages
+        run: node tools/refresh-indirect.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: result
+          path: result/
+          retention-days: 7
+
+  publish:
+    name: Publish the pull request
+    needs: [look, refresh]
+    permissions:
+      contents: write       # push the branch
+      pull-requests: write  # open, edit or close the pull request
+      actions: write        # start CI and the dependency review on it, and this workflow again
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: result
+          path: result
+      - name: Open, rebuild or close it
+        env:
+          NUMBER: ${{ needs.look.outputs.number }}
+          HAD_PR: ${{ needs.look.outputs.had }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # For the main there is now: the next month is far. The new run gets the number, so that a pull request the owner
+          # closes until then stays closed.
+          again() {
+            gh workflow run indirect-updates.yml -f had_pr="$HAD_PR"
+            echo 'Started again.'
+          }
+          if cmp -s result/pnpm-lock.yaml pnpm-lock.yaml; then
+            echo 'Every indirect package is at its newest fitting release.'
+            # Each answer in a variable of its own: inside a condition, a call that fails would not stop the step.
+            state=
+            if [ -n "$NUMBER" ]; then
+              state=$(gh pr view "$NUMBER" --json state --jq .state)
+            fi
+            if [ "$state" = OPEN ]; then
+              gh pr close "$NUMBER" --comment "Every indirect package is at its newest fitting release by now (main at ${GITHUB_SHA:0:8})."
+              # Closed here, not by the owner: the next run may open one.
+              HAD_PR=
+            fi
+            # The run of a push does nothing without an open pull request, so a push since this run began is this one's.
+            main=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+            if [ "$main" != "$GITHUB_SHA" ]; then
+              again
+            fi
+            exit 0
+          fi
+          # A new major comes only through a range without an upper end, such as ">=0.6.0".
+          # shellcheck disable=SC2016 # backticks are Markdown
+          jq -r 'def major: split(".")[0];
+            def list(none): if length == 0 then none else join(", ") end;
+            .[] | "| `\(.name)` | \(.from | list("(new)")) | \(.to | list("(gone)"))\(if (.from | length) > 0 and ([.to[] | major] - [.from[] | major] | length) > 0 then " (new major)" else "" end) |"' \
+            result/moved.json > rows.md
+          # shellcheck disable=SC2016
+          {
+            printf 'Packages that `package.json` does not name: other packages bring them, and Dependabot updates only the named ones. Each goes to its newest release within the range asked for that is at least 3 days old.\n\n'
+            printf 'Only `pnpm-lock.yaml` changes. The packages of `package.json` stay, and so do the ones with a pnpm patch. If CI fails because of one package, hold that one: give it an exact version in the `overrides` of `pnpm-workspace.yaml`, run `pnpm install`, and bring that file and `pnpm-lock.yaml` to `main` together. This pull request is then rebuilt without it.\n\n'
+            printf '`update-prs.yml` says here once CI has run whether it is ready to merge. Closing it skips this month.\n\n'
+            # 0 when packages only share other releases of those there are.
+            printf '<details><summary>Packages with other releases than before: %s</summary>\n\n| Package | From | To |\n| --- | --- | --- |\n' "$(jq length result/moved.json)"
+            cat rows.md
+            printf '\n</details>\n\n<sub>Opened by %s</sub>\n' "$RUN_URL"
+          } > body.md
+          status=0
+          bash tools/rolling-pr.sh "$BRANCH" 'Indirect packages' 'build(deps): refresh the indirect packages' \
+            body.md "$GITHUB_SHA" pnpm-lock.yaml=result/pnpm-lock.yaml || status=$?
+          if [ "$status" = 75 ]; then
+            again
+            exit 0
+          fi
+          exit "$status"
+
+  report:
+    name: Report a failure
+    needs: [look, refresh, publish]
+    if: failure()
+    permissions:
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open the issue, or add to it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: Indirect updates workflow failed
+        run: |
+          set -euo pipefail
+          number=$(gh issue list --state open --limit 200 --json number,title \
+            --jq '[.[] | select(.title == env.TITLE)][0].number // empty') || number=''
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Failed again: $RUN_URL"
+            exit 0
+          fi
+          gh issue create --title "$TITLE" --body "indirect-updates.yml failed: $RUN_URL
+
+          The run log names the failed command. Until it is fixed, the packages other packages bring get no regular update. Start the workflow by hand once it is, and close this issue."

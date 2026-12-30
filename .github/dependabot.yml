@@ -9,9 +9,8 @@
 # PR that keeps up; a major update still gets a PR of its own, because it is a
 # decision rather than routine.
 #
-# A release is proposed as soon as Dependabot sees it, at its daily look: no cooldown (the
-# owner's call of 2026-11-09, as from 2026-10-11 to 2026-10-20: nothing merges itself, and he
-# decides when each update is merged).
+# A release is proposed at the first daily look once it is 3 days old: Dependabot's own default
+# cooldown, which the owner keeps (2026-12-30). Security updates do not wait.
 #
 # What happens to each PR once CI has run is update-prs.yml's job: it reports, and nothing
 # merges itself (the owner's choice, 2026-10-02: every PR waits for his merge). A red one

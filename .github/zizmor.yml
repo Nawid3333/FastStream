@@ -1,10 +1,11 @@
 # zizmor (ci.yml's "Lint workflows" job) checks the workflows for security mistakes. What it
 # flags and this repository keeps, and why:
 rules:
-  # workflow_run starts these with the repository's token after another workflow's run. Both
-  # act only on runs of this repository (auto-release.yml checks the run's repository, branch
-  # and event; update-prs.yml checks each pull request's author, commits and files before it
-  # merges one), and neither checks out or runs code from a fork.
+  # workflow_run starts these with the repository's token after another workflow's run. Neither
+  # acts for a fork, or checks out or runs a fork's code: auto-release.yml checks the run's
+  # repository, branch and event; update-prs.yml takes only a pull request whose branch is in
+  # this repository. Once its CI is green, it also checks the author, commits and files before
+  # it calls one ready; it merges none.
   dangerous-triggers:
     ignore:
       - auto-release.yml
@@ -21,8 +22,7 @@ rules:
   github-env:
     ignore:
       - action.yml
-  # Dependabot proposes a release as soon as it sees it (the owner's call of 2026-11-09: see
-  # dependabot.yml's header).
+  # Dependabot's own default of 3 days is what the owner wants (dependabot.yml's header): no setting.
   dependabot-cooldown:
     disable: true
   # `uses: $/...` for an action in this repository: actionlint, which checks every workflow

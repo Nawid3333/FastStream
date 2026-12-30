@@ -525,7 +525,11 @@ describe('ipcPipeFor', () => {
 
 // Off Windows mpv is a child: one that quits at once reports why. Node stands in for mpv.
 describe('launchDirect', () => {
+  afterEach(() => vi.useRealTimers());
+
   it('reports an mpv that quits at once', async () => {
+    // Its 500 ms stand still: on a busy machine Node takes longer than that to start.
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
     const result = await launchDirect(process.execPath, ['-e', 'process.exit(3)']);
     expect(result.ok).toBe(false);
     expect(result.error).toContain('exit code 3');

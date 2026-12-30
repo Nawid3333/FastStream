@@ -35,6 +35,9 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/unit/**/*.test.mjs'],
     globalSetup: ['tests/unit/helpers/warmPowerShell.mjs'],
+    // For what hangs, not for what is slow: 5 s, the default, ended a test that takes 0.5 s while the machine was busy.
+    testTimeout: 60000,
+    hookTimeout: 60000,
     reporters: ['default'],
     coverage: {
       // No repo-wide threshold: most of chrome/player and chrome/background

@@ -108,7 +108,7 @@ You need Node.js 22 or newer and pnpm 12.
 2. `pnpm run build`
 3. The Firefox bundles and the web build are in the `built` directory. `pnpm run build:keep` also leaves the unpacked `build_firefox_*` directories, which `web-ext run` and `web-ext lint` need.
 
-`pnpm test` runs the unit tests, `pnpm run lint` and `pnpm run typecheck` the static checks, and `pnpm run verify` everything, end-to-end tests included (they drive Firefox).
+`pnpm run check` runs CI's quick checks in about a minute, the static checks, the unit tests and the build among them. `pnpm test` runs the unit tests, `pnpm run lint` and `pnpm run typecheck` the static checks, and `pnpm run verify` everything, end-to-end tests included (they drive Firefox).
 
 The web build (`built/web`) runs the player in an ordinary page, without OpenSubtitles or header overrides. This fork does not host it anywhere.
 

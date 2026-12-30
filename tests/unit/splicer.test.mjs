@@ -95,7 +95,7 @@ describe('splice: the directives', () => {
 
 // Real files in a temp folder: these check what is copied, not how fast (a slow disk is not the
 // code).
-describe('spliceAndCopy', {timeout: 30000}, () => {
+describe('spliceAndCopy', () => {
   let tmp;
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'splicer-'));

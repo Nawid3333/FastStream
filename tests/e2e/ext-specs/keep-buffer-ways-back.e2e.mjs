@@ -217,7 +217,7 @@ const WaysBack = new Map(Object.entries(WAYS));
  * Buffers an episode, goes away and back the given way, and says what the new player took back.
  * @param {string} mode
  * @param {string} way - One of WAYS.
- * @return {Promise<{tookBack: *, buffered: number, again: number, failed: boolean}>}
+ * @return {Promise<{tookBack: *, buffered: number, again: number, plays: boolean, failed: boolean}>}
  */
 async function wayBack(mode, way) {
   const name = `${mode}-${way}`;
@@ -228,7 +228,8 @@ async function wayBack(mode, way) {
   const goBack = WaysBack.has(way) ? WaysBack.get(way) : null;
   if (typeof goBack !== 'function') throw new Error(`No way back called ${way}`);
   await goBack(page);
-  const second = await playing(name, 1).catch((e) => ({load: -1, downloaded: new Set(), error: String(e)}));
+  // A player that kept every part downloads none.
+  await playing(name, 1).catch((e) => console.log(`      ${name}: ${e.message}`));
   // Until what it took back is checked and its count stays the same for 2 s: from another address one part is
   // always downloaded anew, and from another video nothing is taken, so `taken` can stay below `of` for good.
   let tookBack = null;
@@ -241,8 +242,9 @@ async function wayBack(mode, way) {
     return tookBack.taken === tookBack.of || Date.now() - sameSince >= 2000;
   }, {timeout: 10000, interval: 300}).catch(() => console.log(`      ${name}: what was taken back did not settle within 10 s`));
   await browser.pause(2000);
-  const again = [...placesFor(tagOf(mode, second.load))].filter((place) => first.downloaded.has(place));
-  const result = {tookBack, buffered: first.downloaded.size, again: again.length, failed: (await playerState()).failed};
+  const again = [...placesFor(tagOf(mode, lastLoad.get(name)))].filter((place) => first.downloaded.has(place));
+  const {failed, readyState} = await playerState();
+  const result = {tookBack, buffered: first.downloaded.size, again: again.length, plays: readyState >= 2, failed};
   console.log(`      ${mode} / ${way}: ${JSON.stringify(result)}`);
   return result;
 }
@@ -324,9 +326,10 @@ describe('Every way back to a video', function() {
       expect(result.buffered).toBeGreaterThan(0);
       expect(result.tookBack?.of).toBeGreaterThan(0);
       expect(result.tookBack.checked).toBe(true);
-      // The kept data is used once a part downloaded anew is the same: the parts asked for before that come again
-      // (1 to 23 measured on this fast local server, of 35 to 100), never all.
-      expect(result.again).toBeLessThan(result.buffered / 2);
+      // The kept data is used once a part downloaded anew is the same: the parts asked for before that come again.
+      // How many is the machine's speed (1 to 17 of 100 here, 23 of 42 on GitHub's runner); all, when it is not used.
+      expect(result.again).toBeLessThan(result.buffered);
+      expect(result.plays).toBe(true);
       expect(result.failed).toBe(false);
     });
   }
@@ -337,6 +340,7 @@ describe('Every way back to a video', function() {
       if (process.env.KEEP_MEASURE) return;
       expect(result.buffered).toBeGreaterThan(0);
       expect(result.tookBack?.checked).toBe(false);
+      expect(result.plays).toBe(true);
       expect(result.failed).toBe(false);
     });
   }
@@ -384,9 +388,8 @@ describe('Every way back to a video', function() {
       expect(other.checked).toBe(false);
       expect(own.checked).toBe(true);
       expect(own.taken).toBeGreaterThan(0);
-      // As in the cases above: the parts asked for before the check's word, never all. The check and the stash's
-      // answer take 40 to 70 ms; a CI machine that stalls for a moment gets more parts from this fast server (11 of 45).
-      expect(again).toBeLessThan(first.downloaded.size / 2);
+      // As in the cases above: the parts asked for before the check's word, never all.
+      expect(again).toBeLessThan(first.downloaded.size);
       expect(state.failed).toBe(false);
     });
   }

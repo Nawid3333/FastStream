@@ -147,6 +147,7 @@ describe('the focus script for an mpv already open', () => {
     expect(out).toContain('FOCUS=nowindow');
     // On top of the wait, PowerShell's start and the Add-Type compile, as much as the host
     // allows them (focusPid's timeout): still short of the 30 s it waited before
+    // eslint-disable-next-line no-restricted-syntax -- another process's wait: only the clock has it
     expect(Date.now() - started).toBeLessThan((ReusedWindowWaitSeconds + 15) * 1000);
   }, 60000);
 });

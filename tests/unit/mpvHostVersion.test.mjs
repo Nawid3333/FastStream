@@ -105,7 +105,7 @@ describe('the mpv host\'s version', () => {
     expect((await askHost({type: 'ping'})).hostVersion).toBe(HostVersion);
     expect(await askHost({type: 'nonsense'}))
         .toEqual({ok: false, error: 'unknown message', hostVersion: HostVersion, capabilities: [...Capabilities]});
-  }, 30000);
+  });
 
   it('takes mpv\'s path from its own config.json, never from a message', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-host-config-'));
@@ -125,7 +125,7 @@ describe('the mpv host\'s version', () => {
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
-  }, 30000);
+  });
 
   // The window reaches the pipe's name: anything but one of the helper's ids is refused before a pipe is asked.
   it('refuses a window that is not one of the helper\'s ids in ipc, relay, raise and play, and finds a gone one closed',
@@ -157,7 +157,7 @@ describe('the mpv host\'s version', () => {
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
-  }, 30000);
+  });
 });
 
 describe('an outdated mpv host', () => {

@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {SubtitleUtils} from '../../chrome/player/utils/SubtitleUtils.mjs';
+import {quickly} from './helpers/quickly.mjs';
 
 // Subtitle parsing is a classic silent-regression source: a broken parser
 // doesn't crash, it just drops or mangles cues, and nobody notices until a
@@ -444,33 +445,22 @@ describe('hostile input: linear time', () => {
   // thread, as soon as a page offered the file. The sizes below took 1-3 s each before.
   const budget = 250;
 
-  /**
-   * How long a call takes, in milliseconds.
-   * @param {Function} fn - The call.
-   * @return {number}
-   */
-  function elapsed(fn) {
-    const started = performance.now();
-    fn();
-    return performance.now() - started;
-  }
-
   it('trims a file with a long run of spaces inside it', () => {
     // /^\s+|\s+$/g retried \s+$ from every space of the run.
     const srt = '1\n00:00:01,000 --> 00:00:02,000\na' + ' '.repeat(60000) + 'b';
-    expect(elapsed(() => SubtitleUtils.srt2webvtt(srt))).toBeLessThan(budget);
+    quickly(budget, () => SubtitleUtils.srt2webvtt(srt));
   });
 
   it('looks for a timestamp in a long line of digits', () => {
     // The unanchored timestamp regex tried (\d+): from every digit of the run.
     const srt = '1'.repeat(30000) + '\n' + '2'.repeat(30000) + '\nx';
-    expect(elapsed(() => SubtitleUtils.srt2webvtt(srt))).toBeLessThan(budget);
+    quickly(budget, () => SubtitleUtils.srt2webvtt(srt));
   });
 
   it('looks for <br> tags in text full of unclosed "<br"', () => {
     // [^>]* ran to the end of the text from every "<br" when no '>' came after it.
     const srt = '1\n00:00:01,000 --> 00:00:02,000\n' + '<br'.repeat(30000);
-    expect(elapsed(() => SubtitleUtils.srt2webvtt(srt))).toBeLessThan(budget);
+    quickly(budget, () => SubtitleUtils.srt2webvtt(srt));
   });
 
   it('still turns <br> tags into line breaks', () => {
@@ -543,9 +533,7 @@ describe('xml2vtt', () => {
       }
     };
     try {
-      const start = performance.now();
-      const vtt = SubtitleUtils.xml2vtt('');
-      expect(performance.now() - start).toBeLessThan(1000);
+      const vtt = quickly(1000, () => SubtitleUtils.xml2vtt(''));
       expect(vtt.split('\n\n').length).toBe(150001);
     } finally {
       delete globalThis.DOMParser;

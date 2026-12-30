@@ -1,6 +1,7 @@
 import vm from 'node:vm';
 import {describe, expect, it} from 'vitest';
 import {loadContentScript} from './contentDom.mjs';
+import {quicklyAsync} from './helpers/quickly.mjs';
 
 // content.js's message handlers, run against a stand-in page (contentDom.mjs).
 
@@ -333,7 +334,7 @@ describe('SCRAPE_CAPTIONS', () => {
     addTrack(page, 'https://cdn.example/b.vtt');
     const tracks = await page.send({type: 'SCRAPE_CAPTIONS'});
     expect(read(tracks).map((track) => track.data.length)).toEqual([40 * 1024 * 1024]);
-  }, 30000);
+  });
 
   it('gives the bytes of a track that stalled back to the others', async () => {
     const megabyte = new Uint8Array(1024 * 1024).fill(0x41);
@@ -373,7 +374,7 @@ describe('SCRAPE_CAPTIONS', () => {
     gates[1].resolve();
     const tracks = await answer;
     expect(read(tracks).map((track) => [track.source, track.data.length])).toEqual([['https://cdn.example/b.vtt', 6 * 1024 * 1024]]);
-  }, 30000);
+  });
 });
 
 const PLAYER_URL = 'moz-extension://test/player/index.html';
@@ -862,12 +863,11 @@ describe('windowed fullscreen', () => {
   it('takes well under a second for a page of 50,000 elements', async () => {
     const {page} = await pageWithPlayer();
     const elements = addElements(page, 50000);
-    const start = performance.now();
-    await page.send({type: 'TOGGLE_WINDOWED_FULLSCREEN', frameId: 5});
-    await page.send({type: 'TOGGLE_WINDOWED_FULLSCREEN', frameId: 5});
-    const took = performance.now() - start;
+    await quicklyAsync(1000, async () => {
+      await page.send({type: 'TOGGLE_WINDOWED_FULLSCREEN', frameId: 5});
+      await page.send({type: 'TOGGLE_WINDOWED_FULLSCREEN', frameId: 5});
+    });
     expect(elements.every((el) => el.style.getPropertyValue('display') === '')).toBe(true);
-    expect(took).toBeLessThan(1000);
   }, 60000);
 
   it('keeps the player for a link the page\'s <base target> opens in a new tab', async () => {

@@ -14,12 +14,31 @@
   the speech detector and the audio settings), plus a
   `workflows` job: actionlint with its
   bundled shellcheck over every workflow.
-- **Run it here before pushing, the way CI runs it** (2026-09-25; PR #20 passed locally
+- **`pnpm run check` before every push** (2026-12-30, `tools/check.mjs`): the build, then side by side what else
+  CI's "Lint, test and build" job runs, and its workflow checks in WSL: a minute on the owner's PC, where `verify`
+  takes most of an hour. Five of the twelve red CI runs before it (`gh run list --workflow ci.yml --status failure
+  --limit 12` that day, their failed steps) failed on types or a unit test, which it runs. `--e2e` then runs the
+  browser specs the branch changed, except those that open mpv or whose suite has a run of its own (live sites, an
+  account). `tests/unit/check.test.mjs` fails when CI's "Lint, test and build" job gets a step it lacks.
+  Everything running at once is on purpose: the unit tests meet a busy machine, as on GitHub. What that showed:
+  - Tests that compared the clock with a limit. A pause of GitHub's runner turned main red (run 52776286249; a
+    simulated pause of 31 ms gives that failure). `tests/unit/helpers/quickly.mjs` measures CPU time instead, at least
+    four times below each limit; ESLint refuses `expect(performance.now() - start).toBeLess...` in unit tests. vitest's
+    own limit is 60 s: 5 s, its default, ended a test that takes 0.5 s.
+  - `updateLocal.test.mjs` took 292 s on GitHub's Windows runner (run 52776286249), and 21 s once the script sees only
+    the three modules it uses (run 52840537426): with no module analysis cache, PowerShell reads every module there is.
+  - `keep-buffer-ways-back.e2e.mjs` allowed half of the parts to be fetched again, and how many are is the machine's
+    speed: 23 of 42 on GitHub's runner (run 52780777148). A player that does not use the kept data fetches all, which
+    is the limit now.
+  - `update-prs-decide.test.sh` took 75 s in WSL on the owner's PC; its 159 scenarios run side by side now: 16 s. One
+    of them had never run since it was written, as it was not in the list at the end: the test finds its scenarios
+    itself now.
+- **All of it here, the way CI runs it** (2026-09-25; PR #20 passed locally
   and failed on CI). The e2e fixtures are built with the machine's ffmpeg: CI's has
   libx264, a local LGPL build only libopenh264, and only libx264 makes B-frames. The
   fixtures no longer depend on that (the DASH and HLS ones are encoded with `-bf 0
-  -sc_threshold 0`; the B-frame one is copied from `sample.mp4`). Before a push, run
-  both halves of CI here: `pnpm run verify` (Windows), and **`pnpm run verify:linux`**,
+  -sc_threshold 0`; the B-frame one is copied from `sample.mp4`). It takes both
+  halves of CI: `pnpm run verify` (Windows), and **`pnpm run verify:linux`**,
   which runs CI's Linux verify job and its workflows job (actionlint, zizmor, and the `run:`
   scripts' tests in `tests/workflows`) in WSL, on the newest Ubuntu release GitHub offers,
   read from the runner image table `runner-images.yml` reads, so it follows GitHub; a release
@@ -297,7 +316,8 @@
   reaches the report).
 - **No release wait** (the owner's call of 2026-11-09: "I decide when to merge them, so there's
   no reason to have an artificial holdback"). A release comes as a PR as soon as its source's
-  daily look sees it: no Dependabot `cooldown` (zizmor's `dependabot-cooldown` audit off),
+  daily look sees it, Dependabot's 3 days later: its default since 2026-12, kept by the owner on
+  2026-12-30 (no `cooldown` of our own, zizmor's `dependabot-cooldown` audit off),
   `MIN_AGE_DAYS = 0` in `tools/check-toolchain.mjs` (and so `tools/newest-release.mjs` and
   update-local.cmd), `minimumReleaseAge: 0` in `pnpm-workspace.yaml` (pnpm 12's own default
   is a day), and update-prs.yml looks at no lockfile. Dependabot and the toolchain look daily
@@ -755,17 +775,19 @@
   Since 2026-10-24 it tries the fix itself where an override floor makes it, as #564 did by
   hand (`tools/security-overrides.mjs`, its plan replayed on the state before #564 writes the
   same four floors, and its lockfile came out the same, the order of two keys in its overrides
-  copy aside). Three jobs: `check` plans the floors (`plan`: a floor per package and major the
+  copy aside). The rolling PR itself is `tools/rolling-pr.sh`, shared with
+  `indirect-updates.yml` since 2026-12-30: the monthly run uses it, so that a fault in it shows
+  before an alert needs it. Three jobs: `check` plans the floors (`plan`: a floor per package and major the
   lockfile holds vulnerable, `^` the newest first patched version; declined, with the reason in
   the issue, when there is no patched version, the fix is a new major, the package is pnpm-
-  patched, a parent-scoped or unreadable override governs it, two keys reach the same major,
-  or `main` has the floor already while the lockfile is still vulnerable; a `name@n` key whose
-  value sends major n's requests into the alert's major, such as `encoding-sniffer@0: ^1.0.2`,
-  is raised in place, and `verify` reads it by its value's major) and keeps the alerts it takes out of the issues (out
+  patched, a parent-scoped or unreadable override governs it,
+  or `main` has the floor already while the lockfile is still vulnerable; every key that sends
+  requests into the alert's major is raised in place, also another major's, such as
+  `encoding-sniffer@0: ^1.0.2`, and `verify` reads it by its value's major) and keeps the alerts it takes out of the issues (out
   of both `$new` and `$list`: a listed alert is never raised again); `install` (only
   `contents: read`, no token in it) runs `pnpm install --lockfile-only --ignore-scripts
   --no-frozen-lockfile` with the floors and `verify`: every alert taken is fixed, every floor
-  holds, and nothing but the floored packages moved; `publish`, the only writer, builds the
+  holds, and nothing moved but the floored packages and what they depend on; `publish`, the only writer, builds the
   commit through the API on the planned main (main moved meanwhile: the next day), keeps ONE
   rolling PR on `security/overrides` and starts CI and the dependency review on it (not when
   a run that ran covers its head: a `pull_request` run of a PR this token opened waits for an
@@ -777,11 +799,38 @@
   failed"). `install` checks out before it downloads the plan: `actions/checkout` empties a
   workspace that holds no repository yet, the plan with it, and the route failed that way at
   its first real alert (vite, 2026-12-17 to 23). `security-overrides-install.test.sh` replays
-  the job's checkout and download in their order before it runs the step. A floored package
-  whose new release asks for newer dependencies of its own (vite's rolldown) moves more than
-  the floors: `verify` refuses it and the run fails, with no issue for the alert itself: it is
-  fixed by hand, or by a later Dependabot PR. The fsaunpack lockfile stays on the issue route.
+  the job's checkout and download in their order before it runs the step. A floored package's
+  new release may ask for newer dependencies of its own (vite's rolldown, minimatch's
+  brace-expansion): `verify` follows the lockfile's `snapshots:` from the versions that came and
+  went, takes what they reach, and the PR lists it. Any other move fails the run, with no issue for
+  the alert itself: it is fixed by hand. Until 2026-12-30 these moves failed it too, and two keys
+  reaching one major (`minimatch@10` and `@11`, both `^11.0.8`) declined the alert: the route had
+  opened no PR by then. The fsaunpack lockfile stays on the issue route.
   `update-prs.yml` reports on the PR as the kind `security`.
+- **`indirect-updates.yml`** (2026-12-30) moves the packages only other packages ask for, once a
+  month. Dependabot's `dependency-type: indirect` does not exist for npm, and pnpm keeps a locked
+  version while it fits, so they moved only with their parents or an alert: run on `main` at dfa255ef that day, the tool below moved
+  113 of the 604 packages in the lockfile that `package.json` does not name.
+  - `tools/refresh-indirect.mjs` runs `pnpm update --depth Infinity` with a `!name` for each
+    package of `package.json` (Dependabot's) and each one with a pnpm patch (a patch nothing uses
+    stops pnpm: `ERR_PNPM_UNUSED_PATCH`, css-select 5.1.0 -> 5.2.2).
+  - `minimumReleaseAge` of 3 days, as Dependabot waits. It also puts back a younger release that is
+    in the lockfile already (minimatch 11.0.31, a security fix a day old, to 11.0.28), so the tool runs again
+    with such a one exempt, and refuses a result in which anything went back or a direct package moved.
+    "Went back" is asked per package: what it got before and gets now, not which releases there are.
+    `minimumReleaseAgeStrict` is off: strict and `--no-save` exclude each other. So pnpm takes a younger release where
+    no older one fits, and the tool has pnpm check the finished lockfile's ages, what was there before exempt.
+  - A range without an upper end lets a new major in (sax 1.6.1 -> 2.0.1 for xml2js's `>=0.6.0`): a
+    fresh install would take it too, and the PR marks it.
+  - pnpm runs in a job without a write token; `publish` pushes through the API. When main moved meanwhile
+    (`tools/rolling-pr.sh` ends with 75), the workflow starts itself again: the next month is far.
+    The branch moves with GraphQL's `updateRefs` and its `beforeOid`, which GitHub refuses when someone pushed since the
+    script looked; REST's forced update has no such condition. Tried with the workflow's
+    own token (2026-12-30): allowed, except for a commit whose workflow files are not main's, which REST refuses it too.
+    One package is held back by an exact override and the lockfile `pnpm install` writes for it, both on main (tried
+    with agent-base 9.0.0). The override alone fails the run: the lockfile's own list of overrides changes.
+    A pull request closed while its run goes on is not opened again: closing it is the owner's no. A run that starts
+    itself again hands its number on (`had_pr`).
 - **The Security tab's count also holds CodeQL code scanning** (2026-10-03). GitHub's
   default setup runs it on every push to `main` (Actions shows it as "CodeQL",
   `dynamic/github-code-scanning/codeql`; there is no workflow file), JavaScript and

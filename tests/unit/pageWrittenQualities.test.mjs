@@ -4,6 +4,7 @@ import pageObjectsSource from '../../chrome/page-objects.js?raw';
 import pageQualitiesSource from '../../chrome/page-qualities.js?raw';
 import pageQualityControlSource from '../../chrome/page-quality-control.js?raw';
 import pageWrittenQualitiesSource from '../../chrome/page-written-qualities.js?raw';
+import {quickly} from './helpers/quickly.mjs';
 
 // chrome/page-written-qualities.js through PageQualities.find: the quality lists a page wrote out in its scripts and
 // attributes, found by the file it plays. On stand-ins for the document; player-qualities.e2e.mjs runs it in Firefox.
@@ -280,9 +281,9 @@ describe('lists in the page\'s scripts', () => {
       `a.mp4 "[720p]${'\\"'.repeat(100000)}`,
       `a.mp4 ${'\\'.repeat(200000)}`,
     ];
-    const start = performance.now();
-    for (const script of slow) expect(read(page([script]), played)).toEqual([]);
-    expect(performance.now() - start).toBeLessThan(2000);
+    quickly(2000, () => {
+      for (const script of slow) expect(read(page([script]), played)).toEqual([]);
+    });
   });
 });
 

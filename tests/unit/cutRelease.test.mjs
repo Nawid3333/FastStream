@@ -55,9 +55,7 @@ const ref = (repoDir, name) => {
   return r.status === 0 ? r.stdout.trim() : null;
 };
 
-// Each test runs some fifteen git and node processes, slow on a Windows runner: past the 5 s
-// default.
-describe('cut-release.mjs', {timeout: 30000}, () => {
+describe('cut-release.mjs', () => {
   it('pushes the release commit and its tag', () => {
     const {work, origin} = repo();
     const result = cut(work, '1.3.90.0');

@@ -348,8 +348,11 @@ function main() {
       }
     })();
 
-    fs.mkdirSync(path.dirname(dst), {recursive: true});
-    fs.writeFileSync(dst, data);
+    // Not written again when the same: `pnpm run check` lints, tests and builds at once, and a write empties the file first.
+    if (!unchanged) {
+      fs.mkdirSync(path.dirname(dst), {recursive: true});
+      fs.writeFileSync(dst, data);
+    }
 
     const kind = [lib.patched && '+ patch', lib.transform && 'generated']
         .filter(Boolean).join(', ');

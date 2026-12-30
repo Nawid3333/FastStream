@@ -5,6 +5,7 @@ import * as fc from 'fast-check';
 import {describe, expect, it} from 'vitest';
 
 import {installFakeDom, markup} from './fakeCueDom.mjs';
+import {cpuTime, quickly} from './helpers/quickly.mjs';
 
 // The vendored vtt.js turns cue text into the DOM tree the player shows. Cue text comes
 // from subtitle files pages offer and from OpenSubtitles, so this pins what a hostile
@@ -156,11 +157,8 @@ describe('convertCueToDOMTree: the tag regex', () => {
     // auto-loads such a file froze the player the moment the cue showed.
     const n = 20000;
     const tag = '<a.' + 'b'.repeat(n) + ' ' + 'c'.repeat(n) + BACKSLASH + 'x>';
-    const started = performance.now();
-    const tree = WebVTT.convertCueToDOMTree(window, tag + 'after');
-    const elapsed = performance.now() - started;
+    const tree = quickly(250, () => WebVTT.convertCueToDOMTree(window, tag + 'after'));
     expect(tree.textContent).toBe('after');
-    expect(elapsed).toBeLessThan(250);
   });
 
   it('accepts and captures exactly what the upstream regex does', async () => {
@@ -312,8 +310,7 @@ describe('Parser: regions', () => {
     expect(cues[1].region).toBeNull();
   });
 
-  // Six parses of 20000 cues: 2.2 s on GitHub's Linux runner, too close to the default 5 s.
-  it('finds the regions of a file of many regions and cues in linear time', {timeout: 30000}, () => {
+  it('finds the regions of a file of many regions and cues in linear time', () => {
     // Against the same file whose cues name no region, on the same machine: a fixed time
     // limit failed on a slow CI runner (1.6 s against 1.5 s). The scan of every region for
     // each cue made the file that names them about 8 times slower (measured); a lookup, about
@@ -322,13 +319,9 @@ describe('Parser: regions', () => {
     const regions = Array.from({length: count}, (_, i) => `Region: id=r${i}`).join('\n');
     const file = (named) => `WEBVTT\n${regions}\n\n` + Array.from({length: count},
         (_, i) => `00:00.000 --> 00:01.000${named ? ` region:none${i}` : ''}\nx`).join('\n\n') + '\n';
-    const fastest = (text) => Math.min(...[0, 1, 2].map(() => {
-      const started = performance.now();
-      expect(parseCues(text)).toHaveLength(count);
-      return performance.now() - started;
-    }));
-    const plain = fastest(file(false));
-    const named = fastest(file(true));
+    const costs = (text) => cpuTime(() => expect(parseCues(text)).toHaveLength(count));
+    const plain = costs(file(false));
+    const named = costs(file(true));
     expect(named).toBeLessThan(plain * 3 + 50);
   });
 });

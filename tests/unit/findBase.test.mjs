@@ -33,4 +33,4 @@ it('ranks the candidates it can read and skips one that unpacks to more than any
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(dir, {recursive: true, force: true});
   }
-}, 30000);
+});

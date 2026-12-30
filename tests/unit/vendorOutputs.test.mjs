@@ -34,3 +34,14 @@ describe('sync-vendor outputs', () => {
     expect(tracked).toEqual([]);
   });
 });
+
+// The local check lints, tests and builds at once (tools/check.mjs): a copy written again is empty for a moment.
+it('sync-vendor.mjs leaves a copy that is there already alone', () => {
+  const said = execFileSync(process.execPath, ['tools/sync-vendor.mjs'], {cwd: root, encoding: 'utf8'});
+  const copies = [...said.matchAll(/ -> (\S+) \((?:unchanged|updated)/g)].map(([, copy]) => copy);
+  expect(copies.length).toBeGreaterThan(10);
+  const written = () => copies.map((copy) => fs.statSync(path.join(root, copy)).mtimeMs);
+  const before = written();
+  execFileSync(process.execPath, ['tools/sync-vendor.mjs'], {cwd: root});
+  expect(written()).toEqual(before);
+});
