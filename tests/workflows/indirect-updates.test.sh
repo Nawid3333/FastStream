@@ -52,8 +52,11 @@ FX_EXIT=1 scenario 'n3 the publishing failed' "$one"
 check 'fails' test "$status" -eq 1
 check 'does not start again' lacks "$here/log" 'workflow run'
 
+FX_LOCK='the lockfile' FX_MAIN=newer scenario 'n4b nothing newer, none open, and main moved' '[]'
+check 'starts again' contains "$here/log" 'gh workflow run indirect-updates.yml -f had_pr='
+
 FX_LOCK='the lockfile' scenario 'n4 nothing newer, none open' '[]'
-check 'does nothing' test "$status:$(cat "$here/log")" = 0:
+check 'only asks where main is' test "$status:$(cat "$here/log")" = '0:gh api repos/me/fs/commits/main --jq .sha'
 
 FX_LOCK='the lockfile' scenario 'n5 nothing newer, one open' '[]' 9
 check 'closes it' contains "$here/log" 'gh pr close 9 --comment'
