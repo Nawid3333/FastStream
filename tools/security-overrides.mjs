@@ -312,6 +312,16 @@ export function parseRange(range) {
 }
 
 /**
+ * @param {string} workspaceText
+ * @return {Set<string>} The packages with a pnpm patch (`patchedDependencies`).
+ */
+export function patchedNames(workspaceText) {
+  const lines = workspaceText.split('\n');
+  const section = findSection(lines, 'patchedDependencies');
+  return new Set((section ? parseEntries(lines, section) : []).flatMap(({key}) => packageKeyToNameVersion(key)?.name ?? []));
+}
+
+/**
  * Turns due, routed alerts into override floors for the pnpm route; any other manifest is declined with a reason.
  * @param {Alert[]} alerts
  * @param {VersionMap} versions
@@ -324,15 +334,7 @@ export function planFloors(alerts, versions, workspaceText, today) {
   const overrides = findSection(lines, 'overrides');
   if (!overrides) throw new Error('pnpm-workspace.yaml: no column-0 `overrides:` block');
   const entries = parseEntries(lines, overrides);
-  /** @type {Set<string>} */
-  const patchedNames = new Set();
-  const patchedSection = findSection(lines, 'patchedDependencies'); // keys like 'hls.js@1.7.3'
-  if (patchedSection) {
-    for (const entry of parseEntries(lines, patchedSection)) {
-      const nv = packageKeyToNameVersion(entry.key);
-      if (nv) patchedNames.add(nv.name);
-    }
-  }
+  const patched = patchedNames(workspaceText);
 
   /** @type {Decline[]} */
   const declined = [];
@@ -398,7 +400,7 @@ export function planFloors(alerts, versions, workspaceText, today) {
       }
     }
     if (ok.length === 0) continue;
-    if (patchedNames.has(name)) {
+    if (patched.has(name)) {
       for (const item of ok) {
         declined.push({alert: item.alert, reason: `package '${name}' is keyed in patchedDependencies: human decision`});
       }
@@ -638,14 +640,13 @@ export function applyFloors(workspaceText, floors, alertsByNumber, today) {
 /**
  * What must hold before the run may push, one message per problem: (a) no in-tree version of an alerted
  * package in its range; (b) every floor met by the in-tree versions its selector covers ('name@m': major m,
- * 'name': all); (c) no other package's version set changed between the old and new lockfiles.
+ * 'name': all). What else moved is otherMoves' to say.
  * @param {Alert[]} alerts
- * @param {VersionMap} oldVersions
  * @param {VersionMap} newVersions
  * @param {Floor[]} floors
  * @returns {string[]}
  */
-export function verifyLock(alerts, oldVersions, newVersions, floors) {
+export function verifyLock(alerts, newVersions, floors) {
   /** @type {string[]} */
   const problems = [];
 
@@ -693,39 +694,6 @@ export function verifyLock(alerts, oldVersions, newVersions, floors) {
     }
   }
 
-  // Churn outside the floors usually means a stale lockfile on main, not our edit. Only the
-  // majors a floor covers may change (a selectorless floor covers them all).
-  /** @type {Map<string, Set<number>|'all'>} */
-  const covered = new Map();
-  for (const floor of floors) {
-    if (floor.selector === floor.name) {
-      covered.set(floor.name, 'all');
-    } else if (covered.get(floor.name) !== 'all') {
-      const majors = /** @type {Set<number>} */ (covered.get(floor.name) || new Set());
-      // Its own major and the one its value names: the same for an ordinary floor.
-      majors.add(Number(floor.selector.slice(floor.name.length + 1)));
-      majors.add(parseXyz(floor.floor.slice(1))[0]);
-      covered.set(floor.name, majors);
-    }
-  }
-  /** @param {string} name @param {string} v */
-  const exempt = (name, v) => {
-    const c = covered.get(name);
-    if (c === 'all') return true;
-    const t = splitVersion(v);
-    return Boolean(c && t && c.has(t.major));
-  };
-  // Any order will do, as long as it is the same both times: no version is left out for its shape.
-  /** @param {string} name @param {VersionMap} map */
-  const listed = (name, map) => [...(map.get(name) ?? [])].filter((v) => !exempt(name, v)).sort().join(', ') || '(none)';
-  const names = [...new Set([...oldVersions.keys(), ...newVersions.keys()])].sort();
-  for (const name of names) {
-    const before = listed(name, oldVersions);
-    const after = listed(name, newVersions);
-    if (before !== after) {
-      problems.push(`the lockfile changed more than the floors: ${name} ${before} -> ${after}`);
-    }
-  }
   return problems;
 }
 
@@ -754,39 +722,32 @@ export function fromFlat(flat) {
 
 /**
  * The check job's plan: the floors, the alerts the pull request takes (handled), the declines, and the edited
- * pnpm-workspace.yaml when a floor changes it. versions: the floored packages in the lockfile now, verify's "before".
+ * pnpm-workspace.yaml when a floor changes it.
  * @param {{alerts: FlatAlert[], lockText: string, workspaceText: string, today: string, baseSha: string}} input
- * @return {{plan: {lockfile: string, base_sha: string, handled: number[], floors: Floor[], declined: Decline[], alerts: FlatAlert[], versions: Object<string, string[]>}, routing: {handled: number[], declined: Decline[]}, workspace: string|null}}
+ * @return {{plan: {lockfile: string, base_sha: string, handled: number[], floors: Floor[], declined: Decline[], alerts: FlatAlert[]}, routing: {handled: number[], declined: Decline[]}, workspace: string|null}}
  */
 export function planBundle({alerts, lockText, workspaceText, today, baseSha}) {
   const versions = lockVersions(lockText);
   const rest = alerts.map(fromFlat);
   const {floors, declined} = planFloors(rest, versions, workspaceText, today);
   const handled = [...new Set(floors.flatMap((floor) => floor.alerts))].sort((a, b) => a - b);
-  /** @type {Object<string, string[]>} */
-  const before = {};
-  for (const floor of floors) before[floor.name] = [...(versions.get(floor.name) ?? [])];
   const workspace = floors.length ? applyFloors(workspaceText, floors, new Map(rest.map((alert) => [alert.number, alert])), today) : null;
   return {
-    plan: {lockfile: 'pnpm-lock.yaml', base_sha: baseSha, handled, floors, declined, alerts, versions: before},
+    plan: {lockfile: 'pnpm-lock.yaml', base_sha: baseSha, handled, floors, declined, alerts},
     routing: {handled, declined},
     workspace,
   };
 }
 
 /**
- * The install job's check of pnpm's new lockfile: the handled alerts are fixed, the floors hold, nothing else moved.
- * @param {{handled: number[], floors: Floor[], alerts: FlatAlert[], versions: Object<string, string[]>}} plan
+ * The install job's check of pnpm's new lockfile: the handled alerts are fixed, and the floors hold.
+ * @param {{handled: number[], floors: Floor[], alerts: FlatAlert[]}} plan
  * @param {string} lockText - The new pnpm-lock.yaml.
  * @return {{ok: boolean, problems: string[]}}
  */
 export function verifyBundle(plan, lockText) {
-  const before = new Map(Object.entries(plan.versions || {}).map(([name, list]) => [name, new Set(list)]));
-  const after = lockVersions(lockText);
-  // The floored packages only: the rest of the lockfile is compared as a whole below.
-  const scoped = new Map([...after].filter(([name]) => before.has(name)));
   const taken = plan.alerts.filter((alert) => plan.handled.includes(alert.number)).map(fromFlat);
-  const problems = verifyLock(taken, before, scoped, plan.floors);
+  const problems = verifyLock(taken, lockVersions(lockText), plan.floors);
   return {ok: problems.length === 0, problems};
 }
 
@@ -825,21 +786,25 @@ export function lockDependencies(lockText) {
 }
 
 /**
- * What moved between two lockfiles besides the floored packages. along: with a floored package's change, as something
- * its old or new release depends on; stray: for no reason a floor gives.
+ * What moved between two lockfiles besides what the floors cover: the majors a floor's key and its value name, or all
+ * for a key without one. along: with such a move, as something the old or new release depends on; stray: for no
+ * reason a floor gives.
  * @typedef {{name: string, from: string[], to: string[]}} Move
  * @param {string} beforeText
  * @param {string} afterText
- * @param {string[]} floored
+ * @param {Floor[]} floors
  * @return {{along: Move[], stray: Move[]}}
  */
-export function otherMoves(beforeText, afterText, floored) {
+export function otherMoves(beforeText, afterText, floors) {
   const sides = [beforeText, afterText].map((text) => ({versions: lockVersions(text), edges: lockDependencies(text)}));
+  /** @param {string} name @param {string} version */
+  const covered = (name, version) => floors.some((floor) => floor.name === name && (floor.selector === name ||
+    [Number(floor.selector.slice(name.length + 1)), parseXyz(floor.floor.slice(1))[0]].includes(splitVersion(version)?.major ?? -1)));
   /** @param {number} side @param {string} name @return {string[]} The versions only this side has. */
   const only = (side, name) => [...(sides[side].versions.get(name) ?? [])].filter((v) => !sides[1 - side].versions.get(name)?.has(v)).sort();
   const plain = (/** @type {string} */ id) => id.split('(')[0];
   const reached = sides.map(({edges}, side) => {
-    const moved = new Set(floored.flatMap((name) => only(side, name).map((v) => `${name}@${v}`)));
+    const moved = new Set(floors.flatMap(({name}) => only(side, name).filter((v) => covered(name, v)).map((v) => `${name}@${v}`)));
     const queue = [...edges.keys()].filter((id) => moved.has(plain(id)));
     const seen = new Set(queue);
     for (const id of queue) {
@@ -856,8 +821,7 @@ export function otherMoves(beforeText, afterText, floored) {
   /** @type {{along: Move[], stray: Move[]}} */
   const moves = {along: [], stray: []};
   for (const name of new Set(sides.flatMap(({versions}) => [...versions.keys()]).sort())) {
-    if (floored.includes(name)) continue;
-    const [from, to] = [only(0, name), only(1, name)];
+    const [from, to] = [0, 1].map((side) => only(side, name).filter((v) => !covered(name, v)));
     if (!from.length && !to.length) continue;
     const explained = from.every((v) => reached[0].has(`${name}@${v}`)) && to.every((v) => reached[1].has(`${name}@${v}`));
     moves[explained ? 'along' : 'stray'].push({name, from, to});
@@ -908,8 +872,7 @@ async function runVerify(dir) {
   const plan = JSON.parse(fs.readFileSync(path.join(dir, 'plan.json'), 'utf8'));
   const lockText = fs.readFileSync(path.join(dir, 'pnpm-lock.yaml'), 'utf8');
   const {problems} = verifyBundle(plan, lockText);
-  const floored = plan.floors.map((/** @type {Floor} */ floor) => floor.name);
-  const {along, stray} = otherMoves(fs.readFileSync(path.join(dir, 'before.lock.yaml'), 'utf8'), lockText, floored);
+  const {along, stray} = otherMoves(fs.readFileSync(path.join(dir, 'before.lock.yaml'), 'utf8'), lockText, plan.floors);
   if (stray.length) {
     problems.push(`the lockfile changed more than the floored packages and what they depend on: ${stray.map(moveText).join(', ')} (run \`pnpm install\` on main first, perhaps)`);
   }
