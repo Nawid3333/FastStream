@@ -160,6 +160,7 @@ scenario() {
   (
     export EVENT=schedule FX_ALERTS='[]' FX_ALERTS2='[]' FX_FROM_CALL='' FX_ISSUES='[]' FX_PULLS='[]' FX_OPEN='[]'
     export FX_OVERRIDE_PRS='[]' FX_LOCK="$(lock)" GITHUB_OUTPUT="$FIX/output"
+    : > "$GITHUB_OUTPUT"
     for kv in "$@"; do export "${kv?}"; done
     printf '%s\n' "$FX_LOCK" > "$work/pnpm-lock.yaml"
     cd "$work" || exit 1

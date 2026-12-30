@@ -131,6 +131,15 @@ check 'reports nothing publishable' test ! -e "$result/report.json"
 step_script security-alerts.yml 'Push the branch and mind the rolling pull request' > "$here/push.sh" || exit 1
 { echo 'set -euo pipefail'; sed -n '/^# The claims table and the floors/,/pr-body.md"$/p' "$here/push.sh"; } > "$here/body.sh"
 check 'the part is found' contains "$here/body.sh" 'pr-moved.md'
+# And the end of that step, which hands it over.
+{ echo 'set -euo pipefail'; sed -n '/^# The fixed title/,$p' "$here/push.sh"; } > "$here/hand-over.sh"
+check 'the end is found' contains "$here/hand-over.sh" 'tools/rolling-pr.sh'
+hand_over() { # <number of the open pull request, or 0> <exit code of rolling-pr.sh>
+  mkdir -p "$FIX/work/tools"
+  echo "{\"number\": $1}" > "$FIX/work/plan/old-pr.json"
+  printf 'printf "%%s|" "$@" "had $HAD_PR" > ../handed\nexit %s\n' "$2" > "$FIX/work/tools/rolling-pr.sh"
+  (cd "$FIX/work" && T="$FIX/tmp" BRANCH=security/overrides run_step "$here/hand-over.sh") > "$FIX/hand-over.out" 2>&1
+}
 body() { (cd "$FIX/work" && T="$FIX/tmp" ALERTS_URL=https://example.invalid run_step "$here/body.sh") > "$FIX/body.out" 2>&1; }
 
 scenario 'i5 the new release brings a dependency along -> published, and the pull request names it' "FX_LOCK=$(lock "'@scope/tar@3.0.1'" 'minimist@1.2.8>dep@1.0.0' dep@1.0.0 other@2.0.0)"
@@ -144,6 +153,13 @@ check 'the alerts it takes' contains "$FIX/tmp/pr-body.md" '<!-- alerts: 60 61 -
 
 scenario 'i6 nothing moved along -> no table for it' "FX_LOCK=$(lock "'@scope/tar@3.0.1'" minimist@1.2.8 other@2.0.0)"
 check 'its text is written' body
+check 'the alerts it takes' contains "$FIX/tmp/pr-body.md" '<!-- alerts: 60 61 -->'
 check 'no table' lacks "$FIX/tmp/pr-body.md" 'moved along'
+check 'is handed over' hand_over 0 0
+check 'the names of the floors, main at the plan, both files' contains "$FIX/handed" "|Security floors: @scope/tar, minimist|$FIX/tmp/pr-body.md|$(jq -r .base_sha "$FIX/work/plan/plan.json")|pnpm-lock.yaml=result/pnpm-lock.yaml|pnpm-workspace.yaml=result/pnpm-workspace.yaml|had |"
+check 'which pull request there was' hand_over 7 0
+check '(its number)' contains "$FIX/handed" '|had 7|'
+check 'main or the branch moved: no failure, tomorrow is another day' hand_over 7 75
+check 'any other end is one' eval '! hand_over 7 1'
 
 finish

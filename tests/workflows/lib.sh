@@ -75,13 +75,13 @@ check() {
   fi
 }
 
-# contains <file> <text>: whether the file holds the text, literally; lacks: whether not.
+# contains <file> <text>: whether the file holds the text, literally; lacks: whether there is one that does not.
 contains() {
   grep -qF -- "$2" "$1"
 }
 
 lacks() {
-  ! grep -qF -- "$2" "$1"
+  [ -r "$1" ] && ! grep -qF -- "$2" "$1"
 }
 
 # finish: the test's exit status, from its checks.
