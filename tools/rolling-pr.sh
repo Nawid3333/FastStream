@@ -24,7 +24,8 @@ fi
 
 number=$(gh pr list --state open --head "$branch" --json number,author,isCrossRepository \
   --jq '[.[] | select(.author.login == "app/github-actions" and (.isCrossRepository | not))][0].number // empty')
-head=$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq .object.sha 2> /dev/null) || head=''
+# matching-refs answers with an empty list for no branch, so that an error is one.
+head=$(REF="refs/heads/$branch" gh api "repos/$GH_REPO/git/matching-refs/heads/$branch" --jq '[.[] | select(.ref == env.REF)][0].object.sha // empty')
 if [ -n "$head" ]; then
   # What a person pushed there is not overwritten, whoever opened its pull request. A merge of main is only that.
   others=$(gh api "repos/$GH_REPO/compare/$base...$head" \

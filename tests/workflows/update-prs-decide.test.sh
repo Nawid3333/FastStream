@@ -2451,11 +2451,11 @@ wait
 
 for name in "${scenarios[@]}"; do
   cat "$ROOT/$name.log"
-  if read -r n bad < "$ROOT/$name.counts"; then
+  if read -r n bad < "$ROOT/$name.counts" && [ "$n" -gt 0 ]; then
     checks=$((checks + n))
     fails=$((fails + bad))
   else
-    printf 'FAIL %s: ended early\n' "$name"
+    printf 'FAIL %s: ended early, or checked nothing\n' "$name"
     fails=$((fails + 1))
   fi
 done 2> /dev/null

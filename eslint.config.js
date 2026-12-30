@@ -183,7 +183,7 @@ module.exports = [
         'error',
         ...testSyntax,
         {
-          selector: 'CallExpression[callee.property.name=/^toBeLess/] > MemberExpression.callee BinaryExpression[operator="-"] > CallExpression.left[callee.object.name=/^(performance|Date)$/][callee.property.name="now"]',
+          selector: 'CallExpression[callee.property.name=/^toBeLess/] > MemberExpression.callee BinaryExpression[operator="-"] > CallExpression[callee.object.name=/^(performance|Date)$/][callee.property.name="now"]',
           message: 'A pause of a busy machine counts on the clock: quickly() of tests/unit/helpers/quickly.mjs measures CPU time, and vi.useFakeTimers() makes a wait exact.',
         },
       ],

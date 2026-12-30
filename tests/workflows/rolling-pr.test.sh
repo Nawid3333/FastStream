@@ -24,9 +24,10 @@ case "$*" in
   "api repos/$GH_REPO/compare/base...$FX_HEAD "*) answer "$FX_COMMITS" ;;
   "api repos/$GH_REPO/git/blobs "*) jq -r '"BLOB " + .content' >> "$LOG"; answer '{"sha": "blob"}' ;;
   "api repos/$GH_REPO/git/trees "*) jq -c '["TREE", .base_tree, [.tree[].path]]' >> "$LOG"; answer '{"sha": "tree-new"}' ;;
-  "api repos/$GH_REPO/git/ref/heads/$BRANCH "*)
-    if [ -z "$FX_HEAD" ]; then echo '{"message": "Not Found"}'; exit 1; fi
-    answer "{\"object\": {\"sha\": \"$FX_HEAD\"}}" ;;
+  "api repos/$GH_REPO/git/matching-refs/heads/$BRANCH "*)
+    if [ "$FX_HEAD" = error ]; then echo 'HTTP 502' >&2; exit 1; fi
+    other='{"ref": "refs/heads/toolchain/x-2", "object": {"sha": "another"}}'
+    if [ -z "$FX_HEAD" ]; then answer "[$other]"; else answer "[$other, {\"ref\": \"refs/heads/$BRANCH\", \"object\": {\"sha\": \"$FX_HEAD\"}}]"; fi ;;
   "api repos/$GH_REPO/git/commits --input"*) jq -c '["COMMIT", .tree, .parents, .message]' >> "$LOG"; answer '{"sha": "commit-new"}' ;;
   "api repos/$GH_REPO/git/commits/base "*) answer '{"tree": {"sha": "tree-base"}}' ;;
   "api repos/$GH_REPO/git/commits/$FX_HEAD "*) answer "{\"tree\": {\"sha\": \"$FX_HEAD_TREE\"}}" ;;
@@ -115,5 +116,8 @@ check 'nothing happens' test "$status:$(cat "$here/log")" = 0:
 scenario 'r13 a branch of its own left without a pull request' FX_HEAD=head-old "FX_COMMITS=$(commits 'github-actions[bot]' m)"
 check 'the branch is moved' has 'REF api -X PATCH'
 check 'a new pull request' has 'PR pr create'
+
+scenario 'r14 GitHub does not say whether there is a branch' FX_HEAD=error
+check 'fails, and nothing happens' test "$status:$(cat "$here/log")" = 1:
 
 finish

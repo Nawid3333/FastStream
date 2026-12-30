@@ -14,7 +14,8 @@ import pkg from '../package.json' with {type: 'json'};
 
 const root = path.resolve(import.meta.dirname, '..');
 const scripts = /** @type {Record<string, string>} */ (pkg.scripts);
-const LimitMs = 5 * 60 * 1000;
+const LimitMinutes = 5;
+const E2eLimitMinutes = 30;
 
 /**
  * @typedef {object} Check
@@ -119,9 +120,10 @@ function stopWithThis() {
 /**
  * @param {string} command
  * @param {string[]} [args] - None: a command line for the shell, as pnpm runs a script.
+ * @param {number} [limit] - In minutes.
  * @return {Promise<{ok: boolean, output: string}>}
  */
-function run(command, args) {
+function run(command, args, limit = LimitMinutes) {
   return new Promise((resolve) => {
     const env = {...process.env};
     const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH';
@@ -138,9 +140,9 @@ function run(command, args) {
     let output = '';
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', (text) => output += text);
     const timer = setTimeout(() => {
-      output += `\nStopped: not done after ${LimitMs / 60000} minutes.\n`;
+      output += `\nStopped: not done after ${limit} minutes.\n`;
       stopTree(child);
-    }, LimitMs);
+    }, limit * 60 * 1000);
     child.on('error', (error) => output += error.message);
     child.on('close', (code) => {
       clearTimeout(timer);
@@ -216,8 +218,8 @@ async function main(args) {
     const {runs, left} = specsFor(changed.filter((file) => fs.existsSync(path.join(root, file))));
     // One after another: they listen on the same ports.
     for (const {config, specs} of runs) {
-      await report(specs.map((file) => path.posix.basename(file)).join(', '),
-          () => run('node', ['node_modules/@wdio/cli/bin/wdio.js', 'run', config, ...specs.flatMap((file) => ['--spec', file])]));
+      const wdio = ['node_modules/@wdio/cli/bin/wdio.js', 'run', config, ...specs.flatMap((file) => ['--spec', file])];
+      await report(specs.map((file) => path.posix.basename(file)).join(', '), () => run('node', wdio, E2eLimitMinutes));
     }
     for (const file of left) console.log(`--             ${path.posix.basename(file)}: not run here, it opens mpv or its suite has a run of its own`);
   }
