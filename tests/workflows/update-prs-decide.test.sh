@@ -314,7 +314,7 @@ zip=$2 dir=$4
 [ -d "$(dirname "$dir")" ] || { echo "checkdir:  cannot create extraction directory: $dir" >&2; exit 3; }
 exec python3 -m zipfile -e "$zip" "$dir"
 EOF
-  chmod +x "$BIN/gh" "$BIN/sleep" "$BIN/unzip" "$BIN/curl"
+  chmod +x "$BIN/gh" "$BIN/sleep" "$BIN/unzip"
 }
 
 # --- Fixtures.
@@ -2409,6 +2409,7 @@ scenarios=(
   update_refused
   green_mergeable_stays_unknown
   compare_after_bundle
+  new_release_is_ready
   migration_opened
   migration_not_on_first_failure
   migration_not_before_second_try
@@ -2459,6 +2460,14 @@ for name in "${scenarios[@]}"; do
     fails=$((fails + 1))
   fi
 done 2> /dev/null
+
+# One that is only defined would never run, and nothing would say so.
+while read -r name; do
+  if [ "$(grep -cw -- "$name" "${BASH_SOURCE[0]}")" -lt 2 ]; then
+    printf 'FAIL %s: not in the list of scenarios\n' "$name"
+    fails=$((fails + 1))
+  fi
+done < <(sed -n 's/^\([a-z_]*\)() {.*/\1/p' "${BASH_SOURCE[0]}")
 
 printf '%d checks, %d failed\n' "$checks" "$fails"
 [ "$fails" -eq 0 ]
