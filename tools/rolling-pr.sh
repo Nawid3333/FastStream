@@ -50,11 +50,12 @@ if [ -n "$head" ] && [ "$(gh api "repos/$GH_REPO/git/commits/$head" --jq .tree.s
 else
   commit=$(jq -cn --arg tree "$tree" --arg parent "$base" --arg m "$message" '{tree: $tree, parents: [$parent], message: $m}' |
     gh api "repos/$GH_REPO/git/commits" --input - --jq .sha)
-  if [ -n "$head" ]; then
-    gh api -X PATCH "repos/$GH_REPO/git/refs/heads/$branch" -f sha="$commit" -F force=true --jq .object.sha > /dev/null
-  else
-    gh api "repos/$GH_REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$commit" --jq .ref > /dev/null
-  fi
+  # Refused unless the branch is where it was read above (zeros: not there): a push in between is not overwritten.
+  # shellcheck disable=SC2016 # GraphQL's own variables
+  gh api graphql -f query='mutation($repo: ID!, $name: GitRefname!, $before: GitObjectID!, $after: GitObjectID!) {
+    updateRefs(input: {repositoryId: $repo, refUpdates: [{name: $name, beforeOid: $before, afterOid: $after, force: true}]}) { clientMutationId }
+  }' -f repo="$(gh api "repos/$GH_REPO" --jq .node_id)" -f name="refs/heads/$branch" \
+    -f before="${head:-0000000000000000000000000000000000000000}" -f after="$commit" --jq .data > /dev/null
   head=$commit
 fi
 

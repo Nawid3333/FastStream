@@ -22,8 +22,8 @@ case "$*" in
   "api repos/$GH_REPO/commits/main "*) answer "{\"sha\": \"$FX_MAIN\"}" ;;
   'pr list '*) answer "$FX_PRS" ;;
   "api repos/$GH_REPO/compare/base...$FX_HEAD "*) answer "$FX_COMMITS" ;;
-  "api repos/$GH_REPO/git/blobs "*) jq -r '"BLOB " + .content' >> "$LOG"; answer '{"sha": "blob"}' ;;
-  "api repos/$GH_REPO/git/trees "*) jq -c '["TREE", .base_tree, [.tree[].path]]' >> "$LOG"; answer '{"sha": "tree-new"}' ;;
+  "api repos/$GH_REPO/git/blobs "*) jq -c '{sha: ("blob of " + .content)}' | jq -r "$jqf" ;;
+  "api repos/$GH_REPO/git/trees "*) jq -c '["TREE", .base_tree, (.tree[] | [.path, .sha])]' >> "$LOG"; answer '{"sha": "tree-new"}' ;;
   "api repos/$GH_REPO/git/matching-refs/heads/$BRANCH "*)
     if [ "$FX_HEAD" = error ]; then echo 'HTTP 502' >&2; exit 1; fi
     other='{"ref": "refs/heads/toolchain/x-2", "object": {"sha": "another"}}'
@@ -31,7 +31,10 @@ case "$*" in
   "api repos/$GH_REPO/git/commits --input"*) jq -c '["COMMIT", .tree, .parents, .message]' >> "$LOG"; answer '{"sha": "commit-new"}' ;;
   "api repos/$GH_REPO/git/commits/base "*) answer '{"tree": {"sha": "tree-base"}}' ;;
   "api repos/$GH_REPO/git/commits/$FX_HEAD "*) answer "{\"tree\": {\"sha\": \"$FX_HEAD_TREE\"}}" ;;
-  "api -X PATCH repos/$GH_REPO/git/refs/heads/$BRANCH "*|"api repos/$GH_REPO/git/refs -f "*) echo "REF $*" >> "$LOG" ;;
+  "api repos/$GH_REPO --jq .node_id") answer '{"node_id": "R_1"}' ;;
+  'api graphql '*updateRefs*)
+    if [ "${FX_PUSHED:-}" = 1 ]; then echo 'Something went wrong while executing your query' >&2; exit 1; fi
+    echo "REF$(printf '%s\n' "${args[@]}" | sed -n 's/^\(repo\|name\|before\|after\)=/ &/p' | tr -d '\n')" >> "$LOG" ;;
   'pr edit '*|'pr create '*) echo "PR $*" >> "$LOG" ;;
   'run list '*) name=FX_RUNS_${workflow%.yml}; name=${name//-/_}; answer "${!name:-[]}" ;;
   'workflow run '*)
@@ -64,16 +67,15 @@ covers() { printf '[{"headSha": "%s", "conclusion": "%s"}]' "$1" "$2"; }
 
 scenario 'r1 no branch yet'
 check 'succeeds' test "$status" -eq 0
-check 'both files' has 'BLOB the lockfile'
-check 'on the tree of main' has '["TREE","tree-base",["pnpm-lock.yaml","pnpm-workspace.yaml"]]'
+check 'each file in its place, on the tree of main' has '["TREE","tree-base",["pnpm-lock.yaml","blob of the lockfile"],["pnpm-workspace.yaml","blob of the workspace"]]'
 check 'one commit on main' has '["COMMIT","tree-new",["base"],"the message"]'
-check 'a new branch' has 'REF api repos/me/fs/git/refs -f ref=refs/heads/toolchain/x -f sha=commit-new'
+check 'a new branch, if there is none still' has 'REF repo=R_1 name=refs/heads/toolchain/x before=0000000000000000000000000000000000000000 after=commit-new'
 check 'a new pull request' has 'PR pr create --base main --head toolchain/x --title The title --body-file body.md'
 check 'both workflows start' [ "$started" = 'ci.yml dependency-review.yml ' ]
 
 scenario 'r2 an open one with other files' "FX_PRS=$mine" FX_HEAD=head-old
 check 'succeeds' test "$status" -eq 0
-check 'the branch is moved' has 'REF api -X PATCH repos/me/fs/git/refs/heads/toolchain/x -f sha=commit-new -F force=true'
+check 'the branch is moved, from where it was' has 'REF repo=R_1 name=refs/heads/toolchain/x before=head-old after=commit-new'
 check 'its text is new' has 'PR pr edit 9 --title The title --body-file body.md'
 check 'no second one' lacks "$here/log" 'pr create'
 
@@ -92,7 +94,7 @@ check 'nothing happens' test "$status:$(cat "$here/log")" = 0:
 check 'it says so' contains "$here/out" 'toolchain/x holds commits of someone else'
 
 scenario 'r6 the owner only merged main into it' "FX_PRS=$mine" FX_HEAD=head-old "FX_COMMITS=$(commits someone "Merge branch 'main' into toolchain/x")"
-check 'the branch is moved' has 'REF api -X PATCH'
+check 'the branch is moved' has 'REF '
 
 scenario "r7 someone else's pull request, from a branch of that name elsewhere" "FX_PRS=${mine/app\/github-actions/someone}"
 check 'one of its own' has 'PR pr create'
@@ -114,10 +116,14 @@ scenario 'r12 no pull request, and a commit GitHub knows no account for' FX_HEAD
 check 'nothing happens' test "$status:$(cat "$here/log")" = 0:
 
 scenario 'r13 a branch of its own left without a pull request' FX_HEAD=head-old "FX_COMMITS=$(commits 'github-actions[bot]' m)"
-check 'the branch is moved' has 'REF api -X PATCH'
+check 'the branch is moved' has 'REF '
 check 'a new pull request' has 'PR pr create'
 
 scenario 'r14 GitHub does not say whether there is a branch' FX_HEAD=error
 check 'fails, and nothing happens' test "$status:$(cat "$here/log")" = 1:
+
+scenario 'r15 someone pushes while this runs' "FX_PRS=$mine" FX_HEAD=head-old FX_PUSHED=1
+check 'fails' test "$status" -eq 1
+check 'the branch stays, and so does the text' lacks "$here/log" 'PR pr edit'
 
 finish
