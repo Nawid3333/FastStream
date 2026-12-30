@@ -1,6 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {fetchFreshLink, findFreshLink} from '../../chrome/background/FreshLink.mjs';
+import {quickly} from './helpers/quickly.mjs';
 
 // A refused link and its page loaded again: a new signature ending in '=', which the server refuses
 // written as %3D.
@@ -69,11 +70,11 @@ describe('findFreshLink', () => {
   it('finds the link among thousands with hundreds of parameters, and after a long run of dots, at once', () => {
     const many = Array.from({length: 400}, (_, i) => `&p=${i}`).join('');
     const links = Array.from({length: 2000}, (_, i) => `${NEW}&n=${i}${many}`);
-    const started = performance.now();
-    expect(findFreshLink([...links, `${NEW}&n=best${many}&kept=1`].join(' '), OLD + many + '&kept=1')).toBe(`${NEW}&n=best${many}&kept=1`);
-    expect(findFreshLink(`https://h.test/${'.'.repeat(200000)}x ${NEW}`, OLD)).toBe(NEW);
     // Seconds with a list read per parameter, or minutes with a regex for the dots.
-    expect(performance.now() - started).toBeLessThan(5000);
+    quickly(5000, () => {
+      expect(findFreshLink([...links, `${NEW}&n=best${many}&kept=1`].join(' '), OLD + many + '&kept=1')).toBe(`${NEW}&n=best${many}&kept=1`);
+      expect(findFreshLink(`https://h.test/${'.'.repeat(200000)}x ${NEW}`, OLD)).toBe(NEW);
+    });
   });
 });
 

@@ -1,6 +1,7 @@
 import vm from 'node:vm';
 import {describe, expect, it} from 'vitest';
 import {loadContentScript} from './contentDom.mjs';
+import {quicklyAsync} from './helpers/quickly.mjs';
 
 // content.js's message handlers, run against a stand-in page (contentDom.mjs).
 
@@ -862,12 +863,11 @@ describe('windowed fullscreen', () => {
   it('takes well under a second for a page of 50,000 elements', async () => {
     const {page} = await pageWithPlayer();
     const elements = addElements(page, 50000);
-    const start = performance.now();
-    await page.send({type: 'TOGGLE_WINDOWED_FULLSCREEN', frameId: 5});
-    await page.send({type: 'TOGGLE_WINDOWED_FULLSCREEN', frameId: 5});
-    const took = performance.now() - start;
+    await quicklyAsync(1000, async () => {
+      await page.send({type: 'TOGGLE_WINDOWED_FULLSCREEN', frameId: 5});
+      await page.send({type: 'TOGGLE_WINDOWED_FULLSCREEN', frameId: 5});
+    });
     expect(elements.every((el) => el.style.getPropertyValue('display') === '')).toBe(true);
-    expect(took).toBeLessThan(1000);
   }, 60000);
 
   it('keeps the player for a link the page\'s <base target> opens in a new tab', async () => {

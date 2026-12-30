@@ -2,6 +2,7 @@ import vm from 'node:vm';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import pageObjectsSource from '../../chrome/page-objects.js?raw';
 import pageSubtitlesSource from '../../chrome/page-subtitles.js?raw';
+import {quickly} from './helpers/quickly.mjs';
 
 // chrome/page-subtitles.js, a classic content script before content.js: the subtitles a page's own player
 // offers. Run here on stand-ins in the shape each library has them (its typings or source, the releases
@@ -19,16 +20,6 @@ const BASE = 'https://site.example/watch/1';
 
 const realClock = () => vi.spyOn(clock, 'now').mockImplementation(() => performance.now());
 afterEach(() => vi.restoreAllMocks());
-
-/**
- * @param {() => void} run
- * @return {number} The milliseconds of the quickest of three runs: one alone may meet a pause of the machine.
- */
-const quickest = (run) => Math.min(...Array.from({length: 3}, () => {
-  const start = performance.now();
-  run();
-  return performance.now() - start;
-}));
 
 /**
  * A document of elements by the selector that finds them.
@@ -256,7 +247,7 @@ describe('PageSubtitles.find, the files a player lists', () => {
     realClock();
     for (const text of [`subtitle:"${'[x]'.repeat(3e6)}"`, `subtitle:"${'[x]y,'.repeat(1e6)}"`, 'subtitle:"[x]y,",'.repeat(5e5), `subtitle:${' '.repeat(5e6)}`]) {
       const doc = documentOf(scripts(text, text, text));
-      expect(quickest(() => expect(find({doc}).files).toEqual([])), text.slice(0, 20)).toBeLessThan(100);
+      quickly(100, () => expect(find({doc}).files).toEqual([]), text.slice(0, 20));
     }
   });
 
@@ -476,12 +467,12 @@ describe('PageSubtitles.find, the list a page\'s own components hold', () => {
     const deep = (n) => n ? Array.from({length: 40}, () => ({a: deep(n - 1), b: {n}})) : circle;
     const components = [{props: {store: deep(3)}}, {props: {circle}}];
     realClock();
-    expect(quickest(() => expect(listed(components)).toEqual([]))).toBeLessThan(300);
+    quickly(300, () => expect(listed(components)).toEqual([]));
 
     // The climb to the components counts as well: 300 of them with 300 hooks each, every one a list of 100.
     const many = Array.from({length: 299}, () => ({hooks: Array.from({length: 299}, () => Array.from({length: 100}, () => 'x'))}));
     const videos = [inReact(...many)];
-    expect(quickest(() => find({videos}))).toBeLessThan(300);
+    quickly(300, () => find({videos}));
   });
 });
 

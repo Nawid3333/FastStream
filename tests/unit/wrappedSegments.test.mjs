@@ -10,6 +10,7 @@ import {mediaRun, startsLikeSegment} from '../../chrome/player/utils/ContainerSn
 import {unwrapSegment} from '../../chrome/player/utils/SegmentUnwrap.mjs';
 import {fragment, initSegment, videoTrack} from './helpers/fmp4.mjs';
 import {StreamTypes, TS_CLOCK, adtsFrame, h264AccessUnit, muxSegment, videoUnits} from './helpers/mpegts.mjs';
+import {quickly, quicklyAsync} from './helpers/quickly.mjs';
 
 // A streaming hoster served every HLS segment as a JPEG: a whole picture (139 KB, FFD8 to FFD9), then the transport
 // stream to the file's end, named .jpg and sent as image/jpeg. The site's player cut the picture off; hls.js looks for
@@ -132,10 +133,10 @@ describe('mediaRun', () => {
     const tiny = new Uint8Array(8 * 60000);
     for (let at = 0; at < tiny.length; at += 8) tiny.set([0, 0, 0, 8, 0x6D, 0x6F, 0x6F, 0x66], at);
     const boxes = join(jpeg(2000), tiny, Uint8Array.of(0, 0, 0, 3));
-    const started = performance.now();
-    wrappedMediaStart(syncs);
-    expect(wrappedMediaStart(boxes)).toBe(0);
-    expect(performance.now() - started).toBeLessThan(2000);
+    quickly(2000, () => {
+      wrappedMediaStart(syncs);
+      expect(wrappedMediaStart(boxes)).toBe(0);
+    });
   });
 
   it('reads a view of a larger buffer from where the view starts', () => {
@@ -260,9 +261,7 @@ describe('unwrapSegment', () => {
     const bomb = gzipSync(new Uint8Array(60 * 1024 * 1024));
     const part = join(...Array.from({length: 8}, () => join(bomb, new Uint8Array(40).fill(7))));
     const segment = pixelPng(noise(3000), {before: Array.from({length: 10}, () => chunk('abCd', part))});
-    const started = performance.now();
-    expect(await unwrapSegment(segment)).toBeNull();
-    expect(performance.now() - started).toBeLessThan(5000);
+    expect(await quicklyAsync(5000, () => unwrapSegment(segment))).toBeNull();
   });
 
   it('takes a fragmented MP4 with its length before it out of pixels', async () => {
@@ -359,9 +358,7 @@ describe('unwrapSegment', () => {
   it('reads 8 MB that hold no media in well under a second', async () => {
     const bytes = noise(8 * 1024 * 1024);
     for (let at = 1000; at < bytes.length; at += 100000) bytes.set([0x1F, 0x8B, 0x08], at);
-    const started = performance.now();
-    expect(await unwrapSegment(bytes)).toBeNull();
-    expect(performance.now() - started).toBeLessThan(1000);
+    expect(await quicklyAsync(1000, () => unwrapSegment(bytes))).toBeNull();
   });
 });
 

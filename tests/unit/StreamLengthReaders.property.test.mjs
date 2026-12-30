@@ -2,6 +2,7 @@ import * as fc from 'fast-check';
 import {describe, expect, it} from 'vitest';
 
 import {PIECE_LENGTH, StreamLength} from '../../chrome/player/utils/StreamLength.mjs';
+import {quickly} from './helpers/quickly.mjs';
 
 // What a server sends, as the background's length reads get it (StreamLengths.mjs): the first
 // 64 KB of a file, read up to three times, and a manifest's text up to 4 MB. They run in the
@@ -168,9 +169,7 @@ describe('The length reads of what a server sends', () => {
       () => StreamLength.dashProtected('<!--'.repeat(text / 4)),
     ];
     for (const [i, read] of inputs.entries()) {
-      const start = performance.now();
-      read();
-      expect(performance.now() - start, `input ${i}`).toBeLessThan(1500);
+      quickly(1500, read, `input ${i}`);
     }
   });
 });

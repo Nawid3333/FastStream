@@ -11,6 +11,7 @@ import {lengthFromAnswer, MAX_FILE_LENGTH} from '../../chrome/player/players/mp4
 import {startsLikeMp4} from '../../chrome/player/utils/ContainerSniff.mjs';
 import {guessMediaInfo} from '../../chrome/player/utils/MediaTitle.mjs';
 import {unwrapSegment} from '../../chrome/player/utils/SegmentUnwrap.mjs';
+import {quickly} from './helpers/quickly.mjs';
 
 // What a server or a page decides, as the small parsers get it: a file's first bytes, an
 // answer's headers, an address, a page's title. None of them may throw (the background's
@@ -168,14 +169,14 @@ describe('Parsers of what a server or page sends', () => {
     const matcher = new MultiRegexMatcher();
     matcher.compile();
     for (const text of long) {
-      const started = performance.now();
-      guessMediaInfo(text, 'site.test', 2026);
-      urlType(text, matcher);
-      modeFromQuery(text, matcher);
-      classifyResponse({url: text, requestId: 1, statusCode: 200, responseHeaders: [{name: 'Content-Type', value: text}]}, text, matcher);
-      const parsed = UrlMatchList.parseEntry(text.slice(0, 2000));
-      if (parsed) UrlMatchList.entryMatches(parsed, text);
-      expect(performance.now() - started, text.slice(0, 30)).toBeLessThan(1000);
+      quickly(1000, () => {
+        guessMediaInfo(text, 'site.test', 2026);
+        urlType(text, matcher);
+        modeFromQuery(text, matcher);
+        classifyResponse({url: text, requestId: 1, statusCode: 200, responseHeaders: [{name: 'Content-Type', value: text}]}, text, matcher);
+        const parsed = UrlMatchList.parseEntry(text.slice(0, 2000));
+        if (parsed) UrlMatchList.entryMatches(parsed, text);
+      }, text.slice(0, 30));
     }
   });
 });

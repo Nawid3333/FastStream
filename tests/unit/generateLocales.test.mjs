@@ -107,7 +107,9 @@ describe('generate-locales.mjs', () => {
       });
       expect(out).toContain('no answer');
       expect(status).toBe(1);
-      expect(Date.now() - started).toBeLessThan(20000); // about 6 s here; it waited forever
+      // About 6 s here; it waited forever.
+      // eslint-disable-next-line no-restricted-syntax -- another process's wait: only the clock has it
+      expect(Date.now() - started).toBeLessThan(20000);
       expect(sockets.length).toBe(3); // the three attempts
     } finally {
       sockets.forEach((s) => s.destroy());

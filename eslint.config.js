@@ -4,6 +4,17 @@ const noUnsanitized = require('eslint-plugin-no-unsanitized');
 const promise = require('eslint-plugin-promise');
 const lists = require('./tools/eslint-list-rules.mjs');
 
+const testSyntax = [
+  {
+    selector: 'ExpressionStatement > CallExpression[callee.object.name="fc"][callee.property.name="assert"]',
+    message: 'await (or return) fc.assert: it returns a promise (fast-check 5), and its failures name no test otherwise.',
+  },
+  {
+    selector: 'CallExpression[callee.property.name=/^execute/] > ArrowFunctionExpression > CallExpression.body[callee.object.name="window"][callee.property.name="open"]',
+    message: 'Return nothing from window.open() in a driver script: (u) => void window.open(u, \'_blank\'). Serialising the new tab fails in Firefox 162 (#847).',
+  },
+];
+
 module.exports = [
   {
     ignores: [
@@ -161,15 +172,19 @@ module.exports = [
     // (#847).
     files: ['tests/**/*.mjs'],
     rules: {
+      'no-restricted-syntax': ['error', ...testSyntax],
+    },
+  },
+  {
+    // A pause of GitHub's runner made a test over its time limit fail (2026-12-30).
+    files: ['tests/unit/**/*.mjs'],
+    rules: {
       'no-restricted-syntax': [
         'error',
+        ...testSyntax,
         {
-          selector: 'ExpressionStatement > CallExpression[callee.object.name="fc"][callee.property.name="assert"]',
-          message: 'await (or return) fc.assert: it returns a promise (fast-check 5), and its failures name no test otherwise.',
-        },
-        {
-          selector: 'CallExpression[callee.property.name=/^execute/] > ArrowFunctionExpression > CallExpression.body[callee.object.name="window"][callee.property.name="open"]',
-          message: 'Return nothing from window.open() in a driver script: (u) => void window.open(u, \'_blank\'). Serialising the new tab fails in Firefox 162 (#847).',
+          selector: 'CallExpression[callee.property.name=/^toBeLess/] > MemberExpression.callee BinaryExpression[operator="-"] > CallExpression.left[callee.object.name=/^(performance|Date)$/][callee.property.name="now"]',
+          message: 'A pause of a busy machine counts on the clock: quickly() of tests/unit/helpers/quickly.mjs measures CPU time, and vi.useFakeTimers() makes a wait exact.',
         },
       ],
     },

@@ -3,6 +3,7 @@ import {describe, expect, it} from 'vitest';
 import * as fc from 'fast-check';
 // The script's text, as contentDom.mjs takes content.js's (?raw: CodeQL js/code-injection).
 import episodeLinksSource from '../../chrome/episode-links.js?raw';
+import {quickly} from './helpers/quickly.mjs';
 
 // chrome/episode-links.js, a classic content script before content.js: which link is the next (or
 // previous) episode.
@@ -315,9 +316,7 @@ describe('EpisodeLinks.normalize', () => {
 
   it('takes a long run of marks inside a text in linear time', () => {
     const text = 'a' + '-'.repeat(200000) + 'a';
-    const t0 = performance.now();
-    expect(EpisodeLinks.normalize(text)).toBe(text);
     // The regex: about 11 s for this text (1 s at 60,000).
-    expect(performance.now() - t0).toBeLessThan(200);
+    expect(quickly(200, () => EpisodeLinks.normalize(text))).toBe(text);
   });
 });

@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {DEFAULT_TTML_RATES, closeOpenEnds, cueColorClass, isTtml, parseTtmlTime, ttmlRates} from '../../chrome/player/utils/TtmlSubtitles.mjs';
+import {quickly} from './helpers/quickly.mjs';
 
 // The document walk (ttmlCues, ttml2vtt) needs a DOMParser: subtitle-ttml.e2e.mjs runs it in Firefox.
 
@@ -72,16 +73,16 @@ describe('isTtml', () => {
   });
 
   it('answers at once for hostile text', () => {
-    const start = performance.now();
-    expect(isTtml(' '.repeat(100000) + 'x')).toBe(false);
-    expect(isTtml('<!--'.repeat(5000))).toBe(false);
-    expect(isTtml('<?'.repeat(5000))).toBe(false);
-    // Comments that could each be read as running into the next one: 2^39 ways before.
-    expect(isTtml('<!--a-->'.repeat(40) + '<x/>')).toBe(false);
-    expect(isTtml('<!--a-->'.repeat(900) + '<tt>')).toBe(true);
-    expect(isTtml('<!DOCTYPE tt [' + ' x'.repeat(4000))).toBe(false);
-    expect(isTtml('<!DOCTYPE' + ' ['.repeat(4000))).toBe(false);
-    expect(performance.now() - start).toBeLessThan(200);
+    quickly(200, () => {
+      expect(isTtml(' '.repeat(100000) + 'x')).toBe(false);
+      expect(isTtml('<!--'.repeat(5000))).toBe(false);
+      expect(isTtml('<?'.repeat(5000))).toBe(false);
+      // Comments that could each be read as running into the next one: 2^39 ways before.
+      expect(isTtml('<!--a-->'.repeat(40) + '<x/>')).toBe(false);
+      expect(isTtml('<!--a-->'.repeat(900) + '<tt>')).toBe(true);
+      expect(isTtml('<!DOCTYPE tt [' + ' x'.repeat(4000))).toBe(false);
+      expect(isTtml('<!DOCTYPE' + ' ['.repeat(4000))).toBe(false);
+    });
   });
 });
 
@@ -102,10 +103,7 @@ describe('closeOpenEnds', () => {
   });
 
   it('closes very many cues in well under a second', () => {
-    const cues = Array.from({length: 150000}, (_, i) => ({start: i, end: Infinity, text: 'x'}));
-    const start = performance.now();
-    closeOpenEnds(cues);
-    expect(performance.now() - start).toBeLessThan(1000);
+    const cues = quickly(1000, () => closeOpenEnds(Array.from({length: 150000}, (_, i) => ({start: i, end: Infinity, text: 'x'}))));
     expect(cues[149998].end).toBe(149999);
     expect(cues[149999].end).toBe(150001);
   });

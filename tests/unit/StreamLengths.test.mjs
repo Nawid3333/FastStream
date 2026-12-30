@@ -695,10 +695,11 @@ describe('StreamLengths', () => {
   });
 
   it('waits for the lengths no longer than asked', async () => {
+    vi.useFakeTimers();
     const lengths = new StreamLengths({fetch: () => new Promise(() => {})});
-    const started = Date.now();
-    await lengths.settle(() => [{url: 'https://cdn.example/slow.m3u8', mode: HLS}], 30);
-    expect(Date.now() - started).toBeLessThan(1000);
+    const settled = lengths.settle(() => [{url: 'https://cdn.example/slow.m3u8', mode: HLS}], 30);
+    await vi.advanceTimersByTimeAsync(30);
+    await settled;
     expect(lengths.lengthOf('https://cdn.example/slow.m3u8')).toBeUndefined();
   });
 
@@ -773,12 +774,16 @@ describe('StreamLengths', () => {
   });
 
   it('stops waiting at its limit, however many sources keep coming', async () => {
-    // Each read ends at once, and each time a new source has come.
-    const lengths = new StreamLengths({fetch: async () => new Response('', {status: 404})});
+    // Each read takes 1 ms, and each time a new source has come.
+    vi.useFakeTimers();
+    const lengths = new StreamLengths({fetch: () => new Promise((resolve) => {
+      setTimeout(() => resolve(new Response('', {status: 404})), 1);
+    })});
     let asked = 0;
-    const started = Date.now();
-    await lengths.settle(() => [{url: `https://cdn.example/s${asked++}.mp4`, mode: MP4}], 30);
-    expect(Date.now() - started).toBeLessThan(1000);
+    const settled = lengths.settle(() => [{url: `https://cdn.example/s${asked++}.mp4`, mode: MP4}], 30);
+    await vi.advanceTimersByTimeAsync(30);
+    await settled;
+    expect(asked).toBeGreaterThan(1);
   });
 
   it('gives up on a server that never answers', async () => {
