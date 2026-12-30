@@ -14,6 +14,11 @@ on:
     paths:
       - pnpm-lock.yaml
   workflow_dispatch:
+    inputs:
+      had_pr:
+        description: Its pull request when the run that starts this one began (leave it empty)
+        type: string
+        default: ''
 
 permissions: {}  # each job asks for what it needs
 
@@ -34,6 +39,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       number: ${{ steps.open.outputs.number }}
+      had: ${{ steps.open.outputs.number || inputs.had_pr }}
     steps:
       - name: Find it
         id: open
@@ -96,6 +102,7 @@ jobs:
       - name: Open, rebuild or close it
         env:
           NUMBER: ${{ needs.look.outputs.number }}
+          HAD_PR: ${{ needs.look.outputs.had }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -128,11 +135,11 @@ jobs:
             printf '\n</details>\n\n<sub>Opened by %s</sub>\n' "$RUN_URL"
           } > body.md
           status=0
-          HAD_PR=$NUMBER bash tools/rolling-pr.sh "$BRANCH" 'Indirect packages' 'build(deps): refresh the indirect packages' \
+          bash tools/rolling-pr.sh "$BRANCH" 'Indirect packages' 'build(deps): refresh the indirect packages' \
             body.md "$GITHUB_SHA" pnpm-lock.yaml=result/pnpm-lock.yaml || status=$?
-          # The next month is far.
+          # The next month is far. The new run gets the number: closed until then, the pull request stays closed.
           if [ "$status" = 75 ]; then
-            gh workflow run indirect-updates.yml
+            gh workflow run indirect-updates.yml -f had_pr="$HAD_PR"
             echo 'Started again, for what is there now.'
             exit 0
           fi

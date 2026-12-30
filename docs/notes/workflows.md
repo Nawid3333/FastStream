@@ -824,7 +824,8 @@
     The branch moves with GraphQL's `updateRefs` and its `beforeOid`, which GitHub refuses when someone pushed since the
     script looked; REST's forced update has no such condition. Tried with the workflow's
     own token (2026-12-30): allowed, except for a commit whose workflow files are not main's, which REST refuses it too.
-    A pull request closed while its run goes on is not opened again: closing it is the owner's no.
+    A pull request closed while its run goes on is not opened again: closing it is the owner's no. A run that starts
+    itself again hands its number on (`had_pr`).
 - **The Security tab's count also holds CodeQL code scanning** (2026-10-03). GitHub's
   default setup runs it on every push to `main` (Actions shows it as "CodeQL",
   `dynamic/github-code-scanning/codeql`; there is no workflow file), JavaScript and

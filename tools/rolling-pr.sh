@@ -40,12 +40,16 @@ if [ -n "${HAD_PR:-}" ] && [ -z "$number" ]; then
 fi
 head=$(branch_head)
 if [ -n "$head" ]; then
-  # What a person pushed there is not overwritten, whoever opened its pull request. A merge of main is only that, and a
-  # commit past the 250 GitHub lists may be a person's.
-  others=$(gh api "repos/$GH_REPO/compare/$base...$head" \
-    --jq '(.total_commits - (.commits | length)) + ([.commits[] | select(.author.login != "github-actions[bot]" and (.commit.message | startswith("Merge branch '"'main'"' into ") | not))] | length)')
+  # What a person pushed there is not overwritten, whoever opened its pull request. A merge of main may be theirs, as
+  # long as the branch changes no other file than these, which are made anew. A commit past the 250 GitHub lists counts
+  # as a person's.
+  others=$(OURS=$(printf '%s\n' "${@%%=*}") gh api "repos/$GH_REPO/compare/$base...$head" \
+    --jq '(env.OURS | split("\n")) as $ours
+      | (.total_commits - (.commits | length))
+      + ([.commits[] | select(.author.login != "github-actions[bot]" and (.commit.message | startswith("Merge branch '"'main'"' into ") | not))] | length)
+      + ([.files[] | select(.filename | IN($ours[]) | not)] | length)')
   if [ "$others" != 0 ]; then
-    echo "::warning::$branch holds commits of someone else: it is left to them."
+    echo "::warning::$branch holds changes of someone else: it is left to them."
     exit 0
   fi
 fi

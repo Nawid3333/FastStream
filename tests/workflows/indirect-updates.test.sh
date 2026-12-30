@@ -21,7 +21,7 @@ scenario() { # <name> <moved.json> [<open pull request>]
   echo 'the lockfile' > "$here/pnpm-lock.yaml"
   echo "${FX_LOCK:-another lockfile}" > "$here/result/pnpm-lock.yaml"
   (
-    export LOG="$here/log" GH_REPO=me/fs NUMBER="${3:-}" BRANCH=toolchain/indirect-packages GITHUB_SHA=abc RUN_URL=https://example.invalid/run PATH="$here/bin:$PATH"
+    export LOG="$here/log" GH_REPO=me/fs NUMBER="${3:-}" HAD_PR="${3:-${FX_HAD:-}}" BRANCH=toolchain/indirect-packages GITHUB_SHA=abc RUN_URL=https://example.invalid/run PATH="$here/bin:$PATH"
     cd "$here" && run_step "$here/step.sh"
   ) > "$here/out" 2>&1
   status=$?
@@ -37,11 +37,15 @@ check 'hands over the lockfile, on this commit' test "$(cat "$here/log")" = 'too
   check 'a new major' contains "$here/body.md" '| `sax` | 1.6.1 | 2.0.1 (new major) |'
   check 'one that is new' contains "$here/body.md" '| `@s/new` | (new) | 1.0.0 |'
   check 'one that is gone' contains "$here/body.md" '| `old` | 1.0.0 | (gone) |'
+  check 'how old a release is' contains "$here/body.md" 'at least 3 days old'
+  check 'what to do about a package that breaks something' contains "$here/body.md" 'in the `overrides` of `pnpm-workspace.yaml` on `main`'
+  check 'what closing it does' contains "$here/body.md" 'Closing it skips this month'
+  check 'the run' contains "$here/body.md" 'https://example.invalid/run'
 }
 
 one='[{"name": "a", "from": ["1.0.0"], "to": ["1.0.1"]}]'
-FX_EXIT=75 scenario 'n2 main moved meanwhile' "$one"
-check 'starts again' contains "$here/log" 'gh workflow run indirect-updates.yml'
+FX_EXIT=75 scenario 'n2 main moved meanwhile' "$one" 9
+check 'starts again, and says which pull request there was' contains "$here/log" 'gh workflow run indirect-updates.yml -f had_pr=9'
 check 'is no failure' test "$status" -eq 0
 
 FX_EXIT=1 scenario 'n3 the publishing failed' "$one"
