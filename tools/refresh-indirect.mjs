@@ -3,12 +3,11 @@
 // Moves the packages pnpm-lock.yaml holds only because another package asks for them to their newest releases within
 // the ranges asked for. Those of package.json are Dependabot's; one with a pnpm patch stays, its patch being for one
 // version. For indirect-updates.yml.
-//   node tools/refresh-indirect.mjs <out-dir>
-//     in a clean checkout: writes pnpm-lock.yaml and moved.json, [{name, from, to}], into <out-dir>.
+//   node tools/refresh-indirect.mjs
+//     in a clean checkout: writes pnpm-lock.yaml and moved.json, [{name, from, to}], into result/.
 
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
-import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {lockVersions, otherMoves, patchedNames} from './security-overrides.mjs';
 
@@ -87,8 +86,7 @@ export function refresh(before, stay, update) {
   throw new Error(`packages still go back after ${MAX_ROUNDS} rounds: ${held.join(', ')}`);
 }
 
-/** @param {string} out */
-function main(out) {
+function main() {
   const before = fs.readFileSync('pnpm-lock.yaml', 'utf8');
   const {dependencies = {}, devDependencies = {}} = JSON.parse(fs.readFileSync('package.json', 'utf8'));
   const patched = patchedNames(fs.readFileSync('pnpm-workspace.yaml', 'utf8'));
@@ -102,16 +100,12 @@ function main(out) {
   const wrong = problems(before, after);
   if (wrong.length) throw new Error(wrong.join('; '));
   const moved = otherMoves(before, after, []).stray;
-  fs.mkdirSync(out, {recursive: true});
-  fs.writeFileSync(path.join(out, 'pnpm-lock.yaml'), after);
-  fs.writeFileSync(path.join(out, 'moved.json'), `${JSON.stringify(moved, null, 2)}\n`);
+  fs.mkdirSync('result', {recursive: true});
+  fs.writeFileSync('result/pnpm-lock.yaml', after);
+  fs.writeFileSync('result/moved.json', `${JSON.stringify(moved, null, 2)}\n`);
   console.log(`${moved.length} indirect package(s) moved`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (process.argv.length !== 3) {
-    console.error('usage: node tools/refresh-indirect.mjs <out-dir>');
-    process.exit(2);
-  }
-  main(process.argv[2]);
+  main();
 }
