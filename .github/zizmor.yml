@@ -21,8 +21,7 @@ rules:
   github-env:
     ignore:
       - action.yml
-  # Dependabot proposes a release as soon as it sees it (the owner's call of 2026-11-09: see
-  # dependabot.yml's header).
+  # Dependabot's own default of 3 days is what the owner wants (dependabot.yml's header): no setting.
   dependabot-cooldown:
     disable: true
   # `uses: $/...` for an action in this repository: actionlint, which checks every workflow
