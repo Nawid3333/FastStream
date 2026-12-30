@@ -5,11 +5,12 @@ import {describe, expect, it} from 'vitest';
 import {
   applyFloors,
   fromFlat,
+  lockDependencies,
   lockVersions,
+  otherMoves,
   parseRange,
   planBundle,
   planFloors,
-  unfloored,
   verifyBundle,
   verifyLock,
 } from '../../tools/security-overrides.mjs';
@@ -444,22 +445,36 @@ describe('planFloors', () => {
         '  # 2026-10-24: raised to ^1.0.3 (Dependabot #91)\n  encoding-sniffer@0: ^1.0.3\n'));
   });
 
-  it('declines when such a key and a plain one both reach the alert\'s major', () => {
-    const ws = WORKSPACE.replace('  basic-ftp: ^6.2.1\n', '  basic-ftp: ^6.2.1\n  encoding-sniffer@0: ^1.0.2\n  encoding-sniffer: ^1.0.2\n');
-    const plan = planFloors([mkAlert(92, 'encoding-sniffer', '< 1.0.3', '1.0.3')], versions({'encoding-sniffer': ['1.0.2']}), ws, TODAY);
-    expect(plan.floors).toEqual([]);
-    expect(plan.declined).toEqual([
-      {alert: 92, reason: 'existing overrides \'encoding-sniffer@0: ^1.0.2\' and \'encoding-sniffer: ^1.0.2\' all reach major 1'},
-    ]);
+  it('raises every key that reaches the alert\'s major, whichever pnpm applies', () => {
+    for (const other of ['encoding-sniffer', 'encoding-sniffer@1', 'encoding-sniffer@2']) {
+      const ws = WORKSPACE.replace('  basic-ftp: ^6.2.1\n', `  basic-ftp: ^6.2.1\n  encoding-sniffer@0: ^1.0.2\n  ${other}: ^1.0.1\n`);
+      const alert = mkAlert(92, 'encoding-sniffer', '< 1.0.3', '1.0.3');
+      const plan = planFloors([alert], versions({'encoding-sniffer': ['1.0.2']}), ws, TODAY);
+      expect(plan.declined, other).toEqual([]);
+      expect(applyFloors(ws, plan.floors, byNumber([alert]), TODAY)).toBe(ws
+          .replace('  encoding-sniffer@0: ^1.0.2\n', '  # 2026-10-24: raised to ^1.0.3 (Dependabot #92)\n  encoding-sniffer@0: ^1.0.3\n')
+          .replace(`  ${other}: ^1.0.1\n`, `  # 2026-10-24: raised to ^1.0.3 (Dependabot #92)\n  ${other}: ^1.0.3\n`));
+    }
   });
 
-  it('declines when two keys of other majors both send their requests into the alert\'s major', () => {
-    const ws = WORKSPACE.replace('  basic-ftp: ^6.2.1\n', '  basic-ftp: ^6.2.1\n  encoding-sniffer@0: ^1.0.2\n  encoding-sniffer@2: ^1.0.2\n');
-    const plan = planFloors([mkAlert(93, 'encoding-sniffer', '< 1.0.3', '1.0.3')], versions({'encoding-sniffer': ['1.0.2']}), ws, TODAY);
-    expect(plan.floors).toEqual([]);
-    expect(plan.declined).toEqual([
-      {alert: 93, reason: 'existing overrides \'encoding-sniffer@0: ^1.0.2\' and \'encoding-sniffer@2: ^1.0.2\' all reach major 1'},
-    ]);
+  it('plans minimatch #101: two keys at 11.x, a 3.x beside them that is not affected', () => {
+    const ws = 'overrides:\n  minimatch@10: ^11.0.8\n  minimatch@11: ^11.0.8\nallowBuilds:\n';
+    const plan = planFloors([mkAlert(101, 'minimatch', '>= 11.0.0, < 11.0.25', '11.0.25')], versions({minimatch: ['3.1.5', '11.0.10']}), ws, TODAY);
+    expect(plan).toEqual({declined: [], floors: [
+      {name: 'minimatch', selector: 'minimatch@10', floor: '^11.0.25', alerts: [101], action: 'raise', from: '^11.0.8'},
+      {name: 'minimatch', selector: 'minimatch@11', floor: '^11.0.25', alerts: [101], action: 'raise', from: '^11.0.8'},
+    ]});
+  });
+
+  it('raises only the keys below the fix, and declines when none is', () => {
+    const alert = mkAlert(93, 'encoding-sniffer', '< 1.0.3', '1.0.3');
+    const planned = (/** @type {string} */ own) => planFloors([alert], versions({'encoding-sniffer': ['1.0.2']}),
+        `overrides:\n  encoding-sniffer@0: ^1.0.4\n  encoding-sniffer@1: ${own}\n`, TODAY);
+    expect(planned('^1.0.2').floors.map(({selector, floor}) => [selector, floor])).toEqual([['encoding-sniffer@1', '^1.0.3']]);
+    expect(planned('^1.0.3')).toEqual({floors: [], declined: [
+      {alert: 93, reason: expect.stringMatching(/^the override 'encoding-sniffer@0: \^1\.0\.4' and 'encoding-sniffer@1: \^1\.0\.3' on main asks for the fix already/)},
+    ]});
+    expect(planned('1.0.2').declined).toEqual([{alert: 93, reason: 'existing override \'encoding-sniffer@1\' is not a plain ^x.y.z: \'1.0.2\''}]);
   });
 
   it('declines when another major\'s key reaches the alert\'s major with an exact or unreadable value', () => {
@@ -643,7 +658,7 @@ describe('verifyLock', () => {
   });
 });
 
-describe('the workflow steps: planBundle, verifyBundle, unfloored', () => {
+describe('the workflow steps: planBundle, verifyBundle', () => {
   // An alert as security-alerts.yml's fetch_alerts flattens it.
   const flat = (number, name, range, patched) => ({
     number,
@@ -716,10 +731,65 @@ describe('the workflow steps: planBundle, verifyBundle, unfloored', () => {
     expect(bad.ok).toBe(false);
     expect(bad.problems[0]).toBe('alert #78: undici@7.29.1 is still inside \'>= 7.0.0, < 7.30.1\'');
   });
+});
 
-  it('compares everything but the floored packages', () => {
-    expect(unfloored(lock('7.29.1'), ['undici'])).toBe(unfloored(lock('7.30.2'), ['undici']));
-    expect(unfloored(lock('7.29.1'), ['undici'])).not.toBe(unfloored(lock('7.30.2', 'left-pad@1.3.1'), ['undici']));
-    expect(unfloored(lock('7.29.1'), ['undici'])).toBe('left-pad@1.3.0');
+describe('otherMoves', () => {
+  /**
+   * A lockfile of these packages.
+   * @param {Object<string, Object<string, string>>} packages - name@version (with peers) -> its dependencies.
+   * @return {string}
+   */
+  const lockOf = (packages) => {
+    const key = (/** @type {string} */ id) => (id.startsWith('@') ? `'${id}'` : id);
+    const resolved = Object.keys(packages).map((id) => `  ${key(id.split('(')[0])}:\n    resolution: {integrity: sha512-A}\n`);
+    const snapshots = Object.entries(packages).map(([id, deps]) => {
+      const lines = Object.entries(deps).map(([name, v]) => `      ${key(name)}: ${key(v)}\n`);
+      return lines.length ? `  ${key(id)}:\n    dependencies:\n${lines.join('')}` : `  ${key(id)}: {}\n`;
+    });
+    return `lockfileVersion: '9.0'\npackages:\n${resolved.join('')}snapshots:\n${snapshots.join('')}`;
+  };
+  const before = lockOf({
+    'minimatch@3.1.5': {'brace-expansion': '1.1.16'},
+    'minimatch@11.0.10': {'brace-expansion': '5.0.12', '@isaacs/match': '1.1.0'},
+    'brace-expansion@1.1.16': {},
+    'brace-expansion@5.0.12': {'balanced-match': '4.0.1'},
+    'balanced-match@4.0.1': {},
+    '@isaacs/match@1.1.0': {},
+    'eslint@10.0.0': {minimatch: '11.0.10'},
+  });
+  /** @param {Object<string, Object<string, string>>} [more] */
+  const after = (more = {}) => lockOf({
+    'minimatch@3.1.5': {'brace-expansion': '1.1.16'},
+    'minimatch@11.0.31': {'brace-expansion': '5.1.6', '@isaacs/match': '1.1.14'},
+    'brace-expansion@1.1.16': {},
+    'brace-expansion@5.1.6': {'balanced-match': '4.1.0'},
+    'balanced-match@4.1.0': {},
+    '@isaacs/match@1.1.14': {},
+    'eslint@10.0.0': {minimatch: '11.0.31'},
+    ...more,
+  });
+
+  it('reads the dependencies, their peers and aliases', () => {
+    const edges = lockDependencies(lockOf({'a@1.0.0(p@2.0.0)': {'b': '1.0.0(p@2.0.0)', '@s/c': '3.0.0', 'zip': '@s/zip@1.0.5'}, 'b@1.0.0': {}}));
+    expect([...edges.get('a@1.0.0') ?? []]).toEqual(['b@1.0.0', '@s/c@3.0.0', '@s/zip@1.0.5']);
+    expect(edges.get('b@1.0.0')?.size).toBe(0);
+  });
+
+  it('lets what the new release depends on move, however deep, and names it', () => {
+    expect(otherMoves(before, after(), ['minimatch'])).toEqual({stray: [], along: [
+      {name: '@isaacs/match', from: ['1.1.0'], to: ['1.1.14']},
+      {name: 'balanced-match', from: ['4.0.1'], to: ['4.1.0']},
+      {name: 'brace-expansion', from: ['5.0.12'], to: ['5.1.6']},
+    ]});
+    expect(otherMoves(before, before, ['minimatch'])).toEqual({along: [], stray: []});
+  });
+
+  it('refuses a move no floored package explains', () => {
+    expect(otherMoves(before, after({'eslint@10.0.0': {}, 'eslint@10.0.1': {}}), ['minimatch']).stray).toEqual([{name: 'eslint', from: [], to: ['10.0.1']}]);
+    expect(otherMoves(after({'left-pad@1.3.0': {}}), after(), ['minimatch']).stray).toEqual([{name: 'left-pad', from: ['1.3.0'], to: []}]);
+    // A dependency of the 3.x, which no floor moves.
+    const other = after({'minimatch@3.1.5': {'brace-expansion': '1.1.17'}, 'brace-expansion@1.1.17': {}});
+    expect(otherMoves(before, other, ['minimatch']).stray).toEqual([{name: 'brace-expansion', from: ['5.0.12'], to: ['1.1.17', '5.1.6']}]);
+    expect(otherMoves(before, after(), ['eslint']).stray.map(({name}) => name)).toContain('minimatch');
   });
 });

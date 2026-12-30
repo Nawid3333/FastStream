@@ -24,12 +24,17 @@ awk -v step="$step" '
   download && /^          name: / { name = $2 }
   download && /^          path: / { path = $2 }' "$WORKFLOWS_DIR/security-alerts.yml" > "$here/steps"
 
-# lock <name@version>...: a lockfile holding those packages.
+# lock <name@version[>name@version]>...: a lockfile holding those packages, each with what it depends on.
 lock() {
   printf "lockfileVersion: '9.0'\n\npackages:\n\n"
-  for p in "$@"; do printf '  %s:\n    resolution: {integrity: sha512-A}\n\n' "$p"; done
+  for p in "$@"; do printf '  %s:\n    resolution: {integrity: sha512-A}\n\n' "${p%>*}"; done
   printf 'snapshots:\n\n'
-  for p in "$@"; do printf '  %s: {}\n\n' "$p"; done
+  for p in "$@"; do
+    case $p in
+      *'>'*) dep=${p#*>}; printf '  %s:\n    dependencies:\n      %s: %s\n\n' "${p%>*}" "${dep%@*}" "${dep##*@}" ;;
+      *) printf '  %s: {}\n\n' "$p" ;;
+    esac
+  done
 }
 
 # main, with the real planner, and the plan check makes on it: floors for minimist (alert 60)
@@ -116,7 +121,24 @@ check 'the class' contains "$FIX/output" 'failure_class=transient'
 
 scenario 'i4 another package moved too -> the job fails' "FX_LOCK=$(lock "'@scope/tar@3.0.1'" minimist@1.2.8 other@2.1.0)"
 check 'fails' test "$status" -ne 0
-check 'says so' contains "$FIX/out" 'the lockfile changed more than the floored packages'
+check 'says so' contains "$FIX/out" 'the lockfile changed more than the floored packages and what they depend on: other 2.0.0 -> 2.1.0'
 check 'reports nothing publishable' test ! -e "$result/report.json"
+
+# The pull request's text, which publish writes from that result.
+step_script security-alerts.yml 'Push the branch and mind the rolling pull request' > "$here/push.sh" || exit 1
+{ echo 'set -euo pipefail'; sed -n '/^# The claims table and the floors/,/pr-body.md"$/p' "$here/push.sh"; } > "$here/body.sh"
+check 'the part is found' contains "$here/body.sh" 'pr-moved.md'
+body() { (cd "$FIX/work" && T="$FIX/tmp" ALERTS_URL=https://example.invalid run_step "$here/body.sh") > "$FIX/body.out" 2>&1; }
+
+scenario 'i5 the new release brings a dependency along -> published, and the pull request names it' "FX_LOCK=$(lock "'@scope/tar@3.0.1'" 'minimist@1.2.8>dep@1.0.0' dep@1.0.0 other@2.0.0)"
+check 'succeeds' test "$status" -eq 0
+check 'its text is written' body
+check 'the floor' contains "$FIX/tmp/pr-body.md" '| `minimist` | `minimist` | add | - | `^1.2.3` |'
+check 'what moved along' contains "$FIX/tmp/pr-body.md" '| `dep` | (new) | 1.0.0 |'
+check 'the alerts it takes' contains "$FIX/tmp/pr-body.md" '<!-- alerts: 60 61 -->'
+
+scenario 'i6 nothing moved along -> no table for it' "FX_LOCK=$(lock "'@scope/tar@3.0.1'" minimist@1.2.8 other@2.0.0)"
+check 'its text is written' body
+check 'no table' lacks "$FIX/tmp/pr-body.md" 'moved along'
 
 finish

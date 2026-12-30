@@ -758,14 +758,14 @@
   copy aside). Three jobs: `check` plans the floors (`plan`: a floor per package and major the
   lockfile holds vulnerable, `^` the newest first patched version; declined, with the reason in
   the issue, when there is no patched version, the fix is a new major, the package is pnpm-
-  patched, a parent-scoped or unreadable override governs it, two keys reach the same major,
-  or `main` has the floor already while the lockfile is still vulnerable; a `name@n` key whose
-  value sends major n's requests into the alert's major, such as `encoding-sniffer@0: ^1.0.2`,
-  is raised in place, and `verify` reads it by its value's major) and keeps the alerts it takes out of the issues (out
+  patched, a parent-scoped or unreadable override governs it,
+  or `main` has the floor already while the lockfile is still vulnerable; every key that sends
+  requests into the alert's major is raised in place, also another major's, such as
+  `encoding-sniffer@0: ^1.0.2`, and `verify` reads it by its value's major) and keeps the alerts it takes out of the issues (out
   of both `$new` and `$list`: a listed alert is never raised again); `install` (only
   `contents: read`, no token in it) runs `pnpm install --lockfile-only --ignore-scripts
   --no-frozen-lockfile` with the floors and `verify`: every alert taken is fixed, every floor
-  holds, and nothing but the floored packages moved; `publish`, the only writer, builds the
+  holds, and nothing moved but the floored packages and what they depend on; `publish`, the only writer, builds the
   commit through the API on the planned main (main moved meanwhile: the next day), keeps ONE
   rolling PR on `security/overrides` and starts CI and the dependency review on it (not when
   a run that ran covers its head: a `pull_request` run of a PR this token opened waits for an
@@ -777,10 +777,13 @@
   failed"). `install` checks out before it downloads the plan: `actions/checkout` empties a
   workspace that holds no repository yet, the plan with it, and the route failed that way at
   its first real alert (vite, 2026-12-17 to 23). `security-overrides-install.test.sh` replays
-  the job's checkout and download in their order before it runs the step. A floored package
-  whose new release asks for newer dependencies of its own (vite's rolldown) moves more than
-  the floors: `verify` refuses it and the run fails, with no issue for the alert itself: it is
-  fixed by hand, or by a later Dependabot PR. The fsaunpack lockfile stays on the issue route.
+  the job's checkout and download in their order before it runs the step. A floored package's
+  new release may ask for newer dependencies of its own (vite's rolldown, minimatch's
+  brace-expansion): `verify` follows the lockfile's `snapshots:` from the versions that came and
+  went, takes what they reach, and the PR lists it. Any other move fails the run, with no issue for
+  the alert itself: it is fixed by hand. Until 2026-12-30 these moves failed it too, and two keys
+  reaching one major (`minimatch@10` and `@11`, both `^11.0.8`) declined the alert: the route had
+  opened no PR by then. The fsaunpack lockfile stays on the issue route.
   `update-prs.yml` reports on the PR as the kind `security`.
 - **The Security tab's count also holds CodeQL code scanning** (2026-10-03). GitHub's
   default setup runs it on every push to `main` (Actions shows it as "CodeQL",

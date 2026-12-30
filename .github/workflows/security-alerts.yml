@@ -415,7 +415,7 @@ jobs:
           T=$RUNNER_TEMP
           # The result bundle is assembled first, so even a step that crashes later leaves the
           # plan for publish's demote and close paths to read. main's lockfile goes along:
-          # verify compares everything but the floored packages with it.
+          # verify compares everything but the floored packages, and what they bring, with it.
           mkdir -p result
           cp plan/plan.json plan/routing.json plan/old-pr.json result/
           if [ "$(jq -r .base_sha plan/plan.json)" != "$(git rev-parse HEAD)" ]; then
@@ -629,6 +629,9 @@ jobs:
           # shellcheck disable=SC2016 # backticks are Markdown
           jq -r '.floors[] | "| `\(.name)` | `\(.selector)` | \(.action) | \(.from // "-") | `\(.floor)` |"' \
             result/plan.json > "$T/pr-floors.md"
+          # shellcheck disable=SC2016 # backticks are Markdown
+          jq -r '.[] | "| `\(.name)` | \(.from | join(", ") | if . == "" then "(new)" else . end) | \(.to | join(", ") | if . == "" then "(gone)" else . end) |"' \
+            result/moved.json > "$T/pr-moved.md"
           marker=$(jq -r '.handled | map(tostring) | join(" ")' result/routing.json)
           {
             # shellcheck disable=SC2016 # backticks are Markdown
@@ -637,9 +640,13 @@ jobs:
             cat "$T/pr-rows.md"
             printf '\n| Package | Selector | Change | From | Floor |\n| --- | --- | --- | --- | --- |\n'
             cat "$T/pr-floors.md"
+            if [ -s "$T/pr-moved.md" ]; then
+              printf '\nPackages that moved along, as dependencies of the ones above:\n\n| Package | From | To |\n| --- | --- | --- |\n'
+              cat "$T/pr-moved.md"
+            fi
             cat <<EOF
 
-          When CI passes on this pull request, merge it - the diff is exactly the floored packages' resolutions in \`pnpm-lock.yaml\`. To take the alerts over by hand instead, close this pull request without merging: the workflow raises them as \`Security alert: <package>\` issues and leaves them to you.
+          When CI passes on this pull request, merge it - the diff is exactly these packages' resolutions in \`pnpm-lock.yaml\` and their floors. To take the alerts over by hand instead, close this pull request without merging: the workflow raises them as \`Security alert: <package>\` issues and leaves them to you.
 
           This body is rewritten by each daily run; the alert-numbers comment at its end is the workflow's bookkeeping, not something to edit.
           EOF
