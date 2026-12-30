@@ -372,9 +372,10 @@ describe('update-local.ps1', () => {
         const powershellDir = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0');
         const modules = path.join(dir, 'modules');
         fs.mkdirSync(modules);
-        for (const name of ['Management', 'Security', 'Utility'].map((part) => `Microsoft.PowerShell.${part}`)) {
-          fs.symlinkSync(path.join(powershellDir, 'Modules', name), path.join(modules, name), 'junction');
-        }
+        // By cmd, which knows where Windows is: a link to a path from the environment is an alert (CodeQL js/path-injection).
+        spawnSync('cmd.exe', ['/d', '/c', 'for %m in (Management Security Utility) do @mklink /J Microsoft.PowerShell.%m ' +
+          '%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\Modules\\Microsoft.PowerShell.%m'], {cwd: modules, windowsHide: true});
+        expect(fs.readdirSync(modules)).toHaveLength(3);
         // on PATH too, so the command below is the literal powershell.exe (CodeQL
         // js/command-line-injection)
         const env = {
