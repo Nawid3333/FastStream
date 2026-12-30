@@ -6,6 +6,7 @@
 #   tools/rolling-pr.sh <branch> <title> <commit message> <body file> <base sha> <path>=<file>...
 #
 # <base sha>: the main the files were made on. GH_TOKEN writes contents, pull requests and actions; GH_REPO is set.
+# HAD_PR: the number of its pull request when the run began, if there was one.
 # Exit 75: main or the branch moved while this ran, and nothing was done.
 set -euo pipefail
 branch=$1
@@ -16,11 +17,15 @@ base=$5
 shift 5
 
 # On a newer main the files would undo what was merged since.
-main=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
-if [ "$main" != "$base" ]; then
-  echo "::warning::main moved while this run ran ($base -> $main): nothing is pushed for $branch."
-  exit 75
-fi
+stop_if_main_moved() {
+  local main
+  main=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+  if [ "$main" != "$base" ]; then
+    echo "::warning::main moved while this run ran ($base -> $main): nothing is pushed for $branch."
+    exit 75
+  fi
+}
+stop_if_main_moved
 
 # matching-refs answers with an empty list for no branch, so that an error is one.
 branch_head() {
@@ -29,11 +34,16 @@ branch_head() {
 
 number=$(gh pr list --state open --head "$branch" --json number,author,isCrossRepository \
   --jq '[.[] | select(.author.login == "app/github-actions" and (.isCrossRepository | not))][0].number // empty')
+if [ -n "${HAD_PR:-}" ] && [ -z "$number" ]; then
+  echo "::warning::#$HAD_PR was closed while this run ran: no new one is opened in its place."
+  exit 0
+fi
 head=$(branch_head)
 if [ -n "$head" ]; then
-  # What a person pushed there is not overwritten, whoever opened its pull request. A merge of main is only that.
+  # What a person pushed there is not overwritten, whoever opened its pull request. A merge of main is only that, and a
+  # commit past the 250 GitHub lists may be a person's.
   others=$(gh api "repos/$GH_REPO/compare/$base...$head" \
-    --jq '[.commits[] | select(.author.login != "github-actions[bot]" and (.commit.message | startswith("Merge branch '"'main'"' into ") | not))] | length')
+    --jq '(.total_commits - (.commits | length)) + ([.commits[] | select(.author.login != "github-actions[bot]" and (.commit.message | startswith("Merge branch '"'main'"' into ") | not))] | length)')
   if [ "$others" != 0 ]; then
     echo "::warning::$branch holds commits of someone else: it is left to them."
     exit 0
@@ -55,19 +65,22 @@ else
   commit=$(jq -cn --arg tree "$tree" --arg parent "$base" --arg m "$message" '{tree: $tree, parents: [$parent], message: $m}' |
     gh api "repos/$GH_REPO/git/commits" --input - --jq .sha)
   repo=$(gh api "repos/$GH_REPO" --jq .node_id)
+  stop_if_main_moved
   # Refused unless the branch is where it was read above (zeros: not there): a push in between is not overwritten.
   # shellcheck disable=SC2016 # GraphQL's own variables
   if ! gh api graphql -f query='mutation($repo: ID!, $name: GitRefname!, $before: GitObjectID!, $after: GitObjectID!) {
     updateRefs(input: {repositoryId: $repo, refUpdates: [{name: $name, beforeOid: $before, afterOid: $after, force: true}]}) { clientMutationId }
   }' -f repo="$repo" -f name="refs/heads/$branch" \
     -f before="${head:-0000000000000000000000000000000000000000}" -f after="$commit" --jq .data > /dev/null; then
+    # GitHub also refuses this token a commit whose workflow files are not main's.
+    stop_if_main_moved
     now=$(branch_head)
-    if [ "$now" = "$head" ]; then
-      echo "::error::$branch could not be moved to $commit."
-      exit 1
+    if [ "$now" != "$head" ]; then
+      echo "::warning::$branch moved while this run ran (${head:-none} -> ${now:-none}): nothing is pushed."
+      exit 75
     fi
-    echo "::warning::$branch moved while this run ran (${head:-none} -> ${now:-none}): nothing is pushed."
-    exit 75
+    echo "::error::$branch could not be moved to $commit."
+    exit 1
   fi
   head=$commit
 fi
@@ -84,7 +97,7 @@ fi
 failed=
 for workflow in ci.yml dependency-review.yml; do
   runs=$(HEAD_SHA="$head" gh run list --workflow "$workflow" --branch "$branch" --limit 20 --json headSha,conclusion \
-    --jq '[.[] | select(.headSha == env.HEAD_SHA and .conclusion != "action_required" and .conclusion != "skipped")] | length') || runs=0
+    --jq '[.[] | select(.headSha == env.HEAD_SHA and (.conclusion | IN("action_required", "skipped", "cancelled") | not))] | length') || runs=0
   if [ "$runs" -ne 0 ]; then
     echo "$workflow ran on ${head:0:8} already."
   elif gh workflow run "$workflow" --ref "$branch"; then

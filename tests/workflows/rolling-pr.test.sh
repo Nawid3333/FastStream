@@ -19,7 +19,10 @@ for ((i = 0; i < ${#args[@]}; i++)); do
 done
 answer() { jq -r "$jqf" <<< "$1"; }
 case "$*" in
-  "api repos/$GH_REPO/commits/main "*) answer "{\"sha\": \"$FX_MAIN\"}" ;;
+  "api repos/$GH_REPO/commits/main "*)
+    if grep -q '^\["COMMIT"' "$LOG"; then FX_MAIN=${FX_MAIN_LATE:-$FX_MAIN}; fi
+    if [ -e "$LOG.refused" ]; then FX_MAIN=${FX_MAIN_THEN:-$FX_MAIN}; fi
+    answer "{\"sha\": \"$FX_MAIN\"}" ;;
   'pr list '*) answer "$FX_PRS" ;;
   "api repos/$GH_REPO/compare/base...$FX_HEAD "*) answer "$FX_COMMITS" ;;
   "api repos/$GH_REPO/git/blobs "*) jq -c '{sha: ("blob of " + .content)}' | jq -r "$jqf" ;;
@@ -55,7 +58,7 @@ scenario() { # <name> [NAME=value]...
   rm -f "$here/log.refused"
   (
     export LOG="$here/log" GH_REPO=me/fs BRANCH=toolchain/x PATH="$here/bin:$PATH"
-    export FX_MAIN=base FX_PRS='[]' FX_COMMITS='{"commits": []}' FX_HEAD='' FX_HEAD_TREE=tree-old
+    export FX_MAIN=base FX_PRS='[]' FX_COMMITS='{"total_commits": 0, "commits": []}' FX_HEAD='' FX_HEAD_TREE=tree-old
     for pair in "$@"; do export "${pair?}"; done
     bash "$script" "$BRANCH" 'The title' 'the message' body.md base "pnpm-lock.yaml=$here/lock" "pnpm-workspace.yaml=$here/ws"
   ) > "$here/out" 2>&1
@@ -64,7 +67,7 @@ scenario() { # <name> [NAME=value]...
 }
 has() { contains "$here/log" "$1"; }
 mine='[{"number": 9, "author": {"login": "app/github-actions"}, "isCrossRepository": false}]'
-commits() { jq -cn --arg who "$1" --arg what "$2" '{commits: [{author: {login: "github-actions[bot]"}, commit: {message: "m"}}, {author: (if $who == "" then null else {login: $who} end), commit: {message: $what}}]}'; }
+commits() { jq -cn --arg who "$1" --arg what "$2" '{total_commits: 2, commits: [{author: {login: "github-actions[bot]"}, commit: {message: "m"}}, {author: (if $who == "" then null else {login: $who} end), commit: {message: $what}}]}'; }
 covers() { printf '[{"headSha": "%s", "conclusion": "%s"}]' "$1" "$2"; }
 
 scenario 'r1 no branch yet'
@@ -100,6 +103,8 @@ check 'the branch is moved' has 'REF '
 
 scenario "r7 someone else's pull request, from a branch of that name elsewhere" "FX_PRS=${mine/app\/github-actions/someone}"
 check 'one of its own' has 'PR pr create'
+scenario 'r7b a pull request from a fork' "FX_PRS=${mine/\"isCrossRepository\": false/\"isCrossRepository\": true}"
+check 'one of its own' has 'PR pr create'
 
 scenario 'r8 the dependency review cannot be started' FX_REFUSED=dependency-review.yml
 check 'CI starts, and the run fails' [ "$status:$started" = '1:ci.yml ' ]
@@ -110,6 +115,8 @@ check 'only the dependency review starts' [ "$status:$started" = '0:dependency-r
 
 scenario 'r10 runs that wait for an approval, and one of another head' "FX_RUNS_ci=$(covers commit-new action_required)" "FX_RUNS_dependency_review=$(covers older success)"
 check 'both start' [ "$status:$started" = '0:ci.yml dependency-review.yml ' ]
+scenario 'r10b a run that was cancelled' "FX_PRS=$mine" FX_HEAD=head-old FX_HEAD_TREE=tree-new "FX_RUNS_ci=$(covers head-old cancelled)" "FX_RUNS_dependency_review=$(covers head-old success)"
+check 'starts again' [ "$status:$started" = '0:ci.yml ' ]
 
 scenario "r11 someone else's pull request with their commits" "FX_PRS=${mine/app\/github-actions/someone}" FX_HEAD=head-old "FX_COMMITS=$(commits someone 'a fix')"
 check 'nothing happens' test "$status:$(cat "$here/log")" = 0:
@@ -128,8 +135,25 @@ scenario 'r15 someone pushes while this runs' "FX_PRS=$mine" FX_HEAD=head-old FX
 check 'says that the branch moved' test "$status" -eq 75
 check 'the text stays' lacks "$here/log" 'PR pr edit'
 
-scenario 'r16 GitHub refuses the move, and nobody pushed' "FX_PRS=$mine" FX_HEAD=head-old FX_HEAD_THEN=head-old
+scenario 'r15b main moves while the commit is made' "FX_PRS=$mine" FX_HEAD=head-old FX_MAIN_LATE=newer
+check 'says that main moved' test "$status" -eq 75
+check 'the branch stays' lacks "$here/log" 'REF '
+
+scenario 'r16 main moves in the last moment' "FX_PRS=$mine" FX_HEAD=head-old FX_HEAD_THEN=head-old FX_MAIN_THEN=newer
+check 'says that main moved' test "$status" -eq 75
+
+scenario 'r17 GitHub refuses the move, and nobody pushed' "FX_PRS=$mine" FX_HEAD=head-old FX_HEAD_THEN=head-old
 check 'fails' test "$status" -eq 1
 check 'the text stays' lacks "$here/log" 'PR pr edit'
+
+scenario 'r18 its pull request was closed while this runs' HAD_PR=9 FX_HEAD=head-old
+check 'nothing happens' test "$status:$(cat "$here/log")" = 0:
+check 'it says so' contains "$here/out" '#9 was closed while this run ran'
+
+scenario 'r19 its pull request is still open' HAD_PR=9 "FX_PRS=$mine" FX_HEAD=head-old
+check 'it is updated' has 'PR pr edit 9'
+
+scenario 'r20 more commits than GitHub lists' "FX_PRS=$mine" FX_HEAD=head-old 'FX_COMMITS={"total_commits": 251, "commits": []}'
+check 'nothing happens' test "$status:$(cat "$here/log")" = 0:
 
 finish

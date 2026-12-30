@@ -101,7 +101,7 @@ jobs:
           set -euo pipefail
           if cmp -s result/pnpm-lock.yaml pnpm-lock.yaml; then
             echo 'Every indirect package is at its newest fitting release.'
-            if [ -n "$NUMBER" ]; then
+            if [ -n "$NUMBER" ] && [ "$(gh pr view "$NUMBER" --json state --jq .state)" = OPEN ]; then
               gh pr close "$NUMBER" --comment "Every indirect package is at its newest fitting release by now (main at ${GITHUB_SHA:0:8})."
               # The run of a push before this close may find it closed, and do nothing.
               if [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
@@ -128,7 +128,7 @@ jobs:
             printf '\n</details>\n\n<sub>Opened by %s</sub>\n' "$RUN_URL"
           } > body.md
           status=0
-          bash tools/rolling-pr.sh "$BRANCH" 'Indirect packages' 'build(deps): refresh the indirect packages' \
+          HAD_PR=$NUMBER bash tools/rolling-pr.sh "$BRANCH" 'Indirect packages' 'build(deps): refresh the indirect packages' \
             body.md "$GITHUB_SHA" pnpm-lock.yaml=result/pnpm-lock.yaml || status=$?
           # The next month is far.
           if [ "$status" = 75 ]; then

@@ -115,6 +115,8 @@ check 'the alert' test "$(jq -c '[.failed[] | [.package, .alerts]]' "$result/rep
 scenario 'i2c pnpm names a package that is no floor -> every alert goes back' 'FX_ERROR=ERR_PNPM_NO_MATCHING_VERSION No matching version found for deep@^9.0.0'
 check 'the class' contains "$FIX/output" 'failure_class=deterministic'
 check 'both alerts' test "$(jq -c '[.failed[] | [.package, .alerts]] | sort' "$result/report.json")" = '[["@scope/tar",[61]],["minimist",[60]],["minimist",[60]]]'
+# shellcheck disable=SC2016 # backticks are Markdown
+check 'the reason names that package' test "$(jq '[.failed[] | select(.reason | contains("no version that fits of `deep`"))] | length' "$result/report.json")" = 3
 
 scenario 'i3 the registry is down -> the job fails, and the next run tries again' 'FX_ERROR=ERR_PNPM_META_FETCH_FAIL request to https://registry.npmjs.org/minimist failed'
 check 'fails' test "$status" -ne 0

@@ -8,9 +8,9 @@ trap 'rm -rf "$here"' EXIT
 step_script indirect-updates.yml 'Open, rebuild or close it' > "$here/step.sh" || exit 1
 mkdir -p "$here/bin" "$here/tools" "$here/result"
 # shellcheck disable=SC2016 # the stubs' own variables
-printf '#!/usr/bin/env bash\necho "gh $*" >> "$LOG"\nif [ "$1" = api ]; then echo "${FX_MAIN:-abc}"; fi\n' > "$here/bin/gh"
+printf '#!/usr/bin/env bash\necho "gh $*" >> "$LOG"\ncase "$*" in api*) echo "${FX_MAIN:-abc}" ;; "pr view"*) echo "${FX_STATE:-OPEN}" ;; esac\n' > "$here/bin/gh"
 # shellcheck disable=SC2016
-printf 'printf "%%s|" "$@" >> "$LOG"\nexit "${FX_EXIT:-0}"\n' > "$here/tools/rolling-pr.sh"
+printf 'printf "%%s|" "$@" "had $HAD_PR" >> "$LOG"\nexit "${FX_EXIT:-0}"\n' > "$here/tools/rolling-pr.sh"
 chmod +x "$here/bin/gh"
 
 scenario() { # <name> <moved.json> [<open pull request>]
@@ -30,7 +30,7 @@ scenario() { # <name> <moved.json> [<open pull request>]
 scenario 'n1 packages moved' '[{"name": "a", "from": ["1.0.0", "2.0.0"], "to": ["2.0.1"]}, {"name": "sax", "from": ["1.6.1"], "to": ["2.0.1"]},
   {"name": "@s/new", "from": [], "to": ["1.0.0"]}, {"name": "old", "from": ["1.0.0"], "to": []}]'
 check 'succeeds' test "$status" -eq 0
-check 'hands over the lockfile, on this commit' test "$(cat "$here/log")" = 'toolchain/indirect-packages|Indirect packages|build(deps): refresh the indirect packages|body.md|abc|pnpm-lock.yaml=result/pnpm-lock.yaml|'
+check 'hands over the lockfile, on this commit' test "$(cat "$here/log")" = 'toolchain/indirect-packages|Indirect packages|build(deps): refresh the indirect packages|body.md|abc|pnpm-lock.yaml=result/pnpm-lock.yaml|had |'
 # shellcheck disable=SC2016 # backticks are Markdown
 {
   check 'a package' contains "$here/body.md" '| `a` | 1.0.0, 2.0.0 | 2.0.1 |'
@@ -58,9 +58,13 @@ check 'is done' lacks "$here/log" 'workflow run'
 FX_LOCK='the lockfile' FX_MAIN=newer scenario 'n6 main moved before it was closed' '[]' 9
 check 'starts again' contains "$here/log" 'gh workflow run indirect-updates.yml'
 
+FX_LOCK='the lockfile' FX_STATE=CLOSED scenario 'n6b it was closed meanwhile' '[]' 9
+check 'is left alone' test "$status:$(grep -c 'pr close' "$here/log")" = 0:0
+
 scenario 'n7 no release came or went, but a package gets another one' '[]' 9
 check 'is published' contains "$here/log" 'toolchain/indirect-packages|Indirect packages|'
 check 'says that no release came or went' contains "$here/body.md" 'Packages with other releases than before: 0<'
+check 'says which pull request there was' contains "$here/log" '|had 9|'
 check 'closes nothing' lacks "$here/log" 'pr close'
 
 finish

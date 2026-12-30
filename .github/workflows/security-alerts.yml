@@ -452,10 +452,13 @@ jobs:
             jq -c --slurpfile r "$T/refused.json" '
               ([.floors[] | select(.name as $n | any($r[0][]; . == $n))]) as $named
               | (if ($named | length) > 0 then $named else .floors end)[]' result/plan.json > "$T/attributed.jsonl"
-            jq -n --arg class "$class" --slurpfile f "$T/attributed.jsonl" '
-              {failure_class: $class,
-               failed: [$f[] | {package: .name, selector: .selector, floor: .floor, alerts: .alerts,
-                        reason: ("pnpm cannot resolve the floor for `" + .name + "` (" + .selector + "): nothing published satisfies it. Fix the package by hand, or wait for a release that fits the floor.")}]}' \
+            jq -n --arg class "$class" --slurpfile f "$T/attributed.jsonl" --slurpfile r "$T/refused.json" '
+              ($r[0] | unique) as $refused
+              | {failure_class: $class,
+               failed: [$f[] | .name as $name | {package: .name, selector: .selector, floor: .floor, alerts: .alerts,
+                        reason: (if any($refused[]; . == $name)
+                          then "pnpm cannot resolve the floor for `" + .name + "` (" + .selector + "): nothing published satisfies it. Fix the package by hand, or wait for a release that fits the floor."
+                          else "pnpm found no version that fits" + ($refused | if length > 0 then " of `" + join("`, `") + "`" else "" end) + ", with a floor for this package (" + .selector + ") among those tried. Fix the package by hand, or wait for a release." end)}]}' \
               > result/report.json
             echo "failure_class=$class" >> "$GITHUB_OUTPUT"
             # A transient failure decides nothing, but the alerts this run took got no issue
@@ -605,6 +608,8 @@ jobs:
 
           # The fixed title is this route's marker: never "Security alert: ", the issues' namespace.
           status=0
+          HAD_PR=$(jq -r '.number | select(. != 0)' plan/old-pr.json)
+          export HAD_PR
           bash tools/rolling-pr.sh "$BRANCH" 'Security fixes: override floors' \
             "$(jq -r '"Security floors: " + ([.floors[].name] | unique | join(", "))' result/plan.json)" "$T/pr-body.md" \
             "$(jq -r .base_sha result/plan.json)" pnpm-lock.yaml=result/pnpm-lock.yaml pnpm-workspace.yaml=result/pnpm-workspace.yaml || status=$?
