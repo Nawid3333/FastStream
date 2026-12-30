@@ -15,7 +15,7 @@
   `workflows` job: actionlint with its
   bundled shellcheck over every workflow.
 - **`pnpm run check` before every push** (2026-12-30, `tools/check.mjs`): the build, then ESLint, types, unit tests and
-  addons-linter side by side, and CI's workflow checks in WSL when the branch changed a workflow or a tool: a minute on the
+  addons-linter side by side, and CI's workflow checks in WSL: a minute on the
   owner's PC, where `verify` takes most of an hour. Five of the last twelve red CI runs failed on types or a unit
   test, which it runs. `--e2e` then runs the browser specs the branch changed, except those that open mpv
   or whose suite has a run of its own (live sites, an account).
@@ -815,11 +815,14 @@
     in the lockfile already (minimatch 11.0.31, a security fix a day old, to 11.0.28), so the tool runs again
     with such a one exempt, and refuses a result in which anything went back or a direct package moved.
     "Went back" is asked per package: what it got before and gets now, not which releases there are.
-    `minimumReleaseAgeStrict` is off: strict and `--no-save` exclude each other.
+    `minimumReleaseAgeStrict` is off: strict and `--no-save` exclude each other. So pnpm takes a younger release where
+    no older one fits, and the tool has pnpm check the finished lockfile's ages, what was there before exempt.
   - A range without an upper end lets a new major in (sax 1.6.1 -> 2.0.1 for xml2js's `>=0.6.0`): a
     fresh install would take it too, and the PR marks it.
   - pnpm runs in a job without a write token; `publish` pushes through the API. When main moved meanwhile
     (`tools/rolling-pr.sh` ends with 75), the workflow starts itself again: the next month is far.
+    The branch moves with GraphQL's `updateRefs` and its `beforeOid`, which GitHub refuses when someone pushed since the
+    script looked; REST's forced update has no such condition.
 - **The Security tab's count also holds CodeQL code scanning** (2026-10-03). GitHub's
   default setup runs it on every push to `main` (Actions shows it as "CodeQL",
   `dynamic/github-code-scanning/codeql`; there is no workflow file), JavaScript and

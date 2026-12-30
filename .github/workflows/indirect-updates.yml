@@ -17,8 +17,9 @@ on:
 
 permissions: {}  # each job asks for what it needs
 
+# Two groups: a waiting run is dropped for a newer one of its group, and a push's run does nothing without an open pull request.
 concurrency:
-  group: indirect-updates
+  group: indirect-updates-${{ github.event_name == 'push' && 'push' || 'full' }}
   cancel-in-progress: false
 
 env:
@@ -98,14 +99,20 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          count=$(jq length result/moved.json)
-          if [ "$count" = 0 ]; then
+          if cmp -s result/pnpm-lock.yaml pnpm-lock.yaml; then
             echo 'Every indirect package is at its newest fitting release.'
             if [ -n "$NUMBER" ]; then
-              gh pr close "$NUMBER" --comment 'Every indirect package on main is at its newest fitting release by now.'
+              gh pr close "$NUMBER" --comment "Every indirect package is at its newest fitting release by now (main at ${GITHUB_SHA:0:8})."
+              # The run of a push before this close may find it closed, and do nothing.
+              if [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+                gh workflow run indirect-updates.yml
+                echo 'Started again, for the new main.'
+              fi
             fi
             exit 0
           fi
+          # 0 when packages only share other releases of those there are.
+          count=$(jq length result/moved.json)
           # A new major comes only through a range without an upper end, such as ">=0.6.0".
           # shellcheck disable=SC2016 # backticks are Markdown
           jq -r 'def major: split(".")[0];

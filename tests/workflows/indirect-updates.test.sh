@@ -8,7 +8,7 @@ trap 'rm -rf "$here"' EXIT
 step_script indirect-updates.yml 'Open, rebuild or close it' > "$here/step.sh" || exit 1
 mkdir -p "$here/bin" "$here/tools" "$here/result"
 # shellcheck disable=SC2016 # the stubs' own variables
-printf '#!/usr/bin/env bash\necho "gh $*" >> "$LOG"\n' > "$here/bin/gh"
+printf '#!/usr/bin/env bash\necho "gh $*" >> "$LOG"\nif [ "$1" = api ]; then echo "${FX_MAIN:-abc}"; fi\n' > "$here/bin/gh"
 # shellcheck disable=SC2016
 printf 'printf "%%s|" "$@" >> "$LOG"\nexit "${FX_EXIT:-0}"\n' > "$here/tools/rolling-pr.sh"
 chmod +x "$here/bin/gh"
@@ -18,8 +18,10 @@ scenario() { # <name> <moved.json> [<open pull request>]
   : > "$here/log"
   rm -f "$here/body.md"
   printf '%s\n' "$2" > "$here/result/moved.json"
+  echo 'the lockfile' > "$here/pnpm-lock.yaml"
+  echo "${FX_LOCK:-another lockfile}" > "$here/result/pnpm-lock.yaml"
   (
-    export LOG="$here/log" NUMBER="${3:-}" BRANCH=toolchain/indirect-packages GITHUB_SHA=abc RUN_URL=https://example.invalid/run PATH="$here/bin:$PATH"
+    export LOG="$here/log" GH_REPO=me/fs NUMBER="${3:-}" BRANCH=toolchain/indirect-packages GITHUB_SHA=abc RUN_URL=https://example.invalid/run PATH="$here/bin:$PATH"
     cd "$here" && run_step "$here/step.sh"
   ) > "$here/out" 2>&1
   status=$?
@@ -46,10 +48,18 @@ FX_EXIT=1 scenario 'n3 the publishing failed' "$one"
 check 'fails' test "$status" -eq 1
 check 'does not start again' lacks "$here/log" 'workflow run'
 
-scenario 'n4 nothing newer, none open' '[]'
+FX_LOCK='the lockfile' scenario 'n4 nothing newer, none open' '[]'
 check 'does nothing' test "$status:$(cat "$here/log")" = 0:
 
-scenario 'n5 nothing newer, one open' '[]' 9
+FX_LOCK='the lockfile' scenario 'n5 nothing newer, one open' '[]' 9
 check 'closes it' contains "$here/log" 'gh pr close 9 --comment'
+check 'is done' lacks "$here/log" 'workflow run'
+
+FX_LOCK='the lockfile' FX_MAIN=newer scenario 'n6 main moved before it was closed' '[]' 9
+check 'starts again' contains "$here/log" 'gh workflow run indirect-updates.yml'
+
+scenario 'n7 no release came or went, but a package gets another one' '[]' 9
+check 'is published' contains "$here/log" 'build(deps): 0 indirect packages'
+check 'closes nothing' lacks "$here/log" 'pr close'
 
 finish
