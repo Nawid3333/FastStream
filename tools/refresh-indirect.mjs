@@ -9,7 +9,7 @@
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
-import {cmpVersions, lockDependencies, otherMoves, packageKeyToNameVersion, patchedNames} from './security-overrides.mjs';
+import {cmpVersions, lockDependencies, lockVersions, otherMoves, packageKeyToNameVersion, patchedNames} from './security-overrides.mjs';
 
 // As long as Dependabot waits: nobody reads a hundred releases, and most bad ones are found within days.
 const MIN_AGE_DAYS = 3;
@@ -29,8 +29,6 @@ export function updateArgs(stay, held) {
     ...held.map((id) => `--config.minimumReleaseAgeExclude=${id}`),
   ];
 }
-
-const majorOf = (/** @type {string} */ version) => version.split('.')[0];
 
 /**
  * @param {string} lockText
@@ -54,7 +52,7 @@ function resolved(lockText) {
  * @param {string} before
  * @param {string} after
  * @param {boolean} [moved] - Also in packages that went to a newer release themselves, which may ask for the older one.
- * @return {string[]} name@version of the releases that a package had, and has an older one of the same major for now.
+ * @return {string[]} name@version of the releases that a package had, and has only older ones for now.
  */
 export function lowered(before, after, moved = false) {
   const was = resolved(before);
@@ -68,8 +66,7 @@ export function lowered(before, after, moved = false) {
       if (!earlier) continue;
       for (const [need, got] of needs) {
         for (const had of earlier.get(need) ?? []) {
-          const same = [...got].filter((v) => majorOf(v) === majorOf(had));
-          if (same.length && same.every((v) => cmpVersions(v, had) < 0)) back.add(`${need}@${had}`);
+          if ([...got].every((v) => cmpVersions(v, had) < 0)) back.add(`${need}@${had}`);
         }
       }
     }
@@ -116,19 +113,47 @@ export function refresh(before, stay, update) {
   throw new Error(`packages still go back after ${MAX_ROUNDS} rounds: ${held.join(', ')}`);
 }
 
+/**
+ * @param {string} workspaceText
+ * @param {string} before - The lockfile.
+ * @return {string} pnpm-workspace.yaml with which pnpm refuses a lockfile that holds a release younger than the wait,
+ *   unless it was there before.
+ */
+export function ageCheck(workspaceText, before) {
+  const known = [...lockVersions(before)].flatMap(([name, versions]) => [...versions].map((version) => `${name}@${version}`));
+  return `${workspaceText.trimEnd().replace(/^minimumReleaseAge:.*$/m, '')}
+minimumReleaseAge: ${MIN_AGE_DAYS * 24 * 60}
+minimumReleaseAgeExclude:
+${known.map((id) => `  - '${id}'`).join('\n')}
+`;
+}
+
+/** @param {string[]} args */
+function pnpm(args) {
+  const {status, error} = spawnSync('pnpm', args, {stdio: 'inherit', shell: process.platform === 'win32'});
+  if (status !== 0) throw error ?? new Error(`pnpm ${args[0]} failed (exit ${status})`);
+}
+
 function main() {
   const before = fs.readFileSync('pnpm-lock.yaml', 'utf8');
+  const workspace = fs.readFileSync('pnpm-workspace.yaml', 'utf8');
   const {dependencies = {}, devDependencies = {}} = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-  const patched = patchedNames(fs.readFileSync('pnpm-workspace.yaml', 'utf8'));
+  const patched = patchedNames(workspace);
   const stay = [...new Set([...Object.keys(dependencies), ...Object.keys(devDependencies), ...patched])];
   const after = refresh(before, stay, (args) => {
     fs.writeFileSync('pnpm-lock.yaml', before);
-    const {status, error} = spawnSync('pnpm', args, {stdio: 'inherit', shell: process.platform === 'win32'});
-    if (status !== 0) throw error ?? new Error(`pnpm update failed (exit ${status})`);
+    pnpm(args);
     return fs.readFileSync('pnpm-lock.yaml', 'utf8');
   });
   const wrong = problems(before, after);
   if (wrong.length) throw new Error(wrong.join('; '));
+  // Without the strict wait, pnpm takes a younger release where no older one fits.
+  fs.writeFileSync('pnpm-workspace.yaml', ageCheck(workspace, before));
+  try {
+    pnpm(['install', '--frozen-lockfile', '--lockfile-only', '--ignore-scripts']);
+  } finally {
+    fs.writeFileSync('pnpm-workspace.yaml', workspace);
+  }
   const moved = otherMoves(before, after, []).stray;
   fs.mkdirSync('result', {recursive: true});
   fs.writeFileSync('result/pnpm-lock.yaml', after);

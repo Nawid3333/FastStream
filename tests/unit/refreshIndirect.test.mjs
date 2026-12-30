@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {lowered, problems, refresh, updateArgs} from '../../tools/refresh-indirect.mjs';
+import {ageCheck, lowered, problems, refresh, updateArgs} from '../../tools/refresh-indirect.mjs';
 
 /**
  * @param {string[]} packages - name@version. The first of a name is what the package "1st" gets, and so on.
@@ -65,6 +65,8 @@ describe('refresh-indirect', () => {
     // The first goes back while the second goes on.
     expect(lowered(lock(['a@1.0.2', 'a@1.0.3']), lock(['a@1.0.1', 'a@1.0.4']))).toEqual(['a@1.0.2']);
     expect(lowered(lock(['a@1.0.2', 'a@1.0.3']), lock(['a@1.0.1', 'a@2.0.0']))).toEqual(['a@1.0.2']);
+    // A range without an upper end lets an older major in as well.
+    expect(lowered(lock(['sax@2.0.1']), lock(['sax@1.6.1']))).toEqual(['sax@2.0.1']);
   });
 
   it('lets a package that went on ask for an older release, once the wait is not what gave it', () => {
@@ -102,6 +104,21 @@ describe('refresh-indirect', () => {
       const back = names[round++];
       return lock(names.map((name) => `${name}@${name === back ? '1.0.4' : '1.0.5'}`));
     })).toThrow(/still go back after 5 rounds/);
+  });
+
+  it('has pnpm refuse a young release that was not there before', () => {
+    expect(ageCheck('packages: []\nminimumReleaseAge: 0\noverrides:\n  a: ^1.0.0\n', lock(['a@1.0.0', '\'@s/b@2.0.0\'']))).toBe([
+      'packages: []',
+      '',
+      'overrides:',
+      '  a: ^1.0.0',
+      'minimumReleaseAge: 4320',
+      'minimumReleaseAgeExclude:',
+      '  - \'a@1.0.0\'',
+      '  - \'@s/b@2.0.0\'',
+      '  - \'user-1@1.0.0\'',
+      '',
+    ].join('\n'));
   });
 
   it('refuses a lockfile in which a package of package.json moved, or one went back', () => {
