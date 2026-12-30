@@ -160,7 +160,7 @@ async function main(args) {
     return ok;
   };
 
-  // The build and the unit tests both write these copies: made before either reads them.
+  // The build and the unit tests both make these copies, and write none that is there already.
   const made = await run('node tools/sync-vendor.mjs && node localescript.mjs');
   if (!made.ok) {
     console.error(made.output);
