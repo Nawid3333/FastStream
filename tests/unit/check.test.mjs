@@ -20,17 +20,15 @@ describe('pnpm run check', () => {
     expect(steps.filter((step) => !install.includes(step)).sort()).toEqual(CHECKS.flatMap(({script}) => script ?? []).sort());
   });
 
-  it('names scripts package.json has, and checks before those that need them', () => {
+  it('names scripts package.json has, the build first: it writes files the others read', () => {
     const {scripts} = JSON.parse(read('package.json'));
-    for (const [i, {script, after}] of CHECKS.entries()) {
-      if (script) expect(scripts).toHaveProperty([script]);
-      if (after) expect(CHECKS.slice(0, i).map(({name}) => name)).toContain(after);
-    }
+    for (const {script} of CHECKS) if (script) expect(scripts).toHaveProperty([script]);
+    expect(checksFor([], false)[0].script).toBe('build:keep');
   });
 
   it('leaves out only what the change cannot break', () => {
     const names = (changed, all = false) => checksFor(changed, all).map(({name}) => name);
-    const always = ['ESLint', 'Types', 'Unit tests', 'Build', 'addons-linter, GitHub build', 'addons-linter, AMO build'];
+    const always = ['Build', 'ESLint', 'Types', 'Unit tests', 'addons-linter, GitHub build', 'addons-linter, AMO build'];
     expect(names(['chrome/player/main.mjs'])).toEqual(always);
     expect(names(['.github/workflows/ci.yml'])).toEqual([...always, 'Workflows']);
     expect(names(['tools/rolling-pr.sh'])).toEqual([...always, 'Workflows']);
@@ -38,19 +36,22 @@ describe('pnpm run check', () => {
     expect(names([], true)).toEqual(CHECKS.map(({name}) => name));
   });
 
-  it('runs a changed browser spec with its folder\'s configuration, and none that opens mpv', () => {
+  it('runs a changed browser spec with its folder\'s configuration, and names those left out', () => {
     expect(specsFor([
       'tests/e2e/specs/vtt.e2e.mjs',
       'tests/e2e/ext-specs/a.e2e.mjs',
       'tests/e2e/ext-specs/b.e2e.mjs',
       'tests/e2e/ext-specs/options-mpv.e2e.mjs',
+      'tests/e2e/pbm-specs/private-browsing.e2e.mjs',
+      'tests/e2e/vpn-specs/c.e2e.mjs',
       'tests/e2e/shardSpecs.mjs',
     ])).toEqual({
       runs: [
         {config: 'tests/e2e/wdio.conf.mjs', specs: ['tests/e2e/specs/vtt.e2e.mjs']},
         {config: 'tests/e2e/wdio.extension.conf.mjs', specs: ['tests/e2e/ext-specs/a.e2e.mjs', 'tests/e2e/ext-specs/b.e2e.mjs']},
+        {config: 'tests/e2e/wdio.pbm.conf.mjs', specs: ['tests/e2e/pbm-specs/private-browsing.e2e.mjs']},
       ],
-      left: ['tests/e2e/ext-specs/options-mpv.e2e.mjs'],
+      left: ['tests/e2e/ext-specs/options-mpv.e2e.mjs', 'tests/e2e/vpn-specs/c.e2e.mjs'],
     });
   });
 });

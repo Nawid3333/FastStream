@@ -2,7 +2,7 @@
 // CI's quick checks here, side by side, before a push: about a minute.
 //   node tools/check.mjs [--all] [--e2e]     (pnpm run check)
 //     --all  also the checks of files this branch did not change
-//     --e2e  then the browser spec files this branch changed; those that open mpv are left to CI
+//     --e2e  then the browser spec files this branch changed; those that open mpv or need more than a build are named
 // Exit 0: all passed. A check that cannot run here is named, not counted.
 
 import {spawn, spawnSync} from 'node:child_process';
@@ -20,19 +20,22 @@ const LimitMs = 5 * 60 * 1000;
  * @typedef {object} Check
  * @property {string} name
  * @property {string} [script] - Of package.json; its commands joined by && run in turn.
- * @property {string} [after] - The check it needs done first.
+ * @property {boolean} [reads] - Reads what the build made: not run when that failed.
  * @property {RegExp} [files] - Runs only when this branch changed one of these.
  * @property {boolean} [workflows] - CI's "Lint workflows" job, on Linux or in WSL.
  */
 
-/** @type {Check[]} */
+/**
+ * The build runs alone, first: it writes files the others read (chrome/manifest.json, the libraries' copies).
+ * @type {Check[]}
+ */
 export const CHECKS = [
+  {name: 'Build', script: 'build:keep'},
   {name: 'ESLint', script: 'lint'},
   {name: 'Types', script: 'typecheck'},
   {name: 'Unit tests', script: 'test'},
-  {name: 'Build', script: 'build:keep'},
-  {name: 'addons-linter, GitHub build', script: 'lint:github', after: 'Build'},
-  {name: 'addons-linter, AMO build', script: 'lint:amo', after: 'Build'},
+  {name: 'addons-linter, GitHub build', script: 'lint:github', reads: true},
+  {name: 'addons-linter, AMO build', script: 'lint:amo', reads: true},
   {name: 'WebVTT library', script: 'verify:vtt', files: /^(chrome\/player\/modules\/vtt|tools\/verify-vtt)/},
   {name: 'fsaunpack', script: 'verify:fsaunpack', files: /^(fsaunpack\/|tools\/verify-fsaunpack)/},
   {name: 'Workflows', workflows: true, files: /^(\.github\/|tests\/workflows\/|tools\/(linux\/|[^/]+\.(sh|mjs)$))/},
@@ -43,6 +46,7 @@ const E2E_CONFIGS = {
   'specs': 'wdio.conf.mjs',
   'ext-specs': 'wdio.extension.conf.mjs',
   'classic-specs': 'wdio.classic.conf.mjs',
+  'pbm-specs': 'wdio.pbm.conf.mjs',
 };
 
 /**
@@ -56,16 +60,16 @@ export function checksFor(changed, all) {
 
 /**
  * @param {string[]} changed
- * @return {{runs: Array<{config: string, specs: string[]}>, left: string[]}} `left`: they start the mpv of this PC.
+ * @return {{runs: Array<{config: string, specs: string[]}>, left: string[]}} `left`: they start the mpv of this PC, or
+ *   their suite has a run of its own (an account, live sites).
  */
 export function specsFor(changed) {
-  const specs = changed.filter((file) => /^tests\/e2e\/(specs|ext-specs|classic-specs)\/.+\.e2e\.mjs$/.test(file));
-  const left = specs.filter((file) => /mpv/i.test(path.posix.basename(file)));
+  const specs = changed.filter((file) => /^tests\/e2e\/.+\.e2e\.mjs$/.test(file));
   const runs = Object.entries(E2E_CONFIGS).map(([folder, config]) => ({
     config: `tests/e2e/${config}`,
-    specs: specs.filter((file) => !left.includes(file) && file.startsWith(`tests/e2e/${folder}/`)),
+    specs: specs.filter((file) => file.startsWith(`tests/e2e/${folder}/`) && !/mpv/i.test(path.posix.basename(file))),
   })).filter(({specs}) => specs.length > 0);
-  return {runs, left};
+  return {runs, left: specs.filter((file) => !runs.some((run) => run.specs.includes(file)))};
 }
 
 /**
@@ -81,13 +85,35 @@ function git(...args) {
 /** @return {string[]} The files that differ from where the branch left origin/main, committed or not. */
 function changedFiles() {
   const [base] = git('merge-base', 'origin/main', 'HEAD');
-  return [...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')];
+  // A renamed file counts under both names.
+  return [...git('diff', '--name-only', '--no-renames', base), ...git('ls-files', '--others', '--exclude-standard')];
 }
+
+/** @type {Set<import('node:child_process').ChildProcess>} */
+const live = new Set();
 
 /** @param {import('node:child_process').ChildProcess} child */
 function stopTree(child) {
-  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], {stdio: 'ignore'});
-  else process.kill(-Number(child.pid), 'SIGKILL');
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], {stdio: 'ignore'});
+    return;
+  }
+  try {
+    process.kill(-Number(child.pid), 'SIGKILL');
+  } catch (e) {
+    // It ended by itself meanwhile.
+    if (/** @type {NodeJS.ErrnoException} */ (e).code !== 'ESRCH') throw e;
+  }
+}
+
+/** Ctrl+C reaches none of the checks: each has a console, or a process group, of its own. */
+function stopWithThis() {
+  for (const signal of /** @type {const} */ (['SIGINT', 'SIGTERM', 'SIGHUP'])) {
+    process.once(signal, () => {
+      for (const child of live) stopTree(child);
+      process.exit(130);
+    });
+  }
 }
 
 /**
@@ -108,6 +134,7 @@ function run(command, args) {
       detached: process.platform !== 'win32',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
+    live.add(child);
     let output = '';
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', (text) => output += text);
     const timer = setTimeout(() => {
@@ -117,14 +144,19 @@ function run(command, args) {
     child.on('error', (error) => output += error.message);
     child.on('close', (code) => {
       clearTimeout(timer);
+      live.delete(child);
       resolve({ok: code === 0, output});
     });
   });
 }
 
-/** @return {{args: string[]}|{missing: string}} What runs CI's workflow checks here. */
+/** @return {{command: string, args?: string[]}|{missing: string}} What runs CI's workflow checks here. */
 function workflowChecks() {
-  if (process.platform !== 'win32') return {args: ['bash', 'tests/workflows/run.sh']};
+  if (process.platform !== 'win32') {
+    const absent = ['actionlint', 'zizmor'].filter((tool) => spawnSync(tool, ['--version']).status !== 0);
+    return absent.length ? {missing: `needs ${absent.join(' and ')}, which tools/linux/setup.sh installs`} :
+      {command: 'actionlint && zizmor --offline --format plain .github/ && bash tests/workflows/run.sh'};
+  }
   const once = 'needs `pnpm run verify:linux workflows` once, which sets WSL up';
   const distro = wslDistros().filter((name) => /^Ubuntu-\d/.test(name)).sort().at(-1);
   if (!distro) return {missing: once};
@@ -132,7 +164,7 @@ function workflowChecks() {
   const wsl = (...args) => spawnSync('wsl.exe', ['-d', distro, '-u', 'faststream', '-e', ...args], {encoding: 'utf8'});
   if (wsl('which', 'actionlint', 'zizmor').status !== 0) return {missing: once};
   const there = wsl('wslpath', '-a', root).stdout.trim();
-  return {args: ['wsl.exe', '-d', distro, '-u', 'faststream', '-e', 'bash', `${there}/tools/linux/verify.sh`, there, 'workflows']};
+  return {command: 'wsl.exe', args: ['-d', distro, '-u', 'faststream', '-e', 'bash', `${there}/tools/linux/verify.sh`, there, 'workflows']};
 }
 
 /**
@@ -160,27 +192,25 @@ async function main(args) {
     return ok;
   };
 
-  // The build and the unit tests both make these copies, and write none that is there already.
-  const made = await run('node tools/sync-vendor.mjs && node localescript.mjs');
-  if (!made.ok) {
-    console.error(made.output);
-    return 1;
-  }
-
-  /** @type {Map<string, Promise<boolean>>} */
-  const running = new Map();
-  for (const check of checksFor(changed, args.includes('--all'))) {
-    if (check.workflows) {
-      const how = workflowChecks();
-      if ('missing' in how) console.log(`--             ${check.name}: ${how.missing}`);
-      else running.set(check.name, report(check.name, () => run(how.args[0], how.args.slice(1))));
-      continue;
-    }
-    const script = scripts[/** @type {string} */ (check.script)];
-    const before = running.get(check.after ?? '') ?? Promise.resolve(true);
-    running.set(check.name, before.then((ready) => ready && report(check.name, () => run(script))));
-  }
-  await Promise.all(running.values());
+  stopWithThis();
+  /**
+   * @param {Check} check
+   * @return {Promise<boolean>|undefined}
+   */
+  const start = (check) => {
+    if (!check.workflows) return report(check.name, () => run(scripts[/** @type {string} */ (check.script)]));
+    const how = workflowChecks();
+    if ('command' in how) return report(check.name, () => run(how.command, how.args));
+    console.log(`--             ${check.name}: ${how.missing}`);
+    return undefined;
+  };
+  const [build, ...others] = checksFor(changed, args.includes('--all'));
+  const built = await start(build);
+  await Promise.all(others.map((check) => {
+    if (built || !check.reads) return start(check);
+    console.log(`--             ${check.name}: not run, the build failed`);
+    return undefined;
+  }));
 
   if (args.includes('--e2e') && failed.length === 0) {
     const {runs, left} = specsFor(changed.filter((file) => fs.existsSync(path.join(root, file))));
@@ -189,7 +219,7 @@ async function main(args) {
       await report(specs.map((file) => path.posix.basename(file)).join(', '),
           () => run('node', ['node_modules/@wdio/cli/bin/wdio.js', 'run', config, ...specs.flatMap((file) => ['--spec', file])]));
     }
-    for (const file of left) console.log(`--             ${path.posix.basename(file)}: opens mpv, CI runs it`);
+    for (const file of left) console.log(`--             ${path.posix.basename(file)}: not run here, it opens mpv or its suite has a run of its own`);
   }
 
   for (const {name, output} of failed) {
