@@ -367,9 +367,14 @@ describe('update-local.ps1', () => {
           fs.writeFileSync(path.join(installed, 'com.faststream.mpv.bat'), '@"C:\\node\\node.exe" host.mjs %*\r\n');
           fs.writeFileSync(path.join(repo, 'native-host', 'faststream-mpv-host.mjs'), '// newer\n');
         }
-        // PowerShell's own modules only: a fresh LOCALAPPDATA has no module analysis cache, and
-        // every lookup scans every module.
+        // The modules the script uses, alone: a fresh LOCALAPPDATA has no module analysis cache, and the first lookup
+        // reads every module there is. GitHub's Windows Server has so many that each run took 20 s.
         const powershellDir = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0');
+        const modules = path.join(dir, 'modules');
+        fs.mkdirSync(modules);
+        for (const name of ['Management', 'Security', 'Utility'].map((part) => `Microsoft.PowerShell.${part}`)) {
+          fs.symlinkSync(path.join(powershellDir, 'Modules', name), path.join(modules, name), 'junction');
+        }
         // on PATH too, so the command below is the literal powershell.exe (CodeQL
         // js/command-line-injection)
         const env = {
@@ -382,7 +387,7 @@ describe('update-local.ps1', () => {
           LOCALAPPDATA: temp,
           APPDATA: temp,
           USERPROFILE: dir,
-          PSModulePath: path.join(powershellDir, 'Modules'),
+          PSModulePath: modules,
           ...upToDate,
           ...change,
         };
