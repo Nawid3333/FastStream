@@ -334,7 +334,7 @@ describe('SCRAPE_CAPTIONS', () => {
     addTrack(page, 'https://cdn.example/b.vtt');
     const tracks = await page.send({type: 'SCRAPE_CAPTIONS'});
     expect(read(tracks).map((track) => track.data.length)).toEqual([40 * 1024 * 1024]);
-  }, 30000);
+  });
 
   it('gives the bytes of a track that stalled back to the others', async () => {
     const megabyte = new Uint8Array(1024 * 1024).fill(0x41);
@@ -374,7 +374,7 @@ describe('SCRAPE_CAPTIONS', () => {
     gates[1].resolve();
     const tracks = await answer;
     expect(read(tracks).map((track) => [track.source, track.data.length])).toEqual([['https://cdn.example/b.vtt', 6 * 1024 * 1024]]);
-  }, 30000);
+  });
 });
 
 const PLAYER_URL = 'moz-extension://test/player/index.html';

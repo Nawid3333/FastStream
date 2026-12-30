@@ -23,7 +23,7 @@
   - Tests that compared the clock with a limit. A pause of GitHub's runner turned main red (run 52776286249; 31 ms are
     enough for that failure).
     `tests/unit/helpers/quickly.mjs` measures CPU time instead, at least four times below each limit; ESLint refuses
-    `expect(performance.now() - start).toBeLess...` in unit tests. vitest's own limit is 30 s: 5 s, its default, ended a
+    `expect(performance.now() - start).toBeLess...` in unit tests. vitest's own limit is 60 s: 5 s, its default, ended a
     test that takes 0.5 s.
   - `updateLocal.test.mjs` took 150 s on GitHub's Windows runner, 12 s for each start of the script and 0.6 s with only
     the three modules it uses: with no module analysis cache, PowerShell reads every module there is (104 there).

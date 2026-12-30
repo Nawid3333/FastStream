@@ -1214,17 +1214,17 @@ describe('the host process (host 15)', () => {
         .toEqual({ok: false, error: 'mpv is only given http(s) streams', ...versioned});
     expect(await askHost({type: 'play', target: 'https://cdn.test/v.m3u8', headers: ['Cookie: a=b']}))
         .toEqual({ok: false, error: 'a header is not Referer, Origin or User-Agent with a printable ASCII value', ...versioned});
-  }, 30000);
+  });
 
   it('refuses an ipc message with a command the allowlist refuses', async () => {
     expect(await askHost({type: 'ipc', commands: [['get_property', 'pid'], ['run', 'calc.exe']]}))
         .toEqual({ok: false, error: 'refused', index: 1, reason: 'command not allowed: run', ...versioned});
-  }, 30000);
+  });
 
   it('closes a relay whose options are refused', async () => {
     expect(await askHost({type: 'relay', onStop: [['load-script', 'x.lua']]}))
         .toEqual({type: 'closed', reason: 'refused', error: 'onStop command 0 refused: command not allowed: load-script', ...versioned});
-  }, 30000);
+  });
 });
 
 // Host 30's windows end to end: a copy of the host with a config.json of the test's own (so its pipes are the test's,

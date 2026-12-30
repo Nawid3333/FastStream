@@ -115,7 +115,7 @@ describe('generate-locales.mjs', () => {
       sockets.forEach((s) => s.destroy());
       await new Promise((resolve) => server.close(resolve));
     }
-  }, 30000);
+  });
 
   it('writes the translation the provider answers with', async () => {
     const answer = JSON.stringify({choices: [{message: {content: JSON.stringify({hello: 'Olá'})}}]});
@@ -124,7 +124,7 @@ describe('generate-locales.mjs', () => {
       expect(status, out).toBe(0);
       expect(JSON.parse(fs.readFileSync(input, 'utf8')).hello.pt_BR).toBe('Olá');
     });
-  }, 30000);
+  });
 
   it('stops reading an answer that does not end', async () => {
     let closed = 0;
@@ -140,7 +140,7 @@ describe('generate-locales.mjs', () => {
       expect(out).toContain('is too long');
       expect(closed).toBe(3); // the three attempts
     });
-  }, 30000);
+  });
 
   it('gives up on an answer that only trickles in', async () => {
     await withProvider((_req, res) => {
@@ -151,5 +151,5 @@ describe('generate-locales.mjs', () => {
       expect(status, out).toBe(1);
       expect(out).toContain('no answer');
     });
-  }, 30000);
+  });
 });

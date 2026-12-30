@@ -199,7 +199,7 @@ describe('update-local.ps1', () => {
       'S-1-5-18 FullControl Allow False', // SYSTEM
       'S-1-5-32-544 FullControl Allow False', // Administrators
     ].sort());
-  }, 30000);
+  });
 
   // 5.1 started under PowerShell 7 inherits 7's module folders first: Get-Acl's module must still
   // load.
@@ -225,7 +225,7 @@ describe('update-local.ps1', () => {
     {encoding: 'utf8', windowsHide: true, env});
     fs.rmSync(parent, {recursive: true, force: true});
     expect(r.stdout.trim()).toBe('made');
-  }, 30000);
+  });
 
   // What wsl.exe --version prints, as Windows PowerShell 5.1 gets it: the label is in
   // Windows' language, and without WSL_UTF8 every character is followed by a NUL.
@@ -249,7 +249,7 @@ describe('update-local.ps1', () => {
     {encoding: 'utf8', windowsHide: true});
     expect(r.stderr).toBe('');
     expect(JSON.parse(r.stdout)).toEqual(['2.6.1.0', '2.5.9.0', '2.4.13.0', '2.6.1.0', '', '']);
-  }, 30000);
+  });
 
   it.runIf(process.platform === 'win32')('Test-OnPath finds a program in a folder of PATH, in quotes or behind one that is no path', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-on-path-it\'s-'));
@@ -268,7 +268,7 @@ describe('update-local.ps1', () => {
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
-  }, 30000);
+  });
 
   // The double-click: a check, then "Update these now?" only when the check exits with 2, and
   // -Apply only on Y. A stand-in update-local.ps1 logs each call; choice reads stdin.
@@ -293,7 +293,7 @@ describe('update-local.ps1', () => {
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
-  }, 30000);
+  });
 
   // The real check in Windows PowerShell 5.1 against a fake repository with stand-ins on PATH:
   // nothing real asked or changed; its exit code is what the .cmd reads.
@@ -478,7 +478,7 @@ describe('update-local.ps1', () => {
     } finally {
       fs.rmSync(parent, {recursive: true, force: true});
     }
-  }, 30000);
+  });
 
   // Whether a lockfile changed after the last install: the check offers an install only then.
   it.runIf(process.platform === 'win32')('Test-ChangedSince: a lockfile newer than the install marker, or no marker', () => {
@@ -504,7 +504,7 @@ describe('update-local.ps1', () => {
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
-  }, 30000);
+  });
 
   // The elevated installer: the UAC prompt goes to it, and msiexec runs inside it after two checks
   // on its own copy of the MSI in an Administrators-only folder.
@@ -579,7 +579,7 @@ describe('update-local.ps1', () => {
       } finally {
         fs.rmSync(dir, {recursive: true, force: true});
       }
-    }, 30000);
+    });
 
     // First a SHA-256 that cannot match (exit 51), then the matching one with a refused signature
     // (exit 52), on the copy msiexec gets.
@@ -609,7 +609,7 @@ describe('update-local.ps1', () => {
       } finally {
         fs.rmSync(dir, {recursive: true, force: true});
       }
-    }, 30000);
+    });
 
     // No entry for the user's SID, and an owner that is not the user (who could grant itself back
     // in).
@@ -640,6 +640,6 @@ describe('update-local.ps1', () => {
       } finally {
         fs.rmSync(parent, {recursive: true, force: true});
       }
-    }, 30000);
+    });
   });
 });
