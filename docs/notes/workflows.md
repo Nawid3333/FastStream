@@ -30,7 +30,7 @@
   - `keep-buffer-ways-back.e2e.mjs` allowed half of the parts to be fetched again, and how many are is the machine's
     speed: 23 of 42 on GitHub's runner. A player that does not use the kept data fetches all, which is the limit now.
   - `update-prs-decide.test.sh` took 74 of the 75 s of the workflow tests; its 159 scenarios run side by side now: 13 s. One of them had never
-    run since it was written (it was not in the list at the end); one that is not listed fails the run now.
+    run since it was written, as it was not in the list at the end: the test finds its scenarios itself now.
 - **All of it here, the way CI runs it** (2026-09-25; PR #20 passed locally
   and failed on CI). The e2e fixtures are built with the machine's ffmpeg: CI's has
   libx264, a local LGPL build only libopenh264, and only libx264 makes B-frames. The
