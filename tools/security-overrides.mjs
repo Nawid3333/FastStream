@@ -47,7 +47,7 @@ const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+
 const CARET_RE = /^\^\d+\.\d+\.\d+$/;
 const NUMERIC_RE = /^\d+$/;
 // An npm name, scoped or not, with an optional @major: all a generated key may be.
-const SELECTOR_RE = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*(?:@\d+)?$/;
+const SELECTOR_RE = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*(?:@\d+)?$/i;
 const NAMED_PROTOCOL_RE = /^[a-z][a-z0-9+.-]*:/i;
 
 /**
@@ -114,7 +114,7 @@ export function cmpVersions(a, b) {
 }
 
 /**
- * npm caret semantics for a concrete `^floorBase`; an unparseable version never satisfies (fail closed).
+ * npm caret semantics for a concrete `^floorBase`; a prerelease or an unparseable version never satisfies (fail closed).
  * @param {string} version
  * @param {string} floorBase - bare 'x.y.z', the '^' already stripped
  * @returns {boolean}
@@ -122,7 +122,7 @@ export function cmpVersions(a, b) {
 function satisfiesCaret(version, floorBase) {
   const v = splitVersion(version);
   const f = splitVersion(floorBase);
-  if (!v || !f) return false;
+  if (!v || !f || v.pre) return false;
   if (cmpVersions(version, floorBase) < 0) return false;
   if (f.major > 0) return v.major === f.major;
   if (f.minor > 0) return v.major === 0 && v.minor === f.minor;

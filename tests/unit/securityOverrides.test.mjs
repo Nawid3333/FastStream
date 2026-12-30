@@ -587,6 +587,11 @@ describe('verifyLock', () => {
     ]);
   });
 
+  it('takes no prerelease for a floor, as npm\'s caret takes none', () => {
+    const floors = [{name: 'x', selector: 'x', floor: '^1.2.3', alerts: [], action: 'add'}];
+    expect(verifyLock([], versions({x: ['1.5.0-beta.1']}), floors)).toEqual(['floor \'x: ^1.2.3\' is not met by x@1.5.0-beta.1']);
+  });
+
   it('reads a key that sends major 0\'s requests to 1.x by the major its value names', () => {
     const floors = [{name: 'encoding-sniffer', selector: 'encoding-sniffer@0', floor: '^1.0.3', alerts: [], action: 'raise'}];
     expect(verifyLock([], versions({'encoding-sniffer': ['1.0.3']}), floors)).toEqual([]);
@@ -627,6 +632,11 @@ describe('verifyLock', () => {
     const ws = 'overrides:\r\n  foo: \'^1.0.0\'\r\nallowBuilds:\r\n';
     const out = applyFloors(ws, [{name: 'foo', selector: 'foo', floor: '^1.0.1', alerts: [1], action: 'raise', from: '^1.0.0'}], new Map(), TODAY);
     expect(out).toBe(`overrides:\r\n  # ${TODAY}: raised to ^1.0.1 (Dependabot #1)\r\n  foo: '^1.0.1'\r\nallowBuilds:\r\n`);
+  });
+
+  it('writes the floor of a package whose name has capitals, as old ones may', () => {
+    const floor = {name: 'JSONStream', selector: 'JSONStream@1', floor: '^1.3.5', alerts: [1], action: 'raise', from: '^1.3.4'};
+    expect(applyFloors('overrides:\n  JSONStream@1: ^1.3.4\nallowBuilds:\n', [floor], new Map(), TODAY)).toContain('  JSONStream@1: ^1.3.5\n');
   });
 
   it('writes nothing that is not a floor', () => {
