@@ -15,22 +15,24 @@
   `workflows` job: actionlint with its
   bundled shellcheck over every workflow.
 - **`pnpm run check` before every push** (2026-12-30, `tools/check.mjs`): the build, then side by side what else
-  CI's "Lint, test and build" job runs, and its workflow checks in WSL: a minute on the owner's PC, where `verify` takes most of an hour. Five of the last twelve red CI runs failed on types or a unit
-  test, which it runs. `--e2e` then runs the browser specs the branch changed, except those that open mpv
-  or whose suite has a run of its own (live sites, an account).
-  `tests/unit/check.test.mjs` fails when CI's "Lint, test and build" job gets a step it lacks.
+  CI's "Lint, test and build" job runs, and its workflow checks in WSL: a minute on the owner's PC, where `verify`
+  takes most of an hour. Five of the twelve red CI runs before it (`gh run list --workflow ci.yml --status failure
+  --limit 12` that day, their failed steps) failed on types or a unit test, which it runs. `--e2e` then runs the
+  browser specs the branch changed, except those that open mpv or whose suite has a run of its own (live sites, an
+  account). `tests/unit/check.test.mjs` fails when CI's "Lint, test and build" job gets a step it lacks.
   Everything running at once is on purpose: the unit tests meet a busy machine, as on GitHub. What that showed:
-  - Tests that compared the clock with a limit. A pause of GitHub's runner turned main red (run 52776286249; 31 ms are
-    enough for that failure).
-    `tests/unit/helpers/quickly.mjs` measures CPU time instead, at least four times below each limit; ESLint refuses
-    `expect(performance.now() - start).toBeLess...` in unit tests. vitest's own limit is 60 s: 5 s, its default, ended a
-    test that takes 0.5 s.
-  - `updateLocal.test.mjs` took 150 s on GitHub's Windows runner, 12 s for each start of the script and 0.6 s with only
-    the three modules it uses: with no module analysis cache, PowerShell reads every module there is (104 there).
+  - Tests that compared the clock with a limit. A pause of GitHub's runner turned main red (run 52776286249; a
+    simulated pause of 31 ms gives that failure). `tests/unit/helpers/quickly.mjs` measures CPU time instead, at least
+    four times below each limit; ESLint refuses `expect(performance.now() - start).toBeLess...` in unit tests. vitest's
+    own limit is 60 s: 5 s, its default, ended a test that takes 0.5 s.
+  - `updateLocal.test.mjs` took 292 s on GitHub's Windows runner (run 52776286249), and 21 s once the script sees only
+    the three modules it uses (run 52840537426): with no module analysis cache, PowerShell reads every module there is.
   - `keep-buffer-ways-back.e2e.mjs` allowed half of the parts to be fetched again, and how many are is the machine's
-    speed: 23 of 42 on GitHub's runner. A player that does not use the kept data fetches all, which is the limit now.
-  - `update-prs-decide.test.sh` took 74 of the 75 s of the workflow tests; its 159 scenarios run side by side now: 13 s. One of them had never
-    run since it was written, as it was not in the list at the end: the test finds its scenarios itself now.
+    speed: 23 of 42 on GitHub's runner (run 52780777148). A player that does not use the kept data fetches all, which
+    is the limit now.
+  - `update-prs-decide.test.sh` took 75 s in WSL on the owner's PC; its 159 scenarios run side by side now: 16 s. One
+    of them had never run since it was written, as it was not in the list at the end: the test finds its scenarios
+    itself now.
 - **All of it here, the way CI runs it** (2026-09-25; PR #20 passed locally
   and failed on CI). The e2e fixtures are built with the machine's ffmpeg: CI's has
   libx264, a local LGPL build only libopenh264, and only libx264 makes B-frames. The

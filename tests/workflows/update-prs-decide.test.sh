@@ -2278,7 +2278,7 @@ mapfile -t scenarios < <(compgen -A function | while read -r name; do
   if declare -f "$name" | grep -qE '^ +run_step( |;|$)'; then echo "$name"; fi
 done)
 
-# Side by side, each in a shell of its own: one after another they took 74 s of the 75 that all workflow tests took.
+# Side by side, each in a shell of its own: one after another they took 75 s.
 slots=$(nproc 2> /dev/null || echo 4)
 running=0
 for name in "${scenarios[@]}"; do
