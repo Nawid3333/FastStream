@@ -108,7 +108,7 @@ fi
 failed=
 for workflow in ci.yml dependency-review.yml; do
   runs=$(HEAD_SHA="$head" gh run list --workflow "$workflow" --branch "$branch" --limit 20 --json headSha,conclusion \
-    --jq '[.[] | select(.headSha == env.HEAD_SHA and (.conclusion | IN("", "success", "failure", "timed_out")))] | length') || runs=0
+    --jq '[.[] | select(.headSha == env.HEAD_SHA and (.conclusion | IN("", "success", "neutral", "failure", "timed_out")))] | length') || runs=0
   if [ "$runs" -ne 0 ]; then
     echo "$workflow ran on ${head:0:8} already."
   elif gh workflow run "$workflow" --ref "$branch"; then

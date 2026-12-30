@@ -594,7 +594,7 @@ export function applyFloors(workspaceText, floors, alertsByNumber, today) {
 
   for (const floor of floors) {
     if (floor.action === 'none') continue;
-    if (!CARET_RE.test(floor.floor) || !SELECTOR_RE.test(floor.selector) || !String(floor.selector).startsWith(floor.name)) {
+    if (!CARET_RE.test(floor.floor) || !SELECTOR_RE.test(floor.selector) || !`${floor.selector}@`.startsWith(`${floor.name}@`)) {
       throw new Error(`applyFloors: not a floor to write: ${JSON.stringify(floor)}`);
     }
     if (floor.action === 'raise') {

@@ -649,6 +649,8 @@ describe('verifyLock', () => {
   it('writes nothing that is not a floor', () => {
     const bad = {name: 'foo', selector: 'foo', floor: '^1.0.0\n  injected: true', alerts: [1], action: 'raise', from: '^0.9.0'};
     expect(() => applyFloors('overrides:\n  foo: ^0.9.0\nallowBuilds:\n', [bad], new Map(), TODAY)).toThrow(/not a floor/);
+    const another = {name: 'foo', selector: 'foobar@1', floor: '^1.0.0', alerts: [1], action: 'add'};
+    expect(() => applyFloors('overrides:\n  foo: ^0.9.0\nallowBuilds:\n', [another], new Map(), TODAY)).toThrow(/not a floor/);
   });
 });
 
