@@ -791,8 +791,8 @@ export function verifyBundle(plan, lockText) {
 }
 
 /**
- * What each name@version of a lockfile depends on, as name@version, from `snapshots:`. A line that is no plain
- * dependency is left out: a move it would explain is then refused, not let through.
+ * What each package of a lockfile depends on, from `snapshots:`, both as name@version(peers): one version is there
+ * once per set of peers. A line that is no plain dependency is left out: a move it would explain is then refused.
  * @param {string} lockText
  * @return {Map<string, Set<string>>}
  */
@@ -806,9 +806,9 @@ export function lockDependencies(lockText) {
   for (const line of doc.slice(doc.findIndex((l) => /^snapshots:\s*$/.test(l)) + 1)) {
     if (/^\S/.test(line)) break;
     if (/^ {2}\S/.test(line)) {
-      const nv = packageKeyToNameVersion(line.trim().replace(/:(\s.*)?$/, ''));
-      own = nv && (edges.get(`${nv.name}@${nv.version}`) ?? new Set());
-      if (nv && own) edges.set(`${nv.name}@${nv.version}`, own);
+      const id = unquote(line.trim().replace(/:(\s.*)?$/, ''));
+      own = packageKeyToNameVersion(id) && new Set();
+      if (own) edges.set(id, own);
       listing = false;
     } else if (/^ {4}\S/.test(line)) {
       listing = /^ {4}(dependencies|optionalDependencies):\s*$/.test(line);
@@ -817,8 +817,8 @@ export function lockDependencies(lockText) {
       if (!m) continue;
       const value = unquote(m[2]);
       // An alias names its package: 'name@version', or a bare version of the key's.
-      const nv = packageKeyToNameVersion(value) ?? packageKeyToNameVersion(`${unquote(m[1])}@${value}`);
-      if (nv) own.add(`${nv.name}@${nv.version}`);
+      const id = [value, `${unquote(m[1])}@${value}`].find(packageKeyToNameVersion);
+      if (id) own.add(id);
     }
   }
   return edges;
@@ -837,8 +837,10 @@ export function otherMoves(beforeText, afterText, floored) {
   const sides = [beforeText, afterText].map((text) => ({versions: lockVersions(text), edges: lockDependencies(text)}));
   /** @param {number} side @param {string} name @return {string[]} The versions only this side has. */
   const only = (side, name) => [...(sides[side].versions.get(name) ?? [])].filter((v) => !sides[1 - side].versions.get(name)?.has(v)).sort();
+  const plain = (/** @type {string} */ id) => id.split('(')[0];
   const reached = sides.map(({edges}, side) => {
-    const queue = floored.flatMap((name) => only(side, name).map((v) => `${name}@${v}`));
+    const moved = new Set(floored.flatMap((name) => only(side, name).map((v) => `${name}@${v}`)));
+    const queue = [...edges.keys()].filter((id) => moved.has(plain(id)));
     const seen = new Set(queue);
     for (const id of queue) {
       for (const next of edges.get(id) ?? []) {
@@ -848,7 +850,7 @@ export function otherMoves(beforeText, afterText, floored) {
         }
       }
     }
-    return seen;
+    return new Set([...seen].map(plain));
   });
 
   /** @type {{along: Move[], stray: Move[]}} */

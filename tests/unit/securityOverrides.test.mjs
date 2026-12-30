@@ -2,6 +2,7 @@
 // jobs, the gh/git calls and the install are not part of the module and not tested here.
 
 import {describe, expect, it} from 'vitest';
+import lockfile from '../../pnpm-lock.yaml?raw';
 import {
   applyFloors,
   fromFlat,
@@ -771,8 +772,17 @@ describe('otherMoves', () => {
 
   it('reads the dependencies, their peers and aliases', () => {
     const edges = lockDependencies(lockOf({'a@1.0.0(p@2.0.0)': {'b': '1.0.0(p@2.0.0)', '@s/c': '3.0.0', 'zip': '@s/zip@1.0.5'}, 'b@1.0.0': {}}));
-    expect([...edges.get('a@1.0.0') ?? []]).toEqual(['b@1.0.0', '@s/c@3.0.0', '@s/zip@1.0.5']);
+    expect([...edges.get('a@1.0.0(p@2.0.0)') ?? []]).toEqual(['b@1.0.0(p@2.0.0)', '@s/c@3.0.0', '@s/zip@1.0.5']);
     expect(edges.get('b@1.0.0')?.size).toBe(0);
+    const optional = lockOf({'a@1.0.0': {b: '1.0.0'}, 'b@1.0.0': {}}).replace('dependencies:', 'optionalDependencies:');
+    expect([...lockDependencies(optional).get('a@1.0.0') ?? []]).toEqual(['b@1.0.0']);
+  });
+
+  it('reads this repository\'s own lockfile: each package is there, and each dependency is one of them', () => {
+    const edges = lockDependencies(lockfile);
+    const ids = new Set([...edges.keys()].map((id) => id.split('(')[0]));
+    for (const [name, own] of lockVersions(lockfile)) for (const v of own) expect(ids).toContain(`${name}@${v}`);
+    for (const [id, own] of edges) for (const dep of own) expect(edges.has(dep), `${id} -> ${dep}`).toBe(true);
   });
 
   it('lets what the new release depends on move, however deep, and names it', () => {
@@ -791,5 +801,14 @@ describe('otherMoves', () => {
     const other = after({'minimatch@3.1.5': {'brace-expansion': '1.1.17'}, 'brace-expansion@1.1.17': {}});
     expect(otherMoves(before, other, ['minimatch']).stray).toEqual([{name: 'brace-expansion', from: ['5.0.12'], to: ['1.1.17', '5.1.6']}]);
     expect(otherMoves(before, after(), ['eslint']).stray.map(({name}) => name)).toContain('minimatch');
+    // A plugin installed for eslint 9 and 10: what 9's copy brings does not come with a new 10.
+    const plugins = (/** @type {string} */ ten, /** @type {string} */ old) => lockOf({
+      [`eslint@${ten}`]: {plugin: `1.0.0(eslint@${ten})`},
+      [`plugin@1.0.0(eslint@${ten})`]: {eslint: ten},
+      'plugin@1.0.0(eslint@9.0.0)': {eslint: '9.0.0', old},
+      'eslint@9.0.0': {},
+      [`old@${old}`]: {},
+    });
+    expect(otherMoves(plugins('10.0.0', '1.0.0'), plugins('10.1.0', '1.0.1'), ['eslint'])).toEqual({along: [], stray: [{name: 'old', from: ['1.0.0'], to: ['1.0.1']}]});
   });
 });
