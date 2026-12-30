@@ -6,6 +6,7 @@
 #   tools/rolling-pr.sh <branch> <title> <commit message> <body file> <base sha> <path>=<file>...
 #
 # <base sha>: the main the files were made on. GH_TOKEN writes contents, pull requests and actions; GH_REPO is set.
+# Exit 75: main moved since, and nothing was done.
 set -euo pipefail
 branch=$1
 title=$2
@@ -17,18 +18,19 @@ shift 5
 # On a newer main the files would undo what was merged since.
 main=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
 if [ "$main" != "$base" ]; then
-  echo "::warning::main moved while this run ran ($base -> $main): nothing is pushed for $branch, the next run plans on the new main."
-  exit 0
+  echo "::warning::main moved while this run ran ($base -> $main): nothing is pushed for $branch."
+  exit 75
 fi
 
 number=$(gh pr list --state open --head "$branch" --json number,author,isCrossRepository \
   --jq '[.[] | select(.author.login == "app/github-actions" and (.isCrossRepository | not))][0].number // empty')
-if [ -n "$number" ]; then
-  # What a person pushed there is not overwritten. A merge of main is only that.
-  others=$(gh pr view "$number" --json commits \
-    --jq '[.commits[] | select(([.authors[].login] | all(. == "github-actions[bot]") | not) and (.messageHeadline | startswith("Merge branch '"'main'"' into ") | not))] | length')
+head=$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq .object.sha 2> /dev/null) || head=''
+if [ -n "$head" ]; then
+  # What a person pushed there is not overwritten, whoever opened its pull request. A merge of main is only that.
+  others=$(gh api "repos/$GH_REPO/compare/$base...$head" \
+    --jq '[.commits[] | select(.author.login != "github-actions[bot]" and (.commit.message | startswith("Merge branch '"'main'"' into ") | not))] | length')
   if [ "$others" != 0 ]; then
-    echo "::warning::#$number holds commits of someone else: it is left to them."
+    echo "::warning::$branch holds commits of someone else: it is left to them."
     exit 0
   fi
 fi
@@ -42,7 +44,6 @@ base_tree=$(gh api "repos/$GH_REPO/git/commits/$base" --jq .tree.sha)
 tree=$(jq -cn --argjson entries "$entries" --arg base "$base_tree" '{tree: $entries, base_tree: $base}' |
   gh api "repos/$GH_REPO/git/trees" --input - --jq .sha)
 
-head=$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq .object.sha 2> /dev/null) || head=''
 if [ -n "$head" ] && [ "$(gh api "repos/$GH_REPO/git/commits/$head" --jq .tree.sha)" = "$tree" ]; then
   echo "$branch has these files already."
 else

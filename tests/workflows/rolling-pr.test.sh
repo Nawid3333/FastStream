@@ -21,7 +21,7 @@ answer() { jq -r "$jqf" <<< "$1"; }
 case "$*" in
   "api repos/$GH_REPO/commits/main "*) answer "{\"sha\": \"$FX_MAIN\"}" ;;
   'pr list '*) answer "$FX_PRS" ;;
-  'pr view 9 --json commits '*) answer "$FX_COMMITS" ;;
+  "api repos/$GH_REPO/compare/base...$FX_HEAD "*) answer "$FX_COMMITS" ;;
   "api repos/$GH_REPO/git/blobs "*) jq -r '"BLOB " + .content' >> "$LOG"; answer '{"sha": "blob"}' ;;
   "api repos/$GH_REPO/git/trees "*) jq -c '["TREE", .base_tree, [.tree[].path]]' >> "$LOG"; answer '{"sha": "tree-new"}' ;;
   "api repos/$GH_REPO/git/ref/heads/$BRANCH "*)
@@ -58,7 +58,7 @@ scenario() { # <name> [NAME=value]...
 }
 has() { contains "$here/log" "$1"; }
 mine='[{"number": 9, "author": {"login": "app/github-actions"}, "isCrossRepository": false}]'
-commits() { jq -cn --arg who "$1" --arg what "$2" '{commits: [{authors: [{login: "github-actions[bot]"}], messageHeadline: "m"}, {authors: [{login: $who}], messageHeadline: $what}]}'; }
+commits() { jq -cn --arg who "$1" --arg what "$2" '{commits: [{author: {login: "github-actions[bot]"}, commit: {message: "m"}}, {author: (if $who == "" then null else {login: $who} end), commit: {message: $what}}]}'; }
 covers() { printf '[{"headSha": "%s", "conclusion": "%s"}]' "$1" "$2"; }
 
 scenario 'r1 no branch yet'
@@ -83,17 +83,17 @@ check 'its text is new' has 'PR pr edit 9'
 check 'nothing starts' [ "$status:$started" = 0: ]
 
 scenario 'r4 main moved' FX_MAIN=newer
-check 'nothing happens' test "$status:$(cat "$here/log")" = 0:
+check 'nothing happens, and the caller knows' test "$status:$(cat "$here/log")" = 75:
 check 'it says so' contains "$here/out" 'main moved while this run ran (base -> newer)'
 
 scenario 'r5 someone pushed to it' "FX_PRS=$mine" FX_HEAD=head-old "FX_COMMITS=$(commits someone 'a fix')"
 check 'nothing happens' test "$status:$(cat "$here/log")" = 0:
-check 'it says so' contains "$here/out" '#9 holds commits of someone else'
+check 'it says so' contains "$here/out" 'toolchain/x holds commits of someone else'
 
 scenario 'r6 the owner only merged main into it' "FX_PRS=$mine" FX_HEAD=head-old "FX_COMMITS=$(commits someone "Merge branch 'main' into toolchain/x")"
 check 'the branch is moved' has 'REF api -X PATCH'
 
-scenario "r7 someone else's pull request on that branch" "FX_PRS=${mine/app\/github-actions/someone}"
+scenario "r7 someone else's pull request, from a branch of that name elsewhere" "FX_PRS=${mine/app\/github-actions/someone}"
 check 'one of its own' has 'PR pr create'
 
 scenario 'r8 the dependency review cannot be started' FX_REFUSED=dependency-review.yml
@@ -105,5 +105,15 @@ check 'only the dependency review starts' [ "$status:$started" = '0:dependency-r
 
 scenario 'r10 runs that wait for an approval, and one of another head' "FX_RUNS_ci=$(covers commit-new action_required)" "FX_RUNS_dependency_review=$(covers older success)"
 check 'both start' [ "$status:$started" = '0:ci.yml dependency-review.yml ' ]
+
+scenario "r11 someone else's pull request with their commits" "FX_PRS=${mine/app\/github-actions/someone}" FX_HEAD=head-old "FX_COMMITS=$(commits someone 'a fix')"
+check 'nothing happens' test "$status:$(cat "$here/log")" = 0:
+
+scenario 'r12 no pull request, and a commit GitHub knows no account for' FX_HEAD=head-old "FX_COMMITS=$(commits '' 'a fix')"
+check 'nothing happens' test "$status:$(cat "$here/log")" = 0:
+
+scenario 'r13 a branch of its own left without a pull request' FX_HEAD=head-old "FX_COMMITS=$(commits 'github-actions[bot]' m)"
+check 'the branch is moved' has 'REF api -X PATCH'
+check 'a new pull request' has 'PR pr create'
 
 finish

@@ -604,9 +604,12 @@ jobs:
           } > "$T/pr-body.md"
 
           # The fixed title is this route's marker: never "Security alert: ", the issues' namespace.
+          status=0
           bash tools/rolling-pr.sh "$BRANCH" 'Security fixes: override floors' \
             "$(jq -r '"Security floors: " + ([.floors[].name] | unique | join(", "))' result/plan.json)" "$T/pr-body.md" \
-            "$(jq -r .base_sha result/plan.json)" pnpm-lock.yaml=result/pnpm-lock.yaml pnpm-workspace.yaml=result/pnpm-workspace.yaml
+            "$(jq -r .base_sha result/plan.json)" pnpm-lock.yaml=result/pnpm-lock.yaml pnpm-workspace.yaml=result/pnpm-workspace.yaml || status=$?
+          # 75: main moved, and tomorrow's run plans on it.
+          [ "$status" = 75 ] || exit "$status"
       - name: Demote the alerts pnpm refused
         if: steps.decide.outputs.mode == 'demote'
         env:

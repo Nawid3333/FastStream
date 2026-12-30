@@ -10,7 +10,7 @@ mkdir -p "$here/bin" "$here/tools" "$here/result"
 # shellcheck disable=SC2016 # the stubs' own variables
 printf '#!/usr/bin/env bash\necho "gh $*" >> "$LOG"\n' > "$here/bin/gh"
 # shellcheck disable=SC2016
-printf 'printf "%%s|" "$@" >> "$LOG"\n' > "$here/tools/rolling-pr.sh"
+printf 'printf "%%s|" "$@" >> "$LOG"\nexit "${FX_EXIT:-0}"\n' > "$here/tools/rolling-pr.sh"
 chmod +x "$here/bin/gh"
 
 scenario() { # <name> <moved.json> [<open pull request>]
@@ -37,10 +37,19 @@ check 'hands over the lockfile, on this commit' test "$(cat "$here/log")" = 'too
   check 'one that is gone' contains "$here/body.md" '| `old` | 1.0.0 | (gone) |'
 }
 
-scenario 'n2 nothing newer, none open' '[]'
+one='[{"name": "a", "from": ["1.0.0"], "to": ["1.0.1"]}]'
+FX_EXIT=75 scenario 'n2 main moved meanwhile' "$one"
+check 'starts again' contains "$here/log" 'gh workflow run indirect-updates.yml'
+check 'is no failure' test "$status" -eq 0
+
+FX_EXIT=1 scenario 'n3 the publishing failed' "$one"
+check 'fails' test "$status" -eq 1
+check 'does not start again' lacks "$here/log" 'workflow run'
+
+scenario 'n4 nothing newer, none open' '[]'
 check 'does nothing' test "$status:$(cat "$here/log")" = 0:
 
-scenario 'n3 nothing newer, one open' '[]' 9
+scenario 'n5 nothing newer, one open' '[]' 9
 check 'closes it' contains "$here/log" 'gh pr close 9 --comment'
 
 finish

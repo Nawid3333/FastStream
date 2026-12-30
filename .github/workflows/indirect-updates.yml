@@ -78,7 +78,7 @@ jobs:
     permissions:
       contents: write       # push the branch
       pull-requests: write  # open, edit or close the pull request
-      actions: write        # start CI and the dependency review on it
+      actions: write        # start CI and the dependency review on it, and this workflow again
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -121,8 +121,16 @@ jobs:
             cat rows.md
             printf '\n</details>\n\n<sub>Opened by %s</sub>\n' "$RUN_URL"
           } > body.md
+          status=0
           bash tools/rolling-pr.sh "$BRANCH" 'Indirect packages' "build(deps): $count indirect packages" \
-            body.md "$GITHUB_SHA" pnpm-lock.yaml=result/pnpm-lock.yaml
+            body.md "$GITHUB_SHA" pnpm-lock.yaml=result/pnpm-lock.yaml || status=$?
+          # The next month is far.
+          if [ "$status" = 75 ]; then
+            gh workflow run indirect-updates.yml
+            echo 'Started again, for the new main.'
+            exit 0
+          fi
+          exit "$status"
 
   report:
     name: Report a failure
