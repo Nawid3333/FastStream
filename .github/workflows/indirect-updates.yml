@@ -114,13 +114,19 @@ jobs:
           }
           if cmp -s result/pnpm-lock.yaml pnpm-lock.yaml; then
             echo 'Every indirect package is at its newest fitting release.'
-            if [ -n "$NUMBER" ] && [ "$(gh pr view "$NUMBER" --json state --jq .state)" = OPEN ]; then
+            # Each answer in a variable of its own: inside a condition, a call that fails would not stop the step.
+            state=
+            if [ -n "$NUMBER" ]; then
+              state=$(gh pr view "$NUMBER" --json state --jq .state)
+            fi
+            if [ "$state" = OPEN ]; then
               gh pr close "$NUMBER" --comment "Every indirect package is at its newest fitting release by now (main at ${GITHUB_SHA:0:8})."
               # Closed here, not by the owner: the next run may open one.
               HAD_PR=
             fi
             # The run of a push does nothing without an open pull request, so a push since this run began is this one's.
-            if [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+            main=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+            if [ "$main" != "$GITHUB_SHA" ]; then
               again
             fi
             exit 0
