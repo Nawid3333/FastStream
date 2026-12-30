@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {CHECKS, checksFor, specsFor} from '../../tools/check.mjs';
+import {CHECKS, specsFor} from '../../tools/check.mjs';
 
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 
@@ -23,17 +23,7 @@ describe('pnpm run check', () => {
   it('names scripts package.json has, the build first: it writes files the others read', () => {
     const {scripts} = JSON.parse(read('package.json'));
     for (const {script} of CHECKS) if (script) expect(scripts).toHaveProperty([script]);
-    expect(checksFor([], false)[0].script).toBe('build:keep');
-  });
-
-  it('leaves out only what the change cannot break', () => {
-    const names = (changed, all = false) => checksFor(changed, all).map(({name}) => name);
-    const always = ['Build', 'ESLint', 'Types', 'Unit tests', 'addons-linter, GitHub build', 'addons-linter, AMO build'];
-    expect(names(['chrome/player/main.mjs'])).toEqual(always);
-    expect(names(['.github/workflows/ci.yml'])).toEqual([...always, 'Workflows']);
-    expect(names(['tools/rolling-pr.sh'])).toEqual([...always, 'Workflows']);
-    expect(names(['fsaunpack/package.json'])).toEqual([...always, 'fsaunpack']);
-    expect(names([], true)).toEqual(CHECKS.map(({name}) => name));
+    expect(CHECKS[0].script).toBe('build:keep');
   });
 
   it('runs a changed browser spec with its folder\'s configuration, and names those left out', () => {

@@ -1,7 +1,6 @@
 // @ts-check
 // CI's quick checks here, side by side, before a push: about a minute.
-//   node tools/check.mjs [--all] [--e2e]     (pnpm run check)
-//     --all  also the checks of files this branch did not change
+//   node tools/check.mjs [--e2e]     (pnpm run check)
 //     --e2e  then the browser spec files this branch changed; those that open mpv or need more than a build are named
 // Exit 0: all passed. A check that cannot run here is named, not counted.
 
@@ -22,7 +21,6 @@ const E2eLimitMinutes = 30;
  * @property {string} name
  * @property {string} [script] - Of package.json; its commands joined by && run in turn.
  * @property {boolean} [reads] - Reads what the build made: not run when that failed.
- * @property {RegExp} [files] - Runs only when this branch changed one of these.
  * @property {boolean} [workflows] - CI's "Lint workflows" job, on Linux or in WSL.
  */
 
@@ -37,9 +35,9 @@ export const CHECKS = [
   {name: 'Unit tests', script: 'test'},
   {name: 'addons-linter, GitHub build', script: 'lint:github', reads: true},
   {name: 'addons-linter, AMO build', script: 'lint:amo', reads: true},
-  {name: 'WebVTT library', script: 'verify:vtt', files: /^(chrome\/player\/modules\/vtt|tools\/verify-vtt)/},
-  {name: 'fsaunpack', script: 'verify:fsaunpack', files: /^(fsaunpack\/|tools\/verify-fsaunpack)/},
-  {name: 'Workflows', workflows: true, files: /^(\.github\/|tests\/workflows\/|tools\/(linux\/|[^/]+\.(sh|mjs)$))/},
+  {name: 'WebVTT library', script: 'verify:vtt'},
+  {name: 'fsaunpack', script: 'verify:fsaunpack'},
+  {name: 'Workflows', workflows: true},
 ];
 
 /** The configuration that runs a folder's browser specs. */
@@ -49,15 +47,6 @@ const E2E_CONFIGS = {
   'classic-specs': 'wdio.classic.conf.mjs',
   'pbm-specs': 'wdio.pbm.conf.mjs',
 };
-
-/**
- * @param {string[]} changed
- * @param {boolean} all
- * @return {Check[]}
- */
-export function checksFor(changed, all) {
-  return CHECKS.filter(({files}) => all || !files || changed.some((file) => files.test(file)));
-}
 
 /**
  * @param {string[]} changed
@@ -75,19 +64,20 @@ export function specsFor(changed) {
 
 /**
  * @param {...string} args
- * @return {string[]} git's lines.
+ * @return {string}
  */
 function git(...args) {
   const {status, stdout, stderr} = spawnSync('git', args, {cwd: root, encoding: 'utf8'});
   if (status !== 0) throw new Error(`git ${args[0]}: ${stderr.trim()}`);
-  return stdout.split('\n').filter(Boolean);
+  return stdout;
 }
 
 /** @return {string[]} The files that differ from where the branch left origin/main, committed or not. */
 function changedFiles() {
-  const [base] = git('merge-base', 'origin/main', 'HEAD');
-  // A renamed file counts under both names.
-  return [...git('diff', '--name-only', '--no-renames', base), ...git('ls-files', '--others', '--exclude-standard')];
+  const base = git('merge-base', 'origin/main', 'HEAD').trim();
+  // -z: a name that is not ASCII comes in quotes otherwise.
+  return [git('diff', '-z', '--name-only', base), git('ls-files', '-z', '--others', '--exclude-standard')]
+      .flatMap((names) => names.split('\0').filter(Boolean));
 }
 
 /** @type {Set<import('node:child_process').ChildProcess>} */
@@ -174,11 +164,10 @@ function workflowChecks() {
  * @return {Promise<number>}
  */
 async function main(args) {
-  if (args.some((arg) => !['--all', '--e2e'].includes(arg))) {
-    console.error('usage: node tools/check.mjs [--all] [--e2e]');
+  if (args.some((arg) => arg !== '--e2e')) {
+    console.error('usage: node tools/check.mjs [--e2e]');
     return 2;
   }
-  const changed = changedFiles();
   /** @type {Array<{name: string, output: string}>} */
   const failed = [];
   /**
@@ -206,7 +195,7 @@ async function main(args) {
     console.log(`--             ${check.name}: ${how.missing}`);
     return undefined;
   };
-  const [build, ...others] = checksFor(changed, args.includes('--all'));
+  const [build, ...others] = CHECKS;
   const built = await start(build);
   await Promise.all(others.map((check) => {
     if (built || !check.reads) return start(check);
@@ -215,7 +204,7 @@ async function main(args) {
   }));
 
   if (args.includes('--e2e') && failed.length === 0) {
-    const {runs, left} = specsFor(changed.filter((file) => fs.existsSync(path.join(root, file))));
+    const {runs, left} = specsFor(changedFiles().filter((file) => fs.existsSync(path.join(root, file))));
     // One after another: they listen on the same ports.
     for (const {config, specs} of runs) {
       const wdio = ['node_modules/@wdio/cli/bin/wdio.js', 'run', config, ...specs.flatMap((file) => ['--spec', file])];

@@ -73,7 +73,7 @@ pnpm run lint             # eslint (must stay at 0), plus eslint.modules.config.
 pnpm run lint:amo         # web-ext lint on build_firefox_amo (--self-hosted)
 pnpm run start:ff         # rebuilds, then web-ext run on the dev profile (tools/launch-ff.mjs)
 pnpm run check            # before every push: CI's quick checks side by side, about a minute
-                          # (--e2e: then the browser specs the branch changed; --all: every quick check)
+                          # (--e2e: then the browser specs the branch changed)
 pnpm test                 # vitest
 pnpm run test:ext         # installed extension, ordinary windows
 pnpm run test:ext:github  # the same, against the GitHub self-host build
