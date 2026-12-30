@@ -163,9 +163,10 @@ function workflowChecks() {
 
 /**
  * @param {string[]} args
- * @return {Promise<number>}
+ * @param {Check[]} [checks]
+ * @return {Promise<number>} The exit code.
  */
-async function main(args) {
+export async function main(args, checks = CHECKS) {
   if (args.some((arg) => arg !== '--e2e')) {
     console.error('usage: node tools/check.mjs [--e2e]');
     return 2;
@@ -196,7 +197,6 @@ async function main(args) {
     notRun.push(name);
   };
 
-  stopWithThis();
   /**
    * @param {Check} check
    * @return {Promise<boolean>|undefined}
@@ -208,7 +208,7 @@ async function main(args) {
     leaveOut(check.name, how.missing);
     return undefined;
   };
-  const [build, ...others] = CHECKS;
+  const [build, ...others] = checks;
   const built = await start(build);
   await Promise.all(others.map((check) => {
     if (built || !check.reads) return start(check);
@@ -236,5 +236,6 @@ async function main(args) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  stopWithThis();
   process.exitCode = await main(process.argv.slice(2));
 }
