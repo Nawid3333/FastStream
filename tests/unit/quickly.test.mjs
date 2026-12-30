@@ -25,9 +25,14 @@ describe('quickly', () => {
     expect(tries).toBe(6);
   });
 
-  it('passes work that was over the limit once', () => {
+  it('passes work that was over the limit once, and gives what the second try gave', async () => {
     let tries = 0;
-    quickly(50, () => work(tries++ === 0 ? 120 : 0));
-    expect(tries).toBe(2);
+    const once = () => {
+      work(tries++ === 0 ? 120 : 0);
+      return tries;
+    };
+    expect(quickly(50, once)).toBe(2);
+    tries = 0;
+    expect(await quicklyAsync(50, async () => once())).toBe(2);
   });
 });

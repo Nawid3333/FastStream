@@ -38,6 +38,7 @@ describe('pnpm run check', () => {
       'tests/e2e/ext-specs/a.e2e.mjs',
       'tests/e2e/ext-specs/b.e2e.mjs',
       'tests/e2e/ext-specs/options-mpv.e2e.mjs',
+      'tests/e2e/classic-specs/d.e2e.mjs',
       'tests/e2e/pbm-specs/private-browsing.e2e.mjs',
       'tests/e2e/vpn-specs/c.e2e.mjs',
       'tests/e2e/shardSpecs.mjs',
@@ -45,6 +46,7 @@ describe('pnpm run check', () => {
       runs: [
         {config: 'tests/e2e/wdio.conf.mjs', specs: ['tests/e2e/specs/vtt.e2e.mjs']},
         {config: 'tests/e2e/wdio.extension.conf.mjs', specs: ['tests/e2e/ext-specs/a.e2e.mjs', 'tests/e2e/ext-specs/b.e2e.mjs']},
+        {config: 'tests/e2e/wdio.classic.conf.mjs', specs: ['tests/e2e/classic-specs/d.e2e.mjs']},
         {config: 'tests/e2e/wdio.pbm.conf.mjs', specs: ['tests/e2e/pbm-specs/private-browsing.e2e.mjs']},
       ],
       left: ['tests/e2e/ext-specs/options-mpv.e2e.mjs', 'tests/e2e/vpn-specs/c.e2e.mjs'],

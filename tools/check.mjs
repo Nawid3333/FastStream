@@ -162,6 +162,7 @@ function workflowChecks() {
   const wsl = (...args) => spawnSync('wsl.exe', ['-d', distro, '-u', 'faststream', '-e', ...args], {encoding: 'utf8'});
   if (wsl('which', 'actionlint', 'zizmor').status !== 0) return {missing: once};
   const there = wsl('wslpath', '-a', root).stdout.trim();
+  if (!there.startsWith('/')) return {missing: `WSL gives no path for ${root}`};
   return {command: 'wsl.exe', args: ['-d', distro, '-u', 'faststream', '-e', 'bash', `${there}/tools/linux/verify.sh`, there, 'workflows']};
 }
 
