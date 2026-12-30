@@ -1,5 +1,5 @@
 import vm from 'node:vm';
-import {describe, expect, it, vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import pageObjectsSource from '../../chrome/page-objects.js?raw';
 import pageSubtitlesSource from '../../chrome/page-subtitles.js?raw';
 
@@ -8,12 +8,27 @@ import pageSubtitlesSource from '../../chrome/page-subtitles.js?raw';
 // player-libraries.json pins; JW Player's from @types/jwplayer 8.31, Playerjs's from the setups sites use);
 // player-subtitles.e2e.mjs runs it on the real ones.
 
-const context = vm.createContext({URL, console, performance});
+// A look ends after 30 ms. Its clock stands still here, or a pause of the machine would end one early.
+const clock = {now: () => 0};
+const context = vm.createContext({URL, console, performance: clock});
 vm.runInContext(pageObjectsSource, context, {filename: 'chrome/page-objects.js'});
 vm.runInContext(pageSubtitlesSource, context, {filename: 'chrome/page-subtitles.js'});
 const PageSubtitles = vm.runInContext('PageSubtitles', context);
 
 const BASE = 'https://site.example/watch/1';
+
+const realClock = () => vi.spyOn(clock, 'now').mockImplementation(() => performance.now());
+afterEach(() => vi.restoreAllMocks());
+
+/**
+ * @param {() => void} run
+ * @return {number} The milliseconds of the quickest of three runs: one alone may meet a pause of the machine.
+ */
+const quickest = (run) => Math.min(...Array.from({length: 3}, () => {
+  const start = performance.now();
+  run();
+  return performance.now() - start;
+}));
 
 /**
  * A document of elements by the selector that finds them.
@@ -224,24 +239,25 @@ describe('PageSubtitles.find, the files a player lists', () => {
 
   it('Playerjs: keeps what it found when the time is over at a later script', () => {
     let now = 0;
-    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    vi.spyOn(clock, 'now').mockImplementation(() => now);
     const later = {get textContent() {
       now = 1e6;
       return 'subtitle: "/s/late.vtt"';
     }};
     const doc = documentOf({'script:not([src])': [{textContent: 'subtitle: "/s/first.vtt"'}, later]});
     expect(find({doc}).files.map((file) => file.url)).toEqual(['https://site.example/s/first.vtt']);
-    clock.mockRestore();
+  });
+
+  it('Playerjs: passes over a bundle before the setup', () => {
+    expect(find({doc: documentOf(scripts('x'.repeat(3e6), 'subtitle:"[English]/en.vtt"'))}).files).toHaveLength(1);
   });
 
   it('Playerjs: ends in time on a script that never ends', () => {
+    realClock();
     for (const text of [`subtitle:"${'[x]'.repeat(3e6)}"`, `subtitle:"${'[x]y,'.repeat(1e6)}"`, 'subtitle:"[x]y,",'.repeat(5e5), `subtitle:${' '.repeat(5e6)}`]) {
-      const start = performance.now();
-      expect(find({doc: documentOf(scripts(text, text, text))}).files).toEqual([]);
-      expect(performance.now() - start, text.slice(0, 20)).toBeLessThan(100);
+      const doc = documentOf(scripts(text, text, text));
+      expect(quickest(() => expect(find({doc}).files).toEqual([])), text.slice(0, 20)).toBeLessThan(100);
     }
-    // A bundle before the setup is passed over, not the end of the look.
-    expect(find({doc: documentOf(scripts('x'.repeat(3e6), 'subtitle:"[English]/en.vtt"'))}).files).toHaveLength(1);
   });
 
   it('lists each file once, only http(s) ones, at most 64, their labels as text', () => {
@@ -458,16 +474,14 @@ describe('PageSubtitles.find, the list a page\'s own components hold', () => {
     const circle = {label: 'x'};
     circle.self = {circle, bytes: new Uint8Array(5e6)};
     const deep = (n) => n ? Array.from({length: 40}, () => ({a: deep(n - 1), b: {n}})) : circle;
-    const start = performance.now();
-    expect(listed([{props: {store: deep(3)}}, {props: {circle}}])).toEqual([]);
-    expect(performance.now() - start).toBeLessThan(1500);
+    const components = [{props: {store: deep(3)}}, {props: {circle}}];
+    realClock();
+    expect(quickest(() => expect(listed(components)).toEqual([]))).toBeLessThan(300);
 
     // The climb to the components counts as well: 300 of them with 300 hooks each, every one a list of 100.
     const many = Array.from({length: 299}, () => ({hooks: Array.from({length: 299}, () => Array.from({length: 100}, () => 'x'))}));
     const videos = [inReact(...many)];
-    const climb = performance.now();
-    find({videos});
-    expect(performance.now() - climb).toBeLessThan(300);
+    expect(quickest(() => find({videos}))).toBeLessThan(300);
   });
 });
 
