@@ -320,8 +320,9 @@ updates, the Firefox API watch reports what each release changes for Android's W
 **In an emulator (2026-11-20):** `.github/workflows/android.yml` runs `tests/android/smoke.mjs`
 on every pull request and push to `main`, beside CI and not a release gate: Firefox for
 Android's current release (product-details) on an API 35 x86_64 emulator with software
-rendering, driven by geckodriver 0.37.1, the first that drives a release build (it has Firefox
-read its configuration through `am set-debug-app`; no USB debugging). The APK must carry
+rendering, driven by the runner image's geckodriver (0.37.1 was the first that drives a release build: it has Firefox
+read its configuration through `am set-debug-app`; no USB debugging. Until 2026-12-31 the workflow named that version, and nothing
+would have moved it). The APK must carry
 Mozilla's release signing certificate (`apksigner`, pinned digest). The GitHub build installs
 as a temporary add-on, its welcome page opens, its background answers the player page, the
 player plays the pinned `sample.mp4`, served from the runner through `adb reverse`; with "Use

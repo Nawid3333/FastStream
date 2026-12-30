@@ -8,8 +8,7 @@
 
 - **`ci.yml`** runs what `pnpm run verify` runs (including `test:pbm` and,
   since 2026-09-25, `verify:vtt` - it had been red for three days when nothing ran it -
-  and since 2026-09-30 `verify:fsaunpack`, which installs fsaunpack's own npm lockfile
-  and starts its express test server; `verify:ort` left the chain on 2026-09-30 with the
+  and since 2026-09-30 `verify:fsaunpack`, which starts fsaunpack's express test server; `verify:ort` left the chain on 2026-09-30 with the
   custom ONNX Runtime wasm it stamped, `verify:vad` and `verify:knob` on 2026-10-10 with
   the speech detector and the audio settings), plus a
   `workflows` job: actionlint with its
@@ -278,14 +277,14 @@
   log and `main`'s latest CI status, and the PR is labelled `ci-failed`. CI green:
   **nothing merges itself** (the owner's choice, 2026-10-02; from 2026-10-01 every kind
   did). One comment, no mention, no assignment: "ready to merge" for any kind (Dependabot
-  npm, fsaunpack, GitHub Actions, the actionlint/zizmor images, toolchain Node and pnpm,
+  npm, GitHub Actions, the actionlint/zizmor images, toolchain Node and pnpm,
   patched libraries) when it is not labelled `hold`, and only when its
   bot opened it (not a draft,
   against `main`) and its commits are the bot's or this workflow's merges of `main` (the
   owner's, made with their token; Dependabot's and those merges also signed by GitHub, as
   an author login is only the commit's e-mail, #170), it changes only what its kind
   changes (`package.json` + `pnpm-lock.yaml`; for pnpm only `packageManager`, the lockfile
-  untouched; fsaunpack's two files; `.nvmrc`; `.github/workflows` + `.github/actions`;
+  untouched; `.nvmrc`; `.github/workflows` + `.github/actions`;
   the two Dockerfiles; a re-cut's `pnpm-workspace.yaml`, `patches/`, `tools/sync-vendor.mjs`), the
   dependency review passed, it is mergeable, it contains the newest `main`
   (otherwise GitHub's update-branch runs, CI restarts and that run decides, at most 3
@@ -373,7 +372,7 @@
   60-day disabling): each entry of main's `.github/dependabot.yml` (read with awk as it is
   written: entries at two spaces, keys at four, directory items at six; a file it cannot read
   so fails the job) against the open Dependabot PRs, a branch counting for the entry of its
-  package manager whose directory it names (`dependabot/npm_and_yarn/fsaunpack/...`), else
+  package manager whose directory it names (`dependabot/npm_and_yarn/<directory>/...`), else
   the root one. It warns at the limit minus 2, at least 2 (or the limit, if lower): docker's
   limit is 2, and minus 2 would always warn. Security updates count too (GitHub keeps a
   separate limit for them, so this warns early, never late). Red for more than 14 days: since
@@ -805,15 +804,20 @@
   went, takes what they reach, and the PR lists it. Any other move fails the run, with no issue for
   the alert itself: it is fixed by hand. Until 2026-12-30 these moves failed it too, and two keys
   reaching one major (`minimatch@10` and `@11`, both `^11.0.8`) declined the alert: the route had
-  opened no PR by then. The fsaunpack lockfile stays on the issue route.
+  opened no PR by then.
   `update-prs.yml` reports on the PR as the kind `security`.
 - **`indirect-updates.yml`** (2026-12-30) moves the packages only other packages ask for, once a
   month. Dependabot's `dependency-type: indirect` does not exist for npm, and pnpm keeps a locked
   version while it fits, so they moved only with their parents or an alert: run on `main` at dfa255ef that day, the tool below moved
   113 of the 604 packages in the lockfile that `package.json` does not name.
-  - `tools/refresh-indirect.mjs` runs `pnpm update --depth Infinity` with a `!name` for each
-    package of `package.json` (Dependabot's) and each one with a pnpm patch (a patch nothing uses
-    stops pnpm: `ERR_PNPM_UNUSED_PATCH`, css-select 5.1.0 -> 5.2.2).
+  - `tools/refresh-indirect.mjs` runs `pnpm update --depth Infinity` with a `!name` for each one with a pnpm patch (a
+    patch nothing uses stops pnpm: `ERR_PNPM_UNUSED_PATCH`, css-select 5.1.0 -> 5.2.2). The packages of `package.json`
+    (Dependabot's) stay because `package.json` asks for exactly the version there is while pnpm runs. On its first day each
+    had a `!name` too, which also kept every other release of them back: js-yaml 4.3.2 (eslintrc's) with a high alert while 4.3.3
+    was 24 days old, and @types/node 22 (wdio's). Found 2026-12-31 by asking the registry about each of the 713 copies in the
+    lockfile; what is left behind since is asked for exactly (dash.js's @svta packages), patched, or an alias (react-is 18).
+  - `fsaunpack/` had an npm lockfile of its own, which only Dependabot's updates of express and express-rate-limit
+    reached: 8 of its 67 packages were behind that day. The two are in `package.json` now.
   - `minimumReleaseAge` of 3 days, as Dependabot waits. It also puts back a younger release that is
     in the lockfile already (minimatch 11.0.31, a security fix a day old, to 11.0.28), so the tool runs again
     with such a one exempt, and refuses a result in which anything went back or a direct package moved.

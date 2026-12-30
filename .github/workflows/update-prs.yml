@@ -33,7 +33,7 @@ name: Update PRs
 #   CI passed   a comment. "Ready to merge" when
 #               every one of these holds: opened by that bot and only its commits on it; it
 #               changes only what that kind of update changes (package.json and
-#               pnpm-lock.yaml; fsaunpack's two files; .nvmrc; workflow files; an image's
+#               pnpm-lock.yaml; .nvmrc; workflow files; an image's
 #               Dockerfile; a re-cut's files; tools/setup-dev-profile.mjs for uBlock
 #               Origin; tests/e2e/live-specs/player-libraries.json for the player
 #               libraries, whose live suite must have passed on the commit too: CI does not
@@ -255,11 +255,6 @@ jobs:
           ships=0
           case $BRANCH in
             patched/*|dependabot/npm_and_yarn/shipped-minor-and-patch-*) ships=1 ;;
-          esac
-          # fsaunpack, the archive helper with its own package.json and npm lockfile.
-          fsa=0
-          case $BRANCH in
-            dependabot/npm_and_yarn/fsaunpack/*) fsa=1 ;;
           esac
           # The backticks here and below are Markdown for the comment, not command substitution.
           # shellcheck disable=SC2016
@@ -700,13 +695,8 @@ jobs:
                 files=$(jq -r --arg f "$image" '.files[].path | select(. != $f)' "$RUNNER_TEMP/pr.json")
                 only=$image ;;
               *)
-                if [ "$fsa" = 1 ]; then
-                  files=$(jq -r '.files[].path | select(. != "fsaunpack/package.json" and . != "fsaunpack/package-lock.json")' "$RUNNER_TEMP/pr.json")
-                  only='fsaunpack/package.json and fsaunpack/package-lock.json'
-                else
-                  files=$(jq -r '.files[].path | select(. != "package.json" and . != "pnpm-lock.yaml")' "$RUNNER_TEMP/pr.json")
-                  only='package.json and pnpm-lock.yaml'
-                fi ;;
+                files=$(jq -r '.files[].path | select(. != "package.json" and . != "pnpm-lock.yaml")' "$RUNNER_TEMP/pr.json")
+                only='package.json and pnpm-lock.yaml' ;;
             esac
             if [ -n "$files" ]; then reasons+=("it changes $(tr '\n' ' ' <<< "$files" | sed 's/ $//'), not only $only"); fi
             if [ "$kind" = dependabot ] || [ "$kind" = actions ]; then
@@ -719,7 +709,7 @@ jobs:
             # A shipped library's major: Dependabot names the libraries in its commit message
             # (dependency-name), and main's .github/dependabot.yml names the shipped ones, in the
             # patterns of its shipped-minor-and-patch group.
-            if [ "$kind" = dependabot ] && [ "$ships" = 0 ] && [ "$fsa" = 0 ]; then
+            if [ "$kind" = dependabot ] && [ "$ships" = 0 ]; then
               shipped=$(gh api -H 'Accept: application/vnd.github.raw' "repos/$GH_REPO/contents/.github/dependabot.yml?ref=main" |
                 awk '/^[[:space:]]*shipped-minor-and-patch:[[:space:]]*$/ {f = 1; next} f && /^[[:space:]]*patterns:/ {print; exit}' |
                 grep -oE "'[^']+'" | tr -d "'" || true)

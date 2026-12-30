@@ -1771,33 +1771,6 @@ shipped_list_unreadable_waits() {
   check 'starts no CI on main' bash -c '! grep -qF "workflow run ci.yml --ref main" "$0"' "$STATE/gh.log"
 }
 
-# fsaunpack, the archive helper: its own package.json and npm lockfile.
-fsa_setup() {
-  setup
-  scenario=${FUNCNAME[1]}
-  export BRANCH='dependabot/npm_and_yarn/fsaunpack/express-5.3.0'
-  local meta=$'---\nupdated-dependencies:\n- dependency-name: express\n  dependency-version: 5.3.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...'
-  prview '["fsaunpack/package.json","fsaunpack/package-lock.json"]' \
-    "[$(commit 'dependabot[bot]' 'build(deps): bump express from 5.2.1 to 5.3.0 in /fsaunpack' "$meta")]"
-}
-
-fsaunpack_ready() {
-  fsa_setup
-  run_step
-  check 'exit 0' test "$rc" -eq 0
-  check 'ready to merge' ready
-  check 'build compared: fsaunpack ships nothing' has_call 'release download'
-}
-
-fsaunpack_other_file_waits() {
-  fsa_setup
-  prview '["fsaunpack/package.json","fsaunpack/package-lock.json","package.json"]' \
-    "[$(commit 'dependabot[bot]' 'build(deps): bump express from 5.2.1 to 5.3.0 in /fsaunpack')]"
-  run_step
-  check 'not called ready' not_ready
-  check 'names the file' grep -qF 'it changes package.json, not only fsaunpack/package.json and fsaunpack/package-lock.json' <(last_comment)
-}
-
 # A tooling update whose build differs is not ready: only the shipped group ships.
 # The owner's hold label keeps a pull request from "ready" that everything else allows.
 held_waits() {

@@ -50,7 +50,6 @@ on:
     branches: [main]
     paths:
       - pnpm-lock.yaml
-      - fsaunpack/package-lock.json
   workflow_dispatch:
 
 permissions: {}  # each job asks for what it needs
@@ -312,7 +311,7 @@ jobs:
               cat "$T/rows.md"
               cat <<EOF
 
-          Dependabot opens a pull request for a security fix when it can; when it cannot, the failed "Dependabot Updates" run on the Actions tab says why (a package the lockfile holds at several majors fails, as brace-expansion did on 2026-09-30). To fix it by hand, on a branch: \`pnpm update $package\` for \`pnpm-lock.yaml\`, or \`npm update $package\` in \`fsaunpack/\` for its lockfile, then check that \`git diff\` changes nothing but that package, and open a pull request. \`docs/maintenance.md\` has the details.
+          Dependabot opens a pull request for a security fix when it can; when it cannot, the failed "Dependabot Updates" run on the Actions tab says why (a package the lockfile holds at several majors fails, as brace-expansion did on 2026-09-30). To fix it by hand, on a branch: \`pnpm update $package\`, then check that \`git diff\` changes nothing but that package, and open a pull request. \`docs/maintenance.md\` has the details.
           EOF
               if [ -s "$T/why.md" ]; then
                 printf '\n**Why these are not automatic**\n\n'

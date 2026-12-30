@@ -1,47 +1,17 @@
 overrides:
-  # Dependabot #27/#14/#17/#19/#20/#18/#21, and #73 (serialize-javascript < 7.1.3, XSS through
-  # an unescaped </script>, mocha 12.0.3's ^7.1.1): these devDependencies (web-ext's
-  # firefox-profile, mocha's reporters) pin older
-  # transitive versions than what upstream has since patched. None of these ship
-  # in the extension; forcing the patched versions here avoids waiting on those
-  # maintainers to bump their own lockfiles.
-  adm-zip: ^0.6.1
-  serialize-javascript: ^7.1.3
-  # Dependabot #24/#25: the original extract-zip is unmaintained (no npm release
-  # since 2020, no commits since 2022) and has two unpatched symlink-traversal
-  # CVEs with no first_patched_version. electron/extract-zip is Electron's
-  # actively maintained fork, published as an explicit "drop-in replacement",
-  # and its 1.0.5 changelog fixes exactly this symlink-at-final-path-component
-  # class of bug. Same package name everywhere it's required, so no code change.
-  extract-zip: npm:@electron-internal/extract-zip@^1.0.5
   # whatwg-encoding is deprecated and its repository archived ("Use @exodus/bytes instead").
   # addons-linter's cheerio 1.2.0 (its newest, 2026-01) reaches it through encoding-sniffer
   # ^0.2.1. encoding-sniffer 1.x uses @exodus/bytes instead, and cheerio's main moved to ^1.0.2
   # on 2026-09-02 (cheeriojs/cheerio#5157) changing nothing but the version, its tests passing.
   # Only a 0.x request is replaced: a cheerio that asks for 1.x leaves this line inert.
   encoding-sniffer@0: ^1.0.2
-  # Dependabot #30-#42: webdriver (undici ^6.27.0) and addons-linter's cheerio
-  # (undici ^7.19.0) both allow the patched undici (6.28.1, 7.29.1), but pnpm
-  # keeps the locked 6.28.0 and 7.29.0 even on `pnpm update undici`, and
-  # Dependabot's own update ends in update_not_possible. One override per major,
-  # so each keeps its own. Dependabot #74-#79 (2026-10-23; two high, denial of service, and an
-  # integrity bypass): cheerio (^7.19.0) and webdriver and geckodriver (^8.11.2) allow the fixes,
-  # 7.30.1 and 8.12.2.
-  undici@6: ^6.28.1
+  # Dependabot #30-#42: cheerio (undici ^7.19.0) allows the patched undici (7.29.1), but pnpm keeps the
+  # locked 7.29.0 even on `pnpm update undici`, and Dependabot's own update ends in
+  # update_not_possible. One override per major, so each keeps its own. Dependabot #74-#79 (2026-10-23; two
+  # high, denial of service, and an integrity bypass): cheerio (^7.19.0) and webdriver and geckodriver
+  # (^8.11.2) allow the fixes, 7.30.1 and 8.12.2.
   undici@7: ^7.30.1
   undici@8: ^8.12.2
-  # Dependabot #59 (high): basic-ftp <= 6.2.0 parses a directory listing in quadratic time.
-  # @puppeteer/browsers -> proxy-agent -> pac-proxy-agent -> get-uri, whose newest release
-  # (8.0.1) still asks for ^5.3.1, brings 5.3.1, so the fix (6.2.1) needs this. 6.0.0's one
-  # breaking change refuses a separate transfer host (FTP bounce); get-uri's calls (access,
-  # lastMod, list, downloadTo, close) are unchanged, and it reaches basic-ftp only for a
-  # PAC file at an ftp:// address, which nothing here has.
-  basic-ftp: ^6.2.1
-  # GHSA-pqg4-j6r4-53mv (critical, published 2026-10-06): shell-quote's quote() lets a line
-  # terminator after a `{ comment }` token through, fixed in 1.11.0. web-ext -> fx-runner
-  # 1.6.0 (its newest) pins exactly 1.10.0. fx-runner calls only parse(), on a binary-args
-  # string that nothing here passes; 1.11/1.12 only add parse support for rarer syntax.
-  shell-quote: ^1.11.0
   # Dependabot #60, issue #301 (high, GHSA-86w9-cpqp-85rv): node-forge <= 1.4.0 accepts a
   # forged RSA PKCS#1 v1.5 signature, and no release fixes it (2026-10-11: four outside fix
   # PRs, no word from its maintainer since June). It comes only through web-ext ->
@@ -51,15 +21,10 @@ overrides:
   # reach it. Removing adbkit removes node-forge; `web-ext run -t firefox-android`, which
   # nothing here does, is what goes with it.
   'web-ext>@devicefarmer/adbkit': '-'
-  # Dependabot #81 (glob <= 14.0.1, an AbortSignal timeout that did not stop the walk) and #82
-  # (minimatch < 11.0.1, denial of service through globparts amplification), both published
-  # 2026-10-30, fixed only in the next major: WebdriverIO's @wdio/config asks for glob ^13,
-  # mocha and readdir-glob for minimatch ^10. Neither ships in the extension. The
-  # majors bring no change either uses (the e2e suites find their specs, ESLint its configs,
-  # with these), so each 13.x / 10.x request gets the fixed major. minimatch 3.x (ESLint 9,
-  # web-ext's addons-linter) is not affected.
-  glob@13: ^14.0.6
-  glob@14: ^14.0.6
+  # Dependabot #82 (minimatch < 11.0.1, denial of service through globparts amplification), published
+  # 2026-10-30, fixed only in the next major: mocha and readdir-glob ask for ^10. Does not ship in the
+  # extension, and the major brings no change either uses. minimatch 3.x (ESLint 9, web-ext's
+  # addons-linter) is not affected.
   # 2026-12-30: raised to ^11.0.25 (Dependabot #101)
   minimatch@10: ^11.0.25
   # Dependabot #87 (high, minimatch 11.0.0 - 11.0.6: quadratic compile time for long wildcard
@@ -69,10 +34,13 @@ overrides:
   # from this repo's own configs.
   # 2026-12-30: raised to ^11.0.25 (Dependabot #101)
   minimatch@11: ^11.0.25
+  # Dependabot #107 (medium, glob 10.4.0 - 15.0.4: with includeChildMatches off, an ignore pattern made from a folder's
+  # unescaped name), fixed only in 15.0.5. @wdio/config asks for ^14, mocha for ^13. 15 removed the streams and Node 18;
+  # what the two call (sync, hasMagic, Glob) is as before. Does not ship in the extension.
+  glob@13: ^15.0.5
+  glob@14: ^15.0.5
   # Dependabot #85 (critical, cross-spawn 7.0.0 - 7.0.x: command injection on Windows when
-  # spawning batch files, fixed in 7.1.0) and #84 (glob 13.0.5 - 14.0.5: `ignore` patterns lack
-  # the brace-expansion limit, fixed in 14.0.6). Both are devDependencies only: eslint, wdio,
-  # web-ext and addons-linter ask for ^7.0.x, WebdriverIO's @wdio/config and mocha for glob ^13 / ^14.
+  # spawning batch files, fixed in 7.1.0). devDependency only: eslint, wdio, web-ext and addons-linter ask for ^7.0.x.
   cross-spawn@7: ^7.1.0
   # Dependabot #88 (high, GHSA-37g9-w4hg-h9qr, ws 8.0.0 - 8.22.x: a peer that sends pings and
   # stops reading makes ws buffer the automatic pongs until memory runs out; fixed in 8.23.0).

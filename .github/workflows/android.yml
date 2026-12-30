@@ -19,9 +19,6 @@ permissions:
   contents: read
 
 env:
-  # The first geckodriver that drives a release build of Firefox for Android (docs/notes/build-and-release.md).
-  GECKODRIVER_VERSION: '0.37.1'
-  GECKODRIVER_SHA256: e815130ea95983e162ae91843b48d3a3ce991735635fce83a647afde21e09f7e
   # Mozilla's release key for Firefox for Android (CN=Release Engineering, O=Mozilla Corporation).
   FENIX_CERT_SHA256: a78b62a5165b4494b2fead9e76a280d22d937fee6251aece599446b2ea319b04
 
@@ -68,7 +65,7 @@ jobs:
         run: node tests/e2e/mp4FixtureCli.mjs ensure
 
       # The release users have (Mozilla's product-details), x86_64 for the emulator.
-      - name: Firefox for Android and geckodriver
+      - name: Firefox for Android
         run: |
           set -euo pipefail
           version=$(curl -sSf https://product-details.mozilla.org/1.0/mobile_versions.json | jq -r .version)
@@ -88,10 +85,6 @@ jobs:
             echo "::error::Firefox for Android is not signed by Mozilla's release key alone: ${signers:-no certificate}"
             exit 1
           fi
-          curl -sSfL -o "$RUNNER_TEMP/geckodriver.tar.gz" \
-            "https://github.com/mozilla/geckodriver/releases/download/v$GECKODRIVER_VERSION/geckodriver-v$GECKODRIVER_VERSION-linux64.tar.gz"
-          echo "$GECKODRIVER_SHA256  $RUNNER_TEMP/geckodriver.tar.gz" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/geckodriver.tar.gz" -C "$RUNNER_TEMP"
 
       # The emulator needs /dev/kvm, which the runner's user may not open (android-emulator-runner's README).
       - name: Let the emulator use KVM
@@ -111,7 +104,8 @@ jobs:
           disk-size: 6G
           emulator-options: -no-window -gpu software -no-audio -no-boot-anim -no-snapshot -no-metrics
           disable-animations: true
-          script: bash tests/android/ci.sh "$RUNNER_TEMP/fenix.apk" "$RUNNER_TEMP/geckodriver" android-smoke
+          # The runner image's geckodriver, which GitHub keeps at the newest release.
+          script: bash tests/android/ci.sh "$RUNNER_TEMP/fenix.apk" "$GECKOWEBDRIVER/geckodriver" android-smoke
 
       - name: Upload the screens and logs
         if: always()

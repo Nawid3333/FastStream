@@ -266,7 +266,7 @@ check 'the last alert has its row too' contains "$LOG" "| [45]($base/45) |"
 check 'records the alerts it lists' contains "$LOG" '<!-- alerts: 43 44 45 -->'
 check "and the other issue's" contains "$LOG" '<!-- alerts: 52 -->'
 check 'says how to fix it by hand' contains "$LOG" \
-  '`pnpm update brace-expansion` for `pnpm-lock.yaml`, or `npm update brace-expansion` in `fsaunpack/`'
+  '`pnpm update brace-expansion`, then check'
 check 'says a new alert is raised again' contains "$LOG" 'a new one for `ip-address` is.'
 check 'edits, comments on and closes nothing' lacks "$LOG" 'EDIT'
 check '(comments)' lacks "$LOG" 'COMMENT'

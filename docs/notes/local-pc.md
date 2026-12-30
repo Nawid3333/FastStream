@@ -9,14 +9,14 @@
 the owner's PC against what CI uses and reports (2026-10-01): Node of the `.nvmrc` major,
 npm's newest and the pinned pnpm, by `tools/newest-release.mjs` (CI's rule, `MIN_AGE_DAYS` in
 `tools/check-toolchain.mjs`: no wait since 2026-11-09); on a clean `main`, how far it is behind origin, `pnpm install
---frozen-lockfile`, fsaunpack's `npm ci --ignore-scripts`; and whether
+--frozen-lockfile`; and whether
 `%LOCALAPPDATA%\FastStreamMpvHost`'s host is the repository's (reinstalled by
 `native-host/install.ps1` with the installed mpv and Node paths). The check changes nothing
 and exits 2 when something is due; the .cmd then asks "Update these now?" and Y runs
 `-Apply` (Node: nodejs.org MSI, SHA-256 checked and OpenJS-signed, staged in a folder
 `tools/update-local-lib.ps1` locks to the user, Administrators and SYSTEM by SID (names are
 localized: "Administratoren" broke it on the owner's German Windows, 2026-10-03), admin
-prompt). The installs run only when a lockfile changed after the last install. WSL too
+prompt). The install runs only when the lockfile changed after the last one. WSL too
 (2026-10-04, instead of `wsl-releases.yml`'s issues): `wsl.exe --version` against
 microsoft/WSL's latest release (`newest-release.mjs wsl`), and
 `-Apply` runs `wsl --update`, then `wsl --shutdown` (which stops a running `verify:linux`).

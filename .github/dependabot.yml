@@ -29,9 +29,7 @@
 # "Update pull requests piling up", when an entry reaches its limit minus 2 (at least 2).
 #
 # Security updates are separate from this file (Settings > Code security >
-# Dependabot security updates) and still open a PR for any vulnerable package,
-# including the fsaunpack tool, which has its own package-lock.json (and its own
-# entry below for version updates).
+# Dependabot security updates) and still open a PR for any vulnerable package.
 version: 2
 updates:
   - package-ecosystem: 'npm'
@@ -74,20 +72,6 @@ updates:
       - dependency-name: 'gif.js'
       - dependency-name: 'hls.js'
       - dependency-name: 'mp4box'
-
-  # fsaunpack: the helper that unpacks a saved .fsa archive and serves it with
-  # express (fsaunpack/, its own package.json and package-lock.json). It is not
-  # part of the extension. CI installs that lockfile and starts the test server on a
-  # recorded archive (pnpm run verify:fsaunpack), with install scripts off. update-prs.yml
-  # calls a PR ready to merge when it changes only fsaunpack/package.json and
-  # fsaunpack/package-lock.json.
-  - package-ecosystem: 'npm'
-    directory: '/fsaunpack'
-    schedule:
-      interval: 'daily'
-    open-pull-requests-limit: 5
-    labels:
-      - 'dependencies'
 
   # Workflow actions are pinned to a commit SHA with the version as a comment,
   # so a moved or hijacked tag cannot change what runs next to the AMO signing

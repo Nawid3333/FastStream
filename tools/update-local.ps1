@@ -26,8 +26,7 @@ What it checks, and what -Apply does about it:
   - The repository: on main with nothing uncommitted, how many commits main is behind origin
     (the check reports against what git already knows; -Apply fetches, then runs
     git pull --ff-only), then pnpm install --frozen-lockfile into the store node_modules was
-    installed from, and fsaunpack's npm ci (scripts off) when it is installed: each only when
-    its lockfile changed after its last install.
+    installed from, only when the lockfile changed after its last install.
   - The mpv helper: whether %LOCALAPPDATA%\FastStreamMpvHost's copy is the repository's;
     -Apply runs native-host\install.ps1 again, with the mpv and Node paths it was installed
     with.
@@ -300,21 +299,6 @@ Invoke-Step 'The repository' {
             }
             else {
                 Note 'node_modules: installed from the current pnpm-lock.yaml'
-            }
-            $unpack = Join-Path $repo 'fsaunpack'
-            if (Test-Path -LiteralPath (Join-Path $unpack 'node_modules')) {
-                if (Test-ChangedSince (Join-Path $unpack 'package-lock.json') (Join-Path $unpack 'node_modules\.package-lock.json')) {
-                    Push-Location $unpack
-                    try {
-                        Invoke-Change 'fsaunpack: npm ci --ignore-scripts' { & npm ci --ignore-scripts }
-                    }
-                    finally {
-                        Pop-Location
-                    }
-                }
-                else {
-                    Note 'fsaunpack: node_modules installed from the current package-lock.json'
-                }
             }
         }
     }
