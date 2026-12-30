@@ -9,7 +9,7 @@
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
-import {lockVersions, otherMoves, patchedNames} from './security-overrides.mjs';
+import {cmpVersions, lockDependencies, otherMoves, packageKeyToNameVersion, patchedNames} from './security-overrides.mjs';
 
 // As long as Dependabot waits: nobody reads a hundred releases, and most bad ones are found within days.
 const MIN_AGE_DAYS = 3;
@@ -30,21 +30,51 @@ export function updateArgs(stay, held) {
   ];
 }
 
-/** @param {string} a @param {string} b @return {number} */
-const compare = (a, b) => a.localeCompare(b, 'en', {numeric: true});
 const majorOf = (/** @type {string} */ version) => version.split('.')[0];
+
+/**
+ * @param {string} lockText
+ * @return {Map<string, Map<string, Map<string, Set<string>>>>} Package, its version, what it depends on: the versions it gets.
+ */
+function resolved(lockText) {
+  const all = new Map();
+  for (const [id, needs] of lockDependencies(lockText)) {
+    const {name, version} = /** @type {{name: string, version: string}} */ (packageKeyToNameVersion(id));
+    const versions = all.get(name) ?? all.set(name, new Map()).get(name);
+    const own = versions.get(version) ?? versions.set(version, new Map()).get(version);
+    for (const need of needs) {
+      const got = /** @type {{name: string, version: string}} */ (packageKeyToNameVersion(need));
+      own.set(got.name, (own.get(got.name) ?? new Set()).add(got.version));
+    }
+  }
+  return all;
+}
 
 /**
  * @param {string} before
  * @param {string} after
- * @return {string[]} name@version of the releases gone for an older one of their major, with no newer one new.
+ * @param {boolean} [moved] - Also in packages that went to a newer release themselves, which may ask for the older one.
+ * @return {string[]} name@version of the releases that a package had, and has an older one of the same major for now.
  */
-export function lowered(before, after) {
-  const now = lockVersions(after);
-  return otherMoves(before, after, []).stray.flatMap(({name, from, to}) => from
-      .filter((version) => [...now.get(name) ?? []].some((left) => majorOf(left) === majorOf(version) && compare(left, version) < 0) &&
-        !to.some((added) => compare(added, version) > 0))
-      .map((version) => `${name}@${version}`));
+export function lowered(before, after, moved = false) {
+  const was = resolved(before);
+  /** @type {Set<string>} */
+  const back = new Set();
+  for (const [name, versions] of resolved(after)) {
+    const old = was.get(name);
+    for (const [version, needs] of versions) {
+      const earlier = old?.get(version) ??
+        (moved && old?.get([...old.keys()].filter((v) => cmpVersions(v, version) < 0).sort(cmpVersions).at(-1) ?? ''));
+      if (!earlier) continue;
+      for (const [need, got] of needs) {
+        for (const had of earlier.get(need) ?? []) {
+          const same = [...got].filter((v) => majorOf(v) === majorOf(had));
+          if (same.length && same.every((v) => cmpVersions(v, had) < 0)) back.add(`${need}@${had}`);
+        }
+      }
+    }
+  }
+  return [...back].sort();
 }
 
 /**
@@ -79,7 +109,7 @@ export function refresh(before, stay, update) {
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const after = update(updateArgs(stay, held));
     // The wait puts back a younger release the lockfile has already, such as a security fix: that one is let through.
-    const back = lowered(before, after).filter((id) => !held.includes(id));
+    const back = lowered(before, after, true).filter((id) => !held.includes(id));
     if (!back.length) return after;
     held.push(...back);
   }

@@ -2,24 +2,36 @@ import {describe, expect, it} from 'vitest';
 import {lowered, problems, refresh, updateArgs} from '../../tools/refresh-indirect.mjs';
 
 /**
- * @param {string[]} packages - name@version.
- * @param {string} [vite] - The direct dependency's version, as the lockfile gives it.
+ * @param {string[]} packages - name@version. The first of a name is what the package "1st" gets, and so on.
+ * @param {{vite?: string, users?: Object<string, string>}} [more] - The direct dependency's version, as the lockfile gives
+ *   it, and the version a user is at when it is not 1.0.0.
  * @return {string} A lockfile.
  */
-const lock = (packages, vite = '8.4.6(tsx@4.23.15)') => [
-  'lockfileVersion: \'9.0\'',
-  'importers:',
-  '  .:',
-  '    devDependencies:',
-  '      vite:',
-  '        specifier: ^8.4.6',
-  `        version: ${vite}`,
-  'packages:',
-  ...packages.map((id) => `  ${id}:\n    resolution: {integrity: sha512-A}`),
-  'snapshots:',
-  ...packages.map((id) => `  ${id}: {}`),
-  '',
-].join('\n');
+const lock = (packages, {vite = '8.4.6(tsx@4.23.15)', users = {}} = {}) => {
+  /** @type {Object<string, string[]>} */
+  const needs = {};
+  for (const [i, id] of packages.entries()) {
+    const name = id.slice(0, id.lastIndexOf('@'));
+    const nth = packages.slice(0, i).filter((other) => other.startsWith(`${name}@`)).length;
+    const user = `user-${nth + 1}`;
+    (needs[`${user}@${users[user] ?? '1.0.0'}`] ??= []).push(`${name}: ${id.slice(name.length + 1)}`);
+  }
+  const every = [...new Set(packages), ...Object.keys(needs)];
+  return [
+    'lockfileVersion: \'9.0\'',
+    'importers:',
+    '  .:',
+    '    devDependencies:',
+    '      vite:',
+    '        specifier: ^8.4.6',
+    `        version: ${vite}`,
+    'packages:',
+    ...every.map((id) => `  ${id}:\n    resolution: {integrity: sha512-A}`),
+    'snapshots:',
+    ...every.map((id) => (needs[id] ? `  ${id}:\n    dependencies:\n${needs[id].map((need) => `      ${need}`).join('\n')}` : `  ${id}: {}`)),
+    '',
+  ].join('\n');
+};
 
 describe('refresh-indirect', () => {
   it('leaves the given packages alone, and waits three days for the others but not for those held', () => {
@@ -40,10 +52,33 @@ describe('refresh-indirect', () => {
     expect(lowered(lock(['a@1.9.0']), lock(['a@1.10.0']))).toEqual([]);
     // Its older copy is another package's; this one went on to a new major.
     expect(lowered(lock(['sax@1.2.1', 'sax@1.6.1']), lock(['sax@1.2.1', 'sax@2.0.1']))).toEqual([]);
-    expect(lowered(lock(['a@1.0.0', 'a@1.0.2']), lock(['a@1.0.0']))).toEqual(['a@1.0.2']);
+    expect(lowered(lock(['a@1.0.0', 'a@1.0.2']), lock(['a@1.0.0', 'a@1.0.0']))).toEqual(['a@1.0.2']);
+    expect(lowered(lock(['a@1.0.0']), lock(['a@1.0.0-rc.1']))).toEqual(['a@1.0.0']);
     expect(lowered(lock(['a@1.0.0', 'gone@1.0.0']), lock(['a@1.0.0']))).toEqual([]);
     // Nothing asks for the 11.x any more; the 3.x is another package's.
     expect(lowered(lock(['minimatch@3.1.5', 'minimatch@11.0.31']), lock(['minimatch@3.1.5']))).toEqual([]);
+  });
+
+  it('looks at what each package gets, not at which releases there are', () => {
+    // The second goes on to the third's; 1.0.2 is gone and 1.0.0 is still there.
+    expect(lowered(lock(['a@1.0.0', 'a@1.0.2', 'a@1.0.3']), lock(['a@1.0.0', 'a@1.0.3', 'a@1.0.3']))).toEqual([]);
+    // The first goes back while the second goes on.
+    expect(lowered(lock(['a@1.0.2', 'a@1.0.3']), lock(['a@1.0.1', 'a@1.0.4']))).toEqual(['a@1.0.2']);
+    expect(lowered(lock(['a@1.0.2', 'a@1.0.3']), lock(['a@1.0.1', 'a@2.0.0']))).toEqual(['a@1.0.2']);
+  });
+
+  it('lets a package that went on ask for an older release, once the wait is not what gave it', () => {
+    const before = lock(['a@1.0.5']);
+    const after = lock(['a@1.0.4'], {users: {'user-1': '1.1.0'}});
+    expect(lowered(before, after)).toEqual([]);
+    expect(lowered(before, after, true)).toEqual(['a@1.0.5']);
+    let rounds = 0;
+    expect(refresh(before, [], (args) => {
+      expect(args.includes('--config.minimumReleaseAgeExclude=a@1.0.5')).toBe(rounds++ === 1);
+      return after;
+    })).toBe(after);
+    expect(rounds).toBe(2);
+    expect(problems(before, after)).toEqual([]);
   });
 
   it('runs again with what the wait put back let through, until nothing goes back', () => {
@@ -71,8 +106,8 @@ describe('refresh-indirect', () => {
 
   it('refuses a lockfile in which a package of package.json moved, or one went back', () => {
     const before = lock(['a@1.0.0']);
-    expect(problems(before, lock(['a@1.0.1'], '8.4.6(tsx@4.23.18)'))).toEqual([]);
-    expect(problems(before, lock(['a@1.0.1'], '8.4.7(tsx@4.23.18)'))).toEqual(['a package of package.json moved, or a setting of the lockfile']);
+    expect(problems(before, lock(['a@1.0.1'], {vite: '8.4.6(tsx@4.23.18)'}))).toEqual([]);
+    expect(problems(before, lock(['a@1.0.1'], {vite: '8.4.7(tsx@4.23.18)'}))).toEqual(['a package of package.json moved, or a setting of the lockfile']);
     expect(problems(lock(['a@1.0.2']), lock(['a@1.0.1']))).toEqual(['older than before: a@1.0.2']);
   });
 });

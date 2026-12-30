@@ -84,7 +84,7 @@ function cmpTriples(a, b) {
  * @param {string} b
  * @returns {number}
  */
-function cmpVersions(a, b) {
+export function cmpVersions(a, b) {
   const pa = splitVersion(a);
   const pb = splitVersion(b);
   if (!pa || !pb) throw new Error(`cannot compare versions '${a}' and '${b}'`);
@@ -251,7 +251,7 @@ function lockSectionKeys(docLines, header) {
  * @param {string} rawKey
  * @returns {{ name: string, version: string } | null}
  */
-function packageKeyToNameVersion(rawKey) {
+export function packageKeyToNameVersion(rawKey) {
   const key = unquote(rawKey);
   const paren = key.indexOf('('); // snapshot peer suffix: name@version(peers...)
   const bare = paren === -1 ? key : key.slice(0, paren);
