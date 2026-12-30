@@ -16,11 +16,12 @@
   bundled shellcheck over every workflow.
 - **`pnpm run check` before every push** (2026-12-30, `tools/check.mjs`): ESLint, types, unit tests, build and
   addons-linter side by side, and CI's workflow checks in WSL when the branch changed a workflow or a tool: a minute on the
-  owner's PC, where `verify` takes most of an hour. Six of the last twelve red CI runs were a type or unit test error it
-  shows before the push. `--e2e` then runs the browser specs the branch changed, except those that open mpv.
+  owner's PC, where `verify` takes most of an hour. Five of the last twelve red CI runs failed on types or a unit
+  test, which it runs. `--e2e` then runs the browser specs the branch changed, except those that open mpv.
   `tests/unit/check.test.mjs` fails when CI's "Lint, test and build" job gets a step it lacks.
   Everything running at once is on purpose: the unit tests meet a busy machine, as on GitHub. What that showed:
-  - Tests that compared the clock with a limit. A pause of 31 ms on GitHub's runner turned main red (run 52776286249).
+  - Tests that compared the clock with a limit. A pause of GitHub's runner turned main red (run 52776286249; 31 ms are
+    enough for that failure).
     `tests/unit/helpers/quickly.mjs` measures CPU time instead, at least four times below each limit; ESLint refuses
     `expect(performance.now() - start).toBeLess...` in unit tests. vitest's own limit is 30 s: 5 s, its default, ended a
     test that takes 0.5 s.
@@ -29,12 +30,12 @@
   - `keep-buffer-ways-back.e2e.mjs` allowed half of the parts to be fetched again, and how many are is the machine's
     speed: 23 of 42 on GitHub's runner. A player that does not use the kept data fetches all, which is the limit now.
   - `update-prs-decide.test.sh` took 74 of the 75 s of the workflow tests; its 158 scenarios run side by side now: 13 s.
-- **Run it here before pushing, the way CI runs it** (2026-09-25; PR #20 passed locally
+- **All of it here, the way CI runs it** (2026-09-25; PR #20 passed locally
   and failed on CI). The e2e fixtures are built with the machine's ffmpeg: CI's has
   libx264, a local LGPL build only libopenh264, and only libx264 makes B-frames. The
   fixtures no longer depend on that (the DASH and HLS ones are encoded with `-bf 0
-  -sc_threshold 0`; the B-frame one is copied from `sample.mp4`). Before a push, run
-  both halves of CI here: `pnpm run verify` (Windows), and **`pnpm run verify:linux`**,
+  -sc_threshold 0`; the B-frame one is copied from `sample.mp4`). It takes both
+  halves of CI: `pnpm run verify` (Windows), and **`pnpm run verify:linux`**,
   which runs CI's Linux verify job and its workflows job (actionlint, zizmor, and the `run:`
   scripts' tests in `tests/workflows`) in WSL, on the newest Ubuntu release GitHub offers,
   read from the runner image table `runner-images.yml` reads, so it follows GitHub; a release
