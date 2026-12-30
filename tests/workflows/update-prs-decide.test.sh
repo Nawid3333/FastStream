@@ -1468,6 +1468,7 @@ indirect_review_missing_waits() {
   echo '{"check_runs":[]}' > "$STATE/checkruns.json"
   run_step
   check 'not called ready' not_ready
+  check 'says how to have it decided again' grep -qF 'start update-prs.yml by hand with run_id 555 and branch toolchain/indirect-packages' <(last_comment)
   check 'names the review' grep -qF 'its dependency review ("Review dependency changes", started on this branch) is missing' <(last_comment)
 }
 

@@ -269,7 +269,7 @@ jobs:
               actions) printf 'Dependabot moves the pinned commit and its version comment together; the release notes are linked above.\n' ;;
               pnpm|node|ublock|image) printf 'Closing this pull request skips this version for good; toolchain-updates.yml raises the next one.\n' ;;
               players) printf 'toolchain-updates.yml rebuilds this pull request in place when a newer release comes. Closing it skips this set of versions; the next set comes as a pull request of its own.\n' ;;
-              indirect) printf 'Closing this pull request skips this month. To hold one package back, give it an exact version in the `overrides` of `pnpm-workspace.yaml` on main and start indirect-updates.yml again: it rebuilds this one.\n' ;;
+              indirect) printf 'Closing this pull request skips this month. To hold one package back, give it an exact version in the `overrides` of `pnpm-workspace.yaml`, run `pnpm install`, and bring that file and `pnpm-lock.yaml` to main together: this pull request is then rebuilt without it.\n' ;;
               security) printf 'security-alerts.yml rebuilds this pull request in place every day from the open alerts. Closing it without merging hands its alerts back to you as "Security alert" issues.\n' ;;
               patched) printf 'How to take it by hand: `docs/updating-patched-libraries.md`. Closing this pull request skips this version for good.\n' ;;
               *) ;;
@@ -633,7 +633,10 @@ jobs:
           # that did not pass is named.
           if [ "$kind" = patched ] || [ "$kind" = indirect ] || [ "$kind" = security ]; then
             review=$(review_of "$SHA")
-            if [ "$review" != success ]; then reasons+=("its dependency review (\"Review dependency changes\", started on this branch) is $review"); fi
+            # Its end starts nothing: this workflow follows CI's.
+            if [ "$review" != success ]; then
+              reasons+=("its dependency review (\"Review dependency changes\", started on this branch) is $review (once it has passed, start update-prs.yml by hand with run_id $RUN_ID and branch $BRANCH)")
+            fi
           fi
           if [ ${#reasons[@]} = 0 ]; then
             if [ "$(jq -r .isDraft <<< "$pr")" = true ]; then reasons+=('it is a draft'); fi

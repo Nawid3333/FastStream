@@ -38,7 +38,7 @@ check 'hands over the lockfile, on this commit' test "$(cat "$here/log")" = 'too
   check 'one that is new' contains "$here/body.md" '| `@s/new` | (new) | 1.0.0 |'
   check 'one that is gone' contains "$here/body.md" '| `old` | 1.0.0 | (gone) |'
   check 'how old a release is' contains "$here/body.md" 'at least 3 days old'
-  check 'what to do about a package that breaks something' contains "$here/body.md" 'in the `overrides` of `pnpm-workspace.yaml` on `main`'
+  check 'what to do about a package that breaks something' contains "$here/body.md" 'in the `overrides` of `pnpm-workspace.yaml`, run `pnpm install`, and bring that file and `pnpm-lock.yaml` to `main` together'
   check 'what closing it does' contains "$here/body.md" 'Closing it skips this month'
   check 'the run' contains "$here/body.md" 'https://example.invalid/run'
 }

@@ -150,8 +150,9 @@ export function run(command, args, limit = LimitMinutes) {
 
 /** @return {{command: string, args?: string[]}|{missing: string}} What runs CI's workflow checks here. */
 function workflowChecks() {
+  // Without shellcheck, actionlint leaves the run: scripts unchecked and says nothing.
   if (process.platform !== 'win32') {
-    const absent = ['actionlint', 'zizmor'].filter((tool) => spawnSync(tool, ['--version']).error);
+    const absent = ['actionlint', 'shellcheck', 'zizmor'].filter((tool) => spawnSync(tool, ['--version']).error);
     return absent.length ? {missing: `needs ${absent.join(' and ')}, which tools/linux/setup.sh installs`} :
       {command: 'actionlint && zizmor --offline --format plain .github/ && bash tests/workflows/run.sh'};
   }
@@ -160,7 +161,7 @@ function workflowChecks() {
   if (!distro) return {missing: once};
   /** @param {...string} args */
   const wsl = (...args) => spawnSync('wsl.exe', ['-d', distro, '-u', 'faststream', '-e', ...args], {encoding: 'utf8'});
-  if (wsl('which', 'actionlint', 'zizmor').status !== 0) return {missing: once};
+  if (wsl('which', 'actionlint', 'shellcheck', 'zizmor').status !== 0) return {missing: once};
   const there = wsl('wslpath', '-a', root).stdout.trim();
   if (!there.startsWith('/')) return {missing: `WSL gives no path for ${root}`};
   return {command: 'wsl.exe', args: ['-d', distro, '-u', 'faststream', '-e', 'bash', `${there}/tools/linux/verify.sh`, there, 'workflows']};

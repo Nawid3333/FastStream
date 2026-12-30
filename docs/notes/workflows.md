@@ -807,7 +807,8 @@
   `update-prs.yml` reports on the PR as the kind `security`.
 - **`indirect-updates.yml`** (2026-12-30) moves the packages only other packages ask for, once a
   month. Dependabot's `dependency-type: indirect` does not exist for npm, and pnpm keeps a locked
-  version while it fits, so they moved only with their parents or an alert (117 of 634 were behind).
+  version while it fits, so they moved only with their parents or an alert: run on `main` at dfa255ef that day, the tool below moved
+  113 of the 604 packages in the lockfile that `package.json` does not name.
   - `tools/refresh-indirect.mjs` runs `pnpm update --depth Infinity` with a `!name` for each
     package of `package.json` (Dependabot's) and each one with a pnpm patch (a patch nothing uses
     stops pnpm: `ERR_PNPM_UNUSED_PATCH`, css-select 5.1.0 -> 5.2.2).
@@ -824,6 +825,8 @@
     The branch moves with GraphQL's `updateRefs` and its `beforeOid`, which GitHub refuses when someone pushed since the
     script looked; REST's forced update has no such condition. Tried with the workflow's
     own token (2026-12-30): allowed, except for a commit whose workflow files are not main's, which REST refuses it too.
+    One package is held back by an exact override and the lockfile `pnpm install` writes for it, both on main (tried
+    with agent-base 9.0.0). The override alone fails the run: the lockfile's own list of overrides changes.
     A pull request closed while its run goes on is not opened again: closing it is the owner's no. A run that starts
     itself again hands its number on (`had_pr`).
 - **The Security tab's count also holds CodeQL code scanning** (2026-10-03). GitHub's

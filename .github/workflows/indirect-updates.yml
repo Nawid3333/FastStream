@@ -140,7 +140,7 @@ jobs:
           # shellcheck disable=SC2016
           {
             printf 'Packages that `package.json` does not name: other packages bring them, and Dependabot updates only the named ones. Each goes to its newest release within the range asked for that is at least 3 days old.\n\n'
-            printf 'Only `pnpm-lock.yaml` changes. The packages of `package.json` stay, and so do the ones with a pnpm patch. If CI fails because of one package, hold that one with an exact version in the `overrides` of `pnpm-workspace.yaml` on `main`, and start this workflow again.\n\n'
+            printf 'Only `pnpm-lock.yaml` changes. The packages of `package.json` stay, and so do the ones with a pnpm patch. If CI fails because of one package, hold that one: give it an exact version in the `overrides` of `pnpm-workspace.yaml`, run `pnpm install`, and bring that file and `pnpm-lock.yaml` to `main` together. This pull request is then rebuilt without it.\n\n'
             printf '`update-prs.yml` says here once CI has run whether it is ready to merge. Closing it skips this month.\n\n'
             # 0 when packages only share other releases of those there are.
             printf '<details><summary>Packages with other releases than before: %s</summary>\n\n| Package | From | To |\n| --- | --- | --- |\n' "$(jq length result/moved.json)"
