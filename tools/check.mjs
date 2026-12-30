@@ -115,7 +115,7 @@ function stopWithThis() {
  * @param {number} [limit] - In minutes.
  * @return {Promise<{ok: boolean, output: string}>}
  */
-function run(command, args, limit = LimitMinutes) {
+export function run(command, args, limit = LimitMinutes) {
   return new Promise((resolve) => {
     const env = {...process.env};
     const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH';
@@ -131,15 +131,19 @@ function run(command, args, limit = LimitMinutes) {
     live.add(child);
     let output = '';
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', (text) => output += text);
+    let late = false;
     const timer = setTimeout(() => {
-      output += `\nStopped: not done after ${limit} minutes.\n`;
+      late = true;
       stopTree(child);
+      // What the command started may hold them open when the command itself has ended.
+      for (const stream of [child.stdout, child.stderr]) stream.destroy();
     }, limit * 60 * 1000);
     child.on('error', (error) => output += error.message);
     child.on('close', (code) => {
       clearTimeout(timer);
       live.delete(child);
-      resolve({ok: code === 0, output});
+      if (late) output += `\nStopped: not done after ${limit} minutes.\n`;
+      resolve({ok: code === 0 && !late, output});
     });
   });
 }
@@ -171,6 +175,9 @@ export async function main(args, checks = CHECKS) {
     console.error('usage: node tools/check.mjs [--e2e]');
     return 2;
   }
+  // First, so that an error here (no origin/main) does not come after a minute of checks.
+  const changedSpecs = args.includes('--e2e') ?
+    specsFor(changedFiles().filter((file) => fs.existsSync(path.join(root, file)))) : {runs: [], left: []};
   /** @type {Array<{name: string, output: string}>} */
   const failed = [];
   /** @type {string[]} */
@@ -216,18 +223,15 @@ export async function main(args, checks = CHECKS) {
     return undefined;
   }));
 
-  if (args.includes('--e2e')) {
-    const {runs, left} = specsFor(changedFiles().filter((file) => fs.existsSync(path.join(root, file))));
-    const quickFailed = failed.length > 0;
-    // One after another: they listen on the same ports.
-    for (const {config, specs} of runs) {
-      const name = specs.map((file) => path.posix.basename(file)).join(', ');
-      const wdio = ['node_modules/@wdio/cli/bin/wdio.js', 'run', config, ...specs.flatMap((file) => ['--spec', file])];
-      if (quickFailed) leaveOut(name, 'a quick check failed');
-      else await report(name, () => run('node', wdio, E2eLimitMinutes));
-    }
-    for (const file of left) leaveOut(path.posix.basename(file), 'it opens mpv, or its suite has a run of its own');
+  const quickFailed = failed.length > 0;
+  // One after another: they listen on the same ports.
+  for (const {config, specs} of changedSpecs.runs) {
+    const name = specs.map((file) => path.posix.basename(file)).join(', ');
+    const wdio = ['node_modules/@wdio/cli/bin/wdio.js', 'run', config, ...specs.flatMap((file) => ['--spec', file])];
+    if (quickFailed) leaveOut(name, 'a quick check failed');
+    else await report(name, () => run('node', wdio, E2eLimitMinutes));
   }
+  for (const file of changedSpecs.left) leaveOut(path.posix.basename(file), 'it opens mpv, or its suite has a run of its own');
 
   for (const {name, output} of failed) {
     // What failed comes last in each one's output.

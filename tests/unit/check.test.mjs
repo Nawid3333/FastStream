@@ -1,6 +1,8 @@
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {CHECKS, main, specsFor} from '../../tools/check.mjs';
+import {CHECKS, main, run, specsFor} from '../../tools/check.mjs';
 
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 
@@ -57,7 +59,10 @@ describe('its exit code and last lines', () => {
     const code = await main(args, checks);
     return {code, said: log.mock.calls.flat().join('\n')};
   };
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it('0 when all passed', async () => {
     const {code, said} = await quick([{name: 'build', command: ends(0)}, {name: 'one', command: ends(0)}]);
@@ -78,6 +83,42 @@ describe('its exit code and last lines', () => {
     expect(code).toBe(1);
     expect(said).toMatch(/ok .* one/);
     expect(said).toMatch(/Failed: build\nNot run here: reads it$/);
+  });
+
+  it('a command over its time limit has failed', async () => {
+    const {ok, output} = await run('node', ['-e', 'setTimeout(() => {}, 30000)'], 0.01);
+    expect(ok).toBe(false);
+    expect(output).toContain('Stopped: not done after 0.01 minutes');
+  });
+
+  it('also when it has ended well, and something it started goes on', async () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'check-'));
+    const alone = path.join(folder, 'alone');
+    // Says so once what started it is gone.
+    fs.writeFileSync(path.join(folder, 'goes-on.cjs'), `setTimeout(() => process.exit(), 30000);
+      const look = setInterval(() => {
+        try {
+          if (process.ppid === Number(process.argv[2])) return void process.kill(process.ppid, 0);
+        } catch {}
+        clearInterval(look);
+        require('node:fs').writeFileSync(__dirname + '/alone', String(process.pid));
+      }, 20);`);
+    fs.writeFileSync(path.join(folder, 'starts-it.cjs'), `require('node:child_process').spawn(process.execPath,
+      [__dirname + '/goes-on.cjs', process.pid], {stdio: ['ignore', 1, 2], detached: true, windowsHide: true}).unref();`);
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+    const result = run('node', [path.join(folder, 'starts-it.cjs')], 5);
+    await new Promise((resolve) => {
+      const look = setInterval(() => {
+        if (!fs.existsSync(alone) || !fs.readFileSync(alone, 'utf8')) return;
+        clearInterval(look);
+        resolve(undefined);
+      }, 20);
+    });
+    await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+    expect((await result).ok).toBe(false);
+    // Throws when it is not there any more: then its end was waited for.
+    process.kill(Number(fs.readFileSync(alone, 'utf8')));
+    fs.rmSync(folder, {recursive: true});
   });
 
   it('2 for an option it does not know', async () => {
