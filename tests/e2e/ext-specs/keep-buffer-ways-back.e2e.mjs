@@ -324,9 +324,9 @@ describe('Every way back to a video', function() {
       expect(result.buffered).toBeGreaterThan(0);
       expect(result.tookBack?.of).toBeGreaterThan(0);
       expect(result.tookBack.checked).toBe(true);
-      // The kept data is used once a part downloaded anew is the same: the parts asked for before that come again
-      // (1 to 23 measured on this fast local server, of 35 to 100), never all.
-      expect(result.again).toBeLessThan(result.buffered / 2);
+      // The kept data is used once a part downloaded anew is the same: the parts asked for before that come again.
+      // How many is the machine's speed (1 to 17 of 100 here, 23 of 42 on GitHub's runner); all, when it is not used.
+      expect(result.again).toBeLessThan(result.buffered);
       expect(result.failed).toBe(false);
     });
   }
@@ -384,9 +384,8 @@ describe('Every way back to a video', function() {
       expect(other.checked).toBe(false);
       expect(own.checked).toBe(true);
       expect(own.taken).toBeGreaterThan(0);
-      // As in the cases above: the parts asked for before the check's word, never all. The check and the stash's
-      // answer take 40 to 70 ms; a CI machine that stalls for a moment gets more parts from this fast server (11 of 45).
-      expect(again).toBeLessThan(first.downloaded.size / 2);
+      // As in the cases above: the parts asked for before the check's word, never all.
+      expect(again).toBeLessThan(first.downloaded.size);
       expect(state.failed).toBe(false);
     });
   }
