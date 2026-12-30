@@ -3,8 +3,8 @@
 rules:
   # workflow_run starts these with the repository's token after another workflow's run. Both
   # act only on runs of this repository (auto-release.yml checks the run's repository, branch
-  # and event; update-prs.yml checks each pull request's author, commits and files before it
-  # merges one), and neither checks out or runs code from a fork.
+  # and event; update-prs.yml checks each pull request's author, commits and files, and merges
+  # none), and neither checks out or runs code from a fork.
   dangerous-triggers:
     ignore:
       - auto-release.yml

@@ -14,9 +14,8 @@
   the speech detector and the audio settings), plus a
   `workflows` job: actionlint with its
   bundled shellcheck over every workflow.
-- **`pnpm run check` before every push** (2026-12-30, `tools/check.mjs`): the build, then ESLint, types, unit tests and
-  addons-linter side by side, and CI's workflow checks in WSL: a minute on the
-  owner's PC, where `verify` takes most of an hour. Five of the last twelve red CI runs failed on types or a unit
+- **`pnpm run check` before every push** (2026-12-30, `tools/check.mjs`): the build, then side by side what else
+  CI's "Lint, test and build" job runs, and its workflow checks in WSL: a minute on the owner's PC, where `verify` takes most of an hour. Five of the last twelve red CI runs failed on types or a unit
   test, which it runs. `--e2e` then runs the browser specs the branch changed, except those that open mpv
   or whose suite has a run of its own (live sites, an account).
   `tests/unit/check.test.mjs` fails when CI's "Lint, test and build" job gets a step it lacks.
@@ -30,7 +29,8 @@
     the three modules it uses: with no module analysis cache, PowerShell reads every module there is (104 there).
   - `keep-buffer-ways-back.e2e.mjs` allowed half of the parts to be fetched again, and how many are is the machine's
     speed: 23 of 42 on GitHub's runner. A player that does not use the kept data fetches all, which is the limit now.
-  - `update-prs-decide.test.sh` took 74 of the 75 s of the workflow tests; its 158 scenarios run side by side now: 13 s.
+  - `update-prs-decide.test.sh` took 74 of the 75 s of the workflow tests; its 159 scenarios run side by side now: 13 s. One of them had never
+    run since it was written (it was not in the list at the end); one that is not listed fails the run now.
 - **All of it here, the way CI runs it** (2026-09-25; PR #20 passed locally
   and failed on CI). The e2e fixtures are built with the machine's ffmpeg: CI's has
   libx264, a local LGPL build only libopenh264, and only libx264 makes B-frames. The
@@ -822,7 +822,9 @@
   - pnpm runs in a job without a write token; `publish` pushes through the API. When main moved meanwhile
     (`tools/rolling-pr.sh` ends with 75), the workflow starts itself again: the next month is far.
     The branch moves with GraphQL's `updateRefs` and its `beforeOid`, which GitHub refuses when someone pushed since the
-    script looked; REST's forced update has no such condition.
+    script looked; REST's forced update has no such condition. Tried with the workflow's
+    own token (2026-12-30): allowed, except for a commit whose workflow files are not main's, which REST refuses it too.
+    A pull request closed while its run goes on is not opened again: closing it is the owner's no.
 - **The Security tab's count also holds CodeQL code scanning** (2026-10-03). GitHub's
   default setup runs it on every push to `main` (Actions shows it as "CodeQL",
   `dynamic/github-code-scanning/codeql`; there is no workflow file), JavaScript and
