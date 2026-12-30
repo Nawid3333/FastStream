@@ -216,12 +216,15 @@ export async function main(args, checks = CHECKS) {
     return undefined;
   }));
 
-  if (args.includes('--e2e') && failed.length === 0) {
+  if (args.includes('--e2e')) {
     const {runs, left} = specsFor(changedFiles().filter((file) => fs.existsSync(path.join(root, file))));
+    const quickFailed = failed.length > 0;
     // One after another: they listen on the same ports.
     for (const {config, specs} of runs) {
+      const name = specs.map((file) => path.posix.basename(file)).join(', ');
       const wdio = ['node_modules/@wdio/cli/bin/wdio.js', 'run', config, ...specs.flatMap((file) => ['--spec', file])];
-      await report(specs.map((file) => path.posix.basename(file)).join(', '), () => run('node', wdio, E2eLimitMinutes));
+      if (quickFailed) leaveOut(name, 'a quick check failed');
+      else await report(name, () => run('node', wdio, E2eLimitMinutes));
     }
     for (const file of left) leaveOut(path.posix.basename(file), 'it opens mpv, or its suite has a run of its own');
   }

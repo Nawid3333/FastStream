@@ -101,8 +101,9 @@ mpv host's installed copy, WSL): `docs/notes/local-pc.md`.
   and `pnpm run verify:linux` (WSL) run everything, all browser suites included; CI runs those on
   every pull request. When the tools cannot be installed in a session, say so in the PR and let
   its CI be the first full run.
-- **A unit test measures no time on the clock**: GitHub's runners pause. `quickly()` of
-  `tests/unit/helpers/quickly.mjs` limits CPU time, and fake timers make a wait exact.
+- **A unit test sets no limit on time by the clock**, unless it waits for another process:
+  GitHub's runners pause. `quickly()` of `tests/unit/helpers/quickly.mjs` limits CPU time, and
+  fake timers make a wait exact.
 - **A fix comes with a test that fails without it**, and a claim in a note comes with how
   it was measured.
 
