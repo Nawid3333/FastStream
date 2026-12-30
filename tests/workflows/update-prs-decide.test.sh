@@ -2463,7 +2463,8 @@ done 2> /dev/null
 
 # One that is only defined would never run, and nothing would say so.
 while read -r name; do
-  if [ "$(grep -cw -- "$name" "${BASH_SOURCE[0]}")" -lt 2 ]; then
+  checks=$((checks + 1))
+  if [ "$(grep -v '^ *#' "${BASH_SOURCE[0]}" | grep -cw -- "$name")" -lt 2 ]; then
     printf 'FAIL %s: not in the list of scenarios\n' "$name"
     fails=$((fails + 1))
   fi

@@ -106,7 +106,7 @@ describe('refresh-indirect', () => {
     })).toThrow(/still go back after 5 rounds/);
   });
 
-  it('has pnpm refuse a young release that was not there before', () => {
+  it('writes the settings for pnpm\'s age check: 3 days, only what was there before exempt', () => {
     expect(ageCheck('packages: []\nminimumReleaseAge: 0\noverrides:\n  a: ^1.0.0\n', lock(['a@1.0.0', '\'@s/b@2.0.0\'']))).toBe([
       'packages: []',
       '',
