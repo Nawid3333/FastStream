@@ -275,6 +275,7 @@ const CHECKED = [
   'tools/check-patched-updates.mjs',
   'tools/check-toolchain.mjs',
   'tools/check-update-path.mjs',
+  'tools/check.mjs',
   'tools/compare-decls.mjs',
   'tools/cut-release.mjs',
   'tools/e2e-spec-weights.mjs',

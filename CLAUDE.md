@@ -72,6 +72,8 @@ pnpm run lint             # eslint (must stay at 0), plus eslint.modules.config.
                           # config skips entirely (first-party code lives there next to vendored libs)
 pnpm run lint:amo         # web-ext lint on build_firefox_amo (--self-hosted)
 pnpm run start:ff         # rebuilds, then web-ext run on the dev profile (tools/launch-ff.mjs)
+pnpm run check            # before every push: CI's quick checks side by side, about a minute
+                          # (--e2e: then the browser specs the branch changed; --all: every quick check)
 pnpm test                 # vitest
 pnpm run test:ext         # installed extension, ordinary windows
 pnpm run test:ext:github  # the same, against the GitHub self-host build
@@ -94,9 +96,13 @@ mpv host's installed copy, WSL): `docs/notes/local-pc.md`.
 - **A green push to `main` releases by itself** when it changes anything that ships
   (`auto-release.yml` compares CI's build with the last release). A push that touches only
   tools, tests, workflows or docs releases nothing.
-- **Run CI's checks here before pushing**: `pnpm run verify` (Windows) and
-  `pnpm run verify:linux` (WSL). When the tools cannot be installed in a session, say so in
-  the PR and let its CI be the first full run.
+- **Run `pnpm run check` before every push**, with `--e2e` when a browser spec changed (in a
+  worktree whose `node_modules` is a link: `node tools/check.mjs`). `pnpm run verify` (Windows)
+  and `pnpm run verify:linux` (WSL) run everything, all browser suites included; CI runs those on
+  every pull request. When the tools cannot be installed in a session, say so in the PR and let
+  its CI be the first full run.
+- **A unit test measures no time on the clock**: GitHub's runners pause. `quickly()` of
+  `tests/unit/helpers/quickly.mjs` limits CPU time, and fake timers make a wait exact.
 - **A fix comes with a test that fails without it**, and a claim in a note comes with how
   it was measured.
 
