@@ -368,7 +368,7 @@ describe('update-local.ps1', () => {
           fs.writeFileSync(path.join(repo, 'native-host', 'faststream-mpv-host.mjs'), '// newer\n');
         }
         // The modules the script uses, alone: a fresh LOCALAPPDATA has no module analysis cache, and the first lookup
-        // reads every module there is. GitHub's Windows Server has so many that each run took 20 s.
+        // reads every module there is. GitHub's Windows Server has 104, which was most of this file's time.
         const powershellDir = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0');
         const modules = path.join(dir, 'modules');
         fs.mkdirSync(modules);

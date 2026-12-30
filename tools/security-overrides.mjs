@@ -833,8 +833,8 @@ export function otherMoves(beforeText, afterText, floors) {
 //     routing.json and (when a floor changes it) pnpm-workspace.yaml into <out-dir>.
 //   node tools/security-overrides.mjs verify <dir>
 //     reads <dir>/plan.json, <dir>/pnpm-lock.yaml (pnpm's new one) and <dir>/before.lock.yaml
-//     (main's); prints the problems and exits 1 when there are any. Writes <dir>/moved.json: what the
-//     floored packages' new releases brought along.
+//     (main's); prints the problems and exits 1 when there are any. Writes <dir>/moved.json: what
+//     moved along, as something the floored packages' old or new releases depend on.
 /**
  * `plan <alerts.json> <out-dir>`, in a checkout of main.
  * @param {string} alertsFile

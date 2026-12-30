@@ -75,7 +75,7 @@ check() {
   fi
 }
 
-# contains <file> <text>: whether the file holds the text, literally; lacks: whether there is one that does not.
+# contains <file> <text>: whether the file holds the text, literally; lacks: whether it can be read and does not.
 contains() {
   grep -qF -- "$2" "$1"
 }

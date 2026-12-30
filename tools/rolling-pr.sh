@@ -104,7 +104,7 @@ fi
 # A push with the workflow's own token starts nothing, and the pull_request runs of a pull request it opened wait for
 # an approval. Each workflow by its own runs: one that could not be started does not keep the other from starting. No
 # answer about the runs counts as none: a second run costs less than a missing one. A run counts that is under way ("")
-# or has come to a result.
+# or has passed or failed, not one that was cancelled or never ran.
 failed=
 for workflow in ci.yml dependency-review.yml; do
   runs=$(HEAD_SHA="$head" gh run list --workflow "$workflow" --branch "$branch" --limit 20 --json headSha,conclusion \

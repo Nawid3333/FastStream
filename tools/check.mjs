@@ -1,7 +1,7 @@
 // @ts-check
 // CI's quick checks here, side by side, before a push: about a minute.
 //   node tools/check.mjs [--e2e]     (pnpm run check)
-//     --e2e  then the browser spec files this branch changed; those that open mpv or need more than a build are named
+//     --e2e  then the browser spec files this branch changed; those that open mpv, or whose suite has a run of its own, are named
 // Exit 0: all that can run here passed; the last line names the others.
 
 import {spawn, spawnSync} from 'node:child_process';

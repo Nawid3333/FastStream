@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# indirect-updates.yml's publish step: the pull request's text, and closing one with nothing left to update. gh and
-# tools/rolling-pr.sh (rolling-pr.test.sh) are stubbed.
+# indirect-updates.yml: the publish step (the pull request's text, closing one with nothing left to update, starting
+# again), and the job that looks for an open one. gh and tools/rolling-pr.sh (rolling-pr.test.sh) are stubbed.
 source "$(dirname "$0")/lib.sh"
 
 here=$(mktemp -d)
