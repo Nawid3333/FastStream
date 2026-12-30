@@ -20,7 +20,7 @@ done
 answer() { jq -r "$jqf" <<< "$1"; }
 case "$*" in
   "api repos/$GH_REPO/commits/main "*)
-    if grep -q '^\["COMMIT"' "$LOG"; then FX_MAIN=${FX_MAIN_LATE:-$FX_MAIN}; fi
+    if grep -q '^\["TREE"' "$LOG"; then FX_MAIN=${FX_MAIN_LATE:-$FX_MAIN}; fi
     if [ -e "$LOG.refused" ]; then FX_MAIN=${FX_MAIN_THEN:-$FX_MAIN}; fi
     answer "{\"sha\": \"$FX_MAIN\"}" ;;
   'pr list '*) answer "$FX_PRS" ;;
@@ -43,6 +43,7 @@ case "$*" in
   'run list '*) name=FX_RUNS_${workflow%.yml}; name=${name//-/_}; answer "${!name:-[]}" ;;
   'workflow run '*)
     if [ "$3" = "${FX_REFUSED:-}" ]; then echo 'HTTP 500' >&2; exit 1; fi
+    [ "$4 $5" = "--ref $BRANCH" ] || { echo "stub gh: started on $5" >&2; exit 2; }
     echo "START $3" >> "$LOG" ;;
   *) echo "stub gh: unexpected call: $*" >&2; exit 2 ;;
 esac
@@ -123,6 +124,8 @@ check 'both start' [ "$status:$started" = '0:ci.yml dependency-review.yml ' ]
 
 scenario 'r10 runs that wait for an approval, and one of another head' "FX_RUNS_ci=$(covers commit-new action_required)" "FX_RUNS_dependency_review=$(covers older success)"
 check 'both start' [ "$status:$started" = '0:ci.yml dependency-review.yml ' ]
+scenario 'r10a one that never came to a start, and one under way' "FX_PRS=$mine" FX_HEAD=head-old FX_HEAD_TREE=tree-new "FX_RUNS_ci=$(covers head-old startup_failure)" "FX_RUNS_dependency_review=$(covers head-old '')"
+check 'only the first starts' [ "$status:$started" = '0:ci.yml ' ]
 scenario 'r10b a run that was cancelled' "FX_PRS=$mine" FX_HEAD=head-old FX_HEAD_TREE=tree-new "FX_RUNS_ci=$(covers head-old cancelled)" "FX_RUNS_dependency_review=$(covers head-old success)"
 check 'starts again' [ "$status:$started" = '0:ci.yml ' ]
 
@@ -144,9 +147,13 @@ check 'the caller knows' test "$status" -eq 75
 check 'says that the branch moved' contains "$here/out" 'toolchain/x moved while this run ran (head-old -> theirs)'
 check 'the text stays' lacks "$here/log" 'PR pr edit'
 
-scenario 'r15b main moves while the commit is made' "FX_PRS=$mine" FX_HEAD=head-old FX_MAIN_LATE=newer
+scenario 'r15b main moves while the tree is made' "FX_PRS=$mine" FX_HEAD=head-old FX_MAIN_LATE=newer
 check 'says that main moved' test "$status" -eq 75
 check 'the branch stays' lacks "$here/log" 'REF '
+
+scenario 'r15c the same, and the branch has these files already' "FX_PRS=$mine" FX_HEAD=head-old FX_HEAD_TREE=tree-new FX_MAIN_LATE=newer
+check 'says that main moved' test "$status" -eq 75
+check 'the text stays, and nothing starts' [ "$started:$(grep -c 'PR ' "$here/log")" = ':0' ]
 
 scenario 'r16 main moves in the last moment' "FX_PRS=$mine" FX_HEAD=head-old FX_HEAD_THEN=head-old FX_MAIN_THEN=newer
 check 'says that main moved' test "$status" -eq 75

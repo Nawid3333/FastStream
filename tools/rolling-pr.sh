@@ -63,13 +63,18 @@ base_tree=$(gh api "repos/$GH_REPO/git/commits/$base" --jq .tree.sha)
 tree=$(jq -cn --argjson entries "$entries" --arg base "$base_tree" '{tree: $entries, base_tree: $base}' |
   gh api "repos/$GH_REPO/git/trees" --input - --jq .sha)
 
-if [ -n "$head" ] && [ "$(gh api "repos/$GH_REPO/git/commits/$head" --jq .tree.sha)" = "$tree" ]; then
+there=
+if [ -n "$head" ]; then
+  there=$(gh api "repos/$GH_REPO/git/commits/$head" --jq .tree.sha)
+fi
+# The calls above took seconds.
+stop_if_main_moved
+if [ "$there" = "$tree" ]; then
   echo "$branch has these files already."
 else
   commit=$(jq -cn --arg tree "$tree" --arg parent "$base" --arg m "$message" '{tree: $tree, parents: [$parent], message: $m}' |
     gh api "repos/$GH_REPO/git/commits" --input - --jq .sha)
   repo=$(gh api "repos/$GH_REPO" --jq .node_id)
-  stop_if_main_moved
   # Refused unless the branch is where it was read above (zeros: not there): a push in between is not overwritten.
   # shellcheck disable=SC2016 # GraphQL's own variables
   if ! gh api graphql -f query='mutation($repo: ID!, $name: GitRefname!, $before: GitObjectID!, $after: GitObjectID!) {
@@ -98,11 +103,12 @@ fi
 
 # A push with the workflow's own token starts nothing, and the pull_request runs of a pull request it opened wait for
 # an approval. Each workflow by its own runs: one that could not be started does not keep the other from starting. No
-# answer about the runs counts as none: a second run costs less than a missing one.
+# answer about the runs counts as none: a second run costs less than a missing one. A run counts that is under way ("")
+# or has come to a result.
 failed=
 for workflow in ci.yml dependency-review.yml; do
   runs=$(HEAD_SHA="$head" gh run list --workflow "$workflow" --branch "$branch" --limit 20 --json headSha,conclusion \
-    --jq '[.[] | select(.headSha == env.HEAD_SHA and (.conclusion | IN("action_required", "skipped", "cancelled") | not))] | length') || runs=0
+    --jq '[.[] | select(.headSha == env.HEAD_SHA and (.conclusion | IN("", "success", "failure", "timed_out")))] | length') || runs=0
   if [ "$runs" -ne 0 ]; then
     echo "$workflow ran on ${head:0:8} already."
   elif gh workflow run "$workflow" --ref "$branch"; then
