@@ -368,6 +368,12 @@ describe('planFloors', () => {
     expect(plan.declined).toEqual([{alert: 87, reason: 'the fix is a new major (7 -> 8): a person decides'}]);
   });
 
+  it('declines when an override keeps the package on another major', () => {
+    const plan = planFloors([mkAlert(89, 'x', '>= 2.0.0, < 2.1.0', '2.1.0')], versions({x: ['2.0.0']}), 'overrides:\n  x: ^1.5.0\n', TODAY);
+    expect(plan.floors).toEqual([]);
+    expect(plan.declined).toEqual([{alert: 89, reason: 'existing override \'x\' forces major 1 but the fix lands in 2'}]);
+  });
+
   it('declines when there is no first patched version or a non-x.y.z one', () => {
     const plan = planFloors(
         [mkAlert(24, 'extract-zip', '>= 0.7.0, < 0.8.0', null), mkAlert(25, 'extract-zip', '>= 0.7.0, < 0.8.0', '0.8.1-rc.2')],
@@ -590,6 +596,7 @@ describe('verifyLock', () => {
   it('takes no prerelease for a floor, as npm\'s caret takes none', () => {
     const floors = [{name: 'x', selector: 'x', floor: '^1.2.3', alerts: [], action: 'add'}];
     expect(verifyLock([], versions({x: ['1.5.0-beta.1']}), floors)).toEqual(['floor \'x: ^1.2.3\' is not met by x@1.5.0-beta.1']);
+    expect(verifyLock([], versions({x: ['next']}), floors)).toEqual(['floor \'x: ^1.2.3\' is not met by x@next']);
   });
 
   it('reads a key that sends major 0\'s requests to 1.x by the major its value names', () => {
@@ -764,6 +771,7 @@ describe('otherMoves', () => {
     expect(edges.get('b@1.0.0')?.size).toBe(0);
     const optional = lockOf({'a@1.0.0': {b: '1.0.0'}, 'b@1.0.0': {}}).replace('dependencies:', 'optionalDependencies:');
     expect([...lockDependencies(optional).get('a@1.0.0') ?? []]).toEqual(['b@1.0.0']);
+    expect([...lockDependencies(`${optional}\nlater:\n  c@1.0.0:\n    dependencies:\n      d: 1.0.0\n`).keys()]).toEqual([...lockDependencies(optional).keys()]);
   });
 
   it('reads this repository\'s own lockfile: each package is there, and each dependency is one of them', () => {

@@ -313,12 +313,12 @@ export function parseRange(range) {
 
 /**
  * @param {string} workspaceText
- * @return {Set<string>} The packages with a pnpm patch (`patchedDependencies`).
+ * @return {Set<string>} The packages with a pnpm patch (`patchedDependencies`; a key may name the package alone).
  */
 export function patchedNames(workspaceText) {
   const lines = workspaceText.split('\n');
   const section = findSection(lines, 'patchedDependencies');
-  return new Set((section ? parseEntries(lines, section) : []).flatMap(({key}) => packageKeyToNameVersion(key)?.name ?? []));
+  return new Set((section ? parseEntries(lines, section) : []).map(({key}) => packageKeyToNameVersion(key)?.name ?? unquote(key)));
 }
 
 /**
@@ -770,7 +770,6 @@ export function lockDependencies(lockText) {
       const id = unquote(line.trim().replace(/:(\s.*)?$/, ''));
       own = packageKeyToNameVersion(id) && new Set();
       if (own) edges.set(id, own);
-      listing = false;
     } else if (/^ {4}\S/.test(line)) {
       listing = /^ {4}(dependencies|optionalDependencies):\s*$/.test(line);
     } else if (own && listing) {

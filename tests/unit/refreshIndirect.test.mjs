@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {ageCheck, lowered, problems, refresh, updateArgs} from '../../tools/refresh-indirect.mjs';
+import {patchedNames} from '../../tools/security-overrides.mjs';
 
 /**
  * @param {string[]} packages - name@version. The first of a name is what the package "1st" gets, and so on.
@@ -43,6 +44,7 @@ describe('refresh-indirect', () => {
       '!vite',
       '!@s/x',
       '--config.minimumReleaseAge=4320',
+      '--config.minimumReleaseAgeStrict=false',
       '--config.minimumReleaseAgeExclude=minimatch@11.0.31',
     ]));
   });
@@ -104,6 +106,11 @@ describe('refresh-indirect', () => {
       const back = names[round++];
       return lock(names.map((name) => `${name}@${name === back ? '1.0.4' : '1.0.5'}`));
     })).toThrow(/still go back after 5 rounds/);
+  });
+
+  it('holds a package with a patch, whether its key names a version or not', () => {
+    const text = 'patchedDependencies:\n  a@1.0.0: patches/a.patch\n  b: patches/b.patch\n  \'@s/c\': patches/c.patch\n  \'@s/d@2.0.0\': patches/d.patch\n';
+    expect([...patchedNames(text)]).toEqual(['a', 'b', '@s/c', '@s/d']);
   });
 
   it('writes the settings for pnpm\'s age check: 3 days, only what was there before exempt', () => {
