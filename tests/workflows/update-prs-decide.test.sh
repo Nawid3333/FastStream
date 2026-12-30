@@ -12,11 +12,11 @@ step_script update-prs.yml Decide > "$STEP" || exit 1
 CLASSIFIER=$(cd "$(dirname "$0")/../.." && pwd)/tools/ci-outage.sh
 checks=0
 fails=0
-TDIRS=()
+ROOT=$(mktemp -d)
 scenario=
 rc=0
 
-cleanup() { rm -f "$STEP"; if [ "$KEEP" != 1 ]; then rm -rf "${TDIRS[@]}"; fi; }
+cleanup() { rm -f "$STEP"; if [ "$KEEP" != 1 ]; then rm -rf "$ROOT"; fi; }
 trap cleanup EXIT
 
 check() {
@@ -380,8 +380,7 @@ signed_xpi() { # <dir name>: the release's xpi of that AMO build: its files and 
 
 setup() {
   scenario=${FUNCNAME[1]}
-  T=$(mktemp -d)
-  TDIRS+=("$T")
+  T=$(mktemp -d -p "$ROOT")
   STATE=$T/state
   BIN=$T/bin
   mkdir -p "$STATE" "$BIN" "$T/tmp"
@@ -2273,164 +2272,193 @@ migration_then_green() {
   check 'ready to merge' ready
 }
 
-no_pr
-fork_pr_same_branch_and_sha
-fork_pr_red
-fork_pr_only
-other_branch_name
-red_first
-red_dispatch_refused
-red_earlier_failed
-red_earlier_timed_out
-red_earlier_not_failed
-red_second
-red_same_again
-red_different
-cancelled
-timed_out
-outage_first
-outage_third
-outage_fourth
-outage_retry_refused
-outage_same_again
-red_after_outage
-red_twice_after_outage
-red_one_job_without_log
-outage_classifier_unreadable
-green_ready
-green_version_only
-green_ships
-green_manifest_other_field
-green_extra_file
-green_no_release
-green_no_artifact
-green_amo_only_differs
-green_no_xpi
-green_major_ready
-tooling_major_own_branch_that_ships_waits
-green_other_file
-green_foreign_commit
-green_actions_merge_commit_is_not_a_merge_of_main
-green_with_update_ready
-green_forged_dependabot_commit_waits
-green_forged_merge_of_main_waits
-green_wrong_author
-green_draft
-green_review_failed
-green_review_missing
-green_review_pending_then_success
-green_review_rerun_success
-green_review_unreadable_then_success
-green_review_no_dependabot_commit
-green_conflict
-green_mergeable_unknown_then_ok
-green_behind
-green_behind_stuck
-green_behind_merged_meanwhile
-green_behind_three_times
-green_behind_main_shipped
-green_again_same
-red_then_green
-green_label_removed_then_ready
-pnpm_same_major
-pnpm_package_json_more
-pnpm_package_manager_mismatch
-pnpm_lockfile_changed
-pnpm_major_ready
-pnpm_major_lockfile_waits
-pnpm_by_dependabot_author
-node_ready
-node_other_file_waits
-ublock_ready
-ublock_other_file_waits
-security_ready
-security_review_missing_waits
-security_other_file_waits
-security_behind_starts_review
-indirect_ready
-indirect_review_missing_waits
-indirect_other_file_waits
-indirect_behind_starts_review
-players_ready
-players_no_live_run_starts_one
-players_live_start_refused
-players_live_running
-players_live_cancelled_once
-players_live_cancelled_twice
-players_live_timed_out_once
-players_live_timed_out_twice
-players_live_never_ran
-players_live_only_never_ran
-players_live_failed
-players_live_unlisted
-players_live_asked_last
-players_behind_starts_both
-actions_waits
-actions_ready_with_token
-actions_behind_updates_with_token
-actions_broken_token_waits
-actions_other_file_waits
-too_many_files_waits
-too_many_commits_waits
-counts_unreadable_waits
-image_ready
-image_other_file_waits
-image_from_dependabot_waits
-other_base
-patched_waits
-patched_patch_ready
-patched_minor_ready
-patched_major_ready
-patched_same_version_waits
-patched_unparseable_waits
-patched_range_on_main_waits
-patched_extra_file_waits
-patched_foreign_commit_waits
-shipped_ready
-shipped_major_ready
-shipped_major_own_branch_ready
-shipped_scoped_ready
-shipped_list_unreadable_waits
-fsaunpack_ready
-fsaunpack_other_file_waits
-tooling_that_ships_waits
-held_waits
-patched_review_passed
-patched_review_failed
-patched_review_missing
-patched_review_pending_then_failed
-patched_review_newest_decides
-patched_review_rerun_pending_then_success
-patched_review_unreadable
-toolchain_not_reviewed
-closed_before_verdict
-moved_before_verdict
-update_refused_head_moved
-update_refused
-green_mergeable_stays_unknown
-compare_after_bundle
-migration_opened
-migration_not_on_first_failure
-migration_not_before_second_try
-migration_same_again
-migration_group
-migration_scoped_name
-migration_toolchain_pnpm
-migration_toolchain_node
-migration_toolchain_ublock
-migration_toolchain_players
-migration_indirect
-migration_patched
-migration_already_held
-migration_takes_over_open_issue_by_title
-migration_ignores_someone_elses_issue
-migration_not_for_other_branch
-green_closes_migration
-green_close_refused_goes_on
-green_removes_bot_hold
-green_keeps_hold_set_again_by_owner
-green_keeps_hold_when_unreadable
-migration_then_green
+scenarios=(
+  no_pr
+  fork_pr_same_branch_and_sha
+  fork_pr_red
+  fork_pr_only
+  other_branch_name
+  red_first
+  red_dispatch_refused
+  red_earlier_failed
+  red_earlier_timed_out
+  red_earlier_not_failed
+  red_second
+  red_same_again
+  red_different
+  cancelled
+  timed_out
+  outage_first
+  outage_third
+  outage_fourth
+  outage_retry_refused
+  outage_same_again
+  red_after_outage
+  red_twice_after_outage
+  red_one_job_without_log
+  outage_classifier_unreadable
+  green_ready
+  green_version_only
+  green_ships
+  green_manifest_other_field
+  green_extra_file
+  green_no_release
+  green_no_artifact
+  green_amo_only_differs
+  green_no_xpi
+  green_major_ready
+  tooling_major_own_branch_that_ships_waits
+  green_other_file
+  green_foreign_commit
+  green_actions_merge_commit_is_not_a_merge_of_main
+  green_with_update_ready
+  green_forged_dependabot_commit_waits
+  green_forged_merge_of_main_waits
+  green_wrong_author
+  green_draft
+  green_review_failed
+  green_review_missing
+  green_review_pending_then_success
+  green_review_rerun_success
+  green_review_unreadable_then_success
+  green_review_no_dependabot_commit
+  green_conflict
+  green_mergeable_unknown_then_ok
+  green_behind
+  green_behind_stuck
+  green_behind_merged_meanwhile
+  green_behind_three_times
+  green_behind_main_shipped
+  green_again_same
+  red_then_green
+  green_label_removed_then_ready
+  pnpm_same_major
+  pnpm_package_json_more
+  pnpm_package_manager_mismatch
+  pnpm_lockfile_changed
+  pnpm_major_ready
+  pnpm_major_lockfile_waits
+  pnpm_by_dependabot_author
+  node_ready
+  node_other_file_waits
+  ublock_ready
+  ublock_other_file_waits
+  security_ready
+  security_review_missing_waits
+  security_other_file_waits
+  security_behind_starts_review
+  indirect_ready
+  indirect_review_missing_waits
+  indirect_other_file_waits
+  indirect_behind_starts_review
+  players_ready
+  players_no_live_run_starts_one
+  players_live_start_refused
+  players_live_running
+  players_live_cancelled_once
+  players_live_cancelled_twice
+  players_live_timed_out_once
+  players_live_timed_out_twice
+  players_live_never_ran
+  players_live_only_never_ran
+  players_live_failed
+  players_live_unlisted
+  players_live_asked_last
+  players_behind_starts_both
+  actions_waits
+  actions_ready_with_token
+  actions_behind_updates_with_token
+  actions_broken_token_waits
+  actions_other_file_waits
+  too_many_files_waits
+  too_many_commits_waits
+  counts_unreadable_waits
+  image_ready
+  image_other_file_waits
+  image_from_dependabot_waits
+  other_base
+  patched_waits
+  patched_patch_ready
+  patched_minor_ready
+  patched_major_ready
+  patched_same_version_waits
+  patched_unparseable_waits
+  patched_range_on_main_waits
+  patched_extra_file_waits
+  patched_foreign_commit_waits
+  shipped_ready
+  shipped_major_ready
+  shipped_major_own_branch_ready
+  shipped_scoped_ready
+  shipped_list_unreadable_waits
+  fsaunpack_ready
+  fsaunpack_other_file_waits
+  tooling_that_ships_waits
+  held_waits
+  patched_review_passed
+  patched_review_failed
+  patched_review_missing
+  patched_review_pending_then_failed
+  patched_review_newest_decides
+  patched_review_rerun_pending_then_success
+  patched_review_unreadable
+  toolchain_not_reviewed
+  closed_before_verdict
+  moved_before_verdict
+  update_refused_head_moved
+  update_refused
+  green_mergeable_stays_unknown
+  compare_after_bundle
+  migration_opened
+  migration_not_on_first_failure
+  migration_not_before_second_try
+  migration_same_again
+  migration_group
+  migration_scoped_name
+  migration_toolchain_pnpm
+  migration_toolchain_node
+  migration_toolchain_ublock
+  migration_toolchain_players
+  migration_indirect
+  migration_patched
+  migration_already_held
+  migration_takes_over_open_issue_by_title
+  migration_ignores_someone_elses_issue
+  migration_not_for_other_branch
+  green_closes_migration
+  green_close_refused_goes_on
+  green_removes_bot_hold
+  green_keeps_hold_set_again_by_owner
+  green_keeps_hold_when_unreadable
+  migration_then_green
+)
+
+# Side by side, each in a shell of its own: one after another they took 74 s of the 75 that all workflow tests took.
+slots=$(nproc 2> /dev/null || echo 4)
+running=0
+for name in "${scenarios[@]}"; do
+  {
+    "$name"
+    echo "$checks $fails" > "$ROOT/$name.counts"
+  } > "$ROOT/$name.log" 2>&1 < /dev/null &
+  running=$((running + 1))
+  if [ "$running" -ge "$slots" ]; then
+    wait -n
+    running=$((running - 1))
+  fi
+done
+wait
+
+for name in "${scenarios[@]}"; do
+  cat "$ROOT/$name.log"
+  if read -r n bad < "$ROOT/$name.counts"; then
+    checks=$((checks + n))
+    fails=$((fails + bad))
+  else
+    printf 'FAIL %s: ended early\n' "$name"
+    fails=$((fails + 1))
+  fi
+done 2> /dev/null
 
 printf '%d checks, %d failed\n' "$checks" "$fails"
 [ "$fails" -eq 0 ]
