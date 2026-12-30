@@ -14,6 +14,10 @@ exec 2>&1
 
 src=${1:?usage: verify.sh <repo path> [all|verify|workflows]}
 what=${2:-all}
+case "$what" in
+  all|verify|workflows) ;;
+  *) echo "verify.sh: $what is none of all, verify and workflows"; exit 2 ;;
+esac
 dst="$HOME/faststream"
 mkdir -p "$dst"
 

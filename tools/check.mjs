@@ -2,7 +2,7 @@
 // CI's quick checks here, side by side, before a push: about a minute.
 //   node tools/check.mjs [--e2e]     (pnpm run check)
 //     --e2e  then the browser spec files this branch changed; those that open mpv or need more than a build are named
-// Exit 0: all passed. A check that cannot run here is named, not counted.
+// Exit 0: all that can run here passed; the last line names the others.
 
 import {spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -20,6 +20,7 @@ const E2eLimitMinutes = 30;
  * @typedef {object} Check
  * @property {string} name
  * @property {string} [script] - Of package.json; its commands joined by && run in turn.
+ * @property {string} [command] - In place of a script.
  * @property {boolean} [reads] - Reads what the build made: not run when that failed.
  * @property {boolean} [workflows] - CI's "Lint workflows" job, on Linux or in WSL.
  */
@@ -30,6 +31,7 @@ const E2eLimitMinutes = 30;
  */
 export const CHECKS = [
   {name: 'Build', script: 'build:keep'},
+  {name: 'Install scripts', command: 'pnpm permissions check'},
   {name: 'ESLint', script: 'lint'},
   {name: 'Types', script: 'typecheck'},
   {name: 'Unit tests', script: 'test'},
@@ -57,7 +59,7 @@ export function specsFor(changed) {
   const specs = changed.filter((file) => /^tests\/e2e\/.+\.e2e\.mjs$/.test(file));
   const runs = Object.entries(E2E_CONFIGS).map(([folder, config]) => ({
     config: `tests/e2e/${config}`,
-    specs: specs.filter((file) => file.startsWith(`tests/e2e/${folder}/`) && !/mpv/i.test(path.posix.basename(file))),
+    specs: specs.filter((file) => file.startsWith(`tests/e2e/${folder}/`) && !/mpv/i.test(file)),
   })).filter(({specs}) => specs.length > 0);
   return {runs, left: specs.filter((file) => !runs.some((run) => run.specs.includes(file)))};
 }
@@ -145,7 +147,7 @@ function run(command, args, limit = LimitMinutes) {
 /** @return {{command: string, args?: string[]}|{missing: string}} What runs CI's workflow checks here. */
 function workflowChecks() {
   if (process.platform !== 'win32') {
-    const absent = ['actionlint', 'zizmor'].filter((tool) => spawnSync(tool, ['--version']).status !== 0);
+    const absent = ['actionlint', 'zizmor'].filter((tool) => spawnSync(tool, ['--version']).error);
     return absent.length ? {missing: `needs ${absent.join(' and ')}, which tools/linux/setup.sh installs`} :
       {command: 'actionlint && zizmor --offline --format plain .github/ && bash tests/workflows/run.sh'};
   }
@@ -170,6 +172,8 @@ async function main(args) {
   }
   /** @type {Array<{name: string, output: string}>} */
   const failed = [];
+  /** @type {string[]} */
+  const notRun = [];
   /**
    * @param {string} name
    * @param {() => Promise<{ok: boolean, output: string}>} work
@@ -183,23 +187,32 @@ async function main(args) {
     return ok;
   };
 
+  /**
+   * @param {string} name
+   * @param {string} why
+   */
+  const leaveOut = (name, why) => {
+    console.log(`--             ${name}: ${why}`);
+    notRun.push(name);
+  };
+
   stopWithThis();
   /**
    * @param {Check} check
    * @return {Promise<boolean>|undefined}
    */
   const start = (check) => {
-    if (!check.workflows) return report(check.name, () => run(scripts[/** @type {string} */ (check.script)]));
+    if (!check.workflows) return report(check.name, () => run(check.command ?? scripts[/** @type {string} */ (check.script)]));
     const how = workflowChecks();
     if ('command' in how) return report(check.name, () => run(how.command, how.args));
-    console.log(`--             ${check.name}: ${how.missing}`);
+    leaveOut(check.name, how.missing);
     return undefined;
   };
   const [build, ...others] = CHECKS;
   const built = await start(build);
   await Promise.all(others.map((check) => {
     if (built || !check.reads) return start(check);
-    console.log(`--             ${check.name}: not run, the build failed`);
+    leaveOut(check.name, 'the build failed');
     return undefined;
   }));
 
@@ -210,7 +223,7 @@ async function main(args) {
       const wdio = ['node_modules/@wdio/cli/bin/wdio.js', 'run', config, ...specs.flatMap((file) => ['--spec', file])];
       await report(specs.map((file) => path.posix.basename(file)).join(', '), () => run('node', wdio, E2eLimitMinutes));
     }
-    for (const file of left) console.log(`--             ${path.posix.basename(file)}: not run here, it opens mpv or its suite has a run of its own`);
+    for (const file of left) leaveOut(path.posix.basename(file), 'it opens mpv, or its suite has a run of its own');
   }
 
   for (const {name, output} of failed) {
@@ -218,6 +231,7 @@ async function main(args) {
     console.log(`\n=== ${name}\n${output.trim().split('\n').slice(-80).join('\n')}`);
   }
   console.log(failed.length ? `\nFailed: ${failed.map(({name}) => name).join('; ')}` : '\nAll passed.');
+  if (notRun.length) console.log(`Not run here: ${notRun.join('; ')}`);
   return failed.length ? 1 : 0;
 }
 

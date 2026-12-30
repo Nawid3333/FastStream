@@ -4,20 +4,20 @@ import {CHECKS, specsFor} from '../../tools/check.mjs';
 
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 
-/** What a job of ci.yml runs with pnpm: `pnpm test` is the script test. */
-function pnpmSteps(job) {
+/** What a job of ci.yml runs: `pnpm test` is the script test. */
+function steps(job) {
   const text = read('.github/workflows/ci.yml').replaceAll('\r\n', '\n');
   const block = text.split(new RegExp(`^  ${job}:\n`, 'm'))[1].split(/^ {2}[a-z][\w-]*:\n/m)[0];
-  return [...block.matchAll(/^ +run: pnpm (?:run )?(.+)$/gm)].map((step) => step[1]);
+  return [...block.matchAll(/^ +(?:- )?run: (.+)$/gm)].map((step) => step[1].replace(/^pnpm (?:run )?/, ''));
 }
 
 describe('pnpm run check', () => {
   it('runs what CI\'s "Lint, test and build" job runs', () => {
-    const steps = pnpmSteps('verify');
-    expect(steps).toContain('test');
-    // The install itself, which this PC has done.
-    const install = ['install --frozen-lockfile', 'permissions check'];
-    expect(steps.filter((step) => !install.includes(step)).sort()).toEqual(CHECKS.flatMap(({script}) => script ?? []).sort());
+    const verify = steps('verify');
+    expect(verify).toContain('test');
+    // The install is done here already.
+    const ours = CHECKS.flatMap(({script, command}) => script ?? command?.replace(/^pnpm /, '') ?? []);
+    expect(verify.filter((step) => step !== 'install --frozen-lockfile').sort()).toEqual(ours.sort());
   });
 
   it('names scripts package.json has, the build first: it writes files the others read', () => {
