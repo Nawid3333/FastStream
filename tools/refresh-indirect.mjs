@@ -41,16 +41,17 @@ export function updateArgs(stay, held) {
  */
 export function pinned(packageText, lockText) {
   const versions = new Map([...lockText.matchAll(DIRECT_RE)].map(([, name, , version]) => [name, version]));
-  const json = JSON.parse(packageText);
+  const own = JSON.parse(packageText);
   /** @type {string[]} */
   const rest = [];
-  for (const group of [json.dependencies ?? {}, json.devDependencies ?? {}]) {
-    for (const name of Object.keys(group)) {
-      const version = versions.get(name) ?? '';
-      if (/^\d+\.\d+\.\d+/.test(version)) group[name] = version;
-      else rest.push(name);
-    }
-  }
+  /** @param {Object<string, string>} [group] */
+  const exact = (group) => group && Object.fromEntries(Object.entries(group).map(([name, range]) => {
+    const version = versions.get(name) ?? '';
+    if (/^\d+\.\d+\.\d+/.test(version)) return [name, version];
+    rest.push(name);
+    return [name, range];
+  }));
+  const json = {...own, dependencies: exact(own.dependencies), devDependencies: exact(own.devDependencies)};
   return {text: `${JSON.stringify(json, null, 2)}\n`, rest};
 }
 

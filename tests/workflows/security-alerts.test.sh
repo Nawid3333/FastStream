@@ -292,9 +292,9 @@ scenario 's6 a Dependabot pull request for the package -> nothing' "$main_step" 
 check 'succeeds' test "$status" -eq 0
 check 'touches no issue' test ! -s "$LOG"
 
-scenario 's7 one in /fsaunpack, its pull request naming it in the title only -> nothing' "$main_step" \
-  FX_ALERTS="$(arr "$(al 70 ms $old fsaunpack/package-lock.json)")" \
-  FX_PULLS="$(arr "$(pr 'dependabot[bot]' 'Bump ms from 2.1.2 to 2.1.3 in /fsaunpack' '')")"
+scenario 's7 one in /helper, its pull request naming it in the title only -> nothing' "$main_step" \
+  FX_ALERTS="$(arr "$(al 70 ms $old helper/package-lock.json)")" \
+  FX_PULLS="$(arr "$(pr 'dependabot[bot]' 'Bump ms from 2.1.2 to 2.1.3 in /helper' '')")"
 check 'touches no issue' test ! -s "$LOG"
 
 scenario 's8 a grouped update names one on an "Updates" line -> that one waits, the other is raised' "$main_step" \
@@ -435,7 +435,7 @@ scenario 's29 a closed issue -> not closed again' "$main_step" \
 check 'touches no issue' test ! -s "$LOG"
 
 scenario "s30 the package's alert from the other lockfile -> keeps the issue open" "$main_step" \
-  FX_ALERTS="$(arr "$(al 80 brace-expansion $young fsaunpack/package-lock.json)")" \
+  FX_ALERTS="$(arr "$(al 80 brace-expansion $young helper/package-lock.json)")" \
   FX_ISSUES="$(arr "$(is 5 open 'Security alert: brace-expansion' "$(marker 43)")")"
 check 'touches no issue' test ! -s "$LOG"
 

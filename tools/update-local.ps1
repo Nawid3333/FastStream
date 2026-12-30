@@ -291,7 +291,7 @@ Invoke-Step 'The repository' {
             }
             # An install only when the lockfile changed after the last one: git rewrites a file
             # only when it changes, and every install that changes something rewrites its
-            # marker (pnpm's node_modules\.modules.yaml, npm's node_modules\.package-lock.json).
+            # marker (node_modules\.modules.yaml).
             # Offered every time, the check never came back clean (2026-10-03).
             $label = ('pnpm install --frozen-lockfile ' + ($storeArgs -join ' ')).Trim()
             if (Test-ChangedSince (Join-Path $repo 'pnpm-lock.yaml') $modules) {

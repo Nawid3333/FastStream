@@ -137,13 +137,13 @@ describe('every pinned tool is one an updater updates', () => {
   });
 
   it('types no version of a tool into a workflow or an action', () => {
-    const typed = [...workflows, ...actions].flatMap((file) => [...read(file).matchAll(/^\s*\w*VERSION\w*: *['"]?v?\d.*$/gmi)].map(([line]) => `${file}:${line}`));
+    const typed = [...workflows, ...actions].flatMap((file) => [...read(file).matchAll(/^\s*[\w-]*version[\w-]*: *['"]?v?\d.*$|https?:\S*\d+\.\d+\.\d+\S*/gmi)].map(([found]) => `${file}: ${found.trim()}`));
     expect(typed).toEqual([]);
   });
 
   it('has one lockfile, the one the update workflows read', () => {
     const files = execFileSync('git', ['ls-files'], {encoding: 'utf8'}).split('\n').filter((file) => fs.existsSync(file));
-    expect(files.filter((file) => /(^|\/)(pnpm-lock\.yaml|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|bun\.lockb?)$/.test(file))).toEqual(['pnpm-lock.yaml']);
+    expect(files.filter((file) => /(-lock|-shrinkwrap)\.(json|yaml)$|\.lockb?$/.test(file))).toEqual(['pnpm-lock.yaml']);
   });
 
   it('names a major, or whose dependency it is, in every override: one without keeps each later major out', () => {

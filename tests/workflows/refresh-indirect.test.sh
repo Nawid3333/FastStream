@@ -21,6 +21,7 @@ case $1 in
     # pnpm writes the range package.json names into the lockfile.
     sed 's/specifier: ^1.0.0/specifier: 1.0.0/' "$FIX/round$round" > pnpm-lock.yaml ;;
   install)
+    cmp -s package.json "$FIX/package" || echo 'the install sees another package.json' >> "$FIX/log"
     cp pnpm-workspace.yaml "$FIX/asked.yaml"
     cp pnpm-lock.yaml "$FIX/asked.lock"
     exit "${FX_AGE:-0}" ;;
@@ -62,6 +63,7 @@ check 'the new lockfile, with the ranges of package.json' cmp -s "$result/pnpm-l
 check 'what moved' test "$(jq -c . "$result/moved.json")" = '[{"name":"a","from":["1.0.0"],"to":["1.2.0"]}]'
 check 'the ages are checked on that lockfile' cmp -s "$FIX/asked.lock" "$FIX/round1"
 check 'which pnpm must not change' contains "$FIX/log" 'pnpm install --frozen-lockfile --lockfile-only --ignore-scripts'
+check 'with the package.json there was' lacks "$FIX/log" 'another package.json'
 check 'with 3 days' contains "$FIX/asked.yaml" 'minimumReleaseAge: 4320'
 check 'but for what was there' contains "$FIX/asked.yaml" "  - 'a@1.0.0'"
 check 'the new release is not let through' lacks "$FIX/asked.yaml" 'a@1.2.0'
