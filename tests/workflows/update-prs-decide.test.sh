@@ -1448,7 +1448,7 @@ security_behind_starts_review() {
 indirect_setup() { # indirect-updates.yml's pull request, CI green on it
   export BRANCH='toolchain/indirect-packages'
   pr app/github-actions
-  prview "$1" "[$(commit 'github-actions[bot]' 'build(deps): 111 indirect packages')]"
+  prview "$1" "[$(commit 'github-actions[bot]' 'build(deps): refresh the indirect packages')]"
 }
 
 indirect_ready() {

@@ -111,8 +111,6 @@ jobs:
             fi
             exit 0
           fi
-          # 0 when packages only share other releases of those there are.
-          count=$(jq length result/moved.json)
           # A new major comes only through a range without an upper end, such as ">=0.6.0".
           # shellcheck disable=SC2016 # backticks are Markdown
           jq -r 'def major: split(".")[0];
@@ -121,20 +119,21 @@ jobs:
             result/moved.json > rows.md
           # shellcheck disable=SC2016
           {
-            printf '%s packages that `package.json` does not name: other packages bring them, and Dependabot updates only the named ones. Each goes to its newest release within the range asked for that is at least 3 days old.\n\n' "$count"
+            printf 'Packages that `package.json` does not name: other packages bring them, and Dependabot updates only the named ones. Each goes to its newest release within the range asked for that is at least 3 days old.\n\n'
             printf 'Only `pnpm-lock.yaml` changes. The packages of `package.json` stay, and so do the ones with a pnpm patch. If CI fails because of one package, hold that one with an exact version in the `overrides` of `pnpm-workspace.yaml` on `main`, and start this workflow again.\n\n'
             printf '`update-prs.yml` says here once CI has run whether it is ready to merge. Closing it skips this month.\n\n'
-            printf '<details><summary>The packages</summary>\n\n| Package | From | To |\n| --- | --- | --- |\n'
+            # 0 when packages only share other releases of those there are.
+            printf '<details><summary>Packages with other releases than before: %s</summary>\n\n| Package | From | To |\n| --- | --- | --- |\n' "$(jq length result/moved.json)"
             cat rows.md
             printf '\n</details>\n\n<sub>Opened by %s</sub>\n' "$RUN_URL"
           } > body.md
           status=0
-          bash tools/rolling-pr.sh "$BRANCH" 'Indirect packages' "build(deps): $count indirect packages" \
+          bash tools/rolling-pr.sh "$BRANCH" 'Indirect packages' 'build(deps): refresh the indirect packages' \
             body.md "$GITHUB_SHA" pnpm-lock.yaml=result/pnpm-lock.yaml || status=$?
           # The next month is far.
           if [ "$status" = 75 ]; then
             gh workflow run indirect-updates.yml
-            echo 'Started again, for the new main.'
+            echo 'Started again, for what is there now.'
             exit 0
           fi
           exit "$status"

@@ -30,7 +30,7 @@ scenario() { # <name> <moved.json> [<open pull request>]
 scenario 'n1 packages moved' '[{"name": "a", "from": ["1.0.0", "2.0.0"], "to": ["2.0.1"]}, {"name": "sax", "from": ["1.6.1"], "to": ["2.0.1"]},
   {"name": "@s/new", "from": [], "to": ["1.0.0"]}, {"name": "old", "from": ["1.0.0"], "to": []}]'
 check 'succeeds' test "$status" -eq 0
-check 'hands over the lockfile, on this commit' test "$(cat "$here/log")" = 'toolchain/indirect-packages|Indirect packages|build(deps): 4 indirect packages|body.md|abc|pnpm-lock.yaml=result/pnpm-lock.yaml|'
+check 'hands over the lockfile, on this commit' test "$(cat "$here/log")" = 'toolchain/indirect-packages|Indirect packages|build(deps): refresh the indirect packages|body.md|abc|pnpm-lock.yaml=result/pnpm-lock.yaml|'
 # shellcheck disable=SC2016 # backticks are Markdown
 {
   check 'a package' contains "$here/body.md" '| `a` | 1.0.0, 2.0.0 | 2.0.1 |'
@@ -59,7 +59,8 @@ FX_LOCK='the lockfile' FX_MAIN=newer scenario 'n6 main moved before it was close
 check 'starts again' contains "$here/log" 'gh workflow run indirect-updates.yml'
 
 scenario 'n7 no release came or went, but a package gets another one' '[]' 9
-check 'is published' contains "$here/log" 'build(deps): 0 indirect packages'
+check 'is published' contains "$here/log" 'toolchain/indirect-packages|Indirect packages|'
+check 'says that no release came or went' contains "$here/body.md" 'Packages with other releases than before: 0<'
 check 'closes nothing' lacks "$here/log" 'pr close'
 
 finish

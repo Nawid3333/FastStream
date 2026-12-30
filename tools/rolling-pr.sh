@@ -6,7 +6,7 @@
 #   tools/rolling-pr.sh <branch> <title> <commit message> <body file> <base sha> <path>=<file>...
 #
 # <base sha>: the main the files were made on. GH_TOKEN writes contents, pull requests and actions; GH_REPO is set.
-# Exit 75: main moved since, and nothing was done.
+# Exit 75: main or the branch moved while this ran, and nothing was done.
 set -euo pipefail
 branch=$1
 title=$2
@@ -22,10 +22,14 @@ if [ "$main" != "$base" ]; then
   exit 75
 fi
 
+# matching-refs answers with an empty list for no branch, so that an error is one.
+branch_head() {
+  REF="refs/heads/$branch" gh api "repos/$GH_REPO/git/matching-refs/heads/$branch" --jq '[.[] | select(.ref == env.REF)][0].object.sha // empty'
+}
+
 number=$(gh pr list --state open --head "$branch" --json number,author,isCrossRepository \
   --jq '[.[] | select(.author.login == "app/github-actions" and (.isCrossRepository | not))][0].number // empty')
-# matching-refs answers with an empty list for no branch, so that an error is one.
-head=$(REF="refs/heads/$branch" gh api "repos/$GH_REPO/git/matching-refs/heads/$branch" --jq '[.[] | select(.ref == env.REF)][0].object.sha // empty')
+head=$(branch_head)
 if [ -n "$head" ]; then
   # What a person pushed there is not overwritten, whoever opened its pull request. A merge of main is only that.
   others=$(gh api "repos/$GH_REPO/compare/$base...$head" \
@@ -50,12 +54,21 @@ if [ -n "$head" ] && [ "$(gh api "repos/$GH_REPO/git/commits/$head" --jq .tree.s
 else
   commit=$(jq -cn --arg tree "$tree" --arg parent "$base" --arg m "$message" '{tree: $tree, parents: [$parent], message: $m}' |
     gh api "repos/$GH_REPO/git/commits" --input - --jq .sha)
+  repo=$(gh api "repos/$GH_REPO" --jq .node_id)
   # Refused unless the branch is where it was read above (zeros: not there): a push in between is not overwritten.
   # shellcheck disable=SC2016 # GraphQL's own variables
-  gh api graphql -f query='mutation($repo: ID!, $name: GitRefname!, $before: GitObjectID!, $after: GitObjectID!) {
+  if ! gh api graphql -f query='mutation($repo: ID!, $name: GitRefname!, $before: GitObjectID!, $after: GitObjectID!) {
     updateRefs(input: {repositoryId: $repo, refUpdates: [{name: $name, beforeOid: $before, afterOid: $after, force: true}]}) { clientMutationId }
-  }' -f repo="$(gh api "repos/$GH_REPO" --jq .node_id)" -f name="refs/heads/$branch" \
-    -f before="${head:-0000000000000000000000000000000000000000}" -f after="$commit" --jq .data > /dev/null
+  }' -f repo="$repo" -f name="refs/heads/$branch" \
+    -f before="${head:-0000000000000000000000000000000000000000}" -f after="$commit" --jq .data > /dev/null; then
+    now=$(branch_head)
+    if [ "$now" = "$head" ]; then
+      echo "::error::$branch could not be moved to $commit."
+      exit 1
+    fi
+    echo "::warning::$branch moved while this run ran (${head:-none} -> ${now:-none}): nothing is pushed."
+    exit 75
+  fi
   head=$commit
 fi
 

@@ -26,6 +26,7 @@ case "$*" in
   "api repos/$GH_REPO/git/trees "*) jq -c '["TREE", .base_tree, (.tree[] | [.path, .sha])]' >> "$LOG"; answer '{"sha": "tree-new"}' ;;
   "api repos/$GH_REPO/git/matching-refs/heads/$BRANCH "*)
     if [ "$FX_HEAD" = error ]; then echo 'HTTP 502' >&2; exit 1; fi
+    if [ -e "$LOG.refused" ]; then FX_HEAD=$FX_HEAD_THEN; fi
     other='{"ref": "refs/heads/toolchain/x-2", "object": {"sha": "another"}}'
     if [ -z "$FX_HEAD" ]; then answer "[$other]"; else answer "[$other, {\"ref\": \"refs/heads/$BRANCH\", \"object\": {\"sha\": \"$FX_HEAD\"}}]"; fi ;;
   "api repos/$GH_REPO/git/commits --input"*) jq -c '["COMMIT", .tree, .parents, .message]' >> "$LOG"; answer '{"sha": "commit-new"}' ;;
@@ -33,7 +34,7 @@ case "$*" in
   "api repos/$GH_REPO/git/commits/$FX_HEAD "*) answer "{\"tree\": {\"sha\": \"$FX_HEAD_TREE\"}}" ;;
   "api repos/$GH_REPO --jq .node_id") answer '{"node_id": "R_1"}' ;;
   'api graphql '*updateRefs*)
-    if [ "${FX_PUSHED:-}" = 1 ]; then echo 'Something went wrong while executing your query' >&2; exit 1; fi
+    if [ -n "${FX_HEAD_THEN:-}" ]; then touch "$LOG.refused"; echo 'Something went wrong while executing your query' >&2; exit 1; fi
     echo "REF$(printf '%s\n' "${args[@]}" | sed -n 's/^\(repo\|name\|before\|after\)=/ &/p' | tr -d '\n')" >> "$LOG" ;;
   'pr edit '*|'pr create '*) echo "PR $*" >> "$LOG" ;;
   'run list '*) name=FX_RUNS_${workflow%.yml}; name=${name//-/_}; answer "${!name:-[]}" ;;
@@ -51,6 +52,7 @@ scenario() { # <name> [NAME=value]...
   echo "$1"
   shift
   : > "$here/log"
+  rm -f "$here/log.refused"
   (
     export LOG="$here/log" GH_REPO=me/fs BRANCH=toolchain/x PATH="$here/bin:$PATH"
     export FX_MAIN=base FX_PRS='[]' FX_COMMITS='{"commits": []}' FX_HEAD='' FX_HEAD_TREE=tree-old
@@ -122,8 +124,12 @@ check 'a new pull request' has 'PR pr create'
 scenario 'r14 GitHub does not say whether there is a branch' FX_HEAD=error
 check 'fails, and nothing happens' test "$status:$(cat "$here/log")" = 1:
 
-scenario 'r15 someone pushes while this runs' "FX_PRS=$mine" FX_HEAD=head-old FX_PUSHED=1
+scenario 'r15 someone pushes while this runs' "FX_PRS=$mine" FX_HEAD=head-old FX_HEAD_THEN=theirs
+check 'says that the branch moved' test "$status" -eq 75
+check 'the text stays' lacks "$here/log" 'PR pr edit'
+
+scenario 'r16 GitHub refuses the move, and nobody pushed' "FX_PRS=$mine" FX_HEAD=head-old FX_HEAD_THEN=head-old
 check 'fails' test "$status" -eq 1
-check 'the branch stays, and so does the text' lacks "$here/log" 'PR pr edit'
+check 'the text stays' lacks "$here/log" 'PR pr edit'
 
 finish
