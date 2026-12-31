@@ -16,8 +16,9 @@ export const STREAMS = {
   dash: `${SHAKA}/angel-one/dash.mpd`,
   // 888 s, for a seek far into a long title.
   dashLong: `${SHAKA}/sintel/dash.mpd`,
-  // A live stream: type="dynamic", a SegmentTimeline that grows every 4 s.
-  dashLive: 'https://storage.googleapis.com/shaka-live-assets/player-source.mpd',
+  // A live stream: type="dynamic", a SegmentTimeline that moves every 2 s. DASH-IF's server makes it from the
+  // clock and a looped file: no encoder that can stop.
+  dashLive: 'https://livesim2.dashif.org/livesim2/segtimeline_1/testpic_2s/Manifest.mpd',
   // Progressive MP4 served as application/octet-stream, as file hosts often do.
   mp4: 'https://raw.githubusercontent.com/mediaelement/mediaelement-files/master/big_buck_bunny.mp4',
 };
