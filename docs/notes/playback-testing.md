@@ -54,8 +54,10 @@ Monday on Linux and Windows in `live-streams.yml` (2026-09-28; an issue when it 
 closed by the next green run - never part of CI, so an outage elsewhere holds nothing back).
 `tests/e2e/live-specs/streams.e2e.mjs` runs this checklist on the installed extension
 against real streams: Shaka Player's demo assets on storage.googleapis.com (HLS and DASH
-angel-one: 5 qualities, 5 audio languages; DASH Sintel, 888 s, seeked 10 minutes in; a
-live DASH stream) and a progressive MP4 on raw.githubusercontent.com. The pages are local
+angel-one: 5 qualities, 5 audio languages; DASH Sintel, 888 s, seeked 10 minutes in), a
+live DASH stream of DASH-IF's simulator (livesim2.dashif.org, made from the clock; until
+2026-12-31 Shaka's `shaka-live-assets`, whose encoder stopped on 2026-12-30 with half of
+its last segments missing) and a progressive MP4 on raw.githubusercontent.com. The pages are local
 and embed them the way sites do: the site's own hls.js/dash.js (the official releases of
 the versions `package.json` pins, from the npm registry, held in memory for the run), a
 plain `<video src>`, a cross-origin iframe that may go fullscreen (player laid over it)

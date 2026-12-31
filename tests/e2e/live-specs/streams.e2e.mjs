@@ -11,10 +11,11 @@
 // qualities and audio languages reach the player. It also opens a manifest URL directly,
 // the declarativeNetRequest redirect path.
 //
-// The streams are Google's Shaka Player demo assets on storage.googleapis.com and a
-// progressive MP4 on raw.githubusercontent.com: long-lived and CORS-enabled. The sites
-// use the official hls.js and dash.js releases of the versions package.json pins, fetched
-// from the npm registry once and cached, not FastStream's patched copies.
+// The streams are Google's Shaka Player demo assets on storage.googleapis.com, DASH-IF's
+// live simulator on livesim2.dashif.org and a progressive MP4 on raw.githubusercontent.com:
+// long-lived and CORS-enabled. The sites use the official hls.js and dash.js releases of
+// the versions package.json pins, fetched from the npm registry once and cached, not
+// FastStream's patched copies.
 //
 // Not part of verify or CI: a third-party outage must not hold back a release. Run it
 // after a change to the player, the loaders or the vendored libraries:
