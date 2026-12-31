@@ -152,9 +152,9 @@ updates:
     ignore:
       - dependency-name: 'hls.js'
 
-  # fsaunpack: its own lockfile
+  # A folder with a lockfile of its own
   - package-ecosystem: npm
-    directory: "/fsaunpack"  # the helper
+    directory: "/helper"  # the helper
     open-pull-requests-limit: 5
 
   - package-ecosystem: 'github-actions'
@@ -240,7 +240,7 @@ check 'nothing open -> no issue' test ! -s "$LOG"
 
 scenario 'p2 the fixture: quotes, comments, a list of directories, no limit' "$pile_step"
 check 'npm /, 10' contains "$FIX/out" $'npm\t/\t10'
-check 'npm /fsaunpack, 5, its comment left out' contains "$FIX/out" $'npm\t/fsaunpack\t5'
+check 'npm /helper, 5, its comment left out' contains "$FIX/out" $'npm\t/helper\t5'
 check "github-actions, Dependabot's default 5" contains "$FIX/out" $'github-actions\t/ /.github/actions/*\t5'
 check 'docker, 2' contains "$FIX/out" $'docker\t/.github/actionlint /.github/zizmor\t2'
 check 'ignore list and labels are no directories' lacks "$FIX/out" 'dependency-name'
@@ -260,14 +260,14 @@ scenario 'p4 npm / at 7 -> nothing' "$pile_step" FX_PRS="[$(prs 1 7 dependabot/n
 check 'succeeds' test "$status" -eq 0
 check 'touches no issue' test ! -s "$LOG"
 
-scenario "p5 fsaunpack's own, a group of it, and a root package named like it" "$pile_step" \
-  FX_PRS="[$(prs 1 7 dependabot/npm_and_yarn/pkg),$(pull 20 dependabot/npm_and_yarn/fsaunpack/express-5.3.0),$(pull 21 dependabot/npm_and_yarn/fsaunpack/npm_and_yarn-261303d76f),$(pull 22 dependabot/npm_and_yarn/fsaunpack-tools-1.0.0)]"
-check 'fsaunpack has 2: no row' lacks "$LOG" '`/fsaunpack`'
+scenario "p5 helper's own, a group of it, and a root package named like it" "$pile_step" \
+  FX_PRS="[$(prs 1 7 dependabot/npm_and_yarn/pkg),$(pull 20 dependabot/npm_and_yarn/helper/express-5.3.0),$(pull 21 dependabot/npm_and_yarn/helper/npm_and_yarn-261303d76f),$(pull 22 dependabot/npm_and_yarn/helper-tools-1.0.0)]"
+check 'helper has 2: no row' lacks "$LOG" '`/helper`'
 check 'the root has 8 with the look-alike' contains "$LOG" '| npm | `/` | 8 | 10 | #1, #2, #3, #4, #5, #6, #7, #22 |'
 
-scenario 'p6 fsaunpack at 3 of 5' "$pile_step" \
-  FX_PRS="[$(pull 20 dependabot/npm_and_yarn/fsaunpack/express-5.3.0),$(pull 21 dependabot/npm_and_yarn/fsaunpack/npm_and_yarn-261303d76f),$(pull 23 dependabot/npm_and_yarn/fsaunpack/qs-6.15.0)]"
-check 'its row' contains "$LOG" '| npm | `/fsaunpack` | 3 | 5 | #20, #21, #23 |'
+scenario 'p6 helper at 3 of 5' "$pile_step" \
+  FX_PRS="[$(pull 20 dependabot/npm_and_yarn/helper/express-5.3.0),$(pull 21 dependabot/npm_and_yarn/helper/npm_and_yarn-261303d76f),$(pull 23 dependabot/npm_and_yarn/helper/qs-6.15.0)]"
+check 'its row' contains "$LOG" '| npm | `/helper` | 3 | 5 | #20, #21, #23 |'
 check 'no row for the root' lacks "$LOG" '| npm | `/` |'
 
 scenario 'p7 github-actions: the root, a composite action and a group, 3 of 5' "$pile_step" \
@@ -365,7 +365,7 @@ failing_runs=$(runs "$(run 'docker in /.github/zizmor' failure 2026-10-20T00:34:
   "$(run 'npm_and_yarn in /.' success 2026-10-20T00:34:00Z)" "$(run 'npm_and_yarn in /.' failure 2026-10-19T00:34:00Z)" \
   "$(run 'github_actions in /.' failure 2026-10-20T00:35:00Z)" "$(run 'github_actions in /.' success 2026-10-19T00:35:00Z)" \
   "$(run 'npm_and_yarn in /. for deepmerge' failure 2026-10-18T21:54:00Z)" "$(run 'npm_and_yarn in /. for deepmerge' failure 2026-10-18T20:00:00Z)" \
-  "$(run 'npm_and_yarn in /fsaunpack' failure 2026-10-20T00:33:00Z)")
+  "$(run 'npm_and_yarn in /helper' failure 2026-10-20T00:33:00Z)")
 
 scenario 'd1 a job that failed at its last two runs -> one issue with it, and only it' "$failing_step" TITLE="$FT" FX_RUNS="$failing_runs"
 check 'succeeds' test "$status" -eq 0
@@ -376,7 +376,7 @@ check 'one row' count "$LOG" '| https://github.com/' 1
 check 'not a job that failed, then passed' lacks "$LOG" '| npm_and_yarn in /. |'
 check 'not one that passed, then failed once' lacks "$LOG" 'github_actions'
 check 'not one whose newest run is over 26 hours old' lacks "$LOG" 'deepmerge'
-check 'not one with a single run' lacks "$LOG" 'fsaunpack'
+check 'not one with a single run' lacks "$LOG" 'helper'
 
 scenario 'd2 open, and still failing -> edited, none opened' "$failing_step" TITLE="$FT" FX_RUNS="$failing_runs" \
   FX_ISSUES="$(arr "$(iss 80 "$FT" 'old')" "$(iss 81 "$FT" 'by hand' Nawid3333)")"

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {ageCheck, lowered, problems, refresh, updateArgs} from '../../tools/refresh-indirect.mjs';
+import {ageCheck, lowered, pinned, problems, refresh, unpinned, updateArgs} from '../../tools/refresh-indirect.mjs';
 import {patchedNames} from '../../tools/security-overrides.mjs';
 
 /**
@@ -47,6 +47,33 @@ describe('refresh-indirect', () => {
       '--config.minimumReleaseAgeStrict=false',
       '--config.minimumReleaseAgeExclude=minimatch@11.0.31',
     ]));
+  });
+
+  it('asks for exactly the versions package.json gets, and puts its ranges back afterwards', () => {
+    const entry = (/** @type {string} */ name, /** @type {string} */ range, /** @type {string} */ version) =>
+      `      ${name}:\n        specifier: ${range}\n        version: ${version}\n`;
+    const importers = (/** @type {string[]} */ ...entries) => `importers:\n  .:\n    devDependencies:\n${entries.join('')}packages:\n  js-yaml@4.3.2:\n`;
+    const before = importers(
+        entry('Coloris', 'github:a/Coloris#v1.0.0', 'https://codeload.example/1'),
+        entry('js-yaml', '^5.6.1', '5.6.1'),
+        entry('\'@wdio/cli\'', '^10.2.0', '10.2.0(tsx@4.23.16)'));
+    const own = {
+      name: 'x',
+      dependencies: {'@wdio/cli': '^10.2.0'},
+      devDependencies: {'Coloris': 'github:a/Coloris#v1.0.0', 'js-yaml': '^5.6.1', 'new': '^1.0.0'},
+    };
+    const {text, rest} = pinned(JSON.stringify(own), before);
+    expect(JSON.parse(text)).toEqual({
+      name: 'x',
+      dependencies: {'@wdio/cli': '10.2.0'},
+      devDependencies: {'Coloris': 'github:a/Coloris#v1.0.0', 'js-yaml': '5.6.1', 'new': '^1.0.0'},
+    });
+    expect(rest).toEqual(['Coloris', 'new']);
+    const after = (/** @type {string} */ cli, /** @type {string} */ yaml) => importers(
+        entry('Coloris', 'github:a/Coloris#v1.0.0', 'https://codeload.example/1'),
+        entry('js-yaml', yaml, '5.6.1'),
+        entry('\'@wdio/cli\'', cli, '10.2.0(tsx@4.23.18)'));
+    expect(unpinned(after('10.2.0', '5.6.1'), before)).toBe(after('^10.2.0', '^5.6.1'));
   });
 
   it('knows a release that went back from one that went on', () => {

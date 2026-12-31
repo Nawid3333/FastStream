@@ -16,9 +16,12 @@ case $1 in
   update)
     round=$(grep -c '^pnpm update' "$FIX/log")
     cmp -s pnpm-lock.yaml "$FIX/before" || echo "round $round begins with another lockfile" >> "$FIX/log"
-    [ -e "$FIX/round$round" ] || { echo 'ERR_PNPM_META_FETCH_FAIL' >&2; exit 1; }
-    cp "$FIX/round$round" pnpm-lock.yaml ;;
+    cp package.json "$FIX/asked.json"
+    [ -e "$FIX/round$round" ] || { echo 'half' > pnpm-lock.yaml; echo 'ERR_PNPM_META_FETCH_FAIL' >&2; exit 1; }
+    # pnpm writes the range package.json names into the lockfile.
+    sed 's/specifier: ^1.0.0/specifier: 1.0.0/' "$FIX/round$round" > pnpm-lock.yaml ;;
   install)
+    cmp -s package.json "$FIX/package" || echo 'the install sees another package.json' >> "$FIX/log"
     cp pnpm-workspace.yaml "$FIX/asked.yaml"
     cp pnpm-lock.yaml "$FIX/asked.lock"
     exit "${FX_AGE:-0}" ;;
@@ -43,26 +46,30 @@ scenario() { # <name> <lockfile before> <lockfile after each update>...
   printf '%s\n' "$2" | tee "$FIX/before" > "$FIX/work/pnpm-lock.yaml"
   local i
   for ((i = 3; i <= $#; i++)); do printf '%s\n' "${!i}" > "$FIX/round$((i - 2))"; done
-  echo '{"dependencies": {"shipped": "1.0.0"}, "devDependencies": {"user": "^1.0.0"}}' > "$FIX/work/package.json"
+  echo '{"dependencies": {"unlocked": "1.0.0"}, "devDependencies": {"user": "^1.0.0"}}' | tee "$FIX/package" > "$FIX/work/package.json"
   printf 'overrides:\n  a: ^1.0.0\npatchedDependencies:\n  held@1.0.0: patches/held.patch\nminimumReleaseAge: 0\n' | tee "$FIX/workspace" > "$FIX/work/pnpm-workspace.yaml"
   (cd "$FIX/work" && PATH="$here/bin:$PATH" node "$tool") > "$FIX/out" 2>&1
   status=$?
   result=$FIX/work/result
 }
-restored() { cmp -s "$FIX/work/pnpm-workspace.yaml" "$FIX/workspace"; }
+restored() { cmp -s "$FIX/work/pnpm-workspace.yaml" "$FIX/workspace" && cmp -s "$FIX/work/package.json" "$FIX/package"; }
+untouched() { restored && cmp -s "$FIX/work/pnpm-lock.yaml" "$FIX/before"; }
 
 scenario 'm1 a package moves' "$(lock 1.0.0 a@1.0.0 b@1.0.0)" "$(lock 1.0.0 a@1.2.0 b@1.0.0)"
 check 'succeeds' test "$status" -eq 0
-check 'leaves the packages of package.json and the patched ones' contains "$FIX/log" '!shipped !user !held'
+check 'leaves the patched ones, and one of package.json the lockfile gives no version for' contains "$FIX/log" 'Infinity !unlocked !held --config'
+check 'asks for the version there is of the others' test "$(jq -c .devDependencies "$FIX/asked.json")" = '{"user":"1.0.0"}'
 check 'waits, but takes a younger release where no older one fits' contains "$FIX/log" '--config.minimumReleaseAge=4320 --config.minimumReleaseAgeStrict=false'
-check 'the new lockfile' cmp -s "$result/pnpm-lock.yaml" "$FIX/round1"
+check 'the new lockfile, with the ranges of package.json' cmp -s "$result/pnpm-lock.yaml" "$FIX/round1"
 check 'what moved' test "$(jq -c . "$result/moved.json")" = '[{"name":"a","from":["1.0.0"],"to":["1.2.0"]}]'
 check 'the ages are checked on that lockfile' cmp -s "$FIX/asked.lock" "$FIX/round1"
 check 'which pnpm must not change' contains "$FIX/log" 'pnpm install --frozen-lockfile --lockfile-only --ignore-scripts'
+check 'with the package.json there was' lacks "$FIX/log" 'another package.json'
 check 'with 3 days' contains "$FIX/asked.yaml" 'minimumReleaseAge: 4320'
 check 'but for what was there' contains "$FIX/asked.yaml" "  - 'a@1.0.0'"
 check 'the new release is not let through' lacks "$FIX/asked.yaml" 'a@1.2.0'
-check 'pnpm-workspace.yaml is as before' restored
+check 'package.json and pnpm-workspace.yaml are as before' restored
+check 'pnpm-lock.yaml is the new one' cmp -s "$FIX/work/pnpm-lock.yaml" "$FIX/round1"
 
 scenario 'm2 a young release goes back -> again, with that one let through' "$(lock 1.0.0 a@1.2.0 b@1.0.0)" "$(lock 1.0.0 a@1.1.0 b@1.5.0)" "$(lock 1.0.0 a@1.2.0 b@1.5.0)"
 check 'succeeds' test "$status" -eq 0
@@ -74,16 +81,18 @@ scenario 'm3 a package of package.json moved' "$(lock 1.0.0 a@1.0.0)" "$(lock 1.
 check 'fails' test "$status" -ne 0
 check 'says so' contains "$FIX/out" 'a package of package.json moved'
 check 'writes no result' test ! -e "$result"
+check 'leaves every file as it was' untouched
 
 FX_AGE=1 scenario 'm4 pnpm refuses the age of a release' "$(lock 1.0.0 a@1.0.0)" "$(lock 1.0.0 a@1.2.0)"
 check 'fails' test "$status" -ne 0
 check 'says at what' contains "$FIX/out" 'pnpm install failed (exit 1)'
 check 'writes no result' test ! -e "$result"
-check 'pnpm-workspace.yaml is as before' restored
+check 'leaves every file as it was' untouched
 
 scenario 'm5 the registry is down' "$(lock 1.0.0 a@1.0.0)"
 check 'fails' test "$status" -ne 0
 check 'says at what' contains "$FIX/out" 'pnpm update failed (exit 1)'
 check 'writes no result' test ! -e "$result"
+check 'leaves every file as it was' untouched
 
 finish

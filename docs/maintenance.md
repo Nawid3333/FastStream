@@ -21,8 +21,7 @@ merged themselves.
 | npm tooling, minor/patch | one grouped Dependabot PR that keeps up, looked for daily (`tooling-minor-and-patch`) | "ready to merge"; your merge releases nothing (the build is unchanged) | the PR |
 | npm shipped libraries (fuse.js, mediabunny with @mediabunny/ac3, sortablejs), minor/patch | one grouped Dependabot PR that keeps up, looked for daily (`shipped-minor-and-patch`) | "ready to merge"; your merge starts CI on `main`, and a green run there releases it | the PR; GitHub emails you when CI on `main` fails after your merge |
 | npm major | a Dependabot PR of its own | "ready to merge": a tooling major when the build is unchanged; a shipped library's releases after your merge, as for the shipped group | the PR |
-| npm packages other packages bring (`package.json` does not name them; Dependabot has no updates for these on npm) | ONE rolling PR, "Indirect packages", from `indirect-updates.yml` (monthly, on the 2nd; by hand any time) on `toolchain/indirect-packages`, changing only `pnpm-lock.yaml`: each at its newest release within the range asked for that is 3 days old. One with a pnpm patch stays. Rebuilt when `main`'s lockfile changes | "ready to merge" when the dependency review passed and the build is unchanged | the PR; closing it skips the month. If one package breaks CI, give it an exact version in `pnpm-workspace.yaml`'s `overrides`, run `pnpm install`, and bring both files to `main` together: an open PR is then rebuilt without it. When only the dependency review was red and passes later, start `update-prs.yml` by hand as its comment says. An issue when the workflow fails |
-| fsaunpack (express) | a Dependabot PR for `fsaunpack/`, the helper that unpacks and serves a saved `.fsa` archive; not part of the extension | "ready to merge" when it changes only `fsaunpack/package.json` and `fsaunpack/package-lock.json`; CI installs it (scripts off) and starts its test server on a recorded archive (`pnpm run verify:fsaunpack`). | the PR |
+| npm packages other packages bring (Dependabot updates only what `package.json` asks for) | ONE rolling PR, "Indirect packages", from `indirect-updates.yml` (monthly, on the 2nd; by hand any time) on `toolchain/indirect-packages`, changing only `pnpm-lock.yaml`: each at its newest release within the range asked for that is 3 days old. An older major of a package of `package.json` that another one brings (js-yaml 4) moves too. One with a pnpm patch stays. Rebuilt when `main`'s lockfile changes | "ready to merge" when the dependency review passed and the build is unchanged | the PR; closing it skips the month. If one package breaks CI, give it an exact version in `pnpm-workspace.yaml`'s `overrides`, run `pnpm install`, and bring both files to `main` together: an open PR is then rebuilt without it. When only the dependency review was red and passes later, start `update-prs.yml` by hand as its comment says. An issue when the workflow fails |
 | GitHub Actions | one grouped Dependabot PR that keeps up (minor/patch), a major on its own, looked for daily | "ready to merge" when it changes only workflow and action files; `update-prs.yml` brings its branch up to date with your token `UPDATE_PRS_TOKEN` (below) | the PR |
 | pnpm 12.x | a PR from `toolchain-updates.yml` (daily, 07:00 UTC) on `toolchain/pnpm-<version>`, changing only `packageManager`; one in conflict with `main` is rebuilt on it at the next daily run | "ready to merge" | the PR |
 | pnpm next major | a PR from `toolchain-updates.yml` | as for the same major; one that wants the lockfile rewritten fails CI, and the comment says so | the PR |
@@ -63,8 +62,7 @@ package the lockfile holds at several majors, as brace-expansion was (1.x, 2.x a
 2026-09-30), fails in its "Dependabot Updates" run, which emails no one. So
 `security-alerts.yml` opens the "Security alert: <package>" issue for it, with its alerts
 and these steps. `pnpm update <package>` on a branch moves every major to its patched
-release within the ranges that ask for it (in `fsaunpack/`, `npm update <package>` does the
-same for its `package-lock.json`); check `git diff` touches nothing else, and open a PR.
+release within the ranges that ask for it; check `git diff` touches nothing else, and open a PR.
 The issue closes itself once none of its alerts is open: GitHub marks an alert fixed once
 the fix is on `main`, and a push that changes a lockfile waits up to 10 minutes for that
 (the daily run closes it otherwise). Dismissing an alert on the Security tab closes it too.
@@ -83,8 +81,8 @@ repository's root. It compares your tools with what CI uses, by CI's rule, and c
 - npm's newest release, and the pnpm version `package.json` pins (inside the repository
   pnpm switches to that one by itself).
 - On `main` with nothing uncommitted: how many commits it is behind origin, and whether the
-  locked dependencies (`pnpm install --frozen-lockfile`, fsaunpack's `npm ci`, scripts off)
-  need a run: only when a lockfile changed after the last install.
+  locked dependencies (`pnpm install --frozen-lockfile`) need a run: only when the lockfile changed
+  after the last install.
 - The mpv helper: whether the repository's differs from the installed one.
 
 When it finds something out of date it asks "Update these now?", and Y applies all of it
@@ -205,7 +203,7 @@ Once a day, `security-alerts.yml` also watches the open update PRs. Dependabot o
 PRs for an entry of `.github/dependabot.yml` once it has that entry's
 `open-pull-requests-limit` open - not even for a new release - and says nothing. So
 "Update pull requests piling up" opens when an entry has its limit minus 2 open, at least 2
-(npm 8 of 10, fsaunpack 3 of 5, GitHub Actions 3 of 5), or when an update PR
+(npm 8 of 10, GitHub Actions 3 of 5), or when an update PR
 has been red for more than 14 days. It lists them, is updated in place each day, and closes
 itself once neither holds. Merge what is ready and close what you will not take; for a red
 one, its comment and its "Migration" issue say what to do.
@@ -270,11 +268,10 @@ comment says "ready to merge" only when all of this holds:
 - its commits are that bot's, or the merges of `main` this workflow makes when it updates
   the branch;
 - it changes only what that kind of update changes: `package.json` and `pnpm-lock.yaml`
-  (Dependabot npm; for pnpm, only the `packageManager` line); `fsaunpack/package.json` and
-  `fsaunpack/package-lock.json`; `.nvmrc` (Node); workflow and action files (GitHub
+  (Dependabot npm; for pnpm, only the `packageManager` line); `.nvmrc` (Node); workflow and action files (GitHub
   Actions); the two Dockerfiles (actionlint, zizmor); a re-cut's files (patched libraries);
 - its dependency review passed;
-- an update not meant to ship (tooling, toolchain, workflows, fsaunpack): CI's build of the
+- an update not meant to ship (tooling, toolchain, workflows): CI's build of the
   extension is file-for-file the latest release's, the version number aside, so it releases
   nothing. A shipped library or a patched library is meant to ship: CI
   then runs on `main` and a green run releases;
@@ -312,7 +309,8 @@ Node update is therefore a one-file change: the toolchain workflow's
 
 A version written down somewhere needs something that updates it, or it stays on that
 version and nobody hears. `tests/unit/checkToolchain.test.mjs` fails for an action or an
-image pinned in a form Dependabot does not update:
+image pinned in a form Dependabot does not update, a version typed into a workflow, a second lockfile, and
+an override that names neither a major nor whose dependency it is:
 
 - An action, in a workflow or in a composite action under `.github/actions/<name>/`:
   pinned to its commit, with the version as a comment (`uses: owner/repo@<sha> # v1.2.3`).
@@ -325,6 +323,13 @@ image pinned in a form Dependabot does not update:
 - Node only in `.nvmrc`, pnpm only in `package.json`'s `packageManager`, npm packages in
   `package.json` and `pnpm-lock.yaml`, mpv in `.github/mpv-build.json`: each has its
   updater in the table above.
+- An override in `pnpm-workspace.yaml` with the major it is for (`ws@8`) or whose dependency (`web-ext>...`): without
+  one it also keeps out each later major a package asks for. One nothing asks for any more can go.
+
+Moved only by hand, on purpose: Mozilla's signing keys (`FENIX_CERT_SHA256` in `android.yml`, `mozilla_key` in
+`tools/linux/setup.sh`), where another key must stop the run; the emulator's Android (`api-level` in `android.yml`); the oldest
+Firefox supported (`strict_min_version` in `build.mjs`); and `cheerio-select` and `css-select`, whose patches go with the
+cheerio that no longer needs them: pnpm then stops at a patch nothing uses, and the pull request or the monthly run is red.
 
 ## Vendored files
 

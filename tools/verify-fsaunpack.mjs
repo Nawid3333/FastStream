@@ -1,10 +1,9 @@
 // @ts-check
 // Validates and unpacks an archive, then checks what fsaunpack/testserver.mjs serves.
-// fsaunpack has its own npm lockfile: npm ci (install scripts off) installs it as it stands,
-// and the paths served hold ':', '(', ')' and '*', which express reads as route syntax.
-// Run with: pnpm run verify:fsaunpack   (npm ci needs network)
+// The paths served hold ':', '(', ')' and '*', which express reads as route syntax.
+// Run with: pnpm run verify:fsaunpack
 
-import {execSync, spawn, spawnSync} from 'node:child_process';
+import {spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -16,9 +15,12 @@ const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 const root = path.resolve(__dirname, '..');
 const dir = path.join(root, 'fsaunpack');
 
-execSync('npm ci --ignore-scripts --no-audit --no-fund', {cwd: dir, stdio: 'inherit'});
-const expressVersion = JSON.parse(
-    fs.readFileSync(path.join(dir, 'node_modules/express/package.json'), 'utf8')).version;
+// Until 2026-12-31 fsaunpack had packages of its own; testserver.mjs would take these.
+if (fs.existsSync(path.join(dir, 'node_modules'))) {
+  console.error('fsaunpack/node_modules is left from before: delete it. The packages are those of package.json now.');
+  process.exit(1);
+}
+const expressVersion = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/express/package.json'), 'utf8')).version;
 
 // An archive as FastStream writes it: length-prefixed JSON and raw response bytes.
 const entries = [
@@ -80,7 +82,7 @@ for (const [what, error, parts] of damaged) {
   if (status !== 1 || !error.test(stderr)) failures.push(`an archive with ${what}: exit ${status}, ${stderr}`);
 }
 
-for (const file of [path.join('..', 'recording.fsa'), path.join(dir, 'package.json'), '']) {
+for (const file of [path.join('..', 'recording.fsa'), path.join(dir, 'unpack.mjs'), '']) {
   const {status, stderr} = unpackFile(file);
   if (status !== 1 || !/Name an archive in the folder/.test(stderr)) failures.push(`an archive elsewhere (${file}): exit ${status}, ${stderr}`);
 }

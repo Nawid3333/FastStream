@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 // js-yaml 5 has no default export, only named ones; this form reads 4 and 5 alike.
@@ -135,6 +136,21 @@ describe('every pinned tool is one an updater updates', () => {
     expect(pins).toBeGreaterThanOrEqual(40);
   });
 
+  it('types no version of a tool into a workflow or an action', () => {
+    const typed = [...workflows, ...actions].flatMap((file) => [...read(file).matchAll(/^\s*[\w-]*version[\w-]*: *['"]?v?\d.*$|https?:\S*\d+\.\d+\.\d+\S*/gmi)].map(([found]) => `${file}: ${found.trim()}`));
+    expect(typed).toEqual([]);
+  });
+
+  it('has one lockfile, the one the update workflows read', () => {
+    const files = execFileSync('git', ['ls-files'], {encoding: 'utf8'}).split('\n').filter((file) => fs.existsSync(file));
+    expect(files.filter((file) => /(-lock|-shrinkwrap)\.(json|yaml)$|\.lockb?$/.test(file))).toEqual(['pnpm-lock.yaml']);
+  });
+
+  it('names a major, or whose dependency it is, in every override: one without keeps each later major out', () => {
+    const {overrides} = /** @type {{overrides: Object<string, string>}} */ (yaml.load(read('pnpm-workspace.yaml')));
+    expect(Object.keys(overrides).filter((key) => !/.@\d+$|>/.test(key))).toEqual([]);
+  });
+
   it('runs no docker:// image, and no job container or service image', () => {
     // No updater reads these in a workflow: an image is pinned in a Dockerfile of IMAGES.
     for (const file of [...workflows, ...actions]) {
@@ -206,7 +222,7 @@ describe('no release wait anywhere', () => {
 
   it('in .github/dependabot.yml, which looks every day', () => {
     const {updates} = yaml.load(read('.github/dependabot.yml'));
-    expect(updates.length).toBeGreaterThanOrEqual(3);
+    expect(updates.length).toBeGreaterThanOrEqual(2);
     for (const update of updates) {
       const name = `${update['package-ecosystem']} ${update.directory ?? update.directories}`;
       expect(update.cooldown, name).toBeUndefined();

@@ -53,7 +53,7 @@ const mkAlert = (number, name, range, patched, manifest = 'pnpm-lock.yaml') => (
   state: 'open',
 });
 
-// The real pnpm-workspace.yaml (backticks escaped for the template literal).
+// The pnpm-workspace.yaml of 2026-12-30 (backticks escaped for the template literal).
 const WORKSPACE = `overrides:
   # Dependabot #27/#14/#17/#19/#20/#18/#21, and #73 (serialize-javascript < 7.1.3, XSS through
   # an unescaped </script>, mocha 12.0.3's ^7.1.1): these devDependencies (web-ext's
@@ -525,13 +525,13 @@ describe('planFloors', () => {
 
   it('declines npm-route manifests in this (pnpm) planner', () => {
     const plan = planFloors(
-        [mkAlert(95, 'basic-ftp', '<= 6.2.9', '6.2.10', 'fsaunpack/package-lock.json')],
+        [mkAlert(95, 'basic-ftp', '<= 6.2.9', '6.2.10', 'helper/package-lock.json')],
         versions({'basic-ftp': ['6.2.0']}),
         WORKSPACE,
         TODAY,
     );
     expect(plan.floors).toEqual([]);
-    expect(plan.declined).toEqual([{alert: 95, reason: 'unsupported manifest_path: fsaunpack/package-lock.json'}]);
+    expect(plan.declined).toEqual([{alert: 95, reason: 'unsupported manifest_path: helper/package-lock.json'}]);
   });
 
   it('fails loudly when pnpm-workspace.yaml has no overrides block', () => {

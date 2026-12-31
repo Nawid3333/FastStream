@@ -266,7 +266,7 @@ check 'the last alert has its row too' contains "$LOG" "| [45]($base/45) |"
 check 'records the alerts it lists' contains "$LOG" '<!-- alerts: 43 44 45 -->'
 check "and the other issue's" contains "$LOG" '<!-- alerts: 52 -->'
 check 'says how to fix it by hand' contains "$LOG" \
-  '`pnpm update brace-expansion` for `pnpm-lock.yaml`, or `npm update brace-expansion` in `fsaunpack/`'
+  '`pnpm update brace-expansion`, then check'
 check 'says a new alert is raised again' contains "$LOG" 'a new one for `ip-address` is.'
 check 'edits, comments on and closes nothing' lacks "$LOG" 'EDIT'
 check '(comments)' lacks "$LOG" 'COMMENT'
@@ -292,9 +292,9 @@ scenario 's6 a Dependabot pull request for the package -> nothing' "$main_step" 
 check 'succeeds' test "$status" -eq 0
 check 'touches no issue' test ! -s "$LOG"
 
-scenario 's7 one in /fsaunpack, its pull request naming it in the title only -> nothing' "$main_step" \
-  FX_ALERTS="$(arr "$(al 70 ms $old fsaunpack/package-lock.json)")" \
-  FX_PULLS="$(arr "$(pr 'dependabot[bot]' 'Bump ms from 2.1.2 to 2.1.3 in /fsaunpack' '')")"
+scenario 's7 one in /helper, its pull request naming it in the title only -> nothing' "$main_step" \
+  FX_ALERTS="$(arr "$(al 70 ms $old helper/package-lock.json)")" \
+  FX_PULLS="$(arr "$(pr 'dependabot[bot]' 'Bump ms from 2.1.2 to 2.1.3 in /helper' '')")"
 check 'touches no issue' test ! -s "$LOG"
 
 scenario 's8 a grouped update names one on an "Updates" line -> that one waits, the other is raised' "$main_step" \
@@ -435,7 +435,7 @@ scenario 's29 a closed issue -> not closed again' "$main_step" \
 check 'touches no issue' test ! -s "$LOG"
 
 scenario "s30 the package's alert from the other lockfile -> keeps the issue open" "$main_step" \
-  FX_ALERTS="$(arr "$(al 80 brace-expansion $young fsaunpack/package-lock.json)")" \
+  FX_ALERTS="$(arr "$(al 80 brace-expansion $young helper/package-lock.json)")" \
   FX_ISSUES="$(arr "$(is 5 open 'Security alert: brace-expansion' "$(marker 43)")")"
 check 'touches no issue' test ! -s "$LOG"
 
