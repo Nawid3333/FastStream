@@ -175,25 +175,25 @@ function main() {
   const own = fs.readFileSync('package.json', 'utf8');
   const {text, rest} = pinned(own, before);
   const stay = [...new Set([...rest, ...patchedNames(workspace)])];
-  let after;
-  fs.writeFileSync('package.json', text);
+  let after = before;
   try {
-    after = refresh(before, stay, (args) => {
+    fs.writeFileSync('package.json', text);
+    const fresh = refresh(before, stay, (args) => {
       fs.writeFileSync('pnpm-lock.yaml', before);
       pnpm(args);
       return unpinned(fs.readFileSync('pnpm-lock.yaml', 'utf8'), before);
     });
+    const wrong = problems(before, fresh);
+    if (wrong.length) throw new Error(wrong.join('; '));
+    fs.writeFileSync('package.json', own);
+    fs.writeFileSync('pnpm-lock.yaml', fresh);
+    // Without the strict wait, pnpm takes a younger release where no older one fits.
+    fs.writeFileSync('pnpm-workspace.yaml', ageCheck(workspace, before));
+    pnpm(['install', '--frozen-lockfile', '--lockfile-only', '--ignore-scripts']);
+    after = fresh;
   } finally {
     fs.writeFileSync('package.json', own);
-  }
-  const wrong = problems(before, after);
-  if (wrong.length) throw new Error(wrong.join('; '));
-  fs.writeFileSync('pnpm-lock.yaml', after);
-  // Without the strict wait, pnpm takes a younger release where no older one fits.
-  fs.writeFileSync('pnpm-workspace.yaml', ageCheck(workspace, before));
-  try {
-    pnpm(['install', '--frozen-lockfile', '--lockfile-only', '--ignore-scripts']);
-  } finally {
+    fs.writeFileSync('pnpm-lock.yaml', after);
     fs.writeFileSync('pnpm-workspace.yaml', workspace);
   }
   const moved = otherMoves(before, after, []).stray;

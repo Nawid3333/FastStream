@@ -17,7 +17,7 @@ case $1 in
     round=$(grep -c '^pnpm update' "$FIX/log")
     cmp -s pnpm-lock.yaml "$FIX/before" || echo "round $round begins with another lockfile" >> "$FIX/log"
     cp package.json "$FIX/asked.json"
-    [ -e "$FIX/round$round" ] || { echo 'ERR_PNPM_META_FETCH_FAIL' >&2; exit 1; }
+    [ -e "$FIX/round$round" ] || { echo 'half' > pnpm-lock.yaml; echo 'ERR_PNPM_META_FETCH_FAIL' >&2; exit 1; }
     # pnpm writes the range package.json names into the lockfile.
     sed 's/specifier: ^1.0.0/specifier: 1.0.0/' "$FIX/round$round" > pnpm-lock.yaml ;;
   install)
@@ -53,6 +53,7 @@ scenario() { # <name> <lockfile before> <lockfile after each update>...
   result=$FIX/work/result
 }
 restored() { cmp -s "$FIX/work/pnpm-workspace.yaml" "$FIX/workspace" && cmp -s "$FIX/work/package.json" "$FIX/package"; }
+untouched() { restored && cmp -s "$FIX/work/pnpm-lock.yaml" "$FIX/before"; }
 
 scenario 'm1 a package moves' "$(lock 1.0.0 a@1.0.0 b@1.0.0)" "$(lock 1.0.0 a@1.2.0 b@1.0.0)"
 check 'succeeds' test "$status" -eq 0
@@ -68,6 +69,7 @@ check 'with 3 days' contains "$FIX/asked.yaml" 'minimumReleaseAge: 4320'
 check 'but for what was there' contains "$FIX/asked.yaml" "  - 'a@1.0.0'"
 check 'the new release is not let through' lacks "$FIX/asked.yaml" 'a@1.2.0'
 check 'package.json and pnpm-workspace.yaml are as before' restored
+check 'pnpm-lock.yaml is the new one' cmp -s "$FIX/work/pnpm-lock.yaml" "$FIX/round1"
 
 scenario 'm2 a young release goes back -> again, with that one let through' "$(lock 1.0.0 a@1.2.0 b@1.0.0)" "$(lock 1.0.0 a@1.1.0 b@1.5.0)" "$(lock 1.0.0 a@1.2.0 b@1.5.0)"
 check 'succeeds' test "$status" -eq 0
@@ -79,17 +81,18 @@ scenario 'm3 a package of package.json moved' "$(lock 1.0.0 a@1.0.0)" "$(lock 1.
 check 'fails' test "$status" -ne 0
 check 'says so' contains "$FIX/out" 'a package of package.json moved'
 check 'writes no result' test ! -e "$result"
+check 'leaves every file as it was' untouched
 
 FX_AGE=1 scenario 'm4 pnpm refuses the age of a release' "$(lock 1.0.0 a@1.0.0)" "$(lock 1.0.0 a@1.2.0)"
 check 'fails' test "$status" -ne 0
 check 'says at what' contains "$FIX/out" 'pnpm install failed (exit 1)'
 check 'writes no result' test ! -e "$result"
-check 'package.json and pnpm-workspace.yaml are as before' restored
+check 'leaves every file as it was' untouched
 
 scenario 'm5 the registry is down' "$(lock 1.0.0 a@1.0.0)"
 check 'fails' test "$status" -ne 0
 check 'says at what' contains "$FIX/out" 'pnpm update failed (exit 1)'
 check 'writes no result' test ! -e "$result"
-check 'package.json is as before' restored
+check 'leaves every file as it was' untouched
 
 finish

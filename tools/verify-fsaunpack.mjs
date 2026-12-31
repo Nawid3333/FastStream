@@ -15,6 +15,11 @@ const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 const root = path.resolve(__dirname, '..');
 const dir = path.join(root, 'fsaunpack');
 
+// Until 2026-12-31 fsaunpack had packages of its own; testserver.mjs would take these.
+if (fs.existsSync(path.join(dir, 'node_modules'))) {
+  console.error('fsaunpack/node_modules is left from before: delete it. The packages are those of package.json now.');
+  process.exit(1);
+}
 const expressVersion = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/express/package.json'), 'utf8')).version;
 
 // An archive as FastStream writes it: length-prefixed JSON and raw response bytes.
