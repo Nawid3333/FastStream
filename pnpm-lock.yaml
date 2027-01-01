@@ -106,8 +106,8 @@ importers:
         specifier: 1.7.5
         version: 1.7.5(patch_hash=f3503d212be5fa4406b4577a5c0757df889a030a5adb3cfa2519e8c85ccd3840)
       js-yaml:
-        specifier: ^5.6.1
-        version: 5.6.1
+        specifier: ^5.6.2
+        version: 5.6.2
       mediabunny:
         specifier: 1.66.8
         version: 1.66.8
@@ -2362,8 +2362,8 @@ packages:
     resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
-  js-yaml@5.6.1:
-    resolution: {integrity: sha512-4JvNA7WykflevZVCbqF7eXF6rlAf6MJnjaHtglP4ZL5IILblKtqDvlrQPoGZ9UayRXn+C8SRMCMj7YV7YJlPrw==}
+  js-yaml@5.6.2:
+    resolution: {integrity: sha512-sdRI1lX9CcF2TGbGBgpzy7A4+IBwOKVtasPmXuU/L/vrW2IJABgSUpsZu0+N1OoSSsIgarWLaFCR7VvqQv2/5w==}
     hasBin: true
 
   json-buffer@3.0.1:
@@ -5732,7 +5732,7 @@ snapshots:
     dependencies:
       argparse: 2.0.1
 
-  js-yaml@5.6.1:
+  js-yaml@5.6.2:
     dependencies:
       argparse: 3.0.5
 
@@ -5972,7 +5972,7 @@ snapshots:
       glob: 15.0.17
       is-path-inside: 4.0.0
       is-unicode-supported: 0.1.0
-      js-yaml: 5.6.1
+      js-yaml: 5.6.2
       minimatch: 11.0.31
       ms: 2.1.3
       picocolors: 1.1.1
