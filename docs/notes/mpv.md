@@ -658,8 +658,8 @@ A YouTube video goes without the page's subtitles, which every other hand-off wa
 page gave none in any of 8 hand-offs, captions switched on or not, and yt-dlp brings mpv the video's own
 (49 tracks of one that has them). The wait, in Firefox 162 on pages still loading, was 110 to 613 ms and once
 2.8 s from `openInMpv` to the helper's message; without it 6 to 21 ms. The rest is mpv's: yt-dlp takes about
-3.6 s for a video, 1.1 s of it `yt-dlp.exe` unpacking itself. mpv 0.42 asks yt-dlp first for YouTube by
-itself: `try_ytdl_first` gains nothing.
+3.5 s for a video (its unpacked edition, `yt-dlp_win.zip`, about 0.4 s less). mpv 0.42 asks yt-dlp first
+for YouTube by itself: `try_ytdl_first` gains nothing.
 **Off means off, and the stability sweep (2026-10-04 night, after mpv's vulkan decoding
 lost the GPU device - the mpv repo's AGENTS.md "NO VULKAN VIDEO DECODING").**
 - *The user's Off stays.* `tab.mpvTurnedOff` (TabTracker, persisted) is set by every Off
