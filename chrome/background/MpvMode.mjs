@@ -23,6 +23,7 @@ import {
 } from './MpvOffer.mjs';
 import {awaitMenuChoice, menuChoiceFor, onPageMenuFile, pageMenuSwitching} from './PageMenuQuality.mjs';
 import {isMpvContentType, streamTitle} from './MpvTarget.mjs';
+import {websiteOf} from './MpvSite.mjs';
 import {MpvWindows} from './MpvWindows.mjs';
 import {UrlMatchList} from './UrlMatchList.mjs';
 import {youTubeVideo} from './YouTubeVideo.mjs';
@@ -76,8 +77,9 @@ export async function startMpv(tab, onPlay = false) {
   tab.isOn = true;
   tab.isMpv = true;
   tab.mpvOnPlay = onPlay;
-  // The user's own MPV, not a list's start: it stays for the tab.
+  // The user's own MPV, not a list's start: it stays for the tab on this website.
   tab.regexMatched = false;
+  tab.mpvSite = websiteOf(tab.url);
   tab.mpvTurnedOff = false;
   tab.mpvError = null;
   tab.mpvHostOutdated = false;
@@ -179,19 +181,21 @@ export async function onToggleMpv(tabobj) {
 }
 
 /**
+ * The user's own MPV only, and for its website (keepMpvOnItsSite): the MPV Allowlist decides a new tab by its address.
  * Only a video the user starts there goes to mpv: most pop-ups are ads. Firefox names no opener for a pop-up window.
- * @param {TabHolder} openerTab
+ * @param {TabHolder & TabExtras} openerTab
  * @param {number} tabId
  */
 export function inheritMpv(openerTab, tabId) {
   // isMpv only with isOn: every switch to Off clears both.
-  if (!Options.mpvMode || !openerTab.isMpv) {
+  if (!Options.mpvMode || !openerTab.isMpv || openerTab.regexMatched) {
     return;
   }
   const tab = Tabs.getTabOrCreate(tabId);
   tab.isOn = true;
   tab.isMpv = true;
   tab.mpvOnPlay = true;
+  tab.mpvSite = openerTab.mpvSite;
   BackgroundUtils.updateTabIcon(tab);
   Tabs.saveTabState(tab);
 }
@@ -1409,6 +1413,7 @@ export async function goToEpisodeInNewTab(state, direction, title, left = null) 
   tab.isMpv = true;
   tab.mpvOnPlay = false;
   tab.mpvMatched = MpvAllowlist.matches(url);
+  tab.regexMatched = tab.mpvMatched;
   tab.mpvReopened = true;
   BackgroundUtils.updateTabIcon(tab);
   if (Logging) console.log('[MPV autoplay] went on in a new tab:', direction, created.id, url);

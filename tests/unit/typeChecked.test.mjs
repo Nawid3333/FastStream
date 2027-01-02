@@ -29,6 +29,7 @@ const CHECKED = [
   'chrome/background/MpvMode.mjs',
   'chrome/background/MpvOffer.mjs',
   'chrome/background/MpvRelayWatch.mjs',
+  'chrome/background/MpvSite.mjs',
   'chrome/background/MpvSubtitles.mjs',
   'chrome/background/MpvTarget.mjs',
   'chrome/background/MpvWindows.mjs',

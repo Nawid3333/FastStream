@@ -589,9 +589,10 @@ describe('an outdated mpv host', () => {
 });
 
 // A tab a tab in MPV opens - a site's player in a pop-up tab, an episode middle-clicked -
-// starts in MPV too, the MPV key's way: only a video the user starts there goes.
+// starts in MPV too, on the same website, when the user turned the opener's on (mpvSite.test.mjs): only a video the user
+// starts there goes.
 describe('a tab a tab in MPV opens', () => {
-  const POPUP = 'https://embed.test/e/1';
+  const POPUP = 'https://player.site.test/e/1';
 
   /**
    * The user starts the video in tab 2, whose stream the page asks for next.
@@ -624,22 +625,6 @@ describe('a tab a tab in MPV opens', () => {
     await bg.command('toggle_mpv', 1);
     await bg.opened({id: 2, openerTabId: 1});
     await bg.navigated(2, POPUP);
-    await bg.request({tabId: 2, url: AD});
-    await bg.wait(3000);
-    expect(bg.toMpv()).toEqual([]);
-  });
-
-  it('takes the MPV key\'s way from the allowlist\'s MPV as well, not its first stream', async () => {
-    bg = await loadBackground({
-      options: {mpvMode: true, mpvAllowlist: ['https://site.test/']},
-      tabs: [{id: 1, url: PAGE}],
-      fetch: playlists({[AD]: 30}),
-    });
-    await bg.navigated(1, PAGE);
-    expect(bg.session['tabState:1']).toMatchObject({isMpv: true, mpvOnPlay: false});
-    await bg.opened({id: 2, openerTabId: 1});
-    await bg.navigated(2, POPUP);
-    expect(bg.session['tabState:2']).toMatchObject({isOn: true, isMpv: true, mpvOnPlay: true});
     await bg.request({tabId: 2, url: AD});
     await bg.wait(3000);
     expect(bg.toMpv()).toEqual([]);
@@ -1478,7 +1463,7 @@ describe('after the user turned MPV off', () => {
     });
     await bg.command('toggle_mpv', 1);
     await bg.opened({id: 2, openerTabId: 1});
-    await bg.navigated(2, 'https://embed.test/e/1');
+    await bg.navigated(2, 'https://player.site.test/e/1');
     expect(bg.session['tabState:2']).toMatchObject({isOn: true, isMpv: true});
     await bg.click(2);
     await bg.message(PLAY, {tabId: 2, frameId: 0});
@@ -2930,6 +2915,16 @@ describe('MPV autoplay: an episode\'s end, or mpv\'s key, goes on to the next on
       // No "no stream" notice a minute later.
       await bg.wait(61000);
       expect(notices(port)).toEqual(['loading in mpv', 'loading in mpv']);
+    });
+
+    it('leaves no MPV on a page the allowlist does not name, for a user who goes on in that tab', async () => {
+      const port = await closedAfterEpisode1({mpvAllowlist: ['https://site.test/watch']});
+      port.emit({type: 'ended', path: S1});
+      await bg.wait(100);
+      await bg.navigated(1000, EP2);
+      expect(bg.session['tabState:1000']).toMatchObject({isOn: true, isMpv: true});
+      await bg.navigated(1000, 'https://site.test/news');
+      expect(bg.session['tabState:1000']).toMatchObject({isOn: false, isMpv: false});
     });
 
     it('goes back with mpv\'s previous key, in a tab not shown', async () => {

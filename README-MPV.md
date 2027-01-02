@@ -117,7 +117,8 @@ FastStream settings → **MPV Mode**:
 
 ## 4. Use it
 
-Open a video on an allowlisted site — mpv takes over automatically. On any
+Open a video on an allowlisted site — mpv takes over automatically, on that
+site only: a link from it to a site that is not on the list opens without MPV. On any
 other site, the player's toolbar has an **Open this stream in mpv** button
 next to the download button. Right-click that button to cycle a per-video
 override — Auto → Anime → Movie → Native → Auto — shown as a small A/M/N badge; it wins
@@ -125,7 +126,8 @@ over the allowlist tag for that one video.
 
 On any site, the MPV shortcut (**Alt+F**; you can change it in Firefox's
 add-on shortcut settings) puts the tab in MPV: the next video you start
-there goes to mpv. The in-page player's own switch is in the same settings,
+there goes to mpv. It stays on for that website in that tab, also when you
+reload the page, until you press it again or go to another website. The in-page player's own switch is in the same settings,
 with no key until you give it one (Firefox 159 uses its old key,
 Ctrl+Shift+F, for its add-ons page); from MPV it goes straight to the
 in-page player.
