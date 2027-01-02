@@ -612,9 +612,9 @@ command (2026-09-26).** The owner switched to Alt+F (tested: nothing in their Fi
 uses it) and made it the default, so new installs get it the way Ctrl+Shift+F was the
 player's until 2026-10-15; a user who rebound the key in about:addons keeps theirs. The paragraphs below
 were written for Ctrl+Shift+U; what they say about the key holds for any binding. MPV
-on or off for the tab on any site, allowlisted or not, while MPV mode is on
+on or off for the tab on the website it shows, allowlisted or not, while MPV mode is on
 (off = FastStream off, as the toolbar's MPV -> Off). On a blank or new tab it
-arms MPV for the next page opened there (the tab's mode survives navigation);
+arms MPV for the next website opened there ("MPV stays on its own website", below);
 the toolbar opens the player page on a blank tab instead. **Only a video the
 user starts goes to mpv** (`tab.mpvOnPlay`, persisted): on an arbitrary site the
 first stream a page loads is as likely a preview or background clip, and Nawid
@@ -634,13 +634,31 @@ child). The spec was checked against both mistakes it guards (the old
 automatic hand-off; no activation check): each fails 4 of its 5 tests. It shares
 `startMpv`/`stopMpv` with the toolbar, so the two cannot drift: a tab is
 always exactly one of Off / On / MPV, and the last key pressed decides.
-**A tab a tab in MPV opens starts in MPV, the MPV key's way (2026-10-04, #337).** A site
-that opens its player in a pop-up tab, or an episode middle-clicked, used to get a tab
-with no MPV, and its video played in the browser. `tabs.onCreated` with `openerTabId`
-(`inheritMpv`, after the pop-up guard, which still closes a pop-up from a click on the
-player) gives the new tab `isOn`/`isMpv`/`mpvOnPlay`. That holds whichever MPV the opener
-is in: an ad pop-up's autoplay must never go to mpv, so it is never the allowlist's
-automatic first stream. Measured in Firefox 157: a `window.open()` tab names its opener,
+**MPV stays on its own website (2027-01-02, #1122).** `MpvSite.mjs` (`keepMpvOnItsSite`), asked at every
+change of a tab's address, has one rule for each way into MPV:
+- *The allowlist's* (`regexMatched`) counts on the pages the list names, and nowhere else.
+- *The user's* (key, toolbar, menu, "Open link in MPV") counts in that tab on the website they turned it on
+  for (`tab.mpvSite`, persisted): through reloads, other pages and other hosts of it (`siteOfHost`, the
+  public suffix list). Armed in a blank tab, it is for the first website opened there. On another website
+  it is over, also for the way back (the owner's rule).
+
+Where it ends, the lists decide the page as in a fresh tab. Before, MPV went along in three ways, all
+reproduced in Firefox 162 with a listed site that links to one off the list: a tab opened from the listed
+one took its MPV over and, marked as the user's, kept it on every later site; in the same tab, a site the
+Auto-enable list names was no reason to end it (only a page on neither list was); and MPV turned off and
+on again on the listed site counted as the user's for the whole tab. Inside one website, a user's MPV that
+comes from a part the list names to one it does not goes on the key's way (`mpvOnPlay`): no page off the
+list has its first stream sent by itself. MPV autoplay's next episode on a website the tab is not in MPV on
+(the site's own button or a redirect: a link to another site is not followed) ends its wait at once, and mpv
+says why (`endEpisodeOutsideMpv`). `mpvSite.test.mjs` has each case and random walks through tabs,
+lists, clicks and restarts; `mode-per-site.e2e.mjs` the real tabs.
+
+**A tab opened from a tab in MPV (2026-10-04, #337; narrowed 2027-01-02, #1122).** An episode
+middle-clicked used to get a tab with no MPV, and its video played in the browser. `tabs.onCreated` with
+`openerTabId` (`inheritMpv`) gives the new tab the opener's MPV when it is the user's, for the same
+website, as `mpvOnPlay`: an ad pop-up's autoplay must never go to mpv. From the allowlist's MPV nothing
+goes along: the list decides the new tab by its address. So a player that a site opens in a tab on another
+host needs that host on the list, or the key pressed there. Measured in Firefox 157: a `window.open()` tab names its opener,
 but a pop-up *window* (`popup,width=...`) has `openerTabId` null. Reaching that would need
 the `webNavigation` permission (`onCreatedNavigationTarget`), which Firefox would ask the
 user to accept on update, so it is left out.

@@ -2428,3 +2428,9 @@ faults, each proven by a script before it was fixed.
 
 Checked, nothing found: the native helper's message checks and start of mpv, `MpvRelayWatch`, what the player's interface runs all
 the time.
+
+## MPV went along to websites nobody chose it for (#1122, 2027-01-02)
+
+The owner's report: a site on the MPV Allowlist links to one that is not, and MPV stayed active there, in a new tab and in the same
+one. It looked like something the two sites share, but any other site did the same: the three causes and the rule that replaced
+them are in `docs/notes/mpv.md`, "MPV stays on its own website".
