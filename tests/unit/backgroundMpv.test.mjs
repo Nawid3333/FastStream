@@ -2145,6 +2145,36 @@ describe('MPV autoplay: an episode\'s end, or mpv\'s key, goes on to the next on
     expect(bg.toMpv()).toEqual([S1, S2]);
   });
 
+  it('says at once, and once, that the next page is not in MPV on a website off the list, whose stream stays there', async () => {
+    const OTHER = 'https://other.test/watch/2';
+    for (const autoEnableURLs of [[], ['~^https?://']]) {
+      const port = await onEpisode1({autoEnableURLs});
+      port.emit({type: 'ended', path: S1});
+      await bg.wait(100);
+      // Another tab's page is none of it.
+      await bg.navigated(2, 'https://news.test/');
+      expect(notices(port)).toEqual(['loading in mpv']);
+
+      await bg.navigated(1, OTHER);
+      await bg.wait(100);
+      expect(bg.session['tabState:1']).toMatchObject({isOn: autoEnableURLs.length > 0, isMpv: false});
+      const said = ['loading in mpv', 'its tab is closed, or not in MPV mode'];
+      expect(notices(port)).toEqual(said);
+      const [loading, unavailable] = port.sent.filter((m) => m.type === 'notify');
+      expect(unavailable.title).toBe(loading.title);
+
+      // The wait is over: MPV turned on there takes a video the user starts, not the page's first stream.
+      await bg.navigated(1, 'https://other.test/watch/3');
+      await bg.command('toggle_mpv', 1);
+      await bg.frameAdded(1, 0, 'https://other.test/watch/3', 'other');
+      await bg.request({tabId: 1, url: S2, frameId: 0});
+      await bg.wait(61000);
+      expect(bg.toMpv()).toEqual([S1]);
+      expect(notices(port)).toEqual(said);
+      bg.unload();
+    }
+  });
+
   // Of streams that tie, the master goes, not the sound's playlist the page's player loaded last.
   it('sends the next page\'s master, not the sound\'s playlist its player loaded last', async () => {
     const port = await onEpisode1();

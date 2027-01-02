@@ -648,7 +648,9 @@ one took its MPV over and, marked as the user's, kept it on every later site; in
 Auto-enable list names was no reason to end it (only a page on neither list was); and MPV turned off and
 on again on the listed site counted as the user's for the whole tab. Inside one website, a user's MPV that
 comes from a part the list names to one it does not goes on the key's way (`mpvOnPlay`): no page off the
-list has its first stream sent by itself. `mpvSite.test.mjs` has each case and random walks through tabs,
+list has its first stream sent by itself. MPV autoplay's next episode on a website the tab is not in MPV on
+(the site's own button or a redirect: a link to another site is not followed) ends its wait at once, and mpv
+says why (`endEpisodeOutsideMpv`). `mpvSite.test.mjs` has each case and random walks through tabs,
 lists, clicks and restarts; `mode-per-site.e2e.mjs` the real tabs.
 
 **A tab opened from a tab in MPV (2026-10-04, #337; narrowed 2027-01-02, #1122).** An episode

@@ -42,7 +42,7 @@ import {UrlMatchList} from './UrlMatchList.mjs';
 import {VpnProxyMirror} from './VpnProxyMirror.mjs';
 import {VpnWayCheck, WayCheckUrls} from './VpnWay.mjs';
 import {youTubeVideo} from './YouTubeVideo.mjs';
-import {Mpv, MpvAllowlist, MpvNoticeSeconds, MpvPlayKnownAfterMs, MpvPlayPendingMs, autoOpenInMpv, dropOpenedEpisode, inheritMpv, leaveMpvWhenOff, noteEpisodeRedirect, noteMpvTabClosed, onToggleMpv, openInMpv, openMpvWithSources, pausePlayerWhileAsked, pickNextEpisodeForMpv, resolveMpvContentType, sendPlayedToMpv, setMpvError, startMpv, stopMpv, syncAllMpvAutoplay} from './MpvMode.mjs';
+import {Mpv, MpvAllowlist, MpvNoticeSeconds, MpvPlayKnownAfterMs, MpvPlayPendingMs, autoOpenInMpv, dropOpenedEpisode, endEpisodeOutsideMpv, inheritMpv, leaveMpvWhenOff, noteEpisodeRedirect, noteMpvTabClosed, onToggleMpv, openInMpv, openMpvWithSources, pausePlayerWhileAsked, pickNextEpisodeForMpv, resolveMpvContentType, sendPlayedToMpv, setMpvError, startMpv, stopMpv, syncAllMpvAutoplay} from './MpvMode.mjs';
 
 /** @typedef {typeof import('../player/options/defaults/DefaultOptions.mjs').DefaultOptions} PlayerOptions */
 
@@ -670,6 +670,7 @@ BackgroundUtils.onTabUpdated(async (tabid, changeInfo, tabobj) => {
       tab.regexMatched = false;
       tab.mpvMatched = false;
     }
+    endEpisodeOutsideMpv(tab);
 
     Tabs.saveTabState(tab);
   }
