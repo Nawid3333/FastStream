@@ -68,6 +68,20 @@ describe('a YouTube video in a tab in MPV', () => {
     expect(bg.sent('PAUSE_MEDIA')).toHaveLength(2);
   });
 
+  it('goes at once, without the subtitles of a page too busy to answer', async () => {
+    bg = await loadBackground({
+      options: {mpvMode: true},
+      tabs: [{id: 1, url: VIDEO}],
+      onTabMessage: ({message}) => message.type === 'SCRAPE_CAPTIONS' ? new Promise(() => {}) : undefined,
+    });
+    await bg.navigated(1, VIDEO);
+    await bg.frameAdded(1, 0, VIDEO, 'watch-page');
+    await bg.command('toggle_mpv', 1);
+    await play(VIDEO);
+    expect(bg.toMpv()).toEqual([VIDEO]);
+    expect(bg.sent('SCRAPE_CAPTIONS')).toEqual([]);
+  });
+
   it('takes the MPV Allowlist\'s tag, @native included', async () => {
     bg = await loadBackground({
       options: {mpvMode: true, mpvAllowlist: ['site.test', 'youtube.com @native']},

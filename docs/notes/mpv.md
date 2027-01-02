@@ -654,6 +654,12 @@ link sends it to mpv with no tab. `YouTubeVideo.mjs` turns watch, shorts, live, 
 music links into `https://www.youtube.com/watch?v=<id>` (plus t=/start=): mpv's ytdl_hook opens
 it with yt-dlp, and the same address is the resume key and the list lookup. FastStream itself
 still finds no YouTube stream and never plays YouTube in its own player.
+A YouTube video goes without the page's subtitles, which every other hand-off waits for (2027-01-02): the
+page gave none in any of 8 hand-offs, captions switched on or not, and yt-dlp brings mpv the video's own
+(49 tracks of one that has them). The wait, in Firefox 162 on pages still loading, was 110 to 613 ms and once
+2.8 s from `openInMpv` to the helper's message; without it 6 to 21 ms. The rest is mpv's: yt-dlp takes about
+3.6 s for a video, 1.1 s of it `yt-dlp.exe` unpacking itself. mpv 0.42 asks yt-dlp first for YouTube by
+itself: `try_ytdl_first` gains nothing.
 **Off means off, and the stability sweep (2026-10-04 night, after mpv's vulkan decoding
 lost the GPU device - the mpv repo's AGENTS.md "NO VULKAN VIDEO DECODING").**
 - *The user's Off stays.* `tab.mpvTurnedOff` (TabTracker, persisted) is set by every Off

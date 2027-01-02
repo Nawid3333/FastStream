@@ -1872,8 +1872,10 @@ export async function openInMpv(tabId, url, ...rest) {
   }
   // VPN is known by the detected stream's host: a quality file taken in its place may be on another host.
   const detected = url;
-  // The page's subtitles go with its stream; the player's button sends its own. Read beside the other waits.
-  const subtitlesTab = tabId !== undefined && tabId >= 0 && !(rest[5] && 'subtitles' in rest[5]) ? Tabs.getTab(tabId) : null;
+  // The page's subtitles go with its stream; the player's button sends its own. Read beside the other waits. Not for a
+  // YouTube video: mpv's yt-dlp brings its subtitles, and the page, busy loading, answered seconds later.
+  const subtitlesTab = tabId !== undefined && tabId >= 0 && !(rest[5] && 'subtitles' in rest[5]) && !youTubeVideo(url) ?
+    Tabs.getTab(tabId) : null;
   const pageSubtitles = subtitlesTab ? pageSubtitlesForMpv(subtitlesTab) : async () => [];
   // A file only its page gives (servesWebPage): told by its length read's first answer.
   const file = tabId !== undefined && tabId >= 0 && Tabs.getTab(tabId) ?
