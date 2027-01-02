@@ -144,7 +144,7 @@ export function leaveMpvWhenOff() {
 }
 
 /**
- * MPV on or off for the tab on any site (armed on a blank tab); only a video the user starts goes to mpv.
+ * MPV on or off for the tab on its website, listed or not (armed on a blank tab); only a video the user starts goes to mpv.
  * @param {chrome.tabs.Tab} tabobj
  */
 export async function onToggleMpv(tabobj) {
