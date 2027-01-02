@@ -27,6 +27,7 @@ import {fetchFreshLink} from './FreshLink.mjs';
 import {KeyShortcut} from './KeyShortcut.mjs';
 import {MessageTypes} from '../player/enums/MessageTypes.mjs';
 import {MpvBackend} from './MpvBackend.mjs';
+import {keepMpvOnItsSite} from './MpvSite.mjs';
 import {MpvSubtitles} from './MpvSubtitles.mjs';
 import {pageFetchIo} from './MpvHlsPackage.mjs';
 import {MultiRegexMatcher} from './MultiRegexMatcher.mjs';
@@ -41,7 +42,7 @@ import {UrlMatchList} from './UrlMatchList.mjs';
 import {VpnProxyMirror} from './VpnProxyMirror.mjs';
 import {VpnWayCheck, WayCheckUrls} from './VpnWay.mjs';
 import {youTubeVideo} from './YouTubeVideo.mjs';
-import {Mpv, MpvAllowlist, MpvNoticeSeconds, MpvPlayKnownAfterMs, MpvPlayPendingMs, autoOpenInMpv, dropOpenedEpisode, inheritMpv, leaveMpvWhenOff, noteEpisodeRedirect, noteMpvTabClosed, onToggleMpv, openInMpv, openMpvWithSources, pausePlayerWhileAsked, pickNextEpisodeForMpv, resolveMpvContentType, sendPlayedToMpv, setMpvError, startMpv, stopMpv, syncAllMpvAutoplay} from './MpvMode.mjs';
+import {Mpv, MpvAllowlist, MpvNoticeSeconds, MpvPlayKnownAfterMs, MpvPlayPendingMs, autoOpenInMpv, dropOpenedEpisode, endEpisodeOutsideMpv, inheritMpv, leaveMpvWhenOff, noteEpisodeRedirect, noteMpvTabClosed, onToggleMpv, openInMpv, openMpvWithSources, pausePlayerWhileAsked, pickNextEpisodeForMpv, resolveMpvContentType, sendPlayedToMpv, setMpvError, startMpv, stopMpv, syncAllMpvAutoplay} from './MpvMode.mjs';
 
 /** @typedef {typeof import('../player/options/defaults/DefaultOptions.mjs').DefaultOptions} PlayerOptions */
 
@@ -530,7 +531,7 @@ chrome.tabs.onRemoved.addListener((tabid, removed) => {
   VpnMirror.forgetTab(tabid);
 });
 
-// A tab a page opens takes its opener's MPV mode (inheritMpv).
+// A tab a page opens takes the MPV the user turned on in its opener, for the same website (inheritMpv).
 chrome.tabs.onCreated.addListener(async (newTab) => {
   await ensureOptions();
 
@@ -630,6 +631,7 @@ BackgroundUtils.onTabUpdated(async (tabid, changeInfo, tabobj) => {
     const isPlayerUrl = BackgroundUtils.isUrlPlayerUrl(tab.url);
     const mpvSite = !!Options.mpvMode && MpvAllowlist.matches(tab.url);
     if (Logging) console.log('[MPV] check:', tab.url, 'mpvMode:', !!Options.mpvMode, 'mpvSite:', mpvSite);
+    keepMpvOnItsSite(tab, mpvSite);
 
     if (isPlayerUrl) {
       tab.isOn = true;
@@ -639,7 +641,8 @@ BackgroundUtils.onTabUpdated(async (tabid, changeInfo, tabobj) => {
       tab.mpvOnPlay = false;
     } else if (mpvSite && !tab.mpvMatched && !tab.mpvTurnedOff) {
       if (Logging) console.log('[MPV] auto-start on allowlisted URL:', tab.url);
-      tab.regexMatched = true;
+      // The user's own MPV, turned on elsewhere on this website, stays theirs.
+      tab.regexMatched = !tab.isMpv || !!tab.regexMatched;
       tab.mpvMatched = true;
       tab.isOn = true;
       tab.isMpv = true;
@@ -667,6 +670,7 @@ BackgroundUtils.onTabUpdated(async (tabid, changeInfo, tabobj) => {
       tab.regexMatched = false;
       tab.mpvMatched = false;
     }
+    endEpisodeOutsideMpv(tab);
 
     Tabs.saveTabState(tab);
   }

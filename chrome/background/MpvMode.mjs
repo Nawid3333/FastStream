@@ -23,6 +23,7 @@ import {
 } from './MpvOffer.mjs';
 import {awaitMenuChoice, menuChoiceFor, onPageMenuFile, pageMenuSwitching} from './PageMenuQuality.mjs';
 import {isMpvContentType, streamTitle} from './MpvTarget.mjs';
+import {websiteOf} from './MpvSite.mjs';
 import {MpvWindows} from './MpvWindows.mjs';
 import {UrlMatchList} from './UrlMatchList.mjs';
 import {youTubeVideo} from './YouTubeVideo.mjs';
@@ -76,8 +77,9 @@ export async function startMpv(tab, onPlay = false) {
   tab.isOn = true;
   tab.isMpv = true;
   tab.mpvOnPlay = onPlay;
-  // The user's own MPV, not a list's start: it stays for the tab.
+  // The user's own MPV, not a list's start: it stays for the tab on this website.
   tab.regexMatched = false;
+  tab.mpvSite = websiteOf(tab.url);
   tab.mpvTurnedOff = false;
   tab.mpvError = null;
   tab.mpvHostOutdated = false;
@@ -142,7 +144,7 @@ export function leaveMpvWhenOff() {
 }
 
 /**
- * MPV on or off for the tab on any site (armed on a blank tab); only a video the user starts goes to mpv.
+ * MPV on or off for the tab on its website, listed or not (armed on a blank tab); only a video the user starts goes to mpv.
  * @param {chrome.tabs.Tab} tabobj
  */
 export async function onToggleMpv(tabobj) {
@@ -179,19 +181,21 @@ export async function onToggleMpv(tabobj) {
 }
 
 /**
+ * The user's own MPV only, and for its website (keepMpvOnItsSite): the MPV Allowlist decides a new tab by its address.
  * Only a video the user starts there goes to mpv: most pop-ups are ads. Firefox names no opener for a pop-up window.
- * @param {TabHolder} openerTab
+ * @param {TabHolder & TabExtras} openerTab
  * @param {number} tabId
  */
 export function inheritMpv(openerTab, tabId) {
   // isMpv only with isOn: every switch to Off clears both.
-  if (!Options.mpvMode || !openerTab.isMpv) {
+  if (!Options.mpvMode || !openerTab.isMpv || openerTab.regexMatched) {
     return;
   }
   const tab = Tabs.getTabOrCreate(tabId);
   tab.isOn = true;
   tab.isMpv = true;
   tab.mpvOnPlay = true;
+  tab.mpvSite = openerTab.mpvSite;
   BackgroundUtils.updateTabIcon(tab);
   Tabs.saveTabState(tab);
 }
@@ -292,6 +296,24 @@ export function playHereInstead(tab, result) {
 function endEpisodeWait(tab) {
   tab.mpvNextEpisodeUntil = 0;
   if (tab.continuationOptions?.mpvNext) tab.continuationOptions = null;
+}
+
+/**
+ * The next episode's page turned out to be one the tab is not in MPV on (MpvSite.mjs): its stream goes nowhere, and mpv
+ * says so now, not a minute later that the page brought none.
+ * @param {TabHolder} tab
+ */
+export function endEpisodeOutsideMpv(tab) {
+  if (tab.isMpv) {
+    return;
+  }
+  endEpisodeWait(tab);
+  for (const state of mpvWindows.all()) {
+    if (state.tabId !== tab.tabId || !state.stalled) continue;
+    clearTimeout(state.stalled);
+    state.stalled = null;
+    notifyEpisodeUnavailable(state, state.awaited);
+  }
 }
 
 /**
@@ -429,11 +451,12 @@ export function tabSources(tab) {
  * streams sent to its queue, oldest first; mpvQueued how many wait in mpv-config's queue, as mpv last said; heldEnd
  * whether the end of the window's stream was left to that queue (resumeHeldEnd); page the address of the page its
  * stream came from, and links that page's episodes: mpv's episode, whatever the tab shows since; opened the tab opened
- * for the episode after (or before) it, until its stream goes to mpv (left: the tab that stayed on another page); taken counts the streams that took the window.
+ * for the episode after (or before) it, until its stream goes to mpv (left: the tab that stayed on another page); stalled
+ * the wait for the next episode's stream, and awaited what mpv calls it; taken counts the streams that took the window.
  * @typedef {{window: string, tabId: number, url: string, qualities: ?MpvQuality[], local: ?string,
  *   usedAt: number, offer: ?import('./MpvOffer.mjs').PendingOffer, placing: Promise<void>, inLine: number, queued: Array<QueuedStream>,
  *   mpvQueued: number, heldEnd: boolean, alive: boolean, going: boolean, countdown: ?ReturnType<typeof setTimeout>, countdownAsks: number,
- *   stalled: ?ReturnType<typeof setTimeout>,
+ *   stalled: ?ReturnType<typeof setTimeout>, awaited: string,
  *   links: ?EpisodeLinksOfTab, closedTab: ?{links: EpisodeLinksOfTab, windowId: number, windowClosing: boolean},
  *   opened: ?{tabId: number, url: string, direction: 'next'|'previous', left: ?number, title: string}, taken: number,
  *   page: string, watcher: ?import('./MpvRelayWatch.mjs').MpvWatcher}} MpvWatch
@@ -787,6 +810,7 @@ function newMpvWatch(window, tabId, url, qualities, local) {
     countdown: null,
     countdownAsks: 0,
     stalled: null,
+    awaited: '',
     links: null,
     closedTab: null,
     opened: null,
@@ -1409,6 +1433,7 @@ export async function goToEpisodeInNewTab(state, direction, title, left = null) 
   tab.isMpv = true;
   tab.mpvOnPlay = false;
   tab.mpvMatched = MpvAllowlist.matches(url);
+  tab.regexMatched = tab.mpvMatched;
   tab.mpvReopened = true;
   BackgroundUtils.updateTabIcon(tab);
   if (Logging) console.log('[MPV autoplay] went on in a new tab:', direction, created.id, url);
@@ -1648,6 +1673,7 @@ export function awaitEpisodeStream(state, tab, title, url) {
   notifyEpisodeLoading(state, title);
   // The page had its minute and brought no stream: mpv says so.
   if (state.stalled) clearTimeout(state.stalled);
+  state.awaited = title;
   state.stalled = setTimeout(() => {
     state.stalled = null;
     if (!state.alive || !mpvWindows.has(state) || state.tabId !== tab.tabId) return;

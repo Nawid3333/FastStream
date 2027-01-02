@@ -279,6 +279,9 @@ export class TabHolder {
     this.carryAwaited = false;
     // MPV by its shortcut: only a video the user starts goes to mpv.
     this.mpvOnPlay = false;
+    // The website the user turned MPV on for (MpvSite.mjs); null until a blank tab's first page.
+    /** @type {?string} */
+    this.mpvSite = null;
     this.mpvAutoOpened = false;
     this.mpvSentUrls = new Set();
     this.mpvSending = new Map();
@@ -590,6 +593,7 @@ const PersistedTabFields = [
   'isOn',
   'isMpv',
   'mpvOnPlay',
+  'mpvSite',
   'regexMatched',
   'mpvMatched',
   'mpvAutoOpened',
