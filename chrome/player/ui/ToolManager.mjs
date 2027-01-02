@@ -20,6 +20,8 @@ const GIVES_WAY = [
   'screenshot',
   'loop',
   'pip',
+  'backward60',
+  'forward60',
   'backward',
   'forward',
   'settings',
@@ -182,11 +184,15 @@ export class ToolManager {
       DOMElements.loopButton.classList.remove('hidden');
       DOMElements.skipForwardButton.classList.remove('hidden');
       DOMElements.skipBackwardButton.classList.remove('hidden');
+      DOMElements.skipForward60Button.classList.remove('hidden');
+      DOMElements.skipBackward60Button.classList.remove('hidden');
     } else {
       DOMElements.screenshot.classList.add('hidden');
       DOMElements.loopButton.classList.add('hidden');
       DOMElements.skipForwardButton.classList.add('hidden');
       DOMElements.skipBackwardButton.classList.add('hidden');
+      DOMElements.skipForward60Button.classList.add('hidden');
+      DOMElements.skipBackward60Button.classList.add('hidden');
     }
 
     // FastStreamClient.downloadAgain: a stream from the network, not a file or an archive.
@@ -261,6 +267,8 @@ export class ToolManager {
       more: DOMElements.moreButton,
       forward: DOMElements.skipForwardButton,
       backward: DOMElements.skipBackwardButton,
+      forward60: DOMElements.skipForward60Button,
+      backward60: DOMElements.skipBackward60Button,
     }));
   }
 

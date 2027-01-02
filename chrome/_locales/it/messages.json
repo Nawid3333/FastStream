@@ -542,8 +542,14 @@
     "player_skip_forward_label": {
         "message": "Vai avanti di 10s"
     },
+    "player_skip_forward_60_label": {
+        "message": "Vai avanti di 60s"
+    },
     "player_skip_backward_label": {
         "message": "Vai indietro di 10s"
+    },
+    "player_skip_backward_60_label": {
+        "message": "Vai indietro di 60s"
     },
     "player_more_label": {
         "message": "Altri strumenti"

@@ -6,7 +6,7 @@ import {Localize} from '../modules/Localize.mjs';
 import {ClickActions} from '../options/defaults/ClickActions.mjs';
 import {MiniplayerPositions} from '../options/defaults/MiniplayerPositions.mjs';
 import {VisChangeActions} from '../options/defaults/VisChangeActions.mjs';
-import {SKIP_BUTTON_SECONDS, keyDisplayName} from '../options/KeybindUtils.mjs';
+import {FIXED_SEEKS, SKIP_BUTTON_SECONDS, keyDisplayName} from '../options/KeybindUtils.mjs';
 import {EnvUtils} from '../utils/EnvUtils.mjs';
 import {InterfaceUtils} from '../utils/InterfaceUtils.mjs';
 import {problemReport} from '../utils/ProblemReport.mjs';
@@ -705,23 +705,20 @@ export class InterfaceController {
       }
     });
 
-    DOMElements.skipForwardButton.addEventListener('click', (e) => {
-      this.client.setSeekSave(false);
-      this.client.currentTime += SKIP_BUTTON_SECONDS;
-      this.client.setSeekSave(true);
-      e.stopPropagation();
-    });
-
-    WebUtils.setupTabIndex(DOMElements.skipForwardButton);
-
-    DOMElements.skipBackwardButton.addEventListener('click', (e) => {
-      this.client.setSeekSave(false);
-      this.client.currentTime += -SKIP_BUTTON_SECONDS;
-      this.client.setSeekSave(true);
-      e.stopPropagation();
-    });
-
-    WebUtils.setupTabIndex(DOMElements.skipBackwardButton);
+    for (const [button, seconds] of /** @type {Array<[HTMLElement, number]>} */ ([
+      [DOMElements.skipForwardButton, SKIP_BUTTON_SECONDS],
+      [DOMElements.skipBackwardButton, -SKIP_BUTTON_SECONDS],
+      [DOMElements.skipForward60Button, FIXED_SEEKS.SeekForward60s],
+      [DOMElements.skipBackward60Button, FIXED_SEEKS.SeekBackward60s],
+    ])) {
+      button.addEventListener('click', (e) => {
+        this.client.setSeekSave(false);
+        this.client.currentTime += seconds;
+        this.client.setSeekSave(true);
+        e.stopPropagation();
+      });
+      WebUtils.setupTabIndex(button);
+    }
 
     DOMElements.moreButton.addEventListener('click', (e) => {
       if (!DOMElements.extraTools.classList.contains('visible')) {

@@ -542,8 +542,14 @@
     "player_skip_forward_label": {
         "message": "10s vooruit springen"
     },
+    "player_skip_forward_60_label": {
+        "message": "60s vooruit springen"
+    },
     "player_skip_backward_label": {
         "message": "10s terugspringen"
+    },
+    "player_skip_backward_60_label": {
+        "message": "60s terugspringen"
     },
     "player_more_label": {
         "message": "Meer tools"

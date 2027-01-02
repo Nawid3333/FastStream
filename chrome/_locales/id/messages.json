@@ -542,8 +542,14 @@
     "player_skip_forward_label": {
         "message": "Maju 10 detik"
     },
+    "player_skip_forward_60_label": {
+        "message": "Maju 60 detik"
+    },
     "player_skip_backward_label": {
         "message": "Mundur 10 detik"
+    },
+    "player_skip_backward_60_label": {
+        "message": "Mundur 60 detik"
     },
     "player_more_label": {
         "message": "Alat lainnya"

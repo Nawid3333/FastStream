@@ -542,8 +542,14 @@
     "player_skip_forward_label": {
         "message": "앞으로 10초 건너뛰기"
     },
+    "player_skip_forward_60_label": {
+        "message": "앞으로 60초 건너뛰기"
+    },
     "player_skip_backward_label": {
         "message": "뒤로 10초 건너뛰기"
+    },
+    "player_skip_backward_60_label": {
+        "message": "뒤로 60초 건너뛰기"
     },
     "player_more_label": {
         "message": "도구 더보기"

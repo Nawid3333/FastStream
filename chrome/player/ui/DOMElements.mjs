@@ -110,4 +110,6 @@ export const DOMElements = {
   loopMenu: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .loop_menu')),
   skipForwardButton: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .fluid_control_skip_forward')),
   skipBackwardButton: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .fluid_control_skip_backward')),
+  skipForward60Button: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .fluid_control_skip_forward_60')),
+  skipBackward60Button: /** @type {HTMLElement} */ (document.querySelector('.mainplayer .fluid_control_skip_backward_60')),
 };

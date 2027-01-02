@@ -542,8 +542,14 @@
     "player_skip_forward_label": {
         "message": "Вперёд на 10 с"
     },
+    "player_skip_forward_60_label": {
+        "message": "Вперёд на 60 с"
+    },
     "player_skip_backward_label": {
         "message": "Назад на 10 с"
+    },
+    "player_skip_backward_60_label": {
+        "message": "Назад на 60 с"
     },
     "player_more_label": {
         "message": "Другие инструменты"
