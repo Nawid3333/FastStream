@@ -542,8 +542,14 @@
     "player_skip_forward_label": {
         "message": "10秒進む"
     },
+    "player_skip_forward_60_label": {
+        "message": "60秒進む"
+    },
     "player_skip_backward_label": {
         "message": "10秒戻る"
+    },
+    "player_skip_backward_60_label": {
+        "message": "60秒戻る"
     },
     "player_more_label": {
         "message": "その他のツール"

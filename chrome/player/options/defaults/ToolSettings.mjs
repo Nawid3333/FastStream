@@ -87,6 +87,10 @@ export const DefaultToolSettings = {
     'location': 'extra',
     'priority': 300,
   },
+  'backward60': {
+    'location': 'extra',
+    'priority': 350,
+  },
   'backward': {
     'location': 'extra',
     'priority': 400,
@@ -98,6 +102,10 @@ export const DefaultToolSettings = {
   'forward': {
     'location': 'extra',
     'priority': 600,
+  },
+  'forward60': {
+    'location': 'extra',
+    'priority': 650,
   },
   'redownload': {
     'location': 'extra',

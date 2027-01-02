@@ -3257,6 +3257,24 @@
     "zh_CN": "快进 10 秒",
     "zh_TW": "快轉 10 秒"
   },
+  "player_skip_forward_60_label": {
+    "en": "Skip forward 60s",
+    "de": "60s vorwärts spulen",
+    "es": "Saltar adelante 60s",
+    "fr": "Avancer de 60 s",
+    "id": "Maju 60 detik",
+    "it": "Vai avanti di 60s",
+    "ja": "60秒進む",
+    "ko": "앞으로 60초 건너뛰기",
+    "ms": "Lompat ke hadapan 60s",
+    "nl": "60s vooruit springen",
+    "pl": "Przewiń do przodu o 60 s",
+    "pt_BR": "Avançar 60s",
+    "ru": "Вперёд на 60 с",
+    "tr": "60 sn ileri atla",
+    "zh_CN": "快进 60 秒",
+    "zh_TW": "快轉 60 秒"
+  },
   "player_skip_backward_label": {
     "en": "Skip backward 10s",
     "de": "10s rückwärts spulen",
@@ -3274,6 +3292,24 @@
     "tr": "10 sn geri atla",
     "zh_CN": "快退 10 秒",
     "zh_TW": "快退 10 秒"
+  },
+  "player_skip_backward_60_label": {
+    "en": "Skip backward 60s",
+    "de": "60s rückwärts spulen",
+    "es": "Saltar hacia atrás 60s",
+    "fr": "Reculer de 60 s",
+    "id": "Mundur 60 detik",
+    "it": "Vai indietro di 60s",
+    "ja": "60秒戻る",
+    "ko": "뒤로 60초 건너뛰기",
+    "ms": "Lompat ke belakang 60s",
+    "nl": "60s terugspringen",
+    "pl": "Przewiń do tyłu o 60 s",
+    "pt_BR": "Retroceder 60s",
+    "ru": "Назад на 60 с",
+    "tr": "60 sn geri atla",
+    "zh_CN": "快退 60 秒",
+    "zh_TW": "快退 60 秒"
   },
   "player_more_label": {
     "en": "More tools",

@@ -542,8 +542,14 @@
     "player_skip_forward_label": {
         "message": "快进 10 秒"
     },
+    "player_skip_forward_60_label": {
+        "message": "快进 60 秒"
+    },
     "player_skip_backward_label": {
         "message": "快退 10 秒"
+    },
+    "player_skip_backward_60_label": {
+        "message": "快退 60 秒"
     },
     "player_more_label": {
         "message": "更多工具"

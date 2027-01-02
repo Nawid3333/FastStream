@@ -542,8 +542,14 @@
     "player_skip_forward_label": {
         "message": "10 sn ileri atla"
     },
+    "player_skip_forward_60_label": {
+        "message": "60 sn ileri atla"
+    },
     "player_skip_backward_label": {
         "message": "10 sn geri atla"
+    },
+    "player_skip_backward_60_label": {
+        "message": "60 sn geri atla"
     },
     "player_more_label": {
         "message": "Diğer araçlar"
